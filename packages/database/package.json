@@ -2,7 +2,10 @@
   "name": "@folio/database",
   "private": true,
   "type": "module",
-  "exports": "./dist/pool.js",
+  "exports": {
+    ".": "./dist/pool.js",
+    "./schema": "./dist/schema.js"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",

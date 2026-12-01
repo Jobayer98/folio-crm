@@ -9,6 +9,7 @@ import { sql } from "drizzle-orm";
 import pg from "pg";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
 import { createDatabase } from "../dist/pool.js";
+import { checkAuthSchema } from "./auth-schema.mjs";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -49,12 +50,16 @@ test("Compose roles, migration journal, seed and Redis configuration", async (t)
   const owner = new pg.Client(readDatabaseEnv(settings, "migration"));
   await owner.connect();
   try {
-    assert.deepEqual((await owner.query("SELECT * FROM drizzle.__drizzle_migrations")).rows, []);
-    assert.deepEqual((await owner.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")).rows, []);
+    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 1);
+    const tables = await owner.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
+    assert.deepEqual(tables.rows.map((row) => row.tablename), [
+      "auth_sessions", "email_verification_tokens", "password_reset_tokens", "users",
+    ]);
     await owner.query("CREATE TABLE public.fixture (id integer PRIMARY KEY)");
   } finally {
     await owner.end();
   }
+  await t.test("global authentication storage constraints", () => checkAuthSchema(settings));
   const runtime = createDatabase(settings);
   try {
     await runtime.db.execute(sql`INSERT INTO public.fixture VALUES (1)`);
