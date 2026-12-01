@@ -15,7 +15,10 @@
       ]
     },
     "typecheck": {
-      "outputs": []
+      "outputs": [],
+      "dependsOn": [
+        "^build"
+      ]
     }
   }
 }

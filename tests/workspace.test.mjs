@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
+const env = { ...process.env, ...parseEnv(readFileSync(new URL("../.env.example", import.meta.url), "utf8")) };
+
 // Run from the workspace root after building, with ports 3000 and 3001 free.
 async function startServer(t, args, cwd, ready) {
-  const child = spawn(process.execPath, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
   const closed = once(child, "close");
   let output = "";
   for (const stream of [child.stdout, child.stderr]) {
@@ -40,5 +44,5 @@ test("API starts and rejects an unknown route", async (t) => {
 });
 
 test("worker initializes its application context and exits cleanly", () => {
-  execFileSync(process.execPath, ["dist/main.js"], { cwd: "apps/worker", timeout: 15000 });
+  execFileSync(process.execPath, ["dist/main.js"], { cwd: "apps/worker", env, timeout: 15000 });
 });

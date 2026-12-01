@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { test } from "node:test";
+import { readDatabaseEnv, readRuntimeEnv } from "@folio/config/env";
+import { sql } from "drizzle-orm";
+import pg from "pg";
+import { DockerComposeEnvironment, Wait } from "testcontainers";
+import { createDatabase } from "../dist/pool.js";
+
+const exec = promisify(execFile);
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const env = {
+  PGHOST: "127.0.0.1", PGDATABASE: "folio_test", PGPORT: "5432",
+  POSTGRES_PASSWORD: randomUUID(), APP_DB_PASSWORD: randomUUID(), MIGRATION_PASSWORD: randomUUID(),
+  REDIS_HOST: "127.0.0.1", REDIS_PORT: "6379", REDIS_PASSWORD: randomUUID(),
+};
+
+test("runtime validates required settings, role and pool bounds", () => {
+  const { MIGRATION_PASSWORD, POSTGRES_PASSWORD, ...runtime } = env;
+  assert.equal(readRuntimeEnv(runtime).postgres.user, "folio_app");
+  assert.equal(readRuntimeEnv(runtime).postgres.max, 5);
+  for (const key of Object.keys(runtime)) {
+    assert.throws(() => readRuntimeEnv({ ...runtime, [key]: "" }), new RegExp(key));
+  }
+  for (const [key, value] of [["DB_POOL_MAX", "21"], ["PGPORT", "0"], ["REDIS_PORT", "65536"], ["DB_POOL_MAX", "1.5"]]) {
+    assert.throws(() => readRuntimeEnv({ ...runtime, [key]: value }), new RegExp(key));
+  }
+  assert.throws(() => readDatabaseEnv(runtime, "migration"), /MIGRATION_PASSWORD/);
+});
+
+test("Compose roles, migration journal, seed and Redis configuration", async (t) => {
+  const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")
+    .withEnvironment({ ...env, PGPORT: "0", REDIS_PORT: "0" })
+    .withDefaultWaitStrategy(Wait.forHealthCheck())
+    .up();
+  t.after(() => stack.down({ removeVolumes: true }));
+  const postgres = stack.getContainer("postgres-1");
+  const redis = stack.getContainer("redis-1");
+  const settings = { ...env, PGPORT: String(postgres.getMappedPort(5432)), DB_POOL_MAX: "1" };
+  const tool = (name) => exec(process.execPath, [fileURLToPath(new URL(`../dist/${name}.js`, import.meta.url))], {
+    env: { ...process.env, ...settings }, timeout: 30000,
+  });
+  await Promise.all([tool("migrate"), tool("migrate")]);
+  for (let i = 0; i < 2; i++) assert.match((await tool("seed")).stdout, /No seed fixtures/);
+
+  const owner = new pg.Client(readDatabaseEnv(settings, "migration"));
+  await owner.connect();
+  try {
+    assert.deepEqual((await owner.query("SELECT * FROM drizzle.__drizzle_migrations")).rows, []);
+    assert.deepEqual((await owner.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")).rows, []);
+    await owner.query("CREATE TABLE public.fixture (id integer PRIMARY KEY)");
+  } finally {
+    await owner.end();
+  }
+  const runtime = createDatabase(settings);
+  try {
+    await runtime.db.execute(sql`INSERT INTO public.fixture VALUES (1)`);
+    const flags = await runtime.db.execute(sql`SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = current_user`);
+    assert.deepEqual(flags.rows, [{ rolsuper: false, rolbypassrls: false, rolcreaterole: false }]);
+    await assert.rejects(runtime.db.execute(sql`CREATE TABLE public.denied (id integer)`), (e) => e.cause?.code === "42501");
+    await assert.rejects(runtime.db.execute(sql`SELECT * FROM drizzle.__drizzle_migrations`), (e) => e.cause?.code === "42501");
+    const invalid = new pg.Client(readDatabaseEnv({ ...settings, APP_DB_PASSWORD: "incorrect" }, "runtime"));
+    await assert.rejects(invalid.connect(), { code: "28P01" });
+    await invalid.end();
+  } finally {
+    await runtime.close();
+  }
+  for (const [args, expected] of [
+    [["redis-cli", "PING"], "PONG"],
+    [["redis-cli", "--raw", "CONFIG", "GET", "appendonly"], "appendonly\nyes"],
+    [["redis-cli", "--raw", "CONFIG", "GET", "maxmemory-policy"], "maxmemory-policy\nnoeviction"],
+    [["env", "-u", "REDISCLI_AUTH", "redis-cli", "PING"], "NOAUTH Authentication required."],
+  ]) {
+    assert.equal((await redis.exec(args)).output.trim(), expected);
+  }
+});

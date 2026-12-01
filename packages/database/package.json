@@ -1,4 +1,26 @@
 {
   "name": "@folio/database",
-  "private": true
+  "private": true,
+  "type": "module",
+  "exports": "./dist/pool.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "generate": "drizzle-kit generate",
+    "migrate": "node --env-file-if-exists=../../.env --env-file-if-exists=../../.env.infra dist/migrate.js",
+    "seed": "node --env-file-if-exists=../../.env dist/seed.js",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@folio/config": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "testcontainers": "10.28.0"
+  }
 }

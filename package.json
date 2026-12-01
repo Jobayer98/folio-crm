@@ -7,7 +7,10 @@
   },
   "scripts": {
     "build": "turbo run build",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "db:generate": "pnpm --filter @folio/database generate",
+    "db:migrate": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database migrate",
+    "db:seed": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database seed"
   },
   "devDependencies": {
     "typescript": "5.9.3",
