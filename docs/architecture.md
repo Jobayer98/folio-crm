@@ -23,3 +23,7 @@ Lead conversion lock lead then resolve customer records; unique email conflict h
 Postgres source of truth. Relay claims bounded rows with SKIP LOCKED and expiring lease, commits, publishes stable job ID, records publication. Reconcile unprocessed events even after publish; consumer DB effects and processed marker atomic. Retry exponential backoff+jitter, max 5 attempts default; failed records visible to operator, replay authorized. Reminder generation increments on change; stale jobs no-op; revalidate immediately before email, acknowledge unavoidable send/cancel race. Provider idempotency if supported; email not exactly-once. Redis queue persistence/noeviction; no cache sharing that can evict queue keys.
 ## Operations
 Bound pool sizes across API/worker; timeouts and backpressure. Redis outage: fail closed for auth rate limits, preserve outbox, optional cache bypass. Liveness process only; readiness required dependencies per service. Dedicated migration job; expand/backfill/contract, lock timeout, concurrent indexes outside transaction. Encrypted offsite backup and restore drills. Never deploy without explicit approval.
+
+
+## Cross-cutting standards update
+Apply hybrid metadata-driven design: typed core, configurable pipelines, standard field registry and safe filter compiler. See metadata-driven-design.md. Security baseline applies from M01.

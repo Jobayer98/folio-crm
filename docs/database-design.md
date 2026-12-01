@@ -27,3 +27,7 @@ UUID PK, timestamptz created_at/updated_at where mutable, workspace_id NOT NULL 
 Add lead converted FKs in M05 after deals exist. Contact partial unique(workspace_id,normalized_email) WHERE archived_at IS NULL AND normalized_email IS NOT NULL. Deal contacts unique pair and partial unique primary per deal. Stage composite unique(workspace_id,pipeline_id,id) and matching deal FK. Activity/task CHECK num_nonnulls(lead_id,contact_id,company_id,deal_id)=1. History unique deal/sequence for deterministic order. Onboarding task unique source deal for automation (nullable source field added M07). Stage minimum and active membership validated transactionally. RLS on tenant tables, including join tables; bootstrap exception as architecture specifies.
 ## Index candidates
 Leads workspace/status/created_at/id; contacts normalized email; deals workspace/pipeline/stage/sort_order/id active partial; deals workspace/owner/created_at/id; tasks workspace/assignee/due_at; history workspace/deal/sequence; pending reminders remind_at; outbox available_at pending. Add search GIN/trigram indexes in M08 based on plans. No redundant indexes on unique keys. Verify EXPLAIN ANALYZE BUFFERS on seeded nonproduction data.
+
+
+## Cross-cutting standards update
+Apply durable bounds and normalization in validation-standards.md; numeric scale validated before insertion. No custom field tables or JSONB value columns in MVP.

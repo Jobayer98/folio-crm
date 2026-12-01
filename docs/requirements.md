@@ -31,3 +31,7 @@ Current-state won/lost metrics use closing timestamp in half-open [start,end) wo
 
 ## Excluded
 Custom fields, mailbox sync, workflow builder, marketing, invoicing, payments, AI scoring, support, native mobile, third-party integrations, billing. Transactional email is allowed. No design of deferred features.
+
+
+## Cross-cutting standards update
+Cross-cutting acceptance: security.md, validation-standards.md and engineering-standards.md apply to all features. Metadata-driven standard fields and pipelines are MVP; custom fields remain excluded.

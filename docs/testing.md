@@ -13,3 +13,7 @@ Each chore includes automated tests and a manual test script: prerequisites, see
 | Release | k6 documented workload, backup restore, migration compatibility, smoke tests, secrets scan |
 
 Manual approval is required after every chore. A failing test blocks DONE; record known failure and reproduction, never skip to pass. Performance targets measured against documented hardware/data/concurrency; record p50/p95/p99, error rate, pool wait, queue age and browser traces. No live email in automated tests; local mail catcher or fake provider. Review database invariants with SQL assertions, not just HTTP status.
+
+
+## Cross-cutting standards update
+Every applicable chore includes negative security and validation boundary tests, OpenAPI drift checks and reusable UI/overflow checks. See new standards documents.

@@ -8,3 +8,7 @@ Loading skeletons matching layout, empty state with useful CTA, error with retry
 CSS transform/opacity transitions 120–200ms, easing ease-out; no layout animation on large lists; honor prefers-reduced-motion (disable nonessential motion). No perpetual animations. Use CSS before animation libraries. Lazy-load heavy charts/board, server components where appropriate, small client boundaries, stable keys, virtualize only when measured, debounce search ~300ms and abort obsolete requests. Avoid unnecessary global state, effects and polling. Cleanup subscriptions, timers, observers, event listeners, object URLs and drag handlers on unmount. Never store unbounded lists or duplicate query data in state. Avoid blanket memoization; profile first.
 ## Acceptance
 Keyboard navigation, visible focus, semantic headings, labels, contrast WCAG AA, screen-reader status announcements, 320px mobile and 1440px desktop checks. Test loading/empty/error/success/permission states. Target p75 LCP <=2.5s, INP <=200ms, CLS <=0.1 on documented representative environment; not guarantees. Profile repeated workspace switches, 20 dialog open/close cycles and 50 board moves; after GC compare retained objects/heap trends, listener counts and requests. Investigate sustained growth or long tasks; record evidence, do not claim zero leaks from a single snapshot. No secrets/customer data in browser logs.
+
+
+## Cross-cutting standards update
+Follow reusable component, text overflow, zoom and input standards in engineering-standards.md and validation-standards.md.

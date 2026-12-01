@@ -16,3 +16,7 @@ Status: proposed baseline for owner review. These defaults resolve implementatio
 | D12 | API defaults and field bounds in contracts | Exact DTOs generated per chore; review before implementation |
 
 Append decisions with date, context, alternatives, choice, consequences, approval. Do not overwrite history. External email provider, domain, hosting credentials and budget require owner selection before deployment. No live infrastructure or code has been inspected or validated by this documentation kit.
+
+
+## Cross-cutting standards update
+Proposed refinements: hybrid metadata-driven MVP foundation; strict validation defaults, E.164 phone storage, OpenAPI generation and CI drift checks, reusable UI and security gates. Rate limits, password bounds and numeric caps are initial defaults for owner review; no change to deferred scope.

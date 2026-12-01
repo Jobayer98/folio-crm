@@ -1,6 +1,8 @@
 # Agent instructions — CRM MVP
 Read docs/requirements.md, architecture.md, database-design.md, api-contracts.md, ui-design.md, testing.md, decisions.md, progress.md and MVP-IMPLEMENTATION-PLAN.md before editing. Use docs/prompt.md for the current milestone. Requirements and decisions refine the original plan; do not silently resolve contradictions.
 
+Read security.md, validation-standards.md, engineering-standards.md and metadata-driven-design.md under docs/ as mandatory additional standards. Apply MVP sections only.
+
 ## Execution contract
 - Inspect existing code, git status and current progress first. Preserve unrelated changes. Never reset, delete user work, expose secrets or deploy without approval.
 - Work on exactly one numbered chore from the active milestone. Report intended files, acceptance criteria and dependencies before editing. Implement only that chore; stop after verification and request human review. Do not advance automatically.
@@ -16,3 +18,6 @@ Every tenant query, mutation, search, report and job must enforce tenant context
 
 ## End-of-chore report
 Summary; files changed; migrations; commands/results; manual test steps with expected results; security/performance considerations; blockers; next proposed chore. Stop for approval.
+
+## Mandatory cross-cutting gate
+For each applicable chore enforce security and validation standards, reuse UI components, update generated OpenAPI and typed client, test boundary and authorization cases, and report evidence. Do not defer these to M09.

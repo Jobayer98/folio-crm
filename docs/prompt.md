@@ -205,3 +205,7 @@ Implement Demo seed, README/ERD/OpenAPI and release checklist. Use the matching 
 Implement Owner-approved deployment and live smoke/restore evidence. Use the matching requirements, API/database contracts and UI/testing rules. Inspect prior approved dependencies; if missing, stop. Acceptance: the named behavior works, unauthorized/invalid inputs fail, relevant persistence invariants hold, applicable UI loading/empty/error/success states work, and tests demonstrate the behavior. Provide reproducible manual steps with expected results and changed files. Update progress for M10-C04 only and stop.
 
 Milestone gate: all chores approved; run the exit gate in MVP-IMPLEMENTATION-PLAN.md and record results before starting the next milestone.
+
+
+## Cross-cutting standards update
+All chore prompts inherit security.md, validation-standards.md, engineering-standards.md and metadata-driven-design.md. Report security/validation tests, generated OpenAPI changes and reusable UI decisions before REVIEW. M04 standard descriptors, M05 dynamic stages, M08 metadata endpoint/compiler; no custom fields.
