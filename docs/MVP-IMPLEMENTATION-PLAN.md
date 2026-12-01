@@ -71,13 +71,15 @@ Estimates are focused development days, not commitments. Each milestone includes
 
 ### M01 — Project foundation (1–2 days)
 
-- [ ] Initialize monorepo, web, API and worker applications.
-- [ ] Configure local PostgreSQL and Redis with Docker Compose.
-- [ ] Set up Drizzle, connection pooling, migrations and environment validation.
-- [ ] Add lint, type checks, test commands, CI and health endpoints.
-- [ ] Document local setup and add seed command infrastructure.
+- [x] Initialize monorepo, web, API and worker applications.
+- [x] Configure local PostgreSQL and Redis with Docker Compose.
+- [x] Set up Drizzle, connection pooling, migrations and environment validation.
+- [x] Add lint, type checks, test commands, CI and health endpoints.
+- [x] Document local setup and add seed command infrastructure.
 
 **Exit gate:** A fresh clone starts locally and CI passes.
+
+The owner approved all three M01 chores on 2026-12-01. A fresh local clone with the pending changes applied started successfully and all seven tests passed. The exit gate remains open pending a successful hosted GitHub Actions run for the approved revision. [Verification record](progress.md#2026-12-01--m01-c03--done)
 
 ### M02 — Authentication (2–3 days)
 
@@ -262,4 +264,4 @@ Estimated total: 19–29 focused development days (approximately 4–6 full-time
 - No implementation, deployment or performance validation has been performed by creating this plan.
 - After M10, review the MVP and discuss the Build later features individually. Do not design or implement them until their requirements and priority are agreed.
 
-**Next action:** Start M01 only. Review its exit gate before proceeding to M02.
+**Next action:** Record the passing hosted CI run for M01 before starting M02.

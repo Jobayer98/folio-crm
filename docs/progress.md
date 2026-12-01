@@ -4,7 +4,7 @@ Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, REVIEW, DONE (human approved). Only
 |---|---|---|---|
 | M01-C01 | Initialize pnpm/Turbo web/api/worker and shared packages; pin versions | DONE | Owner approved 2026-12-01. See review evidence below. |
 | M01-C02 | Docker Postgres/Redis, env validation, Drizzle pool/migration and seed tooling | DONE | Owner approved 2026-12-01. See review evidence below. |
-| M01-C03 | Health endpoints, lint/typecheck/test/build CI and fresh-clone README | NOT_STARTED | — |
+| M01-C03 | Health endpoints, lint/typecheck/test/build CI and fresh-clone README | DONE | Owner approved 2026-12-01. Local setup, outage recovery and CI commands verified. |
 | M02-C01 | Users/session/token migrations and password hashing | NOT_STARTED | — |
 | M02-C02 | Register/verify and local mail adapter plus client pages | NOT_STARTED | — |
 | M02-C03 | Login/refresh/logout, cookies/CSRF and client session handling | NOT_STARTED | — |
@@ -104,6 +104,41 @@ Manual review from the workspace root in PowerShell:
 4. Run `docker compose --env-file .env --env-file .env.infra exec -T redis redis-cli PING`. Expect PONG. To stop local services and retain the volumes, run `docker compose --env-file .env --env-file .env.infra down`.
 
 During local review, starting Compose resolved a refused migration connection. Synchronizing the existing runtime role password with the local environment resolved PostgreSQL error 28P01. Both commands then exited 0. A separate disposable Compose check confirmed Redis retained a fixture across restart. The infrastructure chore introduced no API routes or UI components. Pool sizing awaits load measurements. Repository lint and CI belong to M01-C03.
+
+### 2026-12-01 · M01-C03 · DONE
+
+M01-C01 and M01-C02 were approved before work began. The public health probes expose only process and aggregate dependency status. Liveness performs no external calls. Readiness shares concurrent checks, uses bounded PostgreSQL and authenticated Redis calls, and releases probe resources. Invalid query parameters return 400. Dependency failures return a generic 503 with a generated request ID. Both routes are read-only. No migrations, tenant access, seed changes or UI components were introduced.
+
+Changed files:
+
+- API implementation and tests — `apps/api/{package.json,src/main.ts,src/app.ts,src/health.ts,src/generate-openapi.ts,tests/health.test.mjs}`, `tests/workspace.test.mjs`, `packages/config/src/env.ts`, `packages/database/{package.json,src/pool.ts}`
+- Contract and client types — `docs/{api-contracts.md,openapi.json}`, `packages/contracts/{package.json,openapi.d.ts}`, `redocly.yaml`
+- Tooling and setup — `.github/workflows/ci.yml`, `biome.json`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.env.example`, `README.md`, `docs/progress.md`
+
+Local verification used Node 22.15.0, pnpm 12.14.0 and Docker Desktop. A fresh local clone of the approved baseline received the uncommitted C03 source files. It started with clean dependency and build directories, used the pnpm download store, and brought up a disposable Compose project on separate ports.
+
+| Command | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd install --frozen-lockfile` | 0 | Clean install succeeded. During dependency selection, the initial `pnpm.cmd install` exited 1 pending a lifecycle-script decision. The optional Scarf script is disabled. |
+| `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build` | 0 each | Biome passed, all seven typecheck/build prerequisites passed, and all five workspace builds succeeded. |
+| `pnpm.cmd test` | 0 | Seven tests across database, health and application suites. Disposable PostgreSQL and Redis were paused separately. Readiness returned 503, liveness stayed available and readiness recovered after each resume. Development docs matched the generated spec. Production docs returned 404. |
+| `pnpm.cmd openapi` | 0 | Spec validation and type generation succeeded. Both regenerated files matched their previous SHA-256 hashes. An early build caught a TypeScript overload error in the query timeout configuration and was corrected. |
+| `pnpm.cmd audit --audit-level high` | 0 | Initial exit 1 on high findings in Testcontainers' dependency tree. Updating and retesting Testcontainers cleared all high/critical findings. Four moderate advisories remain in esbuild, uuid, minimatch and glob. |
+| `docker compose --env-file .env --env-file .env.infra up -d --wait`, `pnpm.cmd db:migrate`, `pnpm.cmd db:seed` | 0 each | Both services healthy, journal current, seed connected with zero fixtures. HTTP readiness returned 200 on this stack. |
+| `docker run --rm -v "${PWD}:/repo:ro" -w /repo rhysd/actionlint:1.7.7 .github/workflows/ci.yml` | 0 | Workflow syntax and action inputs passed local validation. |
+
+Gitleaks v8.24.3 ran both `git --redact .` and `dir --redact .` in the clean review checkout before installation. Both exited 0 with zero findings. CI scans Git history, checks generated-file drift and compares pull requests to the base branch's contract when one exists. This is the first OpenAPI baseline.
+
+The first isolated Swagger smoke check failed on occupied default ports. Smoke tests now use OS-assigned ports reported by the child processes. A second failure identified an HTML 404 outside Nest's global prefix. Scoping the version prefix to the health controller preserved the existing JSON 404 behavior.
+
+Manual review:
+
+1. Follow the fresh-checkout steps in the root README. Start the API in development mode and use the loopback address printed after binding. No account is required.
+2. Request `GET /api/v1/health/live` and `GET /api/v1/health/ready`. Expect 200 and `{"data":{"status":"ok"}}`. Append `?verbose=1` to either route and expect 400 with code INVALID_INPUT.
+3. Open `/api/docs` for the two operations and `/api/docs-json` for the generated schema. Run `pnpm.cmd build` and `pnpm.cmd test` to reproduce dependency outage and recovery checks on isolated containers.
+4. Stop your review processes with Ctrl+C and use the README's Compose shutdown command to retain local data.
+
+The owner approved M01-C03 on 2026-12-01 under D10. All three M01 chores are DONE. The local workflow commands and fresh-checkout rehearsal passed. The remaining M01 exit-gate evidence is a successful hosted GitHub Actions run for the approved revision. At approval time this checkout had no configured Git remote. M02 remains NOT_STARTED.
 
 ## Release gate
 All original MVP checklist items approved; no deferred scope; deployment and restore evidence recorded.
