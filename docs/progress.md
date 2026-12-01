@@ -1,9 +1,9 @@
 # Progress tracker
-Initial state: NOT_STARTED; no repository implementation verified. Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, REVIEW, DONE (human approved). Only one active chore.
+Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, REVIEW, DONE (human approved). Only one active chore.
 | Chore | Description | Status | Evidence / approval |
 |---|---|---|---|
-| M01-C01 | Initialize pnpm/Turbo web/api/worker and shared packages; pin versions | REVIEW | Frozen install, 3 app type checks, 3 builds and 3 runtime smoke tests passed. Awaiting owner review. |
-| M01-C02 | Docker Postgres/Redis, env validation, Drizzle pool/migration and seed tooling | NOT_STARTED | — |
+| M01-C01 | Initialize pnpm/Turbo web/api/worker and shared packages; pin versions | DONE | Owner approved 2026-12-01. See review evidence below. |
+| M01-C02 | Docker Postgres/Redis, env validation, Drizzle pool/migration and seed tooling | DONE | Owner approved 2026-12-01. See review evidence below. |
 | M01-C03 | Health endpoints, lint/typecheck/test/build CI and fresh-clone README | NOT_STARTED | — |
 | M02-C01 | Users/session/token migrations and password hashing | NOT_STARTED | — |
 | M02-C02 | Register/verify and local mail adapter plus client pages | NOT_STARTED | — |
@@ -44,7 +44,6 @@ Initial state: NOT_STARTED; no repository implementation verified. Statuses: NOT
 | M10-C04 | Owner-approved deployment and live smoke/restore evidence | NOT_STARTED | — |
 ## Review log template
 Date / chore / status / files / migration / commands and results / manual steps and expected outcomes / known issues / decision IDs / human approval / next chore.
-
 ### 2026-12-01 · M01-C01 · REVIEW
 
 Three private applications and four private shared packages are discoverable by pnpm. The web app renders a static Folio CRM heading, the API listens on loopback, and the worker initializes and closes a standalone Nest context. Config supplies the strict TypeScript baseline. Contracts, database and events have manifests ready for their owning chores. Migration count is zero. The smoke tests use local processes and require no credentials or external services.
@@ -78,6 +77,33 @@ Manual review on Node 22.15.0 and pnpm 12.14.0, from the workspace root with por
 4. Run `pnpm.cmd --filter @folio/api start`. From another terminal run `curl.exe -i http://127.0.0.1:3001/unmapped`. Expect HTTP 404 with JSON containing `statusCode: 404`. Stop the API with Ctrl+C.
 5. Run `pnpm.cmd --filter @folio/worker start`. Expect Nest initialization and exit code 0. Run `node --test tests/workspace.test.mjs` to repeat the three runtime checks.
 
-Repository lint and CI belong to M01-C03. Runtime checks cover startup only. Performance targets remain unmeasured. Human approval is pending under D10. Next proposed chore after approval is M01-C02.
+Repository lint and CI belong to M01-C03. Runtime checks cover startup only. Performance targets remain unmeasured. The owner approved M01-C01 on 2026-12-01 under D10.
+
+### 2026-12-01 · M01-C02 · DONE
+
+Owner approved the local PostgreSQL and Redis foundation under D10. Compose binds both services to loopback. The API and worker validate runtime configuration. The bounded Drizzle pool uses a restricted login. A separate migration login initializes the Drizzle journal. M01 has zero CRM tables and zero seed fixtures.
+
+Changed files include the root Compose file, env examples, ignore rules, workspace manifests, lockfile and Turbo configuration, infrastructure/postgres/init.sql, the config and database packages, API and worker bootstraps and manifests, tests/workspace.test.mjs and this tracker.
+
+| Verification command | Result at review |
+|---|---|
+| `pnpm.cmd install` | Initial exit 1 on dependency build-script policy. Exit 0 after configuring the policy. |
+| `pnpm.cmd install --frozen-lockfile` | Exit 0. Lockfile accepted. |
+| `pnpm.cmd typecheck` and `pnpm.cmd build` | Exit 0 each. All workspace checks and builds passed. |
+| `docker compose --env-file .env.example --env-file .env.infra.example config --quiet` | Exit 0. Compose configuration validated. |
+| `pnpm.cmd db:generate` | Exit 0. Empty schema, zero pending changes. |
+| `pnpm.cmd db:migrate` and `pnpm.cmd db:seed` | Exit 0 each. Local journal current and runtime login connected. |
+| `pnpm.cmd --filter @folio/database test` | Exit 0. Two tests passed, including concurrent migrations, repeat seeds, denied DDL and journal access, wrong credentials, and Redis authentication and persistence settings. |
+| `node --test tests/workspace.test.mjs` | Exit 0. Three application startup tests passed. |
+
+Manual review from the workspace root in PowerShell:
+
+1. On a fresh checkout copy `.env.example` to `.env` and `.env.infra.example` to `.env.infra`. Preserve existing local settings. Use consistent migration credentials when both files define them.
+2. Run `docker compose --env-file .env --env-file .env.infra up -d --wait`. Expect healthy PostgreSQL and Redis containers.
+3. Run `pnpm.cmd db:migrate` twice, then `pnpm.cmd db:seed` twice. Expect migrations current and zero fixtures on each run.
+4. Run `docker compose --env-file .env --env-file .env.infra exec -T redis redis-cli PING`. Expect PONG. To stop local services and retain the volumes, run `docker compose --env-file .env --env-file .env.infra down`.
+
+During local review, starting Compose resolved a refused migration connection. Synchronizing the existing runtime role password with the local environment resolved PostgreSQL error 28P01. Both commands then exited 0. A separate disposable Compose check confirmed Redis retained a fixture across restart. The infrastructure chore introduced no API routes or UI components. Pool sizing awaits load measurements. Repository lint and CI belong to M01-C03.
+
 ## Release gate
 All original MVP checklist items approved; no deferred scope; deployment and restore evidence recorded.
