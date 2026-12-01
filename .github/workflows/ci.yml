@@ -1,0 +1,65 @@
+name: Foundation checks
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan Git history for secrets
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            zricethezav/gitleaks@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055 git --redact .
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.15.0
+      - run: npm install --global pnpm@12.14.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --audit-level high
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
+      - name: Validate and reproduce the API contract
+        run: |
+          pnpm openapi
+          git ls-files --error-unmatch docs/openapi.json packages/contracts/openapi.d.ts
+          git diff --exit-code HEAD -- docs/openapi.json packages/contracts/openapi.d.ts
+      - name: Read the approved contract for pull requests
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "$BASE:docs/openapi.json"; then
+            git show "$BASE:docs/openapi.json" > prior-openapi.json
+            echo "HAS_BASELINE=true" >> "$GITHUB_ENV"
+          fi
+      - uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342
+        if: env.HAS_BASELINE == 'true'
+        with:
+          base: prior-openapi.json
+          revision: docs/openapi.json
+          fail-on: ERR
+          review: 'false'
+          github-token: ''
+      - name: Verify documented local bootstrap
+        run: |
+          cp .env.example .env
+          cp .env.infra.example .env.infra
+          docker compose --env-file .env --env-file .env.infra up -d --wait
+          pnpm db:migrate
+          pnpm db:seed
+          node --env-file=.env apps/api/dist/main.js &
+          api_pid=$!
+          trap 'kill "$api_pid" || true' EXIT
+          curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:3001/api/v1/health/ready
+      - name: Stop local services
+        if: always() && hashFiles('.env.infra') != ''
+        run: docker compose --env-file .env --env-file .env.infra down
