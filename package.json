@@ -1,0 +1,16 @@
+{
+  "name": "folio-crm",
+  "private": true,
+  "packageManager": "pnpm@12.14.0",
+  "engines": {
+    "node": ">=22.15.0 <23"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "turbo": "2.11.13"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@folio/web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "typecheck": "next typegen && tsc --noEmit",
+    "start": "next start --hostname 127.0.0.1"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@folio/config": "workspace:*",
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0"
+  }
+}
