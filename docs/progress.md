@@ -5,7 +5,7 @@ Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, REVIEW, DONE (human approved). Only
 | M01-C01 | Initialize pnpm/Turbo web/api/worker and shared packages; pin versions | DONE | Owner approved 2026-12-01. See review evidence below. |
 | M01-C02 | Docker Postgres/Redis, env validation, Drizzle pool/migration and seed tooling | DONE | Owner approved 2026-12-01. See review evidence below. |
 | M01-C03 | Health endpoints, lint/typecheck/test/build CI and fresh-clone README | DONE | Owner approved 2026-12-01. Local setup, outage recovery and CI commands verified. |
-| M02-C01 | Users/session/token migrations and password hashing | NOT_STARTED | — |
+| M02-C01 | Users/session/token migrations and password hashing | REVIEW | Four authentication tables and Argon2id helpers verified. Ten tests passed. Owner approval pending. |
 | M02-C02 | Register/verify and local mail adapter plus client pages | NOT_STARTED | — |
 | M02-C03 | Login/refresh/logout, cookies/CSRF and client session handling | NOT_STARTED | — |
 | M02-C04 | Forgot/reset UI/API, replay and rate-limit tests | NOT_STARTED | — |
@@ -139,6 +139,39 @@ Manual review:
 4. Stop your review processes with Ctrl+C and use the README's Compose shutdown command to retain local data.
 
 The owner approved M01-C03 on 2026-12-01 under D10. All three M01 chores are DONE. The local workflow commands and fresh-checkout rehearsal passed. The remaining M01 exit-gate evidence is a successful hosted GitHub Actions run for the approved revision. At approval time this checkout had no configured Git remote. M02 remains NOT_STARTED.
+
+### 2026-12-01 · M02-C01 · REVIEW
+
+The hosted Foundation checks succeeded for the approved M01 revision `60bdac2`, satisfying the M02 entry gate. [GitHub Actions run](https://github.com/Jobayer98/folio-crm/actions/runs/46677311556)
+
+The additive Drizzle migration creates global users, sessions, password reset tokens and email verification tokens. Normalized emails are lowercase, unique and limited to 254 bytes. Names are limited to 200 code points. Stored passwords require Argon2id encoded format. Opaque token digest fields use unique 64-character lowercase hex values for SHA-256. PostgreSQL enforces user references, valid expiry and consumption timestamps, and same-user/same-family replacement links. These are global identity records. This chore adds no tenant tables, HTTP operations, UI or seed accounts.
+
+The API hashes and verifies the exact supplied password, including spaces and Unicode. It accepts 12–128 Unicode code points and rejects malformed surrogate input. The pinned native Argon2id implementation generates a fresh salt per hash. A local benchmark of five sequential hashes per setting averaged 49 ms at 19 MiB, 75 ms at 32 MiB and 128 ms at 64 MiB (two iterations, parallelism one). Selected 64 MiB for this implementation. Concurrency and production latency remain unmeasured.
+
+Changed files:
+
+- `packages/database/src/schema.ts`, `packages/database/package.json`, `packages/database/migrations/0000_auth_identity.sql`, `packages/database/migrations/meta/{0000_snapshot.json,_journal.json}`
+- `apps/api/src/auth/password.ts`, `apps/api/package.json`, `apps/api/tests/password.test.mjs`
+- `packages/database/tests/{foundation.test.mjs,auth-schema.mjs}`, `package.json`, `pnpm-lock.yaml`, `docs/progress.md`
+
+| Command | Exit | Result |
+|---|---:|---|
+| `pnpm.cmd install --frozen-lockfile` | 0 | Pinned dependency installed. |
+| `pnpm.cmd --filter @folio/database generate --name auth_identity`, then `pnpm.cmd db:generate` | 0 each | One migration generated; subsequent generation found no schema changes. |
+| `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build` | 0 each on final code | Initial typecheck rejected an ES2024 string API under the ES2022 target. Replaced it with a Unicode-aware surrogate check. |
+| `pnpm.cmd test` | 0 | Ten passed, zero skipped. Two simultaneous migrators recorded one journal entry on a disposable PostgreSQL instance. Tests checked constraints using runtime credentials, token consumption, password boundaries, salt variation, exact password verification and existing health/startup behavior. |
+| `pnpm.cmd --filter @folio/database test` | 0 | Three passed on a second isolated run, including exact email/name limits, forbidden session links, duplicate and malformed digests, and restricted DDL. |
+| `pnpm.cmd openapi`, then `git diff --exit-code -- docs/openapi.json packages/contracts/openapi.d.ts` | 0 each | No contract or generated-client drift. |
+| `pnpm.cmd audit --audit-level high` | 0 | Four moderate advisories, zero high or critical. |
+
+Manual review from the workspace root, with Node 22.15.0, pnpm 12.14.0 and Docker running Linux containers:
+
+1. Run `pnpm.cmd install --frozen-lockfile` and `pnpm.cmd build`. Expect successful installation and compilation.
+2. Run `node --test apps/api/tests/password.test.mjs`. Expect two passes for Argon2id, wrong passwords and Unicode boundaries.
+3. Run `pnpm.cmd --filter @folio/database test`. Expect three passes including the authentication constraint subtest. Testcontainers cleans up its database, Redis and volumes. No local account or password is required.
+4. To apply the migration to your own local development volume, use the README's Compose startup command, then run `pnpm.cmd db:migrate` twice. Expect “Database migrations are current” both times. Run `docker compose --env-file .env --env-file .env.infra exec postgres psql -U postgres -d folio -c "\dt public.*"` to see the four auth tables (substitute your configured database name if different).
+
+Only disposable databases were migrated during verification. If migration fails, correct the reported cause and rerun the transactional migrator. If a correction is needed after application, add a forward migration to preserve identity data. No functional blocker identified. Next proposed chore after approval is M02-C02, registration and verification.
 
 ## Release gate
 All original MVP checklist items approved; no deferred scope; deployment and restore evidence recorded.
