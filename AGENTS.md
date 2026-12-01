@@ -1,0 +1,18 @@
+# Agent instructions — CRM MVP
+Read docs/requirements.md, architecture.md, database-design.md, api-contracts.md, ui-design.md, testing.md, decisions.md, progress.md and MVP-IMPLEMENTATION-PLAN.md before editing. Use docs/prompt.md for the current milestone. Requirements and decisions refine the original plan; do not silently resolve contradictions.
+
+## Execution contract
+- Inspect existing code, git status and current progress first. Preserve unrelated changes. Never reset, delete user work, expose secrets or deploy without approval.
+- Work on exactly one numbered chore from the active milestone. Report intended files, acceptance criteria and dependencies before editing. Implement only that chore; stop after verification and request human review. Do not advance automatically.
+- For each vertical slice: migration and constraints, domain/service and authorization, API contract, integration tests, client query/mutation and UI states, browser tests, documentation. Foundation chores may be infrastructure-only.
+- Use strict TypeScript; no unexplained any, ignored errors, placeholder success, fake production data, disabled tests or speculative abstractions. Prefer existing conventions. Pin compatible dependencies and commit lockfile changes; no unnecessary packages.
+- Run relevant lint, typecheck, tests and build. Report exact commands, exit status and failures. Never claim tests ran if they did not. Update progress with evidence, changed files, manual test instructions and unresolved issues. Mark REVIEW, not DONE, until human approval.
+- Do not commit, push, install external services or run destructive migrations without explicit authorization. Local development commands are permitted. Never use production credentials in tests.
+- When commits are authorized, group related changes by purpose and omit agent co-author trailers.
+- If a genuine ambiguity affects security, data loss, scope or cost, stop and ask one specific question; otherwise use documented defaults and record the decision. Do not invent requirements.
+
+## Security and quality
+Every tenant query, mutation, search, report and job must enforce tenant context and appropriate resource policy. Use parameterized SQL, explicit DTOs, composite foreign keys, RLS and transactional audit/outbox. Never trust client roles or ownership. Do not hold DB transactions during network calls. No caching until measured; clear client state on identity/workspace change. Follow UI accessibility, cleanup and performance gates. Build later features are prohibited.
+
+## End-of-chore report
+Summary; files changed; migrations; commands/results; manual test steps with expected results; security/performance considerations; blockers; next proposed chore. Stop for approval.
