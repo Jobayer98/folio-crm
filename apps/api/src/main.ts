@@ -1,16 +1,17 @@
 import "reflect-metadata";
-import { readRuntimeEnv } from "@folio/config/env";
-import { Module } from "@nestjs/common";
-import { NestFactory } from "@nestjs/core";
-
-@Module({})
-class ApiModule {}
+import { readApiPort, readRuntimeEnv } from "@folio/config/env";
+import { SwaggerModule } from "@nestjs/swagger";
+import { createApp, openapi } from "./app.js";
 
 async function bootstrap() {
   readRuntimeEnv(process.env);
-  const app = await NestFactory.create(ApiModule);
+  const app = await createApp();
+  if (process.env.NODE_ENV === "development") {
+    SwaggerModule.setup("api/docs", app, openapi(app));
+  }
   app.enableShutdownHooks();
-  await app.listen(3001, "127.0.0.1");
+  await app.listen(readApiPort(process.env), "127.0.0.1");
+  console.log(`API listening at ${await app.getUrl()}`);
 }
 
 bootstrap().catch((error: unknown) => {

@@ -30,6 +30,11 @@ export function readPoolEnv(env: Environment) {
   return { ...readDatabaseEnv(env, "runtime"), max: integer(env, "DB_POOL_MAX", 20, 5) };
 }
 
+export function readApiPort(env: Environment) {
+  // Port zero lets the OS allocate an isolated listener for smoke tests.
+  return env.API_PORT === "0" ? 0 : integer(env, "API_PORT", 65535, 3001);
+}
+
 export function readRuntimeEnv(env: Environment) {
   return {
     postgres: readPoolEnv(env),

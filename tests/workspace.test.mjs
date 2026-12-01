@@ -9,9 +9,9 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const env = { ...process.env, ...parseEnv(readFileSync(new URL("../.env.example", import.meta.url), "utf8")) };
 
-// Run from the workspace root after building, with ports 3000 and 3001 free.
-async function startServer(t, args, cwd, ready) {
-  const child = spawn(process.execPath, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+// Each child binds its own OS-assigned loopback port.
+async function startServer(t, args, cwd, ready, environment = env) {
+  const child = spawn(process.execPath, args, { cwd, env: environment, stdio: ["ignore", "pipe", "pipe"] });
   const closed = once(child, "close");
   let output = "";
   for (const stream of [child.stdout, child.stderr]) {
@@ -26,21 +26,36 @@ async function startServer(t, args, cwd, ready) {
     assert.ok(child.exitCode === null && Date.now() < deadline, output);
     await delay(100);
   }
+  const origin = output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  assert.ok(origin, "Expected the child to report its listening address");
+  return origin;
 }
 
 test("web serves the Folio home page", async (t) => {
   const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
-  await startServer(t, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "3000"], "apps/web", /Ready in/i);
-  const response = await fetch("http://127.0.0.1:3000");
+  const origin = await startServer(t, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"], "apps/web", /Ready in/i);
+  const response = await fetch(origin);
   assert.equal(response.status, 200);
   assert.match(await response.text(), /<h1>Folio CRM<\/h1>/);
 });
 
 test("API starts and rejects an unknown route", async (t) => {
-  await startServer(t, ["dist/main.js"], "apps/api", /Nest application successfully started/);
-  const response = await fetch("http://127.0.0.1:3001/unmapped");
+  const origin = await startServer(t, ["dist/main.js"], "apps/api", /API listening at http:\/\/127\.0\.0\.1:\d+/, { ...env, API_PORT: "0", NODE_ENV: "production" });
+  const response = await fetch(`${origin}/unmapped`);
   assert.equal(response.status, 404);
   assert.equal((await response.json()).statusCode, 404);
+  assert.equal((await fetch(`${origin}/api/docs-json`)).status, 404);
+  assert.equal((await fetch(`${origin}/api/docs`)).status, 404);
+});
+
+test("development Swagger serves the generated contract", async (t) => {
+  const origin = await startServer(t, ["dist/main.js"], "apps/api", /API listening at http:\/\/127\.0\.0\.1:\d+/, { ...env, API_PORT: "0", NODE_ENV: "development" });
+  const ui = await fetch(`${origin}/api/docs`);
+  assert.equal(ui.status, 200);
+  assert.match(await ui.text(), /swagger-ui/i);
+  const spec = await fetch(`${origin}/api/docs-json`);
+  assert.equal(spec.status, 200);
+  assert.deepEqual(await spec.json(), JSON.parse(readFileSync(new URL("../docs/openapi.json", import.meta.url), "utf8")));
 });
 
 test("worker initializes its application context and exits cleanly", () => {

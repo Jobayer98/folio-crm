@@ -10,10 +10,15 @@
     "typecheck": "turbo run typecheck",
     "db:generate": "pnpm --filter @folio/database generate",
     "db:migrate": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database migrate",
-    "db:seed": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database seed"
+    "db:seed": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database seed",
+    "lint": "biome lint . --error-on-warnings",
+    "test": "pnpm --filter @folio/database test && node --test apps/api/tests/health.test.mjs tests/workspace.test.mjs",
+    "openapi": "turbo run build --filter=@folio/api && node apps/api/dist/generate-openapi.js && openapi-typescript docs/openapi.json -o packages/contracts/openapi.d.ts"
   },
   "devDependencies": {
     "typescript": "5.9.3",
-    "turbo": "2.11.13"
+    "turbo": "2.11.13",
+    "@biomejs/biome": "2.6.9",
+    "openapi-typescript": "7.13.0"
   }
 }

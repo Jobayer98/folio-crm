@@ -11,5 +11,10 @@ export function createDatabase(env: NodeJS.ProcessEnv) {
     lock_timeout: 5000,
   });
   pool.on("error", () => console.error("Idle PostgreSQL connection lost"));
-  return { db: drizzle(pool), close: () => pool.end() };
+  const probe = { text: "SELECT 1", query_timeout: 2000 };
+  return {
+    db: drizzle(pool),
+    ping: () => pool.query(probe),
+    close: () => pool.end(),
+  };
 }

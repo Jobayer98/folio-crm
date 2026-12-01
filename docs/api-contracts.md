@@ -18,4 +18,6 @@ Auth default: same-origin HttpOnly Secure production cookies, SameSite=Lax, acce
 
 
 ## Cross-cutting standards update
+Public health probes under `/api/v1/health` accept GET with no query parameters. Both return `{data:{status:"ok"}}` on success. `/live` checks the process. `/ready` executes a read-only PostgreSQL probe and authenticated Redis PING, returning 503 with code UNAVAILABLE on failure. Unknown query parameters return 400 with code INVALID_INPUT. No account or workspace is required. The generated contract is in `docs/openapi.json`.
+
 Exact validation defaults are in validation-standards.md; generated OpenAPI workflow in engineering-standards.md. M08 adds scoped standard field metadata endpoint per metadata-driven-design.md. Runtime DTOs and generated spec must agree.
