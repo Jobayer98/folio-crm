@@ -1,0 +1,286 @@
+import assert from "node:assert/strict";
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+
+const repo = fileURLToPath(new URL("../", import.meta.url));
+const source = /\.[cm]?[jt]sx?$/;
+const skip = new Set(["node_modules", "dist", ".next", ".turbo", "tests", "coverage"]);
+function* sources(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const file = join(dir, entry.name);
+    if (entry.isDirectory() && !skip.has(entry.name)) yield* sources(file);
+    else if (entry.isFile() && source.test(entry.name) && entry.name !== "next-env.d.ts") yield file;
+  }
+}
+
+function dependencies(file) {
+  const ast = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
+  const imports = [];
+  function visit(node) {
+    let argument;
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) argument = node.moduleSpecifier;
+    if (ts.isExternalModuleReference(node)) argument = node.expression;
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) argument = node.argument.literal;
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === "require"))
+    ) {
+      argument = node.arguments[0];
+      if (!argument || !ts.isStringLiteralLike(argument)) {
+        throw new Error(`${file}: computed module dependency cannot be checked; use a literal import`);
+      }
+    }
+    if (argument && ts.isStringLiteralLike(argument)) imports.push(argument.text);
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  return imports;
+}
+
+function context(path) {
+  const [group, workspace, folder, feature] = path.split("/");
+  if (group === "apps" && workspace === "api" && folder === "src") {
+    return path.split("/").length > 4 ? `api:${feature}` : "api:bootstrap";
+  }
+  if (group === "apps" && workspace === "worker" && folder === "src") {
+    return path.split("/").length > 4 ? `worker:${feature}` : "worker:bootstrap";
+  }
+  if (group === "apps" && workspace === "web" && folder === "features") return `web:${feature}`;
+  if (group === "apps" && workspace === "web") return `web-shell:${folder}`;
+  return `${group}/${workspace}`;
+}
+
+function cycles(graph) {
+  const done = new Set();
+  const active = new Set();
+  const errors = [];
+  function visit(node) {
+    if (active.has(node)) {
+      const path = [...active];
+      errors.push(`cycle: ${[...path.slice(path.indexOf(node)), node].join(" -> ")}`);
+      return;
+    }
+    if (done.has(node)) return;
+    active.add(node);
+    for (const target of graph.get(node) ?? []) visit(target);
+    active.delete(node);
+    done.add(node);
+  }
+  for (const node of graph.keys()) visit(node);
+  return errors;
+}
+
+function inspect(root) {
+  const errors = [];
+  const units = new Map();
+  const fileGraph = new Map();
+  const moduleGraph = new Map();
+  const edges = (graph, a, b) => {
+    if (!graph.has(a)) graph.set(a, new Set());
+    graph.get(a).add(b);
+  };
+  const local = (file) => relative(root, file).split(sep).join("/");
+  for (const group of ["apps", "packages"]) {
+    for (const entry of readdirSync(join(root, group), { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const unit = `${group}/${entry.name}`;
+      const dir = join(root, unit);
+      const manifest = join(dir, "package.json");
+      const pkg = existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")) : {};
+      units.set(pkg.name ?? `@folio/${entry.name}`, { unit, dir, pkg });
+    }
+  }
+  function workspacePolicy(from, dest, report) {
+    if (dest.startsWith("apps/")) report("application internals are private");
+    if (
+      ["apps/web", "packages/api-client", "packages/contracts", "packages/events"].includes(from) &&
+      ["packages/database", "packages/config"].includes(dest)
+    )
+      report("server infrastructure in a client or contract");
+    const sharedDependencies = {
+      "packages/config": [],
+      "packages/contracts": [],
+      "packages/events": ["packages/contracts"],
+      "packages/database": ["packages/config"],
+      "packages/api-client": ["packages/contracts"],
+    };
+    if (sharedDependencies[from] && !sharedDependencies[from].includes(dest))
+      report("shared package depends on a higher layer");
+  }
+  for (const { unit, dir, pkg } of units.values()) {
+    for (const name of Object.keys({
+      ...pkg.dependencies,
+      ...pkg.optionalDependencies,
+      ...pkg.peerDependencies,
+    })) {
+      const dest = units.get(name)?.unit;
+      if (dest) {
+        edges(moduleGraph, unit, dest);
+        workspacePolicy(unit, dest, (message) => errors.push(`${unit}/package.json: ${message}: ${name}`));
+      }
+    }
+    const config = join(dir, "tsconfig.json");
+    const options = existsSync(config)
+      ? ts.parseJsonConfigFileContent(ts.readConfigFile(config, ts.sys.readFile).config, ts.sys, dir).options
+      : { moduleResolution: ts.ModuleResolutionKind.Bundler };
+    const sourceDir = unit === "apps/web" ? dir : join(dir, "src");
+    if (!existsSync(sourceDir)) continue;
+    for (const file of sources(sourceDir)) {
+      const from = local(file);
+      const owner = context(from);
+      if (
+        owner === "api:bootstrap" &&
+        !["main.ts", "app.ts", "generate-openapi.ts"].includes(from.split("/").at(-1))
+      ) {
+        errors.push(`${from}: place production code inside its owning context`);
+      }
+      for (const spec of dependencies(file)) {
+        const report = (message) => errors.push(`${from}: ${message}: ${spec}`);
+        const [, name, subpath] = /^(@folio\/[^/]+)(?:\/(.+))?$/.exec(spec) ?? [];
+        if (name) {
+          const target = units.get(name);
+          if (!target) {
+            report("unknown workspace package");
+            continue;
+          }
+          workspacePolicy(unit, target.unit, report);
+          if (from.endsWith("/public.ts") && name === "@folio/database")
+            report("persistence import in public interface");
+          const key = subpath ? `./${subpath}` : ".";
+          if (!Object.hasOwn(target.pkg.exports ?? {}, key)) report("use an explicit package export");
+          if (
+            name === "@folio/database" &&
+            subpath?.startsWith("schema") &&
+            (subpath === "schema" || owner !== `api:${subpath.slice("schema/".length)}`)
+          )
+            report("foreign or aggregate table schema");
+          edges(moduleGraph, owner, target.unit);
+          continue;
+        }
+        if (
+          ["apps/web", "packages/contracts", "packages/api-client", "packages/events"].includes(unit) &&
+          /^(?:@nestjs\/|pg$|drizzle-orm(?:\/|$)|ioredis$|node:)/.test(spec)
+        )
+          report("server dependency in browser-safe code");
+        if (from.endsWith("/public.ts") && /^(?:pg$|drizzle-orm(?:\/|$))/.test(spec))
+          report("persistence import in public interface");
+        const resolved = ts.resolveModuleName(spec, file, options, ts.sys).resolvedModule?.resolvedFileName;
+        if (!resolved && !spec.startsWith(".")) continue;
+        const to = local(resolved ?? resolve(dirname(file), spec));
+        if (to.split("/").includes("node_modules")) {
+          if (spec.startsWith(".")) report("use the package entry point");
+          continue;
+        }
+        if (to.split("/").includes("dist")) report("compiled output import in source");
+        const destUnit = to.split("/").slice(0, 2).join("/");
+        if (destUnit !== unit) {
+          report("cross-workspace path must use a public package export");
+          continue;
+        }
+        if (to.split("/").includes("tests") || (unit !== "apps/web" && !to.startsWith(`${unit}/src/`))) {
+          report("production source depends on a fixture or tooling");
+        }
+        const dest = context(to);
+        if (owner !== dest) {
+          edges(moduleGraph, owner, dest);
+          if (owner.startsWith("api:")) {
+            const publicFile = /^apps\/api\/src\/[^/]+\/public\.ts$/.test(to);
+            const wiring =
+              /^apps\/api\/src\/[^/]+\/module\.ts$/.test(to) &&
+              (from === "apps/api/src/app.ts" || from.endsWith("/module.ts"));
+            if (!publicFile && !wiring) report("private API context import");
+          }
+          if (owner.startsWith("web:") && dest.startsWith("web:") && !to.endsWith("/public.ts"))
+            report("private web feature import");
+          if (owner.startsWith("worker:") && dest.startsWith("worker:") && !to.endsWith("/public.ts")) {
+            const wiring =
+              to.endsWith("/module.ts") &&
+              (from === "apps/worker/src/main.ts" || from.endsWith("/module.ts"));
+            if (!wiring) report("private worker module import");
+          }
+          if (owner === "web-shell:components" && dest.startsWith("web:"))
+            report("shared UI depends on a feature");
+        }
+        edges(fileGraph, from, to);
+      }
+    }
+  }
+  return [...errors, ...cycles(moduleGraph), ...cycles(fileGraph)];
+}
+
+test("production dependencies respect context, workspace and schema ownership", () => {
+  assert.deepEqual(inspect(repo), []);
+});
+
+test("boundary rules accept public calls and reject private, cyclic and foreign schema dependencies", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "folio-boundaries-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  function put(path, content) {
+    const file = join(root, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, content);
+  }
+  put(
+    "packages/database/package.json",
+    JSON.stringify({ name: "@folio/database", exports: { "./schema/auth": "./dist/schema/auth.js" } }),
+  );
+  put("apps/api/src/auth/public.ts", "export type Account = {id:string};");
+  put("apps/api/src/auth/private.ts", "export const value = 1;");
+  put("apps/api/src/tasks/public.ts", "export interface Task { id:string }");
+  put(
+    "apps/api/tsconfig.json",
+    JSON.stringify({ compilerOptions: { baseUrl: ".", paths: { "@identity/*": ["src/auth/*"] } } }),
+  );
+  put("apps/api/src/tasks/service.ts", "import type {Account} from '../auth/public.js';");
+  put("apps/worker/src/main.ts", "import './relay/module.js';");
+  put("apps/worker/src/relay/module.ts", "export class RelayModule {}");
+  assert.deepEqual(inspect(root), []);
+  put("apps/worker/src/mail/handler.ts", "import '../relay/private.js';");
+  put("apps/worker/src/relay/private.ts", "export const id = 1;");
+  put("apps/api/src/auth/public.ts", "export { users } from '@folio/database/schema/auth';");
+  put("apps/api/src/auth/consumer.ts", "export type {Task} from '../tasks/public.js';");
+  put(
+    "apps/api/src/tasks/service.ts",
+    `
+    import type {Account} from '../auth/public.js';
+    export {value} from '@identity/private';
+    import('@folio/database/schema/auth');
+    require('@folio/database/src/pool');
+  `,
+  );
+  put(
+    "apps/web/features/tasks/query.ts",
+    "import '../../../api/src/auth/private'; import '@folio/database/schema/auth';",
+  );
+  const violations = inspect(root).join("\n");
+  for (const rule of [
+    "private API context import",
+    "foreign or aggregate table schema",
+    "explicit package export",
+    "cross-workspace path",
+    "server infrastructure",
+    "cycle: api:",
+  ])
+    assert.ok(violations.includes(rule), violations);
+  assert.match(violations, /private API context import: @identity\/private/);
+  assert.match(violations, /private worker module import/);
+  assert.match(violations, /persistence import in public interface/);
+  put("apps/api/src/auth/a.ts", "import './b.js';");
+  put("apps/api/src/auth/b.ts", "import './a.js';");
+  assert.match(inspect(root).join("\n"), /cycle: apps\/api\/src\/auth\/[ab]\.ts/);
+  put("apps/api/src/tasks/dynamic.ts", "const name = getModuleName(); import(name);");
+  assert.throws(() => inspect(root), /computed module dependency/);
+});

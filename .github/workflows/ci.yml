@@ -24,6 +24,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit --audit-level high
       - run: pnpm lint
+      - run: pnpm architecture:check
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm --filter @folio/api exec playwright install --with-deps chromium
