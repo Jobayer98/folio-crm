@@ -77,6 +77,8 @@ Estimates are focused development days, not commitments. Each milestone includes
 - [x] Add lint, type checks, test commands, CI and health endpoints.
 - [x] Document local setup and add seed command infrastructure.
 
+Foundation owns the OpenAPI tooling. The original generator and health contract shipped in M01. D13 introduces modular YAML, deterministic bundling, generated types and baseline comparison. Each subsequent API chore maintains its module and records runtime contract and Swagger checks. The separate D13 application cutover requires owner review.
+
 **Exit gate:** A fresh clone starts locally and CI passes.
 
 The owner approved all three M01 chores on 2026-12-01. A fresh local clone with the pending changes applied started successfully and all seven tests passed. The exit gate remains open pending a successful hosted GitHub Actions run for the approved revision. [Verification record](progress.md#2026-12-01--m01-c03--done)

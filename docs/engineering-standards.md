@@ -1,8 +1,9 @@
 # Engineering standards
 ## API documentation as a deliverable
-- NestJS @nestjs/swagger generates OpenAPI from explicit DTOs and decorators. Configure DocumentBuilder with version, tags, cookie auth and CSRF header; document actual security scheme, not fictitious bearer auth. Stable operation IDs. Swagger UI at /api/docs and JSON at /api/docs-json in development; disable or protect in production. Never include real credentials or customer data in examples.
-- Every endpoint documents path/query/header/body, required vs nullable fields, formats, bounds, enums, examples, success and applicable 400/401/403/404/409/429/503 errors using shared error DTOs. Explicitly describe idempotency, pagination, authorization and conflict behavior. Use explicit schemas for nested filter unions and decimal strings. Runtime validation and OpenAPI must agree; Swagger decorators alone do not validate.
-- Generate deterministic OpenAPI artifact (docs/openapi.json) via repository script, validate/lint spec in CI, check drift against committed artifact, detect breaking changes against approved baseline. Generate typed client types from spec when API exists; no hand-copied response interfaces. Keep api-contracts.md for semantic rules. Update spec, client and tests in same chore. Foundation establishes tooling when API scaffold exists; no fake endpoints.
+
+Maintain the wire contract in `docs/openapi/openapi.yaml` and its referenced modules. Pin Redocly CLI and openapi-typescript in the workspace lockfile. Use the pinned oasdiff image for local and CI comparisons. Commit the bundled JSON and generated TypeScript with their YAML source. Review the source change, then reproduce both artifacts in CI. Never maintain an independent Swagger specification.
+
+Each API change follows the ordered checklist in [the contract guide](openapi/README.md). Keep runtime DTO validation, authorization and transaction rules in the server. Test a representative success and each applicable failure against the bundle. The application migration adds openapi-fetch and an OpenAPI 3.0 request/response validator for integration tests. Pin each at adoption after checking compatibility with the repository's Node, TypeScript and module targets.
 
 ## Reusable UI and frontend quality
 - Use shadcn primitives and design tokens. Organize components/ui (primitives), components/shared (FormField, EmailInput, PhoneInput, MoneyInput, DataTable, Pagination, FilterBuilder, EmptyState, ErrorState, ConfirmDialog, StatusBadge), features/<module> (domain composition). Extract after genuine reuse; no universal mega-component. Typed props, accessible labels/focus/error associations, consistent loading and disabled states.
@@ -10,4 +11,5 @@
 - Follow ui-design.md motion and performance targets. Transform/opacity 120–200ms, reduced motion, cleanup effects/listeners/timers/observers, abort obsolete requests, bounded caches, workspace-scoped keys. Profile before memoizing or virtualizing. Test repeated navigation, dialogs and drag operations for retained objects and lag; document actual results.
 
 ## Code and review
+
 Strict TypeScript, explicit domain errors, thin controllers, services own transactions, repositories scope queries. No arbitrary SQL, duplicated constants, silent catch, unbounded queries or speculative abstraction. Use migrations with constraints and rollback/forward recovery plan. Review N+1, pool usage, race conditions, accessibility and error states. Add tests with real PostgreSQL/Redis where relevant. Each chore report includes API spec diff, validation boundaries, reusable components, security checks and manual test steps. No future-scope implementation without approval.

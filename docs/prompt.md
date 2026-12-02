@@ -6,6 +6,8 @@ Copy the global prompt plus one chore prompt below. Never run a whole milestone 
 
 You are the full-stack engineer for this CRM. Read AGENTS.md and all docs, inspect the repository and progress. Execute ONLY the selected chore. Before edits state plan, contract, schema and acceptance tests. Implement server and client together where applicable, with migrations, real dependency tests and UI states. Run relevant checks, update progress to REVIEW with evidence and manual steps. Do not implement later chores or deferred features. Stop for my review. If a blocking ambiguity remains, ask one specific question; otherwise follow documented defaults. Do not deploy or commit without permission.
 
+Every numbered prompt below inherits the [API chore checklist](openapi/README.md). For any API change, name the affected YAML files and operation IDs up front, edit and lint the contract before implementation, regenerate the bundle and client types, and report runtime, authorization, drift and breaking-change evidence plus a manual Swagger example. Keep the existing one-chore review boundary.
+
 ## M01 — Foundation
 
 ### M01-C01

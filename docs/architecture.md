@@ -15,6 +15,12 @@ flowchart LR
 Same origin /api routed to API; private database and Redis. Worker and relay independently runnable from apps/worker. Single VPS initially; no HA guarantee.
 ## Repository
 apps/web, apps/api, apps/worker; packages/database (schema/migrations/seeds), contracts (DTO schemas/types), config, events; infrastructure; docs. API modules auth, workspaces, memberships, teams, leads, contacts, companies, pipelines, deals, activities, tasks, analytics, audit, outbox. Controller validates/dispatches; service owns use case/transaction; policy checks actions and scope; repository takes transaction context; queries handle read models. No cross-module repository access except explicit transaction-aware service interfaces. No generic repository framework.
+## API contracts
+
+Module owners maintain paths and schemas under `docs/openapi/modules/`. The root composes them with shared parameters, security schemes and responses. Redocly bundles the YAML into `docs/openapi/generated/openapi.json`. Openapi-typescript reads this artifact today. Swagger UI and runtime contract tests will consume it at application cutover. The generated client schema lives under `packages/api-client/src/generated/`. Browser-safe input validation remains in `packages/contracts`.
+
+The client migration places transport, CSRF handling and error parsing in `packages/api-client`. Nest owns runtime validation, membership and resource policy, transactions and persistence. The current Swagger mount and existing client imports move together after approval and parity checks. [Migration sequence](openapi/README.md)
+
 ## Request path
 Authenticate → active membership → role permission → tenant-scoped resource → ownership policy → transaction/business rules → response. Use request ID and structured errors. For tenant transactions set_config('app.workspace_id', workspaceId, true) on same pooled connection; RLS uses NULLIF(current_setting('app.workspace_id',true),'')::uuid in USING and WITH CHECK. App role non-owner/no BYPASSRLS; migration role separate. Bootstrap membership lookup and workspace creation use narrowly scoped privileged operations with explicit identity checks, not a general RLS bypass. Test pool reuse. Worker tenant context from persisted event, never arbitrary queue payload alone.
 ## Consistency

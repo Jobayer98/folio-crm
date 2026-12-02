@@ -18,5 +18,11 @@ Status: proposed baseline for owner review. These defaults resolve implementatio
 Append decisions with date, context, alternatives, choice, consequences, approval. Do not overwrite history. External email provider, domain, hosting credentials and budget require owner selection before deployment. No live infrastructure or code has been inspected or validated by this documentation kit.
 
 
+## D13 · Modular contract-first OpenAPI · 2026-12-02
+
+**Decision for review.** Adopt OpenAPI 3.0.3 for the existing v1 API. The legacy generator emitted 3.0.0. Staying in the 3.0 schema dialect preserves current nullability and schema semantics across Swagger UI, Redocly, openapi-typescript and oasdiff. Revisit 3.1 if the API requires its JSON Schema features and the runtime validator supports them.
+
+The growing decorator-generated document couples design review to Nest builds. An independently edited JSON file would duplicate authorship. Module YAML provides one reviewable source, while committed JSON and generated TypeScript support reproducible builds, diffs against earlier revisions and offline consumers. The cost is generated-file churn and the need for independent runtime tests. Keep the working Nest and frontend paths during migration, verify wire parity, then replace their inputs in one approved application change. The selected tool versions are pinned in the workspace and diff script. Owner approval for application cutover is pending.
+
 ## Cross-cutting standards update
 Proposed refinements: hybrid metadata-driven MVP foundation; strict validation defaults, E.164 phone storage, OpenAPI generation and CI drift checks, reusable UI and security gates. Rate limits, password bounds and numeric caps are initial defaults for owner review; no change to deferred scope.

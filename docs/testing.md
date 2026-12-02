@@ -15,5 +15,11 @@ Each chore includes automated tests and a manual test script: prerequisites, see
 Manual approval is required after every chore. A failing test blocks DONE; record known failure and reproduction, never skip to pass. Performance targets measured against documented hardware/data/concurrency; record p50/p95/p99, error rate, pool wait, queue age and browser traces. No live email in automated tests; local mail catcher or fake provider. Review database invariants with SQL assertions, not just HTTP status.
 
 
+## Contract and implementation checks
+
+Run `pnpm api:check` and `pnpm api:diff <reviewed-base-sha>`. CI checks generated drift, reference resolution, unique operation IDs and operation coverage. During migration it compares YAML against the existing controller-derived wire contract. At runtime cutover, enumerate mounted business routes independently and compare method/path pairs in both directions, excluding explicitly named infrastructure routes such as Swagger itself.
+
+For each operation, drive a real application request through the normal HTTP entry point. Use an OpenAPI 3.0-compatible validator against the bundle to validate method, path, media type, headers, status and response body. Positive requests must satisfy the documented input rules after declared normalization. For deliberately invalid requests, assert the expected violation, send them to the server and validate the actual error response. A mismatch or undocumented operation/status fails CI. Test missing Origin/CSRF or authentication, denied roles, cross-tenant identifiers, expired/replayed tokens, concurrent writes and stale-version conflicts as applicable. Assert persisted effects independently in PostgreSQL. Exercise the development docs routes and verify production access restrictions.
+
 ## Cross-cutting standards update
 Every applicable chore includes negative security and validation boundary tests, OpenAPI drift checks and reusable UI/overflow checks. See new standards documents.

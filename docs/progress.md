@@ -42,6 +42,10 @@ Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, REVIEW, DONE (human approved). Only
 | M10-C02 | Backup/restore procedure, alerts and staging smoke tests | NOT_STARTED | — |
 | M10-C03 | Demo seed, README/ERD/OpenAPI and release checklist | NOT_STARTED | — |
 | M10-C04 | Owner-approved deployment and live smoke/restore evidence | NOT_STARTED | — |
+## Contract acceptance for API chores
+
+Record the changed module YAML and operation IDs, generated bundle/types, exact lint, drift and baseline-diff commands, baseline SHA, runtime request/response and authorization evidence, and a manual Swagger example with expected status. Record inapplicable checks and outstanding migration work explicitly. Historical command results below describe the tooling used at the time.
+
 ## Review log template
 Date / chore / status / files / migration / commands and results / manual steps and expected outcomes / known issues / decision IDs / human approval / next chore.
 ### 2026-12-01 · M01-C01 · REVIEW
@@ -205,6 +209,27 @@ Changed files, relative to the workspace root:
 | `pnpm.cmd audit --audit-level high` | 0 | Five moderate advisories reported. |
 
 No functional blocker identified. Owner review is pending under D10. Next proposed chore after approval is M02-C03 (login, refresh, logout and client session handling).
+
+### 2026-12-02 · D13 documentation and tooling · REVIEW
+
+The YAML contract includes the two health probes and the three CSRF, registration and verification operations. All five operation IDs, 14 named wire schemas and the CSRF security scheme were retained. The existing Nest Swagger mount and auth client still use the legacy artifacts. The [contract guide](openapi/README.md) records the consumer migration, manual Swagger check and approval boundary. Database schema and numbered milestone statuses are unaffected.
+
+Files changed for this review:
+
+- Standards and entry points — `AGENTS.md`, `README.md` and `docs/{architecture,api-contracts,engineering-standards,testing,security,validation-standards,metadata-driven-design,ui-design,requirements,prompt,progress,MVP-IMPLEMENTATION-PLAN,decisions}.md`.
+- Canonical contract — `docs/openapi/{README.md,openapi.yaml}`, `modules/{health,auth}/{paths,schemas}.yaml` and `shared/{parameters,responses,schemas,security}.yaml` under that directory.
+- Generated artifacts — `docs/openapi/generated/openapi.json` and `packages/api-client/src/generated/schema.ts`.
+- Tooling — `package.json`, `pnpm-lock.yaml`, `redocly.yaml`, `scripts/{check-api,diff-api}.mjs`, `.gitattributes` and `.github/workflows/ci.yml`.
+
+| Check | Local evidence |
+|---|---|
+| `pnpm.cmd api:lint`, `pnpm.cmd api:bundle`, `pnpm.cmd api:generate`, `pnpm.cmd api:check` | Exit 0. Regeneration reproduced the checked files. The inventory, security, request shapes, response schemas and status codes matched the existing spec. The initial Windows check treated pnpm.exe as JavaScript and exited 1. Invoking the pinned Redocly CLI with Node corrected it. |
+| `pnpm.cmd api:diff 60bdac2` and `pnpm.cmd api:diff HEAD` (HEAD was `aafbd0b`) | Exit 0 each against the approved M01 baseline and the pre-migration snapshot. Isolated negative fixtures confirmed that duplicate operation IDs, unresolved references and an operation removal each triggered exit 1 from the corresponding tool. |
+| `pnpm.cmd install --frozen-lockfile`, `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test` | Exit 0 each. Lint initially flagged environment variables in standalone scripts. The final scripts use an explicit base revision and the installed CLI. All 12 existing tests passed, including Swagger access, health, registration, verification and browser coverage. |
+| `pnpm.cmd build` and `pnpm.cmd exec tsc --noEmit --strict --skipLibCheck packages/api-client/src/generated/schema.ts` | Exit 0 each. All six build tasks passed and the new client schema typechecked independently. |
+| `pnpm.cmd audit --audit-level high` | Exit 0. Five moderate findings. |
+
+Runtime validation against the modular bundle, the openapi-fetch transport, and switching Swagger to the bundle await application implementation approval. Hosted CI has not run for these working-tree changes.
 
 ## Release gate
 All original MVP checklist items approved; no deferred scope; deployment and restore evidence recorded.

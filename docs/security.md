@@ -20,5 +20,9 @@ Use OWASP ASVS Level 2 as a review target, not a certification claim. Threat mod
 - CI: secret scanning, dependency audit, static checks, lint/typecheck/test/build, container scanning before release. Pin lockfile, review dependency changes; block known exploitable critical/high findings unless explicit documented risk acceptance. Never auto-fix by blindly upgrading major versions.
 - Monitor auth abuse, denied access, error rates, queue backlog, backup failures. Incident runbook: contain, revoke/rotate, preserve redacted evidence, assess impact, restore and notify as applicable. Verify backup restore and rollback before release.
 
+## Interactive documentation
+
+Serve `/api/docs` and `/api/docs-json` in development. Keep both disabled in production unless a separately approved access policy protects both endpoints. Load the reviewed bundle, keep Swagger credential persistence off, and exclude credentials, live challenges, tenant data and sensitive headers from examples and recorded evidence. Registration and verification are public commands with a CSRF cookie, matching header and Origin check. Add session-cookie security requirements only to operations that actually authenticate sessions. Document the server's authorization and concealed-resource behavior per operation. Swagger requests must pass the same security checks as other clients.
+
 ## Per-chore security gate
 Record threat/permission changes, negative tests (unauthenticated, wrong role, other workspace, malformed/oversized payload, injection, stale version where applicable), secret/log review and results. Release gate adds CSRF, XSS, rate limit, refresh replay, RLS pooling, dependency scans and restore drill. No claims of guaranteed security or compliance; unresolved high-risk issues block release.

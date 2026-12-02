@@ -43,10 +43,13 @@ pnpm build
 pnpm test
 pnpm openapi
 git diff --exit-code -- docs/openapi.json packages/contracts/openapi.d.ts
+pnpm api:check
 pnpm audit --audit-level high
 ```
 
-Tests create disposable Compose projects with separate credentials and exercise dependency failure and recovery. OpenAPI generation works offline after installation. It builds the API, validates its schema and generates client types. An empty Git diff confirms that the generated files match the checkout. GitHub Actions also scans history for secrets, compares pull requests against the base branch's API contract when one exists, and exercises local bootstrap.
+For contract authoring, use the modular YAML and the five `api:*` commands in the [OpenAPI guide](docs/openapi/README.md). The `pnpm openapi` command above verifies the existing Nest/Swagger application during the migration.
+
+Tests create disposable Compose projects with separate credentials and exercise dependency failure and recovery. Modular lint, bundling and type generation work offline after dependency installation. CI also regenerates the legacy Nest document during migration, scans history for secrets, compares pull requests against the base branch's API contract and exercises local bootstrap.
 
 ## Local connection errors
 
