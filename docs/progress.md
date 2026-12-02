@@ -6,7 +6,7 @@ Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, REVIEW, DONE (human approved). Only
 | M01-C02 | Docker Postgres/Redis, env validation, Drizzle pool/migration and seed tooling | DONE | Owner approved 2026-12-01. See review evidence below. |
 | M01-C03 | Health endpoints, lint/typecheck/test/build CI and fresh-clone README | DONE | Owner approved 2026-12-01. Local setup, outage recovery and CI commands verified. |
 | M02-C01 | Users/session/token migrations and password hashing | REVIEW | Four authentication tables and Argon2id helpers verified. Ten tests passed. Owner approval pending. |
-| M02-C02 | Register/verify and local mail adapter plus client pages | NOT_STARTED | — |
+| M02-C02 | Register/verify and local mail adapter plus client pages | REVIEW | 12 tests passed, including PostgreSQL, Redis, Mailpit and Chromium. Owner review pending. |
 | M02-C03 | Login/refresh/logout, cookies/CSRF and client session handling | NOT_STARTED | — |
 | M02-C04 | Forgot/reset UI/API, replay and rate-limit tests | NOT_STARTED | — |
 | M03-C01 | Workspace/membership schema, bootstrap and switcher | NOT_STARTED | — |
@@ -172,6 +172,39 @@ Manual review from the workspace root, with Node 22.15.0, pnpm 12.14.0 and Docke
 4. To apply the migration to your own local development volume, use the README's Compose startup command, then run `pnpm.cmd db:migrate` twice. Expect “Database migrations are current” both times. Run `docker compose --env-file .env --env-file .env.infra exec postgres psql -U postgres -d folio -c "\dt public.*"` to see the four auth tables (substitute your configured database name if different).
 
 Only disposable databases were migrated during verification. If migration fails, correct the reported cause and rerun the transactional migrator. If a correction is needed after application, add a forward migration to preserve identity data. No functional blocker identified. Next proposed chore after approval is M02-C02, registration and verification.
+
+### 2026-12-02 · M02-C02 · REVIEW
+
+M02-C01 supplied the approved identity migration and Argon2id helpers. This chore reuses that schema. Registration creates the pending account and hashed 24-hour challenge in one database transaction, then sends mail through loopback Mailpit. An undelivered message can be retried with the original credentials. Verification requires explicit confirmation and atomically consumes a valid challenge. These public identity operations use the restricted application role and issue no session.
+
+Changed files, relative to the workspace root:
+
+- API and integration tests — `apps/api/package.json`, `apps/api/src/app.ts`, `apps/api/src/auth/{controller,http,local-mail,password,registration,types}.ts`, `apps/api/tests/registration.test.mjs`.
+- Web — `apps/web/package.json`, `apps/web/proxy.ts`, `apps/web/app/{page,register/page,verify/page}.tsx`, `apps/web/components/shared/form-field.tsx`, `apps/web/features/auth/{mutation.ts,form.css}`. Registration shares the server validation rules. The labeled form field associates errors with inputs. Both pages announce pending and confirmed outcomes.
+- Contracts and tooling — `packages/contracts/{package.json,tsconfig.json,src/auth.ts,openapi.d.ts}`, `docs/{api-contracts.md,openapi.json,progress.md}`, `docker-compose.yml`, `pnpm-lock.yaml`, `.github/workflows/ci.yml`. Schema migration count added by C02: zero.
+
+**Manual review** (PowerShell, workspace root, Docker running, local development credentials)
+
+1. On a fresh checkout, copy `.env.example` to `.env` and `.env.infra.example` to `.env.infra`. Keep existing local settings if present. Run `pnpm.cmd install --frozen-lockfile`, `docker compose --env-file .env --env-file .env.infra --profile mail up -d --wait`, `pnpm.cmd db:migrate` and `pnpm.cmd build`. Expect a healthy local stack, current migrations and a successful build.
+2. In one shell set `$env:NODE_ENV='development'` and run `pnpm.cmd --filter @folio/api start`. In a second shell run `pnpm.cmd --filter @folio/web start`. Open `http://127.0.0.1:3000/register`. Submit the empty form and expect labeled field errors. Enter a name, a fresh fictional address under `example.test` and a unique test password of 12–128 characters. Expect a check-your-inbox message.
+3. Open `http://127.0.0.1:58025`, open the message for that address and follow its link. Click **Verify email**. Expect **Your email is verified** and the token fragment to disappear. Reopen the original email link and submit again. Expect the invalid/expired/already-used message. Visiting `/verify` without the fragment gives instructions to open the complete link.
+4. To see the persistence and failure checks, install the test browser with `pnpm.cmd --filter @folio/api exec playwright install chromium` and run `node --test apps/api/tests/registration.test.mjs` after building. Expect two passing tests. The suite creates and removes its own Compose services and volumes.
+5. Stop the two local app processes with Ctrl+C. If the manual-review services were started just for this check, run `docker compose --env-file .env --env-file .env.infra --profile mail down`. This retains the development database volume.
+
+**Security and operational scope.** The local proxy sends both mutations to one API peer address, so local browsers share the 20-attempt, 15-minute budget per operation. Password hashing and HTTP delivery run outside database transactions. Tokens travel in a fragment and a POST body. Responses use no-store and omit passwords and verification secrets. Local mail delivery is disabled in production. Performance targets have not been benchmarked.
+
+| Command run from workspace root | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd install --frozen-lockfile` | 0 | All eight workspace manifests accepted. |
+| `pnpm.cmd lint` | 1 initially, then 0 | Fixed the non-null assertion, control-character pattern and verification button type. Final pass had zero diagnostics. |
+| `pnpm.cmd typecheck` and `pnpm.cmd build` | 0 each | Nine typecheck/prerequisite tasks and six builds passed. Next generated both auth pages and the proxy. |
+| `node --test apps/api/tests/registration.test.mjs` | 1 initially | Browser exposed stale success when reopening the original fragment in the same tab. Added hash-change handling and component cleanup. |
+| `pnpm.cmd test` | 0 | 3 database tests and 9 API/password/browser/workspace tests passed, zero skipped. Disposable PostgreSQL assertions checked normalized identity, Argon2id, the token digest and exact TTL, consumption and zero sessions. Concurrent verifies returned one 200 and one 400. CSRF, invalid bodies, 413, expiry, replay, duplicates, 429, paused Redis and paused Mailpit were exercised. Chromium checked 320px registration, keyboard submission, pending/disabled UI, retained fields on error, inbox confirmation, missing-link guidance, desktop verification and same-tab replay. |
+| `pnpm.cmd openapi` (twice) | 0 each | Generated OpenAPI and client types. Both SHA-256 hashes matched on regeneration. The served development spec matched the artifact in the workspace test. |
+| `docker compose --env-file .env.example --env-file .env.infra.example --profile mail config --quiet` | 0 | Compose accepted the local mail profile. |
+| `pnpm.cmd audit --audit-level high` | 0 | Five moderate advisories reported. |
+
+No functional blocker identified. Owner review is pending under D10. Next proposed chore after approval is M02-C03 (login, refresh, logout and client session handling).
 
 ## Release gate
 All original MVP checklist items approved; no deferred scope; deployment and restore evidence recorded.
