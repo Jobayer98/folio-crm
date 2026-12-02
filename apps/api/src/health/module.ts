@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Controller, Get, Header, HttpException, Inject, Injectable, Query } from "@nestjs/common";
+import { Controller, Get, Header, HttpException, Inject, Injectable, Module, Query } from "@nestjs/common";
 import type { OnApplicationShutdown, PipeTransform } from "@nestjs/common";
 import { ApiBadRequestResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/swagger";
 import { readRuntimeEnv } from "@folio/config/env";
@@ -34,7 +34,7 @@ class EmptyQuery implements PipeTransform {
 }
 
 @Injectable()
-export class Readiness implements OnApplicationShutdown {
+class Readiness implements OnApplicationShutdown {
   private database?: ReturnType<typeof createDatabase>;
   private pending?: Promise<boolean>;
 
@@ -71,7 +71,7 @@ export class Readiness implements OnApplicationShutdown {
 @ApiTags("health")
 @Controller("api/v1/health")
 @ApiBadRequestResponse({ type: HealthError, description: "Unexpected query parameter." })
-export class HealthController {
+class HealthController {
   constructor(@Inject(Readiness) private readonly readiness: Readiness) {}
 
   @Get("live")
@@ -92,3 +92,6 @@ export class HealthController {
     return { data: { status: "ok" } };
   }
 }
+
+@Module({ controllers: [HealthController], providers: [Readiness] })
+export class HealthModule {}

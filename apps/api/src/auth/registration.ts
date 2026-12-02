@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import type { OnApplicationShutdown } from "@nestjs/common";
 import { createDatabase } from "@folio/database";
-import { emailVerificationTokens as tokens, users } from "@folio/database/schema";
+import { emailVerificationTokens as tokens, users } from "@folio/database/schema/auth";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "./password.js";
 import { authError, unavailable } from "./http.js";

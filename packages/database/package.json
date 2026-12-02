@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./dist/pool.js",
-    "./schema": "./dist/schema.js"
+    "./schema": "./dist/schema/auth.js",
+    "./schema/auth": "./dist/schema/auth.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

@@ -3,17 +3,13 @@ import { Module } from "@nestjs/common";
 import type { INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
-import { HealthController, Readiness } from "./health.js";
-import { AuthController } from "./auth/controller.js";
-import { Registration } from "./auth/registration.js";
-import { AuthRequests } from "./auth/http.js";
-import { LocalMail } from "./auth/local-mail.js";
+import { HealthModule } from "./health/module.js";
+import { AuthModule } from "./auth/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 
 @Module({
-  controllers: [HealthController, AuthController],
-  providers: [Readiness, Registration, AuthRequests, LocalMail],
+  imports: [HealthModule, AuthModule],
 })
 class ApiModule {}
 
