@@ -10,7 +10,10 @@
   "dependencies": {
     "next": "16.4.6",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@folio/contracts": "workspace:*",
+    "@tanstack/react-query": "5.108.4",
+    "react-hook-form": "7.92.0"
   },
   "devDependencies": {
     "@folio/config": "workspace:*",

@@ -18,6 +18,14 @@ Auth default: same-origin HttpOnly Secure production cookies, SameSite=Lax, acce
 
 
 ## Cross-cutting standards update
+### Registration and verification (M02-C02)
+
+These global routes operate before a session or workspace exists. Use `GET /api/v1/auth/csrf` to obtain the HttpOnly cookie and JSON `data.token`. Send the cookie, matching `X-CSRF-Token`, exact configured `Origin`, and a JSON body on both POSTs. Responses use `Cache-Control: no-store`.
+
+- `POST /api/v1/auth/register` accepts only `name`, `email` and `password`. It trims names, trims and lowercases email, and hashes the exact password. After local delivery it returns 201 with `data.status = "verification_required"`. Matching credentials can request another link on a pending registration. Other duplicates receive 409. A 503 after a delivery failure can be retried with the original credentials.
+- `POST /api/v1/auth/verify` accepts only `token`. The local email contains a 32-byte random secret in the URL fragment. The browser submits it after confirmation. A successful command returns 200 with `data.status = "verified"`. An expired, consumed or unrecognized challenge receives 400. Verification consumes the challenge and marks the account verified in one transaction. Neither command creates a session.
+- Local limits allow 20 attempts per operation per API peer address per 15 minutes. Requests through the local web proxy share its loopback address. Redis failure returns 503, throttling returns 429 with `Retry-After`, and failed Origin or CSRF checks return 403. The loopback Mailpit adapter is available in development and tests.
+
 Public health probes under `/api/v1/health` accept GET with no query parameters. Both return `{data:{status:"ok"}}` on success. `/live` checks the process. `/ready` executes a read-only PostgreSQL probe and authenticated Redis PING, returning 503 with code UNAVAILABLE on failure. Unknown query parameters return 400 with code INVALID_INPUT. No account or workspace is required. The generated contract is in `docs/openapi.json`.
 
 Exact validation defaults are in validation-standards.md; generated OpenAPI workflow in engineering-standards.md. M08 adds scoped standard field metadata endpoint per metadata-driven-design.md. Runtime DTOs and generated spec must agree.

@@ -26,6 +26,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build
+      - run: pnpm --filter @folio/api exec playwright install --with-deps chromium
       - run: pnpm test
       - name: Validate and reproduce the API contract
         run: |

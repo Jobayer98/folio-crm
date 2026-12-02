@@ -4,12 +4,37 @@ import type { INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { HealthController, Readiness } from "./health.js";
+import { AuthController } from "./auth/controller.js";
+import { Registration } from "./auth/registration.js";
+import { AuthRequests } from "./auth/http.js";
+import { LocalMail } from "./auth/local-mail.js";
+import { json, type ErrorRequestHandler, type RequestHandler } from "express";
+import { randomUUID } from "node:crypto";
 
-@Module({ controllers: [HealthController], providers: [Readiness] })
+@Module({
+  controllers: [HealthController, AuthController],
+  providers: [Readiness, Registration, AuthRequests, LocalMail],
+})
 class ApiModule {}
 
 export async function createApp() {
-  return NestFactory.create(ApiModule);
+  const app = await NestFactory.create(ApiModule);
+  const privateResponse: RequestHandler = (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  };
+  const invalidJson: ErrorRequestHandler = (error, _req, res, _next) => {
+    const large = error.type === "entity.too.large";
+    res.status(large ? 413 : 400).json({
+      error: {
+        code: large ? "PAYLOAD_TOO_LARGE" : "INVALID_INPUT",
+        message: "Invalid request body.",
+        requestId: randomUUID(),
+      },
+    });
+  };
+  app.use("/api/v1/auth", privateResponse, json({ limit: "256kb" }), invalidJson);
+  return app;
 }
 
 export function openapi(app: INestApplication) {
@@ -18,6 +43,17 @@ export function openapi(app: INestApplication) {
     .setVersion("1.0.0")
     .addServer("/")
     .addTag("health", "Public API liveness and readiness probes.")
+    .addTag("auth", "Public account registration and email verification.")
+    .addCookieAuth(
+      "folio_csrf",
+      { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
+      "csrfCookie",
+    )
     .build();
-  return { ...SwaggerModule.createDocument(app, config), security: [] };
+  const document = SwaggerModule.createDocument(app, config);
+  for (const name of ["RegisterInput", "VerifyInput"]) {
+    const schema = document.components?.schemas?.[name];
+    if (schema && !("$ref" in schema)) schema.additionalProperties = false;
+  }
+  return { ...document, security: [] };
 }

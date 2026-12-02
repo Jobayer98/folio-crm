@@ -1,4 +1,9 @@
 services:
+  mailpit:
+    profiles: ["mail"]
+    image: axllent/mailpit:v1.27.9@sha256:b004cc0672d0692f097ba8ab9e5956ae08eeafee3d0a6bf2ab239750101ac538
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-58025}:8025"
   postgres:
     image: postgres:16-alpine@sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663
     environment:

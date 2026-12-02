@@ -1,0 +1,279 @@
+import assert from "node:assert/strict";
+import { execFile, spawn } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { registration } from "@folio/contracts/auth";
+import { createDatabase } from "@folio/database";
+import { sql } from "drizzle-orm";
+import { chromium } from "playwright";
+import { DockerComposeEnvironment, Wait } from "testcontainers";
+import { createApp } from "../dist/app.js";
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const exec = promisify(execFile);
+const example = { name: "  Zoë 李  ", email: "  Sam+CRM@Example.test ", password: randomUUID() };
+
+test("shared registration boundaries count Unicode and normalized email bytes", () => {
+  const longDomain = `${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(56)}`;
+  const address = `${"a".repeat(64)}@${longDomain}.test`;
+  for (const [key, accepted, rejected] of [
+    ["name", "🍀".repeat(200), "🍀".repeat(201)],
+    ["name", "Q", "   "],
+    ["email", address, `${address}t`],
+    ["email", "q@example.test", "invalid"],
+    ["password", "🍀".repeat(128), "🍀".repeat(129)],
+    ["password", " ".repeat(12), " ".repeat(11)],
+  ]) {
+    assert.equal(registration.safeParse({ ...example, [key]: accepted }).success, true, key);
+    assert.equal(registration.safeParse({ ...example, [key]: rejected }).success, false, key);
+  }
+});
+
+async function startWeb(port) {
+  const require = createRequire(new URL("../../web/package.json", import.meta.url));
+  const child = spawn(
+    process.execPath,
+    [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"],
+    {
+      cwd: `${root}/apps/web`,
+      env: { ...process.env, NODE_ENV: "production", API_PORT: port },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  const closed = once(child, "close");
+  let output = "";
+  let origin;
+  const timeout = setTimeout(() => child.kill(), 30000);
+  try {
+    for await (const chunk of child.stdout.iterator({ destroyOnReturn: false })) {
+      output += chunk.toString();
+      if (/Ready in/i.test(output)) {
+        origin = output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+        break;
+      }
+    }
+    assert.ok(origin, "Web failed to start");
+    return {
+      origin,
+      close: async () => {
+        child.kill();
+        await closed;
+      },
+    };
+  } catch (error) {
+    child.kill();
+    await closed;
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+test("registration and verification through PostgreSQL, Redis, Mailpit and Chromium", async () => {
+  const credentials = {
+    PGDATABASE: "folio_register_test",
+    POSTGRES_PASSWORD: randomUUID(),
+    MIGRATION_PASSWORD: randomUUID(),
+    APP_DB_PASSWORD: randomUUID(),
+    REDIS_PASSWORD: randomUUID(),
+  };
+  const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")
+    .withProfiles("mail")
+    .withEnvironment({ ...credentials, PGPORT: "0", REDIS_PORT: "0", MAILPIT_PORT: "0" })
+    .withWaitStrategy("postgres-1", Wait.forHealthCheck())
+    .withWaitStrategy("redis-1", Wait.forHealthCheck())
+    .withWaitStrategy("mailpit-1", Wait.forHttp("/readyz", 8025))
+    .up();
+  try {
+    const postgres = stack.getContainer("postgres-1");
+    const redis = stack.getContainer("redis-1");
+    const mail = stack.getContainer("mailpit-1");
+    Object.assign(process.env, credentials, {
+      NODE_ENV: "test",
+      PGHOST: postgres.getHost(),
+      PGPORT: String(postgres.getMappedPort(5432)),
+      REDIS_HOST: redis.getHost(),
+      REDIS_PORT: String(redis.getMappedPort(6379)),
+      MAILPIT_PORT: String(mail.getMappedPort(8025)),
+    });
+    await exec(process.execPath, ["packages/database/dist/migrate.js"], { cwd: root });
+    const storage = createDatabase(process.env);
+    const app = await createApp();
+    try {
+      await app.listen(0, "127.0.0.1");
+      const base = await app.getUrl();
+      const web = await startWeb(new URL(base).port);
+      try {
+        process.env.WEB_ORIGIN = web.origin;
+        const api = `${base}/api/v1/auth/`;
+        const csrf = await fetch(`${api}csrf`);
+        assert.equal(csrf.headers.get("cache-control"), "no-store");
+        assert.match(csrf.headers.get("set-cookie"), /HttpOnly/i);
+        const headers = {
+          "Content-Type": "application/json",
+          Origin: web.origin,
+          "X-CSRF-Token": (await csrf.json()).data.token,
+          Cookie: csrf.headers.get("set-cookie").split(";")[0],
+        };
+        const post = (route, body, extra = {}) =>
+          fetch(api + route, {
+            method: "POST",
+            headers: { ...headers, ...extra },
+            body: JSON.stringify(body),
+          });
+        assert.equal((await post("register", example, { Origin: "https://other.example" })).status, 403);
+        assert.equal((await post("register", example, { Cookie: "" })).status, 403);
+        assert.equal((await post("register", example, { "X-CSRF-Token": "" })).status, 403);
+        for (const body of [
+          { ...example, role: "owner" },
+          { ...example, password: null },
+          { ...example, email: "broken" },
+          {},
+          { ...example, name: "" },
+        ]) {
+          assert.equal((await post("register", body)).status, 400);
+        }
+        assert.equal((await post("register", { ...example, name: "x".repeat(256 * 1024) })).status, 413);
+        const users = async () =>
+          (
+            await storage.db.execute(
+              sql`SELECT normalized_email, name, password_hash, verified_at FROM users`,
+            )
+          ).rows;
+        assert.equal((await users()).length, 0);
+        const catcher = `http://127.0.0.1:${process.env.MAILPIT_PORT}`;
+        async function latestLink(recipient = "sam+crm@example.test") {
+          const messages = await (await fetch(`${catcher}/api/v1/messages`)).json();
+          const message = await (await fetch(`${catcher}/api/v1/message/${messages.messages[0].ID}`)).json();
+          assert.equal(message.To[0].Address, recipient);
+          const link = message.Text.match(/http:\/\/[^\s]+/)[0];
+          assert.equal(new URL(link).origin, web.origin);
+          return link;
+        }
+
+        // A failed delivery leaves a recoverable pending account and no session.
+        await exec("docker", ["pause", mail.getId()]);
+        try {
+          assert.equal((await post("register", example)).status, 503);
+        } finally {
+          await exec("docker", ["unpause", mail.getId()]);
+        }
+        assert.equal((await post("register", { ...example, password: randomUUID() })).status, 409);
+
+        const browser = await chromium.launch();
+        try {
+          const page = await browser.newPage({
+            viewport: { width: 320, height: 680 },
+            reducedMotion: "reduce",
+          });
+          await page.goto(`${web.origin}/verify`);
+          await page.getByText("Open the complete verification link from your email.").waitFor();
+          await page.getByRole("link", { name: "Go to registration" }).click();
+          const submit = page.getByRole("button", { name: "Create account" });
+          await submit.click();
+          await page.getByText("Enter your name.").waitFor();
+          await page.getByLabel("Name", { exact: true }).fill(example.name);
+          await page.getByLabel("Email", { exact: true }).fill(example.email.trim());
+          const password = page.getByLabel(/Password/);
+          await password.fill(randomUUID());
+          await password.press("Enter");
+          await page.getByText("Unable to register with these details.").waitFor();
+          assert.equal(await page.getByLabel("Name", { exact: true }).inputValue(), example.name);
+          await password.fill(example.password);
+          let release;
+          const gate = new Promise((resolve) => {
+            release = resolve;
+          });
+          await page.route("**/api/v1/auth/register", async (route) => {
+            await gate;
+            await route.continue();
+          });
+          await password.press("Enter");
+          try {
+            await page.getByText("Submitting registration…").waitFor();
+            assert.ok(await page.getByRole("button", { name: "Creating account…" }).isDisabled());
+          } finally {
+            release();
+          }
+          await page.getByText(/Check your inbox/).waitFor();
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+          const [user] = await users();
+          assert.equal((await users()).length, 1);
+          assert.equal(user.normalized_email, "sam+crm@example.test");
+          assert.equal(user.name, "Zoë 李");
+          assert.match(user.password_hash, /^\$argon2id\$/);
+          assert.equal(user.verified_at, null);
+          const tokenOf = (link) => new URLSearchParams(new URL(link).hash.slice(1)).get("token");
+          const digest = (token) => createHash("sha256").update(token).digest("hex");
+          const expired = tokenOf(await latestLink());
+          const expiredHash = digest(expired);
+          const challenge = await storage.db.execute(
+            sql`SELECT expires_at - created_at = interval '24 hours' AS valid FROM email_verification_tokens WHERE token_hash = ${expiredHash}`,
+          );
+          assert.deepEqual(challenge.rows, [{ valid: true }]);
+          await storage.db.execute(
+            sql`UPDATE email_verification_tokens SET created_at = now() - interval '2 days', expires_at = now() - interval '1 day' WHERE token_hash = ${expiredHash}`,
+          );
+          assert.equal((await post("verify", { token: expired })).status, 400);
+          assert.equal((await users())[0].verified_at, null);
+          assert.equal((await post("register", example)).status, 201);
+          const link = await latestLink();
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await page.goto(link);
+          await page.getByRole("button", { name: "Verify email" }).click();
+          await page.getByText("Your email is verified.").waitFor();
+          assert.equal(new URL(page.url()).hash, "");
+          await page.goto(link);
+          await page.getByRole("button", { name: "Verify email" }).click();
+          await page.getByText(/This verification link is invalid/).waitFor();
+          assert.ok((await users())[0].verified_at);
+          const consumed = await storage.db.execute(
+            sql`SELECT count(*)::int AS count FROM email_verification_tokens WHERE consumed_at IS NOT NULL`,
+          );
+          assert.deepEqual(consumed.rows, [{ count: 1 }]);
+          assert.equal((await post("register", example)).status, 409);
+          const sessions = await storage.db.execute(sql`SELECT count(*)::int AS count FROM auth_sessions`);
+          assert.deepEqual(sessions.rows, [{ count: 0 }]);
+          const secondEmail = "second@example.test";
+          const fresh = await post("register", {...example, email: secondEmail});
+          assert.equal(fresh.status, 201);
+          assert.deepEqual(await fresh.json(), {data: {status: "verification_required"}});
+          const concurrentToken = tokenOf(await latestLink(secondEmail));
+          const results = await Promise.all([
+            post("verify", { token: concurrentToken }),
+            post("verify", { token: concurrentToken }),
+          ]);
+          assert.deepEqual(results.map((r) => r.status).sort(), [200, 400]);
+        } finally {
+          await browser.close();
+        }
+        await exec("docker", ["pause", redis.getId()]);
+        try {
+          assert.equal((await post("register", example)).status, 503);
+        } finally {
+          await exec("docker", ["unpause", redis.getId()]);
+        }
+        let response;
+        for (let i = 0; i < 21; i++) {
+          response = await post("verify", { token: "invalid" });
+          if (response.status === 429) break;
+          assert.equal(response.status, 400);
+        }
+        assert.equal(response.status, 429);
+        assert.ok(Number(response.headers.get("retry-after")) > 0);
+      } finally {
+        await web.close();
+      }
+    } finally {
+      await app.close();
+      await storage.close();
+    }
+  } finally {
+    await stack.down({ removeVolumes: true });
+  }
+});
