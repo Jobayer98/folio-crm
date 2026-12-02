@@ -1,0 +1,4 @@
+extends:
+  - ../../redocly.yaml
+rules:
+  operation-description: error

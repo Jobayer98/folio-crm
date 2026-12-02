@@ -1,0 +1,54 @@
+getLiveness:
+  get:
+    tags:
+      - "health"
+    operationId: "getLiveness"
+    summary: "Check API process liveness"
+    description: "Public, global and read-only. Checks the process without contacting dependencies. Rejects query parameters."
+    security: []
+    responses:
+      "200":
+        description: "The process can serve requests."
+        content:
+          application/json:
+            schema:
+              $ref: "./schemas.yaml#/HealthResponse"
+            example:
+              data:
+                status: "ok"
+        headers:
+          Cache-Control:
+            schema:
+              type: "string"
+              enum:
+                - "no-store"
+      "400":
+        $ref: "../../shared/responses.yaml#/HealthBadRequest"
+getReadiness:
+  get:
+    tags:
+      - "health"
+    operationId: "getReadiness"
+    summary: "Check PostgreSQL and Redis availability"
+    description: "Public, global and read-only. Probes PostgreSQL and authenticated Redis. Rejects query parameters."
+    security: []
+    responses:
+      "200":
+        description: "Both required dependencies responded."
+        content:
+          application/json:
+            schema:
+              $ref: "./schemas.yaml#/HealthResponse"
+            example:
+              data:
+                status: "ok"
+        headers:
+          Cache-Control:
+            schema:
+              type: "string"
+              enum:
+                - "no-store"
+      "400":
+        $ref: "../../shared/responses.yaml#/HealthBadRequest"
+      "503":
+        $ref: "../../shared/responses.yaml#/HealthUnavailable"

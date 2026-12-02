@@ -1,0 +1,82 @@
+openapi: "3.0.3"
+info:
+  title: "Folio CRM API"
+  version: "1.0.0"
+  description: "Folio CRM HTTP API. The published operations cover public health probes and account registration."
+servers:
+  -
+    url: "/"
+tags:
+  -
+    name: "health"
+    description: "Public API liveness and readiness probes."
+  -
+    name: "auth"
+    description: "Public account registration and email verification."
+security: []
+paths:
+  "/api/v1/health/live":
+    $ref: "./modules/health/paths.yaml#/getLiveness"
+  "/api/v1/health/ready":
+    $ref: "./modules/health/paths.yaml#/getReadiness"
+  "/api/v1/auth/csrf":
+    $ref: "./modules/auth/paths.yaml#/getRegistrationCsrf"
+  "/api/v1/auth/register":
+    $ref: "./modules/auth/paths.yaml#/register"
+  "/api/v1/auth/verify":
+    $ref: "./modules/auth/paths.yaml#/verifyEmail"
+components:
+  schemas:
+    ErrorDetail:
+      $ref: "./shared/schemas.yaml#/ErrorDetail"
+    HealthError:
+      $ref: "./shared/schemas.yaml#/HealthError"
+    HealthStatus:
+      $ref: "./modules/health/schemas.yaml#/HealthStatus"
+    HealthResponse:
+      $ref: "./modules/health/schemas.yaml#/HealthResponse"
+    CsrfData:
+      $ref: "./modules/auth/schemas.yaml#/CsrfData"
+    CsrfResponse:
+      $ref: "./modules/auth/schemas.yaml#/CsrfResponse"
+    RegisterInput:
+      $ref: "./modules/auth/schemas.yaml#/RegisterInput"
+    RegisterData:
+      $ref: "./modules/auth/schemas.yaml#/RegisterData"
+    RegisterResponse:
+      $ref: "./modules/auth/schemas.yaml#/RegisterResponse"
+    AuthErrorDetail:
+      $ref: "./shared/schemas.yaml#/AuthErrorDetail"
+    AuthError:
+      $ref: "./shared/schemas.yaml#/AuthError"
+    VerifyInput:
+      $ref: "./modules/auth/schemas.yaml#/VerifyInput"
+    VerifyData:
+      $ref: "./modules/auth/schemas.yaml#/VerifyData"
+    VerifyResponse:
+      $ref: "./modules/auth/schemas.yaml#/VerifyResponse"
+  parameters:
+    BrowserOrigin:
+      $ref: "./shared/parameters.yaml#/BrowserOrigin"
+    CsrfHeader:
+      $ref: "./shared/parameters.yaml#/CsrfHeader"
+  responses:
+    HealthBadRequest:
+      $ref: "./shared/responses.yaml#/HealthBadRequest"
+    HealthUnavailable:
+      $ref: "./shared/responses.yaml#/HealthUnavailable"
+    AuthBadRequest:
+      $ref: "./shared/responses.yaml#/AuthBadRequest"
+    AuthForbidden:
+      $ref: "./shared/responses.yaml#/AuthForbidden"
+    AuthConflict:
+      $ref: "./shared/responses.yaml#/AuthConflict"
+    AuthPayloadTooLarge:
+      $ref: "./shared/responses.yaml#/AuthPayloadTooLarge"
+    AuthRateLimited:
+      $ref: "./shared/responses.yaml#/AuthRateLimited"
+    AuthUnavailable:
+      $ref: "./shared/responses.yaml#/AuthUnavailable"
+  securitySchemes:
+    csrfCookie:
+      $ref: "./shared/security.yaml#/csrfCookie"

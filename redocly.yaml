@@ -4,3 +4,6 @@ rules:
   struct: error
   no-unresolved-refs: error
   operation-operationId-unique: error
+  operation-operationId: error
+  operation-summary: error
+  operation-tag-defined: error

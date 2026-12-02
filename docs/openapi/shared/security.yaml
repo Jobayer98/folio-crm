@@ -1,0 +1,5 @@
+csrfCookie:
+  type: "apiKey"
+  in: "cookie"
+  name: "folio_csrf"
+  description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf."

@@ -1,0 +1,710 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Folio CRM API",
+    "version": "1.0.0",
+    "description": "Folio CRM HTTP API. The published operations cover public health probes and account registration."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [],
+  "tags": [
+    {
+      "name": "health",
+      "description": "Public API liveness and readiness probes."
+    },
+    {
+      "name": "auth",
+      "description": "Public account registration and email verification."
+    }
+  ],
+  "paths": {
+    "/api/v1/health/live": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "operationId": "getLiveness",
+        "summary": "Check API process liveness",
+        "description": "Public, global and read-only. Checks the process without contacting dependencies. Rejects query parameters.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The process can serve requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                },
+                "example": {
+                  "data": {
+                    "status": "ok"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/HealthBadRequest"
+          }
+        }
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "operationId": "getReadiness",
+        "summary": "Check PostgreSQL and Redis availability",
+        "description": "Public, global and read-only. Probes PostgreSQL and authenticated Redis. Rejects query parameters.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Both required dependencies responded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                },
+                "example": {
+                  "data": {
+                    "status": "ok"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/HealthBadRequest"
+          },
+          "503": {
+            "$ref": "#/components/responses/HealthUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/csrf": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "getRegistrationCsrf",
+        "summary": "Obtain a browser CSRF token and matching cookie",
+        "description": "Public, global and read-only. Issues or reuses a same-origin CSRF proof and its matching HttpOnly cookie. Starts no session.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Browser proof issued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsrfResponse"
+                },
+                "example": {
+                  "data": {
+                    "token": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly CSRF cookie scoped to /. SameSite=Strict, with Secure and the __Host- prefix on HTTPS.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "register",
+        "summary": "Create an unverified account and send a verification link",
+        "description": "Public and global. Requires the configured browser Origin and matching CSRF proof. JSON only, without query parameters. A successful request sends a local verification email. A pending account may retry with its original credentials, issuing a new challenge. Delivery failure may leave a recoverable pending account.",
+        "security": [
+          {
+            "csrfCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Local verification email accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResponse"
+                },
+                "example": {
+                  "data": {
+                    "status": "verification_required"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AuthBadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthForbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/AuthConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/AuthPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/AuthRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthUnavailable"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterInput"
+              },
+              "example": {
+                "name": "Sam Lee",
+                "email": "sam@example.test",
+                "password": "fictional sample password"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "verifyEmail",
+        "summary": "Consume a single-use verification link",
+        "description": "Public and global. Requires the configured browser Origin and matching CSRF proof. JSON only, without query parameters. Atomically consumes a 24-hour challenge and verifies its account. Expired, unknown and replayed links return 400. Concurrent submissions can succeed only once.",
+        "security": [
+          {
+            "csrfCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyResponse"
+                },
+                "example": {
+                  "data": {
+                    "status": "verified"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AuthBadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthForbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/AuthPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/AuthRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthUnavailable"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyInput"
+              },
+              "example": {
+                "token": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ]
+      },
+      "HealthError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "HealthStatus": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ],
+            "example": "ok"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CsrfData": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "CsrfResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CsrfData"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RegisterInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "example": "Sam Lee",
+            "description": "Trim surrounding whitespace, then count Unicode code points. Reject control characters and unpaired surrogates."
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "example": "sam@example.test",
+            "description": "Trim and lowercase before checking email syntax and the 254-byte limit."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 12,
+            "maxLength": 128,
+            "writeOnly": true,
+            "description": "Count Unicode code points, preserve whitespace and reject unpaired surrogates."
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "RegisterData": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "verification_required"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "RegisterResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RegisterData"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AuthErrorDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ]
+      },
+      "AuthError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/AuthErrorDetail"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "VerifyInput": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "minLength": 43,
+            "maxLength": 43
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "VerifyData": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "VerifyResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/VerifyData"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      }
+    },
+    "parameters": {
+      "BrowserOrigin": {
+        "name": "Origin",
+        "in": "header",
+        "description": "Configured web origin.",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "CsrfHeader": {
+        "name": "X-CSRF-Token",
+        "in": "header",
+        "description": "Token returned by GET /auth/csrf.",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "HealthBadRequest": {
+        "description": "Unexpected query parameter.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/HealthError"
+            },
+            "example": {
+              "error": {
+                "code": "INVALID_INPUT",
+                "message": "Invalid input.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "HealthUnavailable": {
+        "description": "A required dependency is unavailable.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/HealthError"
+            },
+            "example": {
+              "error": {
+                "code": "UNAVAILABLE",
+                "message": "Service temporarily unavailable.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "AuthBadRequest": {
+        "description": "Invalid input or verification link.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AuthError"
+            },
+            "example": {
+              "error": {
+                "code": "INVALID_INPUT",
+                "message": "Invalid input.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "AuthForbidden": {
+        "description": "CSRF cookie, header or origin check failed.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AuthError"
+            },
+            "example": {
+              "error": {
+                "code": "FORBIDDEN",
+                "message": "Refresh the page and try again.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "AuthConflict": {
+        "description": "Conflicting registration details.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AuthError"
+            },
+            "example": {
+              "error": {
+                "code": "REGISTRATION_CONFLICT",
+                "message": "Unable to register with these details.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "AuthPayloadTooLarge": {
+        "description": "Body exceeds 256 KiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AuthError"
+            },
+            "example": {
+              "error": {
+                "code": "PAYLOAD_TOO_LARGE",
+                "message": "Invalid request body.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "AuthRateLimited": {
+        "description": "Local attempt limit exceeded. See Retry-After.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AuthError"
+            },
+            "example": {
+              "error": {
+                "code": "RATE_LIMITED",
+                "message": "Too many attempts. Try again later.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds before trying again.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 900
+          }
+        }
+      },
+      "AuthUnavailable": {
+        "description": "Required dependency unavailable.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AuthError"
+            },
+            "example": {
+              "error": {
+                "code": "UNAVAILABLE",
+                "message": "Service temporarily unavailable.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "csrfCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "folio_csrf",
+        "description": "Local CSRF cookie. HTTPS uses __Host-folio_csrf."
+      }
+    }
+  }
+}

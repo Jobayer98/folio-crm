@@ -33,23 +33,18 @@ jobs:
           pnpm openapi
           git ls-files --error-unmatch docs/openapi.json packages/contracts/openapi.d.ts
           git diff --exit-code HEAD -- docs/openapi.json packages/contracts/openapi.d.ts
-      - name: Read the approved contract for pull requests
+          git ls-files --error-unmatch docs/openapi/generated/openapi.json packages/api-client/src/generated/schema.ts
+          pnpm api:check
+      - name: Compare the contract with the pull request base
         if: github.event_name == 'pull_request'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if git cat-file -e "$BASE:docs/openapi.json"; then
-            git show "$BASE:docs/openapi.json" > prior-openapi.json
-            echo "HAS_BASELINE=true" >> "$GITHUB_ENV"
-          fi
-      - uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342
-        if: env.HAS_BASELINE == 'true'
-        with:
-          base: prior-openapi.json
-          revision: docs/openapi.json
-          fail-on: ERR
-          review: 'false'
-          github-token: ''
+          API_BASE_REF: ${{ github.event.pull_request.base.sha }}
+        run: pnpm api:diff "$API_BASE_REF"
+      - name: Compare the contract with the previous branch revision
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          API_BASE_REF: ${{ github.event.before }}
+        run: pnpm api:diff "$API_BASE_REF"
       - name: Verify documented local bootstrap
         run: |
           cp .env.example .env

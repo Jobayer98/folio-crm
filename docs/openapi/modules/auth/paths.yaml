@@ -1,0 +1,130 @@
+getRegistrationCsrf:
+  get:
+    tags:
+      - "auth"
+    operationId: "getRegistrationCsrf"
+    summary: "Obtain a browser CSRF token and matching cookie"
+    description: "Public, global and read-only. Issues or reuses a same-origin CSRF proof and its matching HttpOnly cookie. Starts no session."
+    security: []
+    responses:
+      "200":
+        description: "Browser proof issued."
+        content:
+          application/json:
+            schema:
+              $ref: "./schemas.yaml#/CsrfResponse"
+            example:
+              data:
+                token: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        headers:
+          Cache-Control:
+            schema:
+              type: "string"
+              enum:
+                - "no-store"
+          Set-Cookie:
+            description: "HttpOnly CSRF cookie scoped to /. SameSite=Strict, with Secure and the __Host- prefix on HTTPS."
+            schema:
+              type: "string"
+register:
+  post:
+    tags:
+      - "auth"
+    operationId: "register"
+    summary: "Create an unverified account and send a verification link"
+    description: "Public and global. Requires the configured browser Origin and matching CSRF proof. JSON only, without query parameters. A successful request sends a local verification email. A pending account may retry with its original credentials, issuing a new challenge. Delivery failure may leave a recoverable pending account."
+    security:
+      -
+        csrfCookie: []
+    responses:
+      "201":
+        description: "Local verification email accepted."
+        content:
+          application/json:
+            schema:
+              $ref: "./schemas.yaml#/RegisterResponse"
+            example:
+              data:
+                status: "verification_required"
+        headers:
+          Cache-Control:
+            schema:
+              type: "string"
+              enum:
+                - "no-store"
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "409":
+        $ref: "../../shared/responses.yaml#/AuthConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+    parameters:
+      -
+        $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      -
+        $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "./schemas.yaml#/RegisterInput"
+          example:
+            name: "Sam Lee"
+            email: "sam@example.test"
+            password: "fictional sample password"
+verifyEmail:
+  post:
+    tags:
+      - "auth"
+    operationId: "verifyEmail"
+    summary: "Consume a single-use verification link"
+    description: "Public and global. Requires the configured browser Origin and matching CSRF proof. JSON only, without query parameters. Atomically consumes a 24-hour challenge and verifies its account. Expired, unknown and replayed links return 400. Concurrent submissions can succeed only once."
+    security:
+      -
+        csrfCookie: []
+    responses:
+      "200":
+        description: "Account verified."
+        content:
+          application/json:
+            schema:
+              $ref: "./schemas.yaml#/VerifyResponse"
+            example:
+              data:
+                status: "verified"
+        headers:
+          Cache-Control:
+            schema:
+              type: "string"
+              enum:
+                - "no-store"
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+    parameters:
+      -
+        $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      -
+        $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "./schemas.yaml#/VerifyInput"
+          example:
+            token: "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"

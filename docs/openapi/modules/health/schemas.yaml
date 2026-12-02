@@ -1,0 +1,17 @@
+HealthStatus:
+  type: "object"
+  properties:
+    status:
+      type: "string"
+      enum:
+        - "ok"
+      example: "ok"
+  required:
+    - "status"
+HealthResponse:
+  type: "object"
+  properties:
+    data:
+      $ref: "./schemas.yaml#/HealthStatus"
+  required:
+    - "data"

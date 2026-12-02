@@ -1,0 +1,14 @@
+BrowserOrigin:
+  name: "Origin"
+  in: "header"
+  description: "Configured web origin."
+  required: true
+  schema:
+    type: "string"
+CsrfHeader:
+  name: "X-CSRF-Token"
+  in: "header"
+  description: "Token returned by GET /auth/csrf."
+  required: true
+  schema:
+    type: "string"

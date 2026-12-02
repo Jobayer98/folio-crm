@@ -13,12 +13,18 @@
     "db:seed": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database seed",
     "lint": "biome lint . --error-on-warnings",
     "test": "pnpm --filter @folio/database test && node --test apps/api/tests/*.test.mjs tests/workspace.test.mjs",
-    "openapi": "turbo run build --filter=@folio/api && node apps/api/dist/generate-openapi.js && openapi-typescript docs/openapi.json -o packages/contracts/openapi.d.ts"
+    "openapi": "turbo run build --filter=@folio/api && node apps/api/dist/generate-openapi.js && openapi-typescript docs/openapi.json -o packages/contracts/openapi.d.ts",
+    "api:lint": "redocly lint docs/openapi/openapi.yaml --config docs/openapi/redocly.yaml",
+    "api:bundle": "redocly bundle docs/openapi/openapi.yaml -o docs/openapi/generated/openapi.json",
+    "api:generate": "openapi-typescript docs/openapi/generated/openapi.json -o packages/api-client/src/generated/schema.ts",
+    "api:check": "pnpm api:lint && node scripts/check-api.mjs && openapi-typescript docs/openapi/generated/openapi.json -o packages/api-client/src/generated/schema.ts --check",
+    "api:diff": "node scripts/diff-api.mjs"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
-    "turbo": "2.11.13",
     "@biomejs/biome": "2.6.9",
-    "openapi-typescript": "7.13.0"
+    "@redocly/cli": "2.86.0",
+    "openapi-typescript": "7.13.0",
+    "turbo": "2.11.13",
+    "typescript": "5.9.3"
   }
 }

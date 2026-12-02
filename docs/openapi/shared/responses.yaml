@@ -1,0 +1,95 @@
+HealthBadRequest:
+  description: "Unexpected query parameter."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/HealthError"
+      example:
+        error:
+          code: "INVALID_INPUT"
+          message: "Invalid input."
+          requestId: "00000000-0000-4000-8000-000000000001"
+HealthUnavailable:
+  description: "A required dependency is unavailable."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/HealthError"
+      example:
+        error:
+          code: "UNAVAILABLE"
+          message: "Service temporarily unavailable."
+          requestId: "00000000-0000-4000-8000-000000000001"
+AuthBadRequest:
+  description: "Invalid input or verification link."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/AuthError"
+      example:
+        error:
+          code: "INVALID_INPUT"
+          message: "Invalid input."
+          requestId: "00000000-0000-4000-8000-000000000001"
+AuthForbidden:
+  description: "CSRF cookie, header or origin check failed."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/AuthError"
+      example:
+        error:
+          code: "FORBIDDEN"
+          message: "Refresh the page and try again."
+          requestId: "00000000-0000-4000-8000-000000000001"
+AuthConflict:
+  description: "Conflicting registration details."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/AuthError"
+      example:
+        error:
+          code: "REGISTRATION_CONFLICT"
+          message: "Unable to register with these details."
+          requestId: "00000000-0000-4000-8000-000000000001"
+AuthPayloadTooLarge:
+  description: "Body exceeds 256 KiB."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/AuthError"
+      example:
+        error:
+          code: "PAYLOAD_TOO_LARGE"
+          message: "Invalid request body."
+          requestId: "00000000-0000-4000-8000-000000000001"
+AuthRateLimited:
+  description: "Local attempt limit exceeded. See Retry-After."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/AuthError"
+      example:
+        error:
+          code: "RATE_LIMITED"
+          message: "Too many attempts. Try again later."
+          requestId: "00000000-0000-4000-8000-000000000001"
+  headers:
+    Retry-After:
+      description: "Seconds before trying again."
+      schema:
+        type: "integer"
+        minimum: 1
+      example: 900
+AuthUnavailable:
+  description: "Required dependency unavailable."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/AuthError"
+      example:
+        error:
+          code: "UNAVAILABLE"
+          message: "Service temporarily unavailable."
+          requestId: "00000000-0000-4000-8000-000000000001"
