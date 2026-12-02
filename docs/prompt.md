@@ -8,6 +8,8 @@ You are the full-stack engineer for this CRM. Read AGENTS.md and all docs, inspe
 
 Every numbered prompt below inherits the [API chore checklist](openapi/README.md). For any API change, name the affected YAML files and operation IDs up front, edit and lint the contract before implementation, regenerate the bundle and client types, and report runtime, authorization, drift and breaking-change evidence plus a manual Swagger example. Keep the existing one-chore review boundary.
 
+Every chore also inherits D14. Before editing, name the owning context, tables, public calls, event versions and transaction boundaries that apply. Report the architecture gate and any remaining coupling. M03 keeps membership policy with tenancy and audit append with audit. M04–M05 keep customer, lead and sales writes with their owners even during atomic conversion. M06–M07 verify tenant context, replay, idempotency and generation checks. M08 uses scoped owner reads or reviewed projections. M09–M10 verify isolation and compatibility without splitting the deployment.
+
 ## M01 — Foundation
 
 ### M01-C01

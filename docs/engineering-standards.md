@@ -12,4 +12,13 @@ Each API change follows the ordered checklist in [the contract guide](openapi/RE
 
 ## Code and review
 
+### Dependency direction
+
+Keep each business context under its own directory. A peer imports only the owner’s `public.ts` for commands, queries, tokens and DTOs. Nest module wiring can import the peer’s `module.ts` to bind those capabilities. Export only the provider tokens callers need. Use TypeScript interfaces and injection at an actual substitution boundary. Keep a single implementation local until a real caller or adapter justifies an interface.
+
+Use explicit package exports for workspace imports, including type-only imports and re-exports. Keep both the context graph and production source dependency graph acyclic. Resolve a cycle by moving orchestration to the use-case owner, depending on a smaller public capability or emitting a committed domain event for a genuinely asynchronous effect.
+
+Shared packages contain browser-safe wire validation and DTOs, versioned event contracts, typed transport or technical configuration and persistence primitives. Eligibility, authorization, state transitions, recipient selection and scheduling decisions belong to an owner. Public interfaces expose intent and results without ORM entities or repositories. Review changes to package exports, public signatures, SQL and tenant context alongside `pnpm architecture:check`.
+
+### Implementation quality
 Strict TypeScript, explicit domain errors, thin controllers, services own transactions, repositories scope queries. No arbitrary SQL, duplicated constants, silent catch, unbounded queries or speculative abstraction. Use migrations with constraints and rollback/forward recovery plan. Review N+1, pool usage, race conditions, accessibility and error states. Add tests with real PostgreSQL/Redis where relevant. Each chore report includes API spec diff, validation boundaries, reusable components, security checks and manual test steps. No future-scope implementation without approval.

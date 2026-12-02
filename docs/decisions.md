@@ -24,5 +24,23 @@ Append decisions with date, context, alternatives, choice, consequences, approva
 
 The growing decorator-generated document couples design review to Nest builds. An independently edited JSON file would duplicate authorship. Module YAML provides one reviewable source, while committed JSON and generated TypeScript support reproducible builds, diffs against earlier revisions and offline consumers. The cost is generated-file churn and the need for independent runtime tests. Keep the working Nest and frontend paths during migration, verify wire parity, then replace their inputs in one approved application change. The selected tool versions are pinned in the workspace and diff script. Owner approval for application cutover is pending.
 
+## D14 · Bounded contexts inside one modular monolith · 2026-12-02
+
+**Status:** implementation and standards in review. Keep local calls, one PostgreSQL migration journal and the existing process layout. Group functionality by business invariants according to the context map. Contexts expose narrow public contracts. Asynchronous effects use versioned events and the transactional outbox at the scheduled milestone. The Strangler Fig migration path keeps the public contract stable and changes the adapter or routing only when extraction is justified.
+
+**Trade-offs.** A single database preserves atomic conversion, composite foreign keys and tenant-scoped transactions. One runtime DB role cannot enforce all code ownership boundaries. Scoped schema imports and CI prevent common mistakes. SQL and permission review plus real database tests remain necessary. Process-per-context deployment would increase operational and consistency costs now. A generic service/repository framework would hide ownership and add little value for the current five endpoints.
+
+**Inspection and incremental remediation**
+
+| Finding in the current checkout | Action and review point |
+|---|---|
+| The API composition root imported four auth implementation classes and wired health providers directly. | Fixed in this change. Each context registers private providers in its Nest module. The root imports the modules. |
+| Registration consumed the aggregate database schema export. All four existing tables belong to auth. | Moved the declarations to the auth-owned schema and switched registration to its scoped export. Drizzle still generates one journal. Keep the old package export compatible with the four auth tables only. The boundary test rejects new production use of that path. |
+| Registration imports an HTTP DTO, constructs HTTP-specific errors and depends directly on the local mail adapter. | These are internal coupling points inside auth. When migrating the auth DTO under D13, use an auth command type and map domain failures at the controller. At the approved M07 delivery change, bind the local and durable delivery mechanisms behind an auth-owned capability. Preserve retry behavior and the post-commit delivery boundary. |
+| Health and auth can obtain a general database handle. Raw SQL can bypass schema-import rules. | Health currently only pings. Review all SQL in consuming contexts. At M03 verify restricted DB roles, tenant context and pool reuse. At M08 require owner-scoped reads and inspect any shared read projection and its plan. |
+| `packages/contracts/src/auth.ts` contains shared wire validation. The event workspace has no implemented event contract. | Keep field-shape validation shared. Keep password hashing, verification transitions and permission decisions in identity. At M05 define the producer's first real event and atomic outbox write. At M07 test old-version replay and duplicate handling with the real consumer. |
+
+No foreign business-table query was found in current production code. The static gate cannot establish authorization correctness, event compatibility, SQL ownership or atomicity on its own. Human approval is pending before further remediation.
+
 ## Cross-cutting standards update
 Proposed refinements: hybrid metadata-driven MVP foundation; strict validation defaults, E.164 phone storage, OpenAPI generation and CI drift checks, reusable UI and security gates. Rate limits, password bounds and numeric caps are initial defaults for owner review; no change to deferred scope.

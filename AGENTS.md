@@ -16,6 +16,12 @@ Read security.md, validation-standards.md, engineering-standards.md and metadata
 ## Security and quality
 Every tenant query, mutation, search, report and job must enforce tenant context and appropriate resource policy. Use parameterized SQL, explicit DTOs, composite foreign keys, RLS and transactional audit/outbox. Never trust client roles or ownership. Do not hold DB transactions during network calls. No caching until measured; clear client state on identity/workspace change. Follow UI accessibility, cleanup and performance gates. Build later features are prohibited.
 
+## Module boundaries
+
+Identify the owning bounded context, tables, public calls and event versions before editing. Use the context map in `docs/architecture.md`. Cross-context calls use a narrow in-process public interface. Repositories, providers and table access stay with their owner. Preserve tenant policy and required atomic commits across orchestration. Put asynchronous side effects behind the owner’s transactional outbox and an idempotent consumer when the owning milestone introduces them.
+
+Run `pnpm architecture:check` and report the result for dependency, persistence or module changes. Explain any new cross-context transaction, FK or read projection. Keep domain behavior out of shared packages. Get an architectural decision before introducing a service process, network boundary, broker or new consistency model.
+
 ## End-of-chore report
 
 Summary; files changed; migrations; commands/results; manual test steps with expected results; security/performance considerations; blockers; next proposed chore. Stop for approval.

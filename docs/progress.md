@@ -231,5 +231,27 @@ Files changed for this review:
 
 Runtime validation against the modular bundle, the openapi-fetch transport, and switching Swagger to the bundle await application implementation approval. Hosted CI has not run for these working-tree changes.
 
+### 2026-12-02 · D14 modular monolith boundaries · REVIEW
+
+The [context map](architecture.md) and [ownership table](database-design.md) assign each MVP invariant and table to an owner. The [D14 inspection](decisions.md) records the coupling found, fixes, residual risks and milestone-specific remediation. This architecture review adds no numbered chore or migration.
+
+Changed files for D14:
+
+- Standards — `AGENTS.md`, `docs/{architecture,database-design,engineering-standards,testing,decisions,prompt,progress}.md`.
+- Composition and storage — `apps/api/src/app.ts`, `apps/api/src/auth/{module,registration}.ts`, `apps/api/src/health.ts` moved to `apps/api/src/health/module.ts`, `packages/database/src/schema.ts` moved to `packages/database/src/schema/auth.ts`, `packages/database/{drizzle.config.ts,package.json}`.
+- Enforcement — `tests/architecture.test.mjs`, root `package.json`, `.github/workflows/ci.yml`. Canonical-only lint setup in `redocly.yaml`, `docs/openapi/redocly.yaml` and `docs/openapi/README.md` preserves the legacy generation check during D13 migration.
+
+| Command | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd architecture:check` | 0 | Two tests passed. Production graph clean. Fixtures accepted public type and module imports, rejected private aliases, deep workspace imports, foreign schema access, persistence in a public interface, worker internals, computed imports, and file/context cycles. |
+| `pnpm.cmd db:generate` | 0 | Four auth tables discovered. Drizzle found no schema changes. |
+| `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build` | 0 each | Final lint clean, nine typecheck/prerequisite tasks and six build tasks passed. |
+| `pnpm.cmd test` | 1 initially, then 0 | First application suite reported one failure. The captured full rerun passed all 12 database, API, password, browser and workspace tests with zero skips. The initial failure was not reproduced. |
+| `pnpm.cmd openapi` | 1 initially, then 0 | The pending D13 description rule rejected four legacy operations. Scoped that rule to canonical YAML. Regeneration followed by `git diff --exit-code HEAD -- docs/openapi.json packages/contracts/openapi.d.ts` exited 0. |
+| `pnpm.cmd api:check`; `git diff --check` | 0 each | Modular bundle and client types reproduce. Legacy operation inventory, wire schemas and security still match. |
+| `docker run --rm --network none -v "${PWD}:/repo:ro" -w /repo rhysd/actionlint:1.7.7 .github/workflows/ci.yml` | 0 | Workflow lint passed locally. |
+
+Manual review from the workspace root: run `pnpm.cmd architecture:check` to exercise the production graph and disposable rejection fixtures. Run `pnpm.cmd db:generate` to confirm zero pending migrations. With the local development stack running, follow the preceding M02-C02 registration and verification script and the health probe steps in the root README. Expect the same public statuses and no additional process to start. Review is pending under D14.
+
 ## Release gate
 All original MVP checklist items approved; no deferred scope; deployment and restore evidence recorded.
