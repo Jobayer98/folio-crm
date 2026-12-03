@@ -64,6 +64,16 @@ test("development Swagger serves the generated contract", async (t) => {
     const result = page.waitForResponse(response => response.url() === `${origin}/api/v1/auth/me`);
     await operation.getByRole("button", { name: "Execute" }).click();
     assert.equal((await result).status(), 401);
+    for (const [id, path] of [["forgotPassword","forgot-password"],["resetPassword","reset-password"]]) {
+      const recovery = page.locator(`#operations-auth-${id}`);
+      await recovery.locator(".opblock-summary").click();
+      await recovery.getByRole("button", { name: "Try it out" }).click();
+      await recovery.getByRole("textbox", {name: /Origin/}).fill(origin);
+      await recovery.getByRole("textbox", {name: /X-CSRF-Token/i}).fill("fictional-proof");
+      const denied = page.waitForResponse(response => response.url() === `${origin}/api/v1/auth/${path}`);
+      await recovery.getByRole("button", { name: "Execute" }).click();
+      assert.equal((await denied).status(), 403);
+    }
   } finally {
     await browser.close();
   }

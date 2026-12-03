@@ -11,6 +11,7 @@ import { createDatabase } from "@folio/database";
 import { sql } from "drizzle-orm";
 import { chromium } from "playwright";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
+import { checkRecovery } from "./recovery.mjs";
 import { checkSessions } from "./sessions.mjs";
 import { checkAuthLayout } from "./auth-layout.mjs";
 import { createApp } from "../dist/app.js";
@@ -291,11 +292,15 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
             post("verify", { token: concurrentToken }),
           ]);
           assert.deepEqual(results.map((r) => r.status).sort(), [200, 400]);
+          await t.test("password recovery contracts, persistence, replay, rate limits and browser journey", () =>
+            checkRecovery({ page, email: secondEmail, password: example.password, web, api, headers, post, storage, catcher }));
         } finally {
           await browser.close();
         }
         await exec("docker", ["pause", redis.getId()]);
         try {
+          assert.equal((await post("forgot-password", {email: example.email})).status, 503);
+          assert.equal((await post("reset-password", {})).status, 503);
           assert.equal((await post("login", { email: example.email, password: example.password })).status, 503);
           assert.equal((await post("register", example)).status, 503);
         } finally {
