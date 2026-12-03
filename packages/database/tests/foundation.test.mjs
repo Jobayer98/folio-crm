@@ -50,7 +50,7 @@ test("Compose roles, migration journal, seed and Redis configuration", async (t)
   const owner = new pg.Client(readDatabaseEnv(settings, "migration"));
   await owner.connect();
   try {
-    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 1);
+    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 2);
     const tables = await owner.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
     assert.deepEqual(tables.rows.map((row) => row.tablename), [
       "auth_sessions", "email_verification_tokens", "password_reset_tokens", "users",

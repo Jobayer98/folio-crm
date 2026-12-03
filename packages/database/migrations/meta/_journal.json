@@ -8,6 +8,13 @@
       "when": 1796138717374,
       "tag": "0000_auth_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796302053292,
+      "tag": "0001_short_vanisher",
+      "breakpoints": true
     }
   ]
 }
