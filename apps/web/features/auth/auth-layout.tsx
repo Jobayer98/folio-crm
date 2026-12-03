@@ -6,6 +6,7 @@ const brandLabels = {
   login: "Welcome Back",
   register: "Create Account",
   verify: "Folio CRM",
+  recovery: "Account recovery",
 };
 
 export function AuthLayout({ mode, children }: { mode: keyof typeof brandLabels; children: ReactNode }) {

@@ -2,6 +2,7 @@ import type { components } from "@folio/contracts";
 
 type Schema = components["schemas"];
 const messages = new Map([
+  ["INVALID_RESET", "This reset link is invalid, expired, or already used."],
   ["INVALID_VERIFICATION", "This verification link is invalid, expired, or already used."],
   ["REGISTRATION_CONFLICT", "Unable to register with these details."],
   ["UNAUTHORIZED", "Unable to authenticate with these credentials."],
@@ -23,8 +24,9 @@ export function authMessage(error: unknown) {
   return "Could not complete the request. Please try again.";
 }
 export async function submitAuth(
-  route: "login" | "refresh" | "logout" | "register" | "verify",
-  input: Schema["LoginInput"] | Schema["RegisterInput"] | Schema["VerifyInput"] | Schema["SessionCommand"],
+  route: "login" | "refresh" | "logout" | "register" | "verify" | "forgot-password" | "reset-password",
+  input: Schema["LoginInput"] | Schema["RegisterInput"] | Schema["VerifyInput"] | Schema["SessionCommand"]
+    | Schema["ForgotPasswordInput"] | Schema["ResetPasswordInput"],
   signal: AbortSignal,
 ) {
   const options = {

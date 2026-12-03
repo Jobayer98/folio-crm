@@ -142,6 +142,7 @@ export default function Login() {
             {pending ? "Signing in…" : "Login"}
           </button>
           <Link href="/register">Create an account</Link>
+          <Link href="/forgot-password">Forgot password?</Link>
         </form>
       )}
     </AuthLayout>
