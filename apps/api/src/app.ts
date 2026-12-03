@@ -45,9 +45,11 @@ export function openapi(app: INestApplication) {
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
       "csrfCookie",
     )
+    .addCookieAuth("folio_access", { type: "apiKey", in: "cookie" }, "accessCookie")
+    .addCookieAuth("folio_refresh", { type: "apiKey", in: "cookie" }, "refreshCookie")
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  for (const name of ["RegisterInput", "VerifyInput"]) {
+  for (const name of ["RegisterInput", "VerifyInput", "LoginInput", "SessionCommand"]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;
   }

@@ -93,3 +93,8 @@ AuthUnavailable:
           code: "UNAVAILABLE"
           message: "Service temporarily unavailable."
           requestId: "00000000-0000-4000-8000-000000000001"
+AuthUnauthorized:
+  description: Credentials or session invalid or expired.
+  content:
+    application/json:
+      schema: {$ref: "./schemas.yaml#/AuthError"}

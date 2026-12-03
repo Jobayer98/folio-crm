@@ -14,7 +14,9 @@ import {
   ApiBadRequestResponse,
   ApiBody,
   ApiConflictResponse,
-  ApiCookieAuth,
+  ApiSecurity,
+  ApiUnauthorizedResponse,
+  ApiNoContentResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
@@ -26,10 +28,14 @@ import {
   ApiTooManyRequestsResponse,
 } from "@nestjs/swagger";
 import type { Request, Response } from "express";
-import { registration, verification } from "@folio/contracts/auth";
-import { AuthRequests, authError, issueCsrf } from "./http.js";
+import { loginInput, registration, sessionCommand, verification } from "@folio/contracts/auth";
+import { AuthRequests, authError, issueCsrf, webOrigin } from "./http.js";
+import { Sessions } from "./sessions.js";
 import { Registration } from "./registration.js";
 import {
+  LoginInput,
+  SessionCommand,
+  IdentityResponse,
   AuthError,
   CsrfResponse,
   RegisterInput,
@@ -38,25 +44,46 @@ import {
   VerifyResponse,
 } from "./types.js";
 
-const mutationDocs = () =>
+const mutationDocs = (refresh = false) =>
   applyDecorators(
-    ApiCookieAuth("csrfCookie"),
-    ApiHeader({ name: "Origin", required: true, description: "Configured web origin." }),
-    ApiHeader({ name: "X-CSRF-Token", required: true, description: "Token returned by GET /auth/csrf." }),
-    ApiBadRequestResponse({ type: AuthError, description: "Invalid input or verification link." }),
-    ApiPayloadTooLargeResponse({ type: AuthError, description: "Body exceeds 256 KiB." }),
-    ApiForbiddenResponse({ type: AuthError, description: "CSRF cookie, header or origin check failed." }),
+    ApiSecurity(refresh ? { csrfCookie: [], refreshCookie: [] } : { csrfCookie: [] }),
+    ApiHeader({
+      name: "Origin",
+      required: true,
+      description: "Configured web origin.",
+    }),
+    ApiHeader({
+      name: "X-CSRF-Token",
+      required: true,
+      description: "Token returned by GET /auth/csrf.",
+    }),
+    ApiBadRequestResponse({
+      type: AuthError,
+      description: "Invalid input or verification link.",
+    }),
+    ApiPayloadTooLargeResponse({
+      type: AuthError,
+      description: "Body exceeds 256 KiB.",
+    }),
+    ApiForbiddenResponse({
+      type: AuthError,
+      description: "CSRF cookie, header or origin check failed.",
+    }),
     ApiTooManyRequestsResponse({
       type: AuthError,
       description: "Local attempt limit exceeded. See Retry-After.",
     }),
-    ApiServiceUnavailableResponse({ type: AuthError, description: "Required dependency unavailable." }),
+    ApiServiceUnavailableResponse({
+      type: AuthError,
+      description: "Required dependency unavailable.",
+    }),
   );
 
 @ApiTags("auth")
 @Controller("api/v1/auth")
 export class AuthController {
   constructor(
+    @Inject(Sessions) private readonly sessions: Sessions,
     @Inject(AuthRequests) private readonly requests: AuthRequests,
     @Inject(Registration) private readonly accounts: Registration,
   ) {}
@@ -82,7 +109,10 @@ export class AuthController {
   })
   @ApiBody({ type: RegisterInput })
   @ApiCreatedResponse({ type: RegisterResponse })
-  @ApiConflictResponse({ type: AuthError, description: "Conflicting registration details." })
+  @ApiConflictResponse({
+    type: AuthError,
+    description: "Conflicting registration details.",
+  })
   async register(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
     await this.requests.check(req, res, "register");
     const result = registration.safeParse(body);
@@ -101,7 +131,10 @@ export class AuthController {
   @Post("verify")
   @HttpCode(200)
   @mutationDocs()
-  @ApiOperation({ operationId: "verifyEmail", summary: "Consume a single-use verification link" })
+  @ApiOperation({
+    operationId: "verifyEmail",
+    summary: "Consume a single-use verification link",
+  })
   @ApiBody({ type: VerifyInput })
   @ApiOkResponse({ type: VerifyResponse })
   async verify(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
@@ -110,4 +143,108 @@ export class AuthController {
     if (!result.success) throw authError(400, "INVALID_INPUT", "Invalid verification details.");
     return this.accounts.verify(result.data.token);
   }
+
+  @Post("login")
+  @HttpCode(200)
+  @mutationDocs()
+  @ApiOperation({
+    operationId: "login",
+    summary: "Authenticate a verified account",
+  })
+  @ApiBody({ type: LoginInput })
+  @ApiOkResponse({ type: IdentityResponse })
+  @ApiUnauthorizedResponse({ type: AuthError })
+  async login(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
+    await this.requests.check(req, res, "login");
+    const input = loginInput.safeParse(body);
+    if (!input.success) throw authError(400, "INVALID_INPUT", "Check the email and password.");
+    await this.requests.loginAccount(res, input.data.email);
+    const result = await this.sessions.login(input.data.email, input.data.password);
+    setCookies(res, result);
+    return { data: result.data };
+  }
+
+  @Post("refresh")
+  @HttpCode(200)
+  @mutationDocs(true)
+  @ApiOperation({ operationId: "refresh", summary: "Rotate a session" })
+  @ApiBody({ type: SessionCommand })
+  @ApiOkResponse({ type: IdentityResponse })
+  @ApiUnauthorizedResponse({ type: AuthError })
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
+    await this.requests.check(req, res, "refresh");
+    validateCommand(body);
+    const result = await this.sessions.change(cookie(req, "refresh"), "refresh");
+    if (!result.access) throw authError(503, "UNAVAILABLE", "Unable to refresh session.");
+    setCookies(res, result);
+    return { data: result.data };
+  }
+
+  @Post("logout")
+  @HttpCode(204)
+  @mutationDocs(true)
+  @ApiOperation({ operationId: "logout", summary: "Revoke a session family" })
+  @ApiBody({ type: SessionCommand })
+  @ApiNoContentResponse()
+  @ApiUnauthorizedResponse({ type: AuthError })
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
+    await this.requests.check(req, res, "logout");
+    validateCommand(body);
+    await this.sessions.change(cookie(req, "refresh"), "logout");
+    for (const kind of ["access", "refresh"] as const) res.clearCookie(cookieName(kind), cookieOptions());
+  }
+
+  @Get("me")
+  @ApiOperation({
+    operationId: "getCurrentIdentity",
+    summary: "Read the signed-in account",
+  })
+  @ApiSecurity("accessCookie")
+  @ApiOkResponse({ type: IdentityResponse })
+  @ApiUnauthorizedResponse({ type: AuthError })
+  @ApiBadRequestResponse({ type: AuthError })
+  @ApiServiceUnavailableResponse({ type: AuthError })
+  @ApiTooManyRequestsResponse({ type: AuthError })
+  async me(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    if (Object.keys(req.query).length) throw authError(400, "INVALID_INPUT", "Unexpected query parameters.");
+    const result = await this.sessions.current(cookie(req, "access"));
+    await this.requests.identity(res, result.data.id);
+    return result;
+  }
+}
+
+function validateCommand(body: unknown) {
+  if (!sessionCommand.safeParse(body).success)
+    throw authError(400, "INVALID_INPUT", "Send an empty JSON object.");
+}
+type CookieKind = "access" | "refresh";
+function cookieOptions() {
+  return {
+    path: "/",
+    sameSite: "lax" as const,
+    httpOnly: true,
+    secure: webOrigin().startsWith("https:"),
+  };
+}
+function cookieName(kind: CookieKind) {
+  return `${cookieOptions().secure ? "__Host-" : ""}folio_${kind}`;
+}
+function cookie(req: Request, kind: CookieKind) {
+  const prefix = `${cookieName(kind)}=`;
+  const values = (req.headers.cookie ?? "")
+    .split(";")
+    .map((v) => v.trim())
+    .filter((v) => v.startsWith(prefix));
+  const value = values.length === 1 ? values[0]?.slice(prefix.length) : undefined;
+  return value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
+}
+function setCookies(res: Response, session: { access: string; refresh: string; expiresAt: Date }) {
+  res.cookie(cookieName("access"), session.access, {
+    ...cookieOptions(),
+    expires: new Date(Math.min(Date.now() + 900_000, session.expiresAt.getTime())),
+  });
+  res.cookie(cookieName("refresh"), session.refresh, {
+    ...cookieOptions(),
+    expires: session.expiresAt,
+  });
 }

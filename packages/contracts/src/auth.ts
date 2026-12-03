@@ -27,4 +27,7 @@ export const registration = z.strictObject({
   password: z.string().refine(validPassword, "Use 12 to 128 characters."),
 });
 
+export const loginInput = registration.pick({ email: true, password: true });
+export const sessionCommand = z.strictObject({});
+
 export const verification = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });

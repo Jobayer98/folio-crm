@@ -3,3 +3,13 @@ csrfCookie:
   in: "cookie"
   name: "folio_csrf"
   description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf."
+accessCookie:
+  type: apiKey
+  in: cookie
+  name: folio_access
+  description: HttpOnly credential. HTTPS uses the __Host- prefix.
+refreshCookie:
+  type: apiKey
+  in: cookie
+  name: folio_refresh
+  description: HttpOnly credential. HTTPS uses the __Host- prefix.

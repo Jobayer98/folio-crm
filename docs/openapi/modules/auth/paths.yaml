@@ -128,3 +128,150 @@ verifyEmail:
             $ref: "./schemas.yaml#/VerifyInput"
           example:
             token: "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+login:
+  post:
+    tags: [auth]
+    operationId: login
+    summary: Authenticate a verified account
+    description: Public global command. Trim and lowercase email (254 bytes maximum) and preserve password whitespace (12 to 128 Unicode code points). Verified accounts only. Each success starts a new family with 15-minute access and 30-day absolute refresh cookies. Limit 10 attempts per account and IP per 15 minutes. Reject query parameters.
+    security:
+      - csrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/LoginInput"}
+          example: {email: sam@example.test, password: fictional sample password}
+    responses:
+      "200":
+        description: Authenticate a verified account.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Set-Cookie:
+            description: HttpOnly SameSite=Lax access and refresh cookies. Secure on HTTPS. Logout expires both.
+            schema: {type: string}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/IdentityResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/AuthUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+refresh:
+  post:
+    tags: [auth]
+    operationId: refresh
+    summary: Rotate a session
+    description: Global single-use command. Serialize refresh. Reuse revokes the family. Rotation preserves the absolute 30-day expiry. Reject query parameters.
+    security:
+      - csrfCookie: []
+        refreshCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SessionCommand"}
+          example: {}
+    responses:
+      "200":
+        description: Rotate a session.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Set-Cookie:
+            description: HttpOnly SameSite=Lax access and refresh cookies. Secure on HTTPS. Logout expires both.
+            schema: {type: string}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/IdentityResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/AuthUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+logout:
+  post:
+    tags: [auth]
+    operationId: logout
+    summary: Revoke a session family
+    description: Global command. Revoke the family identified by the refresh cookie and expire both cookies. Reject query parameters.
+    security:
+      - csrfCookie: []
+        refreshCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SessionCommand"}
+          example: {}
+    responses:
+      "204":
+        description: Revoke a session family.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Set-Cookie:
+            description: HttpOnly SameSite=Lax access and refresh cookies. Secure on HTTPS. Logout expires both.
+            schema: {type: string}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/AuthUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+getCurrentIdentity:
+  get:
+    tags: [auth]
+    operationId: getCurrentIdentity
+    summary: Read the signed-in account
+    description: Global read of the current identity. Requires an active access cookie issued within 15 minutes. Limited to 120 reads per identity per minute. Reject query parameters.
+    security:
+      - accessCookie: []
+    responses:
+      "200":
+        description: Read the signed-in account.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/IdentityResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/AuthUnauthorized"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"

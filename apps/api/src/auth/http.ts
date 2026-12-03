@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { HttpException, Injectable } from "@nestjs/common";
 import type { OnApplicationShutdown } from "@nestjs/common";
 import type { Request, Response } from "express";
@@ -51,7 +51,7 @@ export function issueCsrf(req: Request, res: Response) {
 @Injectable()
 export class AuthRequests implements OnApplicationShutdown {
   private redis?: Redis;
-  async check(req: Request, res: Response, action: "register" | "verify") {
+  async check(req: Request, res: Response, action: "register" | "verify" | "login" | "refresh" | "logout") {
     const cookie = csrfCookie(req);
     const header = req.get("x-csrf-token");
     if (
@@ -66,6 +66,15 @@ export class AuthRequests implements OnApplicationShutdown {
     if (!req.is("application/json") || Object.keys(req.query).length) {
       throw authError(400, "INVALID_INPUT", "Send a JSON body without query parameters.");
     }
+    await this.limit(res, `auth:public:${action}:${req.socket.remoteAddress}`, action === "login" ? 10 : 20);
+  }
+  async loginAccount(res: Response, email: string) {
+    await this.limit(res, `auth:account:${createHash("sha256").update(email).digest("hex")}`, 10);
+  }
+  async identity(res: Response, id: string) {
+    await this.limit(res, `auth:identity:${id}`, 120, 60);
+  }
+  private async limit(res: Response, key: string, maximum: number, seconds = 900) {
     if (!this.redis) {
       this.redis = new Redis({
         ...readRuntimeEnv(process.env).redis,
@@ -79,15 +88,15 @@ export class AuthRequests implements OnApplicationShutdown {
     let count: unknown;
     try {
       count = await this.redis.eval(
-        "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],900) end; return n",
+        "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n",
         1,
-        `auth:public:${action}:${req.socket.remoteAddress}`,
+        key, seconds,
       );
     } catch {
       throw unavailable();
     }
-    if (Number(count) > 20) {
-      res.setHeader("Retry-After", "900");
+    if (Number(count) > maximum) {
+      res.setHeader("Retry-After", String(seconds));
       throw authError(429, "RATE_LIMITED", "Too many attempts. Try again later.");
     }
   }

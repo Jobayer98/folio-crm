@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes and account registration."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions."
 servers:
   -
     url: "/"
@@ -12,7 +12,7 @@ tags:
     description: "Public API liveness and readiness probes."
   -
     name: "auth"
-    description: "Public account registration and email verification."
+    description: "Account registration, email verification and session management."
 security: []
 paths:
   "/api/v1/health/live":
@@ -25,6 +25,14 @@ paths:
     $ref: "./modules/auth/paths.yaml#/register"
   "/api/v1/auth/verify":
     $ref: "./modules/auth/paths.yaml#/verifyEmail"
+  "/api/v1/auth/login":
+    $ref: "./modules/auth/paths.yaml#/login"
+  "/api/v1/auth/refresh":
+    $ref: "./modules/auth/paths.yaml#/refresh"
+  "/api/v1/auth/logout":
+    $ref: "./modules/auth/paths.yaml#/logout"
+  "/api/v1/auth/me":
+    $ref: "./modules/auth/paths.yaml#/getCurrentIdentity"
 components:
   schemas:
     ErrorDetail:
@@ -55,6 +63,14 @@ components:
       $ref: "./modules/auth/schemas.yaml#/VerifyData"
     VerifyResponse:
       $ref: "./modules/auth/schemas.yaml#/VerifyResponse"
+    LoginInput:
+      $ref: "./modules/auth/schemas.yaml#/LoginInput"
+    SessionCommand:
+      $ref: "./modules/auth/schemas.yaml#/SessionCommand"
+    IdentityData:
+      $ref: "./modules/auth/schemas.yaml#/IdentityData"
+    IdentityResponse:
+      $ref: "./modules/auth/schemas.yaml#/IdentityResponse"
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"
@@ -80,3 +96,7 @@ components:
   securitySchemes:
     csrfCookie:
       $ref: "./shared/security.yaml#/csrfCookie"
+    accessCookie:
+      $ref: "./shared/security.yaml#/accessCookie"
+    refreshCookie:
+      $ref: "./shared/security.yaml#/refreshCookie"
