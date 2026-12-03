@@ -8,7 +8,7 @@ Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, REVIEW, DONE (human approved). Only
 | M02-C01 | Users/session/token migrations and password hashing | DONE | Owner approved 2026-12-01. Four authentication tables and Argon2id helpers verified. Ten tests passed. |
 | M02-C02 | Register/verify and local mail adapter plus client pages | REVIEW | 12 tests passed, including PostgreSQL, Redis, Mailpit and Chromium. Owner review pending. |
 | M02-C03 | Login/refresh/logout, cookies/CSRF and client session handling | REVIEW | Rotation, replay, browser session handling and contract checks passed. See the C03 review below. |
-| M02-C04 | Forgot/reset UI/API, replay and rate-limit tests | NOT_STARTED | — |
+| M02-C04 | Forgot/reset UI/API, replay and rate-limit tests | REVIEW | Recovery, session revocation and the M02 exit scenario passed. See the C04 review below. |
 | M03-C01 | Workspace/membership schema, bootstrap and switcher | NOT_STARTED | — |
 | M03-C02 | Tenant transaction context/RLS/composite FK tests | NOT_STARTED | — |
 | M03-C03 | Role/action/resource policies and audit infrastructure | NOT_STARTED | — |
@@ -322,6 +322,50 @@ From the workspace root, `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build`
 Visually reviewed 20 Chromium captures of entry, registration, login, missing-link verification and successful verification at 375, 768, 1024 and 1440px. Browser assertions detected no horizontal overflow. Screen-reader and non-Chromium browser compatibility remain unverified.
 
 Manual review: start the local web/API and Mailpit as in the C03 instructions. Open the home page, choose **Create an account**, submit a disposable registration and follow the emailed link. Click **Verify email** and expect **Verification complete** and **Sign in**. Reopen the original link and submit again to see recovery options. Open `/verify` directly to see the missing-link instructions. Use the test command above to reproduce the network interruption and screenshots. Next proposed MVP chore after review is M02-C04, password recovery.
+
+### 2026-12-03 · M02-C04 · REVIEW
+
+The owner approved M02-C03, including the final authentication UI, before C04 implementation. The reviewed baseline was `80b447aa184c65e6310fc45f2a7464a40c644f5b`. The prior C03 record also contains the owner's C02 approval.
+
+**Behavior and ownership**
+
+Identity owns both public global POSTs. `forgotPassword` accepts a normalized email and returns an empty 202 for eligible, unknown and unverified addresses. For a verified user, issuance stores only the SHA-256 digest of a 32-byte random challenge in `password_reset_tokens`. Its lifetime is 30 minutes. Mailpit delivery starts after commit and its outcome does not affect the public response. A failure logs a generic local delivery warning; a user can request another link. Delivery is development-only and in-process under D11. Unexpected process termination can lose pending mail; durable delivery belongs to M07.
+
+`resetPassword` requires the recovery token and a valid new password, exact Origin and matching CSRF cookie/header. Opened links make no credential changes until submitted. One transaction locks the verified user, rechecks and consumes the valid challenge, consumes other live challenges, updates the Argon2id password and revokes all active rows for the user in `auth_sessions`. Success is an empty 204 and issues no session. Login already takes a shared account lock; refresh and logout now take that lock before their family lock. This ensures reset also revokes a successor when rotation races it. Password hashing, Redis operations and email delivery are outside write transactions.
+
+Each operation allows five attempts per hour per peer IP and per identifiable account. Forgot uses the normalized address, including unknown addresses; reset resolves the account from the submitted token digest. Redis outage fails closed. The local proxy shares an IP budget across browsers. Existing Identity indexes and constraints suffice. No migration, cross-context call, FK, event or read projection was introduced. Workspace roles, pagination and optimistic record versions are inapplicable to password recovery.
+
+**Changed files**
+
+- Contract sources under `docs/openapi/`: `openapi.yaml`, `modules/auth/paths.yaml`, `modules/auth/schemas.yaml`. Generated artifacts: `docs/openapi/generated/openapi.json`, `docs/openapi.json`, `packages/api-client/src/generated/schema.ts`, `packages/contracts/openapi.d.ts`.
+- Validation and API: `packages/contracts/src/auth.ts`, `apps/api/src/app.ts`, `apps/api/src/auth/{controller,http,local-mail,registration,sessions,types}.ts`.
+- Web: `apps/web/app/{forgot-password,reset-password,login}/page.tsx`, `apps/web/features/auth/{auth-layout.tsx,mutation.ts,transport.ts}`, `apps/web/proxy.ts`.
+- Tests and evidence: `apps/api/tests/{auth-contract.mjs,recovery.mjs,registration.test.mjs,sessions.mjs}`, `tests/workspace.test.mjs`, `docs/progress.md`.
+
+**Verification from the workspace root**
+
+| Command | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd api:lint` | 0 | Canonical YAML lint passed before implementation. |
+| `pnpm.cmd api:bundle`, `pnpm.cmd api:generate`, `pnpm.cmd openapi`, `pnpm.cmd api:check` | 0 each | Regenerated modular and transitional artifacts. Operation inventory, security, wire schemas and generated types match. |
+| `pnpm.cmd api:diff 80b447aa184c65e6310fc45f2a7464a40c644f5b` | 0 | No breaking changes. |
+| `pnpm.cmd db:generate` | 0 | Four existing tables. No migration generated. |
+| `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build`, `pnpm.cmd architecture:check`, `git diff --check` | 0 each | Both web routes built, and production and fixture boundary checks passed. |
+| `$env:FOLIO_UI_CAPTURE_DIR=Join-Path $env:TEMP 'folio-m02-c04-review'; pnpm.cmd test` | 0 | 3 database and 11 API/browser/workspace tests passed, zero skipped. Real PostgreSQL, Redis, Mailpit and Chromium. |
+
+Real HTTP tests checked the new operations against the bundle, including empty success bodies, invalid input, denied Origin/CSRF, and 429 with Retry-After. A paused Redis returned 503. Database assertions verified digest lookup, exact lifetime, rejection of expired and sibling links, old password rejection and revocation across two signed-in families. Concurrent reset returned one 204 and one 400. A concurrent refresh left zero active sessions. Chromium exercised request error/retry, empty email, missing link, mismatch, pending/disabled reset, confirmed success with a cleared fragment, and a consumed link. Eight recovery screenshots at 375, 768, 1024 and 1440px were visually reviewed. Non-Chromium and assistive-technology runs were not performed. Development Swagger executed both recovery operations with invalid CSRF proof and got 403. Production docs routes returned 404.
+
+**M02 exit scenario:** the full run exercised register, verify, sign in, refresh and sign out, including two-tab restoration and sign-out. The technical exit scenario passed. M02-C04 awaits human approval before the milestone can close. No next-milestone work was started.
+
+**Manual review**
+
+1. Use the local development environment files from the README. Run `pnpm.cmd install --frozen-lockfile`, `docker compose --env-file .env --env-file .env.infra --profile mail up -d --wait`, `pnpm.cmd db:migrate` and `pnpm.cmd build`. Start the API with `$env:NODE_ENV='development'` and `pnpm.cmd --filter @folio/api start`; start the web app in another shell with `pnpm.cmd --filter @folio/web start`.
+2. Register a disposable account at `http://127.0.0.1:3000/register`, verify through Mailpit at `http://127.0.0.1:58025`, and sign in. In another browser profile open `/login` and follow **Forgot password?**. Request a link for a fictional unknown address, then for the verified account. Both show **Check your inbox**. Only the verified address gets a recovery message.
+3. Open the reset email. Submit mismatched passwords and expect a focused confirmation error. Match them and submit. Expect **Password updated** and an empty URL fragment. Reopen the original link and submit again: expect an invalid-link message and **Request a new link**. In the original signed-in profile reload `/login`: expect the sign-in form. The old password fails and the new password works.
+4. For a manual Swagger denial, open `http://127.0.0.1:3001/api/docs` in a fresh browser profile. Select **forgotPassword**, **Try it out**, use the local web origin, a fictional CSRF header and body `{"email":"example@example.test"}`. Execute and expect 403 with the error envelope. For a successful request, use the web form on the configured origin with its real CSRF bootstrap. Avoid pasting real recovery secrets into Swagger.
+5. To reproduce replay, rate limits and the exit scenario, install Chromium with `pnpm.cmd --filter @folio/api exec playwright install chromium` and run the test command above. The suite cleans its disposable containers and volumes. Stop manual app processes with Ctrl+C and, if started for this review, stop dependencies using `docker compose --env-file .env --env-file .env.infra --profile mail down`.
+
+Next proposed chore after M02 approval is M03-C01, workspace and membership schema, bootstrap and switcher.
 
 ## Release gate
 All original MVP checklist items approved; no deferred scope; deployment and restore evidence recorded.
