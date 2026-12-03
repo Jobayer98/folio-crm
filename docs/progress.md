@@ -5,9 +5,9 @@ Statuses: NOT_STARTED, IN_PROGRESS, BLOCKED, REVIEW, DONE (human approved). Only
 | M01-C01 | Initialize pnpm/Turbo web/api/worker and shared packages; pin versions | DONE | Owner approved 2026-12-01. See review evidence below. |
 | M01-C02 | Docker Postgres/Redis, env validation, Drizzle pool/migration and seed tooling | DONE | Owner approved 2026-12-01. See review evidence below. |
 | M01-C03 | Health endpoints, lint/typecheck/test/build CI and fresh-clone README | DONE | Owner approved 2026-12-01. Local setup, outage recovery and CI commands verified. |
-| M02-C01 | Users/session/token migrations and password hashing | REVIEW | Four authentication tables and Argon2id helpers verified. Ten tests passed. Owner approval pending. |
+| M02-C01 | Users/session/token migrations and password hashing | DONE | Owner approved 2026-12-01. Four authentication tables and Argon2id helpers verified. Ten tests passed. |
 | M02-C02 | Register/verify and local mail adapter plus client pages | REVIEW | 12 tests passed, including PostgreSQL, Redis, Mailpit and Chromium. Owner review pending. |
-| M02-C03 | Login/refresh/logout, cookies/CSRF and client session handling | NOT_STARTED | — |
+| M02-C03 | Login/refresh/logout, cookies/CSRF and client session handling | REVIEW | Rotation, replay, browser session handling and contract checks passed. See the C03 review below. |
 | M02-C04 | Forgot/reset UI/API, replay and rate-limit tests | NOT_STARTED | — |
 | M03-C01 | Workspace/membership schema, bootstrap and switcher | NOT_STARTED | — |
 | M03-C02 | Tenant transaction context/RLS/composite FK tests | NOT_STARTED | — |
@@ -144,7 +144,7 @@ Manual review:
 
 The owner approved M01-C03 on 2026-12-01 under D10. All three M01 chores are DONE. The local workflow commands and fresh-checkout rehearsal passed. The remaining M01 exit-gate evidence is a successful hosted GitHub Actions run for the approved revision. At approval time this checkout had no configured Git remote. M02 remains NOT_STARTED.
 
-### 2026-12-01 · M02-C01 · REVIEW
+### 2026-12-01 · M02-C01 · DONE
 
 The hosted Foundation checks succeeded for the approved M01 revision `60bdac2`, satisfying the M02 entry gate. [GitHub Actions run](https://github.com/Jobayer98/folio-crm/actions/runs/46677311556)
 
@@ -175,7 +175,7 @@ Manual review from the workspace root, with Node 22.15.0, pnpm 12.14.0 and Docke
 3. Run `pnpm.cmd --filter @folio/database test`. Expect three passes including the authentication constraint subtest. Testcontainers cleans up its database, Redis and volumes. No local account or password is required.
 4. To apply the migration to your own local development volume, use the README's Compose startup command, then run `pnpm.cmd db:migrate` twice. Expect “Database migrations are current” both times. Run `docker compose --env-file .env --env-file .env.infra exec postgres psql -U postgres -d folio -c "\dt public.*"` to see the four auth tables (substitute your configured database name if different).
 
-Only disposable databases were migrated during verification. If migration fails, correct the reported cause and rerun the transactional migrator. If a correction is needed after application, add a forward migration to preserve identity data. No functional blocker identified. Next proposed chore after approval is M02-C02, registration and verification.
+Only disposable databases were migrated during verification. If migration fails, correct the reported cause and rerun the transactional migrator. If a correction is needed after application, add a forward migration to preserve identity data. The owner approved M02-C01 on 2026-12-01 under D10. The next proposed chore is M02-C02, registration and verification.
 
 ### 2026-12-02 · M02-C02 · REVIEW
 
@@ -252,6 +252,76 @@ Changed files for D14:
 | `docker run --rm --network none -v "${PWD}:/repo:ro" -w /repo rhysd/actionlint:1.7.7 .github/workflows/ci.yml` | 0 | Workflow lint passed locally. |
 
 Manual review from the workspace root: run `pnpm.cmd architecture:check` to exercise the production graph and disposable rejection fixtures. Run `pnpm.cmd db:generate` to confirm zero pending migrations. With the local development stack running, follow the preceding M02-C02 registration and verification script and the health probe steps in the root README. Expect the same public statuses and no additional process to start. Review is pending under D14.
+
+### 2026-12-03 · M02-C03 · REVIEW
+
+The owner approved M02-C02 in this session. Baseline `730ce49c6b80e245df814dba925fc01d701cd784`. Identity owns `users`, `auth_sessions` and the global HTTP calls `login`, `refresh`, `logout` and `getCurrentIdentity`. Password verification runs outside the transaction. Login rechecks the verified account and credential hash under a shared lock before inserting the session. Rotation and logout take a transaction-scoped PostgreSQL family lock. Replay commits revocation before returning 401. No cross-context calls, FKs, projections or events were added. Workspace policies, pagination and event compatibility checks are inapplicable to global identity operations.
+
+**Changed files**
+
+- Contracts under `docs/openapi/` include `openapi.yaml`, `modules/auth/{paths,schemas}.yaml`, `shared/{security,responses}.yaml` and `generated/openapi.json`. Other generated artifacts are `docs/openapi.json`, `packages/contracts/openapi.d.ts` and `packages/api-client/src/generated/schema.ts`.
+- Server changes are in `apps/api/src/app.ts`, `apps/api/src/auth/{controller,http,module,sessions,types}.ts` and `packages/contracts/src/auth.ts`. The API uses the Identity-owned schema and a bounded pool. Browser traffic through the local proxy shares its peer-IP rate limit. Passwords and session credentials are excluded from response DTOs.
+- Database changes under `packages/database/` include `src/schema/auth.ts`, `migrations/0001_short_vanisher.sql`, `migrations/meta/{0001_snapshot.json,_journal.json}` and `tests/foundation.test.mjs`. The additive migration adds a nullable unique access digest with a format constraint. Existing rows acquire access credentials on rotation. Both digest lookups use unique indexes. Use a forward correction if needed after migration. Verification migrated disposable databases only.
+- Web changes are in `apps/web/app/{page,login/page,verify/page}.tsx`, `apps/web/proxy.ts` and `apps/web/features/auth/{mutation,session,transport}.ts`. Web Locks serialize cookie changes across tabs. Identity broadcasts trigger revalidation. Cleanup aborts obsolete requests, closes channels and removes timers/listeners. The shared fetch transport uses the existing generated type import while the D13 application-wide client cutover awaits approval.
+- Test and dependency changes are in `apps/api/tests/{registration.test.mjs,sessions.mjs}`, `tests/workspace.test.mjs`, `apps/api/package.json` and `pnpm-lock.yaml`. The two pinned OpenAPI validators are test dependencies. Review evidence is in `docs/progress.md`.
+
+**Verification from the workspace root**
+
+| Command | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd api:lint` | 0 | YAML lint passed before implementation. |
+| `pnpm.cmd api:bundle`, `pnpm.cmd api:generate`, `pnpm.cmd openapi`, `pnpm.cmd api:check` | 0 each | Modular and transitional Swagger artifacts generated. Operation inventory, wire schemas, security and generated types match. |
+| `pnpm.cmd api:diff 730ce49c6b80e245df814dba925fc01d701cd784` | 0 | oasdiff found zero breaking changes. |
+| `pnpm.cmd db:generate` | 0 | Generated one migration. Repeat generation found zero pending changes. |
+| `pnpm.cmd architecture:check` | 0 | Both production graph and boundary fixture tests passed. |
+| `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build`, `git diff --check` | 0 each | Lint clean, nine typecheck/prerequisite tasks and six build tasks passed. |
+| `pnpm.cmd test` | 1 twice, then 0 | Corrected the Playwright multi-page context and a loading-label locator. Final run passed 3 database and 10 API/browser/workspace tests with zero skips. |
+
+The disposable PostgreSQL, Redis, Mailpit and Chromium tests covered unverified accounts, wrong passwords, malformed bodies, denied Origin/CSRF, missing credentials, access and refresh expiry, account/IP and identity throttling, Redis outage and HTTPS cookie attributes. SQL assertions verified the stored refresh digest, exact absolute lifetime, successor link and replay revocation. Concurrent refresh returned one 200 and one 401. The winning credential subsequently failed and a separate family remained usable. Real HTTP tests checked requests, success and error envelopes, media types and headers against the bundle. A deliberately mismatched identity response failed validation. Chromium exercised pending/disabled, signed-out, error and signed-in states, keyboard submission, mobile overflow, two-tab restoration and sign-out. Development Swagger executed an anonymous identity read and returned 401. Both production docs URLs returned 404. Production load and deployed TLS ingress were outside this run.
+
+**Manual review**
+
+1. From the workspace root, use the README's local Node, pnpm, Docker and development environment files. Run `pnpm.cmd install --frozen-lockfile`, `docker compose --env-file .env --env-file .env.infra --profile mail up -d --wait`, `pnpm.cmd db:migrate` and `pnpm.cmd build`. Start the API with `$env:NODE_ENV='development'` and `pnpm.cmd --filter @folio/api start`. In another shell run `pnpm.cmd --filter @folio/web start`.
+2. Register a disposable account at `http://127.0.0.1:3000/register`. Open its Mailpit message at `http://127.0.0.1:58025` and verify. Open `/login`, submit a wrong password and expect a generic error. Enter the correct password and expect the account name and email. Login returns 200 and sets two HttpOnly SameSite=Lax session cookies.
+3. Open a second tab on `/login`. Remove only `folio_access` in browser cookie storage and reload both tabs. Expect successful rotation and the same identity in both tabs. Sign out in either tab. Expect logout 204 and the sign-in form in both tabs, including after reload.
+4. With a signed-out browser open `http://127.0.0.1:3001/api/docs`, expand **getCurrentIdentity**, select **Try it out** and **Execute**. Expect 401 with an `UNAUTHORIZED` code and request ID. Sign in through the loopback web app in the same browser and repeat the Swagger read. Expect 200 with only the account ID, email and name.
+5. For the database, race and replay assertions, install the Chromium fixture with `pnpm.cmd --filter @folio/api exec playwright install chromium` and run `pnpm.cmd test`. The suite disposes of its own containers and volumes. Stop manual web and API processes with Ctrl+C. If started for this review, stop local services with `docker compose --env-file .env --env-file .env.infra --profile mail down` to retain their volume.
+
+Human review is pending. The next proposed chore after approval is M02-C04, forgot/reset UI and API with replay and rate-limit tests.
+
+**UI revision for owner review.** The supplied sign-in and registration references now share a responsive navy brand panel, two-piece mark and white form panel. Changes are in `apps/web/app/{login,register}/page.tsx`, `apps/web/features/auth/{auth-layout.tsx,split-screen.css}` and `apps/api/tests/{registration.test.mjs,sessions.mjs}`. Registration checks confirmation in the browser and submits the original registration DTO. API contract, migration and event checks are inapplicable to this presentation revision.
+
+From the workspace root, `pnpm.cmd lint` initially exited 1 on CSS selector order and exited 0 after correction. `pnpm.cmd typecheck`, `pnpm.cmd build`, `pnpm.cmd architecture:check` and `node --test apps/api/tests/registration.test.mjs` each exited 0. All three focused tests passed with real PostgreSQL, Redis, Mailpit and Chromium. Desktop screenshots were inspected at the supplied reference dimensions. Browser assertions checked both panel proportions, 320px overflow and keyboard focus on a mismatched confirmation.
+
+For manual review, start the local stack as described above and open `/login` and `/register`. Expect side-by-side panels on desktop and a compact brand header above each form at 320px. Register with different password values and expect an inline error focused on Confirm Password. Match the values and expect the verification email. The chore remains in REVIEW.
+
+**Approved frontend Phase 1 · shared foundations · REVIEW**
+
+The global stylesheet `apps/web/app/design-system.css` is loaded by `apps/web/app/layout.tsx`. The shared password control and error associations live in `apps/web/components/shared/form-field.tsx`. The login, register and verify pages consume common primary button styles. Their layout styles are in `apps/web/features/auth/{form,split-screen}.css`. Usage is recorded in `docs/ui-ux.md`. Browser coverage is in `apps/api/tests/{auth-layout.mjs,registration.test.mjs,sessions.mjs}`.
+
+From baseline `730ce49`, this phase changes Identity presentation only. Existing requests, cookie handling, tables, transaction boundaries and permissions are unaffected. API generation, breaking-change comparison and migrations are inapplicable to this phase.
+
+| Command | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd lint` | 1 initially, then 0 | Corrected hover-selector specificity. |
+| `pnpm.cmd typecheck`, `pnpm.cmd build`, `pnpm.cmd architecture:check`, `git diff --check` | 0 each | Type, production build, boundary and whitespace checks passed. |
+| `$env:FOLIO_UI_CAPTURE_DIR=Join-Path $env:TEMP 'folio-phase1-review'; pnpm.cmd test` | 0 | All 13 tests passed with zero skips. Chromium checked 44px email fields and submit buttons, horizontal overflow, password visibility via Space and Enter, independent confirmation masking, validation, pending submissions, sign-in and session restoration. |
+
+Visual review covered 12 screenshots across login, registration and missing-link verification at 375, 768, 1024 and 1440px. The narrow layout stacks the brand header above the form. Desktop and tablet retain the split panels. The complete verification layout and entry-page redesign belong to Phase 2. Screen-reader and non-Chromium browser testing remain unverified.
+
+Manual review: start the local web/API using the C03 instructions. On `/register`, tab to **Show password** and press Space. Expect the password to become visible while confirmation stays masked. Press Enter on **Hide** to mask it again. Submit mismatched values and expect focus on confirmation and an associated inline error. Resize `/login` below and above 768px to compare the compact header and desktop panel. Reproduce screenshots using the test command above. Await owner review before the next phase.
+
+**Frontend Phase 2 · existing authentication flows · REVIEW**
+
+The owner approved Phase 1 and the proposed Phase 2 follow-up. The public entry and email verification pages now use the shared Folio layout. Registration confirmation links back to sign-in. Login has a session-check loading state. Verification offers an explicit retry for a failed connection and directs users with an invalid or consumed link to sign-in or registration. Client error messages come from recognized API codes. Identity owns the existing calls and the underlying transactions. This UI phase introduces no API changes, migrations, events or cross-context coupling. API regeneration and breaking-change comparisons are inapplicable.
+
+Changed files under `apps/web/` are `app/{page,login/page,register/page,verify/page}.tsx` and `features/auth/{auth-layout.tsx,split-screen.css,mutation.ts,transport.ts}`. Removed the superseded `features/auth/form.css`. Test changes are in `apps/api/tests/{auth-layout.mjs,registration.test.mjs}`. Layout guidance and evidence are in `docs/{ui-ux,progress}.md`.
+
+From the workspace root, `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build`, `pnpm.cmd architecture:check` and `git diff --check` each exited 0. With `$env:FOLIO_UI_CAPTURE_DIR=Join-Path $env:TEMP 'folio-phase2-review'`, `pnpm.cmd test` exited 0 (13 passed, zero skipped). Chromium interrupted a verification request before it reached the API. PostgreSQL still showed an unverified account. Clicking **Try again** completed verification and cleared the fragment. Reopening the used link exposed the recovery links. The suite also exercised login, refresh, logout, and production documentation restrictions.
+
+Visually reviewed 20 Chromium captures of entry, registration, login, missing-link verification and successful verification at 375, 768, 1024 and 1440px. Browser assertions detected no horizontal overflow. Screen-reader and non-Chromium browser compatibility remain unverified.
+
+Manual review: start the local web/API and Mailpit as in the C03 instructions. Open the home page, choose **Create an account**, submit a disposable registration and follow the emailed link. Click **Verify email** and expect **Verification complete** and **Sign in**. Reopen the original link and submit again to see recovery options. Open `/verify` directly to see the missing-link instructions. Use the test command above to reproduce the network interruption and screenshots. Next proposed MVP chore after review is M02-C04, password recovery.
 
 ## Release gate
 All original MVP checklist items approved; no deferred scope; deployment and restore evidence recorded.
