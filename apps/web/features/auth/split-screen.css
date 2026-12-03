@@ -1,0 +1,67 @@
+body:has(.auth-screen) { margin: 0; }
+.auth-screen {
+  --panel: 43.6%;
+  display: grid;
+  grid-template-columns: var(--panel) minmax(0, 1fr);
+  min-height: 100svh;
+  overflow-wrap: anywhere;
+}
+.auth-screen--register { --panel: 41%; }
+.auth-brand, .auth-panel { display: grid; align-content: center; }
+.auth-brand {
+  justify-items: center;
+  padding: var(--space-8) var(--space-4);
+  gap: var(--space-8);
+  background: var(--brand-panel);
+  color: var(--on-brand);
+}
+.auth-brand p {
+  margin: 0;
+  font-size: clamp(2rem, 3.2vw, 3rem);
+  font-weight: var(--weight-heading);
+  line-height: 1.1;
+  letter-spacing: -.035em;
+}
+.auth-mark { position: relative; width: clamp(4rem, 7.4vw, 7rem); aspect-ratio: 1; }
+.auth-mark::before, .auth-mark::after {
+  content: "";
+  position: absolute;
+  width: 73%;
+  height: 50%;
+  border-radius: 10%;
+  transform: skewY(-22deg);
+}
+.auth-mark::before { top: 5%; left: 0; background: var(--brand-mark); }
+.auth-mark::after { bottom: 10%; right: 0; background: var(--brand-paper); }
+.auth-panel { padding: var(--space-10) var(--space-8); justify-items: center; }
+.auth-content { width: 100%; min-width: 0; max-width: var(--form-width); }
+.auth-content h1 {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-heading);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+.auth-intro { color: var(--ink-muted); margin: var(--space-2) 0 0; }
+.auth-content form { display: grid; margin-top: var(--space-8); gap: var(--space-5); }
+.auth-content a { justify-self: start; }
+.auth-actions { display: grid; gap: var(--space-4); margin-top: var(--space-6); }
+.auth-actions p { margin: 0; }
+.auth-content a.primary-action {
+  display: grid;
+  place-items: center;
+  color: var(--on-brand);
+  text-decoration: none;
+}
+.auth-content a.primary-action:hover { background: var(--action-hover); }
+.auth-content a.primary-action:active { background: var(--action-active); }
+.auth-loading { display: grid; gap: var(--space-5); }
+.auth-loading span { height: var(--control-height); border-radius: var(--radius-control); background: var(--surface-muted); }
+/* Auth switches to its compact header below the 768px tablet breakpoint. */
+@media (width < 48rem) {
+  .auth-screen { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .auth-brand { display: flex; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-6); }
+  .auth-brand p { font-size: 1.5rem; }
+  .auth-mark { width: var(--space-10); }
+  .auth-panel { align-content: start; padding: var(--space-10) var(--space-5); }
+}

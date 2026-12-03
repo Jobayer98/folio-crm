@@ -4,9 +4,11 @@ import { registration } from "@folio/contracts/auth";
 import type { components } from "@folio/contracts";
 import { FormField } from "../../components/shared/form-field";
 import { useAccountMutation } from "../../features/auth/mutation";
-import "../../features/auth/form.css";
+import { AuthLayout } from "../../features/auth/auth-layout";
+import { authMessage } from "../../features/auth/transport";
+import Link from "next/link";
 
-type Fields = components["schemas"]["RegisterInput"];
+type Fields = components["schemas"]["RegisterInput"] & { confirmPassword: string };
 export default function Register() {
   const {
     register,
@@ -17,14 +19,18 @@ export default function Register() {
   } = useForm<Fields>();
   const mutation = useAccountMutation();
   return (
-    <main className="auth">
-      <h1>Create your Folio account</h1>
+    <AuthLayout mode="register">
+      <h1>{mutation.isSuccess ? "Verify your email" : "Create Your Account"}</h1>
+      {!mutation.isSuccess && <p className="auth-intro">Get started with Folio CRM</p>}
       {mutation.isSuccess ? (
-        <p role="status">Check your inbox for a verification link. It expires in 24 hours.</p>
+        <div className="auth-actions">
+          <p role="status">Check your inbox for a verification link. It expires in 24 hours.</p>
+          <Link href="/login">Return to sign in</Link>
+        </div>
       ) : (
         <form
           noValidate
-          onSubmit={handleSubmit((values) => {
+          onSubmit={handleSubmit(({ confirmPassword, ...values }) => {
             const result = registration.safeParse(values);
             if (!result.success) {
               result.error.issues.forEach((issue, i) => {
@@ -32,6 +38,10 @@ export default function Register() {
                 if (key === "name" || key === "email" || key === "password")
                   setError(key, { message: issue.message }, { shouldFocus: i === 0 });
               });
+              return;
+            }
+            if (values.password !== confirmPassword) {
+              setError("confirmPassword", { message: "Passwords must match." }, { shouldFocus: true });
               return;
             }
             mutation.mutate({ route: "register", input: result.data }, { onSuccess: () => reset() });
@@ -56,20 +66,29 @@ export default function Register() {
           />
           <FormField
             id="password"
-            label="Password (12–128 characters)"
+            label="Password"
             type="password"
             autoComplete="new-password"
             required
             {...register("password")}
             error={errors.password?.message}
           />
-          {mutation.isError && <p role="alert">{mutation.error.message}</p>}
-          <button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? "Creating account…" : "Create account"}
+          <FormField
+            id="confirm-password"
+            label="Confirm Password"
+            type="password"
+            autoComplete="new-password"
+            required
+            {...register("confirmPassword")}
+            error={errors.confirmPassword?.message}
+          />
+          {mutation.isError && <p role="alert">{authMessage(mutation.error)}</p>}
+          <button className="primary-action" type="submit" disabled={mutation.isPending}>
+            {mutation.isPending ? "Creating account…" : "Register"}
           </button>
-          <span role="status">{mutation.isPending && "Submitting registration…"}</span>
+          {mutation.isPending && <span role="status">Submitting registration…</span>}
         </form>
       )}
-    </main>
+    </AuthLayout>
   );
 }

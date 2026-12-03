@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { verification } from "@folio/contracts/auth";
 import { useAccountMutation } from "../../features/auth/mutation";
-import "../../features/auth/form.css";
+import { AuthLayout } from "../../features/auth/auth-layout";
+import { authMessage, AuthFailure } from "../../features/auth/transport";
 
 export default function Verify() {
   const [token, setToken] = useState<string | null>(null);
@@ -19,50 +20,64 @@ export default function Verify() {
     return () => window.removeEventListener("hashchange", readLink);
   }, []);
   return (
-    <main className="auth">
-      <h1>Verify your email</h1>
-      {token === null ? (
-        <p role="status">Reading verification link…</p>
-      ) : verified ? (
-        <p role="status">Your email is verified.</p>
-      ) : !token ? (
-        <>
-          <p role="alert">Open the complete verification link from your email.</p>
-          <Link href="/register">Go to registration</Link>
-        </>
-      ) : (
-        <ConfirmEmail
-          key={token}
-          token={token}
-          onVerified={() => {
-            window.history.replaceState(null, "", "/verify");
-            setToken("");
-            setVerified(true);
-          }}
-        />
-      )}
-    </main>
+    <AuthLayout mode="verify">
+      <h1>{verified ? "Verification complete" : "Verify your email"}</h1>
+      <div className="auth-actions">
+        {token === null ? (
+          <p role="status">Reading verification link…</p>
+        ) : verified ? (
+          <>
+            <p role="status">Your email is verified.</p>
+            <Link className="primary-action" href="/login">
+              Sign in
+            </Link>
+          </>
+        ) : !token ? (
+          <>
+            <p role="alert">Open the complete verification link from your email.</p>
+            <Link href="/register">Go to registration</Link>
+          </>
+        ) : (
+          <ConfirmEmail
+            key={token}
+            token={token}
+            onVerified={() => {
+              window.history.replaceState(null, "", "/verify");
+              setToken("");
+              setVerified(true);
+            }}
+          />
+        )}
+      </div>
+    </AuthLayout>
   );
 }
 
 function ConfirmEmail({ token, onVerified }: { token: string; onVerified: () => void }) {
   const mutation = useAccountMutation();
+  const invalid = mutation.error instanceof AuthFailure && mutation.error.code === "INVALID_VERIFICATION";
   return (
     <>
-      <p>Confirm that you created this Folio CRM account.</p>
-      {mutation.isError && (
-        <p role="alert">
-          {mutation.error.message} <Link href="/register">Return to registration</Link>
-        </p>
+      {!invalid && <p>Confirm that you created this Folio CRM account.</p>}
+      {mutation.isError && <p role="alert">{authMessage(mutation.error)}</p>}
+      {invalid ? (
+        <>
+          <Link className="primary-action" href="/login">
+            Sign in
+          </Link>
+          <Link href="/register">Return to registration</Link>
+        </>
+      ) : (
+        <button
+          className="primary-action"
+          type="button"
+          disabled={mutation.isPending}
+          onClick={() => mutation.mutate({ route: "verify", input: { token } }, { onSuccess: onVerified })}
+        >
+          {mutation.isPending ? "Verifying…" : mutation.isError ? "Try again" : "Verify email"}
+        </button>
       )}
-      <button
-        type="button"
-        disabled={mutation.isPending}
-        onClick={() => mutation.mutate({ route: "verify", input: { token } }, { onSuccess: onVerified })}
-      >
-        {mutation.isPending ? "Verifying…" : "Verify email"}
-      </button>
-      <span role="status">{mutation.isPending && "Checking link…"}</span>
+      {mutation.isPending && <span role="status">Checking link…</span>}
     </>
   );
 }

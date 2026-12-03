@@ -8,4 +8,14 @@ export function proxy(request: NextRequest) {
   return NextResponse.rewrite(upstream);
 }
 
-export const config = { matcher: ["/api/v1/auth/csrf", "/api/v1/auth/register", "/api/v1/auth/verify"] };
+export const config = {
+  matcher: [
+    "/api/v1/auth/csrf",
+    "/api/v1/auth/register",
+    "/api/v1/auth/verify",
+    "/api/v1/auth/login",
+    "/api/v1/auth/refresh",
+    "/api/v1/auth/logout",
+    "/api/v1/auth/me",
+  ],
+};
