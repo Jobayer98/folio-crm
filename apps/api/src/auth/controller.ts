@@ -11,6 +11,7 @@ import {
   Res,
 } from "@nestjs/common";
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiBody,
   ApiConflictResponse,
@@ -28,11 +29,12 @@ import {
   ApiTooManyRequestsResponse,
 } from "@nestjs/swagger";
 import type { Request, Response } from "express";
-import { loginInput, registration, sessionCommand, verification } from "@folio/contracts/auth";
+import { forgotInput, resetInput, loginInput, registration, sessionCommand, verification } from "@folio/contracts/auth";
 import { AuthRequests, authError, issueCsrf, webOrigin } from "./http.js";
 import { Sessions } from "./sessions.js";
 import { Registration } from "./registration.js";
 import {
+  ForgotPasswordInput, ResetPasswordInput,
   LoginInput,
   SessionCommand,
   IdentityResponse,
@@ -142,6 +144,35 @@ export class AuthController {
     const result = verification.safeParse(body);
     if (!result.success) throw authError(400, "INVALID_INPUT", "Invalid verification details.");
     return this.accounts.verify(result.data.token);
+  }
+
+  @Post("forgot-password")
+  @HttpCode(202)
+  @mutationDocs()
+  @ApiOperation({ operationId: "forgotPassword", summary: "Request a password reset link" })
+  @ApiBody({ type: ForgotPasswordInput })
+  @ApiAcceptedResponse({ description: "Recovery request accepted." })
+  async forgot(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
+    await this.requests.check(req, res, "forgot");
+    const input = forgotInput.safeParse(body);
+    if (!input.success) throw authError(400, "INVALID_INPUT", "Check the email address.");
+    await this.requests.recoveryAccount(res, "forgot", input.data.email);
+    await this.accounts.forgot(input.data.email);
+  }
+
+  @Post("reset-password")
+  @HttpCode(204)
+  @mutationDocs()
+  @ApiOperation({ operationId: "resetPassword", summary: "Set a new password using a recovery link" })
+  @ApiBody({ type: ResetPasswordInput })
+  @ApiNoContentResponse()
+  async reset(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
+    await this.requests.check(req, res, "reset");
+    const input = resetInput.safeParse(body);
+    if (!input.success) throw authError(400, "INVALID_INPUT", "Check the reset details.");
+    const challenge = await this.accounts.findReset(input.data.token);
+    await this.requests.recoveryAccount(res, "reset", challenge.userId);
+    await this.accounts.reset(challenge, input.data.password);
   }
 
   @Post("login")

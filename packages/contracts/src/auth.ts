@@ -28,6 +28,8 @@ export const registration = z.strictObject({
 });
 
 export const loginInput = registration.pick({ email: true, password: true });
+export const forgotInput = registration.pick({ email: true });
 export const sessionCommand = z.strictObject({});
 
 export const verification = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
+export const resetInput = verification.extend({ password: registration.shape.password });

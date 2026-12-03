@@ -49,7 +49,7 @@ export function openapi(app: INestApplication) {
     .addCookieAuth("folio_refresh", { type: "apiKey", in: "cookie" }, "refreshCookie")
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  for (const name of ["RegisterInput", "VerifyInput", "LoginInput", "SessionCommand"]) {
+  for (const name of ["RegisterInput", "VerifyInput", "LoginInput", "ForgotPasswordInput", "ResetPasswordInput", "SessionCommand"]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;
   }

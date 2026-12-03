@@ -275,3 +275,69 @@ getCurrentIdentity:
         $ref: "../../shared/responses.yaml#/AuthRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/AuthUnavailable"
+forgotPassword:
+  post:
+    tags: [auth]
+    operationId: forgotPassword
+    summary: Request a password reset link
+    description: Public global command. Normalize email by trimming and lowercasing, up to 254 bytes. Accept all valid addresses identically. Eligible verified accounts receive a local development email with a 30-minute single-use link. Another request may issue another link. Requires configured Origin and CSRF proof. Limit five attempts per hour per peer IP and per identifiable account for this operation. JSON only, no query parameters.
+    security:
+      - csrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ForgotPasswordInput"}
+          example: {email: sam@example.test}
+    responses:
+      "202":
+        description: Request a password reset link. Empty response body.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+resetPassword:
+  post:
+    tags: [auth]
+    operationId: resetPassword
+    summary: Set a new password using a recovery link
+    description: Public global command. Require a valid unused recovery secret. Preserve password whitespace and count Unicode code points. Concurrent submissions can succeed only once. Success invalidates outstanding links and all account sessions. Expired, unknown and consumed credentials return 400. Requires configured Origin and CSRF proof. Limit five attempts per hour per peer IP and per identifiable account for this operation. JSON only, no query parameters.
+    security:
+      - csrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ResetPasswordInput"}
+          example: {token: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", password: fictional sample password}
+    responses:
+      "204":
+        description: Set a new password using a recovery link. Empty response body.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"

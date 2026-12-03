@@ -99,8 +99,10 @@ export class Sessions implements OnApplicationShutdown {
     const result = await databaseCall(() =>
       this.db.transaction(async (tx) => {
         const match = eq(sessions.refreshHash, digest(refresh));
-        const [key] = await tx.select({ family: sessions.familyId }).from(sessions).where(match);
+        const [key] = await tx.select({ family: sessions.familyId, userId: sessions.userId }).from(sessions).where(match);
         if (!key) return;
+        // Password reset locks this account exclusively before revoking its families.
+        await tx.select({ id: users.id }).from(users).where(eq(users.id, key.userId)).for("share");
         // All rotations and revocations in this family take the same transaction lock.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key.family}, 0))`);
         const [row] = await tx

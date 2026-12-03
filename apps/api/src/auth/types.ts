@@ -78,6 +78,13 @@ export class LoginInput {
   })
   password!: string;
 }
+export class ForgotPasswordInput {
+  @ApiProperty({ type: String, format: "email", maxLength: 254 }) email!: string;
+}
+export class ResetPasswordInput {
+  @ApiProperty({ type: String, pattern: "^[A-Za-z0-9_-]{43}$", minLength: 43, maxLength: 43 }) token!: string;
+  @ApiProperty({ type: String, format: "password", writeOnly: true, minLength: 12, maxLength: 128 }) password!: string;
+}
 export class SessionCommand {}
 class IdentityData {
   @ApiProperty({ type: String, format: "uuid" }) id!: string;

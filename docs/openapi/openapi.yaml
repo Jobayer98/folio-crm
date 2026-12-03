@@ -33,6 +33,10 @@ paths:
     $ref: "./modules/auth/paths.yaml#/logout"
   "/api/v1/auth/me":
     $ref: "./modules/auth/paths.yaml#/getCurrentIdentity"
+  "/api/v1/auth/forgot-password":
+    $ref: "./modules/auth/paths.yaml#/forgotPassword"
+  "/api/v1/auth/reset-password":
+    $ref: "./modules/auth/paths.yaml#/resetPassword"
 components:
   schemas:
     ErrorDetail:
@@ -71,6 +75,8 @@ components:
       $ref: "./modules/auth/schemas.yaml#/IdentityData"
     IdentityResponse:
       $ref: "./modules/auth/schemas.yaml#/IdentityResponse"
+    ForgotPasswordInput: {$ref: "./modules/auth/schemas.yaml#/ForgotPasswordInput"}
+    ResetPasswordInput: {$ref: "./modules/auth/schemas.yaml#/ResetPasswordInput"}
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"

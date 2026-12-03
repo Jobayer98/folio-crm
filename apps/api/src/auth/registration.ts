@@ -2,8 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import type { OnApplicationShutdown } from "@nestjs/common";
 import { createDatabase } from "@folio/database";
-import { emailVerificationTokens as tokens, users } from "@folio/database/schema/auth";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { authSessions, emailVerificationTokens as tokens, passwordResetTokens as resets, users } from "@folio/database/schema/auth";
+import { and, eq, gt, isNull, isNotNull, sql } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "./password.js";
 import { authError, unavailable } from "./http.js";
 import { LocalMail } from "./local-mail.js";
@@ -13,17 +13,80 @@ const digest = (token: string) => createHash("sha256").update(token).digest("hex
 const duplicate = () => authError(409, "REGISTRATION_CONFLICT", "Unable to register with these details.");
 const invalidLink = () =>
   authError(400, "INVALID_VERIFICATION", "This verification link is invalid, expired, or already used.");
+const invalidReset = () => authError(400, "INVALID_RESET", "This reset link is invalid, expired, or already used.");
 
 @Injectable()
 export class Registration implements OnApplicationShutdown {
   private connection?: ReturnType<typeof createDatabase>;
+  private readonly deliveries = new Set<Promise<void>>();
   constructor(@Inject(LocalMail) private readonly mail: LocalMail) {}
   private get db() {
     this.connection ??= createDatabase(process.env);
     return this.connection.db;
   }
   async onApplicationShutdown() {
+    await Promise.all(this.deliveries);
     await this.connection?.close();
+  }
+
+  async forgot(email: string) {
+    if (process.env.NODE_ENV === "production") throw unavailable();
+    const token = randomBytes(32).toString("base64url");
+    try {
+      const issued = await this.db.transaction(async (tx) => {
+        const [account] = await tx.select({ id: users.id }).from(users)
+          .where(and(eq(users.normalizedEmail, email), isNotNull(users.verifiedAt))).for("share");
+        if (!account) return false;
+        await tx.insert(resets).values({ userId: account.id, tokenHash: digest(token),
+          expiresAt: sql`now() + interval '30 minutes'` });
+        return true;
+      });
+      if (issued) {
+        // Local delivery is post-commit. Its latency and outcome must not disclose account existence.
+        const delivery = this.mail.sendReset(email, token)
+          .catch(() => console.warn("Local password recovery email delivery failed."))
+          .finally(() => this.deliveries.delete(delivery));
+        this.deliveries.add(delivery);
+      }
+    } catch { throw unavailable(); }
+  }
+
+  async findReset(token: string) {
+    try {
+      const [challenge] = await this.db.select({ id: resets.id, userId: resets.userId })
+        .from(resets).where(eq(resets.tokenHash, digest(token)));
+      if (!challenge) throw invalidReset();
+      return challenge;
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      throw unavailable();
+    }
+  }
+
+  async reset(challenge: { id: string; userId: string }, password: string) {
+    try {
+      const active = and(eq(resets.userId, challenge.userId), isNull(resets.consumedAt),
+        gt(resets.expiresAt, sql`statement_timestamp()`));
+      const target = and(eq(resets.id, challenge.id), active);
+      const [valid] = await this.db.select({ id: resets.id }).from(resets).where(target);
+      if (!valid) throw invalidReset();
+      const passwordHash = await hashPassword(password);
+      await this.db.transaction(async (tx) => {
+        const [account] = await tx.select({ id: users.id }).from(users)
+          .where(and(eq(users.id, challenge.userId), isNotNull(users.verifiedAt))).for("update");
+        if (!account) throw invalidReset();
+        const consume = { consumedAt: sql`statement_timestamp()` };
+        const [used] = await tx.update(resets).set(consume).where(target).returning({ id: resets.id });
+        if (!used) throw invalidReset();
+        await tx.update(resets).set(consume).where(active);
+        await tx.update(users).set({ passwordHash }).where(eq(users.id, account.id));
+        await tx.update(authSessions).set({ revokedAt: sql`statement_timestamp()` })
+          .where(and(eq(authSessions.userId, account.id), isNull(authSessions.revokedAt)));
+      });
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      throw unavailable();
+    }
   }
 
   async register(input: RegisterInput) {

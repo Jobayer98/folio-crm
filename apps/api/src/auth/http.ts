@@ -51,7 +51,7 @@ export function issueCsrf(req: Request, res: Response) {
 @Injectable()
 export class AuthRequests implements OnApplicationShutdown {
   private redis?: Redis;
-  async check(req: Request, res: Response, action: "register" | "verify" | "login" | "refresh" | "logout") {
+  async check(req: Request, res: Response, action: "register" | "verify" | "login" | "refresh" | "logout" | "forgot" | "reset") {
     const cookie = csrfCookie(req);
     const header = req.get("x-csrf-token");
     if (
@@ -66,10 +66,18 @@ export class AuthRequests implements OnApplicationShutdown {
     if (!req.is("application/json") || Object.keys(req.query).length) {
       throw authError(400, "INVALID_INPUT", "Send a JSON body without query parameters.");
     }
+    if (action === "forgot" || action === "reset") {
+      await this.limit(res, `auth:public:${action}:${req.socket.remoteAddress}`, 5, 3600);
+      return;
+    }
     await this.limit(res, `auth:public:${action}:${req.socket.remoteAddress}`, action === "login" ? 10 : 20);
   }
   async loginAccount(res: Response, email: string) {
     await this.limit(res, `auth:account:${createHash("sha256").update(email).digest("hex")}`, 10);
+  }
+  async recoveryAccount(res: Response, action: "forgot" | "reset", account: string) {
+    const key = createHash("sha256").update(account).digest("hex");
+    await this.limit(res, `auth:${action}:account:${key}`, 5, 3600);
   }
   async identity(res: Response, id: string) {
     await this.limit(res, `auth:identity:${id}`, 120, 60);
