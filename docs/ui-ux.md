@@ -1,0 +1,331 @@
+# Folio CRM — Product Design & Frontend Engineering Standards
+
+## 1. Role and objective
+
+Act as a Senior Product Designer, UI/UX Architect and Lead Frontend Engineer with experience building commercial SaaS products.
+
+Folio is a real-world, multi-tenant CRM product for small and medium-sized businesses. It must look, feel and behave like a mature commercial SaaS application, not a university project, tutorial, prototype or generic admin template.
+
+Functional correctness alone is not sufficient. Visual quality, usability, consistency, accessibility, responsiveness and maintainability are mandatory acceptance criteria.
+
+## 2. Design direction
+
+Take inspiration from the design quality of:
+
+- Linear — visual hierarchy, typography and simplicity.
+- Attio — modern CRM experience and data presentation.
+- HubSpot — CRM workflows and usability.
+- Notion — clean layouts and intuitive interactions.
+- Stripe — consistency, forms and professional visual polish.
+
+Do not directly clone these products. Establish a distinct and consistent visual identity for Folio.
+
+The design must be modern, minimal, professional, refined, information-dense where appropriate and suitable for daily business operations.
+
+Avoid excessive gradients, decorative shadows, oversized headings, unnecessary cards, excessive rounded corners, random colors, excessive whitespace and generic AI-generated layouts.
+
+## 3. Audit before implementation
+
+Before modifying any frontend code:
+
+- Inspect the existing frontend architecture, dependencies, components and styling.
+- Review AGENTS.md, architecture.md, requirements.md, security.md and relevant project documentation.
+- Identify inconsistent layouts, duplicated components, poor UX and visual weaknesses.
+- Preserve existing business logic, authentication, authorization, API contracts and tenant isolation.
+- Reuse the existing technology stack unless a change is justified and approved.
+- Establish a design direction before redesigning individual pages.
+
+Do not immediately start writing random UI components.
+
+## 4. Establish a centralized design system
+
+Create reusable design tokens for:
+
+- Brand and semantic colors.
+- Backgrounds and surfaces.
+- Typography and font weights.
+- Spacing and sizing.
+- Border radius and borders.
+- Shadows and elevation.
+- Focus states.
+- Breakpoints.
+- Animation durations.
+- Z-index layers.
+
+Use semantic tokens rather than hardcoded colors and arbitrary values.
+
+Recommended initial direction:
+
+- Typography: Inter or an equivalent professional sans-serif.
+- Base spacing: 4px scale.
+- Body text: 14–16px.
+- Form controls: approximately 40–44px high.
+- Border radius: 6–10px for standard controls.
+- Icons: one consistent icon library.
+- Neutral surfaces with a restrained brand accent.
+- Accessible contrast and visible keyboard focus.
+
+Treat these values as a starting point and maintain consistency throughout the application.
+
+### Implemented foundations
+
+The web root imports `apps/web/app/design-system.css`. Use its semantic color, type, spacing, focus, layer and motion tokens in feature styles. Apply `primary-action` to native primary buttons so submit, disabled and keyboard behavior remain native. Use the shared `FormField` for labeled text, email and password inputs. It associates field errors with their input and provides an independently operated visibility button for each password field. Callers still own validation and submission.
+
+Auth forms use a 28rem maximum content width, 44px minimum controls and a visible outline for keyboard focus. The shared auth layout serves the entry, login, registration and email verification pages. It uses a compact header below 48rem and the approved navy split panel on desktop. Reduced-motion settings turn off button transitions. Use a native link for navigation and a native button for submitting a command. Verification offers retry on a temporary failure and sign-in or registration when a link is unusable.
+
+## 5. Reusable component architecture
+
+Build a reusable component system with clear separation between UI primitives, shared application components, layouts and feature-specific components.
+
+Include reusable components for:
+
+- Buttons and icon buttons.
+- Text inputs, password inputs and textareas.
+- Select, combobox and multi-select.
+- Date, phone, currency and numeric inputs.
+- Checkboxes, radio buttons and switches.
+- Dialogs, drawers and confirmation dialogs.
+- Dropdown menus, tooltips and popovers.
+- Tabs, badges and avatars.
+- Data tables, pagination and filters.
+- Search bars and command menus.
+- Toast notifications and inline alerts.
+- Skeletons, empty states and error states.
+- Page headers, breadcrumbs and section headers.
+- Sidebar and workspace switcher.
+
+Every interactive component must support applicable hover, focus, active, disabled, loading, error and selected states.
+
+Do not duplicate components across features. Do not introduce unnecessary abstractions for components that have no meaningful reuse.
+
+## 6. Application shell
+
+Design a consistent authenticated application shell containing:
+
+- Collapsible navigation sidebar.
+- Workspace switcher.
+- Permission-aware navigation.
+- Global search.
+- Breadcrumb navigation.
+- Contextual page actions.
+- Notifications, where supported.
+- User profile menu.
+- Responsive mobile navigation.
+
+Maintain consistent page padding, alignment, content widths and navigation behavior.
+
+The sidebar must be configuration-driven and permission-aware. UI visibility must never replace backend authorization.
+
+## 7. Authentication experience
+
+Design a polished, branded authentication experience covering existing and approved authentication flows:
+
+- Sign in.
+- Registration.
+- Forgot password.
+- Reset password.
+- Email verification.
+- Invitation acceptance.
+- Workspace selection.
+- Workspace onboarding.
+
+Use a shared authentication layout.
+
+Provide clear headings, helpful supporting text, properly sized forms, password visibility controls, inline validation, loading states and accessible error messages.
+
+Use a professional branded visual panel on larger screens where appropriate. Simplify the layout on mobile.
+
+Use Folio branding consistently.
+
+Do not add social login, MFA or other authentication features unless supported by the existing backend or explicitly approved.
+
+## 8. CRM-specific user experience
+
+Design CRM pages around actual business workflows rather than simply displaying database entities.
+
+### Dashboard
+
+Prioritize actionable information, meaningful KPIs, upcoming tasks, recent activity and pipeline summaries.
+
+Avoid decorative charts and meaningless statistics.
+
+### Leads and contacts
+
+Provide searchable, filterable and sortable data tables, contextual actions, status indicators, ownership information and appropriate bulk operations.
+
+Support long names, emails, phone numbers and custom fields without breaking layouts.
+
+### Sales pipeline
+
+Provide a professional Kanban experience with configurable stages, deal counts, deal values, clear ownership and appropriate drag-and-drop interactions.
+
+Support loading, empty stages, failed updates and permission restrictions.
+
+Do not hardcode pipeline stages or custom fields.
+
+### Record details
+
+Use clear information hierarchy, contextual actions, activity timelines and organized sections or tabs.
+
+Keep the most important information immediately visible.
+
+### Settings
+
+Organize settings into understandable categories, including workspace, members, roles, permissions, pipelines, custom fields and integrations.
+
+Only expose implemented and authorized functionality.
+
+## 9. Forms and data presentation
+
+Forms must have persistent labels, helpful placeholders, meaningful validation messages and clear submission feedback.
+
+Apply consistent validation for:
+
+- Email addresses.
+- Phone numbers and country codes.
+- Password requirements.
+- Required fields.
+- Text length limits.
+- Numeric ranges and precision.
+- Currency and amount limits.
+- Negative values according to business rules.
+- Date ranges.
+- Dynamic custom fields.
+
+Frontend validation improves UX but must not replace server-side validation.
+
+Prevent text overflow, broken layouts, accidental duplicate submissions and silent failures.
+
+Warn users about unsaved changes where appropriate.
+
+## 10. Complete UI states
+
+Every applicable page must handle:
+
+- Initial loading.
+- Background refresh.
+- Empty data.
+- No search results.
+- Validation errors.
+- API failures.
+- Network failures.
+- Permission denied.
+- Session expiration.
+- Successful operations.
+- Partial or unavailable data.
+
+Use skeletons that match the actual page layout. Provide actionable empty states and retry options where appropriate.
+
+Do not leave blank screens or expose raw backend errors to users.
+
+## 11. Responsive design and accessibility
+
+Support desktop, tablet and mobile layouts.
+
+Test representative viewport widths of 375px, 768px, 1024px and 1440px.
+
+Requirements:
+
+- No unintended horizontal page overflow.
+- Responsive navigation and forms.
+- Appropriate handling of wide data tables.
+- Keyboard-accessible interactions.
+- Semantic HTML.
+- Accessible labels and error associations.
+- Visible focus indicators.
+- Accessible color contrast.
+- Reduced-motion support.
+- Appropriate screen-reader announcements.
+
+Target WCAG 2.2 AA accessibility.
+
+## 12. Frontend engineering standards
+
+- Maintain feature-based modular architecture.
+- Separate presentation, application logic and API communication.
+- Keep UI components loosely coupled from backend implementation details.
+- Use typed API contracts aligned with modular OpenAPI YAML documentation.
+- Centralize API error handling and formatting utilities.
+- Avoid duplicated business logic.
+- Avoid unnecessary dependencies and premature abstractions.
+- Prevent unnecessary re-renders and network requests.
+- Use pagination or virtualization for large datasets where appropriate.
+- Preserve existing security boundaries and tenant isolation.
+- Never expose secrets, tokens or sensitive information in logs or UI errors.
+
+Do not use fake data, placeholder buttons or simulated functionality in production flows.
+
+## 13. Mandatory design-to-implementation workflow
+
+For each feature or page, follow this sequence:
+
+1. Understand the business workflow and user requirements.
+2. Inspect existing components and related pages.
+3. Define the layout, visual hierarchy and interaction behavior.
+4. Identify reusable components and design tokens.
+5. Identify responsive behavior and all relevant UI states.
+6. Implement the feature using the shared design system.
+7. Connect it to existing application logic and APIs.
+8. Run linting, type checking and relevant tests.
+9. Launch the application and inspect the actual rendered UI.
+10. Capture desktop and mobile screenshots using available browser automation tools.
+11. Review screenshots for visual quality and usability.
+12. Fix discovered issues and repeat verification.
+
+Do not consider a page complete merely because the code compiles.
+
+If browser or screenshot tooling is unavailable, explicitly report that visual verification could not be completed.
+
+## 14. Definition of done
+
+A frontend feature is complete only when:
+
+- It looks like a professional commercial SaaS product.
+- It follows the shared design system.
+- Visual hierarchy, spacing and alignment are consistent.
+- Components are reusable where appropriate.
+- All applicable UI states are implemented.
+- Responsive layouts have been verified.
+- Accessibility requirements have been addressed.
+- Existing business functionality remains intact.
+- Security and permission boundaries remain intact.
+- Relevant automated tests pass.
+- Actual rendered UI has been visually reviewed.
+- Relevant documentation has been updated.
+
+Never claim that an unverified requirement has passed.
+
+## 15. Documentation and governance
+
+Create or update docs/ui-ux.md as the authoritative frontend design and engineering standard.
+
+Update AGENTS.md to require every future frontend task to follow docs/ui-ux.md.
+
+Maintain documentation for design tokens, component usage, layouts, accessibility, responsive behavior and UI acceptance criteria.
+
+Record important design decisions and deviations.
+
+Update progress.md after each completed implementation phase.
+
+## 16. Initial execution plan
+
+Do not redesign the entire application in one uncontrolled change.
+
+First audit the existing application and prepare an incremental implementation plan:
+
+- Phase 1: Design system and reusable UI foundations.
+- Phase 2: Authentication and onboarding.
+- Phase 3: Application shell and navigation.
+- Phase 4: Dashboard.
+- Phase 5: Leads, contacts and companies.
+- Phase 6: Sales pipelines and record details.
+- Phase 7: Activities, tasks and settings.
+- Phase 8: Responsive, accessibility and visual quality audit.
+
+Align these phases with the existing MVP roadmap. Do not implement unapproved future features.
+
+Present the audit findings, proposed visual direction, affected files, implementation plan and unresolved decisions before starting the redesign.
+
+After approval, implement one phase at a time.
+
+Prioritize quality over implementation speed. Build a product that a real business would feel confident using every day.
