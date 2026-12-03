@@ -53,6 +53,20 @@ test("development Swagger serves the generated contract", async (t) => {
   const ui = await fetch(`${origin}/api/docs`);
   assert.equal(ui.status, 200);
   assert.match(await ui.text(), /swagger-ui/i);
+  const require = createRequire(new URL("../apps/api/package.json", import.meta.url));
+  const browser = await require("playwright").chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.goto(`${origin}/api/docs`);
+    const operation = page.locator("#operations-auth-getCurrentIdentity");
+    await operation.locator(".opblock-summary").click();
+    await operation.getByRole("button", { name: "Try it out" }).click();
+    const result = page.waitForResponse(response => response.url() === `${origin}/api/v1/auth/me`);
+    await operation.getByRole("button", { name: "Execute" }).click();
+    assert.equal((await result).status(), 401);
+  } finally {
+    await browser.close();
+  }
   const spec = await fetch(`${origin}/api/docs-json`);
   assert.equal(spec.status, 200);
   assert.deepEqual(await spec.json(), JSON.parse(readFileSync(new URL("../docs/openapi.json", import.meta.url), "utf8")));

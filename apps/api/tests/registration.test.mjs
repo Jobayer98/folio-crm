@@ -11,6 +11,8 @@ import { createDatabase } from "@folio/database";
 import { sql } from "drizzle-orm";
 import { chromium } from "playwright";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
+import { checkSessions } from "./sessions.mjs";
+import { checkAuthLayout } from "./auth-layout.mjs";
 import { createApp } from "../dist/app.js";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -73,7 +75,7 @@ async function startWeb(port) {
   }
 }
 
-test("registration and verification through PostgreSQL, Redis, Mailpit and Chromium", async () => {
+test("registration and verification through PostgreSQL, Redis, Mailpit and Chromium", async (t) => {
   const credentials = {
     PGDATABASE: "folio_register_test",
     POSTGRES_PASSWORD: randomUUID(),
@@ -164,26 +166,57 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
         }
         assert.equal((await post("register", { ...example, password: randomUUID() })).status, 409);
 
+        const deniedLogin = await post("login", { email: example.email, password: example.password });
+        assert.equal(deniedLogin.status, 401);
         const browser = await chromium.launch();
         try {
-          const page = await browser.newPage({
+          const context = await browser.newContext({
             viewport: { width: 320, height: 680 },
             reducedMotion: "reduce",
           });
+          const page = await context.newPage();
+          await page.goto(web.origin);
+          await checkAuthLayout(page, "entry");
+          assert.equal(await page.getByRole("link", { name: "Sign in" }).getAttribute("href"), "/login");
+          await page.getByRole("link", { name: "Create an account" }).click();
+          await page.getByRole("button", { name: "Register", exact: true }).waitFor();
           await page.goto(`${web.origin}/verify`);
           await page.getByText("Open the complete verification link from your email.").waitFor();
+          await checkAuthLayout(page, "verify");
           await page.getByRole("link", { name: "Go to registration" }).click();
-          const submit = page.getByRole("button", { name: "Create account" });
+          const submit = page.getByRole("button", { name: "Register", exact: true });
+          await checkAuthLayout(page, "register");
+          await page.setViewportSize({ width: 1774, height: 887 });
+          const brand = await page.locator(".auth-brand").boundingBox();
+          assert.ok(brand && Math.abs(brand.width / 1774 - 0.41) < 0.01);
+          assert.ok(await submit.isVisible());
+          await page.setViewportSize({ width: 320, height: 680 });
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           await submit.click();
           await page.getByText("Enter your name.").waitFor();
           await page.getByLabel("Name", { exact: true }).fill(example.name);
           await page.getByLabel("Email", { exact: true }).fill(example.email.trim());
-          const password = page.getByLabel(/Password/);
-          await password.fill(randomUUID());
+          const password = page.getByLabel("Password", { exact: true });
+          const confirmation = page.getByLabel("Confirm Password", { exact: true });
+          const wrongPassword = randomUUID();
+          await password.fill(wrongPassword);
+          const toggle = page.getByRole("button", { name: "Show password", exact: true });
+          await toggle.focus();
+          await toggle.press("Space");
+          assert.equal(await password.getAttribute("type"), "text");
+          assert.equal(await confirmation.getAttribute("type"), "password");
+          await page.getByRole("button", { name: "Hide password", exact: true }).press("Enter");
+          assert.equal(await password.getAttribute("type"), "password");
+          await confirmation.fill(randomUUID());
+          await submit.click();
+          await page.getByText("Passwords must match.").waitFor();
+          assert.ok(await confirmation.evaluate(el => document.activeElement === el));
+          await confirmation.fill(wrongPassword);
           await password.press("Enter");
           await page.getByText("Unable to register with these details.").waitFor();
           assert.equal(await page.getByLabel("Name", { exact: true }).inputValue(), example.name);
           await password.fill(example.password);
+          await confirmation.fill(example.password);
           let release;
           const gate = new Promise((resolve) => {
             release = resolve;
@@ -225,12 +258,19 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
           const link = await latestLink();
           await page.setViewportSize({ width: 1440, height: 900 });
           await page.goto(link);
+          await page.route("**/api/v1/auth/verify", route => route.abort("connectionreset"), { times: 1 });
           await page.getByRole("button", { name: "Verify email" }).click();
+          await page.getByRole("alert").getByText("Check your connection and try again.").waitFor();
+          assert.equal((await users())[0].verified_at, null);
+          await page.getByRole("button", { name: "Try again" }).click();
           await page.getByText("Your email is verified.").waitFor();
           assert.equal(new URL(page.url()).hash, "");
+          await checkAuthLayout(page, "verified");
           await page.goto(link);
           await page.getByRole("button", { name: "Verify email" }).click();
           await page.getByText(/This verification link is invalid/).waitFor();
+          assert.equal(await page.getByRole("button", { name: "Try again" }).count(), 0);
+          assert.equal(await page.getByRole("link", { name: "Return to registration" }).getAttribute("href"), "/register");
           assert.ok((await users())[0].verified_at);
           const consumed = await storage.db.execute(
             sql`SELECT count(*)::int AS count FROM email_verification_tokens WHERE consumed_at IS NOT NULL`,
@@ -239,6 +279,8 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
           assert.equal((await post("register", example)).status, 409);
           const sessions = await storage.db.execute(sql`SELECT count(*)::int AS count FROM auth_sessions`);
           assert.deepEqual(sessions.rows, [{ count: 0 }]);
+          await t.test("session contract, rotation, replay, logout and browser restoration", () =>
+            checkSessions({ page, password: example.password, api, web, post, headers, storage }));
           const secondEmail = "second@example.test";
           const fresh = await post("register", {...example, email: secondEmail});
           assert.equal(fresh.status, 201);
@@ -254,6 +296,7 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
         }
         await exec("docker", ["pause", redis.getId()]);
         try {
+          assert.equal((await post("login", { email: example.email, password: example.password })).status, 503);
           assert.equal((await post("register", example)).status, 503);
         } finally {
           await exec("docker", ["unpause", redis.getId()]);
