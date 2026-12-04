@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: specification
 
-Status: Approved 2026-12-04 (D32). Sections 1–6 (needed by M03) are specified in full. Sections 7–10 are outlines, specified in full before their milestones.
+Status: Sections 1–6 approved 2026-12-04 (D32). Sections 7–9 drafted in full for owner review (2026-12-04). Section 10 is an outline, specified in full before the pre-customer erasure chore.
 Purpose: the technical services every module relies on: database access and transactions, tenant context, request identity, idempotency and rate limiting, then later outbox, jobs, email delivery and workspace erasure.
 Depends on: [module index](../README.md), [architecture](../../architecture.md) (tenant isolation, background jobs, operations), [event catalog](../../architecture/event-catalog.md), [security](../../security.md), decisions D01, D07, D22, D23, D25–D27, D29.
 Authoritative for: `REQ-PLT-*`, `BR-PLT-*`, the unit-of-work, tenant-context, idempotency and rate-limit contracts, and the erasure purge order. Acceptance criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -99,17 +99,60 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 | `folio_app` | API and worker runtime | Existing. No ownership, no `BYPASSRLS`, INSERT and SELECT only on `audit_logs` |
 | `folio_erasure` | Erasure runner | Pre-customer chore; DELETE on tenant tables, used only by the runner |
 
-## 7. Outbox, relay and processed events (outline, M05–M07)
+## 7. Outbox, relay and processed events (REQ-PLT-010; draft for review, M05–M07)
 
-As in [architecture](../../architecture.md#background-jobs) and the [event catalog](../../architecture/event-catalog.md): events written with `uow` in the producer's transaction; relay claims rows with `SKIP LOCKED` and a lease, publishes to BullMQ with the event ID as job ID, records publication; reconciliation republishes stuck rows; consumers record `(eventId, handler)` in `processed_events` with their effect. Specified in full before M05-C03.
+**Tables**
 
-## 8. Email delivery (outline, M03 local, M07 provider)
+| Table | Columns | Rules |
+|---|---|---|
+| `outbox_events` | `id` (= event ID), `workspace_id` (null only for global identity events), `type`, `version`, `occurred_at`, `actor_membership_id`, `correlation_id`, `payload` jsonb, `status` (`PENDING`, `PUBLISHED`), `available_at`, `lease_until`, `publish_attempts`, `published_at` | Payload at most 16 KiB, IDs and minimal facts only ([event catalog](../../architecture/event-catalog.md)). Index `(status, available_at)` |
+| `processed_events` | `event_id`, `handler`, `workspace_id`, `processed_at` | Unique `(event_id, handler)`. Written in the same transaction as the handler's effect |
+| `event_handler_failures` | `event_id`, `handler`, `workspace_id`, `attempts`, `last_error_code`, `failed_at` | One row when a handler exhausts its retries; deleted by an authorized replay |
 
-One `MailSender` port: the local Mailpit adapter today, a provider adapter at M07 (provider choice blocked on D08 and D11). Owners compose their own messages; Platform only sends. Secrets are minted by the owner's delivery handler at send time (D26). Specified in full before M07-C03.
+**Producing.** `outbox.add(uow, {type, version, payload})` inserts a `PENDING` row in the producer's unit of work, taking `workspace_id`, actor and correlation ID from the context. If the transaction rolls back, the event never existed.
 
-## 9. Purge jobs (outline, M07)
+**Relaying.** A relay loop in the worker, every second (*proposed in this specification*):
 
-Proposed periods, decided when the chore is specified: idempotency keys 24 hours after creation; consumed or expired sessions and tokens 30 days after expiry; processed-event markers and published outbox rows 30 days after processing.
+1. In a short transaction, claim up to 100 rows `WHERE status = 'PENDING' AND available_at <= now() AND (lease_until IS NULL OR lease_until < now())`, ordered by `occurred_at`, `FOR UPDATE SKIP LOCKED`, setting `lease_until = now() + 30 s`; commit.
+2. For each row and each handler registered for its type, add a BullMQ job with ID `<eventId>:<handler>` and data `{eventId, handler, workspaceId}`. BullMQ ignores a job ID it already holds.
+3. Mark the row `PUBLISHED`. If publishing fails (Redis down), leave the row; the lease expires and step 1 picks it up again. `publish_attempts` is counted for monitoring only.
+
+**Consuming.** A handler job: (1) opens a unit of work with `app.workspace_id` from the job data; (2) re-reads the outbox row by event ID **under RLS**, so a tampered workspace ID finds nothing and the job ends as failed (tenant context comes from the persisted row, [architecture](../../architecture.md#tenant-isolation-in-the-database)); (3) if `(eventId, handler)` is already in `processed_events`, ends successfully; (4) otherwise runs the handler's effect and inserts the marker in the same transaction. A handler that needs a network call (email) follows §8 and never holds the transaction open across the call.
+
+**Retries and failures.** At most 5 attempts per job with exponential backoff and jitter, starting at 5 s and capped at 5 minutes (*proposed in this specification*). After the last attempt the worker writes an `event_handler_failures` row and an operational log line with the request and event IDs. Failed jobs stay visible; an authorized operator replay (CLI in the MVP, audited as a system action) deletes the failure row and re-adds the job.
+
+**Reconciliation.** Every 5 minutes (*proposed in this specification*), the relay re-adds jobs for `PUBLISHED` events older than 10 minutes that have a registered handler with neither a `processed_events` marker nor a failure row. Because the job ID is stable, a job still queued is not duplicated.
+
+**Roles and isolation.** The relay connects as a separate role `folio_relay` with SELECT and UPDATE on `outbox_events` and SELECT on `processed_events` and `event_handler_failures`, through policies granting that role cross-workspace access to those three tables only. It never reads business tables. Handlers run as `folio_app` under normal RLS. Global identity events (no workspace) are read by their handler through a context-keyed policy on the event ID, as in D31.
+
+**Queues.** BullMQ on the existing Redis with AOF persistence and `noeviction`. Completed job records are kept for 24 hours so that duplicate job IDs are ignored; after that, `processed_events` prevents duplicate effects. Separate Redis connections for BullMQ (§1).
+
+**Ordering.** None guaranteed. Handlers must be correct in any order (the [event catalog](../../architecture/event-catalog.md) states this per event).
+
+## 8. Email delivery (REQ-PLT-011; draft for review, local M03, provider M07)
+
+- **Port.** `MailSender.send({to, subject, text, html, idempotencyKey}) → {providerMessageId}`. Adapters: Mailpit over SMTP (development and tests), and one provider adapter at M07 (provider blocked on D08 and D11). Production refuses to start the Mailpit adapter.
+- **Content.** The owning module composes the message from its own template: a plain-text part and a simple HTML part with every variable HTML-escaped. No tracking pixels or link rewriting (CAP-021). The sender address comes from configuration.
+- **Timeouts.** 10-second request timeout; failures throw and the job retries (§7).
+- **Secret-bearing mail (D26).** The owner's delivery handler runs three steps, never holding a transaction during the send: (1) a short transaction mints the secret, stores its hash and invalidates earlier links for the same purpose; (2) the send; (3) a short transaction records the `processed_events` marker. A failure between (2) and (3) causes a retry, a second email with a newer link, and an invalid first link (accepted under D26).
+- **Provider idempotency.** When the provider supports an idempotency key, the adapter passes `<eventId>:<handler>:<attempt-independent key>`; otherwise duplicates are possible (D07).
+- **Bounces and complaints.** Not handled in the MVP; recorded as a Post-MVP item with CAP-053.
+
+## 9. Scheduled work and purge jobs (REQ-PLT-012; draft for review, M07)
+
+- **Scheduler.** `jobs.schedule({name, runAt, data, jobId})` adds a delayed BullMQ job; `jobs.repeat({name, cron})` registers a repeatable job. Owners own their handlers and their reconciliation (for example, Engagement re-schedules due reminders).
+- **Purges.** A daily job at 03:00 UTC (*proposed in this specification*) calls each owner's `purgeExpired` capability in batches of 1,000 rows per transaction. Periods (*proposed in this specification*):
+
+| Data | Owner | Purged when |
+|---|---|---|
+| Idempotency keys | PLT | 24 hours after creation |
+| Auth sessions | IDN | 30 days after expiry or revocation |
+| Verification and reset tokens | IDN | 30 days after expiry or consumption |
+| Outbox events | PLT | 30 days after publication, once every registered handler has a marker |
+| Processed-event markers | PLT | 30 days after processing |
+| Handler failure rows | PLT | Never automatically; removed by replay or by operator decision |
+
+Audit entries, business records and history are never purged except by workspace erasure (§10).
 
 ## 10. Workspace erasure runner (outline, pre-customer chore)
 
@@ -130,12 +173,14 @@ Proposed periods, decided when the chore is specified: idempotency keys 24 hours
 | I. Security | Context-keyed RLS (D31) replaces privileged bootstrap; fail-closed limits; request IDs never trusted from clients directly; covered by the [threat model](../../architecture/threat-model.md) |
 | J. UI | None. Web shows the request ID in error states so users can quote it (*settled by this specification, D32*) |
 | K. Non-functional | Unit-of-work overhead (begin, three `set_config`, commit) under 2 ms p95 (proposed; measured in M09) |
-| L. Tests | TC-PLT-001 pool reuse and context reset; TC-PLT-002 RLS fail-closed without context; TC-PLT-003 bootstrap policies admit only the intended rows; TC-PLT-004 idempotency concurrency, mismatch and rollback; TC-PLT-005 rate limiter `Retry-After` and fail-closed; TC-PLT-006 request ID in header, error body and audit |
+| L. Tests | TC-PLT-001 pool reuse and context reset; TC-PLT-002 RLS fail-closed without context; TC-PLT-003 bootstrap policies admit only the intended rows; TC-PLT-004 idempotency concurrency, mismatch and rollback; TC-PLT-005 rate limiter `Retry-After` and fail-closed; TC-PLT-006 request ID in header, error body and audit; TC-PLT-007 outbox production, relay, leases and reconciliation (§7); TC-PLT-008 consumers, duplicates, tenant context, failures and replay (§7); TC-PLT-009 email adapters and escaping (§8); TC-PLT-010 purge batches and periods (§9) |
 | M. Plan | M03-C01: idempotency, rate limiter, bootstrap policies for workspaces and memberships. M03-C02: shared pool and unit of work, Identity and Health moved onto it, tenant context. M03-C03: request context. M03-C04: invitation lookup policy |
 
 ## N. Readiness
 
-- [x] Sections 1–6 approved, including retry limits, 24-hour key retention and the request ID shown in the UI (D32). Sections 7–10 need approval before their milestones
+- [x] Sections 1–6 approved, including retry limits, 24-hour key retention and the request ID shown in the UI (D32)
+- [ ] Sections 7–9 approved, including items *proposed in this specification* (relay interval, retry backoff, reconciliation interval, purge schedule and periods), before M05-C04
+- [ ] Section 10 specified and approved before the erasure chore
 - [ ] D22 accepted (D31 accepted)
 - [ ] D01 and D14 accepted
 - [x] Threat model accepted (D32)

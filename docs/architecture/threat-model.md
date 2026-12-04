@@ -1,6 +1,6 @@
 # Threat model
 
-Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) accepted 2026-12-04 (D34). Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
+Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) accepted 2026-12-04 (D34). Section 3c (M06–M07) is a draft for owner review. Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
 Purpose: what could go wrong, how Folio prevents it, how each prevention is tested, and which risks remain. Replaces the `[TODO]` in [security](../security.md).
 Depends on: [security](../security.md), [domain model](domain-model.md), [module registry](module-registry.md), [Tenancy](../modules/tenancy/specification.md), [Audit](../modules/audit/specification.md) and [Platform](../modules/platform/specification.md) specifications, decisions D01, D04, D22–D27, D29–D31.
 Authoritative for: threat IDs (`TM-*`), accepted residual risks and the security changes this analysis proposes.
@@ -123,6 +123,23 @@ Sales and lead conversion ([Sales](../modules/sales/specification.md), [Leads](.
 | TM-40 | T | Money rounded or overflowed through floating point or exponent input | Decimal strings, scale checked before SQL, database bounds | AC-SAL-012 | Low |
 | TM-41 | D | A `deal-won` event is lost between close and onboarding task | Outbox row in the closing transaction | AC-SAL-030, AC-SAL-031 | Low |
 
+## 3c. Threats in M06–M07 scope (draft for review)
+
+Engagement and background processing ([Engagement](../modules/engagement/specification.md), [Platform §7–9](../modules/platform/specification.md)).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-42 | I | Timelines show activities of related records the viewer cannot see | Each item's own target checked; bounded composition | AC-ENG-010, AC-ENG-011, AC-ENG-012 | Low |
+| TM-43 | E | Tasks assigned to members outside scope, or who cannot see the record | Assignee policy and visibility check | AC-ENG-016, AC-ENG-017 | Low |
+| TM-44 | I | A reminder reaches someone who has since lost access, or carries customer data | Pre-send re-check; minimal email content | AC-ENG-027, AC-ENG-028, AC-ENG-031 | Low |
+| TM-45 | T, I | A tampered queue job acts in another workspace | Tenant context from the persisted outbox row under RLS | AC-PLT-019 | Low |
+| TM-46 | E | The relay role reads business data | Role limited to three platform tables | AC-PLT-023 | Low |
+| TM-47 | D | A failing handler retries forever, or a crash loses events | Bounded retries, failure rows, reconciliation, durable Redis | AC-PLT-016, AC-PLT-017, AC-PLT-020, AC-PLT-022 | Low |
+| TM-48 | T | Duplicate events create duplicate tasks or reminders | Processed markers; unique source deal; reminder generations | AC-PLT-018, AC-ENG-033, AC-ENG-025 | Low |
+| TM-49 | S | An unauthorized person replays failed jobs | Operator-only CLI, audited as a system action | AC-PLT-021 | Medium until the operator access model is defined (CAP-037) |
+| TM-50 | I | Email templates inject HTML from user text | Variables escaped in HTML parts | AC-PLT-025, AC-ENG-036 | Low |
+| TM-51 | R | A duplicate reminder or invitation email is sent after a crash | Accepted at-least-once delivery (D07, D26) | — | Accepted (§5) |
+
 ## 4. Proposals from this analysis
 
 All three were approved on 2026-12-04 (D32) and applied to the [Tenancy specification](../modules/tenancy/specification.md).
@@ -144,11 +161,11 @@ Listed so they are deliberate, not accidental.
 | Workspace-wide email uniqueness reveals that a contact address is in use (W8) | Needed for D03; reveals existence only | If D03 changes |
 | Registration reveals whether an address has an account (Identity I-1) | **Not yet accepted**: owner decision due before production | Identity I-1 |
 | A single server is a single point of failure | Cost (D08) | CAP-125 |
+| An email (reminder, invitation, verification) may occasionally be sent twice after a crash | Exactly-once delivery is not achievable with external email (D07, D26) | Provider idempotency where supported |
 
 ## 6. Later milestones (outline, completed before each starts)
 
 | Milestone | Threats to analyse |
 |---|---|
-| M06–M07 | Timeline leaks; reminders to unauthorized recipients; tenant context taken from queue payloads; replay of failed jobs |
 | M08 | Filter trees that bypass scope through OR; cursor tampering; report scope; expensive queries as denial of service |
 | M10 | TLS, headers, backups, restore and erasure ledger, secrets handling, exposed ports |

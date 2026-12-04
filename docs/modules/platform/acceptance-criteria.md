@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: acceptance criteria (M03 scope)
 
-Status: Approved 2026-12-04 (D32).
+Status: AC-PLT-001–014 approved 2026-12-04 (D32); AC-PLT-015–026 (sections 7–9) drafted for review.
 Purpose: testable criteria for Platform sections 1–6.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-PLT-*`. Criteria for sections 7–10 are added when those sections are specified.
@@ -25,3 +25,20 @@ These checks prove that workspace walls are applied automatically on every datab
 | AC-PLT-012 | Given Redis is down, when a `failClosed` limit is checked, then 503; when a non-fail-closed limit is checked, then the request proceeds | 005 | TC-PLT-005 | I |
 | AC-PLT-013 | Given any API request, when it fails, then the error body's `requestId` equals the `X-Request-Id` response header, and the audit entry of any successful change carries the same value | 003 | TC-PLT-006 | S |
 | AC-PLT-014 | Given a client (not a trusted proxy) sending `X-Request-Id: attacker`, when the API responds, then it uses its own generated ID | 003 | TC-PLT-006 | A |
+
+## Sections 7–9 (draft for review)
+
+| ID | Criterion (Given / When / Then) | REQ | Test | Cat. |
+|---|---|---|---|---|
+| AC-PLT-015 | Given a producer transaction that rolls back after `outbox.add`, then no outbox row exists | 010 | TC-PLT-007 | R |
+| AC-PLT-016 | Given Redis down while events are produced, when Redis returns, then every pending event is published once its lease expires | 010 | TC-PLT-007 | I, R |
+| AC-PLT-017 | Given the relay crashes after adding jobs but before marking rows published, when it restarts, then each handler's effect happens exactly once | 010 | TC-PLT-007 | R, D |
+| AC-PLT-018 | Given the same job delivered twice concurrently, then the handler's database effect happens once and one marker exists | 010 | TC-PLT-008 | C, D |
+| AC-PLT-019 | Given a job whose data names workspace B for an event of workspace A, when it runs, then it reads no event and changes nothing in either workspace | 010 | TC-PLT-008 | T |
+| AC-PLT-020 | Given a handler that always fails, then it is attempted 5 times with growing delays, a failure row exists, and reconciliation does not re-add it | 010 | TC-PLT-008 | I |
+| AC-PLT-021 | Given a failure row, when an operator replays it, then the failure row is removed, the job runs again, and the replay is recorded | 010 | TC-PLT-008 | R |
+| AC-PLT-022 | Given a published event whose job was lost from Redis, when reconciliation runs, then the job is re-added and the effect happens once | 010 | TC-PLT-007 | R |
+| AC-PLT-023 | Given the relay role, when it queries any business table, then permission is denied | 010 | TC-PLT-007 | A |
+| AC-PLT-024 | Given production configuration with the Mailpit adapter, when the worker starts, then it refuses to start | 011 | TC-PLT-009 | X |
+| AC-PLT-025 | Given an email template variable containing `<script>`, when the HTML part is built, then it is escaped | 011 | TC-PLT-009 | V |
+| AC-PLT-026 | Given expired sessions 31 days old and 29 days old, when the purge runs, then only the 31-day-old ones are deleted, in batches, and audit entries are untouched | 012 | TC-PLT-010 | B |

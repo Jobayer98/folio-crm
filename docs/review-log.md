@@ -484,3 +484,17 @@ Review steps for the owner: read the Sales specification, especially section E a
 ### 2026-12-04 · Design program Phase 4 (Sales, M04–M05 threats) · APPROVED
 
 Owner decision in session: approve the Sales specification and threat-model sections 3a and 3b (recorded as D34); commit (`e177c67`). This change marks them approved, clears the threat-section blockers on Customers and Leads, and updates the index and trackers.
+
+### 2026-12-04 · Design program Phase 4 (Platform §7–9, Engagement, M06–M07 threats) · REVIEW
+
+Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Updated — `docs/modules/platform/specification.md` (§7 outbox, relay, consumers, retries, reconciliation, relay role; §8 email port, escaping, secret-bearing mail sequence; §9 scheduler and purge periods; tests TC-PLT-007–010), `docs/modules/platform/acceptance-criteria.md` (AC-PLT-015–026, draft).
+- Created — `docs/modules/engagement/{specification,acceptance-criteria}.md` (REQ-ENG-001–010, BR-ENG-010–023, three tables, 13 operations, onboarding task definition, delivery checks, TC-ENG-001–008, AC-ENG-001–036; proposed amendment TA-2).
+- Updated — `docs/architecture/threat-model.md` (section 3c, TM-42–TM-51, draft; new accepted-risk row for duplicate emails), `docs/modules/README.md`, this file.
+
+Findings raised by this step: the relay must read across workspaces, so it needs its own narrowly granted role (`folio_relay`); consumers must verify the job's workspace against the persisted event under RLS; failed handlers need a database record so reconciliation does not retry them forever; timelines for large companies need a bound (500 related records); timeline composition needs two new read-only capabilities from Customers and Sales (TA-2); only system onboarding tasks may be unassigned; replaying failed jobs needs an operator access model (TM-49, medium until CAP-037).
+
+Review steps for the owner: read Platform §7–9, the Engagement specification (items marked *proposed in this specification*), TA-2 and threat section 3c. Expected outcome: approvals; then Analytics, the last MVP module.
