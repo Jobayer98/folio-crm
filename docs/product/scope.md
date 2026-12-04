@@ -1,6 +1,6 @@
 # Product scope: capability catalogue and release plan
 
-Status: Draft for owner review (design program Phase 1, 2026-12-04). MVP rows restate the confirmed scope; every other classification is a proposal until the Phase 1 gate.
+Status: Accepted 2026-12-04 (D24: gate decisions G1–G8 accepted as recommended). Post-MVP and Advanced rows are designed to charter depth only and need separate approval before implementation (D15).
 Purpose: the single list of everything Folio might do, each with its release class and the attributes needed to prioritize it.
 Depends on: [vision](vision.md) (`OBJ-*`, `P-*`), [requirements](../requirements.md) (`R01`–`R15`), [decisions](../decisions.md) D15, D20, D21.
 Authoritative for: capability IDs (`CAP-*`), release classification and Post-MVP ordering. Not for: detailed behaviour ([requirements](../requirements.md), module specifications) or milestone status ([progress](../progress.md)).
@@ -131,7 +131,9 @@ Folio integrates with these rather than building them. Recommended; the owner co
 
 ## Decisions needed at the Phase 1 gate
 
-| # | Question | Recommendation | Why |
+All eight were accepted as recommended on 2026-12-04 (D24). G3 still depends on the jurisdiction answer, G5's billing placement on the business model, and G8 on D20.
+
+| # | Question | Recommendation (accepted) | Why |
 |---|---|---|---|
 | G1 | Approve the MVP boundary as CAP-001–CAP-023, unchanged | Approve | It is the confirmed list plus what is needed to ship it |
 | G2 | When does CSV import (CAP-030) arrive? | First item of Post-MVP W1, not MVP | Not in the confirmed list, and it is a full milestone of work. Risk: real customers may struggle to start without it |

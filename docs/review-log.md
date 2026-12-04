@@ -369,3 +369,7 @@ Checks: all relative links in the created and changed files resolve (scripted ch
 Assumptions: no user research exists, so the problem, segments and personas are labelled hypotheses. D20 is unanswered, so its recommended default is used and labelled. MVP rows restate the confirmed scope without change. Provider capabilities (Gmail, Outlook, Meta, Google, TikTok, WhatsApp) were not researched and are marked "to be verified".
 
 Review steps for the owner: read the three product documents; answer G1–G8 in the scope document and the five vision questions. Expected outcome: the scope approved or changed. The requirements' out-of-scope list and the roadmap's scope table then link to `scope.md` (D17), and Phase 2 (domain model and module registry) starts.
+
+### 2026-12-04 · Design program Phase 1 · APPROVED
+
+Owner decision in session: accept gate decisions G1–G8 as recommended (recorded as D24) and commit Phase 1 (`c2e6c54`). This change marks the scope accepted, replaces the requirements' and roadmap's own scope lists with links to `product/scope.md` (D17), and updates the tracker. Still open: the five vision questions (business model, segments, validation, targets, jurisdiction) and D20. Next: Phase 2.

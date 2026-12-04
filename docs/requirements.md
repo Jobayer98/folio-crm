@@ -87,7 +87,7 @@ These are design targets, not yet measured. Load testing is in M09.
 
 ## Out of scope for the MVP
 
-Custom fields, mailbox sync, workflow builder, marketing, invoicing, payments, AI scoring, customer support, native mobile apps, third-party integrations and billing. Transactional email is allowed. Configurable pipelines and standard-field metadata are in scope ([metadata-driven design](metadata-driven-design.md)); custom fields are not. Deferred features are designed only to charter depth by the [design program](planning/design-program.md) and are not implemented without a separate approval (D15).
+The MVP is capabilities CAP-001–CAP-023 in the [product scope](product/scope.md) (D24). Everything else, including custom fields, mailbox sync, workflow builder, marketing, invoicing, payments, AI scoring, customer support, native mobile apps, third-party integrations and billing, is classified there by release. Transactional email is allowed. Configurable pipelines and standard-field metadata are in scope ([metadata-driven design](metadata-driven-design.md)); custom fields are not. Deferred features are designed only to charter depth by the [design program](planning/design-program.md) and are not implemented without a separate approval (D15).
 
 ## Standards that apply to every feature
 

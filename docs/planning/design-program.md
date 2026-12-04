@@ -1,6 +1,6 @@
 # Design program: plan and tracker
 
-Status: Accepted plan (D15–D17, 2026-12-04). Phase 0 approved; Phase 1 drafted 2026-12-04 and in review.
+Status: Accepted plan (D15–D17, 2026-12-04). Phases 0 and 1 approved; Phase 2 drafted 2026-12-04 and in review.
 Purpose: how the full-product design for Folio is produced, in what order, where each output lives, and where the work stands. A new session starts here.
 Depends on: [current-state.md](current-state.md) (Phase 0 findings `F01`–`F24`), [decisions](../decisions.md) D15–D23.
 Not authoritative for: implementation status ([progress](../progress.md)), product rules ([requirements](../requirements.md)) or decisions ([decisions](../decisions.md)).
@@ -22,7 +22,7 @@ Legend: ⬜ not started · 🟡 in progress · 🔵 in review · ✅ approved ·
 | Phase | Output (all paths under `docs/`) | Gate | Status |
 |---|---|---|---|
 | 0 Repository assessment | `planning/current-state.md`, this file, D15–D23 in `decisions.md` | Owner answers gate questions 1–4 | ✅ 2026-12-04 (D20 still open) |
-| 1 Product definition | `product/vision.md` (vision, problem, segments, personas, success measures), `product/scope.md` (full capability catalogue with release class and the feature attributes in brief §5), `product/glossary.md` | **Owner approves scope and MVP boundary** (gate decisions G1–G8 in `scope.md`) | 🔵 |
+| 1 Product definition | `product/vision.md` (vision, problem, segments, personas, success measures), `product/scope.md` (full capability catalogue with release class and the feature attributes in brief §5), `product/glossary.md` | **Owner approves scope and MVP boundary** (gate decisions G1–G8 in `scope.md`) | ✅ 2026-12-04 (D24). Vision questions and D20 still open |
 | 2 Global architecture | `architecture/domain-model.md` (entities, aggregates, lifecycles, invariants, ownership rules, relationship resolutions), `architecture/module-registry.md` (registry and dependency matrix), `architecture/event-catalog.md`, full records for D01–D12, updates to `architecture.md` and `database-design.md` | **Owner approves domain model and module boundaries; accepts or changes D01–D14** | ⬜ |
 | 3 Business workflows | `workflows/README.md`, `workspace-lifecycle.md` (brief workflows 1, 2, 16, 17), `lead-lifecycle.md` (3–6, 9–11), `sales-lifecycle.md` (12–15), `engagement-lifecycle.md` (7–8 for MVP, logged communication only), `communication-lifecycle.md` (Post-MVP, boundary depth) | Owner approves MVP workflows | ⬜ |
 | 4 Module specifications | `modules/<module>/specification.md` and `acceptance-criteria.md`, in the order below; module YAML in `openapi/modules/` | **Owner approves each MVP module before its milestone starts** | ⬜ |

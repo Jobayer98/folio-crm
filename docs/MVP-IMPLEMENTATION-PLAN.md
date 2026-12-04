@@ -8,18 +8,7 @@ Ship a multi-tenant CRM for small businesses that runs real sales workflows end 
 
 ## Scope
 
-| Build now (MVP) | Build later (not designed) |
-|---|---|
-| Multi-tenancy (separate workspaces) | Custom fields |
-| Roles and teams | Email/mailbox synchronization |
-| Lead capture and conversion | Workflow builder |
-| Contacts and companies | Marketing campaigns |
-| Custom pipelines and Kanban board | Invoicing and payments |
-| Activity timeline | AI lead scoring |
-| Tasks and reminders | Customer support |
-| Filters and search | Mobile app |
-| Sales analytics | Third-party integrations |
-| Audit log | Subscription billing |
+The MVP is capabilities CAP-001–CAP-023 in the [product scope](product/scope.md#mvp-confirmed): multi-tenancy, roles and teams, lead capture and conversion, contacts and companies, custom pipelines and a Kanban board, the activity timeline, tasks and reminders, filters and search, sales analytics and the audit log. Build-later features (custom fields, mailbox sync, workflow builder, marketing, invoicing and payments, AI scoring, customer support, mobile app, third-party integrations, subscription billing) are classified by release in the same document (D24).
 
 Sign-in, testing, deployment and operational safeguards support the MVP. Manually logged email activities and transactional notification emails (verification, invitations, reminders) are in scope. Mailbox sync is not.
 

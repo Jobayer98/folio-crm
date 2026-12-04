@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15, D16 and D17 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review.
+Status: D15, D16, D17 and D24 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review.
 
 ## How to read this
 
@@ -46,6 +46,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D21 | Departments, custom roles and record sharing are Post-MVP | MVP keeps fixed roles and teams (D02); departments arrive as a Tenancy extension | Multi-department organizations are served only through teams in the MVP | In review |
 | D22 | One database pool and transaction runner per process | Contexts share one pool and one unit of work instead of creating their own | Small refactor of the auth and health providers in M03-C02 | Proposed |
 | D23 | Derive client address from an explicit trusted-proxy list | Rate limits key on the real client, not the proxy | Misconfiguration can let clients spoof addresses; needs deployment tests | Proposed — required before any deployment |
+| D24 | Product scope and release plan (Phase 1 gate G1–G8) | MVP is CAP-001–CAP-023 unchanged; CSV import first after the MVP; workspace export and deletion release-gating before real customers unless legal review says otherwise; no operator console in the MVP; four Post-MVP waves; accounting, payment processing, bulk sending, telephony and e-signature outside the product | Import and erasure are not in the MVP demo; billing timing depends on the business model | Accepted by the owner 2026-12-04 |
 
 ## Adding a decision
 
@@ -174,3 +175,13 @@ Context for all of these: the owner's design brief of 2026-12-04 asks for a full
 **Trade-offs.** One more required production setting; a wrong value allows address spoofing, so startup validation rejects an empty list in production.
 
 **Affected modules.** Identity, future general API rate limits. **Migration impact.** None. **Status.** Proposed — required before any deployment, staging included.
+
+## D24 · Product scope and release plan · 2026-12-04
+
+**Problem.** Phase 1 classified every capability from the design brief. The owner had to fix the MVP boundary and the order of later work.
+
+**Choice.** Gate decisions G1–G8 in the [product scope](product/scope.md#decisions-needed-at-the-phase-1-gate), accepted as recommended: G1 MVP is CAP-001–CAP-023 unchanged; G2 CSV import is the first Post-MVP item; G3 workspace export and deletion are release-gating before real customers unless legal review of the jurisdiction says otherwise, and are not needed for a demo; G4 no operator console in the MVP; G5 Post-MVP waves W1–W4 in dependency order, with billing before W2 if Folio is sold commercially; G6 the outside-boundary list; G7 lightweight invoices and provider-hosted payments later, never accounting; G8 email sync before messaging apps unless D20 prioritizes travel or education segments.
+
+**Consequences.** Requirements and the roadmap link to the scope document instead of keeping their own lists. G3 adds workspace erasure to the domain model (D25, proposed).
+
+**Status.** Accepted by the owner 2026-12-04.
