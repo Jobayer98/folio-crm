@@ -1,0 +1,89 @@
+# Observability standard
+
+Status: Draft for owner review (design program Phase 5, 2026-12-04). Implemented mainly in M09-C02; request IDs from M03 (Platform §3).
+Purpose: what Folio records about its own behaviour (logs, metrics, traces, health), what it must never record, and when someone is alerted.
+Depends on: [architecture](../architecture.md#operations), [security](../security.md#data-and-operations), [Platform §3 and §7](../modules/platform/specification.md), [deployment and operations](../architecture/deployment.md), [requirements](../requirements.md#non-functional-targets).
+Authoritative for: log fields and redaction, metric names, alert rules and their proposed thresholds.
+
+## In plain terms
+
+When something goes wrong, the team must be able to see what happened without looking at customers' data. Folio writes structured logs that never contain passwords, links, email addresses or record contents, counts and times the important things (requests, database, queues, reminders, backups), and alerts the owner when a number crosses a line. Every request carries an ID that also appears in the error a user sees, so a support question can be traced in seconds.
+
+## 1. Principles
+
+- **Logs** describe events, **metrics** describe rates and sizes, **audit** records business changes for accountability ([Audit](../modules/audit/specification.md)). They are not substitutes for each other.
+- No customer content in logs, metrics or traces: identifiers only.
+- Every log line about a request carries its request ID (Platform §3); every log line about an event carries the event ID.
+- Observability must not take the service down: logging is asynchronous and bounded, and an unreachable collector never blocks a request.
+
+## 2. Logs
+
+- **Format:** JSON lines on standard output (Pino), collected by the host (see [deployment](../architecture/deployment.md#7-monitoring-and-logs)).
+- **Fields:** `time`, `level`, `msg`, `service` (`api`, `worker`, `web`), `requestId`, `eventId` (jobs), `workspaceId`, `membershipId` or `userId` when known, `route` (the route template, never the raw URL), `method`, `status`, `durationMs`, `errorCode`.
+- **Never logged:** request or response bodies, cookies, `Authorization` and CSRF headers, query strings, passwords, tokens and link secrets, email addresses, phone numbers, names, notes, SQL parameters, stack traces containing any of these.
+- **Levels:** `error` (needs action), `warn` (unexpected but handled, such as retries), `info` (request summary, job outcome), `debug` (off in production).
+- **Redaction** is enforced by the shared logger's allowlist of fields, not by each caller. A test asserts that a request carrying a password, token and email produces no log line containing them.
+- **Retention:** 14 days on the server (*proposed*). Logs are not erased per workspace; they hold only identifiers, and their short retention must be stated in customer-facing terms alongside backups (D25).
+
+## 3. Metrics
+
+Exposed in Prometheus text format on an internal-only port, never through the public proxy (*proposed*). Names are prefixed `folio_`.
+
+| Metric | Type | Labels | Why |
+|---|---|---|---|
+| `http_requests_total`, `http_request_duration_seconds` | counter, histogram | `route`, `method`, `status_class` | Errors and latency against the 300 ms p95 target |
+| `db_pool_connections` (`in_use`, `idle`, `waiting`) | gauge | `service` | Pool exhaustion (D22) |
+| `db_query_duration_seconds` | histogram | `module` | Slow modules |
+| `rate_limit_rejections_total` | counter | `limit` | Abuse and mis-sized limits |
+| `auth_failures_total` | counter | `reason` | Credential attacks |
+| `outbox_pending`, `outbox_oldest_pending_seconds` | gauge | — | Relay health (Platform §7) |
+| `queue_waiting`, `queue_oldest_waiting_seconds` | gauge | `queue` | Worker health |
+| `handler_failures_total` | counter | `handler` | Events that need replay |
+| `reminder_send_lag_seconds` | histogram | — | Reminders on time (Engagement target: 2 minutes) |
+| `email_send_failures_total` | counter | `purpose` | Provider problems |
+| `backup_last_success_timestamp` | gauge | — | RPO 24 hours |
+| Host: CPU, memory, disk use, container restarts | gauge | `container` | Single-server capacity (D08) |
+
+Labels never contain workspace IDs, user IDs or free text, to keep cardinality bounded and data out of metrics.
+
+## 4. Traces
+
+OpenTelemetry instrumentation for HTTP, PostgreSQL and BullMQ is added in M09-C02. Exporting is off unless a collector is configured; sampling 10 % of requests plus every error (*proposed*). Span attributes follow the log rules in §2. Until traces are exported, request IDs in logs are the correlation mechanism.
+
+## 5. Health
+
+| Probe | Checks | Built |
+|---|---|---|
+| API `/api/v1/health/live` | Process only | ✅ M01 |
+| API `/api/v1/health/ready` | PostgreSQL and Redis | ✅ M01 |
+| Worker readiness | Relay loop heartbeat within 30 s; PostgreSQL and Redis reachable | M07 |
+| Web | Next.js responds | M10 |
+
+## 6. Alerts
+
+Rules are evaluated every minute. Thresholds are proposals to tune after launch. The recipient and channel (email or messaging) are decided with hosting (D08).
+
+| Alert | Condition (proposed) | Severity |
+|---|---|---|
+| API errors | 5xx above 2 % of requests for 5 minutes | Page |
+| API slow | p95 above 1 s for 10 minutes | Warn |
+| API down | Readiness failing for 2 minutes | Page |
+| Pool starvation | `waiting` above 0 for 5 minutes | Warn |
+| Outbox stuck | Oldest pending event older than 5 minutes | Page |
+| Handler failures | Any new failure row | Warn |
+| Reminders late | p95 send lag above 10 minutes for 15 minutes | Warn |
+| Email failing | More than 5 send failures in 10 minutes | Warn |
+| Backup missed | No successful backup for 26 hours | Page |
+| Disk | Above 80 % used | Warn; above 90 % Page |
+| Certificate | TLS certificate expires within 14 days | Warn |
+| Auth abuse | Authentication failures 10× the 7-day hourly average | Warn |
+| Erasure stuck | An erasure run failed its last attempt (Platform §10) | Page |
+
+Every alert links to a runbook entry in the [deployment document](../architecture/deployment.md#10-runbooks).
+
+## 7. Verification (M09-C02)
+
+- A request with a password, token, email and note in its body produces logs, metrics and spans that contain none of them.
+- The request ID returned to the browser appears in the matching log lines and audit entry (AC-PLT-013).
+- Each alert rule fires in a staged test (for example, stopping the worker triggers "Outbox stuck").
+- The metrics port is unreachable from outside the server.

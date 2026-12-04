@@ -38,14 +38,14 @@ Everything runs on **one server** at first (D08). That keeps cost low but gives 
 
 ## Technology
 
-| Layer | Choice |
-|---|---|
-| Web | Next.js App Router, TypeScript, Tailwind, shadcn/ui, TanStack Query, React Hook Form/Zod |
-| API | NestJS (REST, OpenAPI), Drizzle ORM |
-| Data | PostgreSQL, Redis, BullMQ |
-| Tooling | pnpm workspaces, Turborepo, Biome, Docker Compose, GitHub Actions |
-| Testing | Vitest/node:test, Supertest, Testcontainers, Playwright, k6 |
-| Operations | Pino, OpenTelemetry, Caddy, encrypted off-site backups |
+| Layer | Installed today | Planned (milestone or decision) |
+|---|---|---|
+| Web | Next.js App Router, TypeScript, TanStack Query, React Hook Form, Zod (through `packages/contracts`), token stylesheet `design-system.css` | Component foundation per S-1 ([standards index](standards/README.md#conflicts-that-need-a-decision)): shadcn/ui, Lucide and Tailwind recommended; openapi-fetch (D13 cutover); `libphonenumber-js` (approved D33, M04) |
+| API | NestJS (REST), Drizzle ORM, `pg`, ioredis, Argon2id | OpenAPI runtime validator for tests (D13); `libphonenumber-js` (M04) |
+| Data | PostgreSQL 16, Redis 7 | BullMQ (M05–M07) |
+| Tooling | pnpm workspaces, Turborepo, Biome, Docker Compose, GitHub Actions, Redocly CLI, openapi-typescript | Container image scanning (M10) |
+| Testing | `node:test`, Testcontainers, Playwright (Chromium) | k6 load tests (M09). Vitest and Supertest, listed earlier, are not used |
+| Operations | Local only | Pino, OpenTelemetry (M09); Caddy, encrypted off-site backups (M10, blocked on D08). See [deployment](architecture/deployment.md) and [observability](standards/observability.md) |
 
 Versions are pinned in the lockfile (Node 22.15.0, pnpm 12.14.0).
 

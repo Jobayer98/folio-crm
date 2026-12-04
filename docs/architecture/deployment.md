@@ -1,0 +1,115 @@
+# Deployment and operations
+
+Status: Draft for owner review (design program Phase 5, 2026-12-04). Provider-specific parts are **blocked on D08** (hosting, domain, budget) and D11 (email provider).
+Purpose: how Folio is packaged, configured, released, backed up, restored and operated, so M10 can be built and the owner knows what running it involves.
+Depends on: [architecture](../architecture.md), [security](../security.md), [observability](../standards/observability.md), [Platform specification](../modules/platform/specification.md) (§1 pools, §7 queues, §10 erasure), [requirements](../requirements.md#non-functional-targets), decisions D08, D11, D22, D23, D25.
+Authoritative for: environments, runtime topology, configuration and secrets inventory, release and rollback procedure, backup and restore procedure, capacity triggers and the runbook list.
+
+## In plain terms
+
+Folio runs on one rented server: a web app, an API, a background worker, a database and a queue, behind an HTTPS front door, each in its own container. A release builds tested images, waits for the owner's approval, updates the database safely, restarts the apps and checks they work. The database is backed up every night, encrypted and stored off the server, and a restore is practised before launch. Nothing here can be finished until the hosting provider, domain and email provider are chosen.
+
+## 1. Environments
+
+| Environment | Purpose | State |
+|---|---|---|
+| Local | Development with Docker Compose (PostgreSQL, Redis, Mailpit) | Built |
+| CI | Disposable services per run; full checks on every push | Built |
+| Staging | Production-like rehearsal of deploys, migrations, backups and restores | `[DECISION NEEDED]` Today planned at M10-C02. **Recommended:** deploy the M03 skeleton to staging as soon as D08 is decided, so deployment risk surfaces early |
+| Production | Real customers | M10; owner approval required for every deploy |
+
+## 2. Runtime topology (single server, D08)
+
+```mermaid
+flowchart LR
+  Internet -- "443, 80→443" --> Caddy
+  subgraph Host["Server (only 22, 80, 443 open; SSH by key, restricted)"]
+    Caddy --> Web[web: Next.js standalone]
+    Caddy -- "/api" --> API[api: NestJS]
+    API --> PG[(PostgreSQL)]
+    API --> Redis[(Redis AOF, noeviction)]
+    Worker[worker: relay, jobs] --> PG
+    Worker --> Redis
+  end
+  Worker --> Mail[Email provider]
+  PG -. "nightly encrypted dump" .-> Backups[(Off-site backup storage + erasure ledger copy)]
+```
+
+- Containers on a private network; PostgreSQL and Redis publish no ports. The metrics port is internal only ([observability](../standards/observability.md#3-metrics)).
+- Caddy terminates TLS (automatic certificates), sets security headers ([security](../security.md#input-and-output)), and forwards client addresses that the API trusts only from Caddy (D23).
+- Images: multi-stage builds, non-root users, pinned base image digests, read-only root filesystems where the runtime allows; scanned in CI before release ([security](../security.md#data-and-operations)).
+
+## 3. Configuration and secrets
+
+All configuration comes from environment variables validated at start-up by `packages/config`; a process refuses to start with missing or invalid values.
+
+| Secret or setting | Used by | Notes |
+|---|---|---|
+| `APP_DB_PASSWORD`, `MIGRATION_PASSWORD` | API and worker; migration job | Existing |
+| Relay and erasure role passwords | Worker relay; erasure runner | New roles (Platform §7, §10) |
+| `REDIS_PASSWORD` | API, worker | Existing |
+| `WEB_ORIGIN` | API (CSRF and Origin checks) | Existing; HTTPS in production |
+| `TRUSTED_PROXIES` | API | D23; empty list refused in production |
+| `DB_POOL_MAX` per service | API, worker | Sum rule in §5 |
+| Mail provider credentials, sender address | Worker | D11 |
+| Backup encryption public key; storage credentials | Backup job | Private key kept off the server |
+
+Secrets live in a root-only environment file on the server (mode 600), never in git, images or logs. Rotation: change the value, restart the affected service, and record the date; database passwords are rotated with `ALTER ROLE` before restarting. Development fixtures (`.env.example`) never contain production values.
+
+## 4. Release procedure
+
+1. CI passes on the release commit (lint, architecture, types, build, tests, contract, audit, secret scan, image scan).
+2. Images are built and tagged with the commit SHA.
+3. **Owner approves** the deploy (AGENTS.md; never automatic).
+4. Take an on-demand backup.
+5. Run migrations as a one-off job with the migration role, `lock_timeout` set, concurrent index builds outside transactions. Migrations are expand-only during a release, so the previous application version still works with the new schema ([architecture](../architecture.md#operations)).
+6. Restart worker, API and web on the new images (brief interruption accepted on a single server).
+7. Smoke tests: readiness probes, sign-in, open a workspace, create and archive a test record in a dedicated smoke-test workspace.
+8. Record the release in the review log.
+
+**Rollback.** Redeploy the previous images. The schema is never rolled back; a faulty migration is fixed by a forward migration. If data was damaged, restore per §6.
+
+## 5. Database operations
+
+- Connection budget: the sum of every service's `DB_POOL_MAX`, plus the relay, the erasure runner and a reserve of 5 for migrations and administration, stays below PostgreSQL's `max_connections`.
+- PostgreSQL 16 with default autovacuum; settings recorded in the deployment repository once sized for the chosen server.
+- Index changes follow measured plans only ([database design](../database-design.md#index-candidates)).
+
+## 6. Backups and restore
+
+| Item | Rule |
+|---|---|
+| What | PostgreSQL logical dump nightly, plus on demand before each release. Redis is not backed up: the outbox in PostgreSQL is the source of truth and reconciliation rebuilds queues (Platform §7) |
+| Protection | Encrypted with a public key before leaving the server; private key held off-server by the owner |
+| Where | Off-site storage chosen with D08 |
+| Retention | 30 days (requirements), then deleted |
+| Erasure ledger | External append-only copy stored with the backups (Platform §10) |
+| Targets | RPO 24 hours, RTO 2 hours (requirements) |
+
+**Restore procedure.** (1) Provision or clean the server; (2) restore the latest good dump with the migration role; (3) run pending migrations if restoring onto newer code; (4) **run `erasure:reapply` from the external ledger copy (mandatory, D25)**; (5) start the worker so reconciliation re-queues pending events; (6) start API and web; (7) smoke tests; (8) record timings against the RTO. A restore drill runs before launch and then monthly (*proposed*), with results in the review log.
+
+## 7. Monitoring and logs
+
+Per the [observability standard](../standards/observability.md): container logs collected on the host with 14-day rotation; metrics scraped internally; alerts sent to the owner's chosen channel (D08). Uptime is checked from outside the server.
+
+## 8. Capacity and when to change the architecture
+
+The single server stays until a measured trigger is met (D01, D08): sustained CPU above 70 % at peak, p95 above target after query and index work, database size beyond comfortable dump-and-restore within the 2-hour RTO, or an availability requirement the owner sets. The first step is a managed PostgreSQL service; splitting the application comes much later ([architecture](../architecture.md#extracting-a-module-later-strangler-fig)).
+
+## 9. Incident response
+
+Detect (alert or report) → contain (block the abusing account or address, or take the site into maintenance) → revoke and rotate affected secrets or sessions → preserve logs and audit evidence → assess impact, treating any cross-workspace exposure as critical → restore service → notify affected customers and authorities as the jurisdiction requires (`[OPEN]`, legal review) → write a blameless post-incident review with actions.
+
+## 10. Runbooks
+
+Written and rehearsed in M10, one per alert in the [observability standard](../standards/observability.md#6-alerts), plus: deploy, rollback, restore (with erasure re-application), rotate a secret, replay failed events (operator CLI), run or resume a workspace erasure, revoke all sessions of a user, disk full, certificate renewal failure.
+
+## 11. Blocked items
+
+| Item | Blocked on |
+|---|---|
+| Provider, server size, region, backup storage, alert channel | D08 |
+| Email provider and sender domain (SPF, DKIM, DMARC) | D11 |
+| Trusted-proxy configuration values | D23 |
+| Earlier staging environment | `[DECISION NEEDED]` (§1) |
+| Customer-facing statements on backup and log retention | Jurisdiction (`[OPEN]`) |

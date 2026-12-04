@@ -536,3 +536,16 @@ Review steps for the owner: read Platform §10, TA-4, threat section 3e and the 
 ### 2026-12-04 · Design program Phase 4 (erasure, charters) · APPROVED
 
 Owner decision in session: approve Platform §10, TA-4, threat section 3e and the Post-MVP charters (recorded as D37); commit (`5204dc1`). This change marks them approved, applies TA-4 to the Tenancy specification (column, requirement text, `ERASURE_STARTED` error), and marks design program Phase 4 complete.
+
+### 2026-12-04 · Design program Phase 5 (cross-cutting standards) · REVIEW
+
+Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Created — `docs/standards/README.md` (topic-to-document map for every topic in the brief, feature-flag rule, conflicts S-1 to S-3), `docs/standards/observability.md` (log fields and redaction, metrics, traces, health, 13 alert rules with proposed thresholds, verification), `docs/architecture/deployment.md` (environments, topology, configuration and secrets inventory, release and rollback, connection budget, backups and restore with erasure re-application, capacity triggers, incident response, runbook list, blocked items).
+- Updated — `docs/architecture.md` technology table now separates installed from planned technology (finding F09); `docs/planning/design-program.md`; this file.
+
+Findings raised by this step: the documented component stack (Tailwind, shadcn/ui, Lucide) is not what the code uses (S-1); the UI documents disagree on the minimum test width (S-2); the UI standard mentions Post-MVP features without marking them (S-3); Vitest and Supertest were listed but are not used; Redis needs no backup because the outbox in PostgreSQL is the source of truth; logs are not erased per workspace, so their retention must be short and disclosed.
+
+Review steps for the owner: read the three new documents, decide S-1 to S-3, and the earlier-staging question in the deployment document §1. Expected outcome: approvals; the UI documents are then merged as proposed in S-3.
