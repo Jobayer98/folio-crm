@@ -1,6 +1,6 @@
 # MOD-TEN Tenancy: acceptance criteria
 
-Status: Approved 2026-12-04 (D30).
+Status: Approved 2026-12-04 (D30); AC-TEN-050 and AC-TEN-051 added by D32.
 Purpose: objectively testable criteria for every Tenancy requirement, mapped to workflows and tests.
 Depends on: [specification](specification.md), [workspace lifecycle workflows](../../workflows/workspace-lifecycle.md).
 Authoritative for: `AC-TEN-*`. Test IDs (`TC-TEN-*`) are defined in specification section L.
@@ -94,5 +94,12 @@ Categories: **S** success, **V** invalid input, **A** unauthorized, **T** cross-
 |---|---|---|---|---|---|
 | AC-TEN-048 | Given any Tenancy change, when it commits, then exactly one audit entry exists for it; given the audit write fails, then the change is rolled back | 014 | — | TC-TEN-010 | R |
 | AC-TEN-049 | Given PostgreSQL unavailable, when any Tenancy write is attempted, then 503 with no partial state; given Redis unavailable, when a rate-limited operation is attempted, then 503 (fail closed) | 001, 005 | — | TC-TEN-003 | I |
+
+## Security additions (D32, threat-model P-1 and P-2)
+
+| ID | Criterion | REQ | Workflow | Test | Cat. |
+|---|---|---|---|---|---|
+| AC-TEN-050 | Given each unsafe Tenancy operation, when it is sent without the CSRF token, with a wrong token, or with a foreign `Origin`, then the response is 403 and nothing changes | 012 | — | TC-TEN-008 | A |
+| AC-TEN-051 | Given a workspace, team or member name containing `<script>alert(1)</script>` or HTML tags, when it is shown in the switcher, settings, member list, team list and invitation preview, then it appears as literal text and no script runs | 001, 010, 011 | — | TC-TEN-009 | V |
 
 Erasure criteria are WF-17.AC1 to AC4. They are expanded into `AC-TEN-*` in the pre-customer erasure chore.

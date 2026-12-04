@@ -1,6 +1,6 @@
 # MOD-TEN Tenancy: specification
 
-Status: Approved 2026-12-04 (D30), including every item it proposed. Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32). Readiness: **Blocked** (section N).
 Purpose: exactly what Tenancy must do in M03 and later, so the M03 chores can be built without inventing rules.
 Depends on: [module index](../README.md) (template), [WF-01, WF-02, WF-16, WF-17](../../workflows/workspace-lifecycle.md), [domain model](../../architecture/domain-model.md), [module registry](../../architecture/module-registry.md), [requirements](../../requirements.md) R02, R03, R14, decisions D01, D02, D14, D22, D25–D27, D29.
 Authoritative for: `REQ-TEN-*`, `US-TEN-*`, `BR-TEN-*` (extending the domain model's), permission identifiers, Tenancy tables and operation IDs. Acceptance criteria are in [acceptance-criteria.md](acceptance-criteria.md).
@@ -43,6 +43,7 @@ Priority: Must unless noted. Release: M03 unless noted.
 | REQ-TEN-013 | R03 | Provide each module's visibility scope and active-member checks (registry row 3) | BR-TEN-010, 011 |
 | REQ-TEN-014 | R14 | Audit every Tenancy change in the same transaction | BR-AUD-001 |
 | REQ-TEN-015 | CAP-032 | Owner requests and cancels workspace erasure; members lose access while it is pending (W10). Release: pre-customer chore | BR-TEN-023 |
+| BR-TEN-024 | Invitations are also limited per inviting user across all workspaces: 50 per hour initially (D32, threat-model P-3) | TM-12 |
 
 ## C. User stories
 
@@ -63,7 +64,7 @@ Main and alternative flows are in [WF-01, WF-02, WF-16, WF-17](../../workflows/w
 
 ## D. Acceptance criteria
 
-[acceptance-criteria.md](acceptance-criteria.md): AC-TEN-001 to AC-TEN-049, each mapped to a requirement, workflow criterion and test.
+[acceptance-criteria.md](acceptance-criteria.md): AC-TEN-001 to AC-TEN-051, each mapped to a requirement, workflow criterion and test.
 
 ## E. Business rules
 
@@ -133,7 +134,7 @@ erDiagram
 
 **Indexes.** `workspace_memberships (user_id) WHERE status = 'ACTIVE'` for the switcher (bootstrap read); `team_members (workspace_id, membership_id)` for scope resolution; `invitations (token_hash)` unique. No other indexes until measured.
 
-**Bootstrap operations** (narrow, outside normal RLS, explicit identity checks, separate DB functions or role): create a workspace with its Owner membership; list a user's active memberships; look up an invitation by token hash. Each has its own test with the restricted app role.
+**Bootstrap operations** (through context-keyed RLS policies, D31; no privileged role or function): create a workspace with its Owner membership; list a user's active memberships; look up an invitation by token hash. Each has its own test with the restricted app role.
 
 **Concurrency.** Changes to a workspace's Owner set lock the workspace row, then the Owner memberships ordered by ID, before checking BR-TEN-001. Team-manager changes lock the membership row. Settings use `version`.
 
@@ -167,7 +168,7 @@ Conventions from [API contracts](../../api-contracts.md#conventions). Workspace-
 | `requestErasure` | POST `/{workspaceId}/erasure` | Owner role | `{password, confirmName}` | 202 `{erasureDueAt}` | 400, 403, 409 `ALREADY_REQUESTED`, 429 |
 | `cancelErasure` | DELETE `/{workspaceId}/erasure` | Owner role | — | 204 | 404, 409 `NOT_REQUESTED` |
 
-The invitation token travels in the URL fragment and is posted in the body, as verification does today. Initial rate limits, accepted with this specification (D30) and tunable from observed traffic: workspace creation 5 per hour per user; invitations 50 per hour per workspace; preview and accept 20 per 15 minutes per user; erasure requests 5 per hour per user. `requestErasure` and `cancelErasure` ship in the pre-customer erasure chore, not M03.
+The invitation token travels in the URL fragment and is posted in the body, as verification does today. Initial rate limits, accepted with this specification (D30) and tunable from observed traffic: workspace creation 5 per hour per user; invitations 50 per hour per workspace and 50 per hour per inviting user across workspaces (BR-TEN-024); preview and accept 20 per 15 minutes per user; erasure requests 5 per hour per user. `requestErasure` and `cancelErasure` ship in the pre-customer erasure chore, not M03.
 
 ## H. Cross-module contracts
 
@@ -222,6 +223,8 @@ Note on Admin role changes: requirements say only the Owner can appoint an Admin
 | Mass workspace creation | Rate limit and cap (BR-TEN-022) | AC-TEN-006 |
 | Invitation spam | Per-workspace rate limit | AC-TEN-034 |
 | Pool connection keeps another tenant's context | Transaction-local setting; pool-reuse test | AC-TEN-023 |
+| Another site forges a Tenancy request (CSRF) | CSRF token plus exact Origin on every unsafe operation | AC-TEN-050 |
+| Script in a workspace, team or member name (stored XSS) | Rendered as text everywhere; no raw HTML | AC-TEN-051 |
 
 Sensitive data: member emails (restricted), invitation secrets (never stored in plain text, never logged).
 
@@ -286,9 +289,9 @@ Risks: RLS mistakes leak data (mitigated by TC-TEN-004 in every later milestone)
 - [x] This specification approved, including REQ-TEN-003 settings rights, REQ-TEN-011 email visibility, BR-TEN-019 team deletion, the Admin-on-Admin rule and routes (D30)
 - [ ] D01 (shared schema and RLS), D02 (fixed roles) and D14 (bounded contexts) accepted. All three are Proposed or In review
 - [ ] D22 (shared pool) accepted. Proposed
-- [ ] Threat model for M03 written (security.md `[TODO]`, design program Phase 5, pulled forward)
-- [ ] Audit specification approved (for M03-C03)
-- [ ] Platform specification's idempotency section approved (for M03-C01, W3)
+- [x] Threat model for M03 accepted (D32)
+- [x] Audit specification approved (D32)
+- [x] Platform specification sections 1–6 approved, including idempotency (D32)
 - [ ] Per-user cap on owned workspaces set (W3)
 - [x] Initial rate-limit values accepted (D30)
 - [x] Workflows WF-01, WF-02, WF-16 accepted (D29)

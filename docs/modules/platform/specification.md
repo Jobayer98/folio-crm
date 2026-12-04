@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: specification
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04). Sections 1–6 (needed by M03) are specified in full. Sections 7–10 are outlines, specified in full before their milestones.
+Status: Approved 2026-12-04 (D32). Sections 1–6 (needed by M03) are specified in full. Sections 7–10 are outlines, specified in full before their milestones.
 Purpose: the technical services every module relies on: database access and transactions, tenant context, request identity, idempotency and rate limiting, then later outbox, jobs, email delivery and workspace erasure.
 Depends on: [module index](../README.md), [architecture](../../architecture.md) (tenant isolation, background jobs, operations), [event catalog](../../architecture/event-catalog.md), [security](../../security.md), decisions D01, D07, D22, D23, D25–D27, D29.
 Authoritative for: `REQ-PLT-*`, `BR-PLT-*`, the unit-of-work, tenant-context, idempotency and rate-limit contracts, and the erasure purge order. Acceptance criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -40,7 +40,7 @@ Platform is the plumbing. It gives each process one shared set of database conne
 - One ioredis client per process for commands and rate limits. BullMQ gets its own connections when it ships (M07), because blocking commands need dedicated ones.
 - Existing pool settings stay: 5 s connect timeout, 15 s statement timeout, 5 s lock timeout.
 - **Unit of work.** `uow.run(context, fn)` opens a transaction (READ COMMITTED), applies the context with `set_config(name, value, true)`, runs `fn(tx)` and commits, or rolls back on any error. Participants called inside `fn` receive the same `tx` and never open their own transaction. Nested `run` calls join the outer transaction.
-- **Retries.** Only for operations marked retry-safe, on serialization failures or deadlocks: at most 3 attempts with jittered backoff (*proposed in this specification*). Never retried after a network call, because none are allowed inside a transaction.
+- **Retries.** Only for operations marked retry-safe, on serialization failures or deadlocks: at most 3 attempts with jittered backoff (*settled by this specification, D32*). Never retried after a network call, because none are allowed inside a transaction.
 - No network calls inside `fn`. Post-commit work is registered with `uow.afterCommit(callback)` and runs only if the commit succeeds.
 
 ## 2. Context and bootstrap access (REQ-PLT-002, 006)
@@ -53,13 +53,13 @@ Transaction-local settings, applied by the unit of work only from verified sourc
 | `app.user_id` | An authenticated user acts before or across memberships | `workspace_memberships` SELECT of their own rows; `workspaces` SELECT of workspaces they actively belong to; user-scoped idempotency rows |
 | `app.invitation_token_hash` | An invitee previews or accepts an invitation | `invitations` SELECT and UPDATE of the single row with that hash |
 
-**D31 (proposed): bootstrap through context-keyed RLS policies.** The architecture currently calls for "narrowly scoped privileged operations" for the three pre-membership cases. Policies keyed on the settings above achieve the same without any privileged role or `SECURITY DEFINER` function:
+**D31 (accepted): bootstrap through context-keyed RLS policies.** The architecture currently calls for "narrowly scoped privileged operations" for the three pre-membership cases. Policies keyed on the settings above achieve the same without any privileged role or `SECURITY DEFINER` function:
 
 1. **Create a workspace:** the service generates the workspace ID, sets `app.workspace_id` to it, then inserts the workspace and the Owner membership. Normal RLS `WITH CHECK` passes. No bypass.
 2. **List my workspaces:** policies allow a user to read their own memberships, and the workspaces where they hold an Active one.
 3. **Look up an invitation:** a policy allows reading the one row whose `token_hash` matches the transaction setting, so the token itself is the key.
 
-If no setting is present, every policy denies (fail closed). `app.user_id` and `app.invitation_token_hash` are set only for these three pre-membership operations, never alongside `app.workspace_id` in ordinary workspace requests. The app role has no `BYPASSRLS` and owns no table, so RLS always applies to it. If D31 is accepted, Tenancy specification section F's "separate DB functions or role" becomes "context-keyed policies (D31)".
+If no setting is present, every policy denies (fail closed). `app.user_id` and `app.invitation_token_hash` are set only for these three pre-membership operations, never alongside `app.workspace_id` in ordinary workspace requests. The app role has no `BYPASSRLS` and owns no table, so RLS always applies to it. Tenancy specification section F was updated accordingly (D32).
 
 ## 3. Request context (REQ-PLT-003)
 
@@ -75,7 +75,7 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 | Scope | `USER` scope for pre-membership operations (key unique per user and operation); `MEMBERSHIP` scope inside a workspace |
 | Fingerprint | SHA-256 of the canonical JSON of the validated, normalized input plus path parameters |
 | Stored result | HTTP status and JSON body only (no headers or cookies) |
-| Retention | 24 hours from creation (*proposed in this specification*). After purge, the same key runs as new |
+| Retention | 24 hours from creation (*settled by this specification, D32*). After purge, the same key runs as new |
 | Replay | Re-check that the caller is still allowed (verified user; active member with the permission), then return the stored result |
 
 **Table `idempotency_keys`:** `id` uuid PK; `workspace_id` uuid null (null only for `USER` scope); `scope_kind` text (`USER`, `MEMBERSHIP`); `scope_id` uuid; `operation` text; `key` text; `fingerprint` char(64); `response_status` smallint; `response_body` jsonb; `created_at`. Unique `(scope_kind, scope_id, operation, key)`. Check: `workspace_id` null exactly when `scope_kind = 'USER'`. RLS: workspace rows by `app.workspace_id`; user rows by `app.user_id`.
@@ -128,14 +128,14 @@ Proposed periods, decided when the chore is specified: idempotency keys 24 hours
 | G. API | No operations of its own. Header contracts: `Idempotency-Key`, `X-Request-Id`, `Retry-After`; error codes `IDEMPOTENCY_KEY_REQUIRED` (400), `IDEMPOTENCY_CONFLICT` (409), `RATE_LIMITED` (429), `UNAVAILABLE` (503). Shared in `docs/openapi/shared/` when first used |
 | H. Contracts | `uow.run`, `uow.afterCommit`, `idempotent(uow, scope, operation, key, input, fn)`, `limit(...)`, `requestContext()`; later `MailSender`, `outbox.add`, purger registration |
 | I. Security | Context-keyed RLS (D31) replaces privileged bootstrap; fail-closed limits; request IDs never trusted from clients directly; covered by the [threat model](../../architecture/threat-model.md) |
-| J. UI | None. Web shows the request ID in error states so users can quote it (*proposed in this specification*) |
+| J. UI | None. Web shows the request ID in error states so users can quote it (*settled by this specification, D32*) |
 | K. Non-functional | Unit-of-work overhead (begin, three `set_config`, commit) under 2 ms p95 (proposed; measured in M09) |
 | L. Tests | TC-PLT-001 pool reuse and context reset; TC-PLT-002 RLS fail-closed without context; TC-PLT-003 bootstrap policies admit only the intended rows; TC-PLT-004 idempotency concurrency, mismatch and rollback; TC-PLT-005 rate limiter `Retry-After` and fail-closed; TC-PLT-006 request ID in header, error body and audit |
 | M. Plan | M03-C01: idempotency, rate limiter, bootstrap policies for workspaces and memberships. M03-C02: shared pool and unit of work, Identity and Health moved onto it, tenant context. M03-C03: request context. M03-C04: invitation lookup policy |
 
 ## N. Readiness
 
-- [ ] This specification approved, including items *proposed in this specification* (retry limits, 24-hour key retention, request ID shown in the UI)
-- [ ] D22 accepted; D31 accepted
+- [x] Sections 1–6 approved, including retry limits, 24-hour key retention and the request ID shown in the UI (D32). Sections 7–10 need approval before their milestones
+- [ ] D22 accepted (D31 accepted)
 - [ ] D01 and D14 accepted
-- [ ] Threat model approved
+- [x] Threat model accepted (D32)

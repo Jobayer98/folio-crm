@@ -1,6 +1,6 @@
 # MOD-AUD Audit: specification
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04).
+Status: Approved 2026-12-04 (D32).
 Purpose: what Audit records, how other modules write to it, and who may read it.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (BR-AUD-001), [module registry](../../architecture/module-registry.md) (row 5, D27 leaf rule), [requirements](../../requirements.md) R14, [security](../../security.md#data-and-operations), decisions D25, D27, D30.
 Authoritative for: `REQ-AUD-*`, `BR-AUD-*`, the audit entry format and the `append` contract. Acceptance criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -28,7 +28,7 @@ Audit is the workspace's tamper-resistant record of who changed what, and when. 
 | REQ-AUD-001 | R14 | `append` writes one entry in the caller's transaction; if the write fails, the caller's change rolls back | M03-C03 |
 | REQ-AUD-002 | R14 | Entries record actor, action, target record, time, request ID and a redacted change set | M03-C03 |
 | REQ-AUD-003 | R14 | Entries cannot be updated or deleted by the application; only the erasure role can delete, and only a whole workspace (D25) | M03-C03 |
-| REQ-AUD-004 | R14 | Owner and Admin list entries newest first with cursor paging, filtered by record, actor and date range (*proposed in this specification*: filters beyond paging) | M09-C01 |
+| REQ-AUD-004 | R14 | Owner and Admin list entries newest first with cursor paging, filtered by record, actor and date range (*settled by this specification, D32*: filters beyond paging) | M09-C01 |
 | REQ-AUD-005 | R14 | System actions (jobs, erasure requests) are recorded with a system actor | M03-C03 |
 
 ## C. User stories
@@ -49,8 +49,8 @@ Audit is the workspace's tamper-resistant record of who changed what, and when. 
 |---|---|
 | BR-AUD-001 | Append-only, redacted, written in the same transaction as the change (domain model) |
 | BR-AUD-002 | Each writing module declares, in its own specification, which actions it audits and which fields may appear in the change set (an allowlist). Audit does not decide what to record |
-| BR-AUD-003 | A change set holds old and new values only for structured fields (identifiers, names, email addresses, phone numbers, statuses, roles, stages, owners, amounts, dates). Free text such as notes and descriptions is recorded as changed without its value. Secrets, hashes and tokens never appear (*proposed in this specification*) |
-| BR-AUD-004 | As a safety net, Audit rejects any change-set key containing `password`, `token`, `secret` or `hash`, and any entry whose change set exceeds 8 KiB serialized (*proposed in this specification*) |
+| BR-AUD-003 | A change set holds old and new values only for structured fields (identifiers, names, email addresses, phone numbers, statuses, roles, stages, owners, amounts, dates). Free text such as notes and descriptions is recorded as changed without its value. Secrets, hashes and tokens never appear (*settled by this specification, D32*) |
+| BR-AUD-004 | As a safety net, Audit rejects any change-set key containing `password`, `token`, `secret` or `hash`, and any entry whose change set exceeds 8 KiB serialized (*settled by this specification, D32*) |
 | BR-AUD-005 | Action names have the form `<record>.<verb>` in lowercase with hyphens, for example `membership.role-changed` |
 | BR-AUD-006 | Entries are kept for the life of the workspace and erased with it (domain model §8). Personal data inside them is therefore erased only with the workspace |
 
@@ -134,7 +134,7 @@ Append adds one insert to the caller's transaction; proposed target under 2 ms p
 
 ## N. Readiness
 
-- [ ] This specification approved, including the items *proposed in this specification* (REQ-AUD-004 filters, BR-AUD-003 value rules, BR-AUD-004 limits)
-- [ ] D01, D14 accepted; D27 accepted ✓
-- [ ] Threat model approved
-- [ ] Platform request ID and unit of work (REQ-PLT-001, 003) approved
+- [x] This specification approved, including REQ-AUD-004 filters, BR-AUD-003 value rules and BR-AUD-004 limits (D32)
+- [ ] D01, D14 accepted (D27 accepted)
+- [x] Threat model accepted (D32)
+- [x] Platform request ID and unit of work approved (D32)

@@ -1,6 +1,6 @@
 # MOD-AUD Audit: acceptance criteria
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04).
+Status: Approved 2026-12-04 (D32).
 Purpose: testable criteria for the Audit specification.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-AUD-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).

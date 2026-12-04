@@ -443,3 +443,7 @@ Files changed:
 Findings raised by this step: pre-membership access can avoid any RLS bypass (D31); erasure purge order must follow foreign keys, not code layers, because Audit references memberships (Platform §10 corrects W10's wording); the Audit foreign key may need a schema-to-schema import that the architecture gate must allow; Tenancy's approved criteria lack explicit CSRF and stored-XSS checks, and invitation limits are per workspace only (P-1 to P-3).
 
 Review steps for the owner: read the Audit and Platform specifications (sections 1–6), the threat model's §3–§5 and D31. Expected outcome: approvals plus answers to P-1 to P-3. The remaining M03 blockers would then be D01, D02, D14, D22 and the owned-workspace cap.
+
+### 2026-12-04 · Design program Phase 4 (Audit, Platform, threat model) · APPROVED
+
+Owner decision in session: approve the Audit and Platform specifications, the threat model, D31 and proposals P-1 to P-3 (recorded as D32); commit (`955217c`). This change marks them approved, applies P-1 to P-3 to the Tenancy specification (AC-TEN-050, AC-TEN-051, BR-TEN-024), applies D31 to the architecture, domain model and Tenancy section F, and updates the readiness checklists. M03 now waits on D01, D02, D14, D22 and the owned-workspace cap.

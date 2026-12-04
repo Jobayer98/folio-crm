@@ -107,7 +107,7 @@ Every request passes the same checks in order, and any failure stops it:
 
 ### Tenant isolation in the database
 - For tenant transactions, run `set_config('app.workspace_id', workspaceId, true)` on the same pooled connection. RLS policies use `NULLIF(current_setting('app.workspace_id', true), '')::uuid` in both USING and WITH CHECK.
-- The app role is not the table owner and has no BYPASSRLS. Migration runs under a separate role. Bootstrap membership lookup and workspace creation use narrowly scoped privileged operations with explicit identity checks, not a general RLS bypass. Test pool reuse.
+- The app role is not the table owner and has no BYPASSRLS. Migration runs under a separate role. Workspace creation, listing a user's own memberships and invitation lookup use context-keyed row-level-security policies (D31): no privileged role, function or RLS bypass exists ([Platform §2](modules/platform/specification.md#2-context-and-bootstrap-access-req-plt-002-006)). Test pool reuse.
 - A worker takes tenant context from the persisted event, never from a queue payload alone.
 
 ### Background jobs

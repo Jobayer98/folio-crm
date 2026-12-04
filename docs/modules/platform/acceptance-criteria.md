@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: acceptance criteria (M03 scope)
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04).
+Status: Approved 2026-12-04 (D32).
 Purpose: testable criteria for Platform sections 1–6.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-PLT-*`. Criteria for sections 7–10 are added when those sections are specified.

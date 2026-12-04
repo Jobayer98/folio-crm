@@ -222,7 +222,7 @@ Any other cross-aggregate change needs a decision record.
 |---|---|---|
 | Global | User, Session, verification and reset tokens | Never contain workspace data. Readable only by Identity |
 | Tenant | Everything else in §1 | `workspace_id NOT NULL`, composite tenant foreign keys, RLS with transaction-local workspace context |
-| Bootstrap exceptions | Workspace creation; listing a user's memberships; looking up an invitation by token | Narrow privileged operations with explicit identity checks, never a general RLS bypass ([architecture](../architecture.md#tenant-isolation-in-the-database)) |
+| Bootstrap exceptions | Workspace creation; listing a user's memberships; looking up an invitation by token | Context-keyed RLS policies (D31); no privileged operation or RLS bypass ([Platform §2](../modules/platform/specification.md#2-context-and-bootstrap-access-req-plt-002-006)) |
 | Platform (no tenant data) | Outbox, idempotency and processed-event rows carry `workspace_id` for context, but payloads hold IDs, not customer data | Workers take tenant context from the persisted row, never from a queue payload alone |
 
 ## 8. Deletion, archival and retention

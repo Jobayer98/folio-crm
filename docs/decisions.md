@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D30 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31 comes from Phase 4 and is in review.
+Status: D15–D17 and D24–D32 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31 and D32 come from Phase 4.
 
 ## How to read this
 
@@ -54,7 +54,8 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D28 | Emit an event only when a consumer is approved | MVP emits deal-won and email-delivery events only | Later consumers need a producer change first | Accepted by the owner 2026-12-04 |
 | D29 | Workflow decisions W1–W11 (Phase 3 gate) | No server-seeded pipeline; two-decimal currencies; idempotent workspace creation in M03; invitation, re-invite, team-manager and departure rules; lead duplicate hints; conversion ownership; erasure mechanics; timeline composition | Idempotency moves to M03; one accepted email-existence disclosure; erasure needs a roadmap chore | Accepted by the owner 2026-12-04 |
 | D30 | Identity and Tenancy specifications approved | Identity documents built behaviour; Tenancy fixes M03's requirements, data, operations and role matrix, including the rules it settled and its initial rate limits | Rate limits are starting values, tuned from traffic | Accepted by the owner 2026-12-04 |
-| D31 | Pre-membership access through context-keyed RLS policies | Listing one's workspaces, creating a workspace and looking up an invitation use narrow row-level-security policies keyed on transaction settings, with no privileged role or function | Three extra policies to test; settings must only come from verified sources | In review |
+| D31 | Pre-membership access through context-keyed RLS policies | Listing one's workspaces, creating a workspace and looking up an invitation use narrow row-level-security policies keyed on transaction settings, with no privileged role or function | Three extra policies to test; settings must only come from verified sources | Accepted by the owner 2026-12-04 |
+| D32 | Audit and Platform specifications, M03 threat model, and Tenancy additions P-1 to P-3 approved | Audit and Platform sections 1–6 are buildable; CSRF and stored-XSS criteria and a per-user invitation limit join Tenancy | Platform sections 7–10 still need approval before their milestones | Accepted by the owner 2026-12-04 |
 
 ## Adding a decision
 
@@ -390,4 +391,12 @@ These record decisions the project has followed since the start. Writing them do
 
 **Trade-offs.** No code path anywhere can bypass RLS, which removes the riskiest kind of exception. In exchange, three policies need their own tests (AC-PLT-005, AC-PLT-006), and the unit of work must set these settings only from verified sources.
 
-**Consequences.** Tenancy specification section F's "separate DB functions or role" becomes "context-keyed policies". The architecture's bootstrap paragraph is updated on acceptance. **Affected modules.** PLT, TEN, IDN (supplies the user ID). **Migration impact.** Policies added in M03-C01, M03-C02 and M03-C04. **Status.** In review.
+**Consequences.** Tenancy specification section F's "separate DB functions or role" becomes "context-keyed policies". The architecture's bootstrap paragraph is updated on acceptance. **Affected modules.** PLT, TEN, IDN (supplies the user ID). **Migration impact.** Policies added in M03-C01, M03-C02 and M03-C04. **Status.** Accepted by the owner 2026-12-04.
+
+## D32 · Audit, Platform, threat model and Tenancy additions approved · 2026-12-04
+
+**Choice.** The [Audit](modules/audit/specification.md) specification and [Platform](modules/platform/specification.md) sections 1–6 are approved, including what they settled: audit list filters, audit value rules and limits, unit-of-work retries (at most 3), 24-hour idempotency retention, and request IDs shown in error states. The [threat model](architecture/threat-model.md) is accepted for M03. Its proposals are applied to the approved Tenancy specification: AC-TEN-050 (CSRF on every unsafe operation), AC-TEN-051 (names render as text) and BR-TEN-024 (50 invitations per hour per inviting user across workspaces). D31 is accepted, and the architecture, domain model and Tenancy section F now describe context-keyed policies.
+
+**Not settled.** Platform sections 7–10 (outbox, email delivery, purge jobs, erasure runner) need approval before their milestones.
+
+**Status.** Accepted by the owner 2026-12-04.
