@@ -354,3 +354,18 @@ Review steps for the owner: read the [current-state assessment](planning/current
 ### 2026-12-04 · Design program Phase 0 · APPROVED
 
 Owner decision in session: accept D15 (depth by release class), D16 (milestone-scoped design gating) and D17 (incremental documentation reconciliation) as recommended, and commit the documentation baseline. The plain-language documentation rewrite was committed as `d9d1268` and the Phase 0 assessment as `e031ab5`. This entry's change updates the D15–D17 statuses, replaces the requirements rule "Deferred features are not designed" and the roadmap's matching sentence with the D15 wording, and updates the trackers. Still open: D20 (blocked on owner input); D18, D19 and D21–D23 in review. Next: design program Phase 1 (product definition).
+
+### 2026-12-04 · Design program Phase 1 · REVIEW
+
+Product definition. Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Created — `docs/product/vision.md` (problem hypothesis, OBJ-01–OBJ-06, segments under the D20 default, personas P-01–P-06, principles, success measures, constraints, open questions), `docs/product/scope.md` (capability catalogue CAP-001–CAP-127 with release class, value, dependencies, complexity, security and operating cost; outside-boundary list; gate decisions G1–G8), `docs/product/glossary.md` (canonical terms, the twelve distinctions the brief asked for, open items per module).
+- Updated — `docs/planning/design-program.md` (tracker, ID scheme), `docs/decisions.md` (D18 amendment), `docs/requirements.md` (vision pointer replaces the `[OPEN]` line; targets stay open), `docs/README.md`, `docs/progress.md`, this file.
+
+Checks: all relative links in the created and changed files resolve (scripted check). No code checks were rerun, because no code changed.
+
+Assumptions: no user research exists, so the problem, segments and personas are labelled hypotheses. D20 is unanswered, so its recommended default is used and labelled. MVP rows restate the confirmed scope without change. Provider capabilities (Gmail, Outlook, Meta, Google, TikTok, WhatsApp) were not researched and are marked "to be verified".
+
+Review steps for the owner: read the three product documents; answer G1–G8 in the scope document and the five vision questions. Expected outcome: the scope approved or changed. The requirements' out-of-scope list and the roadmap's scope table then link to `scope.md` (D17), and Phase 2 (domain model and module registry) starts.

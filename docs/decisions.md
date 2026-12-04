@@ -127,6 +127,8 @@ Context for all of these: the owner's design brief of 2026-12-04 asks for a full
 
 **Choice.** Keep `Rnn`, `Mnn`, `Mnn-Cnn` and `Dnn`, which serve as the brief's requirement, milestone and ADR IDs. Add `MOD-`, `REQ-<CODE>-`, `US-`, `AC-`, `BR-`, `EVT-` and `TC-` for new artifact types ([scheme](planning/design-program.md#identifier-scheme-d18)). Renumbering D01–D14 as `ADR-0001…` was rejected: it would break references in commits and the review log for no gain.
 
+**Amendment (Phase 1, 2026-12-04).** Adds `OBJ-nn` (business objectives), `P-nn` (personas) and `CAP-nnn` (capabilities) to the scheme. Capability IDs are deliberately independent of module codes.
+
 **Status.** In review (applied).
 
 ## D19 · Decision status vocabulary · 2026-12-04

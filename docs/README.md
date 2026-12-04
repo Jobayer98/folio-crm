@@ -23,7 +23,7 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 | **Not yet** | Workspaces, CRM records, reports, deployment |
 | **Next** | M03: workspaces, roles and teams. The isolation everything else depends on |
 | **Progress** | 6 of 40 chores done, 1 in review. [Details](progress.md) |
-| **Design program** | Full-product design started 2026-12-04. Phase 0 approved; Phase 1 (product definition) is next. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
+| **Design program** | Full-product design started 2026-12-04. Phase 0 approved; Phase 1 (vision, scope, glossary) drafted and awaiting your review. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
 
 ```mermaid
 flowchart LR
@@ -41,6 +41,7 @@ Estimated 19–29 focused development days in total. See the [roadmap](MVP-IMPLE
 4. **Choose hosting, domain and email provider.** Needed before real email (M07) and deployment (M10).
 5. **Decide whether to deploy a staging environment earlier.** Today the first deployment is in M10, the last milestone.
 6. **Choose the MVP's target customer segments (D20)** and review D18, D19 and D21–D23. See [decisions](decisions.md).
+7. **Review Phase 1**: answer gate decisions G1–G8 in [scope](product/scope.md#decisions-needed-at-the-phase-1-gate) and the open questions in the [vision](product/vision.md#open-questions-for-the-owner).
 
 All of these are listed in [decisions](decisions.md#decisions-needing-the-owner).
 
@@ -82,6 +83,9 @@ More: [architecture](architecture.md).
 | [decisions.md](decisions.md) | What has been decided, and what needs your call? |
 | [planning/design-program.md](planning/design-program.md) | How is the full product being designed, and where does that stand? |
 | [planning/current-state.md](planning/current-state.md) | What exists today, and where do code and documents disagree? |
+| [product/vision.md](product/vision.md) | Why Folio exists, for whom, and how success is judged |
+| [product/scope.md](product/scope.md) | Everything Folio might do, and in which release |
+| [product/glossary.md](product/glossary.md) | What each term means |
 
 **Design** (each opens with a plain-language summary)
 

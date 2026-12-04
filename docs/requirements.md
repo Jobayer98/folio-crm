@@ -15,7 +15,7 @@ Status: Proposed baseline. R01 is implemented; everything else is not started.
 | Manager | Works their own records plus those of the teams they manage |
 | Rep | Creates and edits only their own records |
 
-`[OPEN]` Problem statement, target customer size and success measures for the product (for example adoption or retention goals) have not been written down.
+Problem statement, segments, personas, objectives and success measures are drafted in [product/vision.md](product/vision.md) (Phase 1, in review). Targets for the success measures remain `[OPEN]`.
 
 ## Functional requirements
 
