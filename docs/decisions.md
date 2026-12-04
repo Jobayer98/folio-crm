@@ -1,6 +1,6 @@
 # Decisions
 
-Status: No decision has formal owner acceptance yet. D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D15–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review.
+Status: D15, D16 and D17 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review.
 
 ## How to read this
 
@@ -17,7 +17,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | Confirm D05 and D06 business rules | They define report numbers and automation behavior | M07, M08 |
 | Confirm initial defaults: rate limits, password length (12–128), money cap and field limits | Proposed refinements in [security](security.md) and [validation](validation-standards.md), together with metadata-driven pipelines, E.164 phone storage, OpenAPI drift checks and reusable UI/security gates | Nothing today; tunable later |
 | Data retention and legal jurisdiction `[OPEN]` | Required before onboarding real customers ([security](security.md)) | Real customer onboarding |
-| Design program gates: D15 design depth, D16 implementation gating, D17 documentation layout, D20 target segments | They decide what the full-product design produces and whether M03 waits for it | Phase 1 of the [design program](planning/design-program.md); M03 start under D16 |
+| D20 target segments; review D18, D19 and D21–D23 | Segments shape the vision, personas and default configuration. The others set IDs, status labels, the MVP role model and two pre-M03/pre-deployment fixes | Final vision and personas (Phase 1); D22 before M03-C02; D23 before any deployment |
 
 ## Decision register
 
@@ -37,9 +37,9 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D12 | API defaults and field limits defined in contracts | Exact payloads are fixed per chore | Reviewed before each implementation | Proposed |
 | D13 | Modular contract-first OpenAPI | API is designed in YAML first; types generated | Generated-file churn; needs runtime tests | In review |
 | D14 | Bounded contexts inside one modular monolith | Strict module ownership enforced by CI | One DB role cannot enforce all ownership; review still needed | In review |
-| D15 | Design the full product, with depth set by release class | MVP modules get full specifications; Post-MVP modules get boundary charters; Advanced gets catalogue entries. Nothing beyond the MVP is built without a later approval | Future modules are less detailed and may need rework when scheduled | In review |
-| D16 | Each milestone waits only for its own specifications | M03 starts once Tenancy and Audit are specified and approved, not after the whole design | Later design work may change an earlier module, requiring a forward migration | In review |
-| D17 | Reconcile documentation incrementally | Existing docs keep their paths; new kinds of content get new files; no duplicates | The tree differs from the brief's target layout | In review (applied to Phase 0 outputs) |
+| D15 | Design the full product, with depth set by release class | MVP modules get full specifications; Post-MVP modules get boundary charters; Advanced gets catalogue entries. Nothing beyond the MVP is built without a later approval | Future modules are less detailed and may need rework when scheduled | Accepted by the owner 2026-12-04 |
+| D16 | Each milestone waits only for its own specifications | M03 starts once Tenancy and Audit are specified and approved, not after the whole design | Later design work may change an earlier module, requiring a forward migration | Accepted by the owner 2026-12-04 |
+| D17 | Reconcile documentation incrementally | Existing docs keep their paths; new kinds of content get new files; no duplicates | The tree differs from the brief's target layout | Accepted by the owner 2026-12-04 |
 | D18 | Keep existing IDs; add prefixes only for new artifact types | `Rnn`, `Mnn`, `Dnn` stay; `MOD-`, `REQ-`, `US-`, `AC-`, `BR-`, `EVT-`, `TC-` are added | Two ID styles coexist | In review (applied to Phase 0 outputs) |
 | D19 | Decision status vocabulary | Proposed, In review, Accepted, Rejected, Superseded, Blocked. Owner-stated facts are recorded as Confirmed requirements, not decisions | Brief's "Approved" is written "Accepted" here | In review (applied) |
 | D20 | MVP target customer segments | Which businesses the MVP must serve well | — | Blocked: needs owner input |
@@ -97,7 +97,7 @@ Context for all of these: the owner's design brief of 2026-12-04 asks for a full
 
 **Consequences.** Requirements' "deferred features are not designed" becomes "deferred features are designed to charter depth and are not implemented". That wording changes in Phase 1 after acceptance.
 
-**Affected modules.** All. **Migration impact.** None. **Status.** In review.
+**Affected modules.** All. **Migration impact.** None. **Status.** Accepted by the owner 2026-12-04. Requirements and the roadmap were updated accordingly.
 
 ## D16 · Milestone-scoped design gating · 2026-12-04
 
@@ -109,7 +109,7 @@ Context for all of these: the owner's design brief of 2026-12-04 asks for a full
 
 **Trade-offs.** A later module's specification may expose a needed change in an earlier one, costing a forward migration. Option (a) avoids that but delays all delivery by the whole design effort. Option (b) repeats the current gap: implementation decided rules the documents never stated.
 
-**Affected modules.** All MVP modules. **Migration impact.** None now. **Status.** In review.
+**Affected modules.** All MVP modules. **Migration impact.** None now. **Status.** Accepted by the owner 2026-12-04.
 
 ## D17 · Incremental documentation reconciliation · 2026-12-04
 
@@ -121,7 +121,7 @@ Context for all of these: the owner's design brief of 2026-12-04 asks for a full
 
 **Trade-offs.** The tree is not the brief's exact shape. No links break and nothing is duplicated.
 
-**Status.** In review (applied).
+**Status.** Accepted by the owner 2026-12-04.
 
 ## D18 · Identifier scheme · 2026-12-04
 

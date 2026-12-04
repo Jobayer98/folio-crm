@@ -350,3 +350,7 @@ Files changed:
 Not run: `pnpm build` separately, `pnpm audit`, `pnpm api:diff`, hosted CI. These checks were run to establish the baseline; none of them validates documentation content.
 
 Review steps for the owner: read the [current-state assessment](planning/current-state.md), in particular the gate questions, then decisions D15–D23. Expected outcome: answers to D15, D16, D17 and D20, and a yes or no on committing the documentation baseline. Phase 1 (product definition) starts only after that.
+
+### 2026-12-04 · Design program Phase 0 · APPROVED
+
+Owner decision in session: accept D15 (depth by release class), D16 (milestone-scoped design gating) and D17 (incremental documentation reconciliation) as recommended, and commit the documentation baseline. The plain-language documentation rewrite was committed as `d9d1268` and the Phase 0 assessment as `e031ab5`. This entry's change updates the D15–D17 statuses, replaces the requirements rule "Deferred features are not designed" and the roadmap's matching sentence with the D15 wording, and updates the trackers. Still open: D20 (blocked on owner input); D18, D19 and D21–D23 in review. Next: design program Phase 1 (product definition).

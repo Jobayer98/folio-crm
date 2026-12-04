@@ -1,6 +1,6 @@
 # Current-state assessment (design program Phase 0)
 
-Status: In review. Assessed 2026-12-04 against commit `e34a46c` on `dev` plus the uncommitted working tree.
+Status: Approved 2026-12-04. Assessed against commit `e34a46c` on `dev` plus the then-uncommitted working tree.
 Purpose: a factual baseline for the design program in [design-program.md](design-program.md). It records what exists, what the docs claim and where they disagree.
 Authoritative for: the Phase 0 findings only. Product scope, decisions and status stay in [requirements](../requirements.md), [decisions](../decisions.md) and [progress](../progress.md).
 
@@ -122,6 +122,8 @@ The brief uses Confirmed, Proposed, Approved, Superseded and Blocked. The mappin
 ## Gate questions for the owner
 
 These change what Phase 1 produces. Recommended answers are in [decisions](../decisions.md#d15--design-program-scope-and-depth--2026-12-04).
+
+Answered 2026-12-04: questions 1–3 accepted as recommended; question 4 yes (committed as `d9d1268`); question 5 still open.
 
 1. **D15:** design future modules to boundary depth only (recommended), or to full specification depth?
 2. **D16:** start M03 once its own specifications are approved (recommended), or pause all implementation until the whole design is approved?

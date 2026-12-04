@@ -1,6 +1,6 @@
 # Design program: plan and tracker
 
-Status: In review. Phase 0 complete 2026-12-04; Phase 1 waits for the owner's answers to the [gate questions](current-state.md#gate-questions-for-the-owner).
+Status: Accepted plan (D15–D17, 2026-12-04). Phase 0 approved; Phase 1 is next.
 Purpose: how the full-product design for Folio is produced, in what order, where each output lives, and where the work stands. A new session starts here.
 Depends on: [current-state.md](current-state.md) (Phase 0 findings `F01`–`F24`), [decisions](../decisions.md) D15–D23.
 Not authoritative for: implementation status ([progress](../progress.md)), product rules ([requirements](../requirements.md)) or decisions ([decisions](../decisions.md)).
@@ -9,7 +9,7 @@ Not authoritative for: implementation status ([progress](../progress.md)), produ
 
 The MVP is already planned and partly built. The design program adds what the plan lacks: a shared vocabulary, a domain model, end-to-end workflows, testable specifications per module, and a map of the full product beyond the MVP. It runs in nine phases (0–8). Each phase writes its results into the repository and stops for owner review at the marked gates.
 
-Three rules keep it from stalling the build (proposed in D15–D17):
+Three rules keep it from stalling the build (accepted as D15–D17 on 2026-12-04):
 
 1. **Depth follows release.** MVP modules get full, implementation-ready specifications. Post-MVP modules get a boundary charter: purpose, owned data, contracts and extension points. Advanced capabilities get a catalogue entry. Nothing beyond the MVP is implemented without a later approval.
 2. **Each milestone waits only for its own specifications.** M03 can resume once Tenancy and Audit are specified and approved, instead of waiting for all 8 phases.
@@ -21,7 +21,7 @@ Legend: ⬜ not started · 🟡 in progress · 🔵 in review · ✅ approved ·
 
 | Phase | Output (all paths under `docs/`) | Gate | Status |
 |---|---|---|---|
-| 0 Repository assessment | `planning/current-state.md`, this file, D15–D23 in `decisions.md` | Owner answers gate questions 1–4 | 🔵 |
+| 0 Repository assessment | `planning/current-state.md`, this file, D15–D23 in `decisions.md` | Owner answers gate questions 1–4 | ✅ 2026-12-04 (D20 still open) |
 | 1 Product definition | `product/vision.md` (vision, problem, segments, personas, success measures), `product/scope.md` (full capability catalogue with release class and the feature attributes in brief §5), `product/glossary.md` | **Owner approves scope and MVP boundary** | ⬜ |
 | 2 Global architecture | `architecture/domain-model.md` (entities, aggregates, lifecycles, invariants, ownership rules, relationship resolutions), `architecture/module-registry.md` (registry and dependency matrix), `architecture/event-catalog.md`, full records for D01–D12, updates to `architecture.md` and `database-design.md` | **Owner approves domain model and module boundaries; accepts or changes D01–D14** | ⬜ |
 | 3 Business workflows | `workflows/README.md`, `workspace-lifecycle.md` (brief workflows 1, 2, 16, 17), `lead-lifecycle.md` (3–6, 9–11), `sales-lifecycle.md` (12–15), `engagement-lifecycle.md` (7–8 for MVP, logged communication only), `communication-lifecycle.md` (Post-MVP, boundary depth) | Owner approves MVP workflows | ⬜ |
@@ -31,7 +31,7 @@ Legend: ⬜ not started · 🟡 in progress · 🔵 in review · ✅ approved ·
 | 7 Implementation planning | Revised `MVP-IMPLEMENTATION-PLAN.md` and `prompt.md`, `planning/traceability-matrix.md`, Post-MVP roadmap in `product/scope.md` | **Owner approves revised roadmap** | ⬜ |
 | 8 Governance and final validation | `governance/change-management.md` (conflict resolution, doc ownership), `governance/session-handoff.md`, `governance/readiness-checklist.md`, final `CLAUDE.md` and `AGENTS.md`, design-validation-report part 2 (eight reviewer perspectives) | **Owner accepts design readiness** | ⬜ |
 
-### Critical path to resume implementation (if D16 is accepted)
+### Critical path to resume implementation (D16)
 
 ```mermaid
 flowchart LR

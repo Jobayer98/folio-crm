@@ -23,7 +23,7 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 | **Not yet** | Workspaces, CRM records, reports, deployment |
 | **Next** | M03: workspaces, roles and teams. The isolation everything else depends on |
 | **Progress** | 6 of 40 chores done, 1 in review. [Details](progress.md) |
-| **Design program** | Full-product design started 2026-12-04. Phase 0 (repository assessment) is in review. [Plan and tracker](planning/design-program.md) |
+| **Design program** | Full-product design started 2026-12-04. Phase 0 approved; Phase 1 (product definition) is next. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
 
 ```mermaid
 flowchart LR
@@ -40,7 +40,7 @@ Estimated 19–29 focused development days in total. See the [roadmap](MVP-IMPLE
 3. **Accept or change D01–D12**, the baseline decisions the build already follows. None is formally accepted yet.
 4. **Choose hosting, domain and email provider.** Needed before real email (M07) and deployment (M10).
 5. **Decide whether to deploy a staging environment earlier.** Today the first deployment is in M10, the last milestone.
-6. **Answer the design program's gate questions** (D15, D16, D17, D20) and say whether the current documentation changes may be committed. See the [current-state assessment](planning/current-state.md#gate-questions-for-the-owner).
+6. **Choose the MVP's target customer segments (D20)** and review D18, D19 and D21–D23. See [decisions](decisions.md).
 
 All of these are listed in [decisions](decisions.md#decisions-needing-the-owner).
 

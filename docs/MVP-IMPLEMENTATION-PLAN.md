@@ -4,7 +4,7 @@ Status: Proposed plan, used for execution. Milestone M01 approved. Live status i
 
 ## Goal
 
-Ship a multi-tenant CRM for small businesses that runs real sales workflows end to end: capture a lead, qualify it, convert it into a customer and a deal, move the deal through a pipeline, follow up with tasks and reminders, and report on results. Each milestone delivers a working, tested vertical slice. This plan covers the MVP only. Later features need a separate design discussion.
+Ship a multi-tenant CRM for small businesses that runs real sales workflows end to end: capture a lead, qualify it, convert it into a customer and a deal, move the deal through a pipeline, follow up with tasks and reminders, and report on results. Each milestone delivers a working, tested vertical slice. This plan covers the MVP only. Later features are designed to charter depth by the [design program](planning/design-program.md) (D15), and each milestone starts only after its own module specifications are approved (D16).
 
 ## Scope
 

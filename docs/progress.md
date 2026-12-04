@@ -8,7 +8,7 @@ Status: Living document. Last updated 2026-12-04.
 |---|---|
 | **Current milestone** | M02 Authentication: built and tested, last chore awaiting owner approval |
 | **Waiting on the owner** | Approve M02-C04 (password recovery). Review decisions D13 and D14 ([decisions](decisions.md)) |
-| **Next chore after approval** | M03-C01: workspace and membership schema, bootstrap and switcher |
+| **Next chore after approval** | M03-C01: workspace and membership schema, bootstrap and switcher. Under D16 it also waits for the approved Tenancy and Audit specifications |
 | **Overall** | 2 of 10 milestones complete or in final review. 6 of 40 chores DONE, 1 in REVIEW |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is planned for M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
@@ -80,7 +80,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 
 Non-chore work also under review: D13 (contract-first OpenAPI) and D14 (module boundaries). See [decisions](decisions.md) and their [review log entries](review-log.md).
 
-Design program: Phase 0 (repository assessment) is in review since 2026-12-04. It adds no chore and changes no code. If D16 is accepted, M03-C01 starts only after the Tenancy and Audit specifications are approved. Phase status lives in the [design program tracker](planning/design-program.md#phase-tracker).
+Design program: Phase 0 (repository assessment) was approved on 2026-12-04, with D15–D17 accepted. It adds no chore and changes no code. Under D16, M03-C01 starts only after the Tenancy and Audit specifications are approved. Phase 1 (product definition) is next. Phase status lives in the [design program tracker](planning/design-program.md#phase-tracker).
 
 ## Known limitations today
 
