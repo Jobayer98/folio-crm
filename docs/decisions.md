@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D28 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2.
+Status: D15–D17 and D24–D29 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2.
 
 ## How to read this
 
@@ -52,6 +52,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D26 | Secret-bearing emails mint their secret at send time | Invitation, verification and reset links are created by the delivery handler, never stored in events or queues | A retried send invalidates the earlier link | Accepted by the owner 2026-12-04 |
 | D27 | MVP dependency order and loop resolutions | Actor context from the request pipeline; Audit depends on nothing; Tenancy owns a currency lock that Sales sets | One extra workspace column; pipeline step is mandatory for every controller | Accepted by the owner 2026-12-04 |
 | D28 | Emit an event only when a consumer is approved | MVP emits deal-won and email-delivery events only | Later consumers need a producer change first | Accepted by the owner 2026-12-04 |
+| D29 | Workflow decisions W1–W11 (Phase 3 gate) | No server-seeded pipeline; two-decimal currencies; idempotent workspace creation in M03; invitation, re-invite, team-manager and departure rules; lead duplicate hints; conversion ownership; erasure mechanics; timeline composition | Idempotency moves to M03; one accepted email-existence disclosure; erasure needs a roadmap chore | Accepted by the owner 2026-12-04 |
 
 ## Adding a decision
 
@@ -358,3 +359,13 @@ These record decisions the project has followed since the start. Writing them do
 **Trade-offs.** A later consumer needs a small producer change. Avoids unused events that still need versioning and tests.
 
 **Status.** Accepted by the owner 2026-12-04.
+
+## D29 · Workflow decisions W1–W11 · 2026-12-04
+
+**Problem.** Writing the 17 workflows exposed eleven questions the requirements did not answer, five of them on M03's critical path.
+
+**Choice.** Gate decisions W1–W11 in the [workflows index](workflows/README.md#decisions-needed-at-the-phase-3-gate), accepted as recommended. In short: W1 no server-seeded pipeline, an editable template instead; W2 ISO 4217 currencies with two minor units only; W3 required idempotency key on workspace creation (idempotency infrastructure moves from M05 to M03), a per-user creation rate limit and a cap on owned workspaces; W4 invitations never grant Owner, require a matching verified email, one pending per address, and can be revoked; W5 re-invites reactivate the original membership; W6 team managers must hold the Manager role; W7 deactivated members stay in teams, reminders to them are cancelled, bulk reassignment is Post-MVP (CAP-043); W8 duplicate hints cover leads, and the email-existence disclosure from D03 is accepted; W9 converted records are owned by the lead owner, with the proposed field mapping; W10 Owner-only erasure with re-authentication, a cancellable waiting period and ordered module purges; W11 the timeline composition table.
+
+**Still to set.** The cap on workspaces per user (W3) and the erasure waiting period (W10).
+
+**Consequences.** M03 scope grows (idempotency, currency lock, invitation revocation). A chore for workspace erasure is required before real customers (Phase 7). **Affected modules.** TEN, LEA, CUS, SAL, ENG, PLT. **Status.** Accepted by the owner 2026-12-04.

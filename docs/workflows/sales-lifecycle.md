@@ -1,6 +1,6 @@
 # Sales lifecycle workflows
 
-Status: Draft for owner review (design program Phase 3, 2026-12-04).
+Status: Accepted 2026-12-04 (design program Phase 3, D29). Items marked open are settled in the module specifications.
 Purpose: end-to-end behaviour for deals, from creation through the board to won or lost, and how customer history and reports are assembled.
 Depends on: [workflows index](README.md), [domain model](../architecture/domain-model.md) (deal lifecycle, BR-SAL-*), [event catalog](../architecture/event-catalog.md#evt-salesdeal-wonv1), [requirements](../requirements.md) R07–R09, R13, [API contracts](../api-contracts.md#deal-movement-m05), decisions D05, D06, D27.
 Authoritative for: WF-12, WF-13, WF-14, WF-15.

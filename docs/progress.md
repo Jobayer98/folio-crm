@@ -80,7 +80,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 
 Non-chore work also under review: D13 (contract-first OpenAPI) and D14 (module boundaries). See [decisions](decisions.md) and their [review log entries](review-log.md).
 
-Design program: Phase 0 (repository assessment) was approved on 2026-12-04, with D15–D17 accepted. It adds no chore and changes no code. Under D16, M03-C01 starts only after the Tenancy and Audit specifications are approved. Phase 1 (product definition) was approved on 2026-12-04 (D24). Phase 2 (global architecture) was approved on 2026-12-04 with D25–D28 accepted. Phase 3 (business workflows) is drafted and in review. Phase status lives in the [design program tracker](planning/design-program.md#phase-tracker).
+Design program: Phase 0 (repository assessment) was approved on 2026-12-04, with D15–D17 accepted. It adds no chore and changes no code. Under D16, M03-C01 starts only after the Tenancy and Audit specifications are approved. Phase 1 (product definition) was approved on 2026-12-04 (D24). Phase 2 (global architecture) was approved on 2026-12-04 with D25–D28 accepted. Phase 3 (business workflows) was approved on 2026-12-04 (D29). Phase 4 (module specifications) is in progress. Phase status lives in the [design program tracker](planning/design-program.md#phase-tracker).
 
 ## Known limitations today
 

@@ -407,3 +407,7 @@ Checks: scripted check of every relative link and heading anchor across `docs/` 
 Findings raised by this phase: a server-seeded default pipeline would break the D27 layer order (W1); two-decimal money storage cannot represent every ISO currency (W2); duplicate workspaces could only be removed by erasure without server idempotency, which moves idempotency to M03 (W3); one-membership-per-user forces reactivation on re-invite (W5); workspace erasure needs a roadmap chore before real customers (W10).
 
 Review steps for the owner: read the [workflows index](workflows/README.md) and answer W1–W11. The workspace lifecycle is on M03's critical path. Expected outcome: Phase 3 approved; Phase 4 starts with the Identity (retrospective), Tenancy and Audit specifications.
+
+### 2026-12-04 · Design program Phase 3 · APPROVED
+
+Owner decision in session: accept W1–W11 and Phase 3 (recorded as D29); commit (`6b2a562`). This change marks the workflow documents accepted, adds CAP-043 (bulk reassignment, Post-MVP W1) to the scope as W7 requires, records D29, and updates the trackers. Still to set: the workspace ownership cap (W3) and the erasure waiting period (W10). Next: Phase 4.

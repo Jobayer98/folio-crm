@@ -1,6 +1,6 @@
 # Engagement lifecycle workflows
 
-Status: Draft for owner review (design program Phase 3, 2026-12-04).
+Status: Accepted 2026-12-04 (design program Phase 3, D29). Items marked open are settled in the module specifications.
 Purpose: end-to-end behaviour for recording customer interactions and following up with tasks and reminders.
 Depends on: [workflows index](README.md), [domain model](../architecture/domain-model.md) (task and reminder lifecycle, BR-ENG-*), [event catalog](../architecture/event-catalog.md#4-background-jobs-not-domain-events), [requirements](../requirements.md) R09–R11, decisions D06, D07.
 Authoritative for: WF-07 (MVP part) and WF-08. Real messaging is in [communication lifecycle](communication-lifecycle.md) (Post-MVP).

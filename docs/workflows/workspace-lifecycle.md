@@ -1,6 +1,6 @@
 # Workspace lifecycle workflows
 
-Status: Draft for owner review (design program Phase 3, 2026-12-04).
+Status: Accepted 2026-12-04 (design program Phase 3, D29). Items marked open are settled in the module specifications.
 Purpose: end-to-end behaviour for setting up a workspace, bringing people in, handling departures and erasing a workspace.
 Depends on: [workflows index](README.md) (template, gate decisions W1–W11), [domain model](../architecture/domain-model.md), [module registry](../architecture/module-registry.md), [event catalog](../architecture/event-catalog.md), [requirements](../requirements.md) R01–R03, R14, decisions D02, D24–D27.
 Authoritative for: workflows WF-01, WF-02, WF-16 and WF-17. Module specifications turn each step into requirements and acceptance criteria (`AC-*`) and may not contradict these flows.

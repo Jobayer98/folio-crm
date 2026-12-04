@@ -1,6 +1,6 @@
 # Lead lifecycle workflows
 
-Status: Draft for owner review (design program Phase 3, 2026-12-04).
+Status: Accepted 2026-12-04 (design program Phase 3, D29). Items marked open are settled in the module specifications.
 Purpose: end-to-end behaviour from a new enquiry to a converted customer.
 Depends on: [workflows index](README.md), [domain model](../architecture/domain-model.md) (lead lifecycle, BR-LEA-*, BR-CUS-*), [module registry](../architecture/module-registry.md) rows 3, 5–8, [requirements](../requirements.md) R04–R06, [API contracts](../api-contracts.md#lead-conversion-m05).
 Authoritative for: WF-03, WF-04 (charter), WF-05, WF-06, WF-09, WF-10, WF-11.

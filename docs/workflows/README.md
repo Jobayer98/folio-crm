@@ -1,6 +1,6 @@
 # Business workflows
 
-Status: Draft for owner review (design program Phase 3, 2026-12-04).
+Status: Accepted 2026-12-04 (design program Phase 3, D29). Items marked open are settled in the module specifications.
 Purpose: index of the end-to-end workflows that cross modules, the template they follow, and the decisions they need.
 Depends on: [domain model](../architecture/domain-model.md), [module registry](../architecture/module-registry.md), [event catalog](../architecture/event-catalog.md), [glossary](../product/glossary.md), [scope](../product/scope.md).
 Authoritative for: workflow IDs (`WF-nn`), workflow-level acceptance criteria (`WF-nn.ACn`) and the Phase 3 gate decisions W1–W11. Module specifications turn each workflow step into `REQ-*` and `AC-*` and cite the workflow they implement.
@@ -39,7 +39,9 @@ Every MVP workflow states: brief number, release, actors, trigger, preconditions
 
 ## Decisions needed at the Phase 3 gate
 
-| # | Question | Recommendation | Alternatives and why not |
+All eleven were accepted as recommended on 2026-12-04 (D29). W3's ownership cap value and W10's waiting period are still to be set.
+
+| # | Question | Recommendation (accepted) | Alternatives and why not |
 |---|---|---|---|
 | W1 | Does a new workspace get a default pipeline? | No server-created pipeline. The empty board offers an editable stage template that pre-fills the normal create form. Template stage names are set in the Sales specification | Creating it inside workspace creation would make Tenancy call Sales, breaking the accepted layer order (D27). Creating it by event adds an event and a brief empty board for little gain |
 | W2 | Which currencies can a workspace use? | ISO 4217 currencies with exactly two minor units | Money is stored with two decimals (`numeric(18,2)`). Zero-decimal currencies (such as JPY) would display false decimals; three-decimal ones (such as KWD) cannot be stored exactly |
@@ -70,6 +72,6 @@ These are smaller defaults. Each is answered and approved with its module's spec
 
 - W3 moves `idempotency_keys` and the idempotency infrastructure from M05 to M03.
 - WF-17 and CAP-032 need a chore before any real customer is onboarded. The current roadmap has none.
-- W7 adds bulk reassignment to Post-MVP W1 in the [scope](../product/scope.md), as a new capability ID, once approved.
+- W7 added bulk reassignment to Post-MVP W1 in the [scope](../product/scope.md) as CAP-043.
 - W2 restricts the currency list in M03-C01.
 - WF-02 delivery under D26 changes how the M03 local mailer sends invitations.

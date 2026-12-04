@@ -23,7 +23,7 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 | **Not yet** | Workspaces, CRM records, reports, deployment |
 | **Next** | M03: workspaces, roles and teams. The isolation everything else depends on |
 | **Progress** | 6 of 40 chores done, 1 in review. [Details](progress.md) |
-| **Design program** | Full-product design started 2026-12-04. Phases 0–2 approved. Phase 3 (business workflows) drafted and awaiting your review. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
+| **Design program** | Full-product design started 2026-12-04. Phases 0–3 approved. Phase 4 (module specifications) in progress, starting with Identity and Tenancy. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
 
 ```mermaid
 flowchart LR
@@ -43,7 +43,7 @@ Estimated 19–29 focused development days in total. See the [roadmap](MVP-IMPLE
 6. **Choose the MVP's target customer segments (D20)** and review D18, D19 and D21–D23. See [decisions](decisions.md).
 7. **Answer the open questions in the [vision](product/vision.md#open-questions-for-the-owner)**: business model, validation, targets and jurisdiction.
 8. **Accept or change D01–D14**, the baseline decisions (full records in [decisions](decisions.md)).
-9. **Review Phase 3**: answer W1–W11 in the [workflows index](workflows/README.md#decisions-needed-at-the-phase-3-gate).
+9. **Set two values**: the cap on workspaces one user can own (W3) and the erasure waiting period (W10).
 
 All of these are listed in [decisions](decisions.md#decisions-needing-the-owner).
 

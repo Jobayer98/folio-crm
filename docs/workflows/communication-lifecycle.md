@@ -1,6 +1,6 @@
 # Communication lifecycle (Post-MVP charter)
 
-Status: Charter for owner review (design program Phase 3, 2026-12-04). Boundary depth only (D15); not approved for implementation.
+Status: Charter accepted 2026-12-04 (design program Phase 3, D29). Boundary depth only (D15); not approved for implementation.
 Purpose: the intended shape of real two-way communication (email sync, shared inboxes, messaging channels) so the MVP does not block it.
 Depends on: [scope](../product/scope.md) CAP-050–CAP-054 (W2, ordered by D24 G8), [glossary](../product/glossary.md#reserved-post-mvp-terms), [module registry](../architecture/module-registry.md) (MOD-INT, MOD-COM), [domain model §10](../architecture/domain-model.md#10-post-mvp-extension-points).
 Authoritative for: the Post-MVP part of brief workflow 7 at charter depth.
