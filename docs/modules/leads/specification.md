@@ -1,6 +1,6 @@
 # MOD-LEA Leads: specification
 
-Status: Approved 2026-12-04 (D33). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Blocked** (section N).
 Purpose: exactly what a lead is, how it moves from New to Converted or Disqualified, who may act on it, and how conversion is carried out.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (lead lifecycle, BR-LEA-*), [WF-03, WF-05, WF-06, WF-09, WF-10](../../workflows/lead-lifecycle.md), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md), [Platform](../platform/specification.md) (idempotency), [requirements](../../requirements.md) R05, R06, R12, decisions D03, D29.
 Authoritative for: `REQ-LEA-*`, `US-LEA-*`, `BR-LEA-*` beyond the domain model's, the `leads` table, lead source values and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -117,7 +117,7 @@ Duplicate hints share the Customers limit (60 per minute per member).
 |---|---|---|
 | `convertedLeadsFor(uow, actor, {contactId? companyId? dealId?})` | ENG timelines (W11) | Visible converted leads that produced the record |
 | `summaries(uow, actor, ids)` | ENG, ANL | Display name, status, archived flag, or restricted marker |
-| `query(uow, actor, filter)` | ANL (M08) | Defined in the Analytics specification |
+| `query(uow, actor, request)`, `search(uow, actor, q, limit)`, `conversionCohort(uow, actor, {from, to, ownerScope})` | ANL (M08) | As Customers, plus the lead-conversion counts ([Analytics §H](../analytics/specification.md#h-cross-module-contracts), D36) |
 | Purger | PLT | Deletes the workspace's leads |
 
 | Uses | For |

@@ -1,6 +1,6 @@
 # MOD-ANL Analytics: acceptance criteria
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04).
+Status: Approved 2026-12-04 (D36).
 Purpose: testable criteria for the Analytics specification.
 Depends on: [specification](specification.md), [report definitions](../../requirements.md#report-definitions).
 Authoritative for: `AC-ANL-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).

@@ -1,6 +1,6 @@
 # MOD-SAL Sales: specification
 
-Status: Approved 2026-12-04 (D34); amended by TA-2 (D35). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D34); amended by TA-2 (D35) and the Analytics contracts (D36). Readiness: **Blocked** (section N).
 Purpose: exactly how pipelines, stages and deals behave, including the board, closing, reopening, history and the Sales side of lead conversion.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (deal lifecycle, BR-SAL-*), [WF-12 to WF-15](../../workflows/sales-lifecycle.md), [WF-10](../../workflows/lead-lifecycle.md#wf-10--lead-conversion), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md) (`lockCurrency`), [Platform](../platform/specification.md) (§7 outbox), [event catalog](../../architecture/event-catalog.md#evt-salesdeal-wonv1), [requirements](../../requirements.md) R07, R08, R13, decisions D03, D05, D06, D27–D29.
 Authoritative for: `REQ-SAL-*`, `US-SAL-*`, `BR-SAL-*` beyond the domain model's, Sales tables, the stage template and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -168,7 +168,7 @@ Moving a closed deal to another stage returns 409 `DEAL_CLOSED`; reopen first (B
 | `assertVisible(uow, actor, dealIds)` | ENG | Not found unless every deal exists and is visible |
 | `dealIdsFor(uow, actor, {companyId?, contactId?}, limit)` | ENG (W11 timelines) | IDs of visible deals of the company or with the contact, at most `limit` (TA-2, D35) |
 | `summaries(uow, actor, ids)` | ENG, ANL | Title, stage, state, archived flag, or restricted marker |
-| `query(uow, actor, filter)` and report aggregates | ANL (M08) | Defined in the Analytics specification |
+| `query`, `search`, `reportAggregates`, `funnel`, `stageDurations` | ANL (M08) | Signatures and rules in [Analytics §H](../analytics/specification.md#h-cross-module-contracts) (D36) |
 | `EVT-sales.deal-won.v1` | ENG (M07) | Written with the Platform outbox in the closing transaction |
 | Purger | PLT | History, deal contacts, deals, stages, pipelines, in that order |
 

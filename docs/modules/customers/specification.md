@@ -1,6 +1,6 @@
 # MOD-CUS Customers: specification
 
-Status: Approved 2026-12-04 (D33); amended by TA-2 (D35). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D33); amended by TA-2 (D35) and the Analytics contracts (D36). Readiness: **Blocked** (section N).
 Purpose: exactly what companies and contacts are, who may do what with them, and how they are stored and served in M04.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (BR-CUS-*, §4 visibility), [WF-05, WF-10, WF-11](../../workflows/lead-lifecycle.md), [Tenancy](../tenancy/specification.md) (`visibilityScope`, `assertActiveMember`), [Audit](../audit/specification.md), [validation standards](../../validation-standards.md), [requirements](../../requirements.md) R04, R12, decisions D03, D29, D32.
 Authoritative for: `REQ-CUS-*`, `US-CUS-*`, `BR-CUS-*` beyond the domain model's, Customers tables and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -134,7 +134,7 @@ Duplicate-hint endpoints share the general API limit plus 60 calls per minute pe
 | `createForConversion(uow, actor, owner, {contact, company})` | LEA | Same validation and audit as the public create; returns IDs |
 | `assertReusable(uow, actor, {contactId?, companyId?})` | LEA | Visible and active; reuse never changes the record (BR-LEA-004) |
 | `contactIdsForCompany(uow, actor, companyId, limit)` | ENG (W11 timelines) | IDs of visible contacts of the company, at most `limit` (TA-2, D35) |
-| `query(uow, actor, filter)` | ANL (M08) | Defined in the Analytics specification |
+| `query(uow, actor, request)`, `search(uow, actor, q, limit)` | ANL (M08) | Filters with registered descriptors through the Platform compiler; search returns visible summaries ([Analytics §H](../analytics/specification.md#h-cross-module-contracts), D36) |
 | Purger | PLT erasure runner | Deletes the workspace's contacts, then companies |
 
 Uses: TEN `visibilityScope`, `assertActiveMember`, `describeMembers`; AUD `append`; PLT unit of work. No events (D28). Prohibited: other modules reading `companies` or `contacts`.

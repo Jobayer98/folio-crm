@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: specification
 
-Status: Sections 1–6 approved 2026-12-04 (D32); sections 7–9 approved 2026-12-04 (D35). Section 10 is an outline, specified in full before the pre-customer erasure chore.
+Status: Sections 1–6 approved 2026-12-04 (D32); sections 7–9 approved 2026-12-04 (D35); section 11 added by TA-3 (D36). Section 10 is an outline, specified in full before the pre-customer erasure chore.
 Purpose: the technical services every module relies on: database access and transactions, tenant context, request identity, idempotency and rate limiting, then later outbox, jobs, email delivery and workspace erasure.
 Depends on: [module index](../README.md), [architecture](../../architecture.md) (tenant isolation, background jobs, operations), [event catalog](../../architecture/event-catalog.md), [security](../../security.md), decisions D01, D07, D22, D23, D25–D27, D29.
 Authoritative for: `REQ-PLT-*`, `BR-PLT-*`, the unit-of-work, tenant-context, idempotency and rate-limit contracts, and the erasure purge order. Acceptance criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -32,7 +32,8 @@ Platform is the plumbing. It gives each process one shared set of database conne
 | REQ-PLT-010 | Transactional outbox, relay, queues, processed-event deduplication, retries and replay | M05–M07 (outline §7) |
 | REQ-PLT-011 | Email adapter: local Mailpit, then a provider (D11, D26) | M07 (outline §8) |
 | REQ-PLT-012 | Purge jobs for expired platform and identity rows | M07 (outline §9) |
-| REQ-PLT-013 | Workspace erasure runner, ledger and restore re-application (D25, W10) | Pre-customer (outline §10) |
+| REQ-PLT-013 | Workspace erasure runner, ledger and restore re-application (D25, W10) | Pre-customer (§10) |
+| REQ-PLT-014 | Generic query compiler for owner modules (TA-3, D36) | M08-C01 (§11) |
 
 ## 1. Pool and unit of work (REQ-PLT-001, 002)
 
@@ -161,6 +162,16 @@ Audit entries, business records and history are never purged except by workspace
 - Each purger runs in its own transaction with `app.workspace_id` set, under the `folio_erasure` role, and is idempotent. The runner records progress and resumes after failure.
 - The ledger (workspace ID, requested and completed times) lives outside tenant tables and is re-applied after any restore (D25).
 
+## 11. Query compiler (REQ-PLT-014)
+
+Added by TA-3 (D36). A business-free library used by owner modules to run [Analytics](../analytics/specification.md) filters on their own tables.
+
+- **Input.** A descriptor set from the owner (field key, type, operators, sortable, and a trusted SQL expression built in the owner's code) and a request (filter tree, sort, limit, cursor, archived flag).
+- **Validation.** BR-ANL-001, 002 and 006: structural limits, allowlisted fields and operators, value types, escaped text; errors name the failing node's path.
+- **Compilation.** Parameterized SQL only. The owner's mandatory conditions (workspace, visibility scope, archived rule) are combined with AND outside the user's tree (BR-ANL-003). Keyset pagination with `id` as the final tie-breaker and explicit null ordering (BR-ANL-004).
+- **Cursors.** Opaque, holding workspace, filter-and-sort fingerprint, last sort values and ID; rejected on mismatch (BR-ANL-005).
+- **Never** accepts SQL, column names or expressions from a request. Tested by TC-PLT-011 (compiler unit and injection fixtures).
+
 ## C–N. Remaining template sections (M03 scope)
 
 | Section | Content |
@@ -173,7 +184,7 @@ Audit entries, business records and history are never purged except by workspace
 | I. Security | Context-keyed RLS (D31) replaces privileged bootstrap; fail-closed limits; request IDs never trusted from clients directly; covered by the [threat model](../../architecture/threat-model.md) |
 | J. UI | None. Web shows the request ID in error states so users can quote it (*settled by this specification, D32*) |
 | K. Non-functional | Unit-of-work overhead (begin, three `set_config`, commit) under 2 ms p95 (proposed; measured in M09) |
-| L. Tests | TC-PLT-001 pool reuse and context reset; TC-PLT-002 RLS fail-closed without context; TC-PLT-003 bootstrap policies admit only the intended rows; TC-PLT-004 idempotency concurrency, mismatch and rollback; TC-PLT-005 rate limiter `Retry-After` and fail-closed; TC-PLT-006 request ID in header, error body and audit; TC-PLT-007 outbox production, relay, leases and reconciliation (§7); TC-PLT-008 consumers, duplicates, tenant context, failures and replay (§7); TC-PLT-009 email adapters and escaping (§8); TC-PLT-010 purge batches and periods (§9) |
+| L. Tests | TC-PLT-001 pool reuse and context reset; TC-PLT-002 RLS fail-closed without context; TC-PLT-003 bootstrap policies admit only the intended rows; TC-PLT-004 idempotency concurrency, mismatch and rollback; TC-PLT-005 rate limiter `Retry-After` and fail-closed; TC-PLT-006 request ID in header, error body and audit; TC-PLT-007 outbox production, relay, leases and reconciliation (§7); TC-PLT-008 consumers, duplicates, tenant context, failures and replay (§7); TC-PLT-009 email adapters and escaping (§8); TC-PLT-010 purge batches and periods (§9); TC-PLT-011 query compiler (§11) |
 | M. Plan | M03-C01: idempotency, rate limiter, bootstrap policies for workspaces and memberships. M03-C02: shared pool and unit of work, Identity and Health moved onto it, tenant context. M03-C03: request context. M03-C04: invitation lookup policy |
 
 ## N. Readiness

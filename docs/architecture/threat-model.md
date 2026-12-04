@@ -1,6 +1,6 @@
 # Threat model
 
-Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) accepted 2026-12-04 (D34). Section 3c (M06–M07) accepted 2026-12-04 (D35). Section 3d (M08) is a draft for owner review. Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
+Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) accepted 2026-12-04 (D34). Section 3c (M06–M07) accepted 2026-12-04 (D35). Section 3d (M08) accepted 2026-12-04 (D36). Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
 Purpose: what could go wrong, how Folio prevents it, how each prevention is tested, and which risks remain. Replaces the `[TODO]` in [security](../security.md).
 Depends on: [security](../security.md), [domain model](domain-model.md), [module registry](module-registry.md), [Tenancy](../modules/tenancy/specification.md), [Audit](../modules/audit/specification.md) and [Platform](../modules/platform/specification.md) specifications, decisions D01, D04, D22–D27, D29–D31.
 Authoritative for: threat IDs (`TM-*`), accepted residual risks and the security changes this analysis proposes.
@@ -140,7 +140,7 @@ Engagement and background processing ([Engagement](../modules/engagement/specifi
 | TM-50 | I | Email templates inject HTML from user text | Variables escaped in HTML parts | AC-PLT-025, AC-ENG-036 | Low |
 | TM-51 | R | A duplicate reminder or invitation email is sent after a crash | Accepted at-least-once delivery (D07, D26) | — | Accepted (§5) |
 
-## 3d. Threats in M08 scope (draft for review)
+## 3d. Threats in M08 scope
 
 Filters, search and reports ([Analytics](../modules/analytics/specification.md)).
 

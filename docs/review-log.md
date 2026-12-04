@@ -515,3 +515,7 @@ Files changed:
 Findings raised by this step: the filter compiler cannot live in Analytics, because owners must run filters on their own tables and may not import a higher layer (D27), so it belongs in Platform (TA-3); the API plan has a funnel route but the requirements define no funnel metric (proposed: current open deals per stage); stage duration needs a period rule (proposed: visits that started in the period); cursors need no signing secret because scope is re-applied on every page; archived leads should leave the conversion metric like archived deals (proposed); D05 must be confirmed before M08 as the decision log already says.
 
 Review steps for the owner: read the Analytics specification (items marked *proposed in this specification* and the field registry), TA-3, and threat section 3d. Expected outcome: approvals, which complete the MVP module specifications. Remaining Phase 4 work: Platform §10 (erasure) before its chore, and Post-MVP charters.
+
+### 2026-12-04 · Design program Phase 4 (Analytics) · APPROVED
+
+Owner decision in session: approve Analytics, TA-3 and threat section 3d (recorded as D36); commit (`7965663`). This change marks them approved, adds Platform §11 (query compiler, REQ-PLT-014, TC-PLT-011), adds the query, search and aggregate capabilities to Customers, Leads and Sales, and updates the index and trackers. Every MVP module specification is now approved.
