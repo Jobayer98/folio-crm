@@ -1,0 +1,197 @@
+# MOD-LEA Leads: specification
+
+Status: Draft for owner review (design program Phase 4, 2026-12-04). Readiness: **Blocked** (section N).
+Purpose: exactly what a lead is, how it moves from New to Converted or Disqualified, who may act on it, and how conversion is carried out.
+Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (lead lifecycle, BR-LEA-*), [WF-03, WF-05, WF-06, WF-09, WF-10](../../workflows/lead-lifecycle.md), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md), [Platform](../platform/specification.md) (idempotency), [requirements](../../requirements.md) R05, R06, R12, decisions D03, D29.
+Authoritative for: `REQ-LEA-*`, `US-LEA-*`, `BR-LEA-*` beyond the domain model's, the `leads` table, lead source values and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
+
+## In plain terms
+
+A lead is an enquiry that isn't a customer yet. Someone captures it, it gets an owner, and it moves from New to Contacted to Qualified, or is disqualified with a reason. A qualified lead is converted in one safe step into a contact, and optionally a company and a deal; the lead stays as history. Folio warns about likely duplicates while typing. Leads that are finished can't be edited, only archived.
+
+## A. Overview
+
+| | |
+|---|---|
+| Module | MOD-LEA, `apps/api/src/leads`, schema `packages/database/src/schema/leads.ts`, web `apps/web/features/leads` |
+| Release | MVP, CAP-009 (M04-C03, M04-C04), CAP-010 (M05-C03) |
+| Actors | All roles within their scope |
+| In scope | Capture, edit, assign, status changes, disqualification, archive and restore, duplicate hints, basic filters, conversion orchestration |
+| Out of scope | Ingestion from forms, webhooks or ad platforms (CAP-060–CAP-063), routing rules (CAP-070), scoring (CAP-065), import (CAP-030), campaigns and attribution (CAP-064), configurable source lists |
+| Depends on | TEN, CUS (conversion), SAL (conversion deal, M05), AUD, PLT |
+| Owned data | `leads` |
+
+## B. Functional requirements
+
+| ID | Parent | Requirement | Release |
+|---|---|---|---|
+| REQ-LEA-001 | R05 | Capture a lead manually; it starts as New | M04-C03 |
+| REQ-LEA-002 | R05 | Edit an open lead (New, Contacted, Qualified) within edit rights | M04-C03 |
+| REQ-LEA-003 | R05 | Assign or reassign a lead within scope; Owner and Admin may unassign; nobody claims an unassigned lead for themselves | M04-C03 |
+| REQ-LEA-004 | R05 | Change status along the allowed transitions; disqualify with a reason | M04-C03 |
+| REQ-LEA-005 | R05 | Archive and restore any lead (Manager in scope, Owner, Admin); finished leads change only this way | M04-C03 |
+| REQ-LEA-006 | R04 (W8) | Suggest possible duplicate leads by email or phone among visible active leads | M04-C04 |
+| REQ-LEA-007 | R12 | List with cursor paging, sort and basic filters: status, owner, source, text, archived | M04-C03, C04 |
+| REQ-LEA-008 | R06 | Convert a Qualified lead into a contact (new or reused), an optional company (new or reused) and an optional deal, atomically, once, idempotently | M05-C03 |
+| REQ-LEA-009 | R14 | Audit every change | M04, M05 |
+| REQ-LEA-010 | R09 | Offer Engagement the leads converted into a given record, for timelines (W11) | M06-C02 |
+
+## C. User stories
+
+| ID | Story | REQs |
+|---|---|---|
+| US-LEA-001 | As a rep, I want to capture a phone enquiry in seconds, so that no enquiry is lost | 001 |
+| US-LEA-002 | As a rep, I want to mark a lead as contacted or qualified, so that my pipeline of prospects is honest | 004 |
+| US-LEA-003 | As a rep, I want to disqualify a lead with a reason, so that we learn why leads don't buy | 004 |
+| US-LEA-004 | As a manager, I want to hand a lead to the right person in my team, so that it is followed up quickly | 003 |
+| US-LEA-005 | As a rep, I want to be warned that this person already exists as a lead or contact, so that we don't contact them twice | 006 |
+| US-LEA-006 | As a rep, I want to convert a qualified lead into a contact, company and deal in one step, so that I don't retype anything | 008 |
+| US-LEA-007 | As an admin, I want to archive junk leads, so that lists stay useful | 005 |
+
+## D. Acceptance criteria
+
+[acceptance-criteria.md](acceptance-criteria.md): AC-LEA-001 to AC-LEA-032.
+
+## E. Business rules
+
+Shared: BR-LEA-001 to 004 ([domain model](../../architecture/domain-model.md#5-invariants)), visibility and editing ([§4](../../architecture/domain-model.md#4-ownership-and-visibility)).
+
+| ID | Rule |
+|---|---|
+| BR-LEA-010 | Fields: first name, last name, company name (each at most 200), email, phone, source. At least one of first name, last name, company name, email or phone must be present (*proposed in this specification*) |
+| BR-LEA-011 | Email and phone follow BR-CUS-013 and BR-CUS-014. Lead emails are **not** unique: two leads may share an address, and duplicate hints flag it |
+| BR-LEA-012 | Source is optional, one of `WEBSITE`, `REFERRAL`, `PHONE`, `EMAIL`, `WALK_IN`, `EVENT`, `SOCIAL_MEDIA`, `ADVERTISING`, `PARTNER`, `OTHER` (*proposed in this specification*; a workspace-configurable list is Post-MVP) |
+| BR-LEA-013 | Allowed status changes: New → Contacted, New → Qualified, Contacted → Qualified; one step back for corrections, Contacted → New and Qualified → Contacted; New, Contacted or Qualified → Disqualified (reason required); Qualified → Converted only through conversion (*proposed in this specification*: the skip and the steps back) |
+| BR-LEA-014 | Disqualification reason: free text, 1–500 code points (*proposed in this specification*; a reason list is Post-MVP) |
+| BR-LEA-015 | Converted and Disqualified are final. Their fields, status and owner cannot change; they can be archived and restored |
+| BR-LEA-016 | Owner on capture follows BR-CUS-015. On reassignment: Managers within scope; Owner and Admin to any active member or unassigned; nobody, including Owner and Admin, assigns an unassigned lead to themselves ([requirements](../../requirements.md#business-rules)) |
+| BR-LEA-017 | Conversion: produced records are owned by the lead's owner, who must be active; an unassigned lead must be assigned before conversion (W9) |
+| BR-LEA-018 | Conversion field mapping as in [WF-10](../../workflows/lead-lifecycle.md#wf-10--lead-conversion); values can be edited in the dialog; reused records are never changed |
+| BR-LEA-019 | A converted lead stores the IDs it produced; they never change, even if those records are later archived or reassigned |
+
+Audited actions: `lead.created`, `lead.updated`, `lead.reassigned`, `lead.status-changed`, `lead.disqualified`, `lead.archived`, `lead.restored`, `lead.converted`. Change sets may contain every lead field except the disqualification reason, which is recorded as changed without its value (BR-AUD-003, free text).
+
+## F. Database design
+
+| Column | Type | Null | Constraints |
+|---|---|---|---|
+| `id`, `workspace_id` | uuid | no | PK; unique `(workspace_id, id)`; RLS |
+| `first_name`, `last_name`, `company_name` | text | yes | Each at most 200 |
+| `email`, `normalized_email` | text | yes | As contacts; set together |
+| `phone` | text | yes | E.164 pattern |
+| `source` | text | yes | One of BR-LEA-012 |
+| `status` | text | no | `NEW`, `CONTACTED`, `QUALIFIED`, `CONVERTED`, `DISQUALIFIED`; default `NEW` |
+| `disqualification_reason` | text | yes | 1–500; set exactly when `DISQUALIFIED` |
+| `owner_membership_id` | uuid | yes | Composite FK to memberships |
+| `converted_at` | timestamptz | yes | Set exactly when `CONVERTED` |
+| `converted_contact_id` | uuid | yes | Set exactly when `CONVERTED`; composite FK to contacts (added M05) |
+| `converted_company_id`, `converted_deal_id` | uuid | yes | Only when `CONVERTED`; composite FKs (added M05) |
+| `archived_at` | timestamptz | yes | |
+| `version` | integer | no | Default 1 |
+| `created_at`, `updated_at` | timestamptz | no | |
+
+Checks: at least one identifying field (BR-LEA-010). **Indexes:** `(workspace_id, status, created_at, id)`; `(workspace_id, owner_membership_id, created_at, id)`; `(workspace_id, normalized_email) WHERE normalized_email IS NOT NULL`; `(workspace_id, phone) WHERE phone IS NOT NULL`; `(workspace_id, converted_contact_id)` and `(workspace_id, converted_company_id)` for timelines (M06). **Concurrency:** optimistic `version` for edits, status changes, assignment and archive; conversion takes a row lock on the lead first ([architecture](../../architecture.md#cross-context-consistency)). **Migrations:** M04-C03 creates the table; M05-C03 adds the converted-record foreign keys.
+
+## G. API design
+
+Workspace-scoped; session, CSRF, Origin; hidden or missing returns 404.
+
+| Operation ID | Method and path | Permission | Request | Success | Errors |
+|---|---|---|---|---|---|
+| `listLeads` | GET `/leads` | `leads.read` | `cursor`, `limit`, `sort` (`createdAt`, `updatedAt`, `name`), `direction`, `status` (repeatable), `owner`, `source`, `q`, `archived` (`false` default, `true`, `all`) | 200 list | 400 |
+| `createLead` | POST `/leads` | `leads.create` | Fields per BR-LEA-010, optional `ownerMembershipId` | 201 | 400, 403 |
+| `getLead` | GET `/leads/{leadId}` | `leads.read` | — | 200 with converted IDs | 404 |
+| `updateLead` | PATCH `/leads/{leadId}` | `leads.update` | `expectedVersion` plus fields | 200 | 400, 404, 409 `VERSION_CONFLICT`, 409 `LEAD_FINAL` |
+| `assignLead` | POST `/leads/{leadId}/assign` | `leads.assign` | `{expectedVersion, ownerMembershipId: uuid or null}` | 200 | 400, 403, 404, 409 |
+| `transitionLead` | POST `/leads/{leadId}/transition` | `leads.update` | `{expectedVersion, toStatus, reason?}` (`toStatus` never `CONVERTED`) | 200 | 400 `INVALID_TRANSITION`, 404, 409 |
+| `archiveLead` | DELETE `/leads/{leadId}` | `leads.archive` | `expectedVersion` query | 204 | 404, 409 |
+| `restoreLead` | POST `/leads/{leadId}/restore` | `leads.archive` | `{expectedVersion}` | 200 | 404, 409 |
+| `findDuplicateLeads` | GET `/leads/duplicates` | `leads.read` | `email`, `phone`, `excludeId` | 200, at most 5 visible active leads | 400, 429 |
+| `convertLead` | POST `/leads/{leadId}/convert` | `leads.convert` | `Idempotency-Key`; body as in [API contracts](../../api-contracts.md#lead-conversion-m05) with field values per BR-LEA-018 | 200 `{leadId, contactId, companyId, dealId}` | 400, 404, 409 (`LEAD_NOT_QUALIFIED`, `LEAD_FINAL`, `EMAIL_IN_USE`, `IDEMPOTENCY_CONFLICT`), 400 `OWNER_INACTIVE` |
+
+Duplicate hints share the Customers limit (60 per minute per member).
+
+## H. Cross-module contracts
+
+| Offered (`leads/public.ts`) | Used by | Behaviour |
+|---|---|---|
+| `convertedLeadsFor(uow, actor, {contactId? companyId? dealId?})` | ENG timelines (W11) | Visible converted leads that produced the record |
+| `summaries(uow, actor, ids)` | ENG, ANL | Display name, status, archived flag, or restricted marker |
+| `query(uow, actor, filter)` | ANL (M08) | Defined in the Analytics specification |
+| Purger | PLT | Deletes the workspace's leads |
+
+| Uses | For |
+|---|---|
+| TEN `visibilityScope`, `assertActiveMember` | Every operation |
+| CUS `createForConversion`, `assertReusable` | Conversion (registry row 6) |
+| SAL `createDealForConversion` | Conversion (row 7); its contract is defined in the Sales specification |
+| PLT unit of work, idempotency | Conversion |
+| AUD `append` | Every change |
+
+Transaction ownership: Leads owns the conversion unit of work and its lock order (lead first). No events (D28).
+
+## I. Authorization and security
+
+| Permission | Owner | Admin | Manager | Rep |
+|---|---|---|---|---|
+| `leads.read`, `leads.update` | All | All | Scope | Own |
+| `leads.create` | ✓ | ✓ | ✓ (owner in scope) | ✓ (self) |
+| `leads.assign` | Any active member or unassign, not self for unassigned leads | Same | Within scope | — |
+| `leads.archive` | All | All | Scope | — |
+| `leads.convert` | All | All | Scope | Own |
+
+| Threat | Control | Criterion |
+|---|---|---|
+| Converting someone else's lead, or reusing an invisible contact | Edit right on the lead; `assertReusable` | AC-LEA-021, AC-LEA-022 |
+| Double conversion by double-click or race | Row lock, status check, idempotency key | AC-LEA-019, AC-LEA-020 |
+| Self-claiming unassigned leads | BR-LEA-016 | AC-LEA-011 |
+| Duplicate hints leaking invisible leads | Scope filter | AC-LEA-016 |
+| Tampering with a finished lead | BR-LEA-015 | AC-LEA-013 |
+
+## J. UI and UX
+
+| Page | Route (proposed) | Contents |
+|---|---|---|
+| Leads | `/w/{workspaceId}/leads` | Toolbar (search, status chips, owner, source, archived), table (name or company, status badge, source, owner, created), "New lead" |
+| Lead detail | `/w/{workspaceId}/leads/{leadId}` | Summary and edit, status control showing only allowed next steps, Disqualify dialog (reason), Convert button for Qualified leads, assign control by permission, timeline (M06), converted links when Converted |
+| New lead | Dialog on desktop, page on mobile | Fields with duplicate-hint panel (leads and contacts) |
+| Convert dialog | From lead detail | Contact: create (pre-filled) or reuse (search visible contacts); company: none, create (pre-filled) or reuse; optional deal (title, amount, pipeline, Open stage). Never optimistic; the dialog stays open until the server answers ([UI design](../../ui-design.md#interaction-rules)) |
+
+States as in Customers. Final leads show a read-only banner ("Converted on …" with links, or "Disqualified: reason"). Status badges pair colour with text.
+
+## K. Non-functional
+
+Proposed targets: lists p95 under 300 ms with 100,000 leads per workspace; conversion p95 under 500 ms (several inserts and audits in one transaction). Measured in M09.
+
+## L. Testing
+
+| ID | Level | Covers |
+|---|---|---|
+| TC-LEA-001 | Unit | Transition table, including every forbidden pair |
+| TC-LEA-002 | Integration | Capture, edit, finality, archive and restore, validation |
+| TC-LEA-003 | Integration | Assignment rules per role, self-claim, inactive owner |
+| TC-LEA-004 | Integration | Visibility and cross-tenant IDs; RLS with app credentials |
+| TC-LEA-005 | Integration | Duplicate hints filtered by scope |
+| TC-LEA-006 | Integration, separate connections | Conversion: atomicity with injected failures, concurrency, idempotency, reuse rules, currency lock |
+| TC-LEA-007 | Contract | Every operation and error |
+| TC-LEA-008 | Browser | List, filters, status control, disqualify and convert dialogs, text rendering, 320 px |
+
+## M. Implementation plan
+
+| Chore | Scope |
+|---|---|
+| M04-C03 | Table, capture, edit, assign, transitions, archive, list and detail UI |
+| M04-C04 | Duplicate hints (with Customers), basic filters, permission regression |
+| M05-C03 | Converted-record foreign keys, `convertLead`, conversion dialog (after the Sales specification's `createDealForConversion`) |
+| M06-C02 | `convertedLeadsFor` |
+
+## N. Readiness
+
+**Blocked** until:
+
+- [ ] This specification approved, including items *proposed in this specification* (BR-LEA-010 identifying fields, BR-LEA-012 source list, BR-LEA-013 skip and steps back, BR-LEA-014 reason format)
+- [ ] The correction of the self-claim rule in the domain model confirmed (see the Phase 4 review-log entry)
+- [ ] Customers specification and TA-1 approved; `libphonenumber-js` approved
+- [ ] D01, D02, D03, D14 accepted
+- [ ] Threat model M04 section accepted
+- [ ] For M05-C03 only: Sales specification approved

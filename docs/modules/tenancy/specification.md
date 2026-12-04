@@ -43,7 +43,6 @@ Priority: Must unless noted. Release: M03 unless noted.
 | REQ-TEN-013 | R03 | Provide each module's visibility scope and active-member checks (registry row 3) | BR-TEN-010, 011 |
 | REQ-TEN-014 | R14 | Audit every Tenancy change in the same transaction | BR-AUD-001 |
 | REQ-TEN-015 | CAP-032 | Owner requests and cancels workspace erasure; members lose access while it is pending (W10). Release: pre-customer chore | BR-TEN-023 |
-| BR-TEN-024 | Invitations are also limited per inviting user across all workspaces: 50 per hour initially (D32, threat-model P-3) | TM-12 |
 
 ## C. User stories
 
@@ -84,6 +83,7 @@ Rules BR-TEN-001 to 011 are defined in the [domain model](../../architecture/dom
 | BR-TEN-021 | Workspace timezone is a valid IANA zone name; name is 1–200 code points, trimmed, no control characters | Requirements, validation |
 | BR-TEN-022 | Workspace creation needs an `Idempotency-Key`, a per-user creation rate limit, and the per-user cap on Owner memberships (value `[OPEN]`, W3) | W3 |
 | BR-TEN-023 | A workspace in Erasure requested is reachable only by its Owners, and only to cancel; all other workspace requests return 404 | W10 |
+| BR-TEN-024 | Invitations are also limited per inviting user across all workspaces: 50 per hour initially (D32, threat-model P-3) | TM-12 |
 | BR-TEN-030 | Role permissions follow the matrix in section I; anything not listed is denied | R03 |
 
 Retention and deletion follow [domain model §8](../../architecture/domain-model.md#8-deletion-archival-and-retention). Memberships and invitations are never deleted except by workspace erasure.

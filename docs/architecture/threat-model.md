@@ -1,6 +1,6 @@
 # Threat model
 
-Status: Accepted 2026-12-04 (D32), with proposals P-1 to P-3 applied. Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
+Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Section 3a (M04) is a draft for owner review. Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
 Purpose: what could go wrong, how Folio prevents it, how each prevention is tested, and which risks remain. Replaces the `[TODO]` in [security](../security.md).
 Depends on: [security](../security.md), [domain model](domain-model.md), [module registry](module-registry.md), [Tenancy](../modules/tenancy/specification.md), [Audit](../modules/audit/specification.md) and [Platform](../modules/platform/specification.md) specifications, decisions D01, D04, D22–D27, D29–D31.
 Authoritative for: threat IDs (`TM-*`), accepted residual risks and the security changes this analysis proposes.
@@ -90,6 +90,22 @@ STRIDE: **S** spoofing, **T** tampering, **R** repudiation, **I** information di
 | TM-21 | I, E | Script in a workspace, team or member name runs in another member's browser (stored XSS) | React escaping, no raw HTML rendering, CSP ([security](../security.md#input-and-output)) | AC-TEN-051 (P-2) | Low |
 | TM-22 | T, E | A compromised or vulnerable dependency | Pinned lockfile, `pnpm audit` and secret scanning in CI, reviewed upgrades | CI | Medium: 5 moderate advisories open ([progress](../progress.md#known-limitations-today)) |
 
+## 3a. Threats in M04 scope (draft for review)
+
+Customers and Leads ([specifications](../modules/README.md)).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-23 | I | A Rep reads, filters or pages to another member's contacts, companies or leads | Scope applied in every query before filters; no total counts returned | AC-CUS-010, AC-CUS-014, AC-LEA-018 | Low |
+| TM-24 | I | Duplicate hints reveal records the member cannot see | Hints filtered by scope; at most 5 results; rate-limited | AC-CUS-023, AC-LEA-016 | Low |
+| TM-25 | I | Unique contact emails reveal that an invisible contact exists (create, edit, restore, conversion) | Conflict body carries no details | AC-CUS-008, AC-CUS-021, AC-LEA-026 | Accepted (W8, §5) |
+| TM-26 | E | An Owner or Admin claims unassigned leads or records for themselves | BR-LEA-016 and the Customers reassign rule | AC-LEA-011, AC-CUS-017 | Low |
+| TM-27 | T, I | A contact is linked to a company in another workspace or one the member cannot see | Composite foreign key plus `assertVisible` | AC-CUS-011, AC-CUS-012 | Low |
+| TM-28 | D | Text search with wildcards or very long strings forces expensive scans | Wildcards escaped; 100-character limit; cursor paging; general rate limit | AC-CUS-024 | Medium until M08 indexes are measured |
+| TM-29 | I, E | Stored script in names, job titles, addresses, reasons or website links | Rendered as text; only http and https links, with `noopener` | AC-CUS-006, AC-CUS-026, AC-LEA-031 | Low |
+| TM-30 | T | A finished lead is edited to rewrite history | BR-LEA-015 | AC-LEA-013 | Low |
+| TM-31 | I | Free-text reasons and addresses copied into the audit trail keep personal text for the workspace's life | Recorded as changed without values (BR-AUD-003) | AC-CUS-029, AC-LEA-032 | Low |
+
 ## 4. Proposals from this analysis
 
 All three were approved on 2026-12-04 (D32) and applied to the [Tenancy specification](../modules/tenancy/specification.md).
@@ -116,7 +132,6 @@ Listed so they are deliberate, not accidental.
 
 | Milestone | Threats to analyse |
 |---|---|
-| M04 | Visibility leaks through counts, duplicate hints and owner filters; unassigned-record claiming |
 | M05 | Double conversion and idempotency scope; lock-order deadlocks as denial of service; stage manipulation across pipelines |
 | M06–M07 | Timeline leaks; reminders to unauthorized recipients; tenant context taken from queue payloads; replay of failed jobs |
 | M08 | Filter trees that bypass scope through OR; cursor tampering; report scope; expensive queries as denial of service |

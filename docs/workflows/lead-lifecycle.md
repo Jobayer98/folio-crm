@@ -83,7 +83,7 @@ Every external source (web form, webhook, ad platform) creates leads through the
 | Brief workflow | 6 |
 | Release | MVP (M04) manual; rules Post-MVP W4 (CAP-070) |
 | Actors | Manager (within scope), Owner, Admin |
-| Authorization | Reps cannot reassign. Managers reassign leads in their scope to members in their scope. Nobody may assign an unassigned lead to themselves unless Owner or Admin |
+| Authorization | Reps cannot reassign. Managers reassign leads in their scope to members in their scope. Nobody, including Owners and Admins, may assign an unassigned lead to themselves (requirements; corrected 2026-12-04) |
 | Transactions | Lead owner + audit |
 | Audit | `lead.reassigned` with old and new owner |
 

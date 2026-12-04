@@ -447,3 +447,19 @@ Review steps for the owner: read the Audit and Platform specifications (sections
 ### 2026-12-04 · Design program Phase 4 (Audit, Platform, threat model) · APPROVED
 
 Owner decision in session: approve the Audit and Platform specifications, the threat model, D31 and proposals P-1 to P-3 (recorded as D32); commit (`955217c`). This change marks them approved, applies P-1 to P-3 to the Tenancy specification (AC-TEN-050, AC-TEN-051, BR-TEN-024), applies D31 to the architecture, domain model and Tenancy section F, and updates the readiness checklists. M03 now waits on D01, D02, D14, D22 and the owned-workspace cap.
+
+### 2026-12-04 · Design program Phase 4 (Customers, Leads, M04 threats) · REVIEW
+
+M04 specifications. Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Created — `docs/modules/customers/{specification,acceptance-criteria}.md` (REQ-CUS-001–009, BR-CUS-010–020, tables, 14 operations, conversion capabilities, permission matrix, UI, TC-CUS-001–008, AC-CUS-001–030, proposed Tenancy amendment TA-1), `docs/modules/leads/{specification,acceptance-criteria}.md` (REQ-LEA-001–010, BR-LEA-010–019 including the source list and transition table, table, 10 operations, conversion ownership, TC-LEA-001–008, AC-LEA-001–032).
+- Updated — `docs/architecture/threat-model.md` (section 3a, TM-23–TM-31, draft), `docs/modules/README.md`, `docs/README.md`, `docs/progress.md`, this file.
+- **Correction to accepted documents** — `docs/architecture/domain-model.md` §4 and `docs/workflows/lead-lifecycle.md` WF-06: the accepted text let Owners and Admins assign unassigned records to themselves. [Requirements](requirements.md#business-rules) say "Nobody can claim an unassigned record for themselves", and since only Owners and Admins can see unassigned records, the exception reversed the rule. Both now follow the requirement; the correction is marked in place. Owner confirmation requested.
+
+Findings raised by this step: phone input needs a region, but no workspace setting provides one (TA-1); `libphonenumber-js`, named in the validation standards, is not installed and needs dependency approval before M04-C02; text search needs escaped wildcards (AC-CUS-024); no list returns total counts, so counts cannot leak hidden records.
+
+Also fixed: the D32 change (`5fb58d8`) had inserted BR-TEN-024 into the Tenancy requirements table instead of its business rules table; the row is moved, its content unchanged. Found by the scripted table check.
+
+Review steps for the owner: read both specifications and the items marked *proposed in this specification*, TA-1, the M04 threat section and the correction above. Expected outcome: approvals, after which M04 waits on M03 and D01–D03, D14.
