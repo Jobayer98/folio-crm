@@ -207,7 +207,7 @@ Risk: phone parsing needs a library (`libphonenumber-js`, named in the [validati
 - [x] TA-1 approved and applied to the Tenancy specification (D33)
 - [x] `libphonenumber-js` approved as a production dependency for web and API (D33); version pinned in M04-C02
 - [ ] D01, D02, D03, D14 accepted
-- [ ] Threat model M04 section accepted
+- [x] Threat model M04 section accepted (D34)
 - [ ] M03 complete
 
 **TA-1 (approved, D33; applied to the Tenancy specification).** Add `default_phone_region` (ISO 3166-1 alpha-2, nullable) to `workspaces`, editable by Owner and Admin through `updateWorkspace`, shown in Settings → General, and suggested from the browser locale at workspace creation. Reason: the [validation standards](../../validation-standards.md#field-rules) require an explicit region for phone input, and today no workspace setting provides one. Without it, every phone input must ask for a country.

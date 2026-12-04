@@ -1,6 +1,6 @@
 # MOD-SAL Sales: acceptance criteria
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04).
+Status: Approved 2026-12-04 (D34).
 Purpose: testable criteria for the Sales specification.
 Depends on: [specification](specification.md), [sales lifecycle workflows](../../workflows/sales-lifecycle.md).
 Authoritative for: `AC-SAL-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).

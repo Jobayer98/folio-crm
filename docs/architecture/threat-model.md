@@ -1,6 +1,6 @@
 # Threat model
 
-Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) are drafts for owner review. Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
+Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) accepted 2026-12-04 (D34). Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
 Purpose: what could go wrong, how Folio prevents it, how each prevention is tested, and which risks remain. Replaces the `[TODO]` in [security](../security.md).
 Depends on: [security](../security.md), [domain model](domain-model.md), [module registry](module-registry.md), [Tenancy](../modules/tenancy/specification.md), [Audit](../modules/audit/specification.md) and [Platform](../modules/platform/specification.md) specifications, decisions D01, D04, D22–D27, D29–D31.
 Authoritative for: threat IDs (`TM-*`), accepted residual risks and the security changes this analysis proposes.
@@ -90,7 +90,7 @@ STRIDE: **S** spoofing, **T** tampering, **R** repudiation, **I** information di
 | TM-21 | I, E | Script in a workspace, team or member name runs in another member's browser (stored XSS) | React escaping, no raw HTML rendering, CSP ([security](../security.md#input-and-output)) | AC-TEN-051 (P-2) | Low |
 | TM-22 | T, E | A compromised or vulnerable dependency | Pinned lockfile, `pnpm audit` and secret scanning in CI, reviewed upgrades | CI | Medium: 5 moderate advisories open ([progress](../progress.md#known-limitations-today)) |
 
-## 3a. Threats in M04 scope (draft for review)
+## 3a. Threats in M04 scope
 
 Customers and Leads ([specifications](../modules/README.md)).
 
@@ -106,7 +106,7 @@ Customers and Leads ([specifications](../modules/README.md)).
 | TM-30 | T | A finished lead is edited to rewrite history | BR-LEA-015 | AC-LEA-013 | Low |
 | TM-31 | I | Free-text reasons and addresses copied into the audit trail keep personal text for the workspace's life | Recorded as changed without values (BR-AUD-003) | AC-CUS-029, AC-LEA-032 | Low |
 
-## 3b. Threats in M05 scope (draft for review)
+## 3b. Threats in M05 scope
 
 Sales and lead conversion ([Sales](../modules/sales/specification.md), [Leads](../modules/leads/specification.md)).
 

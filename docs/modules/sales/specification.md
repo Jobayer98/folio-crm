@@ -1,6 +1,6 @@
 # MOD-SAL Sales: specification
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D34). Readiness: **Blocked** (section N).
 Purpose: exactly how pipelines, stages and deals behave, including the board, closing, reopening, history and the Sales side of lead conversion.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (deal lifecycle, BR-SAL-*), [WF-12 to WF-15](../../workflows/sales-lifecycle.md), [WF-10](../../workflows/lead-lifecycle.md#wf-10--lead-conversion), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md) (`lockCurrency`), [Platform](../platform/specification.md) (§7 outbox), [event catalog](../../architecture/event-catalog.md#evt-salesdeal-wonv1), [requirements](../../requirements.md) R07, R08, R13, decisions D03, D05, D06, D27–D29.
 Authoritative for: `REQ-SAL-*`, `US-SAL-*`, `BR-SAL-*` beyond the domain model's, Sales tables, the stage template and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -63,17 +63,17 @@ Shared: BR-SAL-001 to 007 ([domain model](../../architecture/domain-model.md#5-i
 |---|---|
 | BR-SAL-010 | A stage's category (Open, Won, Lost) is fixed when it is created; Won stages have probability 100, Lost 0, Open 0–100 integers |
 | BR-SAL-011 | Stage names are 1–100 code points, unique (case-insensitive) among active stages of the pipeline. Pipeline names are 1–100, unique among active pipelines of the workspace |
-| BR-SAL-012 | At most 20 active pipelines per workspace and 30 active stages per pipeline (*proposed in this specification*) |
+| BR-SAL-012 | At most 20 active pipelines per workspace and 30 active stages per pipeline (*settled by this specification, D34*) |
 | BR-SAL-013 | A pipeline can be archived only when it has no Open, non-archived deals. Its closed deals stay readable. Restoring is always allowed |
-| BR-SAL-014 | Deals are created only in Open stages (*proposed in this specification*); closing happens afterwards |
-| BR-SAL-015 | Title 1–200 code points. Amount is required, a decimal string from 0 to 9999999999999999.99 with at most 2 decimals, in the workspace currency (*proposed in this specification*: required, 0 allowed for unknown). Expected close date is optional (`YYYY-MM-DD`) |
-| BR-SAL-016 | Closing amount defaults to the current amount and may be edited in the close dialog; same bounds as amount. Loss reason is free text, 1–500 code points (*proposed in this specification*) |
-| BR-SAL-017 | Deal contacts: at most 50 per deal; each is a visible active contact; at most one primary; an optional relationship label, free text up to 100 code points (*proposed in this specification*) |
-| BR-SAL-018 | Reorders within a stage do not create history or audit entries (*proposed in this specification*); stage changes always do |
+| BR-SAL-014 | Deals are created only in Open stages (*settled by this specification, D34*); closing happens afterwards |
+| BR-SAL-015 | Title 1–200 code points. Amount is required, a decimal string from 0 to 9999999999999999.99 with at most 2 decimals, in the workspace currency (*settled by this specification, D34*: required, 0 allowed for unknown). Expected close date is optional (`YYYY-MM-DD`) |
+| BR-SAL-016 | Closing amount defaults to the current amount and may be edited in the close dialog; same bounds as amount. Loss reason is free text, 1–500 code points (*settled by this specification, D34*) |
+| BR-SAL-017 | Deal contacts: at most 50 per deal; each is a visible active contact; at most one primary; an optional relationship label, free text up to 100 code points (*settled by this specification, D34*) |
+| BR-SAL-018 | Reorders within a stage do not create history or audit entries (*settled by this specification, D34*); stage changes always do |
 | BR-SAL-019 | Order within a stage uses `sort_order` integers with gaps of 1,024; when no gap remains between neighbours, the stage's open deals are renumbered in the same transaction |
-| BR-SAL-020 | Archived deals leave the board and default lists and are excluded from every report metric (*proposed in this specification*; confirmed in the Analytics specification) |
+| BR-SAL-020 | Archived deals leave the board and default lists and are excluded from every report metric (*settled by this specification, D34*; confirmed in the Analytics specification) |
 | BR-SAL-021 | Owner rules follow BR-CUS-015 and BR-LEA-016: nobody assigns an unassigned deal to themselves |
-| BR-SAL-022 | Stage template for a new pipeline, pre-filled in the form and fully editable (W1): Open "New" 10, "Qualified" 25, "Proposal" 50, "Negotiation" 75; Won "Won" 100; Lost "Lost" 0 (*proposed in this specification*) |
+| BR-SAL-022 | Stage template for a new pipeline, pre-filled in the form and fully editable (W1): Open "New" 10, "Qualified" 25, "Proposal" 50, "Negotiation" 75; Won "Won" 100; Lost "Lost" 0 (*settled by this specification, D34*) |
 
 Audited actions: `pipeline.created`, `pipeline.updated`, `pipeline.archived`, `pipeline.restored`, `stage.created`, `stage.updated`, `stage.archived`, `stage.restored`, `deal.created`, `deal.updated`, `deal.reassigned`, `deal.moved`, `deal.won`, `deal.lost`, `deal.reopened`, `deal.archived`, `deal.restored`, `deal.contact-added`, `deal.contact-removed`. The loss reason is recorded as changed without its text (BR-AUD-003).
 
@@ -144,7 +144,7 @@ Workspace-scoped; session, CSRF, Origin; hidden or missing returns 404.
 | `updateStage` | PATCH `/pipelines/{pipelineId}/stages/{stageId}` | `pipelines.manage` | `{expectedVersion, name?, probability?, position?}` | 200 | 400, 404, 409 |
 | `archiveStage` | DELETE `/pipelines/{pipelineId}/stages/{stageId}` | `pipelines.manage` | `expectedVersion` | 204 | 404, 409 `STAGE_HAS_DEALS`, 409 `LAST_STAGE_OF_CATEGORY` |
 | `restoreStage` | POST `/pipelines/{pipelineId}/stages/{stageId}/restore` | `pipelines.manage` | `{expectedVersion}` | 200 | 404, 409 |
-| `getBoard` | GET `/pipelines/{pipelineId}/board` | `deals.read` | `stageId`, `cursor`, `limit` (50, max 100), `owner` | 200 per-stage pages of visible open deals plus per-stage count and sum of visible deals; Won and Lost columns show deals closed in the last 30 days (*proposed in this specification*) | 404 |
+| `getBoard` | GET `/pipelines/{pipelineId}/board` | `deals.read` | `stageId`, `cursor`, `limit` (50, max 100), `owner` | 200 per-stage pages of visible open deals plus per-stage count and sum of visible deals; Won and Lost columns show deals closed in the last 30 days (*settled by this specification, D34*) | 404 |
 | `listDeals` | GET `/deals` | `deals.read` | `cursor`, `limit`, `sort`, `pipelineId`, `stageId`, `state` (`open`, `won`, `lost`), `owner`, `companyId`, `contactId`, `q`, `archived` | 200 | 400 |
 | `createDeal` | POST `/deals` | `deals.create` | `{title, amount, pipelineId, stageId, companyId?, contacts?: [{contactId, isPrimary, relationshipLabel?}], ownerMembershipId?, expectedCloseDate?}` | 201 | 400 `STAGE_NOT_OPEN`, 403, 404 |
 | `getDeal` | GET `/deals/{dealId}` | `deals.read` | | 200 with contacts, stage, version | 404 |
@@ -236,8 +236,8 @@ Proposed targets (measured in M09): board first load p95 under 500 ms for a pipe
 
 **Blocked** until:
 
-- [ ] This specification approved, including items *proposed in this specification* (BR-SAL-012 limits, BR-SAL-014 open-only creation, BR-SAL-015 amount required, BR-SAL-016 closing defaults and reason format, BR-SAL-017 contacts, BR-SAL-018 reorders not audited, BR-SAL-020 archived deals excluded, BR-SAL-022 template, board closed-column window)
+- [x] This specification approved, including BR-SAL-012 limits, BR-SAL-014 open-only creation, BR-SAL-015 amount required, BR-SAL-016 closing defaults and reason format, BR-SAL-017 contacts, BR-SAL-018 reorders not audited, BR-SAL-020 archived deals excluded, BR-SAL-022 template and the board closed-column window (D34)
 - [ ] Platform §7 (outbox) specified and approved, before M05-C04
 - [ ] D01, D03, D05, D14 accepted
-- [ ] Threat model M05 section accepted
+- [x] Threat model M05 section accepted (D34)
 - [ ] M04 complete

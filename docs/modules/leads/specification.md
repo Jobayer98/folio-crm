@@ -193,5 +193,5 @@ Proposed targets: lists p95 under 300 ms with 100,000 leads per workspace; conve
 - [x] Self-claim correction confirmed (D33)
 - [x] Customers specification, TA-1 and `libphonenumber-js` approved (D33)
 - [ ] D01, D02, D03, D14 accepted
-- [ ] Threat model M04 section accepted
-- [ ] For M05-C03 only: Sales specification approved
+- [x] Threat model M04 section accepted (D34)
+- [x] For M05-C03: Sales specification approved (D34)

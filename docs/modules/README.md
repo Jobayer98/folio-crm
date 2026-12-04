@@ -15,9 +15,9 @@ Each module gets a specification that says exactly what it must do, what it stor
 | MOD-IDN Identity | [specification](identity/specification.md) | Inline (retrospective) | M02 (built) | Approved (D30) | Built; I-1, I-2 decisions due before production |
 | MOD-TEN Tenancy | [specification](tenancy/specification.md) | [criteria](tenancy/acceptance-criteria.md) | M03 | Approved (D30) | Blocked (section N) |
 | MOD-AUD Audit | [specification](audit/specification.md) | [criteria](audit/acceptance-criteria.md) | M03 (list M09) | Approved (D32) | Blocked on D01, D14 |
-| MOD-CUS Customers | [specification](customers/specification.md) | [criteria](customers/acceptance-criteria.md) | M04 (conversion parts M05) | Approved (D33) | Blocked: M04 threat section, D01–D03, D14, M03 |
-| MOD-LEA Leads | [specification](leads/specification.md) | [criteria](leads/acceptance-criteria.md) | M04–M05 | Approved (D33) | Blocked: M04 threat section, D01–D03, D14, M03; Sales spec for M05-C03 |
-| MOD-SAL Sales | [specification](sales/specification.md) | [criteria](sales/acceptance-criteria.md) | M05 | Draft for review | Blocked (section N) |
+| MOD-CUS Customers | [specification](customers/specification.md) | [criteria](customers/acceptance-criteria.md) | M04 (conversion parts M05) | Approved (D33) | Blocked: D01–D03, D14, M03 |
+| MOD-LEA Leads | [specification](leads/specification.md) | [criteria](leads/acceptance-criteria.md) | M04–M05 | Approved (D33) | Blocked: D01–D03, D14, M03 |
+| MOD-SAL Sales | [specification](sales/specification.md) | [criteria](sales/acceptance-criteria.md) | M05 | Approved (D34) | Blocked: Platform §7, D01, D03, D05, D14, M04 |
 | MOD-ENG Engagement | — | — | M06–M07 | Not started | — |
 | MOD-ANL Analytics | — | — | M08 | Not started | — |
 | MOD-PLT Platform reliability | [specification](platform/specification.md) | [criteria](platform/acceptance-criteria.md) (M03 scope) | M03, M05–M07, pre-customer | Approved (D32): sections 1–6; 7–10 outline | Blocked on D01, D14, D22 |
@@ -45,7 +45,7 @@ Each module gets a specification that says exactly what it must do, what it stor
 
 **Proposals inside a specification.** Where a specification settles an item that the workflows left to it, the item is marked *Proposed in this specification* and is accepted or changed when the specification is approved.
 
-Cross-cutting: the [threat model](../architecture/threat-model.md) (accepted, D32) covers M03; its M04 and M05 sections are drafts for review; each later milestone adds its section before it starts.
+Cross-cutting: the [threat model](../architecture/threat-model.md) (accepted, D32) covers M03; its M04 and M05 sections are accepted (D34); each later milestone adds its section before it starts.
 
 ## Readiness rule
 

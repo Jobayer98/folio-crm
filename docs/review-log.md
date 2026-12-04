@@ -480,3 +480,7 @@ Files changed:
 Findings raised by this step: the open domain-model questions for Sales are answered as proposals (deals created only in Open stages; amount required, zero allowed; closing amount defaults to the amount; loss reason free text; reorders not audited; archived deals excluded from reports); stage category must be immutable or a category change would silently rewrite deal states; the board needs a bounded window for Won and Lost columns (proposed 30 days); Platform §7 (outbox) must be specified before M05-C04.
 
 Review steps for the owner: read the Sales specification, especially section E and the items marked *proposed in this specification*, and the M04 and M05 threat sections. Expected outcome: approvals; then Engagement, Analytics and Platform §7.
+
+### 2026-12-04 · Design program Phase 4 (Sales, M04–M05 threats) · APPROVED
+
+Owner decision in session: approve the Sales specification and threat-model sections 3a and 3b (recorded as D34); commit (`e177c67`). This change marks them approved, clears the threat-section blockers on Customers and Leads, and updates the index and trackers.
