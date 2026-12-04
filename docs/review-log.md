@@ -392,3 +392,18 @@ Review steps for the owner: read the domain model §4 (visibility) and §5 (inva
 ### 2026-12-04 · Design program Phase 2 · APPROVED
 
 Owner decision in session: approve Phase 2 and accept D25–D28; commit (`0017371`). This change marks D25–D28 and the three architecture documents accepted, turns the database design's proposed additions into accepted ones, and updates the trackers. D01–D14 were not part of this approval and remain Proposed or In review. Next: Phase 3.
+
+### 2026-12-04 · Design program Phase 3 · REVIEW
+
+Business workflows. Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Created — `docs/workflows/README.md` (index of WF-01–WF-17, template, gate decisions W1–W11, open items routed to module specifications, roadmap impact), `workspace-lifecycle.md` (WF-01, WF-02, WF-16, WF-17), `lead-lifecycle.md` (WF-03–WF-06, WF-09–WF-11), `sales-lifecycle.md` (WF-12–WF-15), `engagement-lifecycle.md` (WF-07 MVP part, WF-08), `communication-lifecycle.md` (Post-MVP charter for WF-07). 15 MVP workflows carry 63 Given/When/Then criteria; 5 sequence diagrams and 1 flowchart.
+- Updated — `docs/planning/design-program.md` (tracker, `WF-nn` IDs), `docs/decisions.md` (D18 amendment), `docs/README.md`, `docs/progress.md`, this file.
+
+Checks: scripted check of every relative link and heading anchor across `docs/` found 0 problems. Mermaid diagrams were not rendered. No code checks were rerun, because no code changed.
+
+Findings raised by this phase: a server-seeded default pipeline would break the D27 layer order (W1); two-decimal money storage cannot represent every ISO currency (W2); duplicate workspaces could only be removed by erasure without server idempotency, which moves idempotency to M03 (W3); one-membership-per-user forces reactivation on re-invite (W5); workspace erasure needs a roadmap chore before real customers (W10).
+
+Review steps for the owner: read the [workflows index](workflows/README.md) and answer W1–W11. The workspace lifecycle is on M03's critical path. Expected outcome: Phase 3 approved; Phase 4 starts with the Identity (retrospective), Tenancy and Audit specifications.

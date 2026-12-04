@@ -135,6 +135,8 @@ Context for all of these: the owner's design brief of 2026-12-04 asks for a full
 
 **Amendment (Phase 1, 2026-12-04).** Adds `OBJ-nn` (business objectives), `P-nn` (personas) and `CAP-nnn` (capabilities) to the scheme. Capability IDs are deliberately independent of module codes.
 
+**Amendment (Phase 3, 2026-12-04).** Adds `WF-nn` (workflows, numbered as in the design brief) and `WF-nn.ACn` (workflow acceptance criteria).
+
 **Status.** In review (applied).
 
 ## D19 · Decision status vocabulary · 2026-12-04
