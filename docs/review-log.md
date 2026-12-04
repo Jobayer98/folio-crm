@@ -532,3 +532,7 @@ Files changed:
 Findings raised by this step: a ledger kept only in the database would be rolled back by restoring an older backup, so erased workspaces would return; the ledger needs a copy outside the database (depends on the backup location, D08); erasure needs a "started" point after which cancellation is refused (TA-4); the waiting period (W10) and the backup location (D08) still block the erasure chore; provider features in the charters are not verified.
 
 Review steps for the owner: read Platform §10, TA-4, threat section 3e and the charters. Expected outcome: approvals, which complete Phase 4. Phase 5 (cross-cutting standards) follows.
+
+### 2026-12-04 · Design program Phase 4 (erasure, charters) · APPROVED
+
+Owner decision in session: approve Platform §10, TA-4, threat section 3e and the Post-MVP charters (recorded as D37); commit (`5204dc1`). This change marks them approved, applies TA-4 to the Tenancy specification (column, requirement text, `ERASURE_STARTED` error), and marks design program Phase 4 complete.

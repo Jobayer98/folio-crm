@@ -1,6 +1,6 @@
 # MOD-TEN Tenancy: specification
 
-Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), and by TA-1 (D33). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), by TA-1 (D33), and by TA-4 (D37). Readiness: **Blocked** (section N).
 Purpose: exactly what Tenancy must do in M03 and later, so the M03 chores can be built without inventing rules.
 Depends on: [module index](../README.md) (template), [WF-01, WF-02, WF-16, WF-17](../../workflows/workspace-lifecycle.md), [domain model](../../architecture/domain-model.md), [module registry](../../architecture/module-registry.md), [requirements](../../requirements.md) R02, R03, R14, decisions D01, D02, D14, D22, D25–D27, D29.
 Authoritative for: `REQ-TEN-*`, `US-TEN-*`, `BR-TEN-*` (extending the domain model's), permission identifiers, Tenancy tables and operation IDs. Acceptance criteria are in [acceptance-criteria.md](acceptance-criteria.md).
@@ -42,7 +42,7 @@ Priority: Must unless noted. Release: M03 unless noted.
 | REQ-TEN-012 | R03 | Resolve the actor for every workspace request and check role permissions before any controller runs (D27) | BR-TEN-030 |
 | REQ-TEN-013 | R03 | Provide each module's visibility scope and active-member checks (registry row 3) | BR-TEN-010, 011 |
 | REQ-TEN-014 | R14 | Audit every Tenancy change in the same transaction | BR-AUD-001 |
-| REQ-TEN-015 | CAP-032 | Owner requests and cancels workspace erasure; members lose access while it is pending (W10). Release: pre-customer chore | BR-TEN-023 |
+| REQ-TEN-015 | CAP-032 | Owner requests and cancels workspace erasure; members lose access while it is pending (W10); cancellation is refused once the run has started, and the Owner receives a confirmation email (TA-4, D37). Release: pre-customer chore | BR-TEN-023 |
 
 ## C. User stories
 
@@ -114,6 +114,7 @@ erDiagram
 | | `status` | text | no | `'ACTIVE'` | `ACTIVE` or `ERASURE_REQUESTED` (erased rows are purged) |
 | | `erasure_requested_at`, `erasure_due_at` | timestamptz | yes | | Both set exactly when status is `ERASURE_REQUESTED` |
 | | `erasure_requested_by` | uuid | yes | | Composite FK to a membership of this workspace |
+| | `erasure_started_at` | timestamptz | yes | | Set by the Platform erasure runner when it starts; cancellation refused afterwards (TA-4, D37) |
 | | `created_by_user_id` | uuid | no | | FK `users(id)` |
 | | `version` | integer | no | 1 | Optimistic concurrency for settings |
 | `workspace_memberships` | `user_id` | uuid | no | | FK `users(id)`; unique `(workspace_id, user_id)` (BR-TEN-002) |
@@ -167,7 +168,7 @@ Conventions from [API contracts](../../api-contracts.md#conventions). Workspace-
 | `putTeamMember` | PUT `/{workspaceId}/teams/{teamId}/members/{membershipId}` | `teams.manage` | `{isManager}` | 200 | 400 `NOT_MANAGER_ROLE`, 400 `INACTIVE_MEMBER`, 404 |
 | `removeTeamMember` | DELETE `/{workspaceId}/teams/{teamId}/members/{membershipId}` | `teams.manage` | — | 204 | 404 |
 | `requestErasure` | POST `/{workspaceId}/erasure` | Owner role | `{password, confirmName}` | 202 `{erasureDueAt}` | 400, 403, 409 `ALREADY_REQUESTED`, 429 |
-| `cancelErasure` | DELETE `/{workspaceId}/erasure` | Owner role | — | 204 | 404, 409 `NOT_REQUESTED` |
+| `cancelErasure` | DELETE `/{workspaceId}/erasure` | Owner role | — | 204 | 404, 409 `NOT_REQUESTED`, 409 `ERASURE_STARTED` |
 
 The invitation token travels in the URL fragment and is posted in the body, as verification does today. Initial rate limits, accepted with this specification (D30) and tunable from observed traffic: workspace creation 5 per hour per user; invitations 50 per hour per workspace and 50 per hour per inviting user across workspaces (BR-TEN-024); preview and accept 20 per 15 minutes per user; erasure requests 5 per hour per user. `requestErasure` and `cancelErasure` ship in the pre-customer erasure chore, not M03.
 

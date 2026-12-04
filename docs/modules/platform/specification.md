@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: specification
 
-Status: Sections 1–6 approved 2026-12-04 (D32); sections 7–9 approved 2026-12-04 (D35); section 11 added by TA-3 (D36). Section 10 drafted for owner review (2026-12-04). Section 10 is an outline, specified in full before the pre-customer erasure chore.
+Status: Sections 1–6 approved 2026-12-04 (D32); sections 7–9 approved 2026-12-04 (D35); section 11 added by TA-3 (D36). Section 10 approved 2026-12-04 (D37). Section 10 is an outline, specified in full before the pre-customer erasure chore.
 Purpose: the technical services every module relies on: database access and transactions, tenant context, request identity, idempotency and rate limiting, then later outbox, jobs, email delivery and workspace erasure.
 Depends on: [module index](../README.md), [architecture](../../architecture.md) (tenant isolation, background jobs, operations), [event catalog](../../architecture/event-catalog.md), [security](../../security.md), decisions D01, D07, D22, D23, D25–D27, D29.
 Authoritative for: `REQ-PLT-*`, `BR-PLT-*`, the unit-of-work, tenant-context, idempotency and rate-limit contracts, and the erasure purge order. Acceptance criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -155,13 +155,13 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 
 Audit entries, business records and history are never purged except by workspace erasure (§10).
 
-## 10. Workspace erasure runner (REQ-PLT-013; draft for review, pre-customer chore)
+## 10. Workspace erasure runner (REQ-PLT-013; pre-customer chore)
 
 Implements D25 and W10 ([WF-17](../../workflows/workspace-lifecycle.md#wf-17--workspace-suspension-and-erasure)). Tenancy owns the request and cancellation; Platform owns the run.
 
 **Ledger.** Table `erasure_ledger` (Platform-owned, not tenant data, no RLS; readable and writable only by `folio_erasure` and the migration role): `workspace_id` (PK, no foreign key), `requested_by_user_id`, `requested_at`, `started_at`, `completed_at`, `current_step`, `attempts`, `last_error_code`. It holds no names or customer data.
 
-**External ledger copy.** Each completed entry (workspace ID and times only) is also appended to an append-only file in the backup storage location, outside the database. Reason: a ledger restored from an old database backup would lack later erasures, which would then come back. The restore procedure uses the external copy (*proposed in this specification*; depends on the backup location chosen with D08).
+**External ledger copy.** Each completed entry (workspace ID and times only) is also appended to an append-only file in the backup storage location, outside the database. Reason: a ledger restored from an old database backup would lack later erasures, which would then come back. The restore procedure uses the external copy (*settled by this specification, D37*; depends on the backup location chosen with D08).
 
 **Run.**
 
@@ -177,7 +177,7 @@ Implements D25 and W10 ([WF-17](../../workflows/workspace-lifecycle.md#wf-17--wo
 
 **Backups.** Erased data remains in encrypted backups until they age out (30 days). Customer-facing terms must say so (D25).
 
-**TA-4 (proposed amendment to the approved Tenancy specification).** Add `erasure_started_at` (timestamptz, null) to `workspaces`; `cancelErasure` returns 409 `ERASURE_STARTED` once it is set. Tenancy also emails the Owner a confirmation when erasure is requested, naming the due time and how to cancel. The waiting-period length is still `[OPEN]` (W10).
+**TA-4 (approved, D37; applied to the Tenancy specification).** Add `erasure_started_at` (timestamptz, null) to `workspaces`; `cancelErasure` returns 409 `ERASURE_STARTED` once it is set. Tenancy also emails the Owner a confirmation when erasure is requested, naming the due time and how to cancel. The waiting-period length is still `[OPEN]` (W10).
 
 ## 11. Query compiler (REQ-PLT-014)
 
@@ -208,7 +208,7 @@ Added by TA-3 (D36). A business-free library used by owner modules to run [Analy
 
 - [x] Sections 1–6 approved, including retry limits, 24-hour key retention and the request ID shown in the UI (D32)
 - [x] Sections 7–9 approved, including the relay interval, retry backoff, reconciliation interval, purge schedule and periods (D35)
-- [ ] Section 10 approved, including the external ledger copy, and TA-4 applied to Tenancy
+- [x] Section 10 approved, including the external ledger copy; TA-4 applied to Tenancy (D37)
 - [ ] Erasure waiting period set (W10) and backup location chosen (D08)
 - [ ] D22 accepted (D31 accepted)
 - [ ] D01 and D14 accepted

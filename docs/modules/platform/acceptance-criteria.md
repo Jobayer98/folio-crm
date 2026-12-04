@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: acceptance criteria (M03 scope)
 
-Status: AC-PLT-001–014 approved 2026-12-04 (D32); AC-PLT-015–026 approved 2026-12-04 (D35); AC-PLT-027–034 (section 10) drafted for review.
+Status: AC-PLT-001–014 approved 2026-12-04 (D32); AC-PLT-015–026 approved 2026-12-04 (D35); AC-PLT-027–034 approved 2026-12-04 (D37).
 Purpose: testable criteria for Platform sections 1–6.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-PLT-*`. Criteria for sections 7–10 are added when those sections are specified.
@@ -43,7 +43,7 @@ These checks prove that workspace walls are applied automatically on every datab
 | AC-PLT-025 | Given an email template variable containing `<script>`, when the HTML part is built, then it is escaped | 011 | TC-PLT-009 | V |
 | AC-PLT-026 | Given expired sessions 31 days old and 29 days old, when the purge runs, then only the 31-day-old ones are deleted, in batches, and audit entries are untouched | 012 | TC-PLT-010 | B |
 
-## Section 10: workspace erasure (draft for review)
+## Section 10: workspace erasure
 
 | ID | Criterion (Given / When / Then) | REQ | Test | Cat. |
 |---|---|---|---|---|

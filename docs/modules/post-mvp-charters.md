@@ -1,6 +1,6 @@
 # Post-MVP module charters
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04). Charter depth only (D15): **none of these modules is approved for implementation.** Each needs a full specification and a separate approval before work starts.
+Status: Charters accepted 2026-12-04 (D37). Charter depth only (D15): **none of these modules is approved for implementation.** Each needs a full specification and a separate approval before work starts.
 Purpose: fix each later module's boundary, owned data, dependencies and extension points now, so the MVP does not block them and no MVP module takes their responsibilities.
 Depends on: [scope](../product/scope.md) (waves W1–W4, D24, D29), [module registry](../architecture/module-registry.md) (reserved codes), [domain model §10](../architecture/domain-model.md#10-post-mvp-extension-points), [communication lifecycle](../workflows/communication-lifecycle.md), [WF-04](../workflows/lead-lifecycle.md#wf-04--third-party-lead-ingestion-post-mvp-charter).
 Authoritative for: charter boundaries of the reserved modules. Not for: requirements, schemas or contracts, which are written when a module is scheduled.

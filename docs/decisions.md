@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D36 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D36 come from Phase 4.
+Status: D15–D17 and D24–D37 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4.
 
 ## How to read this
 
@@ -60,6 +60,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D34 | Sales specification and M04–M05 threat sections approved | Pipelines, deals, board, close and reopen rules are fixed for M05; threats for M04 and M05 are accepted with their tests | Platform §7 still needed before M05-C04 | Accepted by the owner 2026-12-04 |
 | D35 | Platform §7–9, Engagement specification, TA-2 and M06–M07 threats approved | Background events, email delivery, purges, activities, tasks, reminders and the onboarding task are fixed for M05–M07 | Duplicate emails after a crash remain possible (accepted) | Accepted by the owner 2026-12-04 |
 | D36 | Analytics specification, TA-3 query compiler and M08 threats approved | Filters, search, dashboard and reports are fixed for M08; the compiler lives in Platform; owners gain query, search and aggregate capabilities | D05 must still be confirmed before M08 | Accepted by the owner 2026-12-04 |
+| D37 | Workspace erasure (Platform §10), TA-4, erasure threats and Post-MVP charters approved | The erasure run, its external ledger copy and restore step are fixed; later modules have agreed boundaries | Erasure still needs the waiting period (W10) and backup location (D08) | Accepted by the owner 2026-12-04 |
 
 ## Adding a decision
 
@@ -438,5 +439,13 @@ These record decisions the project has followed since the start. Writing them do
 **Choice.** The [Analytics](modules/analytics/specification.md) specification is approved, including the field registry, the funnel as current open deals per stage, stage-duration visits counted by start date, unsigned scoped cursors, 366-day report periods, archived leads excluded from conversion, and 30 report requests per minute per member. TA-3 adds the query compiler as [Platform §11](modules/platform/specification.md#11-query-compiler-req-plt-014). Customers, Leads and Sales gain `query`, `search` and report aggregate capabilities. Threat-model section 3d is accepted.
 
 **Not settled.** D05 (current-state reports) must be confirmed before M08.
+
+**Status.** Accepted by the owner 2026-12-04.
+
+## D37 · Workspace erasure, TA-4 and Post-MVP charters approved · 2026-12-04
+
+**Choice.** [Platform §10](modules/platform/specification.md#10-workspace-erasure-runner-req-plt-013-pre-customer-chore) is approved, including the erasure ledger's copy outside the database and the mandatory re-application step after any restore. TA-4 adds `erasure_started_at` and the confirmation email to the Tenancy specification. Threat-model section 3e and the [Post-MVP charters](modules/post-mvp-charters.md) are accepted; the charters authorize no implementation (D15). This completes design program Phase 4.
+
+**Not settled.** The erasure waiting period (W10) and the backup location (D08).
 
 **Status.** Accepted by the owner 2026-12-04.
