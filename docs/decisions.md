@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15, D16, D17 and D24 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review.
+Status: D15, D16, D17 and D24 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2 and are in review.
 
 ## How to read this
 
@@ -17,6 +17,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | Confirm D05 and D06 business rules | They define report numbers and automation behavior | M07, M08 |
 | Confirm initial defaults: rate limits, password length (12–128), money cap and field limits | Proposed refinements in [security](security.md) and [validation](validation-standards.md), together with metadata-driven pipelines, E.164 phone storage, OpenAPI drift checks and reusable UI/security gates | Nothing today; tunable later |
 | Data retention and legal jurisdiction `[OPEN]` | Required before onboarding real customers ([security](security.md)) | Real customer onboarding |
+| Phase 2 gate: approve the [domain model](architecture/domain-model.md) and [module registry](architecture/module-registry.md); accept or change D01–D14 and D25–D28 | The domain model and boundaries bind every module specification. D01–D12 now have full records | Phase 3 and every module specification (D16) |
 | D20 target segments; review D18, D19 and D21–D23 | Segments shape the vision, personas and default configuration. The others set IDs, status labels, the MVP role model and two pre-M03/pre-deployment fixes | Final vision and personas (Phase 1); D22 before M03-C02; D23 before any deployment |
 
 ## Decision register
@@ -47,6 +48,10 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D22 | One database pool and transaction runner per process | Contexts share one pool and one unit of work instead of creating their own | Small refactor of the auth and health providers in M03-C02 | Proposed |
 | D23 | Derive client address from an explicit trusted-proxy list | Rate limits key on the real client, not the proxy | Misconfiguration can let clients spoof addresses; needs deployment tests | Proposed — required before any deployment |
 | D24 | Product scope and release plan (Phase 1 gate G1–G8) | MVP is CAP-001–CAP-023 unchanged; CSV import first after the MVP; workspace export and deletion release-gating before real customers unless legal review says otherwise; no operator console in the MVP; four Post-MVP waves; accounting, payment processing, bulk sending, telephony and e-signature outside the product | Import and erasure are not in the MVP demo; billing timing depends on the business model | Accepted by the owner 2026-12-04 |
+| D25 | Workspace erasure is the only hard delete | An Owner can have a whole workspace erased; an erasure ledger is re-applied after any backup restore | Erased data survives in backups for up to 30 days | In review |
+| D26 | Secret-bearing emails mint their secret at send time | Invitation, verification and reset links are created by the delivery handler, never stored in events or queues | A retried send invalidates the earlier link | In review |
+| D27 | MVP dependency order and loop resolutions | Actor context from the request pipeline; Audit depends on nothing; Tenancy owns a currency lock that Sales sets | One extra workspace column; pipeline step is mandatory for every controller | In review |
+| D28 | Emit an event only when a consumer is approved | MVP emits deal-won and email-delivery events only | Later consumers need a producer change first | In review (applied to the event catalog) |
 
 ## Adding a decision
 
@@ -56,7 +61,7 @@ Pending owner selection before any deployment: external email provider, domain, 
 
 ## Decision records
 
-The detailed records for D13 and D14 follow, unchanged. D01–D12 have only the register entries above.
+The detailed records for D13 and D14 follow, unchanged. Records for D01–D12 were written retroactively in design program Phase 2 (2026-12-04) and appear after D24; they describe the decisions as already followed and change none of them.
 
 ## D13 · Modular contract-first OpenAPI · 2026-12-02
 
@@ -185,3 +190,169 @@ Context for all of these: the owner's design brief of 2026-12-04 asks for a full
 **Consequences.** Requirements and the roadmap link to the scope document instead of keeping their own lists. G3 adds workspace erasure to the domain model (D25, proposed).
 
 **Status.** Accepted by the owner 2026-12-04.
+
+## Baseline decision records D01–D12 (written 2026-12-04)
+
+These record decisions the project has followed since the start. Writing them down changes nothing; each stays **Proposed** until the owner accepts, changes or rejects it.
+
+## D01 · Shared-schema modular monolith
+
+**Problem.** Many small businesses must share one affordable system without seeing each other's data.
+
+**Alternatives.** Separate database per workspace; separate schema per workspace; microservices per business capability.
+
+**Choice.** One application and one PostgreSQL database. Workspaces share tables; every tenant row carries `workspace_id`, links include it, and row-level security enforces it (see also D14).
+
+**Trade-offs.** Lowest cost and simplest operations. Isolation depends on correct RLS, composite foreign keys and tests. One workspace cannot be restored or moved on its own, which matters for erasure (D25) and future data residency (CAP-125).
+
+**Consequences.** Transaction-local tenant context; restricted app role without BYPASSRLS; cross-tenant tests on every feature. **Affected modules.** All. **Migration impact.** Changing the tenancy model later would touch every table. **Status.** Proposed.
+
+## D02 · Fixed roles and membership ownership
+
+**Problem.** Small teams need simple, predictable permissions.
+
+**Alternatives.** Custom roles and permission sets; per-record sharing; ownership by user rather than membership.
+
+**Choice.** Four fixed roles (Owner, Admin, Manager, Rep) with team-based manager scope. Records are owned by a membership, so ownership survives when a member is deactivated and is scoped to one workspace.
+
+**Trade-offs.** Easy to understand and test. No custom roles or sharing until CAP-042 (D21).
+
+**Affected modules.** TEN and every record-owning module. **Migration impact.** Custom roles later are additive if visibility stays in one Tenancy policy function (domain model §4). **Status.** Proposed.
+
+## D03 · Unique active contact email; one currency per workspace
+
+**Problem.** Duplicate contacts and mixed currencies make records and reports unreliable.
+
+**Alternatives.** Duplicate emails allowed with warnings; several currencies with exchange rates.
+
+**Choice.** An active contact's normalized email is unique in its workspace. Each workspace has one currency, fixed after its first deal.
+
+**Trade-offs.** Two people sharing an address (such as `info@`) cannot both be contacts with that email. Multi-currency is Advanced (CAP-124).
+
+**Consequences.** Partial unique index; currency lock (D27). **Affected modules.** CUS, TEN, SAL, ANL. **Status.** Proposed.
+
+## D04 · Same-origin cookie sessions with rotating opaque refresh tokens
+
+**Problem.** Browser sessions must resist token theft and script access.
+
+**Alternatives.** Tokens in localStorage; long-lived JWTs; bearer tokens across origins.
+
+**Choice.** HttpOnly cookies on the same origin, a 15-minute access token, and a 30-day rotating, opaque, hashed refresh token. Reusing an old refresh token revokes its whole family. CSRF token plus Origin check on unsafe requests.
+
+**Trade-offs.** Needs CSRF protection and serialized refresh. Not suited to third-party API clients, which will need API keys (CAP-062).
+
+**Affected modules.** IDN, web client. **Migration impact.** None; implemented in M02. **Status.** Proposed (implemented).
+
+## D05 · Current-state reports; explicit stage probabilities
+
+**Problem.** Reports need one definition the owner can trust.
+
+**Alternatives.** Immutable period snapshots; probabilities learned from historical conversion.
+
+**Choice.** Reports reflect deals as they are now. Each open stage has a set win probability. Definitions are in [requirements](requirements.md#report-definitions).
+
+**Trade-offs.** Reopening a deal changes past period totals.
+
+**Affected modules.** SAL, ANL. **Status.** Proposed — confirm before M08.
+
+## D06 · Onboarding task created once per deal
+
+**Problem.** A won deal needs a reliable hand-off without a workflow builder.
+
+**Alternatives.** A task on every win; configurable automation (CAP-071, Post-MVP).
+
+**Choice.** One fixed onboarding task the first time a deal is won, never again for that deal.
+
+**Trade-offs.** Re-winning creates nothing. Assignee, title and due date are not yet specified ([event catalog](architecture/event-catalog.md#evt-salesdeal-wonv1)).
+
+**Affected modules.** SAL (event), ENG (task). **Status.** Proposed — confirm before M07.
+
+## D07 · PostgreSQL outbox plus BullMQ, with reconciliation
+
+**Problem.** Background work (reminders, email) must survive crashes and never block the user.
+
+**Alternatives.** Enqueue to Redis directly after commit (lost on a crash between the two); a PostgreSQL-only job queue; an external message broker.
+
+**Choice.** Events are saved in the source transaction; a relay publishes them to BullMQ on Redis; reconciliation recovers stuck rows; consumers deduplicate.
+
+**Trade-offs.** Two stores to run and monitor. External effects such as email are at least once, not exactly once. A PostgreSQL-only queue would remove Redis from the job path; that was not chosen, and is worth revisiting only if Redis's operating cost becomes a problem.
+
+**Affected modules.** PLT, ENG, TEN, IDN. **Status.** Proposed.
+
+## D08 · Single server, no high availability
+
+**Problem.** The MVP must be cheap to host and simple to operate.
+
+**Alternatives.** Managed platform services; managed database; a highly available cluster.
+
+**Choice.** One server running all components, with encrypted off-site backups (RPO 24 h, RTO 2 h).
+
+**Trade-offs.** A single point of failure. The provider, domain and budget are not chosen.
+
+**Affected modules.** Operations. **Status.** Proposed — blocked on provider choice.
+
+## D09 · "Folio" provisional brand and restrained UI
+
+**Choice.** Provisional name and a calm, original visual style ([ui-design](ui-design.md)). Name and tokens can change without code restructuring.
+
+**Status.** Proposed.
+
+## D10 · One chore per agent turn with a human review gate
+
+**Choice.** Every change is one numbered chore, verified and reviewed before the next ([AGENTS.md](../AGENTS.md)). Slower, but each step is understood and tested. The design program follows the same gate per phase.
+
+**Status.** Proposed — in daily use.
+
+## D11 · Local mail catcher until M07, then durable email
+
+**Choice.** Mailpit receives all email locally. Production registration and recovery return 503 until real delivery exists (M07). There is no production release before M07.
+
+**Trade-offs.** Delivery reliability is untested until M07. **Status.** Proposed (local part implemented); provider blocked with D08.
+
+## D12 · API defaults and field limits fixed in contracts
+
+**Choice.** Default limits live in [validation standards](validation-standards.md); exact limits per field are fixed in each operation's YAML before it is implemented.
+
+**Status.** Proposed.
+
+## D25 · Workspace erasure is the only hard delete · 2026-12-04
+
+**Problem.** D24 (G3) makes workspace export and deletion release-gating before real customers. Elsewhere, Folio never hard-deletes.
+
+**Alternatives.** Soft-delete the workspace only (fails the purpose of erasure); per-workspace encryption keys destroyed on erasure (crypto-shredding), which also covers backups but adds key management (Advanced).
+
+**Choice (recommended).** An Owner can request erasure of the whole workspace. Tenancy orchestrates it; each owning module purges its own rows through a purge capability. An erasure ledger (workspace ID and time, no personal data) lives outside tenant data and is re-applied after any backup restore. Backups age out after 30 days, which customer-facing terms must state.
+
+**Open.** Confirmation steps, waiting period, export before erasure, and who besides the Owner may request it. These depend on the jurisdiction question.
+
+**Affected modules.** All. **Migration impact.** Each owning module needs a purge capability; MOD-TEN needs workspace lifecycle states. **Status.** In review.
+
+## D26 · Secret-bearing emails mint the secret at send time · 2026-12-04
+
+**Problem.** Invitation, verification and reset emails carry a secret link. The outbox stores event payloads in the database and queues, so a secret placed there would be stored in plain text.
+
+**Alternatives.** Encrypt the secret inside the payload; send directly after commit (lost if the process dies, today's approach under D11).
+
+**Choice (recommended).** The event carries only the record ID. The owning module's delivery handler creates the secret when it sends, stores its hash and sends the link. A later send invalidates earlier links for the same purpose.
+
+**Trade-offs.** If a send succeeds but its commit fails, a retry sends a second email and the first link stops working.
+
+**Affected modules.** TEN (from M03), IDN (at M07). **Migration impact.** None for schema; Identity's delivery path changes at M07. **Status.** In review.
+
+## D27 · MVP dependency order and loop resolutions · 2026-12-04
+
+**Problem.** The documented responsibilities imply two dependency loops: Tenancy ↔ Audit and Tenancy ↔ Sales ([module registry](architecture/module-registry.md#loops-found-and-how-they-are-broken-d27-proposed)).
+
+**Choice (recommended).** (1) A request pipeline runs authenticate → active membership → role permission before every controller and passes a verified actor context; modules receive it rather than calling Tenancy for coarse checks. Audit therefore depends on no module. (2) Tenancy stores `currency_locked_at` on the workspace; Sales sets it through `lockCurrency` in the first deal's transaction. (3) The layer order Platform → Identity, Audit → Tenancy → Customers → Sales → Leads → Engagement → Analytics is enforced by `pnpm architecture:check`.
+
+**Trade-offs.** Every controller must go through the pipeline, which the architecture gate should check. One additional workspace column.
+
+**Affected modules.** All MVP modules. **Migration impact.** Additive column in M03-C01. **Status.** In review.
+
+## D28 · Emit an event only when a consumer is approved · 2026-12-04
+
+**Choice.** A module emits a domain event only when a consumer is approved. Candidate names are kept in the [event catalog](architecture/event-catalog.md#3-candidate-events-not-emitted-in-the-mvp) so later work stays consistent.
+
+**Trade-offs.** A later consumer needs a small producer change. Avoids unused events that still need versioning and tests.
+
+**Status.** In review (applied to the event catalog).

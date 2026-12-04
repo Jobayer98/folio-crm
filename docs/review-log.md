@@ -373,3 +373,18 @@ Review steps for the owner: read the three product documents; answer G1–G8 in 
 ### 2026-12-04 · Design program Phase 1 · APPROVED
 
 Owner decision in session: accept gate decisions G1–G8 as recommended (recorded as D24) and commit Phase 1 (`c2e6c54`). This change marks the scope accepted, replaces the requirements' and roadmap's own scope lists with links to `product/scope.md` (D17), and updates the tracker. Still open: the five vision questions (business model, segments, validation, targets, jurisdiction) and D20. Next: Phase 2.
+
+### 2026-12-04 · Design program Phase 2 · REVIEW
+
+Global architecture. Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Created — `docs/architecture/domain-model.md` (entity map, 13 aggregates, lifecycles, visibility model, 30 invariants BR-IDN/TEN/AUD/CUS/LEA/SAL/ENG, cross-aggregate consistency, tenant boundary, retention, workflow participants, extension points), `docs/architecture/module-registry.md` (10 MVP and 12 reserved module codes, layer order, 17-row dependency matrix, prohibited access, contract versioning), `docs/architecture/event-catalog.md` (envelope, 4 MVP events, 6 candidate events, background jobs, versioning).
+- Updated — `docs/decisions.md` (retroactive records for D01–D12 with statuses unchanged; D25–D28; Phase 2 owner-gate row), `docs/architecture.md` and `docs/database-design.md` (pointers only, no rule changed), `docs/planning/design-program.md`, `docs/README.md`, `docs/progress.md`, this file.
+
+Checks: a scripted check of every relative link and heading anchor across `docs/` found 0 problems. Mermaid diagrams were not rendered. No code checks were rerun, because no code changed.
+
+Findings raised by this phase: two dependency loops implied by the documents (Tenancy ↔ Audit, Tenancy ↔ Sales), with resolutions proposed in D27; secret links would be stored in plain text if sent through the outbox (D26); a backup restore could bring back an erased workspace unless an erasure ledger is re-applied (D25); `leads.lead-converted` has no MVP consumer, so it is not emitted (D28). New `[OPEN]` items are listed in the domain model per owning module.
+
+Review steps for the owner: read the domain model §4 (visibility) and §5 (invariants), the module registry §2 (loops), and decisions D25–D28. Then accept or change D01–D14. Expected outcome: Phase 2 approved; Phase 3 (workflows) starts with the workspace lifecycle, which is on M03's critical path.

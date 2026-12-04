@@ -47,7 +47,7 @@ There are no custom-field tables or free-form JSON value columns in the MVP.
 | Audit | `audit_logs` |
 | Reliability infrastructure | `idempotency_keys`, `outbox_events`, `processed_events`. The command owner defines key scope and result semantics. The producer owns the event contract; the consumer owns the effect |
 
-Analytics and Health own no tables.
+Analytics and Health own no tables. Aggregates, relationships, lifecycles and invariants (`BR-*`) are in the [domain model](architecture/domain-model.md) (Phase 2 draft). Proposed additions not yet in the tables above: `workspaces.currency_locked_at` (D27) and workspace erasure states (D25).
 
 ## Rules for engineers
 
