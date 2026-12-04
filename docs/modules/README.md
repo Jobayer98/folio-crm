@@ -12,8 +12,8 @@ Each module gets a specification that says exactly what it must do, what it stor
 
 | Module | Specification | Acceptance criteria | Milestone | Status | Readiness |
 |---|---|---|---|---|---|
-| MOD-IDN Identity | [specification](identity/specification.md) | Inline (retrospective) | M02 (built) | Draft for review | Built; gaps listed in section N |
-| MOD-TEN Tenancy | [specification](tenancy/specification.md) | [criteria](tenancy/acceptance-criteria.md) | M03 | Draft for review | Blocked (section N) |
+| MOD-IDN Identity | [specification](identity/specification.md) | Inline (retrospective) | M02 (built) | Approved (D30) | Built; I-1, I-2 decisions due before production |
+| MOD-TEN Tenancy | [specification](tenancy/specification.md) | [criteria](tenancy/acceptance-criteria.md) | M03 | Approved (D30) | Blocked (section N) |
 | MOD-AUD Audit | — | — | M03 | Next | — |
 | MOD-CUS Customers | — | — | M04 | Not started | — |
 | MOD-LEA Leads | — | — | M04–M05 | Not started | — |

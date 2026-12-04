@@ -1,6 +1,6 @@
 # MOD-TEN Tenancy: specification
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D30), including every item it proposed. Readiness: **Blocked** (section N).
 Purpose: exactly what Tenancy must do in M03 and later, so the M03 chores can be built without inventing rules.
 Depends on: [module index](../README.md) (template), [WF-01, WF-02, WF-16, WF-17](../../workflows/workspace-lifecycle.md), [domain model](../../architecture/domain-model.md), [module registry](../../architecture/module-registry.md), [requirements](../../requirements.md) R02, R03, R14, decisions D01, D02, D14, D22, D25–D27, D29.
 Authoritative for: `REQ-TEN-*`, `US-TEN-*`, `BR-TEN-*` (extending the domain model's), permission identifiers, Tenancy tables and operation IDs. Acceptance criteria are in [acceptance-criteria.md](acceptance-criteria.md).
@@ -30,7 +30,7 @@ Priority: Must unless noted. Release: M03 unless noted.
 |---|---|---|---|
 | REQ-TEN-001 | R02 | A verified user creates a workspace with name, currency and timezone and becomes its Owner atomically, with a required idempotency key | BR-TEN-001, 020–022 |
 | REQ-TEN-002 | R02 | A user lists their active memberships and switches between them | BR-TEN-010 |
-| REQ-TEN-003 | R02 | Members read workspace settings; Owner and Admin change name and timezone, and currency until it is locked (*proposed in this specification*) | BR-TEN-005, 021 |
+| REQ-TEN-003 | R02 | Members read workspace settings; Owner and Admin change name and timezone, and currency until it is locked (*settled by this specification, D30*) | BR-TEN-005, 021 |
 | REQ-TEN-004 | R02 | Sales locks the currency when the first deal is created (D27) | BR-TEN-005 |
 | REQ-TEN-005 | R02 | Owner and Admin invite an address with role Admin, Manager or Rep, within BR-TEN-004 | BR-TEN-012–015 |
 | REQ-TEN-006 | R02 | Owner and Admin list, resend and revoke pending invitations | BR-TEN-013, 014 |
@@ -38,7 +38,7 @@ Priority: Must unless noted. Release: M03 unless noted.
 | REQ-TEN-008 | R02, R03 | Owner and Admin change a member's role within BR-TEN-004; removing Manager removes team-manager flags (W6) | BR-TEN-001, 004, 017 |
 | REQ-TEN-009 | R02 | Owner and Admin deactivate a member; never the last active Owner; Admins never an Owner | BR-TEN-001, 004, 018 |
 | REQ-TEN-010 | R03 | Owner and Admin create, rename and delete teams, add and remove active members, and set team-manager flags on Manager-role members | BR-TEN-006, 017, 019 |
-| REQ-TEN-011 | R03 | All active members list members (name, role, status) and teams; only Owner and Admin see member emails (*proposed in this specification*) | BR-TEN-010 |
+| REQ-TEN-011 | R03 | All active members list members (name, role, status) and teams; only Owner and Admin see member emails (*settled by this specification, D30*) | BR-TEN-010 |
 | REQ-TEN-012 | R03 | Resolve the actor for every workspace request and check role permissions before any controller runs (D27) | BR-TEN-030 |
 | REQ-TEN-013 | R03 | Provide each module's visibility scope and active-member checks (registry row 3) | BR-TEN-010, 011 |
 | REQ-TEN-014 | R14 | Audit every Tenancy change in the same transaction | BR-AUD-001 |
@@ -78,7 +78,7 @@ Rules BR-TEN-001 to 011 are defined in the [domain model](../../architecture/dom
 | BR-TEN-016 | Preview and acceptance require a signed-in user whose verified normalized email equals the invitation's | W4 |
 | BR-TEN-017 | The team-manager flag exists only on Manager-role memberships; changing the role away from Manager clears it in the same transaction | W6 |
 | BR-TEN-018 | Deactivation keeps record ownership and team membership; a Deactivated membership cannot be set as owner or assignee (BR-TEN-011) | W7 |
-| BR-TEN-019 | Deleting a team deletes its team-member rows only; members and records are untouched (*proposed in this specification*) | — |
+| BR-TEN-019 | Deleting a team deletes its team-member rows only; members and records are untouched (*settled by this specification, D30*) | — |
 | BR-TEN-020 | Workspace currency is an ISO 4217 code with exactly two minor units, from the allowlist in `packages/contracts` | W2 |
 | BR-TEN-021 | Workspace timezone is a valid IANA zone name; name is 1–200 code points, trimmed, no control characters | Requirements, validation |
 | BR-TEN-022 | Workspace creation needs an `Idempotency-Key`, a per-user creation rate limit, and the per-user cap on Owner memberships (value `[OPEN]`, W3) | W3 |
@@ -167,7 +167,7 @@ Conventions from [API contracts](../../api-contracts.md#conventions). Workspace-
 | `requestErasure` | POST `/{workspaceId}/erasure` | Owner role | `{password, confirmName}` | 202 `{erasureDueAt}` | 400, 403, 409 `ALREADY_REQUESTED`, 429 |
 | `cancelErasure` | DELETE `/{workspaceId}/erasure` | Owner role | — | 204 | 404, 409 `NOT_REQUESTED` |
 
-The invitation token travels in the URL fragment and is posted in the body, as verification does today. Proposed initial rate limits, to be confirmed with the other defaults ([decisions](../../decisions.md#decisions-needing-the-owner)): workspace creation 5 per hour per user; invitations 50 per hour per workspace; preview and accept 20 per 15 minutes per user; erasure requests 5 per hour per user. `requestErasure` and `cancelErasure` ship in the pre-customer erasure chore, not M03.
+The invitation token travels in the URL fragment and is posted in the body, as verification does today. Initial rate limits, accepted with this specification (D30) and tunable from observed traffic: workspace creation 5 per hour per user; invitations 50 per hour per workspace; preview and accept 20 per 15 minutes per user; erasure requests 5 per hour per user. `requestErasure` and `cancelErasure` ship in the pre-customer erasure chore, not M03.
 
 ## H. Cross-module contracts
 
@@ -209,7 +209,7 @@ Prohibited: other modules reading Tenancy tables, caching a scope across request
 | `teams.manage` | ✓ | ✓ | | |
 | `audit.read` | ✓ | ✓ | | |
 
-Note on Admin role changes: requirements say only the Owner can appoint an Admin and an Admin cannot modify an Owner's membership. Whether an Admin may change or deactivate **another Admin** is not stated. *Proposed in this specification:* no; Admin-to-Admin changes need the Owner role.
+Note on Admin role changes: requirements say only the Owner can appoint an Admin and an Admin cannot modify an Owner's membership. Whether an Admin may change or deactivate **another Admin** is not stated. *Settled by this specification (D30):* no; Admin-to-Admin changes need the Owner role.
 
 **Abuse cases and controls**
 
@@ -283,13 +283,13 @@ Risks: RLS mistakes leak data (mitigated by TC-TEN-004 in every later milestone)
 
 **Blocked.** Implementation of M03 may not start until each box is checked.
 
-- [ ] This specification approved, including items *proposed in this specification* (REQ-TEN-003 settings rights, REQ-TEN-011 email visibility, BR-TEN-019 team deletion, Admin-on-Admin rule, routes)
+- [x] This specification approved, including REQ-TEN-003 settings rights, REQ-TEN-011 email visibility, BR-TEN-019 team deletion, the Admin-on-Admin rule and routes (D30)
 - [ ] D01 (shared schema and RLS), D02 (fixed roles) and D14 (bounded contexts) accepted. All three are Proposed or In review
 - [ ] D22 (shared pool) accepted. Proposed
 - [ ] Threat model for M03 written (security.md `[TODO]`, design program Phase 5, pulled forward)
 - [ ] Audit specification approved (for M03-C03)
 - [ ] Platform specification's idempotency section approved (for M03-C01, W3)
 - [ ] Per-user cap on owned workspaces set (W3)
-- [ ] Proposed rate-limit values confirmed or replaced
+- [x] Initial rate-limit values accepted (D30)
 - [x] Workflows WF-01, WF-02, WF-16 accepted (D29)
 - [x] Domain model, registry and event contracts accepted (Phase 2)

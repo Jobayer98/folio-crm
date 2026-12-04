@@ -1,6 +1,6 @@
 # MOD-IDN Identity: specification (retrospective)
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04). Documents behaviour built and tested in M02 at commit `e34a46c`; changes nothing that is built. Planned additions are marked.
+Status: Approved 2026-12-04 (D30). Documents behaviour built and tested in M02 at commit `e34a46c`; changes nothing that is built. Planned additions are marked.
 Purpose: the single statement of what Identity does, so later modules and the Tenancy pipeline can rely on it.
 Depends on: [module index](../README.md) (template), [requirements](../../requirements.md) R01, [API contracts](../../api-contracts.md#implemented-identity-behavior), [security](../../security.md#identity-and-access), decisions D04, D11, D22, D23, D26, D27.
 Authoritative for: Identity requirements (`REQ-IDN-*`), rules (`BR-IDN-*`) and acceptance criteria (`AC-IDN-*`). The wire contract is the YAML in `docs/openapi/modules/auth/`.

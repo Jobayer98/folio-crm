@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D29 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2.
+Status: D15–D17 and D24–D30 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2.
 
 ## How to read this
 
@@ -53,6 +53,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D27 | MVP dependency order and loop resolutions | Actor context from the request pipeline; Audit depends on nothing; Tenancy owns a currency lock that Sales sets | One extra workspace column; pipeline step is mandatory for every controller | Accepted by the owner 2026-12-04 |
 | D28 | Emit an event only when a consumer is approved | MVP emits deal-won and email-delivery events only | Later consumers need a producer change first | Accepted by the owner 2026-12-04 |
 | D29 | Workflow decisions W1–W11 (Phase 3 gate) | No server-seeded pipeline; two-decimal currencies; idempotent workspace creation in M03; invitation, re-invite, team-manager and departure rules; lead duplicate hints; conversion ownership; erasure mechanics; timeline composition | Idempotency moves to M03; one accepted email-existence disclosure; erasure needs a roadmap chore | Accepted by the owner 2026-12-04 |
+| D30 | Identity and Tenancy specifications approved | Identity documents built behaviour; Tenancy fixes M03's requirements, data, operations and role matrix, including the rules it settled and its initial rate limits | Rate limits are starting values, tuned from traffic | Accepted by the owner 2026-12-04 |
 
 ## Adding a decision
 
@@ -369,3 +370,11 @@ These record decisions the project has followed since the start. Writing them do
 **Still to set.** The cap on workspaces per user (W3) and the erasure waiting period (W10).
 
 **Consequences.** M03 scope grows (idempotency, currency lock, invitation revocation). A chore for workspace erasure is required before real customers (Phase 7). **Affected modules.** TEN, LEA, CUS, SAL, ENG, PLT. **Status.** Accepted by the owner 2026-12-04.
+
+## D30 · Identity and Tenancy specifications approved · 2026-12-04
+
+**Choice.** The [Identity](modules/identity/specification.md) and [Tenancy](modules/tenancy/specification.md) specifications are approved as proposed. This settles: Owner and Admin edit workspace name and timezone, and currency until the first deal (REQ-TEN-003); only Owner and Admin see member emails (REQ-TEN-011); deleting a team removes only its member links (BR-TEN-019); an Admin cannot change or deactivate another Admin; the proposed web routes; initial rate limits of 5 workspace creations per hour per user, 50 invitations per hour per workspace, 20 previews or accepts per 15 minutes per user and 5 erasure requests per hour per user.
+
+**Not settled by this approval.** Identity gaps I-1 (registration reveals registered addresses) and I-2 (no compromised-password check), both due before production; the per-user cap on owned workspaces (W3). Tenancy stays **Blocked** until the remaining items in its readiness checklist are done.
+
+**Status.** Accepted by the owner 2026-12-04.

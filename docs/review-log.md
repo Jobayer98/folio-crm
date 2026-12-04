@@ -426,3 +426,7 @@ Facts checked against the code for the Identity specification: operation IDs in 
 Findings raised by this step: registration reveals that an address is registered (I-1); no compromised-password check exists despite the security standard (I-2); `Retry-After` states the full window (I-4); requirements do not say whether an Admin may change another Admin (proposed: no); the Platform idempotency section is now a prerequisite for M03-C01 (W3).
 
 Review steps for the owner: read both specifications, decide the items marked *proposed in this specification*, and decide I-1 and I-2 (needed before production, not before M03). Expected outcome: Identity accepted as documentation of built behaviour; Tenancy approved, after which its remaining blockers are D01, D02, D14, D22, the threat model, and the Audit and Platform (idempotency) specifications.
+
+### 2026-12-04 · Design program Phase 4 (Identity, Tenancy) · APPROVED
+
+Owner decision in session: approve the Identity and Tenancy specifications as proposed (recorded as D30); commit (`7eb52da`). This change marks both specifications and the Tenancy criteria approved, records the settled rules and initial rate limits, and updates the index and owner list. Tenancy remains Blocked on D01, D02, D14, D22, the threat model, the Audit specification, the Platform idempotency section and the owned-workspace cap.

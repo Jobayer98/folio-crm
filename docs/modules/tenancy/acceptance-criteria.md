@@ -1,6 +1,6 @@
 # MOD-TEN Tenancy: acceptance criteria
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04).
+Status: Approved 2026-12-04 (D30).
 Purpose: objectively testable criteria for every Tenancy requirement, mapped to workflows and tests.
 Depends on: [specification](specification.md), [workspace lifecycle workflows](../../workflows/workspace-lifecycle.md).
 Authoritative for: `AC-TEN-*`. Test IDs (`TC-TEN-*`) are defined in specification section L.
