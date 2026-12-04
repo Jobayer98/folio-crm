@@ -1,0 +1,123 @@
+# Threat model
+
+Status: Draft for owner review (design program Phase 4, pulled forward from Phase 5; 2026-12-04). Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
+Purpose: what could go wrong, how Folio prevents it, how each prevention is tested, and which risks remain. Replaces the `[TODO]` in [security](../security.md).
+Depends on: [security](../security.md), [domain model](domain-model.md), [module registry](module-registry.md), [Tenancy](../modules/tenancy/specification.md), [Audit](../modules/audit/specification.md) and [Platform](../modules/platform/specification.md) specifications, decisions D01, D04, D22–D27, D29–D31.
+Authoritative for: threat IDs (`TM-*`), accepted residual risks and the security changes this analysis proposes.
+
+## In plain terms
+
+The worst thing that can happen to Folio is one business seeing another's data. Next come a member giving themselves more power than their role allows, someone joining a workspace they weren't invited to, and evidence of changes being lost. Each risk below is matched to the protections in the design and to the test that proves it. Some risks are accepted on purpose; they are listed at the end so the owner can see them. The analysis found three small gaps in the approved Tenancy specification, proposed as additions.
+
+## 1. System and trust boundaries
+
+```mermaid
+flowchart LR
+  subgraph Internet
+    B[Browser]
+    X[Attacker]
+  end
+  subgraph Server["Single server (D08)"]
+    C[Caddy<br/>TLS, routing]
+    W[Web app]
+    A[API]
+    K[Worker]
+    P[(PostgreSQL<br/>RLS)]
+    R[(Redis)]
+  end
+  M[Email provider]
+  O[Operator, CI]
+  B -- "TB1 HTTPS" --> C
+  X -. "TB1" .-> C
+  C --> W
+  C -- "TB2 /api" --> A
+  A -- "TB3 app role" --> P
+  A --> R
+  K -- "TB3 app role" --> P
+  K --> R
+  K -- "TB4" --> M
+  O -- "TB5 deploy, migrate, restore" --> Server
+```
+
+| Boundary | Crossing | Main controls |
+|---|---|---|
+| TB1 Internet → proxy | All traffic | HTTPS, HSTS after verification, no other public ports |
+| TB2 Proxy → API | API requests | Session cookies, CSRF plus Origin, strict input DTOs, rate limits, trusted-proxy rule (D23) |
+| TB3 API or worker → database | Every query | Restricted app role, no `BYPASSRLS`, transaction-local context (D31), composite tenant foreign keys |
+| TB4 Worker → email provider | Outbound mail | Secrets minted at send time (D26); no customer data beyond what the message needs |
+| TB5 Operator and CI → server | Deploys, migrations, restores | Separate migration role, secrets outside git, owner approval for deploys, erasure ledger re-applied on restore (D25) |
+
+## 2. Assets
+
+| ID | Asset | Why it matters |
+|---|---|---|
+| AS-1 | Tenant business data (records, members, settings) | Cross-tenant exposure is a critical failure (OBJ-05) |
+| AS-2 | Credentials and sessions | Account takeover |
+| AS-3 | Invitation, verification and reset secrets | Joining a workspace or taking over an account |
+| AS-4 | Roles, memberships and team-manager flags | They decide every other permission |
+| AS-5 | Audit trail | Accountability and dispute resolution |
+| AS-6 | Availability | A single server with no high availability (D08) |
+| AS-7 | Server secrets (database and Redis passwords, provider keys) | Full compromise |
+
+Threat sources: anonymous internet users; members of other workspaces; malicious members of the same workspace (Rep, Manager, Admin); holders of a stolen session; a compromised dependency; operator mistakes.
+
+## 3. Threats in M03 scope
+
+STRIDE: **S** spoofing, **T** tampering, **R** repudiation, **I** information disclosure, **D** denial of service, **E** elevation of privilege.
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-01 | I | A member of A requests B's records by guessing or reusing IDs (IDOR) | Membership resolved per request; RLS on every tenant table; hidden looks like missing (404) | AC-TEN-020, AC-TEN-021 | Low |
+| TM-02 | I, T | A code path runs SQL without tenant context and reads or writes everything | Policies deny when context is absent; app role has no `BYPASSRLS`; only the unit of work sets context; no module creates its own pool (BR-PLT-001, enforced by the architecture gate) | AC-PLT-003, AC-TEN-022 | Low |
+| TM-03 | I | A pooled connection keeps workspace A's context for the next request | Context is transaction-local (`set_config(..., true)`) | AC-PLT-002, AC-TEN-023 | Low |
+| TM-04 | I | Pre-membership policies over-reach: a user reads others' memberships, or an invitation lookup reads other invitations | Policies keyed to the user's own ID or the exact token hash; settings used only for those three operations (D31) | AC-PLT-005, AC-PLT-006 | Low, if D31 is accepted |
+| TM-05 | E | An Admin makes someone Owner or Admin, changes another Admin, or a Rep promotes themselves | Server-side role matrix, deny by default (BR-TEN-030) | AC-TEN-019, AC-TEN-026, AC-TEN-027 | Low |
+| TM-06 | E, T | Mass assignment: the client sends `workspaceId`, `role`, owner or audit fields in a body | Strict DTOs reject unknown fields; workspace from the path and actor context only | AC-TEN-021, validation standards | Low |
+| TM-07 | S | Someone uses a forwarded, intercepted or leaked invitation link | Verified email must match; single use; secret only in the URL fragment; 7-day expiry; revocation; resend invalidates | AC-TEN-031, AC-TEN-033, AC-TEN-037, AC-TEN-038 | Low |
+| TM-08 | I | The wrong person learns which workspace invited an address | Preview requires the matching signed-in user; the mismatch message masks the invited address | AC-TEN-031 | Low |
+| TM-09 | D, E | The last Owner is demoted, or two Owners demote each other at once, leaving no Owner | Owner set locked and re-checked in one transaction (BR-TEN-001) | AC-TEN-028, AC-TEN-029 | Low. A malicious Owner can still remove other Owners: accepted (§5) |
+| TM-10 | T | Audit entries are skipped, edited or deleted | Written in the change's transaction; app role has no UPDATE or DELETE | AC-AUD-001–004 | A database administrator can still alter rows: accepted (§5) |
+| TM-11 | R | An Admin denies having changed a role or deactivated someone | Audit entry with actor and request ID | AC-AUD-001, AC-PLT-013 | Low |
+| TM-12 | D | Mass workspace creation, or invitations used to send unwanted email to third parties | Fail-closed rate limits; ownership cap (W3); invitations only from verified users | AC-TEN-006, AC-TEN-034 | **Medium**: limits are per workspace, so one user could invite from several workspaces. Proposal P-3 |
+| TM-13 | S, T | A malicious site makes a signed-in member's browser call a Tenancy operation (CSRF) | CSRF token plus exact Origin on every unsafe request, as built for Identity | Not explicit in the Tenancy criteria | **Gap**: proposal P-1 |
+| TM-14 | I | After switching workspaces or being deactivated, cached data from the old workspace stays on screen | Scoped query keys; cancel and clear on switch ([ui-design](../ui-design.md#api-integration)) | AC-TEN-010 | Low |
+| TM-15 | E | A deactivated member keeps working with a still-valid session | Membership checked on every request, never cached | AC-TEN-017, AC-TEN-042 | Low |
+| TM-16 | I | Errors or logs reveal SQL, emails, tokens or cookies | Generic errors with request IDs; redaction rules; tokens never logged | AC-PLT-013; Identity tests | Medium until structured logging and its redaction tests (M09-C02) |
+| TM-17 | T | A client forges `X-Request-Id` to confuse logs and audit | Adopted only from a trusted proxy and a safe pattern | AC-PLT-014 | Low |
+| TM-18 | D | A stolen Owner session erases the workspace | Password re-entry, typed name, waiting period with cancel, notice email (W10) | WF-17.AC1–AC4 (erasure chore) | Low once built; not in M03 |
+| TM-19 | T | Currency changed after deals exist, corrupting amounts | Currency lock set in the first deal's transaction (D27) | AC-TEN-012 | Low |
+| TM-20 | I | Reps harvest member email addresses | Emails visible to Owner and Admin only (REQ-TEN-011) | AC-TEN-015 | Low |
+| TM-21 | I, E | Script in a workspace, team or member name runs in another member's browser (stored XSS) | React escaping, no raw HTML rendering, CSP ([security](../security.md#input-and-output)) | Not explicit in the Tenancy criteria | **Gap**: proposal P-2 |
+| TM-22 | T, E | A compromised or vulnerable dependency | Pinned lockfile, `pnpm audit` and secret scanning in CI, reviewed upgrades | CI | Medium: 5 moderate advisories open ([progress](../progress.md#known-limitations-today)) |
+
+## 4. Proposals from this analysis
+
+Each changes an approved specification, so it needs owner approval.
+
+| # | Proposal | Closes |
+|---|---|---|
+| P-1 | Add **AC-TEN-050**: for every unsafe Tenancy operation, a request without the CSRF token, with a wrong token, or with a foreign `Origin` returns 403 and changes nothing | TM-13 |
+| P-2 | Add **AC-TEN-051**: a workspace, team or member name containing `<script>` or HTML renders as plain text everywhere it appears | TM-21 |
+| P-3 | Add **BR-TEN-024**: invitations are also limited per inviting user across all workspaces (initial value: the same 50 per hour), alongside the per-workspace limit | TM-12 |
+
+## 5. Accepted risks
+
+Listed so they are deliberate, not accidental.
+
+| Risk | Why accepted | Revisit |
+|---|---|---|
+| A malicious Owner can do anything in their workspace, including removing other Owners | Owners are the business's own top authority (D02) | Custom roles (CAP-042) |
+| A database administrator can alter audit rows | MVP has no tamper-evident log | CAP-123 |
+| Workspace-wide email uniqueness reveals that a contact address is in use (W8) | Needed for D03; reveals existence only | If D03 changes |
+| Registration reveals whether an address has an account (Identity I-1) | **Not yet accepted**: owner decision due before production | Identity I-1 |
+| A single server is a single point of failure | Cost (D08) | CAP-125 |
+
+## 6. Later milestones (outline, completed before each starts)
+
+| Milestone | Threats to analyse |
+|---|---|
+| M04 | Visibility leaks through counts, duplicate hints and owner filters; unassigned-record claiming |
+| M05 | Double conversion and idempotency scope; lock-order deadlocks as denial of service; stage manipulation across pipelines |
+| M06–M07 | Timeline leaks; reminders to unauthorized recipients; tenant context taken from queue payloads; replay of failed jobs |
+| M08 | Filter trees that bypass scope through OR; cursor tampering; report scope; expensive queries as denial of service |
+| M10 | TLS, headers, backups, restore and erasure ledger, secrets handling, exposed ports |

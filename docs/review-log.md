@@ -430,3 +430,16 @@ Review steps for the owner: read both specifications, decide the items marked *p
 ### 2026-12-04 · Design program Phase 4 (Identity, Tenancy) · APPROVED
 
 Owner decision in session: approve the Identity and Tenancy specifications as proposed (recorded as D30); commit (`7eb52da`). This change marks both specifications and the Tenancy criteria approved, records the settled rules and initial rate limits, and updates the index and owner list. Tenancy remains Blocked on D01, D02, D14, D22, the threat model, the Audit specification, the Platform idempotency section and the owned-workspace cap.
+
+### 2026-12-04 · Design program Phase 4 (Audit, Platform, threat model) · REVIEW
+
+The remaining M03 prerequisites. Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Created — `docs/modules/audit/{specification,acceptance-criteria}.md` (REQ-AUD-001–005, BR-AUD-001–006, table and grants, `append` contract, list operation for M09, AC-AUD-001–012), `docs/modules/platform/{specification,acceptance-criteria}.md` (sections 1–6 in full: pool and unit of work, context-keyed bootstrap access, request IDs, idempotency, rate limiting, roles; sections 7–10 outlined; AC-PLT-001–014), `docs/architecture/threat-model.md` (trust boundaries TB1–TB5, assets, TM-01–TM-22 mapped to criteria, proposals P-1–P-3, accepted risks, later-milestone outline).
+- Updated — `docs/security.md` (threat-model pointer replaces the `[TODO]`), `docs/decisions.md` (D31 proposed), `docs/modules/README.md`, `docs/planning/design-program.md`, `docs/README.md`, `docs/progress.md`, this file.
+
+Findings raised by this step: pre-membership access can avoid any RLS bypass (D31); erasure purge order must follow foreign keys, not code layers, because Audit references memberships (Platform §10 corrects W10's wording); the Audit foreign key may need a schema-to-schema import that the architecture gate must allow; Tenancy's approved criteria lack explicit CSRF and stored-XSS checks, and invitation limits are per workspace only (P-1 to P-3).
+
+Review steps for the owner: read the Audit and Platform specifications (sections 1–6), the threat model's §3–§5 and D31. Expected outcome: approvals plus answers to P-1 to P-3. The remaining M03 blockers would then be D01, D02, D14, D22 and the owned-workspace cap.

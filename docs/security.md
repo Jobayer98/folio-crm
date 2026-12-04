@@ -18,7 +18,7 @@ Status: Proposed baseline, mandatory from the first chore. Review target: OWASP 
 
 Threat actors considered: anonymous abusers, holders of stolen sessions, malicious workspace members, cross-tenant ID guessing (IDOR), injection, leaked secrets, compromised dependencies and unreliable background jobs.
 
-`[TODO]` A threat model with trust boundaries and data flows, to be written before M03.
+Threat model: [architecture/threat-model.md](architecture/threat-model.md) (system boundaries and M03 scope, drafted 2026-12-04; each later milestone adds its section before it starts).
 `[OPEN]` Data retention, deletion policy and legal jurisdiction need owner approval before real customers are onboarded.
 
 ## Rules for engineers

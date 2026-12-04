@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D30 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2.
+Status: D15–D17 and D24–D30 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31 comes from Phase 4 and is in review.
 
 ## How to read this
 
@@ -54,6 +54,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D28 | Emit an event only when a consumer is approved | MVP emits deal-won and email-delivery events only | Later consumers need a producer change first | Accepted by the owner 2026-12-04 |
 | D29 | Workflow decisions W1–W11 (Phase 3 gate) | No server-seeded pipeline; two-decimal currencies; idempotent workspace creation in M03; invitation, re-invite, team-manager and departure rules; lead duplicate hints; conversion ownership; erasure mechanics; timeline composition | Idempotency moves to M03; one accepted email-existence disclosure; erasure needs a roadmap chore | Accepted by the owner 2026-12-04 |
 | D30 | Identity and Tenancy specifications approved | Identity documents built behaviour; Tenancy fixes M03's requirements, data, operations and role matrix, including the rules it settled and its initial rate limits | Rate limits are starting values, tuned from traffic | Accepted by the owner 2026-12-04 |
+| D31 | Pre-membership access through context-keyed RLS policies | Listing one's workspaces, creating a workspace and looking up an invitation use narrow row-level-security policies keyed on transaction settings, with no privileged role or function | Three extra policies to test; settings must only come from verified sources | In review |
 
 ## Adding a decision
 
@@ -378,3 +379,15 @@ These record decisions the project has followed since the start. Writing them do
 **Not settled by this approval.** Identity gaps I-1 (registration reveals registered addresses) and I-2 (no compromised-password check), both due before production; the per-user cap on owned workspaces (W3). Tenancy stays **Blocked** until the remaining items in its readiness checklist are done.
 
 **Status.** Accepted by the owner 2026-12-04.
+
+## D31 · Pre-membership access through context-keyed RLS policies · 2026-12-04
+
+**Problem.** Three operations happen before or across memberships: creating a workspace, listing one's own workspaces, and looking up an invitation by its secret. The [architecture](architecture.md#tenant-isolation-in-the-database) calls for "narrowly scoped privileged operations" for them, which means a role or function that can bypass row-level security.
+
+**Alternatives.** `SECURITY DEFINER` functions owned by the table owner; a separate login role with `BYPASSRLS`; **policies keyed on transaction-local settings**.
+
+**Choice (recommended).** Policies keyed on `app.user_id` (own memberships, own workspaces, own idempotency keys) and `app.invitation_token_hash` (the single matching invitation). Workspace creation needs neither: the service generates the ID and sets `app.workspace_id` to it before inserting. Details in the [Platform specification §2](modules/platform/specification.md#2-context-and-bootstrap-access-req-plt-002-006).
+
+**Trade-offs.** No code path anywhere can bypass RLS, which removes the riskiest kind of exception. In exchange, three policies need their own tests (AC-PLT-005, AC-PLT-006), and the unit of work must set these settings only from verified sources.
+
+**Consequences.** Tenancy specification section F's "separate DB functions or role" becomes "context-keyed policies". The architecture's bootstrap paragraph is updated on acceptance. **Affected modules.** PLT, TEN, IDN (supplies the user ID). **Migration impact.** Policies added in M03-C01, M03-C02 and M03-C04. **Status.** In review.

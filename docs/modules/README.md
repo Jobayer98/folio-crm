@@ -14,13 +14,13 @@ Each module gets a specification that says exactly what it must do, what it stor
 |---|---|---|---|---|---|
 | MOD-IDN Identity | [specification](identity/specification.md) | Inline (retrospective) | M02 (built) | Approved (D30) | Built; I-1, I-2 decisions due before production |
 | MOD-TEN Tenancy | [specification](tenancy/specification.md) | [criteria](tenancy/acceptance-criteria.md) | M03 | Approved (D30) | Blocked (section N) |
-| MOD-AUD Audit | — | — | M03 | Next | — |
+| MOD-AUD Audit | [specification](audit/specification.md) | [criteria](audit/acceptance-criteria.md) | M03 (list M09) | Draft for review | Blocked (section N) |
 | MOD-CUS Customers | — | — | M04 | Not started | — |
 | MOD-LEA Leads | — | — | M04–M05 | Not started | — |
 | MOD-SAL Sales | — | — | M05 | Not started | — |
 | MOD-ENG Engagement | — | — | M06–M07 | Not started | — |
 | MOD-ANL Analytics | — | — | M08 | Not started | — |
-| MOD-PLT Platform reliability | — | — | M03 (idempotency, W3), M05–M07 | Not started; its idempotency section is needed for M03 | — |
+| MOD-PLT Platform reliability | [specification](platform/specification.md) | [criteria](platform/acceptance-criteria.md) (M03 scope) | M03, M05–M07, pre-customer | Draft for review: sections 1–6 full, 7–10 outline | Blocked (section N) |
 
 ## Template (MVP modules)
 
@@ -44,6 +44,8 @@ Each module gets a specification that says exactly what it must do, what it stor
 **OpenAPI timing.** The YAML for a module's operations is written and linted at the start of the implementation chore that builds them, as [AGENTS.md](../../AGENTS.md) requires. Section G fixes the operation IDs, paths, permissions, schemas and errors so that YAML is a transcription, not a design step. Adding unimplemented operations to the bundle now would fail the CI operation-inventory check. This replaces the Phase 4 note "module YAML in `openapi/modules/`" in the [design program](../planning/design-program.md).
 
 **Proposals inside a specification.** Where a specification settles an item that the workflows left to it, the item is marked *Proposed in this specification* and is accepted or changed when the specification is approved.
+
+Cross-cutting: the [threat model](../architecture/threat-model.md) (draft) covers M03 and proposes three additions to the approved Tenancy specification (P-1 to P-3).
 
 ## Readiness rule
 
