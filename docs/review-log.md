@@ -467,3 +467,16 @@ Review steps for the owner: read both specifications and the items marked *propo
 ### 2026-12-04 · Design program Phase 4 (Customers, Leads) · APPROVED
 
 Owner decision in session: approve the Customers and Leads specifications, TA-1, `libphonenumber-js` and the self-claim correction (recorded as D33); commit (`361b2c4`). This change marks both specifications approved, applies TA-1 to the Tenancy specification (column, operations, UI, AC-TEN-052), notes the dependency approval in the validation standards, marks the correction confirmed, and updates readiness. The M04 threat section was not part of the approval and remains a draft.
+
+### 2026-12-04 · Design program Phase 4 (Sales, M05 threats) · REVIEW
+
+M05 specification. Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Created — `docs/modules/sales/{specification,acceptance-criteria}.md` (REQ-SAL-001–013, BR-SAL-010–022 including the stage template, five tables with constraints and lock order, 23 operations, conversion and event contracts, permission matrix, board UI, TC-SAL-001–008, AC-SAL-001–040).
+- Updated — `docs/architecture/threat-model.md` (section 3b, TM-32–TM-41, draft), `docs/modules/README.md`, `docs/README.md`, this file.
+
+Findings raised by this step: the open domain-model questions for Sales are answered as proposals (deals created only in Open stages; amount required, zero allowed; closing amount defaults to the amount; loss reason free text; reorders not audited; archived deals excluded from reports); stage category must be immutable or a category change would silently rewrite deal states; the board needs a bounded window for Won and Lost columns (proposed 30 days); Platform §7 (outbox) must be specified before M05-C04.
+
+Review steps for the owner: read the Sales specification, especially section E and the items marked *proposed in this specification*, and the M04 and M05 threat sections. Expected outcome: approvals; then Engagement, Analytics and Platform §7.

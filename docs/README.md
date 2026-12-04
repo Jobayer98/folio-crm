@@ -45,7 +45,7 @@ Estimated 19–29 focused development days in total. See the [roadmap](MVP-IMPLE
 8. **Accept or change D01–D14**, the baseline decisions (full records in [decisions](decisions.md)).
 9. **Set two values**: the cap on workspaces one user can own (W3) and the erasure waiting period (W10).
 10. **Decide Identity gaps I-1 and I-2** before production ([Identity specification](modules/identity/specification.md#i-authorization-and-security)).
-11. **Review the M04 threat section** ([threat model §3a](architecture/threat-model.md#3a-threats-in-m04-scope-draft-for-review)), still a draft.
+11. **Review the Sales specification** ([modules](modules/README.md)) and the M04 and M05 threat sections ([threat model §3a–3b](architecture/threat-model.md#3a-threats-in-m04-scope-draft-for-review)), all drafts.
 
 All of these are listed in [decisions](decisions.md#decisions-needing-the-owner).
 

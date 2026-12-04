@@ -1,6 +1,6 @@
 # Threat model
 
-Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Section 3a (M04) is a draft for owner review. Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
+Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) are drafts for owner review. Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
 Purpose: what could go wrong, how Folio prevents it, how each prevention is tested, and which risks remain. Replaces the `[TODO]` in [security](../security.md).
 Depends on: [security](../security.md), [domain model](domain-model.md), [module registry](module-registry.md), [Tenancy](../modules/tenancy/specification.md), [Audit](../modules/audit/specification.md) and [Platform](../modules/platform/specification.md) specifications, decisions D01, D04, D22–D27, D29–D31.
 Authoritative for: threat IDs (`TM-*`), accepted residual risks and the security changes this analysis proposes.
@@ -106,6 +106,23 @@ Customers and Leads ([specifications](../modules/README.md)).
 | TM-30 | T | A finished lead is edited to rewrite history | BR-LEA-015 | AC-LEA-013 | Low |
 | TM-31 | I | Free-text reasons and addresses copied into the audit trail keep personal text for the workspace's life | Recorded as changed without values (BR-AUD-003) | AC-CUS-029, AC-LEA-032 | Low |
 
+## 3b. Threats in M05 scope (draft for review)
+
+Sales and lead conversion ([Sales](../modules/sales/specification.md), [Leads](../modules/leads/specification.md)).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-32 | T | Concurrent conversions or retries create two contacts or deals from one lead | Lead row lock, status check, scoped idempotency key | AC-LEA-019, AC-LEA-020 | Low |
+| TM-33 | T | A partial conversion leaves a contact without a converted lead, or an audit gap | One unit of work across Leads, Customers and Sales | AC-LEA-024, AC-SAL-032 | Low |
+| TM-34 | T | Concurrent moves or reorders corrupt history or board order | Lock order, version and neighbour checks, rebalance under lock | AC-SAL-020, AC-SAL-022, AC-SAL-023 | Low |
+| TM-35 | D | Lock contention or deadlocks on a busy pipeline block every member | Fixed lock order; bounded retry for safe operations; short lock timeout | AC-SAL-024 | Medium until load-tested in M09 |
+| TM-36 | T | A deal is pointed at another pipeline's stage, or a stage's category is changed to rewrite deal states | Composite foreign key; category immutable | AC-SAL-021, AC-SAL-004 | Low |
+| TM-37 | E | A Rep or Manager changes stage probabilities to inflate the forecast | `pipelines.manage` for Owner and Admin only | AC-SAL-005 | Low |
+| TM-38 | I | Board counts and sums reveal deals outside the viewer's scope | Aggregates over visible deals only | AC-SAL-027 | Low |
+| TM-39 | I | The idempotency store returns a stored conversion result to a member who lost access | Access re-checked before replay ([Platform §4](../modules/platform/specification.md#4-idempotency-req-plt-004)) | AC-PLT-010 | Low |
+| TM-40 | T | Money rounded or overflowed through floating point or exponent input | Decimal strings, scale checked before SQL, database bounds | AC-SAL-012 | Low |
+| TM-41 | D | A `deal-won` event is lost between close and onboarding task | Outbox row in the closing transaction | AC-SAL-030, AC-SAL-031 | Low |
+
 ## 4. Proposals from this analysis
 
 All three were approved on 2026-12-04 (D32) and applied to the [Tenancy specification](../modules/tenancy/specification.md).
@@ -132,7 +149,6 @@ Listed so they are deliberate, not accidental.
 
 | Milestone | Threats to analyse |
 |---|---|
-| M05 | Double conversion and idempotency scope; lock-order deadlocks as denial of service; stage manipulation across pipelines |
 | M06–M07 | Timeline leaks; reminders to unauthorized recipients; tenant context taken from queue payloads; replay of failed jobs |
 | M08 | Filter trees that bypass scope through OR; cursor tampering; report scope; expensive queries as denial of service |
 | M10 | TLS, headers, backups, restore and erasure ledger, secrets handling, exposed ports |
