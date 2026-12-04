@@ -23,7 +23,7 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 | **Not yet** | Workspaces, CRM records, reports, deployment |
 | **Next** | M03: workspaces, roles and teams. The isolation everything else depends on |
 | **Progress** | 6 of 40 chores done, 1 in review. [Details](progress.md) |
-| **Design program** | Full-product design started 2026-12-04. Phases 0–3 approved. Phase 4 (module specifications) in progress, starting with Identity and Tenancy. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
+| **Design program** | Full-product design started 2026-12-04. Phases 0–3 approved. Phase 4 (module specifications) in progress: Identity and Tenancy drafted for your review; Audit, Platform and the threat model are next before M03 can start. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
 
 ```mermaid
 flowchart LR
@@ -44,6 +44,7 @@ Estimated 19–29 focused development days in total. See the [roadmap](MVP-IMPLE
 7. **Answer the open questions in the [vision](product/vision.md#open-questions-for-the-owner)**: business model, validation, targets and jurisdiction.
 8. **Accept or change D01–D14**, the baseline decisions (full records in [decisions](decisions.md)).
 9. **Set two values**: the cap on workspaces one user can own (W3) and the erasure waiting period (W10).
+10. **Review the Identity and Tenancy specifications** in [modules](modules/README.md), including the items marked *proposed in this specification*.
 
 All of these are listed in [decisions](decisions.md#decisions-needing-the-owner).
 
@@ -92,6 +93,7 @@ More: [architecture](architecture.md).
 | [architecture/module-registry.md](architecture/module-registry.md) | Which module owns what, and how modules may depend on each other |
 | [architecture/event-catalog.md](architecture/event-catalog.md) | Which background events exist and how they are delivered |
 | [workflows/README.md](workflows/README.md) | What happens end to end when someone signs up, invites staff, converts a lead or closes a deal |
+| [modules/README.md](modules/README.md) | Exactly what each module must do, and whether it is ready to build |
 
 **Design** (each opens with a plain-language summary)
 

@@ -1,6 +1,6 @@
 # Design program: plan and tracker
 
-Status: Accepted plan (D15–D17, 2026-12-04). Phases 0–3 approved; Phase 4 in progress.
+Status: Accepted plan (D15–D17, 2026-12-04). Phases 0–3 approved; Phase 4 in progress (Identity and Tenancy drafted).
 Purpose: how the full-product design for Folio is produced, in what order, where each output lives, and where the work stands. A new session starts here.
 Depends on: [current-state.md](current-state.md) (Phase 0 findings `F01`–`F24`), [decisions](../decisions.md) D15–D23.
 Not authoritative for: implementation status ([progress](../progress.md)), product rules ([requirements](../requirements.md)) or decisions ([decisions](../decisions.md)).
@@ -25,7 +25,7 @@ Legend: ⬜ not started · 🟡 in progress · 🔵 in review · ✅ approved ·
 | 1 Product definition | `product/vision.md` (vision, problem, segments, personas, success measures), `product/scope.md` (full capability catalogue with release class and the feature attributes in brief §5), `product/glossary.md` | **Owner approves scope and MVP boundary** (gate decisions G1–G8 in `scope.md`) | ✅ 2026-12-04 (D24). Vision questions and D20 still open |
 | 2 Global architecture | `architecture/domain-model.md` (entities, aggregates, lifecycles, invariants, ownership rules, relationship resolutions), `architecture/module-registry.md` (registry and dependency matrix), `architecture/event-catalog.md`, full records for D01–D12, updates to `architecture.md` and `database-design.md` | **Owner approves domain model and module boundaries; accepts or changes D01–D14 and D25–D28** | ✅ 2026-12-04 (D25–D28 accepted; D01–D14 still open) |
 | 3 Business workflows | `workflows/README.md`, `workspace-lifecycle.md` (brief workflows 1, 2, 16, 17), `lead-lifecycle.md` (3–6, 9–11), `sales-lifecycle.md` (12–15), `engagement-lifecycle.md` (7–8 for MVP, logged communication only), `communication-lifecycle.md` (Post-MVP, boundary depth) | Owner approves MVP workflows | ✅ 2026-12-04 (D29) |
-| 4 Module specifications | `modules/<module>/specification.md` and `acceptance-criteria.md`, in the order below; module YAML in `openapi/modules/` | **Owner approves each MVP module before its milestone starts** | 🟡 started 2026-12-04 |
+| 4 Module specifications | `modules/<module>/specification.md` and `acceptance-criteria.md`, in the order below. Operations are fixed in section G; their YAML is written at the start of each implementation chore ([module index](../modules/README.md)) | **Owner approves each MVP module before its milestone starts** | 🟡 started 2026-12-04 |
 | 5 Cross-cutting standards | Threat model in `security.md` (F10), `standards/observability.md`, deployment and operations doc, merged UI guidance (F08), technology table fix (F09) | Security review of threat model | ⬜ |
 | 6 Consistency review | `planning/design-validation-report.md` part 1: contracts, FKs, events, workflows and glossary cross-checked | — | ⬜ |
 | 7 Implementation planning | Revised `MVP-IMPLEMENTATION-PLAN.md` and `prompt.md`, `planning/traceability-matrix.md`, Post-MVP roadmap in `product/scope.md` | **Owner approves revised roadmap** | ⬜ |

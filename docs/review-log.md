@@ -411,3 +411,18 @@ Review steps for the owner: read the [workflows index](workflows/README.md) and 
 ### 2026-12-04 · Design program Phase 3 · APPROVED
 
 Owner decision in session: accept W1–W11 and Phase 3 (recorded as D29); commit (`6b2a562`). This change marks the workflow documents accepted, adds CAP-043 (bulk reassignment, Post-MVP W1) to the scope as W7 requires, records D29, and updates the trackers. Still to set: the workspace ownership cap (W3) and the erasure waiting period (W10). Next: Phase 4.
+
+### 2026-12-04 · Design program Phase 4 (Identity, Tenancy) · REVIEW
+
+Module specifications, first two of nine. Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Created — `docs/modules/README.md` (index, A–N template, OpenAPI timing rule, readiness rule), `docs/modules/identity/specification.md` (retrospective: REQ-IDN-001–013, AC-IDN-001–010 mapped to existing tests, built schema, operations and rate limits, five gaps I-1 to I-5), `docs/modules/tenancy/specification.md` (REQ-TEN-001–015, US-TEN-001–010, BR-TEN-012–030, tables and columns, 21 operation IDs, `public.ts` contracts, role matrix, abuse cases, UI, tests TC-TEN-001–010, M03 chore scopes, readiness **Blocked**), `docs/modules/tenancy/acceptance-criteria.md` (AC-TEN-001–049, each mapped to a requirement, workflow criterion, test and category).
+- Updated — `docs/planning/design-program.md` (Phase 4 note on OpenAPI timing), `docs/README.md`, `docs/progress.md`, this file.
+
+Facts checked against the code for the Identity specification: operation IDs in `docs/openapi/modules/auth/paths.yaml`, error codes and rate limits in `apps/api/src/auth/`, test names in `apps/api/tests/`. Scripted link and anchor check: result recorded in the session report.
+
+Findings raised by this step: registration reveals that an address is registered (I-1); no compromised-password check exists despite the security standard (I-2); `Retry-After` states the full window (I-4); requirements do not say whether an Admin may change another Admin (proposed: no); the Platform idempotency section is now a prerequisite for M03-C01 (W3).
+
+Review steps for the owner: read both specifications, decide the items marked *proposed in this specification*, and decide I-1 and I-2 (needed before production, not before M03). Expected outcome: Identity accepted as documentation of built behaviour; Tenancy approved, after which its remaining blockers are D01, D02, D14, D22, the threat model, and the Audit and Platform (idempotency) specifications.

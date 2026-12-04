@@ -1,0 +1,50 @@
+# Module specifications
+
+Status: Living index (design program Phase 4, started 2026-12-04).
+Purpose: where each module's specification lives, the template every specification follows, and the readiness rule that gates implementation (D16).
+Depends on: [module registry](../architecture/module-registry.md), [domain model](../architecture/domain-model.md), [workflows](../workflows/README.md), [scope](../product/scope.md), [decisions](../decisions.md).
+
+## In plain terms
+
+Each module gets a specification that says exactly what it must do, what it stores, which operations it offers, who may do what, and how it is tested. A milestone may start only when the specifications it needs are approved and have no open item that affects building them (D16). MVP modules get the full template; later modules get a short charter (D15).
+
+## Index
+
+| Module | Specification | Acceptance criteria | Milestone | Status | Readiness |
+|---|---|---|---|---|---|
+| MOD-IDN Identity | [specification](identity/specification.md) | Inline (retrospective) | M02 (built) | Draft for review | Built; gaps listed in section N |
+| MOD-TEN Tenancy | [specification](tenancy/specification.md) | [criteria](tenancy/acceptance-criteria.md) | M03 | Draft for review | Blocked (section N) |
+| MOD-AUD Audit | — | — | M03 | Next | — |
+| MOD-CUS Customers | — | — | M04 | Not started | — |
+| MOD-LEA Leads | — | — | M04–M05 | Not started | — |
+| MOD-SAL Sales | — | — | M05 | Not started | — |
+| MOD-ENG Engagement | — | — | M06–M07 | Not started | — |
+| MOD-ANL Analytics | — | — | M08 | Not started | — |
+| MOD-PLT Platform reliability | — | — | M03 (idempotency, W3), M05–M07 | Not started; its idempotency section is needed for M03 | — |
+
+## Template (MVP modules)
+
+| Section | Contents | Canonical elsewhere (reference, don't repeat) |
+|---|---|---|
+| A. Overview | ID, purpose, boundary, release, actors, responsibilities, in and out of scope, dependencies, owned data | [Module registry](../architecture/module-registry.md) |
+| B. Functional requirements | `REQ-<CODE>-nnn` with parent `Rnn`, behaviour, rules, validation, failure, priority, release | — |
+| C. User stories | `US-<CODE>-nnn`: actor, capability, value, related REQs, permissions, flows | [Workflows](../workflows/README.md) for multi-module flows |
+| D. Acceptance criteria | `AC-<CODE>-nnn` in `acceptance-criteria.md`, covering success, invalid input, unauthorized, cross-tenant, duplicate, concurrent, missing, invalid state, integration failure, empty, large data, boundaries, recovery | Workflow criteria `WF-nn.ACn` are cited, not copied |
+| E. Business rules | `BR-<CODE>-nnn`: required fields, defaults, uniqueness, ownership, transitions, visibility, deletion, retention, cross-module effects | Global rules in the [domain model](../architecture/domain-model.md#5-invariants) |
+| F. Database design | Tables, columns, types, keys, constraints, RLS, indexes, ER diagram, transactions, concurrency, migration and archival strategy | Conventions in [database design](../database-design.md) |
+| G. API design | Operations with method, path, operation ID, permission, request, response, errors, pagination, idempotency, rate limits | Conventions in [API contracts](../api-contracts.md). The YAML is written at the start of each implementation chore (see below) |
+| H. Cross-module contracts | `public.ts` capabilities offered and used, events, transaction ownership, failure, versioning, prohibited access | [Registry matrix](../architecture/module-registry.md#3-dependency-matrix-mvp), [event catalog](../architecture/event-catalog.md) |
+| I. Authorization and security | Permission IDs, role matrix, record and tenant checks, sensitive data, audit, abuse cases, rate limits | [Security](../security.md) |
+| J. UI and UX | Pages, navigation, forms, tables, states, responsive and accessibility notes, limits, messages | [UI/UX](../ui-ux.md), [UI design](../ui-design.md), [validation](../validation-standards.md) |
+| K. Non-functional | Measurable targets, labelled proposed until measured | [Requirements](../requirements.md#non-functional-targets) |
+| L. Testing | `TC-<CODE>-nnn` mapped to `AC-*` | [Testing](../testing.md) |
+| M. Implementation plan | Chores, order, migrations, risks, rollback | [Roadmap](../MVP-IMPLEMENTATION-PLAN.md), [progress](../progress.md) |
+| N. Readiness | Checklist; any unresolved implementation-critical item keeps the module **Blocked** | — |
+
+**OpenAPI timing.** The YAML for a module's operations is written and linted at the start of the implementation chore that builds them, as [AGENTS.md](../../AGENTS.md) requires. Section G fixes the operation IDs, paths, permissions, schemas and errors so that YAML is a transcription, not a design step. Adding unimplemented operations to the bundle now would fail the CI operation-inventory check. This replaces the Phase 4 note "module YAML in `openapi/modules/`" in the [design program](../planning/design-program.md).
+
+**Proposals inside a specification.** Where a specification settles an item that the workflows left to it, the item is marked *Proposed in this specification* and is accepted or changed when the specification is approved.
+
+## Readiness rule
+
+A specification is **Ready** only when every item in its section N is checked: the decisions it depends on are accepted, its open items are answered, its dependencies' specifications are approved, and the threat model covers it. Otherwise it is **Blocked**, with each blocker named.
