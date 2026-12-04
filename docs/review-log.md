@@ -553,3 +553,7 @@ Review steps for the owner: read the three new documents, decide S-1 to S-3, and
 ### 2026-12-04 · Design program Phase 5 (UI decisions, staging) · APPROVED IN PART
 
 Owner decision in session: approve S-1 to S-3 and early staging (recorded as D38); commit Phase 5 drafts (`928cffb`). This change merges ui-design.md's visual, interaction, API-integration, motion and acceptance rules into ui-ux.md without change of meaning (8 links repointed), applies the 320 px minimum and marks Post-MVP mentions in ui-ux.md, reduces ui-design.md to the owner summary and screen map, records the staging decision in the decision log, README, roadmap risk note, deployment document and CLAUDE.md, and adds a test-traceability rule to testing.md. The observability and deployment documents were not part of this approval and remain drafts.
+
+### 2026-12-04 · Design program Phase 5 · APPROVED
+
+Owner decision in session: approve the observability standard and the deployment and operations document (recorded as D39, together with the standards index). Phase 5 drafts were committed as `928cffb` and D38 as `53b6707`. Phase 5 is complete; Phase 6 starts.

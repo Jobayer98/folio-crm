@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D38 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 from Phase 5.
+Status: D15–D17 and D24–D39 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5.
 
 ## How to read this
 
@@ -62,6 +62,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D36 | Analytics specification, TA-3 query compiler and M08 threats approved | Filters, search, dashboard and reports are fixed for M08; the compiler lives in Platform; owners gain query, search and aggregate capabilities | D05 must still be confirmed before M08 | Accepted by the owner 2026-12-04 |
 | D37 | Workspace erasure (Platform §10), TA-4, erasure threats and Post-MVP charters approved | The erasure run, its external ledger copy and restore step are fixed; later modules have agreed boundaries | Erasure still needs the waiting period (W10) and backup location (D08) | Accepted by the owner 2026-12-04 |
 | D38 | Frontend foundation, test widths, UI document merge and early staging | shadcn/ui on Radix, Lucide and Tailwind mapped to the existing tokens; support from 320 px; one frontend standard (ui-ux.md); staging as soon as hosting is chosen | New production dependencies in the web app; staging adds hosting cost earlier | Accepted by the owner 2026-12-04 |
+| D39 | Observability standard, deployment and operations document, and standards index approved | Logging, metrics, alerts, release, backup and restore procedures are fixed; provider-specific parts wait for D08 and D11 | Thresholds are starting values | Accepted by the owner 2026-12-04 |
 
 ## Adding a decision
 
@@ -460,5 +461,11 @@ These record decisions the project has followed since the start. Writing them do
 **S-3.** [ui-ux.md](ui-ux.md) is the single frontend standard. The rules from [ui-design.md](ui-design.md) were moved into it without change of meaning; Post-MVP mentions are marked as such. ui-design.md keeps the owner summary and screen map.
 
 **Early staging.** A staging environment receives the M03 skeleton as soon as hosting is chosen (D08), instead of first appearing at M10-C02. The roadmap is revised in Phase 7.
+
+**Status.** Accepted by the owner 2026-12-04.
+
+## D39 · Observability, deployment and standards index approved · 2026-12-04
+
+**Choice.** The [observability standard](standards/observability.md), the [deployment and operations document](architecture/deployment.md) and the [standards index](standards/README.md) are approved, including their starting values: 14-day log retention, an internal-only metrics port, 10 % trace sampling plus errors, the alert thresholds, and monthly restore drills. Provider-specific parts stay blocked on D08 and D11. This completes design program Phase 5.
 
 **Status.** Accepted by the owner 2026-12-04.

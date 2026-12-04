@@ -1,6 +1,6 @@
 # Observability standard
 
-Status: Draft for owner review (design program Phase 5, 2026-12-04). Implemented mainly in M09-C02; request IDs from M03 (Platform §3).
+Status: Approved 2026-12-04 (D39). Implemented mainly in M09-C02; request IDs from M03 (Platform §3).
 Purpose: what Folio records about its own behaviour (logs, metrics, traces, health), what it must never record, and when someone is alerted.
 Depends on: [architecture](../architecture.md#operations), [security](../security.md#data-and-operations), [Platform §3 and §7](../modules/platform/specification.md), [deployment and operations](../architecture/deployment.md), [requirements](../requirements.md#non-functional-targets).
 Authoritative for: log fields and redaction, metric names, alert rules and their proposed thresholds.
@@ -23,11 +23,11 @@ When something goes wrong, the team must be able to see what happened without lo
 - **Never logged:** request or response bodies, cookies, `Authorization` and CSRF headers, query strings, passwords, tokens and link secrets, email addresses, phone numbers, names, notes, SQL parameters, stack traces containing any of these.
 - **Levels:** `error` (needs action), `warn` (unexpected but handled, such as retries), `info` (request summary, job outcome), `debug` (off in production).
 - **Redaction** is enforced by the shared logger's allowlist of fields, not by each caller. A test asserts that a request carrying a password, token and email produces no log line containing them.
-- **Retention:** 14 days on the server (*proposed*). Logs are not erased per workspace; they hold only identifiers, and their short retention must be stated in customer-facing terms alongside backups (D25).
+- **Retention:** 14 days on the server (*proposed, accepted with D39*). Logs are not erased per workspace; they hold only identifiers, and their short retention must be stated in customer-facing terms alongside backups (D25).
 
 ## 3. Metrics
 
-Exposed in Prometheus text format on an internal-only port, never through the public proxy (*proposed*). Names are prefixed `folio_`.
+Exposed in Prometheus text format on an internal-only port, never through the public proxy (*proposed, accepted with D39*). Names are prefixed `folio_`.
 
 | Metric | Type | Labels | Why |
 |---|---|---|---|
@@ -48,7 +48,7 @@ Labels never contain workspace IDs, user IDs or free text, to keep cardinality b
 
 ## 4. Traces
 
-OpenTelemetry instrumentation for HTTP, PostgreSQL and BullMQ is added in M09-C02. Exporting is off unless a collector is configured; sampling 10 % of requests plus every error (*proposed*). Span attributes follow the log rules in §2. Until traces are exported, request IDs in logs are the correlation mechanism.
+OpenTelemetry instrumentation for HTTP, PostgreSQL and BullMQ is added in M09-C02. Exporting is off unless a collector is configured; sampling 10 % of requests plus every error (*proposed, accepted with D39*). Span attributes follow the log rules in §2. Until traces are exported, request IDs in logs are the correlation mechanism.
 
 ## 5. Health
 

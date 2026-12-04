@@ -1,6 +1,6 @@
 # Deployment and operations
 
-Status: Draft for owner review (design program Phase 5, 2026-12-04). Provider-specific parts are **blocked on D08** (hosting, domain, budget) and D11 (email provider).
+Status: Approved 2026-12-04 (D39). Provider-specific parts are **blocked on D08** (hosting, domain, budget) and D11 (email provider).
 Purpose: how Folio is packaged, configured, released, backed up, restored and operated, so M10 can be built and the owner knows what running it involves.
 Depends on: [architecture](../architecture.md), [security](../security.md), [observability](../standards/observability.md), [Platform specification](../modules/platform/specification.md) (§1 pools, §7 queues, §10 erasure), [requirements](../requirements.md#non-functional-targets), decisions D08, D11, D22, D23, D25.
 Authoritative for: environments, runtime topology, configuration and secrets inventory, release and rollback procedure, backup and restore procedure, capacity triggers and the runbook list.
@@ -86,7 +86,7 @@ Secrets live in a root-only environment file on the server (mode 600), never in 
 | Erasure ledger | External append-only copy stored with the backups (Platform §10) |
 | Targets | RPO 24 hours, RTO 2 hours (requirements) |
 
-**Restore procedure.** (1) Provision or clean the server; (2) restore the latest good dump with the migration role; (3) run pending migrations if restoring onto newer code; (4) **run `erasure:reapply` from the external ledger copy (mandatory, D25)**; (5) start the worker so reconciliation re-queues pending events; (6) start API and web; (7) smoke tests; (8) record timings against the RTO. A restore drill runs before launch and then monthly (*proposed*), with results in the review log.
+**Restore procedure.** (1) Provision or clean the server; (2) restore the latest good dump with the migration role; (3) run pending migrations if restoring onto newer code; (4) **run `erasure:reapply` from the external ledger copy (mandatory, D25)**; (5) start the worker so reconciliation re-queues pending events; (6) start API and web; (7) smoke tests; (8) record timings against the RTO. A restore drill runs before launch and then monthly (*proposed, accepted with D39*), with results in the review log.
 
 ## 7. Monitoring and logs
 

@@ -1,6 +1,6 @@
 # Standards index
 
-Status: Draft for owner review (design program Phase 5, 2026-12-04).
+Status: Approved 2026-12-04 (D39).
 Purpose: one place that says, for every engineering topic, which document is authoritative, so standards are never repeated in specifications or contradicted between documents.
 Depends on: [engineering standards](../engineering-standards.md), [security](../security.md), [validation](../validation-standards.md), [testing](../testing.md), [API contracts](../api-contracts.md), [database design](../database-design.md), [UI/UX](../ui-ux.md), [UI design](../ui-design.md), [architecture](../architecture.md), [Platform specification](../modules/platform/specification.md), D17.
 Authoritative for: the topic-to-document map and the Phase 5 gap list. Not for the standards themselves.
