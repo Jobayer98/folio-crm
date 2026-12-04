@@ -328,3 +328,25 @@ Real HTTP tests checked the new operations against the bundle, including empty s
 5. To reproduce replay, rate limits and the exit scenario, install Chromium with `pnpm.cmd --filter @folio/api exec playwright install chromium` and run the test command above. The suite cleans its disposable containers and volumes. Stop manual app processes with Ctrl+C and, if started for this review, stop dependencies using `docker compose --env-file .env --env-file .env.infra --profile mail down`.
 
 Next proposed chore after M02 approval is M03-C01, workspace and membership schema, bootstrap and switcher.
+
+### 2026-12-04 · Design program Phase 0 · REVIEW
+
+Repository assessment for the full-product design brief. Documentation only: no application code, migration, dependency or infrastructure changed. No chore status changed.
+
+Files changed:
+
+- Created — `docs/planning/current-state.md` (findings F01–F24), `docs/planning/design-program.md` (phase plan, tracker, capability triage, reconciliation plan, identifier scheme).
+- Updated — `docs/decisions.md` (register rows, owner-gate row and records for D15–D23), `docs/README.md` (status row, waiting-on-you item, document map), `docs/progress.md` (design program note), this file.
+- The 16 modified and 3 untracked documents present before this session were preserved. They are still uncommitted (F01).
+
+| Command | Exit | Evidence |
+|---|---:|---|
+| `pnpm lint` | 0 | 104 files checked, no findings |
+| `pnpm architecture:check` | 0 | 2 of 2 tests passed |
+| `pnpm typecheck` | 0 | 9 of 9 tasks |
+| `pnpm api:check` | 0 | Bundle reproduced; legacy inventory, wire schemas and security match |
+| `pnpm test` | 0 | 3 database tests and 11 API, browser and workspace tests passed; 0 skipped |
+
+Not run: `pnpm build` separately, `pnpm audit`, `pnpm api:diff`, hosted CI. These checks were run to establish the baseline; none of them validates documentation content.
+
+Review steps for the owner: read the [current-state assessment](planning/current-state.md), in particular the gate questions, then decisions D15–D23. Expected outcome: answers to D15, D16, D17 and D20, and a yes or no on committing the documentation baseline. Phase 1 (product definition) starts only after that.

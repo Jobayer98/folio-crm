@@ -23,6 +23,7 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 | **Not yet** | Workspaces, CRM records, reports, deployment |
 | **Next** | M03: workspaces, roles and teams. The isolation everything else depends on |
 | **Progress** | 6 of 40 chores done, 1 in review. [Details](progress.md) |
+| **Design program** | Full-product design started 2026-12-04. Phase 0 (repository assessment) is in review. [Plan and tracker](planning/design-program.md) |
 
 ```mermaid
 flowchart LR
@@ -39,6 +40,7 @@ Estimated 19–29 focused development days in total. See the [roadmap](MVP-IMPLE
 3. **Accept or change D01–D12**, the baseline decisions the build already follows. None is formally accepted yet.
 4. **Choose hosting, domain and email provider.** Needed before real email (M07) and deployment (M10).
 5. **Decide whether to deploy a staging environment earlier.** Today the first deployment is in M10, the last milestone.
+6. **Answer the design program's gate questions** (D15, D16, D17, D20) and say whether the current documentation changes may be committed. See the [current-state assessment](planning/current-state.md#gate-questions-for-the-owner).
 
 All of these are listed in [decisions](decisions.md#decisions-needing-the-owner).
 
@@ -78,6 +80,8 @@ More: [architecture](architecture.md).
 | [MVP-IMPLEMENTATION-PLAN.md](MVP-IMPLEMENTATION-PLAN.md) | What ships in each milestone, and its risks? |
 | [requirements.md](requirements.md) | What must the product do? Business rules, report definitions, targets |
 | [decisions.md](decisions.md) | What has been decided, and what needs your call? |
+| [planning/design-program.md](planning/design-program.md) | How is the full product being designed, and where does that stand? |
+| [planning/current-state.md](planning/current-state.md) | What exists today, and where do code and documents disagree? |
 
 **Design** (each opens with a plain-language summary)
 

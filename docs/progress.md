@@ -80,6 +80,8 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 
 Non-chore work also under review: D13 (contract-first OpenAPI) and D14 (module boundaries). See [decisions](decisions.md) and their [review log entries](review-log.md).
 
+Design program: Phase 0 (repository assessment) is in review since 2026-12-04. It adds no chore and changes no code. If D16 is accepted, M03-C01 starts only after the Tenancy and Audit specifications are approved. Phase status lives in the [design program tracker](planning/design-program.md#phase-tracker).
+
 ## Known limitations today
 
 - Email is delivered only to the local mail catcher (Mailpit). Real email delivery arrives in M07 (decision D11).

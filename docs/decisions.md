@@ -1,6 +1,6 @@
 # Decisions
 
-Status: No decision has formal owner acceptance yet. D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review.
+Status: No decision has formal owner acceptance yet. D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D15–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review.
 
 ## How to read this
 
@@ -17,6 +17,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | Confirm D05 and D06 business rules | They define report numbers and automation behavior | M07, M08 |
 | Confirm initial defaults: rate limits, password length (12–128), money cap and field limits | Proposed refinements in [security](security.md) and [validation](validation-standards.md), together with metadata-driven pipelines, E.164 phone storage, OpenAPI drift checks and reusable UI/security gates | Nothing today; tunable later |
 | Data retention and legal jurisdiction `[OPEN]` | Required before onboarding real customers ([security](security.md)) | Real customer onboarding |
+| Design program gates: D15 design depth, D16 implementation gating, D17 documentation layout, D20 target segments | They decide what the full-product design produces and whether M03 waits for it | Phase 1 of the [design program](planning/design-program.md); M03 start under D16 |
 
 ## Decision register
 
@@ -36,6 +37,15 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D12 | API defaults and field limits defined in contracts | Exact payloads are fixed per chore | Reviewed before each implementation | Proposed |
 | D13 | Modular contract-first OpenAPI | API is designed in YAML first; types generated | Generated-file churn; needs runtime tests | In review |
 | D14 | Bounded contexts inside one modular monolith | Strict module ownership enforced by CI | One DB role cannot enforce all ownership; review still needed | In review |
+| D15 | Design the full product, with depth set by release class | MVP modules get full specifications; Post-MVP modules get boundary charters; Advanced gets catalogue entries. Nothing beyond the MVP is built without a later approval | Future modules are less detailed and may need rework when scheduled | In review |
+| D16 | Each milestone waits only for its own specifications | M03 starts once Tenancy and Audit are specified and approved, not after the whole design | Later design work may change an earlier module, requiring a forward migration | In review |
+| D17 | Reconcile documentation incrementally | Existing docs keep their paths; new kinds of content get new files; no duplicates | The tree differs from the brief's target layout | In review (applied to Phase 0 outputs) |
+| D18 | Keep existing IDs; add prefixes only for new artifact types | `Rnn`, `Mnn`, `Dnn` stay; `MOD-`, `REQ-`, `US-`, `AC-`, `BR-`, `EVT-`, `TC-` are added | Two ID styles coexist | In review (applied to Phase 0 outputs) |
+| D19 | Decision status vocabulary | Proposed, In review, Accepted, Rejected, Superseded, Blocked. Owner-stated facts are recorded as Confirmed requirements, not decisions | Brief's "Approved" is written "Accepted" here | In review (applied) |
+| D20 | MVP target customer segments | Which businesses the MVP must serve well | — | Blocked: needs owner input |
+| D21 | Departments, custom roles and record sharing are Post-MVP | MVP keeps fixed roles and teams (D02); departments arrive as a Tenancy extension | Multi-department organizations are served only through teams in the MVP | In review |
+| D22 | One database pool and transaction runner per process | Contexts share one pool and one unit of work instead of creating their own | Small refactor of the auth and health providers in M03-C02 | Proposed |
+| D23 | Derive client address from an explicit trusted-proxy list | Rate limits key on the real client, not the proxy | Misconfiguration can let clients spoof addresses; needs deployment tests | Proposed — required before any deployment |
 
 ## Adding a decision
 
@@ -70,3 +80,95 @@ The growing decorator-generated document couples design review to Nest builds. A
 | `packages/contracts/src/auth.ts` contains shared wire validation. The event workspace has no implemented event contract. | Keep field-shape validation shared. Keep password hashing, verification transitions and permission decisions in identity. At M05 define the producer's first real event and atomic outbox write. At M07 test old-version replay and duplicate handling with the real consumer. |
 
 No foreign business-table query was found in current production code. The static gate cannot establish authorization correctness, event compatibility, SQL ownership or atomicity on its own. Human approval is pending before further remediation.
+
+## Design program decisions (Phase 0) · 2026-12-04
+
+Context for all of these: the owner's design brief of 2026-12-04 asks for a full-product architecture and specification set. The [Phase 0 assessment](planning/current-state.md) found where the brief and the current repository disagree. Each record lists the problem, alternatives, choice, trade-offs, consequences, affected modules and migration impact. None is accepted until the owner says so.
+
+## D15 · Design program scope and depth · 2026-12-04
+
+**Problem.** The brief asks to design the whole product. [Requirements](requirements.md#out-of-scope-for-the-mvp) say deferred features are not designed, and the roadmap calls for a separate design discussion (F02). Detailed specifications for features years away go stale and invite premature implementation.
+
+**Alternatives.** (a) Full specification depth for every module. (b) Design the MVP only, as today. (c) **Depth by release class.**
+
+**Choice (recommended).** (c). MVP modules get the full A–N specification template. Post-MVP modules get a boundary charter: purpose, actors, owned data, public contracts and events, dependencies, extension points, open questions. Advanced capabilities get a catalogue entry with business value and dependencies. This program is the "separate design discussion" the roadmap requires. Designing a feature does not authorize building it.
+
+**Trade-offs.** Post-MVP charters need a second, detailed pass before implementation. In exchange, the MVP stays small and boundaries for later modules are known now.
+
+**Consequences.** Requirements' "deferred features are not designed" becomes "deferred features are designed to charter depth and are not implemented". That wording changes in Phase 1 after acceptance.
+
+**Affected modules.** All. **Migration impact.** None. **Status.** In review.
+
+## D16 · Milestone-scoped design gating · 2026-12-04
+
+**Problem.** The brief forbids implementation before specifications are approved; the active plan's next chore is M03-C01 (F03).
+
+**Alternatives.** (a) Pause all implementation until Phase 8. (b) Continue M03 now and design around it. (c) **Gate each milestone on the specifications it needs.**
+
+**Choice (recommended).** (c). A milestone starts only when its modules' specifications, the workflows they take part in and their open-rule checklist are approved. For M03 that means Phases 1–2, the workspace lifecycle workflows, the Identity, Tenancy and Audit specifications and the threat model. M02-C04 approval is unaffected.
+
+**Trade-offs.** A later module's specification may expose a needed change in an earlier one, costing a forward migration. Option (a) avoids that but delays all delivery by the whole design effort. Option (b) repeats the current gap: implementation decided rules the documents never stated.
+
+**Affected modules.** All MVP modules. **Migration impact.** None now. **Status.** In review.
+
+## D17 · Incremental documentation reconciliation · 2026-12-04
+
+**Problem.** The brief proposes a nested `docs/` tree; the repository has flat canonical documents that were just rewritten and are linked from agent instructions, the review log and commits (F07).
+
+**Alternatives.** (a) Restructure now. (b) **Keep existing paths; add new files only for new kinds of content; at most one restructuring change after Phase 8.**
+
+**Choice.** (b), applied to Phase 0 outputs because it is reversible. The full mapping is in the [reconciliation plan](planning/design-program.md#documentation-reconciliation-plan).
+
+**Trade-offs.** The tree is not the brief's exact shape. No links break and nothing is duplicated.
+
+**Status.** In review (applied).
+
+## D18 · Identifier scheme · 2026-12-04
+
+**Choice.** Keep `Rnn`, `Mnn`, `Mnn-Cnn` and `Dnn`, which serve as the brief's requirement, milestone and ADR IDs. Add `MOD-`, `REQ-<CODE>-`, `US-`, `AC-`, `BR-`, `EVT-` and `TC-` for new artifact types ([scheme](planning/design-program.md#identifier-scheme-d18)). Renumbering D01–D14 as `ADR-0001…` was rejected: it would break references in commits and the review log for no gain.
+
+**Status.** In review (applied).
+
+## D19 · Decision status vocabulary · 2026-12-04
+
+**Choice.** Statuses are Proposed, In review, Accepted, Rejected, Superseded and Blocked. The brief's "Approved" is written "Accepted", matching existing usage. Owner-stated facts, such as the Build now / Build later lists, are recorded as confirmed requirements rather than as decisions.
+
+**Status.** In review (applied).
+
+## D20 · MVP target customer segments · 2026-12-04
+
+**Problem.** Requirements name agencies, retailers and small B2B teams. The brief adds education consultancies, travel and overseas agencies, service businesses and multi-department organizations (F04). Segments drive personas, default pipelines, lead sources and terminology.
+
+**Needed from the owner.** Which segments the MVP must serve well, and which are later. Recommended default if no answer: keep the current segments for the MVP and treat the new ones as Post-MVP design inputs, served by configurable pipelines and lead sources rather than industry-specific features.
+
+**Status.** Blocked: needs owner input. Phase 1 can start, but vision and personas cannot be finalized.
+
+## D21 · Departments, custom roles and record sharing are Post-MVP · 2026-12-04
+
+**Problem.** The brief asks for teams and departments and department-based routing. D02 fixes four roles and team-based manager scope.
+
+**Choice (recommended).** The MVP keeps D02 unchanged. Departments, custom roles and per-record sharing are a Post-MVP Tenancy extension. Phase 2 checks that the MVP membership and team model can be extended without rewriting record ownership (`owner_membership_id`).
+
+**Trade-offs.** A multi-department organization must model departments as teams in the MVP.
+
+**Affected modules.** Tenancy, plus every record-owning module's visibility policy. **Migration impact.** Additive later. **Status.** In review.
+
+## D22 · One database pool and transaction runner per process · 2026-12-04
+
+**Problem.** `Registration`, `Sessions` and the health module each create a PostgreSQL pool, and two Redis clients exist (F17). M03 requires transaction-local tenant context and cross-context units of work on one connection.
+
+**Choice.** One pool, one Redis client and one transaction runner per process, provided by infrastructure and injected into contexts. The pool limit is set per process and documented alongside the worker's.
+
+**Trade-offs.** A small refactor of built code, done inside M03-C02 (tenant transaction context) where it is needed anyway. Not a separate chore.
+
+**Affected modules.** Identity, Health, all future contexts. **Migration impact.** None (no schema change). **Status.** Proposed.
+
+## D23 · Client address from an explicit trusted-proxy list · 2026-12-04
+
+**Problem.** Rate limits key on the socket address (F18). Behind the HTTPS proxy, every client would share one key.
+
+**Choice.** Derive the client address from forwarding headers only when the immediate peer is in a configured trusted-proxy list. Never trust forwarding headers by default. Test locally with a proxy in front of the API.
+
+**Trade-offs.** One more required production setting; a wrong value allows address spoofing, so startup validation rejects an empty list in production.
+
+**Affected modules.** Identity, future general API rate limits. **Migration impact.** None. **Status.** Proposed — required before any deployment, staging included.
