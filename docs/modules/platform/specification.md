@@ -169,7 +169,7 @@ Implements D25 and W10 ([WF-17](../../workflows/workspace-lifecycle.md#wf-17--wo
 2. **Start.** In one transaction locking the workspace row: confirm the status is still `ERASURE_REQUESTED` and the due time has passed, set `erasure_started_at` (TA-4), and insert the ledger row. From this point cancellation is refused. If the status is `ACTIVE`, the request was cancelled and the job ends.
 3. **Purge.** Run each registered purger, as role `folio_erasure` with `app.workspace_id` set, in foreign-key order: Analytics (none) → Engagement → Leads → Sales → Customers → Audit → Platform workspace rows (outbox, processed markers, failures, idempotency keys) → Tenancy (team members, teams, invitations, memberships, workspace). Each purger deletes in batches of 1,000 rows per transaction until none remain, so it can be repeated safely. `current_step` records progress; a restart resumes there.
 4. **Verify.** Count rows with the workspace ID in every tenant table; any non-zero count fails the run.
-5. **Complete.** Set `completed_at`, append the external ledger copy, and email the requesting user (address from Identity) that erasure finished.
+5. **Complete.** Set `completed_at`, append the external ledger copy, and call the completion callbacks registered by modules. Tenancy's callback emails the requesting user through Identity; Platform imports no module (D27; V-07, D40). User-scoped idempotency rows that mention the workspace expire within 24 hours (§9; V-13).
 
 **Failures.** A failing step retries with backoff (as §7) and raises an operator alert after the last attempt. The workspace stays inaccessible meanwhile. Queued jobs for the workspace (reminders, events) find no rows and end without effect.
 

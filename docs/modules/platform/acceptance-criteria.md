@@ -55,3 +55,7 @@ These checks prove that workspace walls are applied automatically on every datab
 | AC-PLT-032 | Given the app role, when it queries `erasure_ledger` or runs a purge, then permission is denied | 013 | TC-PLT-012 | A |
 | AC-PLT-033 | Given a purge step that keeps failing, then the run retries, raises an alert after the last attempt, and the workspace stays inaccessible | 013 | TC-PLT-012 | I |
 | AC-PLT-034 | Given a workspace with 200,000 rows across modules, when erased, then no single transaction deletes more than 1,000 rows and other workspaces stay responsive | 013 | TC-PLT-012 | L |
+
+## Coverage provided elsewhere (D40)
+
+REQ-PLT-014 (query compiler, §11) is verified by AC-ANL-003 to AC-ANL-006 and AC-ANL-012.

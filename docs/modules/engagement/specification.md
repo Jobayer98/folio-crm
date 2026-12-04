@@ -49,7 +49,7 @@ Engagement is the follow-up memory of the team. Members log what happened (calls
 
 ## D. Acceptance criteria
 
-[acceptance-criteria.md](acceptance-criteria.md): AC-ENG-001 to AC-ENG-036.
+[acceptance-criteria.md](acceptance-criteria.md): AC-ENG-001 to AC-ENG-037.
 
 ## E. Business rules
 
@@ -71,6 +71,7 @@ Shared: BR-ENG-001 to 003 ([domain model](../../architecture/domain-model.md#5-i
 | BR-ENG-021 | Only system-created onboarding tasks may be unassigned. Unassigned tasks are visible to Owner and Admin, who assign them |
 | BR-ENG-022 | Timeline composition follows W11, considering at most 500 related records per timeline; beyond that the timeline says some related history is not shown (*settled by this specification, D35*) |
 | BR-ENG-023 | Timelines contain activities only. Tasks are shown in a separate Tasks panel on the record (*settled by this specification, D35*) |
+| BR-ENG-024 | Completing a task does not log an activity; completed tasks remain visible in the Tasks panel (V-12, D40) |
 
 Audited actions: `activity.logged`, `activity.updated`, `activity.archived`, `task.created`, `task.updated`, `task.reassigned`, `task.completed`, `task.cancelled`, `task.reopened`, `reminder.scheduled`, `reminder.rescheduled`, `reminder.cancelled`. Descriptions are recorded as changed without values. Reminder sends are logged operationally, not audited.
 
@@ -144,7 +145,6 @@ The two new read capabilities (`contactIdsForCompany`, `dealIdsFor`) were added 
 
 | Offered (`engagement/public.ts`) | Used by |
 |---|---|
-| `taskCountsFor(actor, ...)`, activity aggregates | ANL (defined in the Analytics specification) |
 | Handler `engagement.onboarding-task` for `EVT-sales.deal-won.v1` | PLT relay |
 | Job handler `engagement.reminder-delivery`; reminder reconciliation (every 5 minutes: Scheduled reminders due more than 2 minutes ago without a queued job are re-scheduled) | PLT jobs |
 | Purger | PLT erasure runner |

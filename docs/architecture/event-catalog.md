@@ -40,7 +40,7 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | Consumers | MOD-ENG: create the onboarding task (CAP-017, D06) |
 | Payload | `dealId`, `stageHistorySequence` |
 | Idempotency | Consumer marker, plus the unique source-deal constraint on onboarding tasks (BR-ENG-003). A re-won deal emits a new event, which finds the existing task and does nothing |
-| Consumer re-check | Deal still exists in the workspace. The current state does not matter: D06 creates the task once per deal even if the deal has since been reopened. `[OPEN]` for the Engagement specification: the task's assignee (deal owner?), title and due date, and what happens if the deal has no owner |
+| Consumer re-check | Deal still exists in the workspace. The current state does not matter: D06 creates the task once per deal even if the deal has since been reopened. The task's assignee, title and due date are fixed by BR-ENG-020 (D35) |
 | Milestone | Produced M05, consumed M07 |
 
 ### EVT-tenancy.invitation-issued.v1
@@ -75,7 +75,6 @@ Under D28 an event is emitted only when a consumer is approved. These are named 
 | `sales.deal-stage-changed`, `sales.deal-lost`, `sales.deal-reopened` | SAL | Reports read stage history directly | Automation, notifications |
 | `tenancy.membership-deactivated` | TEN | Reminders recheck the assignee before sending | Notifications, Conversations reassignment |
 | `engagement.task-assigned` | ENG | No in-app notifications in the MVP | Notifications (CAP-036) |
-| `tenancy.workspace-erasure-requested` | TEN | Erasure orchestration design is Phase 3 (D25) | Every owning module's purge handler |
 
 ## 4. Background jobs (not domain events)
 
@@ -83,7 +82,8 @@ Under D28 an event is emitted only when a consumer is approved. These are named 
 |---|---|---|---|---|
 | Outbox relay | PLT | Continuous poll with leases (`SKIP LOCKED`) | At least once to the queue; reconciliation re-publishes stuck rows | [architecture](../architecture.md#background-jobs) |
 | Reminder delivery | ENG (handler) + PLT (email) | Reminder `remind_at` reached | At most one effective send per generation; email itself is at least once | Stale generation does nothing; assignee and task rechecked first |
-| Expired-row purge | Each owner | Schedule | Idempotent | Periods `[OPEN]` (domain model §8) |
+| Expired-row purge | Each owner | Schedule | Idempotent | Periods in Platform §9 (D35) |
+| Workspace erasure run | PLT runner with module purgers | Scheduled at the erasure due time | Resumable, idempotent | [Platform §10](../modules/platform/specification.md#10-workspace-erasure-runner-req-plt-013-pre-customer-chore) |
 | Failed-event replay | PLT, operator-triggered | Manual | Same as the original consumer | Authorized and audited |
 
 ## 5. Versioning

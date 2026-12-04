@@ -20,7 +20,7 @@ In the MVP, Folio does not send or receive customer messages. Members log what h
 | Actors | Any member who can see the target record |
 | Trigger | Member logs a call, email, meeting or note on a lead, contact, company or deal |
 | Modules | ENG, the target's owner module (visibility), AUD |
-| Authorization | The target must be visible to the actor (registry row 10). `[OPEN]` for the Engagement specification: whether seeing a record is enough to log on it, or edit rights are needed |
+| Authorization | The target must be visible to the actor (registry row 10). Seeing the record is enough (BR-ENG-011) |
 | Transactions | Activity + audit |
 | Audit | `activity.logged` (no description text in the audit entry) |
 
@@ -76,7 +76,7 @@ sequenceDiagram
 1. On any record, the member chooses "Add task": title, optional description, assignee (default self), due date and time (workspace timezone), priority (default Normal) and an optional reminder time.
 2. Engagement checks the assignee is Active and can see the target, then saves the task (Pending) and its reminder (Scheduled, generation 1).
 3. Rescheduling the reminder or changing the due date increments the generation. Completing or cancelling the task cancels its scheduled reminders. Reassigning the task re-checks the new assignee.
-4. At the reminder time, the worker delivers it only after the checks in the diagram. The reminder email goes to the assignee (`[OPEN]` for the Engagement specification: confirm the recipient rule) and contains the task title and a link, not customer details.
+4. At the reminder time, the worker delivers it only after the checks in the diagram. The reminder email goes to the assignee (BR-ENG-018) and contains the task title and a link, not customer details.
 5. My Tasks shows the member's tasks grouped as Overdue, Today and Upcoming, using the workspace timezone.
 
 **Alternatives and failures**

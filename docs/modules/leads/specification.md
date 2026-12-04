@@ -50,7 +50,7 @@ A lead is an enquiry that isn't a customer yet. Someone captures it, it gets an 
 
 ## D. Acceptance criteria
 
-[acceptance-criteria.md](acceptance-criteria.md): AC-LEA-001 to AC-LEA-032.
+[acceptance-criteria.md](acceptance-criteria.md): AC-LEA-001 to AC-LEA-033.
 
 ## E. Business rules
 
@@ -103,7 +103,7 @@ Workspace-scoped; session, CSRF, Origin; hidden or missing returns 404.
 | `getLead` | GET `/leads/{leadId}` | `leads.read` | — | 200 with converted IDs | 404 |
 | `updateLead` | PATCH `/leads/{leadId}` | `leads.update` | `expectedVersion` plus fields | 200 | 400, 404, 409 `VERSION_CONFLICT`, 409 `LEAD_FINAL` |
 | `assignLead` | POST `/leads/{leadId}/assign` | `leads.assign` | `{expectedVersion, ownerMembershipId: uuid or null}` | 200 | 400, 403, 404, 409 |
-| `transitionLead` | POST `/leads/{leadId}/transition` | `leads.update` | `{expectedVersion, toStatus, reason?}` (`toStatus` never `CONVERTED`) | 200 | 400 `INVALID_TRANSITION`, 404, 409 |
+| `transitionLead` | POST `/leads/{leadId}/transition` | `leads.update` | `{expectedVersion, toStatus, reason?}` (`toStatus` never `CONVERTED`) | 200 | 409 `INVALID_TRANSITION`, 404, 409 |
 | `archiveLead` | DELETE `/leads/{leadId}` | `leads.archive` | `expectedVersion` query | 204 | 404, 409 |
 | `restoreLead` | POST `/leads/{leadId}/restore` | `leads.archive` | `{expectedVersion}` | 200 | 404, 409 |
 | `findDuplicateLeads` | GET `/leads/duplicates` | `leads.read` | `email`, `phone`, `excludeId` | 200, at most 5 visible active leads | 400, 429 |
@@ -116,6 +116,7 @@ Duplicate hints share the Customers limit (60 per minute per member).
 | Offered (`leads/public.ts`) | Used by | Behaviour |
 |---|---|---|
 | `convertedLeadsFor(uow, actor, {contactId? companyId? dealId?})` | ENG timelines (W11) | Visible converted leads that produced the record |
+| `assertVisible(uow, actor, leadIds)` | ENG (activity and task targets) | Not found unless every lead exists and is visible (V-01, D40) |
 | `summaries(uow, actor, ids)` | ENG, ANL | Display name, status, archived flag, or restricted marker |
 | `query(uow, actor, request)`, `search(uow, actor, q, limit)`, `conversionCohort(uow, actor, {from, to, ownerScope})` | ANL (M08) | As Customers, plus the lead-conversion counts ([Analytics §H](../analytics/specification.md#h-cross-module-contracts), D36) |
 | Purger | PLT | Deletes the workspace's leads |

@@ -102,6 +102,11 @@ Mechanism: **Pipeline** = request pipeline step; **Call** = synchronous in-proce
 | 15 | IDN → PLT | Verification and reset email | Post-commit direct send today (D11); event at M07 (D26) | Call, then Event | Best effort, then eventual | 503 or silent per the existing contract |
 | 16 | ANL → CUS, LEA, SAL, ENG | Lists, search, metrics | Owner query capabilities or approved read projections | Call | Snapshot per query | 503 |
 | 17 | HLT → PLT | Database and Redis readiness | `ping()` | Call | — | 503 |
+| 18 | ENG → CUS, SAL | Related contacts and deals of a company, for timelines | `contactIdsForCompany`, `dealIdsFor` (TA-2) | Call | Read committed | Timeline notes missing history |
+| 19 | ANL → CUS, LEA, SAL | Filters, search, report aggregates | `query`, `search`, `reportAggregates`, `funnel`, `stageDurations`, `conversionCohort` (D36) | Call | Snapshot per query | 503 |
+| 20 | ENG, ANL, SAL, CUS → TEN | Workspace time zone, currency and phone region | `workspaceSettings` (V-05) | Call | Read committed | 503 |
+| 21 | Delivery handlers → TEN | Assignee email for reminders | `deliveryAddress` (V-06) | Call | Read committed | Reminder retried |
+| 22 | TEN, CUS, LEA, SAL, ENG, AUD → PLT | Register purgers and the erasure-completion callback | Purger port (Platform §10) | Registration at start-up | — | Erasure fails closed |
 
 Rows 6, 7 and 9 are the only cross-module writes in one transaction. Any new one needs a decision record (D14).
 

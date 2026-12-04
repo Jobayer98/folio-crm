@@ -53,7 +53,7 @@ A pipeline is a business's own sales process: a set of named stages, each with a
 
 ## D. Acceptance criteria
 
-[acceptance-criteria.md](acceptance-criteria.md): AC-SAL-001 to AC-SAL-040.
+[acceptance-criteria.md](acceptance-criteria.md): AC-SAL-001 to AC-SAL-041.
 
 ## E. Business rules
 
@@ -203,6 +203,8 @@ Uses: TEN `visibilityScope`, `assertActiveMember`, `lockCurrency`; CUS `assertVi
 | Deal detail | `/w/{workspaceId}/deals/{dealId}` | Summary and edit, stage control, close and reopen, contacts with primary marker, company, history tab, timeline (M06) |
 | Close dialog | From the board or detail | Closing amount (pre-filled), loss reason for Lost; never optimistic |
 | Pipeline settings | `/w/{workspaceId}/settings/pipelines` | Owner and Admin: pipeline list, stage editor with drag to reorder, probability inputs, archive with reasons why it is blocked |
+
+A workspace with no pipeline shows Owners and Admins "Create your pipeline" with the template, and Managers and Reps "No pipeline yet. Ask an Owner or Admin to set one up." (V-11, D40).
 
 Board interaction ([UI design](../../ui-ux.md#interaction-rules)): optimistic drag within the Open category with rollback on 409 and a message ("This deal changed. The board was refreshed."); keyboard move via a "Move to…" menu and arrow-key reordering announced to screen readers; drags into Won or Lost open the close dialog first. Amounts use the workspace currency with locale formatting and tabular numbers. Lazy-load the board; test 50 consecutive moves for retained memory ([UI design](../../ui-ux.md#performance-and-memory-acceptance)).
 

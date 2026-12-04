@@ -64,3 +64,7 @@ All metric criteria use a fixed fixture workspace on `America/New_York` with han
 | AC-ANL-032 | Given each dashboard chart, then a table with the same numbers is reachable by keyboard and screen reader | 004 | TC-ANL-008 | S |
 | AC-ANL-033 | Given a workspace with no deals, then the dashboard shows empty states with a "Create a deal" action, not zero-filled charts | 004 | TC-ANL-008 | E |
 | AC-ANL-034 | Given the keyboard only, when using global search, then results can be reached, moved through and opened without a mouse | 003 | TC-ANL-008 | S |
+
+## Coverage provided elsewhere (D40)
+
+WF-15.AC3 (Manager dashboard against fixtures) is verified by AC-ANL-024.

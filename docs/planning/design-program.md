@@ -1,6 +1,6 @@
 # Design program: plan and tracker
 
-Status: Accepted plan (D15–D17, 2026-12-04). Phases 0–5 approved; Phase 6 in progress.
+Status: Accepted plan (D15–D17, 2026-12-04). Phases 0–6 approved; Phase 7 next.
 Purpose: how the full-product design for Folio is produced, in what order, where each output lives, and where the work stands. A new session starts here.
 Depends on: [current-state.md](current-state.md) (Phase 0 findings `F01`–`F24`), [decisions](../decisions.md) D15–D23.
 Not authoritative for: implementation status ([progress](../progress.md)), product rules ([requirements](../requirements.md)) or decisions ([decisions](../decisions.md)).
@@ -27,7 +27,7 @@ Legend: ⬜ not started · 🟡 in progress · 🔵 in review · ✅ approved ·
 | 3 Business workflows | `workflows/README.md`, `workspace-lifecycle.md` (brief workflows 1, 2, 16, 17), `lead-lifecycle.md` (3–6, 9–11), `sales-lifecycle.md` (12–15), `engagement-lifecycle.md` (7–8 for MVP, logged communication only), `communication-lifecycle.md` (Post-MVP, boundary depth) | Owner approves MVP workflows | ✅ 2026-12-04 (D29) |
 | 4 Module specifications | `modules/<module>/specification.md` and `acceptance-criteria.md`, in the order below. Operations are fixed in section G; their YAML is written at the start of each implementation chore ([module index](../modules/README.md)) | **Owner approves each MVP module before its milestone starts** | ✅ 2026-12-04 (D30–D37) |
 | 5 Cross-cutting standards | Threat model in `security.md` (F10), `standards/observability.md`, deployment and operations doc, merged UI guidance (F08), technology table fix (F09) | Security review of threat model | ✅ 2026-12-04 (D32, D34–D39) |
-| 6 Consistency review | `planning/design-validation-report.md` part 1: contracts, FKs, events, workflows and glossary cross-checked | — | 🔵 part 1 drafted 2026-12-04 (24 findings, packages A–D) |
+| 6 Consistency review | `planning/design-validation-report.md` part 1: contracts, FKs, events, workflows and glossary cross-checked | — | ✅ 2026-12-04 (D40) |
 | 7 Implementation planning | Revised `MVP-IMPLEMENTATION-PLAN.md` and `prompt.md`, `planning/traceability-matrix.md`, Post-MVP roadmap in `product/scope.md` | **Owner approves revised roadmap** | ⬜ |
 | 8 Governance and final validation | `governance/change-management.md` (conflict resolution, doc ownership), `governance/session-handoff.md`, `governance/readiness-checklist.md`, final `CLAUDE.md` and `AGENTS.md`, design-validation-report part 2 (eight reviewer perspectives) | **Owner accepts design readiness** | ⬜ |
 

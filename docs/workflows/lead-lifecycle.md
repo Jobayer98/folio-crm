@@ -27,7 +27,7 @@ A lead is captured by hand, gets an owner, and is worked through New → Contact
 | Audit | `lead.created` with safe fields |
 | Retry | No idempotency key in the MVP; the form disables submit while pending. A double submit can create two leads, which duplicate hints then surface |
 
-**Happy path.** The member enters at least one way to identify the person (`[OPEN]` for the Leads specification: which fields are required), optionally the company name, phone, email and lead source. The owner defaults to the creator. Duplicate hints appear as the member types (WF-05). On save, the lead is New, and the member lands on its detail page.
+**Happy path.** The member enters at least one way to identify the person (required fields in BR-LEA-010), optionally the company name, phone, email and lead source. The owner defaults to the creator. Duplicate hints appear as the member types (WF-05). On save, the lead is New, and the member lands on its detail page.
 
 **Alternatives and failures**
 

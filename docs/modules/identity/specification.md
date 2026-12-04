@@ -94,7 +94,7 @@ Schema: `packages/database/src/schema/auth.ts`; migrations `0000_auth_identity.s
 | `auth_sessions` | `user_id`, `family_id`, `access_hash` unique, `refresh_hash` unique, `expires_at`, `revoked_at`, `replaced_by` | Replacement stays in the same family; one predecessor; digest format checks |
 | `password_reset_tokens`, `email_verification_tokens` | `user_id`, `token_hash` unique, `expires_at`, `consumed_at` | Consumption before expiry; digest format |
 
-Concurrency: row locks on the user (`FOR SHARE` or `FOR UPDATE`) and a per-family advisory lock serialize refresh, logout and reset. Retention: expired and consumed rows are kept; purge periods are `[OPEN]` (Platform specification).
+Concurrency: row locks on the user (`FOR SHARE` or `FOR UPDATE`) and a per-family advisory lock serialize refresh, logout and reset. Retention: expired and consumed rows are kept; purge periods are set in Platform §9 (D35).
 
 ## G. API design (as built)
 
@@ -120,6 +120,7 @@ Rate limits as built (fixed windows in Redis): sign-in 10 per 15 minutes per pee
 |---|---|---|
 | Offered to the pipeline | `authenticate(accessToken) → userId` (REQ-IDN-011) | Planned M03 |
 | Offered to TEN | `findUserByEmail(email) → userId?`, `describeUsers(ids) → {id, name, email}[]` (REQ-IDN-012) | Planned M03 |
+| Offered to PLT | `purgeExpired(uow, {before})` for sessions and tokens, called by the daily purge (Platform §9; V-03, D40) | Planned M07 |
 | Uses PLT | Shared pool and unit of work (D22); mail adapter; from M07, outbox events `identity.verification-requested.v1` and `identity.password-reset-requested.v1` ([event catalog](../../architecture/event-catalog.md)) | Pool refactor M03-C02 |
 | Prohibited | Other modules never read Identity tables or session cookies; they receive a user ID from the pipeline | — |
 

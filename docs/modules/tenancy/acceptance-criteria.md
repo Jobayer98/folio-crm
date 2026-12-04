@@ -23,7 +23,7 @@ Categories: **S** success, **V** invalid input, **A** unauthorized, **T** cross-
 | AC-TEN-006 | Given a user at the creation rate limit, when they create another workspace, then the response is 429 with `Retry-After`; given a user at the ownership cap, then 403 `WORKSPACE_LIMIT` | 001 | — | TC-TEN-003 | A |
 | AC-TEN-007 | Given an unverified or signed-out user, when they create a workspace, then the response is 401 and nothing is created | 001 | WF-01.AC5 | TC-TEN-008 | A |
 | AC-TEN-008 | Given a name of exactly 200 code points, creation succeeds; given 201 code points, whitespace only, or a control character, it fails with 400; given timezone `Mars/Base`, it fails with 400 | 001 | — | TC-TEN-008 | B, V |
-| AC-TEN-009 | Given a user with one Active, one Deactivated membership and one workspace in Erasure requested, when they list workspaces, then only the Active one is returned | 002 | — | TC-TEN-003 | S |
+| AC-TEN-009 | Given a user with one Active, one Deactivated membership and one workspace in Erasure requested, when they list workspaces, then the Active one is returned, the Deactivated one is not, and the Erasure-requested one appears only if they are its Owner, flagged with its due time (V-10, D40) | 002 | — | TC-TEN-003 | S |
 | AC-TEN-010 | Given a member of A and B, when they switch from A to B in the browser, then no request for A's data is sent after the switch and A's data is no longer shown | 002 | WF-01.AC4 | TC-TEN-009 | T |
 | AC-TEN-011 | Given settings at version 2, when an update is sent with `expectedVersion` 1, then the response is 409 `VERSION_CONFLICT` and nothing changes | 003 | — | TC-TEN-008 | C |
 | AC-TEN-012 | Given a locked currency, when an Owner changes it, then the response is 409 `CURRENCY_LOCKED`; given `lockCurrency` called twice or concurrently, then the lock time is set once and both calls succeed | 003, 004 | WF-12.AC4 | TC-TEN-003 | X, C |
@@ -107,5 +107,17 @@ Categories: **S** success, **V** invalid input, **A** unauthorized, **T** cross-
 | ID | Criterion | REQ | Workflow | Test | Cat. |
 |---|---|---|---|---|---|
 | AC-TEN-052 | Given `defaultPhoneRegion` `GB`, it is stored and returned; given `gb`, `UK`, `XX` or `GBR`, the request fails with 400; given `null` on update, the region is cleared | 001, 003 | — | TC-TEN-008 | V, B |
+
+## Erasure request and permission table (D40)
+
+| ID | Criterion | REQ | Workflow | Test | Cat. |
+|---|---|---|---|---|---|
+| AC-TEN-053 | Given an Owner, when they request erasure with a wrong password or a mistyped workspace name, then 400 and nothing changes; with both correct, the workspace becomes Erasure requested with a due time | 015 | — | TC-TEN-006 | V |
+| AC-TEN-054 | Given an Admin, Manager or Rep, when they request or cancel erasure, then 403 | 015 | — | TC-TEN-001 | A |
+| AC-TEN-055 | Given an erasure request, then the Owner receives an email naming the due time and how to cancel; given a cancellation before the run starts, the workspace returns to Active | 015 | — | TC-TEN-006 | S |
+| AC-TEN-056 | Given a workspace in Erasure requested, when any member requests its data, then 404, except that its Owners can open the cancel page from the workspace switcher | 015 | WF-17.AC4 | TC-TEN-006 | A |
+| AC-TEN-057 | Given every permission referenced by any controller, then it exists in Tenancy's role-to-permission table | 012 | — | TC-TEN-001 | S |
+
+Coverage provided elsewhere: WF-16.AC4 is verified by AC-TEN-018 and AC-CUS-010; WF-17.AC1 by AC-PLT-027, WF-17.AC2 by AC-PLT-028 and WF-17.AC3 by AC-PLT-030.
 
 Erasure criteria are WF-17.AC1 to AC4. They are expanded into `AC-TEN-*` in the pre-customer erasure chore.

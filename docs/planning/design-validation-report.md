@@ -1,6 +1,6 @@
 # Design validation report
 
-Status: Part 1 (consistency review, design program Phase 6) drafted for owner review, 2026-12-04. Part 2 (eight reviewer perspectives) follows in Phase 8.
+Status: Part 1 (consistency review, design program Phase 6) approved 2026-12-04; packages A–D applied (D40). Part 2 (eight reviewer perspectives) follows in Phase 8.
 Purpose: evidence that the approved documents agree with each other, and a list of the corrections needed where they do not.
 Depends on: every approved document listed in the [documentation map](../README.md#document-map), decisions D15–D39.
 Authoritative for: Phase 6 findings (`V-*`) and the proposed correction packages. The corrections themselves are applied to their owning documents after approval.
@@ -67,7 +67,7 @@ Severity: **High** blocks the milestone named; **Medium** must be fixed before i
 | ID | Severity | Finding | Proposed correction |
 |---|---|---|---|
 | V-18 | Low | About 30 `[OPEN]` markers in the accepted domain model, glossary, workflows, event catalog and Identity specification were answered by later decisions (D29, D30, D33–D35) but still read as open | Replace each with the answer and a pointer, as listed in §3 |
-| V-19 | Medium (M03) | The [database design](../database-design.md#fields-beyond-common-ids) field table now disagrees with the module specifications: `relationship_role` vs `relationship_label`, `created_by` vs `author_membership_id`, `assigned_to` vs `assignee_membership_id`, `changed_by` vs `changed_by_membership_id`; its table list lacks `event_handler_failures` and `erasure_ledger` and still places idempotency in M05 | Make module specifications section F the single source for columns; the database design keeps conventions, the ownership table (updated) and index rules, and links to section F |
+| V-19 | Medium (M03) | The [database design](../database-design.md#columns) field table now disagrees with the module specifications: `relationship_role` vs `relationship_label`, `created_by` vs `author_membership_id`, `assigned_to` vs `assignee_membership_id`, `changed_by` vs `changed_by_membership_id`; its table list lacks `event_handler_failures` and `erasure_ledger` and still places idempotency in M05 | Make module specifications section F the single source for columns; the database design keeps conventions, the ownership table (updated) and index rules, and links to section F |
 | V-20 | Low | The [API contracts](../api-contracts.md#planned-routes) "Planned routes" table repeats, in less detail, what module specifications section G now fix | Replace the table with links to each module's section G |
 | V-21 | Low | The workflows index (W10) says purges run in "reverse layer order"; the correct rule is foreign-key order (Platform §10) | Fix the wording |
 | V-22 | Low | The glossary calls the deal-contact label a "relationship role" with open values; Sales settled a free-text "relationship label" | Rename the term and close it |
@@ -116,4 +116,4 @@ Items that remain genuinely open: data retention and jurisdiction, user account 
 | **C — coverage** | V-15, V-16 | Adds criteria only |
 | **D — single source** | V-19, V-20 | Moves column and route detail to module specifications; no rule changes |
 
-Approving all four would let the corrections be applied in one reviewed change, after which Phase 6 closes and Phase 7 (implementation planning) starts.
+All four packages were approved and applied on 2026-12-04 (D40). Phase 6 is closed; Phase 7 (implementation planning) follows.

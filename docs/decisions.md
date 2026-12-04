@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D39 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5.
+Status: D15–D17 and D24–D40 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6.
 
 ## How to read this
 
@@ -63,6 +63,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D37 | Workspace erasure (Platform §10), TA-4, erasure threats and Post-MVP charters approved | The erasure run, its external ledger copy and restore step are fixed; later modules have agreed boundaries | Erasure still needs the waiting period (W10) and backup location (D08) | Accepted by the owner 2026-12-04 |
 | D38 | Frontend foundation, test widths, UI document merge and early staging | shadcn/ui on Radix, Lucide and Tailwind mapped to the existing tokens; support from 320 px; one frontend standard (ui-ux.md); staging as soon as hosting is chosen | New production dependencies in the web app; staging adds hosting cost earlier | Accepted by the owner 2026-12-04 |
 | D39 | Observability standard, deployment and operations document, and standards index approved | Logging, metrics, alerts, release, backup and restore procedures are fixed; provider-specific parts wait for D08 and D11 | Thresholds are starting values | Accepted by the owner 2026-12-04 |
+| D40 | Phase 6 consistency corrections (packages A–D) | 24 corrections applied: missing capabilities, one layering fix, one status code, two screen states, new criteria, resolved open items, single sources for columns and routes | Many approved documents edited in one change | Accepted by the owner 2026-12-04 |
 
 ## Adding a decision
 
@@ -467,5 +468,11 @@ These record decisions the project has followed since the start. Writing them do
 ## D39 · Observability, deployment and standards index approved · 2026-12-04
 
 **Choice.** The [observability standard](standards/observability.md), the [deployment and operations document](architecture/deployment.md) and the [standards index](standards/README.md) are approved, including their starting values: 14-day log retention, an internal-only metrics port, 10 % trace sampling plus errors, the alert thresholds, and monthly restore drills. Provider-specific parts stay blocked on D08 and D11. This completes design program Phase 5.
+
+**Status.** Accepted by the owner 2026-12-04.
+
+## D40 · Phase 6 consistency corrections · 2026-12-04
+
+**Choice.** All 24 findings of the [design validation report](planning/design-validation-report.md) are corrected as proposed: Leads offers `assertVisible`; Identity offers `purgeExpired`; Tenancy offers `workspaceSettings` and a delivery-only `deliveryAddress`, holds the single role-to-permission table, lists workspaces awaiting erasure to their Owners, and sends the erasure-completion email so Platform never calls Identity; `INVALID_TRANSITION` is 409 everywhere; completing a task logs no activity; unused `taskCountsFor` is removed; new criteria AC-TEN-053–057, AC-LEA-033, AC-ENG-037, AC-SAL-041; module specifications section F and G are the single sources for columns and routes; answered open items now point to their answers. No business rule changed.
 
 **Status.** Accepted by the owner 2026-12-04.

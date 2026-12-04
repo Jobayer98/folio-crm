@@ -569,3 +569,7 @@ Checks run (scripts over `docs/`, `CLAUDE.md`, `AGENTS.md`, `README.md`): links 
 Findings: 24 (`V-01` to `V-24`), grouped into correction packages A (bookkeeping), B (contracts and behaviour), C (coverage) and D (single source). The most significant: a Platform-to-Identity call that breaks D27 (V-07); no approved way for delivery jobs to get an assignee's email (V-06) or for modules to read workspace settings (V-05); an Owner who cannot reach the erasure cancel page (V-10); no single permission table for `can()` (V-08).
 
 Review steps for the owner: read the report's §2 and §5 and approve packages A–D (or some of them). Expected outcome: the corrections are applied in one change, Phase 6 closes, Phase 7 starts.
+
+### 2026-12-04 · Design program Phase 6 · APPROVED AND APPLIED
+
+Owner decision in session: approve and apply correction packages A–D (recorded as D40). Report committed as `8aea504`. This change applies all 24 findings across the domain model, glossary, workflows, event catalog, module registry, database design, API contracts, current-state assessment and the Identity, Tenancy, Platform, Customers, Leads, Sales, Engagement and Analytics specifications and criteria. No business rule changed. Phase 6 is closed.

@@ -23,7 +23,7 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 | **Not yet** | Workspaces, CRM records, reports, deployment |
 | **Next** | M03: workspaces, roles and teams. The isolation everything else depends on |
 | **Progress** | 6 of 40 chores done, 1 in review. [Details](progress.md) |
-| **Design program** | Full-product design started 2026-12-04. Phases 0–3 approved. Phase 4 (module specifications) in progress: Phases 0–5 approved: every MVP module is specified and the cross-cutting standards are set. Phase 6 (consistency review) in progress. M03 waits only on D01, D02, D14, D22 and the workspace cap. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
+| **Design program** | Full-product design started 2026-12-04. Phases 0–3 approved. Phase 4 (module specifications) in progress: Phases 0–6 approved: every MVP module is specified, standards are set, and the documents were checked against each other and corrected (D40). Phase 7 (implementation planning) is next. M03 waits only on D01, D02, D14, D22 and the workspace cap. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,6 @@ Estimated 19–29 focused development days in total. See the [roadmap](MVP-IMPLE
 8. **Accept or change D01–D14**, the baseline decisions (full records in [decisions](decisions.md)).
 9. **Set two values**: the cap on workspaces one user can own (W3) and the erasure waiting period (W10).
 10. **Decide Identity gaps I-1 and I-2** before production ([Identity specification](modules/identity/specification.md#i-authorization-and-security)).
-11. **Review the Phase 6 consistency report** ([design validation report](planning/design-validation-report.md)).
 
 All of these are listed in [decisions](decisions.md#decisions-needing-the-owner).
 

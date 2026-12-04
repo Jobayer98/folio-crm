@@ -22,10 +22,10 @@ Authoritative for: term definitions and preferred wording. Entity relationships,
 | **Membership** | A user's participation in one workspace, with exactly one role and a status (active or deactivated) | A user can have memberships in several workspaces. Records belong to memberships, not users | MVP |
 | **Member** | A user acting through an active membership in the current workspace | "Staff", "employee" and "seat" are informal; avoid them in the product | MVP |
 | **Role** | One of four fixed permission sets on a membership: **Owner**, **Admin**, **Manager**, **Rep** (D02) | Always write "the Owner role" when it could be confused with record owner | MVP |
-| **Invitation** | A single-use, expiring offer for an email address to join a workspace with a given role | Accepting creates a membership. `[OPEN]` behaviour when the address already has a user | MVP |
+| **Invitation** | A single-use, expiring offer for an email address to join a workspace with a given role | Accepting creates a membership, or reactivates a former one (W5). An existing user signs in to accept; a new address registers first (WF-02) | MVP |
 | **Deactivate** | Ending a membership's access while keeping it and every record it owns | Not "delete" or "remove". The last active Owner cannot be deactivated | MVP |
 | **Team** | A named group of members within a workspace | Not a department. Used for manager visibility | MVP |
-| **Team manager** | A team member flagged as managing that team. A member with the Manager role sees records owned by members of the teams they manage | `[OPEN]` whether the flag requires the Manager role | MVP |
+| **Team manager** | A team member flagged as managing that team. A member with the Manager role sees records owned by members of the teams they manage | Only members with the Manager role can be team managers (W6) | MVP |
 | **Department** | An organizational unit above or across teams, used for routing and policy | D21: not in the MVP; model departments as teams until then | Reserved |
 | **Permission** | A named action a role may perform on a resource type, such as `deals.move` | Exact identifiers are defined in the Tenancy specification (Phase 4) | MVP |
 | **Visibility scope** | The set of records a member may see: all (Owner, Admin), own plus managed teams (Manager), own (Rep) | Applied before any filter, search, count or report | MVP |
@@ -46,7 +46,7 @@ Authoritative for: term definitions and preferred wording. Entity relationships,
 | **Company** | A customer organization: business, school or agency the workspace sells to | Never the workspace itself. Avoid "account" and "organization" | MVP |
 | **Contact** | A person the workspace deals with. Optionally belongs to one company | An active contact's email is unique in the workspace (D03) | MVP |
 | **Customer** | Umbrella word for companies and contacts (the Customers module) | No "customer" status exists in the MVP. Prospects and buyers are both contacts and companies. A lifecycle stage is Post-MVP (CAP-101) | MVP |
-| **Archive** | Hide a record from default lists while keeping it and its history | Never a hard delete. `[OPEN]` whether and by whom archived records can be restored | MVP |
+| **Archive** | Hide a record from default lists while keeping it and its history | Never a hard delete. Restore rights equal archive rights (BR-CUS-018) | MVP |
 | **Duplicate suggestion** | A possible match shown when creating or editing a record. Never merged automatically | Only records the member may see are suggested | MVP |
 | **Merge** | Combine two duplicate records into one | Not in the MVP (CAP-034) | Reserved |
 
@@ -55,11 +55,11 @@ Authoritative for: term definitions and preferred wording. Entity relationships,
 | Term | Definition | Notes | Scope |
 |---|---|---|---|
 | **Lead** | An unqualified enquiry or prospect, kept separately until it is qualified and converted | A lead is not a contact. It holds its own name, email, phone and company name | MVP |
-| **Lead status** | **New → Contacted → Qualified → Converted**, or **Disqualified** (with a reason) from any of the first three | Converted and Disqualified are final; only authorized archiving changes a finished lead. The disqualified status spelling is `[OPEN]` (proposed `DISQUALIFIED`) | MVP |
+| **Lead status** | **New → Contacted → Qualified → Converted**, or **Disqualified** (with a reason) from any of the first three | Converted and Disqualified are final; only authorized archiving changes a finished lead. Disqualified is spelled `DISQUALIFIED` (D33) | MVP |
 | **Qualify** | Move a lead to Qualified: it is worth pursuing | — | MVP |
-| **Disqualification reason** | Why a lead was disqualified. Required | `[OPEN]` free text or a list | MVP |
-| **Lead source** | Where a lead came from, recorded on the lead | `[OPEN]` allowed values. Attribution to campaigns is Post-MVP (CAP-064) | MVP |
-| **Conversion** | The one-time, all-or-nothing command that turns a Qualified lead into a contact (new or reused), an optional company (new or reused) and an optional deal, and marks the lead Converted | The lead is kept and points to what it produced. `[OPEN]` which lead fields copy to which contact and company fields | MVP |
+| **Disqualification reason** | Why a lead was disqualified. Required | Free text, 1–500 code points (BR-LEA-014) | MVP |
+| **Lead source** | Where a lead came from, recorded on the lead | One of a fixed list (BR-LEA-012). Attribution to campaigns is Post-MVP (CAP-064) | MVP |
+| **Conversion** | The one-time, all-or-nothing command that turns a Qualified lead into a contact (new or reused), an optional company (new or reused) and an optional deal, and marks the lead Converted | The lead is kept and points to what it produced. Field mapping in BR-LEA-018 (W9) | MVP |
 | **Converted lead history** | Activities logged on a lead before conversion, shown on the resulting records' timeline if the member may see the lead | — | MVP |
 
 ## Sales
@@ -71,7 +71,7 @@ Authoritative for: term definitions and preferred wording. Entity relationships,
 | **Stage category** | **Open**, **Won** or **Lost**. Fixed by the system | Each pipeline needs at least one active stage of each category | MVP |
 | **Win probability** | Integer 0–100 on a stage. Won stages are 100, lost stages 0 | Used by the weighted forecast (D05) | MVP |
 | **Deal** | An opportunity to sell to a company and/or contacts, with an amount, a record owner and a current stage | Avoid "opportunity" in UI text; same thing | MVP |
-| **Deal contact** | A contact attached to a deal. At most one is **primary** | `[OPEN]` allowed relationship-role values | MVP |
+| **Deal contact** | A contact attached to a deal, with an optional free-text **relationship label** such as "Decision maker". At most one is **primary** | Label up to 100 code points (BR-SAL-017) | MVP |
 | **Amount** | The expected value of an open deal, in the workspace currency | Decimal; never floating point | MVP |
 | **Close** | Move a deal to a Won or Lost stage. Records closing time and **closing amount**; Lost needs a **loss reason** | — | MVP |
 | **Reopen** | Move a closed deal back to an Open stage. Clears current close fields; history keeps the snapshot | A closed deal must be reopened before its stage or closing amount can change | MVP |
@@ -84,7 +84,7 @@ Authoritative for: term definitions and preferred wording. Entity relationships,
 | Term | Definition | Notes | Scope |
 |---|---|---|---|
 | **Activity** | Something that happened, logged against exactly one lead, contact, company or deal. Type: **Call**, **Email**, **Meeting** or **Note** | Records the past. A "Note" is an activity type, not a separate feature. An email activity is logged by hand, not synced | MVP |
-| **Task** | Work someone must do by a due date: assignee, priority (**Low**, **Normal**, **High**), state (**Pending**, **Completed**, **Cancelled**), linked to exactly one lead, contact, company or deal | Describes the future. "Overdue" is calculated, never stored. `[OPEN]` who may see a task besides its assignee | MVP |
+| **Task** | Work someone must do by a due date: assignee, priority (**Low**, **Normal**, **High**), state (**Pending**, **Completed**, **Cancelled**), linked to exactly one lead, contact, company or deal | Describes the future. "Overdue" is calculated, never stored. Visible to its assignee and to anyone who can see its target (BR-ENG-014) | MVP |
 | **Assignee** | The member who must do a task | Not the record owner of the task's target | MVP |
 | **Reminder** | A scheduled email about a task, sent at a set time (recipient rule confirmed in the Engagement specification). Can be rescheduled or cancelled | Rechecked just before sending | MVP |
 | **Onboarding task** | The single task created automatically when a deal is first won (D06) | The only automation in the MVP | MVP |
@@ -141,7 +141,7 @@ Short answers; the domain model (Phase 2) gives cardinalities and invariants.
 | Contact vs company | A contact is a person; a company is an organization. A contact belongs to at most one company in the MVP |
 | Lead conversion vs deal creation | Conversion optionally creates a deal as part of one atomic step. Deals can also be created directly without any lead |
 | Deal vs pipeline and stage | A deal sits in exactly one stage of one pipeline and cannot move between pipelines. Stage category decides open, won or lost |
-| Activity vs task | An activity records what happened; a task is what must happen. Completing a task does not create an activity in the MVP (`[OPEN]` for the Engagement specification) |
+| Activity vs task | An activity records what happened; a task is what must happen. Completing a task does not create an activity in the MVP (BR-ENG-024) |
 | Conversation vs message | A conversation is the thread; messages are its items. Both Post-MVP |
 | Communication account vs shared inbox | The account is the connected source; the inbox is where its conversations are worked. One inbox may draw from several accounts. Post-MVP |
 | Department vs team | MVP has teams only (D21). Departments are a later layer for routing and policy |
@@ -150,6 +150,8 @@ Short answers; the domain model (Phase 2) gives cardinalities and invariants.
 | Custom field definition vs value | Definition describes the field for a workspace; value is the data on one record. Post-MVP (CAP-040) |
 
 ## Open items raised by this glossary
+
+All resolved by the module specifications (D29–D35); see the [design validation report §3](../planning/design-validation-report.md#3-open-items-answered-elsewhere-for-v-18).
 
 Each goes to the module specification named, in Phase 4, and blocks that module until answered.
 

@@ -73,3 +73,7 @@ These checks prove that customer records are stored cleanly, that people only se
 |---|---|---|---|---|---|
 | AC-CUS-029 | Given an address change, when audited, then the entry records `address` as changed without either value, while a name change records old and new values | 008 | — | TC-CUS-008 | S |
 | AC-CUS-030 | Given a failure injected after the contact insert and before audit, when the request ends, then no contact and no audit entry exist | 008 | — | TC-CUS-008 | R |
+
+## Coverage provided elsewhere (D40)
+
+REQ-CUS-009 (conversion capabilities) is verified by AC-LEA-022 to AC-LEA-025.

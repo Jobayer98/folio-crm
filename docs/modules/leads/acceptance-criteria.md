@@ -25,9 +25,9 @@ These checks prove that every lead has a clear status and owner, that status can
 
 | ID | Criterion | REQ | Workflow | Test | Cat. |
 |---|---|---|---|---|---|
-| AC-LEA-008 | Given each status pair, when a transition is requested, then exactly the pairs in BR-LEA-013 succeed and every other pair returns 400 `INVALID_TRANSITION` | 004 | — | TC-LEA-001 | X |
+| AC-LEA-008 | Given each status pair, when a transition is requested, then exactly the pairs in BR-LEA-013 succeed and every other pair returns 409 `INVALID_TRANSITION` | 004 | — | TC-LEA-001 | X |
 | AC-LEA-009 | Given a Contacted lead, when it is disqualified without a reason or with 501 code points, then 400; with 500, it succeeds | 004 | WF-09.AC1 | TC-LEA-002 | B |
-| AC-LEA-010 | Given any lead, when `transitionLead` asks for `CONVERTED`, then 400 | 004 | — | TC-LEA-007 | X |
+| AC-LEA-010 | Given any lead, when `transitionLead` asks for `CONVERTED`, then 409 `INVALID_TRANSITION` | 004 | — | TC-LEA-007 | X |
 
 ## Assignment
 
@@ -70,3 +70,8 @@ These checks prove that every lead has a clear status and owner, that status can
 |---|---|---|---|---|---|
 | AC-LEA-031 | Given a lead name or reason containing HTML or script, when shown in list, detail, hints and the final-lead banner, then it renders as text | 001, 004 | — | TC-LEA-008 | V |
 | AC-LEA-032 | Given a disqualification, when audited, then the entry records the status change and marks the reason as changed without storing its text | 009 | — | TC-LEA-002 | S |
+| AC-LEA-033 | Given an unassigned lead, when a Manager assigns it to themselves, then 404, because unassigned leads are outside every Manager's scope (D40) | 003 | WF-06.AC3 | TC-LEA-003 | A |
+
+## Coverage provided elsewhere (D40)
+
+REQ-LEA-010 (`convertedLeadsFor`) is verified by AC-ENG-008.

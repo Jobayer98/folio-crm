@@ -75,7 +75,7 @@ Lock orders come from [architecture](../architecture.md#cross-context-consistenc
 
 States in **bold** are final. Spellings are proposals for the module specifications unless a requirement already fixes them.
 
-**Lead (R05).** `DISQUALIFIED` spelling is `[OPEN]` (glossary).
+**Lead (R05).** Status spelling `DISQUALIFIED` (Leads specification, D33).
 
 ```mermaid
 stateDiagram-v2
@@ -91,7 +91,7 @@ stateDiagram-v2
   Disqualified --> [*]
 ```
 
-`[OPEN]` for the Leads specification: whether New may skip to Qualified (drawn above, not stated in R05), and whether Contacted may return to New.
+Settled by BR-LEA-013 (D33): New may skip to Qualified; Contacted may step back to New and Qualified to Contacted, for corrections.
 
 **Deal (R07, R08).** The stage category decides the state.
 
@@ -105,7 +105,7 @@ stateDiagram-v2
   Lost --> Open : reopen
 ```
 
-`[OPEN]` for the Sales specification: whether a deal can be created directly in a Won or Lost stage.
+Settled by BR-SAL-014 (D34): deals are created only in Open stages.
 
 **Task and reminder (R10, R11).**
 
@@ -126,16 +126,16 @@ stateDiagram-v2
   }
 ```
 
-Overdue is derived (`Pending` and due time passed). Cancelling or completing a task cancels its scheduled reminders. `[OPEN]` for the Engagement specification: whether a completed or cancelled task can be reopened.
+Overdue is derived (`Pending` and due time passed). Cancelling or completing a task cancels its scheduled reminders. Completed and Cancelled tasks can be reopened to Pending (BR-ENG-016, D35).
 
 **Membership, invitation and workspace.**
 
 | Entity | States | Notes |
 |---|---|---|
-| Membership | Active → Deactivated | `[OPEN]`: reactivation. Records stay owned by a deactivated membership until reassigned |
-| Invitation | Pending → Accepted, plus Revoked (proposed) | Expiry (7 days) is derived from `expires_at`, not stored. Revocation is not in R02, so it is a proposal for the Tenancy specification |
-| Workspace | Active → Erasure requested → Erased (D25, proposed) | Suspension is Post-MVP (G4). Erasure waiting period, confirmation and who may request it are `[OPEN]` |
-| Pipeline, stage, company, contact, lead, deal | Active ↔ Archived | Archive is reversible in principle. Who may restore is `[OPEN]` per module |
+| Membership | Active → Deactivated → Active | Re-inviting reactivates the same membership (W5, D29). Records stay owned by a deactivated membership until reassigned |
+| Invitation | Pending → Accepted or Revoked | Expiry (7 days) is derived from `expires_at`, not stored. Revocation added by W4 (D29) |
+| Workspace | Active → Erasure requested → (started) → Erased (D25, TA-4) | Suspension is Post-MVP (G4). Owner-only request with re-authentication, a confirmation email and cancellation until the run starts (W10, D37); the waiting-period length is still `[OPEN]` |
+| Pipeline, stage, company, contact, lead, deal | Active ↔ Archived | Archive is reversible in principle. Restore rights equal archive rights (BR-CUS-018, D33; restore operations in Leads and Sales) |
 
 ## 4. Ownership and visibility
 
@@ -156,7 +156,7 @@ These rules restate [requirements](../requirements.md#business-rules) as one mod
 | Record | Visible when |
 |---|---|
 | Activity | Its target record is visible (follows from R09's timeline rule) |
-| Task | `[OPEN]`: assignee only, target visibility, or either |
+| Task | Its assignee, or anyone who can see its target (BR-ENG-014, D35) |
 | Deal contact, stage history | The deal is visible |
 | Pipelines and stages | Always, to every active member. Configuration, not customer data |
 | Audit entries | Owner and Admin only |
@@ -164,7 +164,7 @@ These rules restate [requirements](../requirements.md#business-rules) as one mod
 
 **Editing.** Reps create records they own and edit only those. Managers edit, reassign and archive within their scope; the new owner must also be in their scope. Owner and Admin can do everything except what membership rules reserve to the Owner role. Nobody, including Owners and Admins, can assign an unassigned record to themselves ([requirements](../requirements.md#business-rules)); an Owner or Admin assigns it to someone else. *Corrected 2026-12-04 and confirmed by the owner (D33): the earlier text wrongly exempted Owners and Admins.*
 
-`[OPEN]` for the Tenancy specification: does a deactivated member stay in their teams, so their managers keep seeing their records until reassignment?
+Settled by W7 (D29): a deactivated member stays in their teams, so their managers keep seeing their records until reassignment.
 
 ## 5. Invariants
 
@@ -206,7 +206,7 @@ Global rules each module must enforce and test. IDs follow D18; the source colum
 
 | Use case | Aggregates changed | Consistency | Why |
 |---|---|---|---|
-| Workspace creation | Workspace, Owner membership, default pipeline (`[OPEN]`: is one seeded?), audit | One transaction | A workspace must never exist without an Owner |
+| Workspace creation | Workspace, Owner membership, no default pipeline (W1, D29), audit | One transaction | A workspace must never exist without an Owner |
 | Lead conversion | Lead, Contact, optional Company, optional Deal with history, audit, idempotency record | One transaction across Leads, Customers and Sales (D14) | All-or-nothing is a requirement (R06) |
 | First deal in a workspace | Deal, Workspace currency lock | One transaction (D27) | Currency must not change once money is recorded |
 | Deal won → onboarding task | Deal; later Task | Eventual, via `EVT-sales.deal-won.v1` (event catalog) | Task creation must not block or fail the move |
@@ -230,9 +230,9 @@ Any other cross-aggregate change needs a decision record.
 | Data | MVP rule | Retention |
 |---|---|---|
 | Companies, contacts, leads, deals, pipelines, stages | Archive only | Kept while the workspace exists |
-| Activities, tasks, reminders | No delete in the MVP. `[OPEN]` whether activities can be edited or removed by their author | Kept while the workspace exists |
+| Activities, tasks, reminders | No delete in the MVP. Authors edit their activities; Owners and Admins archive them (BR-ENG-012, D35) | Kept while the workspace exists |
 | Stage history, audit entries | Append only | Kept while the workspace exists |
-| Sessions, tokens, idempotency keys, processed events, published outbox rows | Expire; consumed or expired rows may be purged | Purge periods `[OPEN]` (engineering default proposed in the Platform specification) |
+| Sessions, tokens, idempotency keys, processed events, published outbox rows | Expire; consumed or expired rows may be purged | Purge periods in Platform §9 (D35) |
 | A whole workspace | Erased on its owner's request (G3; D25, proposed). The only hard delete in Folio | Erased from the live database. Erased data remains in encrypted backups until they age out (30 days), and an erasure ledger is re-applied after any restore |
 | A user account | `[OPEN]`: user self-deletion is not in R01. Needs the same legal review as G3 | — |
 
@@ -244,7 +244,7 @@ Specified in Phase 3 (`docs/workflows/`). Each names its participants here so th
 |---|---|
 | Registration and workspace onboarding | Identity, Tenancy, Audit, Sales (default pipeline if seeded) |
 | Invitation and permission assignment | Tenancy, Identity, Audit, Platform delivery |
-| Manual lead creation, assignment, qualification | Leads, Tenancy, Audit, Customers (duplicate hints `[OPEN]`: R04 covers contacts only) |
+| Manual lead creation, assignment, qualification | Leads, Tenancy, Audit, Customers (duplicate hints for leads and contacts, W8) |
 | Lead conversion | Leads, Customers, Sales, Tenancy, Audit, Platform (idempotency) |
 | Deal creation and stage progression, won and lost | Sales, Customers, Tenancy, Audit, Engagement (onboarding task) |
 | Follow-up activity and task | Engagement, record owners, Tenancy, Platform (reminders) |

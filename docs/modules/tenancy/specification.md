@@ -63,7 +63,7 @@ Main and alternative flows are in [WF-01, WF-02, WF-16, WF-17](../../workflows/w
 
 ## D. Acceptance criteria
 
-[acceptance-criteria.md](acceptance-criteria.md): AC-TEN-001 to AC-TEN-052, each mapped to a requirement, workflow criterion and test.
+[acceptance-criteria.md](acceptance-criteria.md): AC-TEN-001 to AC-TEN-057, each mapped to a requirement, workflow criterion and test.
 
 ## E. Business rules
 
@@ -149,7 +149,7 @@ Conventions from [API contracts](../../api-contracts.md#conventions). Workspace-
 | Operation ID | Method and path | Permission | Request | Success | Errors |
 |---|---|---|---|---|---|
 | `createWorkspace` | POST `/api/v1/workspaces` | Verified user | `Idempotency-Key`; `{name, currency, timezone, defaultPhoneRegion?}` | 201 `{data: Workspace}` | 400, 409 `IDEMPOTENCY_CONFLICT`, 429, 403 `WORKSPACE_LIMIT` |
-| `listMyWorkspaces` | GET `/api/v1/workspaces` | Verified user | — | 200 `{data: WorkspaceSummary[]}` (role included) | 401 |
+| `listMyWorkspaces` | GET `/api/v1/workspaces` | Verified user | — | 200 `{data: WorkspaceSummary[]}` with role; workspaces awaiting erasure appear only for their Owners, flagged `erasureRequested` with `erasureDueAt` (V-10, D40) | 401 |
 | `getWorkspace` | GET `/{workspaceId}` | `workspace.settings.read` | — | 200 Workspace with `currencyLocked` | 404 |
 | `updateWorkspace` | PATCH `/{workspaceId}` | `workspace.settings.update` | `{expectedVersion, name?, timezone?, currency?, defaultPhoneRegion?}` (`null` clears the region) | 200 | 400, 409 `VERSION_CONFLICT`, 409 `CURRENCY_LOCKED` |
 | `getMyMembership` | GET `/{workspaceId}/me` | Active member | — | 200 `{membershipId, role, permissions[]}` | 404 |
@@ -182,7 +182,9 @@ The invitation token travels in the URL fragment and is posted in the body, as v
 | `assertActiveMember(actor, membershipId, {inScopeOf?})` | CUS, LEA, SAL, ENG | Fails unless active, same workspace, and (if given) inside the actor's scope |
 | `describeMembers(actor, ids)` | All | Names and roles; emails only for Owner and Admin |
 | `lockCurrency(workspaceId)` | SAL, in its unit of work | Sets `currency_locked_at` if null; idempotent |
-| `requestedErasure(workspaceId)`, purge registration | PLT erasure runner | Pre-customer chore |
+| `workspaceSettings(uow, workspaceId)` → `{name, currency, currencyLocked, timezone, defaultPhoneRegion, status}` | ENG, ANL, SAL, CUS | Read-only settings for time zones, money and phone defaults (V-05, D40) |
+| `deliveryAddress(uow, membershipId)` | Registered delivery handlers only (ENG reminders) | Email of an Active member, nothing else; unreachable from controllers (V-06, D40) |
+| `requestedErasure(workspaceId)`, purge registration, erasure-completion callback | PLT erasure runner | Pre-customer chore. The callback emails the requester through Identity, so Platform never calls Identity (V-07, D40) |
 
 | Used | Purpose |
 |---|---|
@@ -195,6 +197,8 @@ Events: `EVT-tenancy.invitation-issued.v1` from M07 ([event catalog](../../archi
 Prohibited: other modules reading Tenancy tables, caching a scope across requests, or taking role or workspace from the client.
 
 ## I. Authorization and security
+
+**Permission catalogue (V-08, D40).** Tenancy holds the single role-to-permission table used by `can()`. It contains every permission below and every permission defined in the module specifications (`companies.*`, `contacts.*`, `leads.*`, `pipelines.*`, `deals.*`), with the grants those specifications state. A test fails if any controller uses a permission missing from the table (AC-TEN-057).
 
 **Role matrix** (deny anything not listed; BR-TEN-030):
 

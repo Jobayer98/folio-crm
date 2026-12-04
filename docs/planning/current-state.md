@@ -2,7 +2,7 @@
 
 Status: Approved 2026-12-04. Assessed against commit `e34a46c` on `dev` plus the then-uncommitted working tree.
 Purpose: a factual baseline for the design program in [design-program.md](design-program.md). It records what exists, what the docs claim and where they disagree.
-Authoritative for: the Phase 0 findings only. Product scope, decisions and status stay in [requirements](../requirements.md), [decisions](../decisions.md) and [progress](../progress.md).
+Authoritative for: the Phase 0 findings only. This is a snapshot of 2026-12-04; the later status of each finding is in the [design validation report](design-validation-report.md). Product scope, decisions and status stay in [requirements](../requirements.md), [decisions](../decisions.md) and [progress](../progress.md).
 
 ## In plain terms
 

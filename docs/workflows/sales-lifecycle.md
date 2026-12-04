@@ -50,7 +50,7 @@ Pipelines and stages are configured first by an Owner or Admin. That configurati
 | Modules | SAL, AUD |
 | Transactions | Lock order pipeline → stages sorted by ID → deal. Deal stage, sort order, version, history entry, audit commit together |
 | Retry | Every move carries `expectedVersion`; a stale move gets 409 and changes nothing |
-| Audit | `deal.moved` (stage changes); reorders within a stage are not audited (`[OPEN]` for the Sales specification) |
+| Audit | `deal.moved` (stage changes); reorders within a stage are not audited (BR-SAL-018) |
 
 ```mermaid
 sequenceDiagram
@@ -95,9 +95,9 @@ sequenceDiagram
 
 **Behaviour.**
 
-1. Dropping a card on a Won or Lost stage, or choosing "Close", opens a dialog. Lost requires a loss reason. The closing amount defaults to the current amount and can be edited (`[OPEN]` for the Sales specification: confirm the default).
+1. Dropping a card on a Won or Lost stage, or choosing "Close", opens a dialog. Lost requires a loss reason. The closing amount defaults to the current amount and can be edited (BR-SAL-016).
 2. Sales records the close and appends a history entry with the category, closing amount and reason as a snapshot.
-3. If won, Engagement later creates the onboarding task (`[OPEN]` for the Engagement specification: its assignee, title and due date; the event catalog lists the question).
+3. If won, Engagement later creates the onboarding task (assignee, title and due date in BR-ENG-020).
 4. A closed deal is changed only by reopening it into an Open stage. Reopening clears the current close fields; history keeps the earlier snapshot. Reports drop it from won or lost totals until it closes again (D05).
 
 **Acceptance criteria**

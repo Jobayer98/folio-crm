@@ -73,3 +73,4 @@ These checks prove that pipelines always stay usable, that deals only move along
 | AC-SAL-038 | Given a 320 px viewport, then the board scrolls horizontally inside its region and the page itself does not | 012 | — | TC-SAL-008 | B |
 | AC-SAL-039 | Given a deal title with HTML or script, when shown on cards, lists, detail and history, then it renders as text | 004 | — | TC-SAL-008 | V |
 | AC-SAL-040 | Given a pipeline with no open deals, when its board opens, then each Open column shows an empty state and a "New deal" action for members who can create deals | 012 | — | TC-SAL-008 | E |
+| AC-SAL-041 | Given a workspace with no pipeline, when an Owner opens the board, then it offers "Create your pipeline"; when a Rep opens it, then it says to ask an Owner or Admin and offers no create action (D40) | 001 | WF-01 | TC-SAL-008 | E |

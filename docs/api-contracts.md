@@ -29,19 +29,17 @@ The full request and response schemas are in the contract.
 
 ## Planned routes
 
-Routes are relative to the workspace prefix unless marked global.
+Every planned operation is fixed in its module specification's section G, with operation ID, path, permission, request, response and errors. That is the single source; this document keeps only the shared conventions below (D40, V-20).
 
-| Module | Routes | Key inputs | Milestone |
-|---|---|---|---|
-| Workspace (global) | `GET/POST /workspaces`; `POST /invitations/accept` | name, currency, timezone; invitation token | M03 |
-| Membership | `GET /memberships`; `POST /invitations`; `PATCH /memberships/:id`; CRUD `/teams`; `PUT /teams/:id/members/:membershipId` | role/status; email/role; isManager | M03 |
-| Companies, contacts, leads | `GET/POST` collection; `GET/PATCH/DELETE /:id` (DELETE archives) | fields from [database design](database-design.md) | M04 |
-| Leads | `POST /leads/:id/assign`, `/transition`, `/convert` | ownerMembershipId; status/reason; conversion body below | M04–M05 |
-| Pipelines | `GET/POST /pipelines`; `PATCH/DELETE /pipelines/:id`; `POST /pipelines/:id/stages`; `PATCH/DELETE /pipelines/:id/stages/:stageId` | name, category, probability, position | M05 |
-| Deals | `GET/POST /deals`; `GET/PATCH/DELETE /deals/:id`; `POST /deals/:id/move`, `/reorder`, `/reopen`; `GET /deals/:id/history` | title, amount, pipelineId, stageId, companyId, contactIds, expectedVersion on edits | M05 |
-| Engagement | `POST /activities`; `GET /timeline?targetType=&targetId=`; `GET/POST /tasks`; `PATCH /tasks/:id`; `POST /tasks/:id/complete`, `/cancel`; `POST /tasks/:id/reminders`; `PATCH/DELETE /tasks/:id/reminders/:reminderId` | target, activity and task fields; remindAt | M06 |
-| Reports | `POST /search`, `/leads/query`, `/contacts/query`, `/companies/query`, `/deals/query`; `GET /reports/dashboard`, `/funnel`, `/stage-duration`; `GET /metadata/:entity/fields` | query body; start/end dates, optional pipelineId | M08 |
-| Audit | `GET /audit` | pagination | M09 |
+| Module | Operations | Milestone |
+|---|---|---|
+| Tenancy (workspaces, members, invitations, teams, erasure) | [Tenancy §G](modules/tenancy/specification.md#g-api-design) | M03; erasure before real customers |
+| Audit | [Audit §G](modules/audit/specification.md#g-api-design-m09-c01) | M09 |
+| Customers (companies, contacts) | [Customers §G](modules/customers/specification.md#g-api-design) | M04 |
+| Leads (including conversion) | [Leads §G](modules/leads/specification.md#g-api-design) | M04–M05 |
+| Sales (pipelines, stages, deals, board) | [Sales §G](modules/sales/specification.md#g-api-design) | M05 |
+| Engagement (activities, timeline, tasks, reminders) | [Engagement §G](modules/engagement/specification.md#g-api-design) | M06 |
+| Analytics (metadata, queries, search, reports) | [Analytics §G](modules/analytics/specification.md#g-api-design) | M08 |
 
 ## Conventions
 
@@ -58,7 +56,7 @@ Routes are relative to the workspace prefix unless marked global.
 | 401 | Not signed in |
 | 403 | Signed in but not allowed |
 | 404 | Missing, or not visible to you (hidden records look missing) |
-| 409 | Stale version, duplicate or idempotency conflict |
+| 409 | Stale version, duplicate, idempotency conflict, or a change the record's current state does not allow |
 | 429 | Rate limited (with `Retry-After`) |
 | 503 | A dependency is unavailable |
 
