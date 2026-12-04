@@ -1,6 +1,6 @@
 # MOD-CUS Customers: specification
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D33). Readiness: **Blocked** (section N).
 Purpose: exactly what companies and contacts are, who may do what with them, and how they are stored and served in M04.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (BR-CUS-*, §4 visibility), [WF-05, WF-10, WF-11](../../workflows/lead-lifecycle.md), [Tenancy](../tenancy/specification.md) (`visibilityScope`, `assertActiveMember`), [Audit](../audit/specification.md), [validation standards](../../validation-standards.md), [requirements](../../requirements.md) R04, R12, decisions D03, D29, D32.
 Authoritative for: `REQ-CUS-*`, `US-CUS-*`, `BR-CUS-*` beyond the domain model's, Customers tables and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -56,15 +56,15 @@ Shared rules: BR-CUS-001 to 003 ([domain model](../../architecture/domain-model.
 
 | ID | Rule |
 |---|---|
-| BR-CUS-010 | Company: name required (1–200 code points). Optional: domain, website, industry (free text, at most 100), phone, address (plain text, at most 500, line breaks kept) (*proposed in this specification*: industry is free text, not a list) |
-| BR-CUS-011 | Contact: at least one of first name and last name (each at most 200). Optional: email, phone, job title (at most 200), company (*proposed in this specification*) |
+| BR-CUS-010 | Company: name required (1–200 code points). Optional: domain, website, industry (free text, at most 100), phone, address (plain text, at most 500, line breaks kept) (*settled by this specification, D33*: industry is free text, not a list) |
+| BR-CUS-011 | Contact: at least one of first name and last name (each at most 200). Optional: email, phone, job title (at most 200), company (*settled by this specification, D33*) |
 | BR-CUS-012 | Domain is a lowercase hostname without scheme or path, at most 253 characters; website is an absolute http or https URL, at most 2,048. Neither is ever fetched by the server |
 | BR-CUS-013 | Phone is stored in E.164. Input without a leading `+` is read using the region chosen in the input, which defaults to the workspace's default phone region (TA-1); ambiguous input is rejected |
 | BR-CUS-014 | Email: trimmed display value kept; normalized lowercase value used for uniqueness and matching (D03) |
 | BR-CUS-015 | Owner defaults to the creator. A Rep's records are always their own; a Manager may choose a member in scope; Owner and Admin may choose any active member or leave it unassigned |
 | BR-CUS-016 | Archiving a company keeps its contacts linked and shows the company as archived; a new link to an archived company is refused (WF-11) |
 | BR-CUS-017 | Archiving a contact frees its email for another active contact. Restoring a contact whose email is now used by an active contact fails with a conflict that reveals nothing about that contact (W8 disclosure rule) |
-| BR-CUS-018 | Restore rights equal archive rights: a Manager within scope, Owner, Admin (*proposed in this specification*) |
+| BR-CUS-018 | Restore rights equal archive rights: a Manager within scope, Owner, Admin (*settled by this specification, D33*) |
 | BR-CUS-019 | Archived records are hidden from default lists, duplicate hints and pickers, and stay readable by direct link within scope |
 | BR-CUS-020 | A contact shows its company's name only if the viewer can see the company; otherwise "restricted company" with no link |
 
@@ -123,7 +123,7 @@ Workspace-scoped (`/api/v1/workspaces/{workspaceId}`). Session, CSRF and Origin 
 | `restoreContact` | POST `/contacts/{contactId}/restore` | `contacts.archive` | | 404, 409 `EMAIL_IN_USE` |
 | `findDuplicateContacts` | GET `/contacts/duplicates` | `contacts.read` | `email`, `phone`, `excludeId`; at most 5 | 400, 429 |
 
-Duplicate-hint endpoints share the general API limit plus 60 calls per minute per member (*proposed in this specification*), because they are called while typing (debounced 300 ms).
+Duplicate-hint endpoints share the general API limit plus 60 calls per minute per member (*settled by this specification, D33*), because they are called while typing (debounced 300 ms).
 
 ## H. Cross-module contracts
 
@@ -203,11 +203,11 @@ Risk: phone parsing needs a library (`libphonenumber-js`, named in the [validati
 
 **Blocked** until:
 
-- [ ] This specification approved, including items *proposed in this specification* (BR-CUS-010 industry as free text, BR-CUS-011 required fields, BR-CUS-018 restore rights, hint rate limit, routes)
-- [ ] TA-1 approved: Tenancy amendment adding a workspace default phone region (below)
-- [ ] `libphonenumber-js` approved as a production dependency (web and API) before M04-C02
+- [x] This specification approved, including BR-CUS-010 industry as free text, BR-CUS-011 required fields, BR-CUS-018 restore rights, the hint rate limit and routes (D33)
+- [x] TA-1 approved and applied to the Tenancy specification (D33)
+- [x] `libphonenumber-js` approved as a production dependency for web and API (D33); version pinned in M04-C02
 - [ ] D01, D02, D03, D14 accepted
 - [ ] Threat model M04 section accepted
 - [ ] M03 complete
 
-**TA-1 (proposed amendment to the approved Tenancy specification).** Add `default_phone_region` (ISO 3166-1 alpha-2, nullable) to `workspaces`, editable by Owner and Admin through `updateWorkspace`, shown in Settings → General, and suggested from the browser locale at workspace creation. Reason: the [validation standards](../../validation-standards.md#field-rules) require an explicit region for phone input, and today no workspace setting provides one. Without it, every phone input must ask for a country.
+**TA-1 (approved, D33; applied to the Tenancy specification).** Add `default_phone_region` (ISO 3166-1 alpha-2, nullable) to `workspaces`, editable by Owner and Admin through `updateWorkspace`, shown in Settings → General, and suggested from the browser locale at workspace creation. Reason: the [validation standards](../../validation-standards.md#field-rules) require an explicit region for phone input, and today no workspace setting provides one. Without it, every phone input must ask for a country.

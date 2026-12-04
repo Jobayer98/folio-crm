@@ -15,8 +15,8 @@ Each module gets a specification that says exactly what it must do, what it stor
 | MOD-IDN Identity | [specification](identity/specification.md) | Inline (retrospective) | M02 (built) | Approved (D30) | Built; I-1, I-2 decisions due before production |
 | MOD-TEN Tenancy | [specification](tenancy/specification.md) | [criteria](tenancy/acceptance-criteria.md) | M03 | Approved (D30) | Blocked (section N) |
 | MOD-AUD Audit | [specification](audit/specification.md) | [criteria](audit/acceptance-criteria.md) | M03 (list M09) | Approved (D32) | Blocked on D01, D14 |
-| MOD-CUS Customers | [specification](customers/specification.md) | [criteria](customers/acceptance-criteria.md) | M04 (conversion parts M05) | Draft for review | Blocked (section N) |
-| MOD-LEA Leads | [specification](leads/specification.md) | [criteria](leads/acceptance-criteria.md) | M04–M05 | Draft for review | Blocked (section N) |
+| MOD-CUS Customers | [specification](customers/specification.md) | [criteria](customers/acceptance-criteria.md) | M04 (conversion parts M05) | Approved (D33) | Blocked: M04 threat section, D01–D03, D14, M03 |
+| MOD-LEA Leads | [specification](leads/specification.md) | [criteria](leads/acceptance-criteria.md) | M04–M05 | Approved (D33) | Blocked: M04 threat section, D01–D03, D14, M03; Sales spec for M05-C03 |
 | MOD-SAL Sales | — | — | M05 | Not started | — |
 | MOD-ENG Engagement | — | — | M06–M07 | Not started | — |
 | MOD-ANL Analytics | — | — | M08 | Not started | — |

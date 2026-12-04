@@ -1,6 +1,6 @@
 # MOD-TEN Tenancy: acceptance criteria
 
-Status: Approved 2026-12-04 (D30); AC-TEN-050 and AC-TEN-051 added by D32.
+Status: Approved 2026-12-04 (D30); AC-TEN-050 and AC-TEN-051 added by D32; AC-TEN-052 added by D33 (TA-1).
 Purpose: objectively testable criteria for every Tenancy requirement, mapped to workflows and tests.
 Depends on: [specification](specification.md), [workspace lifecycle workflows](../../workflows/workspace-lifecycle.md).
 Authoritative for: `AC-TEN-*`. Test IDs (`TC-TEN-*`) are defined in specification section L.
@@ -101,5 +101,11 @@ Categories: **S** success, **V** invalid input, **A** unauthorized, **T** cross-
 |---|---|---|---|---|---|
 | AC-TEN-050 | Given each unsafe Tenancy operation, when it is sent without the CSRF token, with a wrong token, or with a foreign `Origin`, then the response is 403 and nothing changes | 012 | — | TC-TEN-008 | A |
 | AC-TEN-051 | Given a workspace, team or member name containing `<script>alert(1)</script>` or HTML tags, when it is shown in the switcher, settings, member list, team list and invitation preview, then it appears as literal text and no script runs | 001, 010, 011 | — | TC-TEN-009 | V |
+
+## Phone region (D33, TA-1)
+
+| ID | Criterion | REQ | Workflow | Test | Cat. |
+|---|---|---|---|---|---|
+| AC-TEN-052 | Given `defaultPhoneRegion` `GB`, it is stored and returned; given `gb`, `UK`, `XX` or `GBR`, the request fails with 400; given `null` on update, the region is cleared | 001, 003 | — | TC-TEN-008 | V, B |
 
 Erasure criteria are WF-17.AC1 to AC4. They are expanded into `AC-TEN-*` in the pre-customer erasure chore.

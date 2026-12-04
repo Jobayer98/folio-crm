@@ -13,7 +13,7 @@ Status: Proposed baseline. Limits are initial defaults for owner review.
 | Field | Rule |
 |---|---|
 | Email | Trim surrounding whitespace; max 254 bytes; practical syntax checked with a maintained validator. Lowercased for uniqueness, with the display address preserved where supported. No Gmail dot/plus rewriting. Verification, not syntax, proves ownership. Internationalized mailboxes are deferred unless tested |
-| Phone | libphonenumber-js with an explicit country (from workspace configuration or user choice). Stored as E.164 (`+` and up to 15 digits) and displayed localized. A separate extension only if supported. Never assume one country for every tenant; reject ambiguous local input without a region |
+| Phone | libphonenumber-js (approved as a production dependency, D33) with an explicit country (the workspace's default phone region, or the user's choice). Stored as E.164 (`+` and up to 15 digits) and displayed localized. A separate extension only if supported. Never assume one country for every tenant; reject ambiguous local input without a region |
 | Name / title | Trim; non-empty where required; max 200 Unicode code points; international names, punctuation and spaces accepted |
 | Notes / description / reason | Plain text, max 5000 code points, line breaks kept; NUL and inappropriate control characters rejected |
 | URL | Max 2048 characters; absolute http/https only; never fetched by the server. Domain fields validated separately as hostnames |

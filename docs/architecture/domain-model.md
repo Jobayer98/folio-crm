@@ -162,7 +162,7 @@ These rules restate [requirements](../requirements.md#business-rules) as one mod
 | Audit entries | Owner and Admin only |
 | Related records shown on another record | Checked independently. A visible deal may show a company the member cannot open; it shows as restricted, with no name, count or link |
 
-**Editing.** Reps create records they own and edit only those. Managers edit, reassign and archive within their scope; the new owner must also be in their scope. Owner and Admin can do everything except what membership rules reserve to the Owner role. Nobody, including Owners and Admins, can assign an unassigned record to themselves ([requirements](../requirements.md#business-rules)); an Owner or Admin assigns it to someone else. *Corrected 2026-12-04: the accepted text wrongly exempted Owners and Admins.*
+**Editing.** Reps create records they own and edit only those. Managers edit, reassign and archive within their scope; the new owner must also be in their scope. Owner and Admin can do everything except what membership rules reserve to the Owner role. Nobody, including Owners and Admins, can assign an unassigned record to themselves ([requirements](../requirements.md#business-rules)); an Owner or Admin assigns it to someone else. *Corrected 2026-12-04 and confirmed by the owner (D33): the earlier text wrongly exempted Owners and Admins.*
 
 `[OPEN]` for the Tenancy specification: does a deactivated member stay in their teams, so their managers keep seeing their records until reassignment?
 

@@ -1,6 +1,6 @@
 # MOD-LEA Leads: acceptance criteria
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04).
+Status: Approved 2026-12-04 (D33).
 Purpose: testable criteria for the Leads specification.
 Depends on: [specification](specification.md), [lead lifecycle workflows](../../workflows/lead-lifecycle.md).
 Authoritative for: `AC-LEA-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).

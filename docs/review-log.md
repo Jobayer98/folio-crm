@@ -463,3 +463,7 @@ Findings raised by this step: phone input needs a region, but no workspace setti
 Also fixed: the D32 change (`5fb58d8`) had inserted BR-TEN-024 into the Tenancy requirements table instead of its business rules table; the row is moved, its content unchanged. Found by the scripted table check.
 
 Review steps for the owner: read both specifications and the items marked *proposed in this specification*, TA-1, the M04 threat section and the correction above. Expected outcome: approvals, after which M04 waits on M03 and D01–D03, D14.
+
+### 2026-12-04 · Design program Phase 4 (Customers, Leads) · APPROVED
+
+Owner decision in session: approve the Customers and Leads specifications, TA-1, `libphonenumber-js` and the self-claim correction (recorded as D33); commit (`361b2c4`). This change marks both specifications approved, applies TA-1 to the Tenancy specification (column, operations, UI, AC-TEN-052), notes the dependency approval in the validation standards, marks the correction confirmed, and updates readiness. The M04 threat section was not part of the approval and remains a draft.

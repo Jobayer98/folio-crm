@@ -1,6 +1,6 @@
 # MOD-CUS Customers: acceptance criteria
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04).
+Status: Approved 2026-12-04 (D33).
 Purpose: testable criteria for the Customers specification.
 Depends on: [specification](specification.md), [WF-05 and WF-11](../../workflows/lead-lifecycle.md).
 Authoritative for: `AC-CUS-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).

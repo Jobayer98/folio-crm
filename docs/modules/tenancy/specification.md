@@ -1,6 +1,6 @@
 # MOD-TEN Tenancy: specification
 
-Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), and by TA-1 (D33). Readiness: **Blocked** (section N).
 Purpose: exactly what Tenancy must do in M03 and later, so the M03 chores can be built without inventing rules.
 Depends on: [module index](../README.md) (template), [WF-01, WF-02, WF-16, WF-17](../../workflows/workspace-lifecycle.md), [domain model](../../architecture/domain-model.md), [module registry](../../architecture/module-registry.md), [requirements](../../requirements.md) R02, R03, R14, decisions D01, D02, D14, D22, D25–D27, D29.
 Authoritative for: `REQ-TEN-*`, `US-TEN-*`, `BR-TEN-*` (extending the domain model's), permission identifiers, Tenancy tables and operation IDs. Acceptance criteria are in [acceptance-criteria.md](acceptance-criteria.md).
@@ -30,7 +30,7 @@ Priority: Must unless noted. Release: M03 unless noted.
 |---|---|---|---|
 | REQ-TEN-001 | R02 | A verified user creates a workspace with name, currency and timezone and becomes its Owner atomically, with a required idempotency key | BR-TEN-001, 020–022 |
 | REQ-TEN-002 | R02 | A user lists their active memberships and switches between them | BR-TEN-010 |
-| REQ-TEN-003 | R02 | Members read workspace settings; Owner and Admin change name and timezone, and currency until it is locked (*settled by this specification, D30*) | BR-TEN-005, 021 |
+| REQ-TEN-003 | R02 | Members read workspace settings; Owner and Admin change name, timezone and default phone region (TA-1, D33), and currency until it is locked (*settled by this specification, D30*) | BR-TEN-005, 021 |
 | REQ-TEN-004 | R02 | Sales locks the currency when the first deal is created (D27) | BR-TEN-005 |
 | REQ-TEN-005 | R02 | Owner and Admin invite an address with role Admin, Manager or Rep, within BR-TEN-004 | BR-TEN-012–015 |
 | REQ-TEN-006 | R02 | Owner and Admin list, resend and revoke pending invitations | BR-TEN-013, 014 |
@@ -63,7 +63,7 @@ Main and alternative flows are in [WF-01, WF-02, WF-16, WF-17](../../workflows/w
 
 ## D. Acceptance criteria
 
-[acceptance-criteria.md](acceptance-criteria.md): AC-TEN-001 to AC-TEN-051, each mapped to a requirement, workflow criterion and test.
+[acceptance-criteria.md](acceptance-criteria.md): AC-TEN-001 to AC-TEN-052, each mapped to a requirement, workflow criterion and test.
 
 ## E. Business rules
 
@@ -109,6 +109,7 @@ erDiagram
 | | `name` | text | no | | 1–200 code points, no leading or trailing space |
 | | `currency` | char(3) | no | | `^[A-Z]{3}$`; allowlist enforced in the service |
 | | `timezone` | text | no | | Validated in the service against the IANA database |
+| | `default_phone_region` | char(2) | yes | | ISO 3166-1 alpha-2, uppercase; default region for phone input (TA-1, D33) |
 | | `currency_locked_at` | timestamptz | yes | | Once set, currency updates are rejected (trigger or service plus test) |
 | | `status` | text | no | `'ACTIVE'` | `ACTIVE` or `ERASURE_REQUESTED` (erased rows are purged) |
 | | `erasure_requested_at`, `erasure_due_at` | timestamptz | yes | | Both set exactly when status is `ERASURE_REQUESTED` |
@@ -146,10 +147,10 @@ Conventions from [API contracts](../../api-contracts.md#conventions). Workspace-
 
 | Operation ID | Method and path | Permission | Request | Success | Errors |
 |---|---|---|---|---|---|
-| `createWorkspace` | POST `/api/v1/workspaces` | Verified user | `Idempotency-Key`; `{name, currency, timezone}` | 201 `{data: Workspace}` | 400, 409 `IDEMPOTENCY_CONFLICT`, 429, 403 `WORKSPACE_LIMIT` |
+| `createWorkspace` | POST `/api/v1/workspaces` | Verified user | `Idempotency-Key`; `{name, currency, timezone, defaultPhoneRegion?}` | 201 `{data: Workspace}` | 400, 409 `IDEMPOTENCY_CONFLICT`, 429, 403 `WORKSPACE_LIMIT` |
 | `listMyWorkspaces` | GET `/api/v1/workspaces` | Verified user | — | 200 `{data: WorkspaceSummary[]}` (role included) | 401 |
 | `getWorkspace` | GET `/{workspaceId}` | `workspace.settings.read` | — | 200 Workspace with `currencyLocked` | 404 |
-| `updateWorkspace` | PATCH `/{workspaceId}` | `workspace.settings.update` | `{expectedVersion, name?, timezone?, currency?}` | 200 | 400, 409 `VERSION_CONFLICT`, 409 `CURRENCY_LOCKED` |
+| `updateWorkspace` | PATCH `/{workspaceId}` | `workspace.settings.update` | `{expectedVersion, name?, timezone?, currency?, defaultPhoneRegion?}` (`null` clears the region) | 200 | 400, 409 `VERSION_CONFLICT`, 409 `CURRENCY_LOCKED` |
 | `getMyMembership` | GET `/{workspaceId}/me` | Active member | — | 200 `{membershipId, role, permissions[]}` | 404 |
 | `listMemberships` | GET `/{workspaceId}/memberships` | `members.read` | `?status&cursor&limit` | 200 list, `nextCursor` | 400 |
 | `updateMembership` | PATCH `/{workspaceId}/memberships/{membershipId}` | `members.role.update` or `members.deactivate` | `{expectedVersion, role?, status?: "DEACTIVATED"}` | 200 | 403, 404, 409 `LAST_OWNER`, 409 `VERSION_CONFLICT` |
@@ -232,9 +233,9 @@ Sensitive data: member emails (restricted), invitation secrets (never stored in 
 
 | Page or element | Route (proposed) | Who | Notes |
 |---|---|---|---|
-| Create workspace | `/onboarding` | Verified user | Name, currency (searchable list of allowed codes), timezone (browser default). Submit disabled while pending |
+| Create workspace | `/onboarding` | Verified user | Name, currency (searchable list of allowed codes), timezone (browser default), default phone country (suggested from the browser locale, optional). Submit disabled while pending |
 | Workspace switcher | Header | Member | Lists active memberships with role; "Create workspace" |
-| Settings → General | `/w/{workspaceId}/settings` | All read; Owner, Admin edit | Currency field disabled with explanation once locked |
+| Settings → General | `/w/{workspaceId}/settings` | All read; Owner, Admin edit | Currency field disabled with explanation once locked; default phone country editable |
 | Settings → Members | `/w/{workspaceId}/settings/members` | All | Table: name, role badge, status, teams; email column for Owner, Admin; role change and deactivate actions with confirmation dialogs |
 | Settings → Invitations | Section of Members | Owner, Admin | Pending list with expiry, Resend, Revoke |
 | Settings → Teams | `/w/{workspaceId}/settings/teams` | All read; Owner, Admin edit | Team list, member picker (active members), manager toggle shown only for Manager-role members |

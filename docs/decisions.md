@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D32 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31 and D32 come from Phase 4.
+Status: D15–D17 and D24–D33 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D33 come from Phase 4.
 
 ## How to read this
 
@@ -56,6 +56,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D30 | Identity and Tenancy specifications approved | Identity documents built behaviour; Tenancy fixes M03's requirements, data, operations and role matrix, including the rules it settled and its initial rate limits | Rate limits are starting values, tuned from traffic | Accepted by the owner 2026-12-04 |
 | D31 | Pre-membership access through context-keyed RLS policies | Listing one's workspaces, creating a workspace and looking up an invitation use narrow row-level-security policies keyed on transaction settings, with no privileged role or function | Three extra policies to test; settings must only come from verified sources | Accepted by the owner 2026-12-04 |
 | D32 | Audit and Platform specifications, M03 threat model, and Tenancy additions P-1 to P-3 approved | Audit and Platform sections 1–6 are buildable; CSRF and stored-XSS criteria and a per-user invitation limit join Tenancy | Platform sections 7–10 still need approval before their milestones | Accepted by the owner 2026-12-04 |
+| D33 | Customers and Leads specifications, workspace phone region (TA-1), `libphonenumber-js`, self-claim correction | M04's records, rules and operations are fixed; phone numbers default to a workspace region; nobody claims unassigned records for themselves | One new production dependency in web and API | Accepted by the owner 2026-12-04 |
 
 ## Adding a decision
 
@@ -398,5 +399,19 @@ These record decisions the project has followed since the start. Writing them do
 **Choice.** The [Audit](modules/audit/specification.md) specification and [Platform](modules/platform/specification.md) sections 1–6 are approved, including what they settled: audit list filters, audit value rules and limits, unit-of-work retries (at most 3), 24-hour idempotency retention, and request IDs shown in error states. The [threat model](architecture/threat-model.md) is accepted for M03. Its proposals are applied to the approved Tenancy specification: AC-TEN-050 (CSRF on every unsafe operation), AC-TEN-051 (names render as text) and BR-TEN-024 (50 invitations per hour per inviting user across workspaces). D31 is accepted, and the architecture, domain model and Tenancy section F now describe context-keyed policies.
 
 **Not settled.** Platform sections 7–10 (outbox, email delivery, purge jobs, erasure runner) need approval before their milestones.
+
+**Status.** Accepted by the owner 2026-12-04.
+
+## D33 · Customers and Leads approved; phone region; phone library; self-claim correction · 2026-12-04
+
+**Choice.** The [Customers](modules/customers/specification.md) and [Leads](modules/leads/specification.md) specifications are approved as proposed, including what they settled: industry as free text; at least a first or last name for contacts; at least one identifying field for leads; the fixed lead-source list; New may skip to Qualified, with one step back for corrections; free-text disqualification reasons up to 500 code points; restore rights equal archive rights; 60 duplicate-hint calls per minute per member.
+
+**Amendment TA-1.** Workspaces get an optional `default_phone_region` (ISO 3166-1 alpha-2), applied to the [Tenancy specification](modules/tenancy/specification.md) with AC-TEN-052.
+
+**Dependency.** `libphonenumber-js` is approved as a production dependency for the web app and the API, to be added and pinned in M04-C02 with the usual compatibility and audit checks.
+
+**Correction.** The owner confirms the corrected rule in the [domain model](architecture/domain-model.md#4-ownership-and-visibility): nobody, including Owners and Admins, assigns an unassigned record to themselves.
+
+**Not settled.** The M04 threat section (draft) was not part of this approval and stays on both modules' readiness lists.
 
 **Status.** Accepted by the owner 2026-12-04.
