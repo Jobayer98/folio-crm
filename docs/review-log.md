@@ -498,3 +498,7 @@ Files changed:
 Findings raised by this step: the relay must read across workspaces, so it needs its own narrowly granted role (`folio_relay`); consumers must verify the job's workspace against the persisted event under RLS; failed handlers need a database record so reconciliation does not retry them forever; timelines for large companies need a bound (500 related records); timeline composition needs two new read-only capabilities from Customers and Sales (TA-2); only system onboarding tasks may be unassigned; replaying failed jobs needs an operator access model (TM-49, medium until CAP-037).
 
 Review steps for the owner: read Platform §7–9, the Engagement specification (items marked *proposed in this specification*), TA-2 and threat section 3c. Expected outcome: approvals; then Analytics, the last MVP module.
+
+### 2026-12-04 · Design program Phase 4 (Platform §7–9, Engagement) · APPROVED
+
+Owner decision in session: approve Platform §7–9, the Engagement specification, TA-2 and threat-model section 3c (recorded as D35); commit (`ef9b47f`). This change marks them approved, applies TA-2 to the Customers and Sales specifications, and clears the related readiness items.

@@ -1,6 +1,6 @@
 # MOD-ENG Engagement: acceptance criteria
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04).
+Status: Approved 2026-12-04 (D35).
 Purpose: testable criteria for the Engagement specification.
 Depends on: [specification](specification.md), [engagement workflows](../../workflows/engagement-lifecycle.md).
 Authoritative for: `AC-ENG-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).

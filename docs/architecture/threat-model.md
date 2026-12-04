@@ -1,6 +1,6 @@
 # Threat model
 
-Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) accepted 2026-12-04 (D34). Section 3c (M06–M07) is a draft for owner review. Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
+Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) accepted 2026-12-04 (D34). Section 3c (M06–M07) accepted 2026-12-04 (D35). Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
 Purpose: what could go wrong, how Folio prevents it, how each prevention is tested, and which risks remain. Replaces the `[TODO]` in [security](../security.md).
 Depends on: [security](../security.md), [domain model](domain-model.md), [module registry](module-registry.md), [Tenancy](../modules/tenancy/specification.md), [Audit](../modules/audit/specification.md) and [Platform](../modules/platform/specification.md) specifications, decisions D01, D04, D22–D27, D29–D31.
 Authoritative for: threat IDs (`TM-*`), accepted residual risks and the security changes this analysis proposes.
@@ -123,7 +123,7 @@ Sales and lead conversion ([Sales](../modules/sales/specification.md), [Leads](.
 | TM-40 | T | Money rounded or overflowed through floating point or exponent input | Decimal strings, scale checked before SQL, database bounds | AC-SAL-012 | Low |
 | TM-41 | D | A `deal-won` event is lost between close and onboarding task | Outbox row in the closing transaction | AC-SAL-030, AC-SAL-031 | Low |
 
-## 3c. Threats in M06–M07 scope (draft for review)
+## 3c. Threats in M06–M07 scope
 
 Engagement and background processing ([Engagement](../modules/engagement/specification.md), [Platform §7–9](../modules/platform/specification.md)).
 

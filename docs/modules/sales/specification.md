@@ -1,6 +1,6 @@
 # MOD-SAL Sales: specification
 
-Status: Approved 2026-12-04 (D34). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D34); amended by TA-2 (D35). Readiness: **Blocked** (section N).
 Purpose: exactly how pipelines, stages and deals behave, including the board, closing, reopening, history and the Sales side of lead conversion.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (deal lifecycle, BR-SAL-*), [WF-12 to WF-15](../../workflows/sales-lifecycle.md), [WF-10](../../workflows/lead-lifecycle.md#wf-10--lead-conversion), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md) (`lockCurrency`), [Platform](../platform/specification.md) (§7 outbox), [event catalog](../../architecture/event-catalog.md#evt-salesdeal-wonv1), [requirements](../../requirements.md) R07, R08, R13, decisions D03, D05, D06, D27–D29.
 Authoritative for: `REQ-SAL-*`, `US-SAL-*`, `BR-SAL-*` beyond the domain model's, Sales tables, the stage template and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -166,6 +166,7 @@ Moving a closed deal to another stage returns 409 `DEAL_CLOSED`; reopen first (B
 |---|---|---|
 | `createDealForConversion(uow, actor, owner, {title, amount, pipelineId, stageId, companyId?, contactId})` | LEA | Same rules as `createDeal`, the converted contact as primary; locks currency if first deal; returns the deal ID |
 | `assertVisible(uow, actor, dealIds)` | ENG | Not found unless every deal exists and is visible |
+| `dealIdsFor(uow, actor, {companyId?, contactId?}, limit)` | ENG (W11 timelines) | IDs of visible deals of the company or with the contact, at most `limit` (TA-2, D35) |
 | `summaries(uow, actor, ids)` | ENG, ANL | Title, stage, state, archived flag, or restricted marker |
 | `query(uow, actor, filter)` and report aggregates | ANL (M08) | Defined in the Analytics specification |
 | `EVT-sales.deal-won.v1` | ENG (M07) | Written with the Platform outbox in the closing transaction |
@@ -237,7 +238,7 @@ Proposed targets (measured in M09): board first load p95 under 500 ms for a pipe
 **Blocked** until:
 
 - [x] This specification approved, including BR-SAL-012 limits, BR-SAL-014 open-only creation, BR-SAL-015 amount required, BR-SAL-016 closing defaults and reason format, BR-SAL-017 contacts, BR-SAL-018 reorders not audited, BR-SAL-020 archived deals excluded, BR-SAL-022 template and the board closed-column window (D34)
-- [ ] Platform §7 (outbox) specified and approved, before M05-C04
+- [x] Platform §7 (outbox) approved (D35)
 - [ ] D01, D03, D05, D14 accepted
 - [x] Threat model M05 section accepted (D34)
 - [ ] M04 complete

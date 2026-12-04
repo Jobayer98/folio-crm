@@ -1,6 +1,6 @@
 # MOD-ENG Engagement: specification
 
-Status: Draft for owner review (design program Phase 4, 2026-12-04). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D35). Readiness: **Blocked** (section N).
 Purpose: exactly how activities, tasks, reminders, timelines and the onboarding task behave.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (task and reminder lifecycle, BR-ENG-*), [WF-07, WF-08](../../workflows/engagement-lifecycle.md), [WF-14, WF-15](../../workflows/sales-lifecycle.md), [Platform §7–9](../platform/specification.md), [event catalog](../../architecture/event-catalog.md#evt-salesdeal-wonv1), [requirements](../../requirements.md) R09–R11, decisions D06, D07, D29.
 Authoritative for: `REQ-ENG-*`, `US-ENG-*`, `BR-ENG-*` beyond the domain model's, Engagement tables, the onboarding task definition and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -57,20 +57,20 @@ Shared: BR-ENG-001 to 003 ([domain model](../../architecture/domain-model.md#5-i
 
 | ID | Rule |
 |---|---|
-| BR-ENG-010 | Activity: type (`CALL`, `EMAIL`, `MEETING`, `NOTE`), subject 1–200, optional description up to 5,000 (plain text, line breaks kept), `occurred_at` required, defaulting to now and not more than 5 minutes in the future (*proposed in this specification*) |
-| BR-ENG-011 | Logging requires that the target record is visible to the actor; edit rights on the target are not needed (*proposed in this specification*) |
-| BR-ENG-012 | The author may edit type, subject, description and time of their own activity at any time. Nobody deletes activities; Owner and Admin can archive one, hiding it from timelines while keeping it (*proposed in this specification*) |
-| BR-ENG-013 | Task assignee: Reps assign only themselves; Managers assign members in their scope; Owner and Admin assign any active member. The assignee must be able to see the target (BR-ENG-002). Mirrors ownership rules (*proposed in this specification*) |
-| BR-ENG-014 | A task is visible to its assignee and to anyone who can see its target record (*proposed in this specification*). It can be edited, completed, cancelled or reopened by its assignee and by anyone with edit rights on the target |
+| BR-ENG-010 | Activity: type (`CALL`, `EMAIL`, `MEETING`, `NOTE`), subject 1–200, optional description up to 5,000 (plain text, line breaks kept), `occurred_at` required, defaulting to now and not more than 5 minutes in the future (*settled by this specification, D35*) |
+| BR-ENG-011 | Logging requires that the target record is visible to the actor; edit rights on the target are not needed (*settled by this specification, D35*) |
+| BR-ENG-012 | The author may edit type, subject, description and time of their own activity at any time. Nobody deletes activities; Owner and Admin can archive one, hiding it from timelines while keeping it (*settled by this specification, D35*) |
+| BR-ENG-013 | Task assignee: Reps assign only themselves; Managers assign members in their scope; Owner and Admin assign any active member. The assignee must be able to see the target (BR-ENG-002). Mirrors ownership rules (*settled by this specification, D35*) |
+| BR-ENG-014 | A task is visible to its assignee and to anyone who can see its target record (*settled by this specification, D35*). It can be edited, completed, cancelled or reopened by its assignee and by anyone with edit rights on the target |
 | BR-ENG-015 | Task: title 1–200, description up to 5,000, `due_at` required, priority `LOW`, `NORMAL` (default) or `HIGH`, exactly one target. Overdue = Pending and `due_at` in the past; never stored |
-| BR-ENG-016 | Completed or Cancelled tasks can be reopened to Pending (*proposed in this specification*). Reopening does not restore cancelled reminders; the member adds new ones |
-| BR-ENG-017 | Reminders: at most 5 Scheduled per task; `remind_at` at least 1 minute in the future and at most 1 year ahead (*proposed in this specification*). Rescheduling increments the generation. Completing, cancelling or reassigning the task cancels its Scheduled reminders; reassignment then lets the new assignee add their own |
-| BR-ENG-018 | A reminder email goes to the task's assignee and contains the task title, the due time in the workspace timezone and a link. It contains no other customer data (*proposed in this specification*) |
+| BR-ENG-016 | Completed or Cancelled tasks can be reopened to Pending (*settled by this specification, D35*). Reopening does not restore cancelled reminders; the member adds new ones |
+| BR-ENG-017 | Reminders: at most 5 Scheduled per task; `remind_at` at least 1 minute in the future and at most 1 year ahead (*settled by this specification, D35*). Rescheduling increments the generation. Completing, cancelling or reassigning the task cancels its Scheduled reminders; reassignment then lets the new assignee add their own |
+| BR-ENG-018 | A reminder email goes to the task's assignee and contains the task title, the due time in the workspace timezone and a link. It contains no other customer data (*settled by this specification, D35*) |
 | BR-ENG-019 | Delivery re-checks, in one transaction before sending: reminder Scheduled and generation current; task Pending; assignee Active and able to see the target. A failed check cancels the reminder with a reason (`task_finished`, `assignee_inactive`, `target_not_visible`) |
-| BR-ENG-020 | Onboarding task (D06): on `EVT-sales.deal-won.v1`, create at most one task per deal with title "Onboard: {deal title}" (truncated to 200), target the deal, priority Normal, due 7 days after the close time, assigned to the deal's owner if that owner is Active, otherwise unassigned (*proposed in this specification*) |
+| BR-ENG-020 | Onboarding task (D06): on `EVT-sales.deal-won.v1`, create at most one task per deal with title "Onboard: {deal title}" (truncated to 200), target the deal, priority Normal, due 7 days after the close time, assigned to the deal's owner if that owner is Active, otherwise unassigned (*settled by this specification, D35*) |
 | BR-ENG-021 | Only system-created onboarding tasks may be unassigned. Unassigned tasks are visible to Owner and Admin, who assign them |
-| BR-ENG-022 | Timeline composition follows W11, considering at most 500 related records per timeline; beyond that the timeline says some related history is not shown (*proposed in this specification*) |
-| BR-ENG-023 | Timelines contain activities only. Tasks are shown in a separate Tasks panel on the record (*proposed in this specification*) |
+| BR-ENG-022 | Timeline composition follows W11, considering at most 500 related records per timeline; beyond that the timeline says some related history is not shown (*settled by this specification, D35*) |
+| BR-ENG-023 | Timelines contain activities only. Tasks are shown in a separate Tasks panel on the record (*settled by this specification, D35*) |
 
 Audited actions: `activity.logged`, `activity.updated`, `activity.archived`, `task.created`, `task.updated`, `task.reassigned`, `task.completed`, `task.cancelled`, `task.reopened`, `reminder.scheduled`, `reminder.rescheduled`, `reminder.cancelled`. Descriptions are recorded as changed without values. Reminder sends are logged operationally, not audited.
 
@@ -140,7 +140,7 @@ Workspace-scoped; session, CSRF, Origin; hidden or missing targets and tasks ret
 | TEN `visibilityScope`, `assertActiveMember` | Assignees, scope |
 | AUD `append`; PLT unit of work, jobs (§9), email (§8), event consumption (§7) | Changes, reminders, onboarding |
 
-The two new read capabilities (`contactIdsForCompany`, `dealIdsFor`) are additions to the approved Customers and Sales specifications, proposed here as **TA-2**.
+The two new read capabilities (`contactIdsForCompany`, `dealIdsFor`) were added to the Customers and Sales specifications as **TA-2** (approved, D35).
 
 | Offered (`engagement/public.ts`) | Used by |
 |---|---|
@@ -205,9 +205,9 @@ Proposed targets (measured in M09): timeline first page p95 under 300 ms for a c
 
 **Blocked** until:
 
-- [ ] This specification approved, including items *proposed in this specification* (BR-ENG-010 time rule, 011 logging rights, 012 edit and archive, 013 assignee policy, 014 task visibility, 016 reopen, 017 reminder limits, 018 email content, 020 onboarding task details, 022 timeline bound, 023 timeline contents)
-- [ ] TA-2 approved (two read capabilities added to Customers and Sales)
-- [ ] Platform §7–9 approved
+- [x] This specification approved, including BR-ENG-010 time rule, 011 logging rights, 012 edit and archive, 013 assignee policy, 014 task visibility, 016 reopen, 017 reminder limits, 018 email content, 020 onboarding task details, 022 timeline bound, 023 timeline contents (D35)
+- [x] TA-2 approved and applied to Customers and Sales (D35)
+- [x] Platform §7–9 approved (D35)
 - [ ] D06 and D07 accepted
-- [ ] Threat model M06–M07 section accepted
+- [x] Threat model M06–M07 section accepted (D35)
 - [ ] M05 complete

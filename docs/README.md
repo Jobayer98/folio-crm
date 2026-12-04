@@ -23,7 +23,7 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 | **Not yet** | Workspaces, CRM records, reports, deployment |
 | **Next** | M03: workspaces, roles and teams. The isolation everything else depends on |
 | **Progress** | 6 of 40 chores done, 1 in review. [Details](progress.md) |
-| **Design program** | Full-product design started 2026-12-04. Phases 0–3 approved. Phase 4 (module specifications) in progress: M03–M05 specifications approved; Platform §7–9 and Engagement (M06–M07) drafted for your review. M03 waits only on D01, D02, D14, D22 and the workspace cap. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
+| **Design program** | Full-product design started 2026-12-04. Phases 0–3 approved. Phase 4 (module specifications) in progress: M03–M07 specifications approved; Analytics (M08), the last MVP module, drafted for your review. M03 waits only on D01, D02, D14, D22 and the workspace cap. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,7 @@ Estimated 19–29 focused development days in total. See the [roadmap](MVP-IMPLE
 8. **Accept or change D01–D14**, the baseline decisions (full records in [decisions](decisions.md)).
 9. **Set two values**: the cap on workspaces one user can own (W3) and the erasure waiting period (W10).
 10. **Decide Identity gaps I-1 and I-2** before production ([Identity specification](modules/identity/specification.md#i-authorization-and-security)).
-11. **Review Platform §7–9, the Engagement specification and the M06–M07 threat section** ([modules](modules/README.md)).
+11. **Review the Analytics specification and the M08 threat section** ([modules](modules/README.md)).
 
 All of these are listed in [decisions](decisions.md#decisions-needing-the-owner).
 

@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: acceptance criteria (M03 scope)
 
-Status: AC-PLT-001–014 approved 2026-12-04 (D32); AC-PLT-015–026 (sections 7–9) drafted for review.
+Status: AC-PLT-001–014 approved 2026-12-04 (D32); AC-PLT-015–026 approved 2026-12-04 (D35).
 Purpose: testable criteria for Platform sections 1–6.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-PLT-*`. Criteria for sections 7–10 are added when those sections are specified.
@@ -26,7 +26,7 @@ These checks prove that workspace walls are applied automatically on every datab
 | AC-PLT-013 | Given any API request, when it fails, then the error body's `requestId` equals the `X-Request-Id` response header, and the audit entry of any successful change carries the same value | 003 | TC-PLT-006 | S |
 | AC-PLT-014 | Given a client (not a trusted proxy) sending `X-Request-Id: attacker`, when the API responds, then it uses its own generated ID | 003 | TC-PLT-006 | A |
 
-## Sections 7–9 (draft for review)
+## Sections 7–9
 
 | ID | Criterion (Given / When / Then) | REQ | Test | Cat. |
 |---|---|---|---|---|
