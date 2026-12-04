@@ -1,6 +1,6 @@
 # Event catalog
 
-Status: Draft for owner review (design program Phase 2, 2026-12-04).
+Status: Accepted 2026-12-04 (design program Phase 2). `[OPEN]` items are resolved in the owning module specifications.
 Purpose: every domain event and background job, who produces and consumes it, and its delivery guarantees.
 Depends on: [domain model](domain-model.md), [module registry](module-registry.md), [architecture](../architecture.md#events) (D07, D14), [decisions](../decisions.md) D26, D28.
 Authoritative for: event names (`EVT-*`), envelopes, payloads, consumers, ordering, retries and idempotency. Delivery mechanics (relay, leases, queues) stay in [architecture](../architecture.md#background-jobs).

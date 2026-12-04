@@ -1,6 +1,6 @@
 # Domain model
 
-Status: Draft for owner review (design program Phase 2, 2026-12-04).
+Status: Accepted 2026-12-04 (design program Phase 2). `[OPEN]` items are resolved in the owning module specifications.
 Purpose: the shared business model every module specification must agree with: entities, aggregates, relationships, lifecycles, invariants, ownership, visibility, tenancy and retention.
 Depends on: [glossary](../product/glossary.md) (terms), [scope](../product/scope.md) (D24), [requirements](../requirements.md), [database design](../database-design.md), [decisions](../decisions.md).
 Authoritative for: aggregate boundaries, cross-entity relationships and cardinalities, lifecycle states, global invariants (`BR-*`) and the visibility model. Not for: column types and indexes ([database design](../database-design.md)), module dependencies ([module registry](module-registry.md)) or events ([event catalog](event-catalog.md)).

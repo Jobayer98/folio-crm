@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15, D16, D17 and D24 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2 and are in review.
+Status: D15–D17 and D24–D28 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2.
 
 ## How to read this
 
@@ -17,7 +17,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | Confirm D05 and D06 business rules | They define report numbers and automation behavior | M07, M08 |
 | Confirm initial defaults: rate limits, password length (12–128), money cap and field limits | Proposed refinements in [security](security.md) and [validation](validation-standards.md), together with metadata-driven pipelines, E.164 phone storage, OpenAPI drift checks and reusable UI/security gates | Nothing today; tunable later |
 | Data retention and legal jurisdiction `[OPEN]` | Required before onboarding real customers ([security](security.md)) | Real customer onboarding |
-| Phase 2 gate: approve the [domain model](architecture/domain-model.md) and [module registry](architecture/module-registry.md); accept or change D01–D14 and D25–D28 | The domain model and boundaries bind every module specification. D01–D12 now have full records | Phase 3 and every module specification (D16) |
+| Accept or change D01–D14 | Phase 2 was approved on 2026-12-04 without them. D01–D12 now have full records; the build already follows all fourteen | Nothing immediately; changing them later is costly |
 | D20 target segments; review D18, D19 and D21–D23 | Segments shape the vision, personas and default configuration. The others set IDs, status labels, the MVP role model and two pre-M03/pre-deployment fixes | Final vision and personas (Phase 1); D22 before M03-C02; D23 before any deployment |
 
 ## Decision register
@@ -48,10 +48,10 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D22 | One database pool and transaction runner per process | Contexts share one pool and one unit of work instead of creating their own | Small refactor of the auth and health providers in M03-C02 | Proposed |
 | D23 | Derive client address from an explicit trusted-proxy list | Rate limits key on the real client, not the proxy | Misconfiguration can let clients spoof addresses; needs deployment tests | Proposed — required before any deployment |
 | D24 | Product scope and release plan (Phase 1 gate G1–G8) | MVP is CAP-001–CAP-023 unchanged; CSV import first after the MVP; workspace export and deletion release-gating before real customers unless legal review says otherwise; no operator console in the MVP; four Post-MVP waves; accounting, payment processing, bulk sending, telephony and e-signature outside the product | Import and erasure are not in the MVP demo; billing timing depends on the business model | Accepted by the owner 2026-12-04 |
-| D25 | Workspace erasure is the only hard delete | An Owner can have a whole workspace erased; an erasure ledger is re-applied after any backup restore | Erased data survives in backups for up to 30 days | In review |
-| D26 | Secret-bearing emails mint their secret at send time | Invitation, verification and reset links are created by the delivery handler, never stored in events or queues | A retried send invalidates the earlier link | In review |
-| D27 | MVP dependency order and loop resolutions | Actor context from the request pipeline; Audit depends on nothing; Tenancy owns a currency lock that Sales sets | One extra workspace column; pipeline step is mandatory for every controller | In review |
-| D28 | Emit an event only when a consumer is approved | MVP emits deal-won and email-delivery events only | Later consumers need a producer change first | In review (applied to the event catalog) |
+| D25 | Workspace erasure is the only hard delete | An Owner can have a whole workspace erased; an erasure ledger is re-applied after any backup restore | Erased data survives in backups for up to 30 days | Accepted by the owner 2026-12-04 |
+| D26 | Secret-bearing emails mint their secret at send time | Invitation, verification and reset links are created by the delivery handler, never stored in events or queues | A retried send invalidates the earlier link | Accepted by the owner 2026-12-04 |
+| D27 | MVP dependency order and loop resolutions | Actor context from the request pipeline; Audit depends on nothing; Tenancy owns a currency lock that Sales sets | One extra workspace column; pipeline step is mandatory for every controller | Accepted by the owner 2026-12-04 |
+| D28 | Emit an event only when a consumer is approved | MVP emits deal-won and email-delivery events only | Later consumers need a producer change first | Accepted by the owner 2026-12-04 |
 
 ## Adding a decision
 
@@ -325,7 +325,7 @@ These record decisions the project has followed since the start. Writing them do
 
 **Open.** Confirmation steps, waiting period, export before erasure, and who besides the Owner may request it. These depend on the jurisdiction question.
 
-**Affected modules.** All. **Migration impact.** Each owning module needs a purge capability; MOD-TEN needs workspace lifecycle states. **Status.** In review.
+**Affected modules.** All. **Migration impact.** Each owning module needs a purge capability; MOD-TEN needs workspace lifecycle states. **Status.** Accepted by the owner 2026-12-04. The open items above still depend on the jurisdiction answer.
 
 ## D26 · Secret-bearing emails mint the secret at send time · 2026-12-04
 
@@ -337,7 +337,7 @@ These record decisions the project has followed since the start. Writing them do
 
 **Trade-offs.** If a send succeeds but its commit fails, a retry sends a second email and the first link stops working.
 
-**Affected modules.** TEN (from M03), IDN (at M07). **Migration impact.** None for schema; Identity's delivery path changes at M07. **Status.** In review.
+**Affected modules.** TEN (from M03), IDN (at M07). **Migration impact.** None for schema; Identity's delivery path changes at M07. **Status.** Accepted by the owner 2026-12-04.
 
 ## D27 · MVP dependency order and loop resolutions · 2026-12-04
 
@@ -347,7 +347,7 @@ These record decisions the project has followed since the start. Writing them do
 
 **Trade-offs.** Every controller must go through the pipeline, which the architecture gate should check. One additional workspace column.
 
-**Affected modules.** All MVP modules. **Migration impact.** Additive column in M03-C01. **Status.** In review.
+**Affected modules.** All MVP modules. **Migration impact.** Additive column in M03-C01. **Status.** Accepted by the owner 2026-12-04.
 
 ## D28 · Emit an event only when a consumer is approved · 2026-12-04
 
@@ -355,4 +355,4 @@ These record decisions the project has followed since the start. Writing them do
 
 **Trade-offs.** A later consumer needs a small producer change. Avoids unused events that still need versioning and tests.
 
-**Status.** In review (applied to the event catalog).
+**Status.** Accepted by the owner 2026-12-04.

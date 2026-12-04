@@ -1,6 +1,6 @@
 # Module registry and dependency matrix
 
-Status: Draft for owner review (design program Phase 2, 2026-12-04).
+Status: Accepted 2026-12-04 (design program Phase 2). `[OPEN]` items are resolved in the owning module specifications.
 Purpose: the one list of modules (`MOD-*`), what each owns, how they may depend on each other, and what is forbidden.
 Depends on: [domain model](domain-model.md), [architecture](../architecture.md) (D01, D14), [database design](../database-design.md#who-owns-which-tables), [scope](../product/scope.md) (D24), [event catalog](event-catalog.md).
 Authoritative for: module codes, module ownership, dependency direction and the inter-module contract list. Table-level detail stays in [database design](../database-design.md); HTTP contracts stay in [OpenAPI](../openapi/README.md).

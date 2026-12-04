@@ -388,3 +388,7 @@ Checks: a scripted check of every relative link and heading anchor across `docs/
 Findings raised by this phase: two dependency loops implied by the documents (Tenancy ↔ Audit, Tenancy ↔ Sales), with resolutions proposed in D27; secret links would be stored in plain text if sent through the outbox (D26); a backup restore could bring back an erased workspace unless an erasure ledger is re-applied (D25); `leads.lead-converted` has no MVP consumer, so it is not emitted (D28). New `[OPEN]` items are listed in the domain model per owning module.
 
 Review steps for the owner: read the domain model §4 (visibility) and §5 (invariants), the module registry §2 (loops), and decisions D25–D28. Then accept or change D01–D14. Expected outcome: Phase 2 approved; Phase 3 (workflows) starts with the workspace lifecycle, which is on M03's critical path.
+
+### 2026-12-04 · Design program Phase 2 · APPROVED
+
+Owner decision in session: approve Phase 2 and accept D25–D28; commit (`0017371`). This change marks D25–D28 and the three architecture documents accepted, turns the database design's proposed additions into accepted ones, and updates the trackers. D01–D14 were not part of this approval and remain Proposed or In review. Next: Phase 3.

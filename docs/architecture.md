@@ -65,7 +65,7 @@ Each module owns its rules and its tables. Other modules may only call its publi
 | Audit (`audit`) | Append-only, redacted audit trail | M03 | — |
 | Health & infrastructure | Health probes; transactions, idempotency, outbox, delivery adapters | M01+ | Health ✅ |
 
-Table ownership is listed in [database-design.md](database-design.md#who-owns-which-tables). Module codes, the dependency order and every inter-module contract are in the [module registry](architecture/module-registry.md); entities, lifecycles and invariants in the [domain model](architecture/domain-model.md); events in the [event catalog](architecture/event-catalog.md). These are drafts in review (design program Phase 2).
+Table ownership is listed in [database-design.md](database-design.md#who-owns-which-tables). Module codes, the dependency order and every inter-module contract are in the [module registry](architecture/module-registry.md); entities, lifecycles and invariants in the [domain model](architecture/domain-model.md); events in the [event catalog](architecture/event-catalog.md). These were accepted on 2026-12-04 (design program Phase 2).
 
 ## How a request is handled
 
