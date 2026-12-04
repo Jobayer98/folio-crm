@@ -557,3 +557,15 @@ Owner decision in session: approve S-1 to S-3 and early staging (recorded as D38
 ### 2026-12-04 · Design program Phase 5 · APPROVED
 
 Owner decision in session: approve the observability standard and the deployment and operations document (recorded as D39, together with the standards index). Phase 5 drafts were committed as `928cffb` and D38 as `53b6707`. Phase 5 is complete; Phase 6 starts.
+
+### 2026-12-04 · Design program Phase 6 (consistency review, part 1) · REVIEW
+
+Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed: created `docs/planning/design-validation-report.md`; updated `docs/planning/design-program.md` and this file.
+
+Checks run (scripts over `docs/`, `CLAUDE.md`, `AGENTS.md`, `README.md`): links and anchors (0 problems), table shapes (0), undefined `AC-*` (0) and `TC-*` (0) references, operation-ID uniqueness (100 operations, 0 duplicates), error-code status consistency (1 conflict), capability use versus offer (3 gaps), requirement-to-criterion coverage (6 without a direct criterion), workflow-criterion citation (6 of 63 uncited), stale `[OPEN]` markers (about 30 answered elsewhere). Manual review of cross-module flows added layering, capability, screen and single-source findings.
+
+Findings: 24 (`V-01` to `V-24`), grouped into correction packages A (bookkeeping), B (contracts and behaviour), C (coverage) and D (single source). The most significant: a Platform-to-Identity call that breaks D27 (V-07); no approved way for delivery jobs to get an assignee's email (V-06) or for modules to read workspace settings (V-05); an Owner who cannot reach the erasure cancel page (V-10); no single permission table for `can()` (V-08).
+
+Review steps for the owner: read the report's §2 and §5 and approve packages A–D (or some of them). Expected outcome: the corrections are applied in one change, Phase 6 closes, Phase 7 starts.
