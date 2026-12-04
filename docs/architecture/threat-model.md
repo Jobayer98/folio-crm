@@ -1,6 +1,6 @@
 # Threat model
 
-Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) accepted 2026-12-04 (D34). Section 3c (M06–M07) accepted 2026-12-04 (D35). Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
+Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) accepted 2026-12-04 (D34). Section 3c (M06–M07) accepted 2026-12-04 (D35). Section 3d (M08) is a draft for owner review. Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
 Purpose: what could go wrong, how Folio prevents it, how each prevention is tested, and which risks remain. Replaces the `[TODO]` in [security](../security.md).
 Depends on: [security](../security.md), [domain model](domain-model.md), [module registry](module-registry.md), [Tenancy](../modules/tenancy/specification.md), [Audit](../modules/audit/specification.md) and [Platform](../modules/platform/specification.md) specifications, decisions D01, D04, D22–D27, D29–D31.
 Authoritative for: threat IDs (`TM-*`), accepted residual risks and the security changes this analysis proposes.
@@ -140,6 +140,20 @@ Engagement and background processing ([Engagement](../modules/engagement/specifi
 | TM-50 | I | Email templates inject HTML from user text | Variables escaped in HTML parts | AC-PLT-025, AC-ENG-036 | Low |
 | TM-51 | R | A duplicate reminder or invitation email is sent after a crash | Accepted at-least-once delivery (D07, D26) | — | Accepted (§5) |
 
+## 3d. Threats in M08 scope (draft for review)
+
+Filters, search and reports ([Analytics](../modules/analytics/specification.md)).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-52 | I | A nested OR, or a filter on owner or company, widens results beyond scope | Scope ANDed outside the user's tree by the shared compiler | AC-ANL-010, AC-ANL-011 | Low |
+| TM-53 | T, I | Field names, operators or values inject SQL | Allowlisted descriptors; parameters only; no raw SQL accepted | AC-ANL-005, AC-ANL-006 | Low |
+| TM-54 | I | A tampered or replayed cursor reaches another workspace or filter | Cursor bound to workspace and fingerprint; scope re-applied each page | AC-ANL-012 | Low |
+| TM-55 | I | Search or report totals reveal hidden records | Owners apply scope; no counts in search; metrics over scope only | AC-ANL-016, AC-ANL-024 | Low |
+| TM-56 | E | A Manager reports on members outside their scope | Owner parameter checked against scope | AC-ANL-025 | Low |
+| TM-57 | D | Expensive filters, searches or long-period reports exhaust the server | Structural limits, 366-day periods, report rate limit, statement timeout | AC-ANL-003, AC-ANL-029, AC-ANL-030 | Medium until M09 load tests |
+| TM-58 | I | A shared filter link shows the recipient someone else's data | Links carry the filter only; results use the recipient's scope | AC-ANL-013 | Low |
+
 ## 4. Proposals from this analysis
 
 All three were approved on 2026-12-04 (D32) and applied to the [Tenancy specification](../modules/tenancy/specification.md).
@@ -167,5 +181,4 @@ Listed so they are deliberate, not accidental.
 
 | Milestone | Threats to analyse |
 |---|---|
-| M08 | Filter trees that bypass scope through OR; cursor tampering; report scope; expensive queries as denial of service |
 | M10 | TLS, headers, backups, restore and erasure ledger, secrets handling, exposed ports |

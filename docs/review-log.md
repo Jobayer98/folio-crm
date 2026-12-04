@@ -502,3 +502,16 @@ Review steps for the owner: read Platform §7–9, the Engagement specification 
 ### 2026-12-04 · Design program Phase 4 (Platform §7–9, Engagement) · APPROVED
 
 Owner decision in session: approve Platform §7–9, the Engagement specification, TA-2 and threat-model section 3c (recorded as D35); commit (`ef9b47f`). This change marks them approved, applies TA-2 to the Customers and Sales specifications, and clears the related readiness items.
+
+### 2026-12-04 · Design program Phase 4 (Analytics, M08 threats) · REVIEW
+
+Last MVP module specification. Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Created — `docs/modules/analytics/{specification,acceptance-criteria}.md` (REQ-ANL-001–007, BR-ANL-001–013, the standard field registry for four entities, 9 operations, owner contracts for query, search and aggregates, proposed Platform amendment TA-3 for the query compiler, TC-ANL-001–008, AC-ANL-001–034).
+- Updated — `docs/architecture/threat-model.md` (section 3d, TM-52–TM-58, draft), `docs/modules/README.md`, `docs/planning/design-program.md`, this file.
+
+Findings raised by this step: the filter compiler cannot live in Analytics, because owners must run filters on their own tables and may not import a higher layer (D27), so it belongs in Platform (TA-3); the API plan has a funnel route but the requirements define no funnel metric (proposed: current open deals per stage); stage duration needs a period rule (proposed: visits that started in the period); cursors need no signing secret because scope is re-applied on every page; archived leads should leave the conversion metric like archived deals (proposed); D05 must be confirmed before M08 as the decision log already says.
+
+Review steps for the owner: read the Analytics specification (items marked *proposed in this specification* and the field registry), TA-3, and threat section 3d. Expected outcome: approvals, which complete the MVP module specifications. Remaining Phase 4 work: Platform §10 (erasure) before its chore, and Post-MVP charters.

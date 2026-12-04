@@ -1,6 +1,6 @@
 # Design program: plan and tracker
 
-Status: Accepted plan (D15–D17, 2026-12-04). Phases 0–3 approved; Phase 4 in progress: Identity, Tenancy, Audit, Platform (M03 sections), Customers, Leads, Sales, Engagement and Platform §1–9 approved; Analytics drafted.
+Status: Accepted plan (D15–D17, 2026-12-04). Phases 0–3 approved; Phase 4 in progress: Identity, Tenancy, Audit, Platform (M03 sections), Customers, Leads, Sales, Engagement and Platform §1–9 approved; Analytics drafted, completing the MVP specification set. Platform §10 (erasure) and the Post-MVP charters remain.
 Purpose: how the full-product design for Folio is produced, in what order, where each output lives, and where the work stands. A new session starts here.
 Depends on: [current-state.md](current-state.md) (Phase 0 findings `F01`–`F24`), [decisions](../decisions.md) D15–D23.
 Not authoritative for: implementation status ([progress](../progress.md)), product rules ([requirements](../requirements.md)) or decisions ([decisions](../decisions.md)).
