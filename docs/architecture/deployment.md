@@ -15,7 +15,7 @@ Folio runs on one rented server: a web app, an API, a background worker, a datab
 |---|---|---|
 | Local | Development with Docker Compose (PostgreSQL, Redis, Mailpit) | Built |
 | CI | Disposable services per run; full checks on every push | Built |
-| Staging | Production-like rehearsal of deploys, migrations, backups and restores | `[DECISION NEEDED]` Today planned at M10-C02. **Recommended:** deploy the M03 skeleton to staging as soon as D08 is decided, so deployment risk surfaces early |
+| Staging | Production-like rehearsal of deploys, migrations, backups and restores | **Decided (D38):** the M03 skeleton is deployed to staging as soon as hosting is chosen (D08); deploys and restores are rehearsed there before production |
 | Production | Real customers | M10; owner approval required for every deploy |
 
 ## 2. Runtime topology (single server, D08)
@@ -111,5 +111,5 @@ Written and rehearsed in M10, one per alert in the [observability standard](../s
 | Provider, server size, region, backup storage, alert channel | D08 |
 | Email provider and sender domain (SPF, DKIM, DMARC) | D11 |
 | Trusted-proxy configuration values | D23 |
-| Earlier staging environment | `[DECISION NEEDED]` (§1) |
+| Staging environment start | D08 (decided to start at M03, D38) |
 | Customer-facing statements on backup and log retention | Jurisdiction (`[OPEN]`) |

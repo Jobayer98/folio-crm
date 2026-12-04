@@ -80,7 +80,7 @@ STRIDE: **S** spoofing, **T** tampering, **R** repudiation, **I** information di
 | TM-11 | R | An Admin denies having changed a role or deactivated someone | Audit entry with actor and request ID | AC-AUD-001, AC-PLT-013 | Low |
 | TM-12 | D | Mass workspace creation, or invitations used to send unwanted email to third parties | Fail-closed rate limits; ownership cap (W3); invitations only from verified users | AC-TEN-006, AC-TEN-034 | Low after P-3: invitations also limited per inviting user (BR-TEN-024) |
 | TM-13 | S, T | A malicious site makes a signed-in member's browser call a Tenancy operation (CSRF) | CSRF token plus exact Origin on every unsafe request, as built for Identity | AC-TEN-050 (P-1) | Low |
-| TM-14 | I | After switching workspaces or being deactivated, cached data from the old workspace stays on screen | Scoped query keys; cancel and clear on switch ([ui-design](../ui-design.md#api-integration)) | AC-TEN-010 | Low |
+| TM-14 | I | After switching workspaces or being deactivated, cached data from the old workspace stays on screen | Scoped query keys; cancel and clear on switch ([ui-design](../ui-ux.md#api-integration)) | AC-TEN-010 | Low |
 | TM-15 | E | A deactivated member keeps working with a still-valid session | Membership checked on every request, never cached | AC-TEN-017, AC-TEN-042 | Low |
 | TM-16 | I | Errors or logs reveal SQL, emails, tokens or cookies | Generic errors with request IDs; redaction rules; tokens never logged | AC-PLT-013; Identity tests | Medium until structured logging and its redaction tests (M09-C02) |
 | TM-17 | T | A client forges `X-Request-Id` to confuse logs and audit | Adopted only from a trusted proxy and a safe pattern | AC-PLT-014 | Low |

@@ -53,5 +53,5 @@ Full pre-review checklist: the "Verify the checkout" section of [README.md](READ
 ## Open decisions
 - [DECISION NEEDED] Owner acceptance of D01–D12 (decision log still "proposed baseline") and of D13/D14 (in review).
 - [DECISION NEEDED] Hosting provider, domain, transactional email provider and budget (D08, D11). Required before any deployment.
-- [OPEN] Staging environment arrives only at M10-C02; consider moving it earlier.
+- Staging: decided to deploy the M03 skeleton to staging once hosting (D08) is chosen (D38).
 - [OPEN] Formatter not configured (Biome lint only).

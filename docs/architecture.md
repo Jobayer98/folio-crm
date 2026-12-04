@@ -40,7 +40,7 @@ Everything runs on **one server** at first (D08). That keeps cost low but gives 
 
 | Layer | Installed today | Planned (milestone or decision) |
 |---|---|---|
-| Web | Next.js App Router, TypeScript, TanStack Query, React Hook Form, Zod (through `packages/contracts`), token stylesheet `design-system.css` | Component foundation per S-1 ([standards index](standards/README.md#conflicts-that-need-a-decision)): shadcn/ui, Lucide and Tailwind recommended; openapi-fetch (D13 cutover); `libphonenumber-js` (approved D33, M04) |
+| Web | Next.js App Router, TypeScript, TanStack Query, React Hook Form, Zod (through `packages/contracts`), token stylesheet `design-system.css` | shadcn/ui (Radix), Lucide and Tailwind mapped to the existing tokens (approved D38, added in M03); openapi-fetch (D13 cutover); `libphonenumber-js` (approved D33, M04) |
 | API | NestJS (REST), Drizzle ORM, `pg`, ioredis, Argon2id | OpenAPI runtime validator for tests (D13); `libphonenumber-js` (M04) |
 | Data | PostgreSQL 16, Redis 7 | BullMQ (M05–M07) |
 | Tooling | pnpm workspaces, Turborepo, Biome, Docker Compose, GitHub Actions, Redocly CLI, openapi-typescript | Container image scanning (M10) |

@@ -1,6 +1,6 @@
 # UI design
 
-Status: Proposed. Authentication screens are built (M02). The detailed design system and workflow are in [ui-ux.md](ui-ux.md).
+Status: Owner-facing summary. Authentication screens are built (M02). Every design and frontend rule now lives in [ui-ux.md](ui-ux.md), the single frontend standard (D38, merged 2026-12-04).
 
 ## In plain terms
 
@@ -21,35 +21,14 @@ Folio should look like a calm, professional B2B tool: an original design, not a 
 | Dashboard | KPI cards with definitions, date filter, charts, empty states | M08 |
 | Reports | Scoped filters; charts with table alternatives | M08 |
 
-## Visual rules
+Screen-level detail for each module is in its specification's section J ([modules](modules/README.md)).
 
-- Light theme by default. A dark theme is optional, via CSS variables, and only if fully tested.
-- Neutral slate surfaces, indigo accent, semantic colors with text or icon. Inter or system font, 14 px base, 4/8 px spacing, 8 px radius, subtle borders. No excessive cards.
-- shadcn primitives, Lucide icons, accessible labels, consistent tokens.
-- Layout: desktop sidebar 240 px (collapsible to 64 px), header 56 px; mobile drawer; never horizontal page overflow. Forms max 720 px wide; tables and board use the available width.
+## Where the rules are
 
-## Interaction rules
-
-- Loading skeletons that match the layout. Empty states with a useful action. Errors with retry. Inline field errors.
-- Disable submit while pending. Show a success toast only after the server confirms. Keep form input on failure.
-- Confirm destructive actions and restore focus after dialogs.
-- Optimistic Kanban moves only with rollback and conflict handling. Conversion is never optimistic, because it cannot be undone.
-- Shareable filters live in the URL. Pagination is server-side.
-
-## Rules for engineers
-
-### API integration
-Feature hooks use TanStack Query with the centralized openapi-fetch client and types from the generated client schema. The transport owns same-origin cookies, CSRF acquisition, standardized errors and AbortSignal forwarding. Query keys include identity and workspace where applicable. On identity or workspace change, cancel requests and clear scoped data; guard against stale responses. Keep server-only imports out of browser bundles. Document a concrete reason before bypassing the transport. The existing auth hook is the first consumer to migrate under D13.
-
-### Motion and performance
-- CSS transform/opacity transitions of 120–200 ms with ease-out. No layout animation on large lists and no perpetual animation. Honor `prefers-reduced-motion`. Use CSS before animation libraries.
-- Lazy-load heavy charts and the board. Use server components where appropriate, small client boundaries and stable keys. Virtualize only when measured. Debounce search around 300 ms and abort obsolete requests.
-- Avoid unnecessary global state, effects and polling. On unmount, clean up subscriptions, timers, observers, listeners, object URLs and drag handlers. Never store unbounded lists or duplicate query data in state. Profile before memoizing.
-
-### Acceptance
-- Keyboard navigation, visible focus, semantic headings, labels, WCAG AA contrast, screen-reader status announcements. Check at 320 px mobile and 1440 px desktop.
-- Test loading, empty, error, success and permission states.
-- Targets on a documented representative environment (not guarantees): p75 LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1.
-- Profile repeated workspace switches, 20 dialog open/close cycles and 50 board moves. After GC, compare retained objects and heap trends, listener counts and requests. Investigate sustained growth or long tasks and record the evidence. Never claim zero leaks from a single snapshot.
-- No secrets or customer data in browser logs.
-- Also follow the component, text-overflow, zoom and input standards in [engineering-standards.md](engineering-standards.md) and [validation-standards.md](validation-standards.md).
+| Rules | Now in |
+|---|---|
+| Visual decisions (theme, colours, type, spacing, layout sizes, components) | [UI/UX: Folio visual decisions](ui-ux.md#folio-visual-decisions) |
+| Interaction rules (states, submission, dialogs, optimistic updates, URLs) | [UI/UX: Interaction rules](ui-ux.md#interaction-rules) |
+| API integration in the web app | [UI/UX: API integration](ui-ux.md#api-integration) |
+| Motion and performance | [UI/UX: Motion and performance](ui-ux.md#motion-and-performance) |
+| Accessibility, performance and memory acceptance | [UI/UX: Performance and memory acceptance](ui-ux.md#performance-and-memory-acceptance) |

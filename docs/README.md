@@ -39,13 +39,13 @@ Estimated 19–29 focused development days in total. See the [roadmap](MVP-IMPLE
 2. **Review D13 and D14** (API contract approach and module boundaries).
 3. **Accept or change D01–D12**, the baseline decisions the build already follows. None is formally accepted yet.
 4. **Choose hosting, domain and email provider.** Needed before real email (M07) and deployment (M10).
-5. **Decide whether to deploy a staging environment earlier.** Today the first deployment is in M10, the last milestone.
+5. **Choose hosting (D08)** so staging can start: you decided to deploy the M03 skeleton to staging as soon as hosting exists (D38).
 6. **Choose the MVP's target customer segments (D20)** and review D18, D19 and D21–D23. See [decisions](decisions.md).
 7. **Answer the open questions in the [vision](product/vision.md#open-questions-for-the-owner)**: business model, validation, targets and jurisdiction.
 8. **Accept or change D01–D14**, the baseline decisions (full records in [decisions](decisions.md)).
 9. **Set two values**: the cap on workspaces one user can own (W3) and the erasure waiting period (W10).
 10. **Decide Identity gaps I-1 and I-2** before production ([Identity specification](modules/identity/specification.md#i-authorization-and-security)).
-11. **Review the Phase 5 standards** ([standards index](standards/README.md)).
+11. **Review the observability and deployment documents** ([standards index](standards/README.md)) to close Phase 5.
 
 All of these are listed in [decisions](decisions.md#decisions-needing-the-owner).
 
@@ -70,7 +70,7 @@ More: [architecture](architecture.md).
 | Risk | Mitigation | Status |
 |---|---|---|
 | A workspace sees another's data | Database row-level security plus cross-workspace tests on every feature | Built in M03 |
-| Deployment problems found late | Move a staging deployment earlier | Needs your decision |
+| Deployment problems found late | Staging from M03 once hosting is chosen (D38) | Waiting on hosting choice |
 | Double-processing (duplicate conversion, duplicate reminders) | Idempotency keys, version checks, deduplicated jobs | M05, M07 |
 | Performance targets unproven | Load test in M09 | Not measured |
 | Single server outage | Daily encrypted off-site backups, tested restore (lose ≤ 24 h, recover in ≤ 2 h) | M10 |

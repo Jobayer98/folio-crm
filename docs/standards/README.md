@@ -34,15 +34,17 @@ Folio's rules for writing code, storing data, designing APIs, handling security,
 | Testing | [Testing](../testing.md), module sections L | Covered |
 | Documentation | AGENTS.md, CLAUDE.md, [design program working protocol](../planning/design-program.md#working-protocol); governance documents come in Phase 8 | Partly; Phase 8 |
 | Dependency management | AGENTS.md, [security](../security.md#data-and-operations) (audit, review, pinning) | Covered |
-| Frontend | [UI/UX](../ui-ux.md) (authoritative per AGENTS.md), [UI design](../ui-design.md) | **Conflicts below** |
+| Frontend | [UI/UX](../ui-ux.md) (single frontend standard, D38); [UI design](../ui-design.md) is the owner summary and screen map | Resolved (D38) |
 | Deployment, backups, incidents | [Deployment and operations](../architecture/deployment.md) | **New** (this phase) |
 
-## Conflicts that need a decision
+## Conflicts that needed a decision
+
+All three were decided on 2026-12-04 as recommended (D38) and applied.
 
 | # | Conflict | Recommendation |
 |---|---|---|
-| S-1 | **Component foundation.** [Architecture](../architecture.md#technology), [engineering standards](../engineering-standards.md#reusable-ui-and-frontend-quality) and [UI design](../ui-design.md#visual-rules) name Tailwind, shadcn/ui and Lucide; none is installed. The built screens use a hand-written token stylesheet (`design-system.css`) and native elements | Decide before M03's first workspace screens. **Recommended:** adopt shadcn/ui (Radix primitives) and Lucide, with Tailwind configured to read the existing tokens, because dialogs, comboboxes, menus and the board need tested accessible primitives that would otherwise be hand-built. This adds production dependencies (approval required). Alternative: keep the token stylesheet and native elements, and correct the documents; cheaper now, costlier for accessible widgets later |
-| S-2 | **Minimum test width.** [UI/UX §11](../ui-ux.md#11-responsive-design-and-accessibility) tests 375, 768, 1024 and 1440 px; [UI design](../ui-design.md#acceptance) and [engineering standards](../engineering-standards.md#reusable-ui-and-frontend-quality) require 320 px | Support from 320 px and test 320, 375, 768, 1024 and 1440 px |
+| S-1 | **Component foundation.** [Architecture](../architecture.md#technology), [engineering standards](../engineering-standards.md#reusable-ui-and-frontend-quality) and [UI design](../ui-ux.md#folio-visual-decisions) name Tailwind, shadcn/ui and Lucide; none is installed. The built screens use a hand-written token stylesheet (`design-system.css`) and native elements | Decide before M03's first workspace screens. **Recommended:** adopt shadcn/ui (Radix primitives) and Lucide, with Tailwind configured to read the existing tokens, because dialogs, comboboxes, menus and the board need tested accessible primitives that would otherwise be hand-built. This adds production dependencies (approval required). Alternative: keep the token stylesheet and native elements, and correct the documents; cheaper now, costlier for accessible widgets later |
+| S-2 | **Minimum test width.** [UI/UX §11](../ui-ux.md#11-responsive-design-and-accessibility) tests 375, 768, 1024 and 1440 px; [UI design](../ui-ux.md#performance-and-memory-acceptance) and [engineering standards](../engineering-standards.md#reusable-ui-and-frontend-quality) require 320 px | Support from 320 px and test 320, 375, 768, 1024 and 1440 px |
 | S-3 | **Overlap and Post-MVP wording in the UI documents (F08).** Both documents state visual and interaction rules; UI/UX §8–9 mention custom fields, bulk operations and integration settings, which are not in the MVP | Keep [UI/UX](../ui-ux.md) as the single frontend standard. Move UI design's engineering rules (API integration, motion and performance, acceptance) into it. Reduce UI design to the owner summary and the screen map. Mark the Post-MVP mentions "when that capability ships". The merge changes only wording and location, not rules |
 
 Separately, finding F08's status duplication (README, progress, roadmap status column) is resolved in Phase 7, when the roadmap is revised.

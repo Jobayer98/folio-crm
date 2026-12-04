@@ -549,3 +549,7 @@ Files changed:
 Findings raised by this step: the documented component stack (Tailwind, shadcn/ui, Lucide) is not what the code uses (S-1); the UI documents disagree on the minimum test width (S-2); the UI standard mentions Post-MVP features without marking them (S-3); Vitest and Supertest were listed but are not used; Redis needs no backup because the outbox in PostgreSQL is the source of truth; logs are not erased per workspace, so their retention must be short and disclosed.
 
 Review steps for the owner: read the three new documents, decide S-1 to S-3, and the earlier-staging question in the deployment document §1. Expected outcome: approvals; the UI documents are then merged as proposed in S-3.
+
+### 2026-12-04 · Design program Phase 5 (UI decisions, staging) · APPROVED IN PART
+
+Owner decision in session: approve S-1 to S-3 and early staging (recorded as D38); commit Phase 5 drafts (`928cffb`). This change merges ui-design.md's visual, interaction, API-integration, motion and acceptance rules into ui-ux.md without change of meaning (8 links repointed), applies the 320 px minimum and marks Post-MVP mentions in ui-ux.md, reduces ui-design.md to the owner summary and screen map, records the staging decision in the decision log, README, roadmap risk note, deployment document and CLAUDE.md, and adds a test-traceability rule to testing.md. The observability and deployment documents were not part of this approval and remain drafts.

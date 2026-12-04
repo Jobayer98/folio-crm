@@ -41,7 +41,7 @@ Decisions these flows need are marked **W1–W11** and listed in the [index](REA
 5. The client switches to the new workspace. The board is empty and offers "Create your pipeline" with a suggested stage template the user can edit before saving (W1). The template only pre-fills the normal create form; the server receives an ordinary pipeline create request (WF-12 prerequisites).
 6. The next step suggests inviting colleagues (WF-02).
 
-**Switching workspaces.** The switcher lists the user's active memberships. Choosing one changes the workspace in the URL. The client cancels in-flight requests and clears every workspace-scoped cache before loading ([ui-design](../ui-design.md#api-integration)). Every request re-checks the membership; a stale tab for a workspace the user has left gets 404 and returns to the switcher.
+**Switching workspaces.** The switcher lists the user's active memberships. Choosing one changes the workspace in the URL. The client cancels in-flight requests and clears every workspace-scoped cache before loading ([ui-design](../ui-ux.md#api-integration)). Every request re-checks the membership; a stale tab for a workspace the user has left gets 404 and returns to the switcher.
 
 **Alternatives and failures**
 

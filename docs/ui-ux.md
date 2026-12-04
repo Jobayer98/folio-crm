@@ -1,5 +1,7 @@
 # Folio CRM — Product Design & Frontend Engineering Standards
 
+Status: Authoritative frontend standard (AGENTS.md). The rules formerly in [ui-design.md](ui-design.md) were merged here on 2026-12-04 without change of meaning (D38, S-3); ui-design.md keeps the plain-language summary and the screen map.
+
 ## 1. Role and objective
 
 Act as a Senior Product Designer, UI/UX Architect and Lead Frontend Engineer with experience building commercial SaaS products.
@@ -61,15 +63,22 @@ Recommended initial direction:
 - Body text: 14–16px.
 - Form controls: approximately 40–44px high.
 - Border radius: 6–10px for standard controls.
-- Icons: one consistent icon library.
+- Icons: one consistent icon library (Lucide, D38).
 - Neutral surfaces with a restrained brand accent.
 - Accessible contrast and visible keyboard focus.
 
 Treat these values as a starting point and maintain consistency throughout the application.
 
+### Folio visual decisions
+
+- Light theme by default. A dark theme is optional, via CSS variables, and only if fully tested.
+- Neutral slate surfaces, indigo accent, semantic colors with text or icon. Inter or system font, 14 px base, 4/8 px spacing, 8 px radius, subtle borders. No excessive cards.
+- shadcn/ui components on Radix primitives, Lucide icons and Tailwind configured from the semantic tokens in `design-system.css` (D38), with accessible labels and consistent tokens.
+- Layout: desktop sidebar 240 px (collapsible to 64 px), header 56 px; mobile drawer; never horizontal page overflow. Forms max 720 px wide; tables and board use the available width.
+
 ### Implemented foundations
 
-The web root imports `apps/web/app/design-system.css`. Use its semantic color, type, spacing, focus, layer and motion tokens in feature styles. Apply `primary-action` to native primary buttons so submit, disabled and keyboard behavior remain native. Use the shared `FormField` for labeled text, email and password inputs. It associates field errors with their input and provides an independently operated visibility button for each password field. Callers still own validation and submission.
+The web root imports `apps/web/app/design-system.css`. Use its semantic color, type, spacing, focus, layer and motion tokens in feature styles. Apply `primary-action` to native primary buttons so submit, disabled and keyboard behavior remain native. Use the shared `FormField` for labeled text, email and password inputs. It associates field errors with their input and provides an independently operated visibility button for each password field. Callers still own validation and submission. From M03, new shared components are built on shadcn/ui and Radix primitives styled through Tailwind mapped to these tokens (D38); existing auth components move over only when touched.
 
 Auth forms use a 28rem maximum content width, 44px minimum controls and a visible outline for keyboard focus. The shared auth layout serves the entry, login, registration and email verification pages. It uses a compact header below 48rem and the approved navy split panel on desktop. Reduced-motion settings turn off button transitions. Use a native link for navigation and a native button for submitting a command. Verification offers retry on a temporary failure and sign-in or registration when a link is unusable.
 
@@ -151,9 +160,9 @@ Avoid decorative charts and meaningless statistics.
 
 ### Leads and contacts
 
-Provide searchable, filterable and sortable data tables, contextual actions, status indicators, ownership information and appropriate bulk operations.
+Provide searchable, filterable and sortable data tables, contextual actions, status indicators, ownership information and, once they ship (CAP-031, CAP-043), bulk operations.
 
-Support long names, emails, phone numbers and custom fields without breaking layouts.
+Support long names, emails, phone numbers and, once custom fields ship (CAP-040), custom field values without breaking layouts.
 
 ### Sales pipeline
 
@@ -171,7 +180,7 @@ Keep the most important information immediately visible.
 
 ### Settings
 
-Organize settings into understandable categories, including workspace, members, roles, permissions, pipelines, custom fields and integrations.
+Organize settings into understandable categories, including workspace, members and teams, pipelines and the audit log; custom fields and integrations appear only once those capabilities ship.
 
 Only expose implemented and authorized functionality.
 
@@ -190,7 +199,7 @@ Apply consistent validation for:
 - Currency and amount limits.
 - Negative values according to business rules.
 - Date ranges.
-- Dynamic custom fields.
+- Dynamic custom fields, once they ship (CAP-040).
 
 Frontend validation improves UX but must not replace server-side validation.
 
@@ -218,11 +227,19 @@ Use skeletons that match the actual page layout. Provide actionable empty states
 
 Do not leave blank screens or expose raw backend errors to users.
 
+### Interaction rules
+
+- Loading skeletons that match the layout. Empty states with a useful action. Errors with retry. Inline field errors.
+- Disable submit while pending. Show a success toast only after the server confirms. Keep form input on failure.
+- Confirm destructive actions and restore focus after dialogs.
+- Optimistic Kanban moves only with rollback and conflict handling. Conversion is never optimistic, because it cannot be undone.
+- Shareable filters live in the URL. Pagination is server-side.
+
 ## 11. Responsive design and accessibility
 
 Support desktop, tablet and mobile layouts.
 
-Test representative viewport widths of 375px, 768px, 1024px and 1440px.
+Support widths from 320px. Test representative viewport widths of 320px, 375px, 768px, 1024px and 1440px (D38, S-2).
 
 Requirements:
 
@@ -254,6 +271,25 @@ Target WCAG 2.2 AA accessibility.
 - Never expose secrets, tokens or sensitive information in logs or UI errors.
 
 Do not use fake data, placeholder buttons or simulated functionality in production flows.
+
+### API integration
+
+Feature hooks use TanStack Query with the centralized openapi-fetch client and types from the generated client schema. The transport owns same-origin cookies, CSRF acquisition, standardized errors and AbortSignal forwarding. Query keys include identity and workspace where applicable. On identity or workspace change, cancel requests and clear scoped data; guard against stale responses. Keep server-only imports out of browser bundles. Document a concrete reason before bypassing the transport. The existing auth hook is the first consumer to migrate under D13.
+
+### Motion and performance
+
+- CSS transform/opacity transitions of 120–200 ms with ease-out. No layout animation on large lists and no perpetual animation. Honor `prefers-reduced-motion`. Use CSS before animation libraries.
+- Lazy-load heavy charts and the board. Use server components where appropriate, small client boundaries and stable keys. Virtualize only when measured. Debounce search around 300 ms and abort obsolete requests.
+- Avoid unnecessary global state, effects and polling. On unmount, clean up subscriptions, timers, observers, listeners, object URLs and drag handlers. Never store unbounded lists or duplicate query data in state. Profile before memoizing.
+
+### Performance and memory acceptance
+
+- Keyboard navigation, visible focus, semantic headings, labels, WCAG AA contrast, screen-reader status announcements. Check at 320, 375, 768, 1024 and 1440 px (D38).
+- Test loading, empty, error, success and permission states.
+- Targets on a documented representative environment (not guarantees): p75 LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1.
+- Profile repeated workspace switches, 20 dialog open/close cycles and 50 board moves. After GC, compare retained objects and heap trends, listener counts and requests. Investigate sustained growth or long tasks and record the evidence. Never claim zero leaks from a single snapshot.
+- No secrets or customer data in browser logs.
+- Also follow the component, text-overflow, zoom and input standards in [engineering-standards.md](engineering-standards.md) and [validation-standards.md](validation-standards.md).
 
 ## 13. Mandatory design-to-implementation workflow
 

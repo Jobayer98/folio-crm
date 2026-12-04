@@ -204,7 +204,7 @@ Uses: TEN `visibilityScope`, `assertActiveMember`, `lockCurrency`; CUS `assertVi
 | Close dialog | From the board or detail | Closing amount (pre-filled), loss reason for Lost; never optimistic |
 | Pipeline settings | `/w/{workspaceId}/settings/pipelines` | Owner and Admin: pipeline list, stage editor with drag to reorder, probability inputs, archive with reasons why it is blocked |
 
-Board interaction ([UI design](../../ui-design.md#interaction-rules)): optimistic drag within the Open category with rollback on 409 and a message ("This deal changed. The board was refreshed."); keyboard move via a "Move to…" menu and arrow-key reordering announced to screen readers; drags into Won or Lost open the close dialog first. Amounts use the workspace currency with locale formatting and tabular numbers. Lazy-load the board; test 50 consecutive moves for retained memory ([UI design](../../ui-design.md#acceptance)).
+Board interaction ([UI design](../../ui-ux.md#interaction-rules)): optimistic drag within the Open category with rollback on 409 and a message ("This deal changed. The board was refreshed."); keyboard move via a "Move to…" menu and arrow-key reordering announced to screen readers; drags into Won or Lost open the close dialog first. Amounts use the workspace currency with locale formatting and tabular numbers. Lazy-load the board; test 50 consecutive moves for retained memory ([UI design](../../ui-ux.md#performance-and-memory-acceptance)).
 
 ## K. Non-functional
 

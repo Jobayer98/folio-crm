@@ -31,7 +31,7 @@ Size is in focused development days. These are estimates, not commitments. Requi
 
 **Total:** 19–29 focused days, roughly 4–6 full-time weeks, plus unplanned learning and debugging.
 
-**Risk note (architect's view):** there is no staging environment until M10-C02. Hosting, HTTPS, backups and the deploy pipeline (R15) are therefore exercised for the first time at the end. Deploying a skeleton to staging earlier would surface these problems sooner. This needs an owner decision, and hosting, domain and email provider are still unselected. See [decisions](decisions.md).
+**Risk note (architect's view):** there is no staging environment until M10-C02. Hosting, HTTPS, backups and the deploy pipeline (R15) are therefore exercised for the first time at the end. Deploying a skeleton to staging earlier would surface these problems sooner. This needs an owner decision, and hosting, domain and email provider are still unselected. See [decisions](decisions.md). **Decided (D38):** deploy the M03 skeleton to staging as soon as hosting is chosen; this plan is revised in design program Phase 7.
 
 ## Milestone details
 

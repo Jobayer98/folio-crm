@@ -155,7 +155,7 @@ Transaction ownership: Leads owns the conversion unit of work and its lock order
 | Leads | `/w/{workspaceId}/leads` | Toolbar (search, status chips, owner, source, archived), table (name or company, status badge, source, owner, created), "New lead" |
 | Lead detail | `/w/{workspaceId}/leads/{leadId}` | Summary and edit, status control showing only allowed next steps, Disqualify dialog (reason), Convert button for Qualified leads, assign control by permission, timeline (M06), converted links when Converted |
 | New lead | Dialog on desktop, page on mobile | Fields with duplicate-hint panel (leads and contacts) |
-| Convert dialog | From lead detail | Contact: create (pre-filled) or reuse (search visible contacts); company: none, create (pre-filled) or reuse; optional deal (title, amount, pipeline, Open stage). Never optimistic; the dialog stays open until the server answers ([UI design](../../ui-design.md#interaction-rules)) |
+| Convert dialog | From lead detail | Contact: create (pre-filled) or reuse (search visible contacts); company: none, create (pre-filled) or reuse; optional deal (title, amount, pipeline, Open stage). Never optimistic; the dialog stays open until the server answers ([UI design](../../ui-ux.md#interaction-rules)) |
 
 States as in Customers. Final leads show a read-only banner ("Converted on …" with links, or "Disqualified: reason"). Status badges pair colour with text.
 

@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D37 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4.
+Status: D15–D17 and D24–D38 are accepted (2026-12-04). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 from Phase 5.
 
 ## How to read this
 
@@ -13,7 +13,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | Accept, change or reject D01–D12 | The whole build rests on them | Nothing today, but changing them later is costly |
 | Review D13 and D14 | Contract-first API and module boundaries are already in use | D13 application cutover |
 | Choose hosting provider, domain, transactional email provider and budget (D08, D11) | Needed for any deployment and for real email | M07 email delivery, M10 deployment |
-| Earlier staging environment? `[DECISION NEEDED]` | Today the first deployment happens in M10, so infrastructure risk surfaces last | Roadmap change |
+| Earlier staging environment: **decided** (D38) — deploy the M03 skeleton to staging once D08 is chosen | Infrastructure risk surfaces early | Roadmap change in Phase 7; needs D08 |
 | Confirm D05 and D06 business rules | They define report numbers and automation behavior | M07, M08 |
 | Confirm initial defaults: rate limits, password length (12–128), money cap and field limits | Proposed refinements in [security](security.md) and [validation](validation-standards.md), together with metadata-driven pipelines, E.164 phone storage, OpenAPI drift checks and reusable UI/security gates | Nothing today; tunable later |
 | Data retention and legal jurisdiction `[OPEN]` | Required before onboarding real customers ([security](security.md)) | Real customer onboarding |
@@ -61,6 +61,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D35 | Platform §7–9, Engagement specification, TA-2 and M06–M07 threats approved | Background events, email delivery, purges, activities, tasks, reminders and the onboarding task are fixed for M05–M07 | Duplicate emails after a crash remain possible (accepted) | Accepted by the owner 2026-12-04 |
 | D36 | Analytics specification, TA-3 query compiler and M08 threats approved | Filters, search, dashboard and reports are fixed for M08; the compiler lives in Platform; owners gain query, search and aggregate capabilities | D05 must still be confirmed before M08 | Accepted by the owner 2026-12-04 |
 | D37 | Workspace erasure (Platform §10), TA-4, erasure threats and Post-MVP charters approved | The erasure run, its external ledger copy and restore step are fixed; later modules have agreed boundaries | Erasure still needs the waiting period (W10) and backup location (D08) | Accepted by the owner 2026-12-04 |
+| D38 | Frontend foundation, test widths, UI document merge and early staging | shadcn/ui on Radix, Lucide and Tailwind mapped to the existing tokens; support from 320 px; one frontend standard (ui-ux.md); staging as soon as hosting is chosen | New production dependencies in the web app; staging adds hosting cost earlier | Accepted by the owner 2026-12-04 |
 
 ## Adding a decision
 
@@ -447,5 +448,17 @@ These record decisions the project has followed since the start. Writing them do
 **Choice.** [Platform §10](modules/platform/specification.md#10-workspace-erasure-runner-req-plt-013-pre-customer-chore) is approved, including the erasure ledger's copy outside the database and the mandatory re-application step after any restore. TA-4 adds `erasure_started_at` and the confirmation email to the Tenancy specification. Threat-model section 3e and the [Post-MVP charters](modules/post-mvp-charters.md) are accepted; the charters authorize no implementation (D15). This completes design program Phase 4.
 
 **Not settled.** The erasure waiting period (W10) and the backup location (D08).
+
+**Status.** Accepted by the owner 2026-12-04.
+
+## D38 · Frontend foundation, test widths, UI document merge and early staging · 2026-12-04
+
+**S-1.** New shared UI components are built on shadcn/ui (Radix primitives) with Lucide icons and Tailwind configured from the semantic tokens in `design-system.css`. These production dependencies are approved for the web app; they are added, pinned and checked for compatibility and audit findings in the first M03 chore that builds application-shell components. Existing authentication components move over only when changed.
+
+**S-2.** Screens support widths from 320 px and are tested at 320, 375, 768, 1024 and 1440 px.
+
+**S-3.** [ui-ux.md](ui-ux.md) is the single frontend standard. The rules from [ui-design.md](ui-design.md) were moved into it without change of meaning; Post-MVP mentions are marked as such. ui-design.md keeps the owner summary and screen map.
+
+**Early staging.** A staging environment receives the M03 skeleton as soon as hosting is chosen (D08), instead of first appearing at M10-C02. The roadmap is revised in Phase 7.
 
 **Status.** Accepted by the owner 2026-12-04.

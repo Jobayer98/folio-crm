@@ -70,7 +70,7 @@ sequenceDiagram
   end
 ```
 
-**Behaviour.** Moving within the Open category changes stage and position. A move into a Won or Lost stage is a close (WF-14). Reordering inside a column uses the neighbours sent by the client; the server computes the position and rebalances when gaps run out. Keyboard users move cards with the same commands ([ui-design](../ui-design.md#interaction-rules)).
+**Behaviour.** Moving within the Open category changes stage and position. A move into a Won or Lost stage is a close (WF-14). Reordering inside a column uses the neighbours sent by the client; the server computes the position and rebalances when gaps run out. Keyboard users move cards with the same commands ([ui-design](../ui-ux.md#interaction-rules)).
 
 **Acceptance criteria**
 
