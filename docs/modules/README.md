@@ -22,6 +22,8 @@ Each module gets a specification that says exactly what it must do, what it stor
 | MOD-ANL Analytics | [specification](analytics/specification.md) | [criteria](analytics/acceptance-criteria.md) | M08 | Approved (D36) | Blocked: D05, M07 |
 | MOD-PLT Platform reliability | [specification](platform/specification.md) | [criteria](platform/acceptance-criteria.md) (M03 scope) | M03, M05–M07, pre-customer | Approved (D32, D35, D36): sections 1–9, 11. Draft for review: 10 | Blocked on D01, D14, D22 |
 
+Post-MVP modules: [charters](post-mvp-charters.md) (draft for review; not approved for implementation, D15).
+
 ## Template (MVP modules)
 
 | Section | Contents | Canonical elsewhere (reference, don't repeat) |
@@ -45,7 +47,7 @@ Each module gets a specification that says exactly what it must do, what it stor
 
 **Proposals inside a specification.** Where a specification settles an item that the workflows left to it, the item is marked *Proposed in this specification* and is accepted or changed when the specification is approved.
 
-Cross-cutting: the [threat model](../architecture/threat-model.md) (accepted, D32) covers M03; its M04 and M05 sections are accepted (D34); its M06–M07 section is accepted (D35); its M08 section is accepted (D36); each later milestone adds its section before it starts.
+Cross-cutting: the [threat model](../architecture/threat-model.md) (accepted, D32) covers M03; its M04 and M05 sections are accepted (D34); its M06–M07 section is accepted (D35); its M08 section is accepted (D36); its erasure section is a draft for review; each later milestone adds its section before it starts.
 
 ## Readiness rule
 

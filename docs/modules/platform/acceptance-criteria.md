@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: acceptance criteria (M03 scope)
 
-Status: AC-PLT-001–014 approved 2026-12-04 (D32); AC-PLT-015–026 approved 2026-12-04 (D35).
+Status: AC-PLT-001–014 approved 2026-12-04 (D32); AC-PLT-015–026 approved 2026-12-04 (D35); AC-PLT-027–034 (section 10) drafted for review.
 Purpose: testable criteria for Platform sections 1–6.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-PLT-*`. Criteria for sections 7–10 are added when those sections are specified.
@@ -42,3 +42,16 @@ These checks prove that workspace walls are applied automatically on every datab
 | AC-PLT-024 | Given production configuration with the Mailpit adapter, when the worker starts, then it refuses to start | 011 | TC-PLT-009 | X |
 | AC-PLT-025 | Given an email template variable containing `<script>`, when the HTML part is built, then it is escaped | 011 | TC-PLT-009 | V |
 | AC-PLT-026 | Given expired sessions 31 days old and 29 days old, when the purge runs, then only the 31-day-old ones are deleted, in batches, and audit entries are untouched | 012 | TC-PLT-010 | B |
+
+## Section 10: workspace erasure (draft for review)
+
+| ID | Criterion (Given / When / Then) | REQ | Test | Cat. |
+|---|---|---|---|---|
+| AC-PLT-027 | Given a completed erasure, when every tenant table is queried with the migration role, then no row has that workspace ID, and the ledger and its external copy each hold one entry | 013 | TC-PLT-012 | S |
+| AC-PLT-028 | Given the runner killed after the Sales step, when it restarts, then it resumes at Customers and completes without errors | 013 | TC-PLT-012 | R |
+| AC-PLT-029 | Given a cancellation committed before the run starts, when the job fires, then nothing is deleted; given a cancellation after `erasure_started_at` is set, then 409 `ERASURE_STARTED` | 013 | TC-PLT-012 | C, X |
+| AC-PLT-030 | Given a backup taken before an erasure, when it is restored and `erasure:reapply` runs, then the workspace is absent before traffic is allowed | 013 | TC-PLT-012 | R |
+| AC-PLT-031 | Given a database restored from a backup older than the latest erasure, then the external ledger copy still lists that erasure and re-application removes it | 013 | TC-PLT-012 | R |
+| AC-PLT-032 | Given the app role, when it queries `erasure_ledger` or runs a purge, then permission is denied | 013 | TC-PLT-012 | A |
+| AC-PLT-033 | Given a purge step that keeps failing, then the run retries, raises an alert after the last attempt, and the workspace stays inaccessible | 013 | TC-PLT-012 | I |
+| AC-PLT-034 | Given a workspace with 200,000 rows across modules, when erased, then no single transaction deletes more than 1,000 rows and other workspaces stay responsive | 013 | TC-PLT-012 | L |

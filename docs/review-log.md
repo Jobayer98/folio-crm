@@ -519,3 +519,16 @@ Review steps for the owner: read the Analytics specification (items marked *prop
 ### 2026-12-04 · Design program Phase 4 (Analytics) · APPROVED
 
 Owner decision in session: approve Analytics, TA-3 and threat section 3d (recorded as D36); commit (`7965663`). This change marks them approved, adds Platform §11 (query compiler, REQ-PLT-014, TC-PLT-011), adds the query, search and aggregate capabilities to Customers, Leads and Sales, and updates the index and trackers. Every MVP module specification is now approved.
+
+### 2026-12-04 · Design program Phase 4 (erasure, Post-MVP charters) · REVIEW
+
+Last Phase 4 items. Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Updated — `docs/modules/platform/specification.md` (§10 in full: ledger, external ledger copy, start, ordered purges, verification, completion, failures, restore re-application, backups; proposed Tenancy amendment TA-4; TC-PLT-012), `docs/modules/platform/acceptance-criteria.md` (AC-PLT-027–034, draft), `docs/architecture/threat-model.md` (section 3e, TM-59–TM-64, draft), `docs/modules/README.md`, this file.
+- Created — `docs/modules/post-mvp-charters.md` (charters for MOD-DAT, CFG, FIL, NTF, INT, COM, ACQ, AUT, SOP, BIL, SUP, OPS; W1 extensions inside MVP modules; Advanced catalogue pointer).
+
+Findings raised by this step: a ledger kept only in the database would be rolled back by restoring an older backup, so erased workspaces would return; the ledger needs a copy outside the database (depends on the backup location, D08); erasure needs a "started" point after which cancellation is refused (TA-4); the waiting period (W10) and the backup location (D08) still block the erasure chore; provider features in the charters are not verified.
+
+Review steps for the owner: read Platform §10, TA-4, threat section 3e and the charters. Expected outcome: approvals, which complete Phase 4. Phase 5 (cross-cutting standards) follows.

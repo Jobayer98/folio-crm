@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: specification
 
-Status: Sections 1–6 approved 2026-12-04 (D32); sections 7–9 approved 2026-12-04 (D35); section 11 added by TA-3 (D36). Section 10 is an outline, specified in full before the pre-customer erasure chore.
+Status: Sections 1–6 approved 2026-12-04 (D32); sections 7–9 approved 2026-12-04 (D35); section 11 added by TA-3 (D36). Section 10 drafted for owner review (2026-12-04). Section 10 is an outline, specified in full before the pre-customer erasure chore.
 Purpose: the technical services every module relies on: database access and transactions, tenant context, request identity, idempotency and rate limiting, then later outbox, jobs, email delivery and workspace erasure.
 Depends on: [module index](../README.md), [architecture](../../architecture.md) (tenant isolation, background jobs, operations), [event catalog](../../architecture/event-catalog.md), [security](../../security.md), decisions D01, D07, D22, D23, D25–D27, D29.
 Authoritative for: `REQ-PLT-*`, `BR-PLT-*`, the unit-of-work, tenant-context, idempotency and rate-limit contracts, and the erasure purge order. Acceptance criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -32,7 +32,7 @@ Platform is the plumbing. It gives each process one shared set of database conne
 | REQ-PLT-010 | Transactional outbox, relay, queues, processed-event deduplication, retries and replay | M05–M07 (outline §7) |
 | REQ-PLT-011 | Email adapter: local Mailpit, then a provider (D11, D26) | M07 (outline §8) |
 | REQ-PLT-012 | Purge jobs for expired platform and identity rows | M07 (outline §9) |
-| REQ-PLT-013 | Workspace erasure runner, ledger and restore re-application (D25, W10) | Pre-customer (§10) |
+| REQ-PLT-013 | Workspace erasure runner, ledger with external copy, and restore re-application (D25, W10) | Pre-customer (§10) |
 | REQ-PLT-014 | Generic query compiler for owner modules (TA-3, D36) | M08-C01 (§11) |
 
 ## 1. Pool and unit of work (REQ-PLT-001, 002)
@@ -155,12 +155,29 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 
 Audit entries, business records and history are never purged except by workspace erasure (§10).
 
-## 10. Workspace erasure runner (outline, pre-customer chore)
+## 10. Workspace erasure runner (REQ-PLT-013; draft for review, pre-customer chore)
 
-- Modules register a purger with Platform; Platform imports no module (D27).
-- **Purge order follows foreign-key dependencies, not the code layer order:** Analytics (nothing) → Engagement → Leads → Sales → Customers → Audit → Tenancy. Audit comes before Tenancy because its rows reference memberships, although Audit's code does not import Tenancy. This corrects the phrase "reverse layer order" in [W10](../../workflows/README.md#decisions-needed-at-the-phase-3-gate); the order drawn in [WF-17](../../workflows/workspace-lifecycle.md#wf-17--workspace-suspension-and-erasure) was already right.
-- Each purger runs in its own transaction with `app.workspace_id` set, under the `folio_erasure` role, and is idempotent. The runner records progress and resumes after failure.
-- The ledger (workspace ID, requested and completed times) lives outside tenant tables and is re-applied after any restore (D25).
+Implements D25 and W10 ([WF-17](../../workflows/workspace-lifecycle.md#wf-17--workspace-suspension-and-erasure)). Tenancy owns the request and cancellation; Platform owns the run.
+
+**Ledger.** Table `erasure_ledger` (Platform-owned, not tenant data, no RLS; readable and writable only by `folio_erasure` and the migration role): `workspace_id` (PK, no foreign key), `requested_by_user_id`, `requested_at`, `started_at`, `completed_at`, `current_step`, `attempts`, `last_error_code`. It holds no names or customer data.
+
+**External ledger copy.** Each completed entry (workspace ID and times only) is also appended to an append-only file in the backup storage location, outside the database. Reason: a ledger restored from an old database backup would lack later erasures, which would then come back. The restore procedure uses the external copy (*proposed in this specification*; depends on the backup location chosen with D08).
+
+**Run.**
+
+1. When Tenancy accepts a request, Platform schedules job `erasure:<workspaceId>` at `erasure_due_at`. A daily reconciliation also finds due workspaces without a job.
+2. **Start.** In one transaction locking the workspace row: confirm the status is still `ERASURE_REQUESTED` and the due time has passed, set `erasure_started_at` (TA-4), and insert the ledger row. From this point cancellation is refused. If the status is `ACTIVE`, the request was cancelled and the job ends.
+3. **Purge.** Run each registered purger, as role `folio_erasure` with `app.workspace_id` set, in foreign-key order: Analytics (none) → Engagement → Leads → Sales → Customers → Audit → Platform workspace rows (outbox, processed markers, failures, idempotency keys) → Tenancy (team members, teams, invitations, memberships, workspace). Each purger deletes in batches of 1,000 rows per transaction until none remain, so it can be repeated safely. `current_step` records progress; a restart resumes there.
+4. **Verify.** Count rows with the workspace ID in every tenant table; any non-zero count fails the run.
+5. **Complete.** Set `completed_at`, append the external ledger copy, and email the requesting user (address from Identity) that erasure finished.
+
+**Failures.** A failing step retries with backoff (as §7) and raises an operator alert after the last attempt. The workspace stays inaccessible meanwhile. Queued jobs for the workspace (reminders, events) find no rows and end without effect.
+
+**Restore.** After any database restore, before traffic is allowed: run `erasure:reapply`, which reads the external ledger copy and runs the full purge for every listed workspace that exists in the restored database. Deployment documentation makes this a mandatory restore step.
+
+**Backups.** Erased data remains in encrypted backups until they age out (30 days). Customer-facing terms must say so (D25).
+
+**TA-4 (proposed amendment to the approved Tenancy specification).** Add `erasure_started_at` (timestamptz, null) to `workspaces`; `cancelErasure` returns 409 `ERASURE_STARTED` once it is set. Tenancy also emails the Owner a confirmation when erasure is requested, naming the due time and how to cancel. The waiting-period length is still `[OPEN]` (W10).
 
 ## 11. Query compiler (REQ-PLT-014)
 
@@ -184,14 +201,15 @@ Added by TA-3 (D36). A business-free library used by owner modules to run [Analy
 | I. Security | Context-keyed RLS (D31) replaces privileged bootstrap; fail-closed limits; request IDs never trusted from clients directly; covered by the [threat model](../../architecture/threat-model.md) |
 | J. UI | None. Web shows the request ID in error states so users can quote it (*settled by this specification, D32*) |
 | K. Non-functional | Unit-of-work overhead (begin, three `set_config`, commit) under 2 ms p95 (proposed; measured in M09) |
-| L. Tests | TC-PLT-001 pool reuse and context reset; TC-PLT-002 RLS fail-closed without context; TC-PLT-003 bootstrap policies admit only the intended rows; TC-PLT-004 idempotency concurrency, mismatch and rollback; TC-PLT-005 rate limiter `Retry-After` and fail-closed; TC-PLT-006 request ID in header, error body and audit; TC-PLT-007 outbox production, relay, leases and reconciliation (§7); TC-PLT-008 consumers, duplicates, tenant context, failures and replay (§7); TC-PLT-009 email adapters and escaping (§8); TC-PLT-010 purge batches and periods (§9); TC-PLT-011 query compiler (§11) |
+| L. Tests | TC-PLT-001 pool reuse and context reset; TC-PLT-002 RLS fail-closed without context; TC-PLT-003 bootstrap policies admit only the intended rows; TC-PLT-004 idempotency concurrency, mismatch and rollback; TC-PLT-005 rate limiter `Retry-After` and fail-closed; TC-PLT-006 request ID in header, error body and audit; TC-PLT-007 outbox production, relay, leases and reconciliation (§7); TC-PLT-008 consumers, duplicates, tenant context, failures and replay (§7); TC-PLT-009 email adapters and escaping (§8); TC-PLT-010 purge batches and periods (§9); TC-PLT-011 query compiler (§11); TC-PLT-012 erasure run, resume, verification and restore re-application (§10) |
 | M. Plan | M03-C01: idempotency, rate limiter, bootstrap policies for workspaces and memberships. M03-C02: shared pool and unit of work, Identity and Health moved onto it, tenant context. M03-C03: request context. M03-C04: invitation lookup policy |
 
 ## N. Readiness
 
 - [x] Sections 1–6 approved, including retry limits, 24-hour key retention and the request ID shown in the UI (D32)
 - [x] Sections 7–9 approved, including the relay interval, retry backoff, reconciliation interval, purge schedule and periods (D35)
-- [ ] Section 10 specified and approved before the erasure chore
+- [ ] Section 10 approved, including the external ledger copy, and TA-4 applied to Tenancy
+- [ ] Erasure waiting period set (W10) and backup location chosen (D08)
 - [ ] D22 accepted (D31 accepted)
 - [ ] D01 and D14 accepted
 - [x] Threat model accepted (D32)

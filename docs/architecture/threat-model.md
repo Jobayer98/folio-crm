@@ -1,6 +1,6 @@
 # Threat model
 
-Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) accepted 2026-12-04 (D34). Section 3c (M06–M07) accepted 2026-12-04 (D35). Section 3d (M08) accepted 2026-12-04 (D36). Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
+Status: Accepted 2026-12-04 (D32) for M03, with proposals P-1 to P-3 applied. Sections 3a (M04) and 3b (M05) accepted 2026-12-04 (D34). Section 3c (M06–M07) accepted 2026-12-04 (D35). Section 3d (M08) accepted 2026-12-04 (D36). Section 3e (workspace erasure) is a draft for owner review. Scope: system trust boundaries and M03 (tenancy, roles, invitations, audit, platform). Later milestones add sections before they start.
 Purpose: what could go wrong, how Folio prevents it, how each prevention is tested, and which risks remain. Replaces the `[TODO]` in [security](../security.md).
 Depends on: [security](../security.md), [domain model](domain-model.md), [module registry](module-registry.md), [Tenancy](../modules/tenancy/specification.md), [Audit](../modules/audit/specification.md) and [Platform](../modules/platform/specification.md) specifications, decisions D01, D04, D22–D27, D29–D31.
 Authoritative for: threat IDs (`TM-*`), accepted residual risks and the security changes this analysis proposes.
@@ -153,6 +153,19 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 | TM-56 | E | A Manager reports on members outside their scope | Owner parameter checked against scope | AC-ANL-025 | Low |
 | TM-57 | D | Expensive filters, searches or long-period reports exhaust the server | Structural limits, 366-day periods, report rate limit, statement timeout | AC-ANL-003, AC-ANL-029, AC-ANL-030 | Medium until M09 load tests |
 | TM-58 | I | A shared filter link shows the recipient someone else's data | Links carry the filter only; results use the recipient's scope | AC-ANL-013 | Low |
+
+## 3e. Threats to workspace erasure (draft for review)
+
+[Platform §10](../modules/platform/specification.md#10-workspace-erasure-runner-req-plt-013-draft-for-review-pre-customer-chore), [WF-17](../workflows/workspace-lifecycle.md#wf-17--workspace-suspension-and-erasure).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-59 | D | A stolen Owner session erases the workspace | Password re-entry, typed name, waiting period, confirmation email, cancel until start | WF-17.AC4, AC-PLT-029 | Low; depends on the waiting-period length (W10) |
+| TM-60 | I | Erasure stops halfway and leaves customer data | Resumable ordered purges; final verification counts | AC-PLT-027, AC-PLT-028 | Low |
+| TM-61 | I | A restore brings erased data back | Ledger copy outside the database; mandatory re-application before traffic | AC-PLT-030, AC-PLT-031 | Low once the backup location exists (D08) |
+| TM-62 | E | The erasure role is misused to delete another workspace | Separate credentials used only by the runner; tenant context set per step; ledger and logs record every run | AC-PLT-032 | Medium until operator access is formalized (CAP-037) |
+| TM-63 | T | Cancel and start race, leaving a half-erased but "active" workspace | Start and cancel both lock the workspace row; start sets `erasure_started_at` first | AC-PLT-029 | Low |
+| TM-64 | D | Erasing a large workspace slows everyone | 1,000-row batches per transaction | AC-PLT-034 | Low |
 
 ## 4. Proposals from this analysis
 
