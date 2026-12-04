@@ -1,59 +1,129 @@
 # Architecture
-## Stack
-Next.js App Router, TypeScript, Tailwind, shadcn/ui, TanStack Query, React Hook Form/Zod; NestJS REST/OpenAPI, Drizzle/PostgreSQL, Redis/BullMQ; pnpm/Turborepo; Vitest/Supertest/Testcontainers/Playwright/k6; Pino/OpenTelemetry; Docker Compose/Caddy/GitHub Actions. Select compatible stable versions at M01 and record lockfile.
+
+Status: Proposed (D01, D14 in review). Identity and health are built; other modules arrive with their milestones.
+
+## The system in one picture
+
 ```mermaid
 flowchart LR
- Browser --> Caddy --> Web[Next.js]
- Caddy --> API[NestJS]
- API --> PG[(PostgreSQL)]
- API --> Redis[(Redis)]
- PG --> Relay[Outbox relay]
- Relay --> Redis --> Worker
- Worker --> PG
- Worker --> Mail[Transactional email]
+  Browser --> Caddy[Caddy<br/>HTTPS proxy]
+  Caddy --> Web[Web app<br/>Next.js]
+  Caddy --> API[API<br/>NestJS]
+  API --> PG[(PostgreSQL<br/>all business data)]
+  API --> Redis[(Redis<br/>queues, rate limits)]
+  PG --> Relay[Outbox relay]
+  Relay --> Redis --> Worker[Worker<br/>reminders, email]
+  Worker --> PG
+  Worker --> Mail[Email provider]
 ```
-Same origin /api routed to API; private database and Redis. Worker and relay independently runnable from apps/worker. Single VPS initially; no HA guarantee.
-## Repository
-The API is the composition root for business contexts. Web routes and worker entry points are delivery adapters. A context owns its invariants, writes, queries and repository implementation. Controllers dispatch validated commands. The table map in [database design](database-design.md) assigns migrations and records to an owner. HTTP module tags can group routes more finely than the business contexts.
 
-| Context | Responsibility and public interactions |
+- **Web app:** the screens users see. It talks only to the API.
+- **API:** one application that holds all business rules, permissions and data access.
+- **PostgreSQL:** the single source of truth for every record.
+- **Redis:** job queues and rate-limit counters. It is never the only copy of business data.
+- **Worker:** sends reminders and emails in the background, so users never wait for them.
+- **Caddy:** serves everything over HTTPS from one address. The browser sees one site, and `/api` goes to the API.
+
+Everything runs on **one server** at first (D08). That keeps cost low but gives no high-availability guarantee. Hosting has not been selected.
+
+## Key design choices
+
+| Choice | What it means | Why | Decision |
+|---|---|---|---|
+| Modular monolith | One API application, internally split into modules with strict boundaries | Simple to run and change. A module can be extracted later if a real need appears | D01, D14 |
+| One shared database, isolated per workspace | All workspaces share tables; every row carries its workspace and the database refuses cross-workspace access (row-level security) | Affordable and simple, but isolation must be tested rigorously | D01 |
+| Contract-first API | Every endpoint is described in OpenAPI YAML before it is built; client types are generated from it | Web and API cannot drift apart; breaking changes are caught in CI | D13 |
+| Reliable background work | Side effects (emails, reminders) are saved in the same database transaction as the change that triggers them, then processed by the worker | Nothing is lost if Redis or the worker crashes. Emails may occasionally be sent twice, never silently dropped | D07 |
+| Cookie-based sign-in | Secure HttpOnly cookies on the same origin, with short-lived access and rotating refresh tokens | Tokens are not readable by page scripts | D04 |
+
+## Technology
+
+| Layer | Choice |
 |---|---|
-| Identity (`auth`) | Global account identity, credentials, challenges and sessions. Provides authenticated identity or a minimal account lookup. Tenancy resolves workspace rights. |
-| Tenancy (`tenancy`) | Workspaces, memberships, teams, invitations, roles and team relationships. Provides scoped membership and permission decisions to resource owners. |
-| Customers (`customers`) | Company/contact lifecycle, normalization, deduplication and authorized lookup or creation during conversion. |
-| Leads (`leads`) | Qualification and conversion, including command idempotency and the resulting record IDs. Orchestrates customer and sales calls. |
-| Sales (`sales`) | Pipeline and stage configuration, deals, ordering, associations and history. Owns the lock order and stage-transition rules. |
-| Engagement (`engagement`) | Activities, tasks, reminders and their generations. Checks access to linked records through the owner. Applies the once-per-deal onboarding rule in its consumer. |
-| Analytics (`analytics`) | Scoped metrics, search and report composition from owner-provided reads or reviewed projections. Metadata descriptors and allowed operations come from the entity owner. |
-| Audit (`audit`) | Append-only redacted audit records and authorized audit reads. Offers an append operation bound to the caller’s transaction. |
-| Health and delivery infrastructure | Health probes dependencies. Infrastructure supplies transaction scope, idempotency storage, outbox append/relay, consumer deduplication and delivery adapters. Domain owners define event meaning and recipient eligibility. |
+| Web | Next.js App Router, TypeScript, Tailwind, shadcn/ui, TanStack Query, React Hook Form/Zod |
+| API | NestJS (REST, OpenAPI), Drizzle ORM |
+| Data | PostgreSQL, Redis, BullMQ |
+| Tooling | pnpm workspaces, Turborepo, Biome, Docker Compose, GitHub Actions |
+| Testing | Vitest/node:test, Supertest, Testcontainers, Playwright, k6 |
+| Operations | Pino, OpenTelemetry, Caddy, encrypted off-site backups |
 
-Only auth and health currently have mounted endpoints. Introduce each remaining context with its approved feature. Use `apps/api/src/<context>/module.ts` for Nest wiring and `public.ts` when another context actually needs an operation. Keep DI tokens, command/query DTOs and explicit outcomes small. A consumer depends on the capability it needs. The composition root binds the owner’s adapter locally. A worker that needs the same owner logic should share the owner implementation through a bounded workspace entry point when that worker ships.
+Versions are pinned in the lockfile (Node 22.15.0, pnpm 12.14.0).
 
-## Cross-context consistency and extraction
+## Modules (bounded contexts)
 
-Use a synchronous local call when a command needs an authoritative decision now. Pass verified actor and tenant context. The callee enforces resource-specific policy, including field visibility on reads. Pass IDs and DTOs across the boundary. Keep ORM rows, repositories, raw transaction handles and HTTP request objects inside adapters.
+Each module owns its rules and its tables. Other modules may only call its public interface, never touch its tables. CI enforces this (`pnpm architecture:check`).
 
-Lead conversion requires a single commit. Leads locks the lead, checks the idempotency key and calls customer and sales commands under the same opaque unit of work. Each owner checks scope and writes its own tables. Infrastructure binds all participants to the same connection and transaction-local tenant context. The result, audit and outbox commit together. A failure rolls back every participant. Read-only report composition can use a narrow authorized aggregate from each owner. A cross-owner SQL projection requires an explicit contract covering columns, visibility, tenant filtering and consistency.
+| Module | Responsible for | Milestone | Built? |
+|---|---|---|---|
+| Identity (`auth`) | Accounts, passwords, email verification, sessions | M02 | ✅ |
+| Tenancy (`tenancy`) | Workspaces, memberships, teams, invitations, roles and permission decisions | M03 | — |
+| Customers (`customers`) | Companies and contacts, normalization, duplicate detection | M04 | — |
+| Leads (`leads`) | Lead qualification and conversion | M04–M05 | — |
+| Sales (`sales`) | Pipelines, stages, deals, ordering, history | M05 | — |
+| Engagement (`engagement`) | Activities, tasks, reminders, onboarding-task rule | M06–M07 | — |
+| Analytics (`analytics`) | Search, metrics and reports, built from other modules' authorized data | M08 | — |
+| Audit (`audit`) | Append-only, redacted audit trail | M03 | — |
+| Health & infrastructure | Health probes; transactions, idempotency, outbox, delivery adapters | M01+ | Health ✅ |
 
-For asynchronous side effects, persist an event in the source transaction. Version its public contract, for example `deal.won.v1` when that event ships. Include a stable event ID, occurrence time, tenant ID for tenant events, source record ID and only the data required by the consumer. Validate the envelope and payload at delivery. Use additive optional fields for compatible changes. Introduce a new version for incompatible semantics, and support replay of queued older versions through the transition. Consumer handlers deduplicate by event ID and handler, atomically with local effects. Re-read current state and authorization before delivery. External sends retain the documented at-least-once limitations.
+Table ownership is listed in [database-design.md](database-design.md#who-owns-which-tables).
 
-For future Strangler Fig extraction, select a context with a measured need and a separable consistency boundary. Capture its public API, event and policy behavior in contract tests. Switch callers through the existing interface, migrate owned data with reconciliation, and route writes through one authoritative owner. Compare scoped reads before switching traffic. Retain a reversible route to the prior implementation while its data is current. After verifying retries, access policy and results, retire the old path. A context participating in an indivisible conversion transaction stays co-located until an explicitly approved consistency redesign exists.
-## API contracts
+## How a request is handled
 
-Module owners maintain paths and schemas under `docs/openapi/modules/`. The root composes them with shared parameters, security schemes and responses. Redocly bundles the YAML into `docs/openapi/generated/openapi.json`. Openapi-typescript reads this artifact today. Swagger UI and runtime contract tests will consume it at application cutover. The generated client schema lives under `packages/api-client/src/generated/`. Browser-safe input validation remains in `packages/contracts`.
+Every request passes the same checks in order, and any failure stops it:
 
-The client migration places transport, CSRF handling and error parsing in `packages/api-client`. Nest owns runtime validation, membership and resource policy, transactions and persistence. The current Swagger mount and existing client imports move together after approval and parity checks. [Migration sequence](openapi/README.md)
+1. **Who are you?** Valid session.
+2. **Are you an active member of this workspace?**
+3. **Does your role allow this action?**
+4. **Is the record in this workspace?** Enforced by the database as well as the code.
+5. **Do you own it, or does your team?**
+6. **Do the business rules allow it?** All changes, audit entries and events are saved in one transaction.
+7. **Response:** only explicitly listed fields, with a request ID for tracing.
 
-## Request path
-Authenticate → active membership → role permission → tenant-scoped resource → ownership policy → transaction/business rules → response. Use request ID and structured errors. For tenant transactions set_config('app.workspace_id', workspaceId, true) on same pooled connection; RLS uses NULLIF(current_setting('app.workspace_id',true),'')::uuid in USING and WITH CHECK. App role non-owner/no BYPASSRLS; migration role separate. Bootstrap membership lookup and workspace creation use narrowly scoped privileged operations with explicit identity checks, not a general RLS bypass. Test pool reuse. Worker tenant context from persisted event, never arbitrary queue payload alone.
-## Consistency
-Lead conversion lock lead then resolve customer records; unique email conflict handled without silent merge. Pipeline config locks pipeline then stages sorted by ID; all deal creation/movement/reorder/archive operations use pipeline → sorted stages → deal lock order. Optimistic version still required. Audit and outbox in same transaction. Retry deadlocks only for safe bounded operations. No network inside transaction.
-## Jobs
-Postgres source of truth. Relay claims bounded rows with SKIP LOCKED and expiring lease, commits, publishes stable job ID, records publication. Reconcile unprocessed events even after publish; consumer DB effects and processed marker atomic. Retry exponential backoff+jitter, max 5 attempts default; failed records visible to operator, replay authorized. Reminder generation increments on change; stale jobs no-op; revalidate immediately before email, acknowledge unavoidable send/cancel race. Provider idempotency if supported; email not exactly-once. Redis queue persistence/noeviction; no cache sharing that can evict queue keys.
-## Operations
-Bound pool sizes across API/worker; timeouts and backpressure. Redis outage: fail closed for auth rate limits, preserve outbox, optional cache bypass. Liveness process only; readiness required dependencies per service. Dedicated migration job; expand/backfill/contract, lock timeout, concurrent indexes outside transaction. Encrypted offsite backup and restore drills. Never deploy without explicit approval.
+## The hardest consistency problems
 
+- **Lead conversion (M05).** It must create or reuse the contact, company and deal, mark the lead converted, and write audit and events together, or do none of it. Retrying with the same key returns the same result.
+- **Deal board (M05).** Concurrent drags and edits must never corrupt ordering or history. Every deal edit carries a version number; a stale edit gets a 409 conflict.
+- **Reminders and email (M07).** A reminder must survive crashes, never fire after it was cancelled, and recheck permission just before sending.
 
-## Cross-cutting standards update
-Apply hybrid metadata-driven design: typed core, configurable pipelines, standard field registry and safe filter compiler. See metadata-driven-design.md. Security baseline applies from M01.
+## Rules for engineers
+
+### Module boundaries
+- The API is the composition root. Web routes and worker entry points are delivery adapters. HTTP tags can group routes more finely than contexts.
+- Context layout: `apps/api/src/<context>/module.ts` for Nest wiring, and `public.ts` only when another context actually needs an operation. Keep DI tokens, command/query DTOs and explicit outcomes small. A consumer depends on the capability it needs; the composition root binds the owner's adapter locally.
+- Pass IDs and DTOs across boundaries. Keep ORM rows, repositories, raw transaction handles and HTTP request objects inside adapters.
+- A worker needing owner logic shares the owner implementation through a bounded workspace entry point when that worker ships.
+
+### Cross-context consistency
+- Use a synchronous local call when a command needs an authoritative decision now. Pass verified actor and tenant context. The callee enforces resource policy, including field visibility on reads.
+- **Lead conversion:** Leads locks the lead, checks the idempotency key and calls Customers and Sales under one opaque unit of work. Each owner checks scope and writes its own tables. Infrastructure binds all participants to the same connection and transaction-local tenant context. Result, audit and outbox commit together; any failure rolls back all participants.
+- Read-only reports compose narrow authorized aggregates from each owner. A cross-owner SQL projection needs an explicit contract covering columns, visibility, tenant filtering and consistency.
+- **Lock order:** lead conversion locks the lead, then resolves customer records. A unique email conflict is handled without silent merge. Pipeline config locks the pipeline, then stages sorted by ID. All deal create/move/reorder/archive operations lock pipeline → sorted stages → deal. Optimistic versions are still required. Kanban order uses integer gaps with transactional rebalance.
+- Audit and outbox are written in the same transaction. Retry deadlocks only for safe, bounded operations. No network calls inside a transaction.
+
+### Events
+- Persist the event in the source transaction. Version the public contract (for example `deal.won.v1`). Include a stable event ID, occurrence time, tenant ID, source record ID and only the data the consumer needs.
+- Validate envelope and payload at delivery. Compatible changes add optional fields; incompatible semantics get a new version, and queued older versions stay replayable during the transition.
+- Consumers deduplicate by event ID and handler, atomically with their local effects. They re-read current state and authorization before delivery. External sends are at-least-once.
+
+### Tenant isolation in the database
+- For tenant transactions, run `set_config('app.workspace_id', workspaceId, true)` on the same pooled connection. RLS policies use `NULLIF(current_setting('app.workspace_id', true), '')::uuid` in both USING and WITH CHECK.
+- The app role is not the table owner and has no BYPASSRLS. Migration runs under a separate role. Bootstrap membership lookup and workspace creation use narrowly scoped privileged operations with explicit identity checks, not a general RLS bypass. Test pool reuse.
+- A worker takes tenant context from the persisted event, never from a queue payload alone.
+
+### Background jobs
+- PostgreSQL is the source of truth. The relay claims bounded rows with `SKIP LOCKED` and an expiring lease, commits, publishes with a stable job ID, and records publication. Unprocessed events are reconciled even after publish. Consumer effects and the processed marker commit atomically.
+- Retries use exponential backoff with jitter, max 5 attempts by default. Failed records are visible to operators; replay is authorized.
+- Reminder generation increments on every change, so stale jobs do nothing. Revalidate immediately before email; the unavoidable send/cancel race is acknowledged. Use provider idempotency where supported; email is not exactly-once.
+- Redis queues use persistence and `noeviction`. No cache may share Redis in a way that can evict queue keys.
+
+### API contracts
+Module owners maintain paths and schemas under `docs/openapi/modules/`. Redocly bundles them into `docs/openapi/generated/openapi.json`; openapi-typescript generates `packages/api-client/src/generated/`. Browser-safe input validation stays in `packages/contracts`. Nest owns runtime validation, policy, transactions and persistence. At D13 cutover, Swagger and the client move to the bundle together after parity checks. See [openapi/README.md](openapi/README.md).
+
+### Operations
+Bound pool sizes across API and worker; set timeouts and backpressure. If Redis is down, auth rate limits fail closed, the outbox is preserved and optional caches are bypassed. Liveness checks only the process; readiness checks each service's required dependencies. Migrations run in a dedicated job using expand/backfill/contract, lock timeouts, and concurrent indexes outside transactions. Encrypted off-site backups with restore drills. Never deploy without explicit owner approval.
+
+### Configurable data
+Typed core entities plus configurable pipelines, a standard-field registry and a safe filter compiler. See [metadata-driven-design.md](metadata-driven-design.md).
+
+### Extracting a module later (Strangler Fig)
+Extract only a context with a measured need and a separable consistency boundary. Capture its API, event and policy behavior in contract tests first. Switch callers through the existing interface, migrate owned data with reconciliation, route writes through one owner, compare scoped reads before switching traffic, and keep a reversible route until verified. A context in an indivisible transaction (such as conversion) stays co-located until an approved consistency redesign exists.

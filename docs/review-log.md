@@ -1,0 +1,330 @@
+# Review log — engineering evidence
+
+Status: Living record. Append-only.
+
+This file holds the detailed evidence for each chore review: changed files, exact commands and exit codes, test coverage and manual review steps. It exists so every approval can be audited and reproduced. Product status lives in [progress.md](progress.md).
+
+## How to record a review
+
+For each chore, record: date, chore, status, changed files, migrations, commands and results, manual steps with expected outcomes, known issues, decision IDs, human approval and next chore.
+
+For API chores, also record: the changed module YAML and operation IDs, the regenerated bundle and types, the exact lint, drift and baseline-diff commands, the baseline SHA, runtime request/response and authorization evidence, and a manual Swagger example with its expected status. State explicitly which checks were not applicable and what migration work is outstanding. Command results below describe the tooling in use at the time.
+
+### 2026-12-01 · M01-C01 · REVIEW
+
+Three private applications and four private shared packages are discoverable by pnpm. The web app renders a static Folio CRM heading, the API listens on loopback, and the worker initializes and closes a standalone Nest context. Config supplies the strict TypeScript baseline. Contracts, database and events have manifests ready for their owning chores. Migration count is zero. The smoke tests use local processes and require no credentials or external services.
+
+Files created or modified, relative to the workspace root:
+
+- `.gitignore`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `turbo.json`
+- `apps/web/{package.json,tsconfig.json,app/layout.tsx,app/page.tsx}`
+- `apps/{api,worker}/{package.json,tsconfig.json,src/main.ts}`
+- `packages/{config,contracts,database,events}/package.json`, `packages/config/tsconfig.base.json`
+- `tests/workspace.test.mjs`, `docs/progress.md`
+
+Verification from the workspace root in Windows PowerShell:
+
+| Command | Exit | Result |
+|---|---|---|
+| `git status --short --branch` | 1 | This directory has no Git metadata. Git history and a fresh-clone check are unavailable here. |
+| `node --version` / `pnpm.cmd --version` | 0 each | v22.15.0 / 12.14.0 |
+| `pnpm.cmd install` | 0 | Resolved dependencies and wrote the lockfile. |
+| `pnpm.cmd install --frozen-lockfile` | 0 | Accepted the pinned lockfile, including after the final manifest edits. |
+| `pnpm.cmd -r list --depth -1` | 0 | Listed the root and all seven private workspace members. |
+| `pnpm.cmd typecheck` | 2, then 0 | First run caught CommonJS imports of ESM Nest packages. Declaring the API and worker as ES modules fixed TS1479. All three apps passed. |
+| `pnpm.cmd build` | 0 | Three app builds passed. Next prerendered the home page. |
+| `node --test tests/workspace.test.mjs` | 0 | Three smoke tests passed, zero skipped. Checked the HTML heading, an unknown API route returning 404, and worker exit. |
+
+Manual review on Node 22.15.0 and pnpm 12.14.0, from the workspace root with ports 3000 and 3001 available:
+
+1. Run `pnpm.cmd install --frozen-lockfile` and `pnpm.cmd -r list --depth -1`. Expect a successful install and the seven members listed above plus the root.
+2. Run `pnpm.cmd typecheck`, then `pnpm.cmd build`. Expect three successful tasks for each command.
+3. Run `pnpm.cmd --filter @folio/web start`. Open `http://127.0.0.1:3000/` and confirm the page title and heading read “Folio CRM”. Stop with Ctrl+C.
+4. Run `pnpm.cmd --filter @folio/api start`. From another terminal run `curl.exe -i http://127.0.0.1:3001/unmapped`. Expect HTTP 404 with JSON containing `statusCode: 404`. Stop the API with Ctrl+C.
+5. Run `pnpm.cmd --filter @folio/worker start`. Expect Nest initialization and exit code 0. Run `node --test tests/workspace.test.mjs` to repeat the three runtime checks.
+
+Repository lint and CI belong to M01-C03. Runtime checks cover startup only. Performance targets remain unmeasured. The owner approved M01-C01 on 2026-12-01 under D10.
+
+### 2026-12-01 · M01-C02 · DONE
+
+Owner approved the local PostgreSQL and Redis foundation under D10. Compose binds both services to loopback. The API and worker validate runtime configuration. The bounded Drizzle pool uses a restricted login. A separate migration login initializes the Drizzle journal. M01 has zero CRM tables and zero seed fixtures.
+
+Changed files include the root Compose file, env examples, ignore rules, workspace manifests, lockfile and Turbo configuration, infrastructure/postgres/init.sql, the config and database packages, API and worker bootstraps and manifests, tests/workspace.test.mjs and this tracker.
+
+| Verification command | Result at review |
+|---|---|
+| `pnpm.cmd install` | Initial exit 1 on dependency build-script policy. Exit 0 after configuring the policy. |
+| `pnpm.cmd install --frozen-lockfile` | Exit 0. Lockfile accepted. |
+| `pnpm.cmd typecheck` and `pnpm.cmd build` | Exit 0 each. All workspace checks and builds passed. |
+| `docker compose --env-file .env.example --env-file .env.infra.example config --quiet` | Exit 0. Compose configuration validated. |
+| `pnpm.cmd db:generate` | Exit 0. Empty schema, zero pending changes. |
+| `pnpm.cmd db:migrate` and `pnpm.cmd db:seed` | Exit 0 each. Local journal current and runtime login connected. |
+| `pnpm.cmd --filter @folio/database test` | Exit 0. Two tests passed, including concurrent migrations, repeat seeds, denied DDL and journal access, wrong credentials, and Redis authentication and persistence settings. |
+| `node --test tests/workspace.test.mjs` | Exit 0. Three application startup tests passed. |
+
+Manual review from the workspace root in PowerShell:
+
+1. On a fresh checkout copy `.env.example` to `.env` and `.env.infra.example` to `.env.infra`. Preserve existing local settings. Use consistent migration credentials when both files define them.
+2. Run `docker compose --env-file .env --env-file .env.infra up -d --wait`. Expect healthy PostgreSQL and Redis containers.
+3. Run `pnpm.cmd db:migrate` twice, then `pnpm.cmd db:seed` twice. Expect migrations current and zero fixtures on each run.
+4. Run `docker compose --env-file .env --env-file .env.infra exec -T redis redis-cli PING`. Expect PONG. To stop local services and retain the volumes, run `docker compose --env-file .env --env-file .env.infra down`.
+
+During local review, starting Compose resolved a refused migration connection. Synchronizing the existing runtime role password with the local environment resolved PostgreSQL error 28P01. Both commands then exited 0. A separate disposable Compose check confirmed Redis retained a fixture across restart. The infrastructure chore introduced no API routes or UI components. Pool sizing awaits load measurements. Repository lint and CI belong to M01-C03.
+
+### 2026-12-01 · M01-C03 · DONE
+
+M01-C01 and M01-C02 were approved before work began. The public health probes expose only process and aggregate dependency status. Liveness performs no external calls. Readiness shares concurrent checks, uses bounded PostgreSQL and authenticated Redis calls, and releases probe resources. Invalid query parameters return 400. Dependency failures return a generic 503 with a generated request ID. Both routes are read-only. No migrations, tenant access, seed changes or UI components were introduced.
+
+Changed files:
+
+- API implementation and tests — `apps/api/{package.json,src/main.ts,src/app.ts,src/health.ts,src/generate-openapi.ts,tests/health.test.mjs}`, `tests/workspace.test.mjs`, `packages/config/src/env.ts`, `packages/database/{package.json,src/pool.ts}`
+- Contract and client types — `docs/{api-contracts.md,openapi.json}`, `packages/contracts/{package.json,openapi.d.ts}`, `redocly.yaml`
+- Tooling and setup — `.github/workflows/ci.yml`, `biome.json`, `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.env.example`, `README.md`, `docs/progress.md`
+
+Local verification used Node 22.15.0, pnpm 12.14.0 and Docker Desktop. A fresh local clone of the approved baseline received the uncommitted C03 source files. It started with clean dependency and build directories, used the pnpm download store, and brought up a disposable Compose project on separate ports.
+
+| Command | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd install --frozen-lockfile` | 0 | Clean install succeeded. During dependency selection, the initial `pnpm.cmd install` exited 1 pending a lifecycle-script decision. The optional Scarf script is disabled. |
+| `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build` | 0 each | Biome passed, all seven typecheck/build prerequisites passed, and all five workspace builds succeeded. |
+| `pnpm.cmd test` | 0 | Seven tests across database, health and application suites. Disposable PostgreSQL and Redis were paused separately. Readiness returned 503, liveness stayed available and readiness recovered after each resume. Development docs matched the generated spec. Production docs returned 404. |
+| `pnpm.cmd openapi` | 0 | Spec validation and type generation succeeded. Both regenerated files matched their previous SHA-256 hashes. An early build caught a TypeScript overload error in the query timeout configuration and was corrected. |
+| `pnpm.cmd audit --audit-level high` | 0 | Initial exit 1 on high findings in Testcontainers' dependency tree. Updating and retesting Testcontainers cleared all high/critical findings. Four moderate advisories remain in esbuild, uuid, minimatch and glob. |
+| `docker compose --env-file .env --env-file .env.infra up -d --wait`, `pnpm.cmd db:migrate`, `pnpm.cmd db:seed` | 0 each | Both services healthy, journal current, seed connected with zero fixtures. HTTP readiness returned 200 on this stack. |
+| `docker run --rm -v "${PWD}:/repo:ro" -w /repo rhysd/actionlint:1.7.7 .github/workflows/ci.yml` | 0 | Workflow syntax and action inputs passed local validation. |
+
+Gitleaks v8.24.3 ran both `git --redact .` and `dir --redact .` in the clean review checkout before installation. Both exited 0 with zero findings. CI scans Git history, checks generated-file drift and compares pull requests to the base branch's contract when one exists. This is the first OpenAPI baseline.
+
+The first isolated Swagger smoke check failed on occupied default ports. Smoke tests now use OS-assigned ports reported by the child processes. A second failure identified an HTML 404 outside Nest's global prefix. Scoping the version prefix to the health controller preserved the existing JSON 404 behavior.
+
+Manual review:
+
+1. Follow the fresh-checkout steps in the root README. Start the API in development mode and use the loopback address printed after binding. No account is required.
+2. Request `GET /api/v1/health/live` and `GET /api/v1/health/ready`. Expect 200 and `{"data":{"status":"ok"}}`. Append `?verbose=1` to either route and expect 400 with code INVALID_INPUT.
+3. Open `/api/docs` for the two operations and `/api/docs-json` for the generated schema. Run `pnpm.cmd build` and `pnpm.cmd test` to reproduce dependency outage and recovery checks on isolated containers.
+4. Stop your review processes with Ctrl+C and use the README's Compose shutdown command to retain local data.
+
+The owner approved M01-C03 on 2026-12-01 under D10. All three M01 chores are DONE. The local workflow commands and fresh-checkout rehearsal passed. The remaining M01 exit-gate evidence is a successful hosted GitHub Actions run for the approved revision. At approval time this checkout had no configured Git remote. M02 remains NOT_STARTED.
+
+### 2026-12-01 · M02-C01 · DONE
+
+The hosted Foundation checks succeeded for the approved M01 revision `60bdac2`, satisfying the M02 entry gate. [GitHub Actions run](https://github.com/Jobayer98/folio-crm/actions/runs/46677311556)
+
+The additive Drizzle migration creates global users, sessions, password reset tokens and email verification tokens. Normalized emails are lowercase, unique and limited to 254 bytes. Names are limited to 200 code points. Stored passwords require Argon2id encoded format. Opaque token digest fields use unique 64-character lowercase hex values for SHA-256. PostgreSQL enforces user references, valid expiry and consumption timestamps, and same-user/same-family replacement links. These are global identity records. This chore adds no tenant tables, HTTP operations, UI or seed accounts.
+
+The API hashes and verifies the exact supplied password, including spaces and Unicode. It accepts 12–128 Unicode code points and rejects malformed surrogate input. The pinned native Argon2id implementation generates a fresh salt per hash. A local benchmark of five sequential hashes per setting averaged 49 ms at 19 MiB, 75 ms at 32 MiB and 128 ms at 64 MiB (two iterations, parallelism one). Selected 64 MiB for this implementation. Concurrency and production latency remain unmeasured.
+
+Changed files:
+
+- `packages/database/src/schema.ts`, `packages/database/package.json`, `packages/database/migrations/0000_auth_identity.sql`, `packages/database/migrations/meta/{0000_snapshot.json,_journal.json}`
+- `apps/api/src/auth/password.ts`, `apps/api/package.json`, `apps/api/tests/password.test.mjs`
+- `packages/database/tests/{foundation.test.mjs,auth-schema.mjs}`, `package.json`, `pnpm-lock.yaml`, `docs/progress.md`
+
+| Command | Exit | Result |
+|---|---:|---|
+| `pnpm.cmd install --frozen-lockfile` | 0 | Pinned dependency installed. |
+| `pnpm.cmd --filter @folio/database generate --name auth_identity`, then `pnpm.cmd db:generate` | 0 each | One migration generated; subsequent generation found no schema changes. |
+| `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build` | 0 each on final code | Initial typecheck rejected an ES2024 string API under the ES2022 target. Replaced it with a Unicode-aware surrogate check. |
+| `pnpm.cmd test` | 0 | Ten passed, zero skipped. Two simultaneous migrators recorded one journal entry on a disposable PostgreSQL instance. Tests checked constraints using runtime credentials, token consumption, password boundaries, salt variation, exact password verification and existing health/startup behavior. |
+| `pnpm.cmd --filter @folio/database test` | 0 | Three passed on a second isolated run, including exact email/name limits, forbidden session links, duplicate and malformed digests, and restricted DDL. |
+| `pnpm.cmd openapi`, then `git diff --exit-code -- docs/openapi.json packages/contracts/openapi.d.ts` | 0 each | No contract or generated-client drift. |
+| `pnpm.cmd audit --audit-level high` | 0 | Four moderate advisories, zero high or critical. |
+
+Manual review from the workspace root, with Node 22.15.0, pnpm 12.14.0 and Docker running Linux containers:
+
+1. Run `pnpm.cmd install --frozen-lockfile` and `pnpm.cmd build`. Expect successful installation and compilation.
+2. Run `node --test apps/api/tests/password.test.mjs`. Expect two passes for Argon2id, wrong passwords and Unicode boundaries.
+3. Run `pnpm.cmd --filter @folio/database test`. Expect three passes including the authentication constraint subtest. Testcontainers cleans up its database, Redis and volumes. No local account or password is required.
+4. To apply the migration to your own local development volume, use the README's Compose startup command, then run `pnpm.cmd db:migrate` twice. Expect “Database migrations are current” both times. Run `docker compose --env-file .env --env-file .env.infra exec postgres psql -U postgres -d folio -c "\dt public.*"` to see the four auth tables (substitute your configured database name if different).
+
+Only disposable databases were migrated during verification. If migration fails, correct the reported cause and rerun the transactional migrator. If a correction is needed after application, add a forward migration to preserve identity data. The owner approved M02-C01 on 2026-12-01 under D10. The next proposed chore is M02-C02, registration and verification.
+
+### 2026-12-02 · M02-C02 · REVIEW
+
+M02-C01 supplied the approved identity migration and Argon2id helpers. This chore reuses that schema. Registration creates the pending account and hashed 24-hour challenge in one database transaction, then sends mail through loopback Mailpit. An undelivered message can be retried with the original credentials. Verification requires explicit confirmation and atomically consumes a valid challenge. These public identity operations use the restricted application role and issue no session.
+
+Changed files, relative to the workspace root:
+
+- API and integration tests — `apps/api/package.json`, `apps/api/src/app.ts`, `apps/api/src/auth/{controller,http,local-mail,password,registration,types}.ts`, `apps/api/tests/registration.test.mjs`.
+- Web — `apps/web/package.json`, `apps/web/proxy.ts`, `apps/web/app/{page,register/page,verify/page}.tsx`, `apps/web/components/shared/form-field.tsx`, `apps/web/features/auth/{mutation.ts,form.css}`. Registration shares the server validation rules. The labeled form field associates errors with inputs. Both pages announce pending and confirmed outcomes.
+- Contracts and tooling — `packages/contracts/{package.json,tsconfig.json,src/auth.ts,openapi.d.ts}`, `docs/{api-contracts.md,openapi.json,progress.md}`, `docker-compose.yml`, `pnpm-lock.yaml`, `.github/workflows/ci.yml`. Schema migration count added by C02: zero.
+
+**Manual review** (PowerShell, workspace root, Docker running, local development credentials)
+
+1. On a fresh checkout, copy `.env.example` to `.env` and `.env.infra.example` to `.env.infra`. Keep existing local settings if present. Run `pnpm.cmd install --frozen-lockfile`, `docker compose --env-file .env --env-file .env.infra --profile mail up -d --wait`, `pnpm.cmd db:migrate` and `pnpm.cmd build`. Expect a healthy local stack, current migrations and a successful build.
+2. In one shell set `$env:NODE_ENV='development'` and run `pnpm.cmd --filter @folio/api start`. In a second shell run `pnpm.cmd --filter @folio/web start`. Open `http://127.0.0.1:3000/register`. Submit the empty form and expect labeled field errors. Enter a name, a fresh fictional address under `example.test` and a unique test password of 12–128 characters. Expect a check-your-inbox message.
+3. Open `http://127.0.0.1:58025`, open the message for that address and follow its link. Click **Verify email**. Expect **Your email is verified** and the token fragment to disappear. Reopen the original email link and submit again. Expect the invalid/expired/already-used message. Visiting `/verify` without the fragment gives instructions to open the complete link.
+4. To see the persistence and failure checks, install the test browser with `pnpm.cmd --filter @folio/api exec playwright install chromium` and run `node --test apps/api/tests/registration.test.mjs` after building. Expect two passing tests. The suite creates and removes its own Compose services and volumes.
+5. Stop the two local app processes with Ctrl+C. If the manual-review services were started just for this check, run `docker compose --env-file .env --env-file .env.infra --profile mail down`. This retains the development database volume.
+
+**Security and operational scope.** The local proxy sends both mutations to one API peer address, so local browsers share the 20-attempt, 15-minute budget per operation. Password hashing and HTTP delivery run outside database transactions. Tokens travel in a fragment and a POST body. Responses use no-store and omit passwords and verification secrets. Local mail delivery is disabled in production. Performance targets have not been benchmarked.
+
+| Command run from workspace root | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd install --frozen-lockfile` | 0 | All eight workspace manifests accepted. |
+| `pnpm.cmd lint` | 1 initially, then 0 | Fixed the non-null assertion, control-character pattern and verification button type. Final pass had zero diagnostics. |
+| `pnpm.cmd typecheck` and `pnpm.cmd build` | 0 each | Nine typecheck/prerequisite tasks and six builds passed. Next generated both auth pages and the proxy. |
+| `node --test apps/api/tests/registration.test.mjs` | 1 initially | Browser exposed stale success when reopening the original fragment in the same tab. Added hash-change handling and component cleanup. |
+| `pnpm.cmd test` | 0 | 3 database tests and 9 API/password/browser/workspace tests passed, zero skipped. Disposable PostgreSQL assertions checked normalized identity, Argon2id, the token digest and exact TTL, consumption and zero sessions. Concurrent verifies returned one 200 and one 400. CSRF, invalid bodies, 413, expiry, replay, duplicates, 429, paused Redis and paused Mailpit were exercised. Chromium checked 320px registration, keyboard submission, pending/disabled UI, retained fields on error, inbox confirmation, missing-link guidance, desktop verification and same-tab replay. |
+| `pnpm.cmd openapi` (twice) | 0 each | Generated OpenAPI and client types. Both SHA-256 hashes matched on regeneration. The served development spec matched the artifact in the workspace test. |
+| `docker compose --env-file .env.example --env-file .env.infra.example --profile mail config --quiet` | 0 | Compose accepted the local mail profile. |
+| `pnpm.cmd audit --audit-level high` | 0 | Five moderate advisories reported. |
+
+No functional blocker identified. Owner review is pending under D10. Next proposed chore after approval is M02-C03 (login, refresh, logout and client session handling).
+
+### 2026-12-02 · D13 documentation and tooling · REVIEW
+
+The YAML contract includes the two health probes and the three CSRF, registration and verification operations. All five operation IDs, 14 named wire schemas and the CSRF security scheme were retained. The existing Nest Swagger mount and auth client still use the legacy artifacts. The [contract guide](openapi/README.md) records the consumer migration, manual Swagger check and approval boundary. Database schema and numbered milestone statuses are unaffected.
+
+Files changed for this review:
+
+- Standards and entry points — `AGENTS.md`, `README.md` and `docs/{architecture,api-contracts,engineering-standards,testing,security,validation-standards,metadata-driven-design,ui-design,requirements,prompt,progress,MVP-IMPLEMENTATION-PLAN,decisions}.md`.
+- Canonical contract — `docs/openapi/{README.md,openapi.yaml}`, `modules/{health,auth}/{paths,schemas}.yaml` and `shared/{parameters,responses,schemas,security}.yaml` under that directory.
+- Generated artifacts — `docs/openapi/generated/openapi.json` and `packages/api-client/src/generated/schema.ts`.
+- Tooling — `package.json`, `pnpm-lock.yaml`, `redocly.yaml`, `scripts/{check-api,diff-api}.mjs`, `.gitattributes` and `.github/workflows/ci.yml`.
+
+| Check | Local evidence |
+|---|---|
+| `pnpm.cmd api:lint`, `pnpm.cmd api:bundle`, `pnpm.cmd api:generate`, `pnpm.cmd api:check` | Exit 0. Regeneration reproduced the checked files. The inventory, security, request shapes, response schemas and status codes matched the existing spec. The initial Windows check treated pnpm.exe as JavaScript and exited 1. Invoking the pinned Redocly CLI with Node corrected it. |
+| `pnpm.cmd api:diff 60bdac2` and `pnpm.cmd api:diff HEAD` (HEAD was `aafbd0b`) | Exit 0 each against the approved M01 baseline and the pre-migration snapshot. Isolated negative fixtures confirmed that duplicate operation IDs, unresolved references and an operation removal each triggered exit 1 from the corresponding tool. |
+| `pnpm.cmd install --frozen-lockfile`, `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd test` | Exit 0 each. Lint initially flagged environment variables in standalone scripts. The final scripts use an explicit base revision and the installed CLI. All 12 existing tests passed, including Swagger access, health, registration, verification and browser coverage. |
+| `pnpm.cmd build` and `pnpm.cmd exec tsc --noEmit --strict --skipLibCheck packages/api-client/src/generated/schema.ts` | Exit 0 each. All six build tasks passed and the new client schema typechecked independently. |
+| `pnpm.cmd audit --audit-level high` | Exit 0. Five moderate findings. |
+
+Runtime validation against the modular bundle, the openapi-fetch transport, and switching Swagger to the bundle await application implementation approval. Hosted CI has not run for these working-tree changes.
+
+### 2026-12-02 · D14 modular monolith boundaries · REVIEW
+
+The [context map](architecture.md) and [ownership table](database-design.md) assign each MVP invariant and table to an owner. The [D14 inspection](decisions.md) records the coupling found, fixes, residual risks and milestone-specific remediation. This architecture review adds no numbered chore or migration.
+
+Changed files for D14:
+
+- Standards — `AGENTS.md`, `docs/{architecture,database-design,engineering-standards,testing,decisions,prompt,progress}.md`.
+- Composition and storage — `apps/api/src/app.ts`, `apps/api/src/auth/{module,registration}.ts`, `apps/api/src/health.ts` moved to `apps/api/src/health/module.ts`, `packages/database/src/schema.ts` moved to `packages/database/src/schema/auth.ts`, `packages/database/{drizzle.config.ts,package.json}`.
+- Enforcement — `tests/architecture.test.mjs`, root `package.json`, `.github/workflows/ci.yml`. Canonical-only lint setup in `redocly.yaml`, `docs/openapi/redocly.yaml` and `docs/openapi/README.md` preserves the legacy generation check during D13 migration.
+
+| Command | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd architecture:check` | 0 | Two tests passed. Production graph clean. Fixtures accepted public type and module imports, rejected private aliases, deep workspace imports, foreign schema access, persistence in a public interface, worker internals, computed imports, and file/context cycles. |
+| `pnpm.cmd db:generate` | 0 | Four auth tables discovered. Drizzle found no schema changes. |
+| `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build` | 0 each | Final lint clean, nine typecheck/prerequisite tasks and six build tasks passed. |
+| `pnpm.cmd test` | 1 initially, then 0 | First application suite reported one failure. The captured full rerun passed all 12 database, API, password, browser and workspace tests with zero skips. The initial failure was not reproduced. |
+| `pnpm.cmd openapi` | 1 initially, then 0 | The pending D13 description rule rejected four legacy operations. Scoped that rule to canonical YAML. Regeneration followed by `git diff --exit-code HEAD -- docs/openapi.json packages/contracts/openapi.d.ts` exited 0. |
+| `pnpm.cmd api:check`; `git diff --check` | 0 each | Modular bundle and client types reproduce. Legacy operation inventory, wire schemas and security still match. |
+| `docker run --rm --network none -v "${PWD}:/repo:ro" -w /repo rhysd/actionlint:1.7.7 .github/workflows/ci.yml` | 0 | Workflow lint passed locally. |
+
+Manual review from the workspace root: run `pnpm.cmd architecture:check` to exercise the production graph and disposable rejection fixtures. Run `pnpm.cmd db:generate` to confirm zero pending migrations. With the local development stack running, follow the preceding M02-C02 registration and verification script and the health probe steps in the root README. Expect the same public statuses and no additional process to start. Review is pending under D14.
+
+### 2026-12-03 · M02-C03 · REVIEW
+
+The owner approved M02-C02 in this session. Baseline `730ce49c6b80e245df814dba925fc01d701cd784`. Identity owns `users`, `auth_sessions` and the global HTTP calls `login`, `refresh`, `logout` and `getCurrentIdentity`. Password verification runs outside the transaction. Login rechecks the verified account and credential hash under a shared lock before inserting the session. Rotation and logout take a transaction-scoped PostgreSQL family lock. Replay commits revocation before returning 401. No cross-context calls, FKs, projections or events were added. Workspace policies, pagination and event compatibility checks are inapplicable to global identity operations.
+
+**Changed files**
+
+- Contracts under `docs/openapi/` include `openapi.yaml`, `modules/auth/{paths,schemas}.yaml`, `shared/{security,responses}.yaml` and `generated/openapi.json`. Other generated artifacts are `docs/openapi.json`, `packages/contracts/openapi.d.ts` and `packages/api-client/src/generated/schema.ts`.
+- Server changes are in `apps/api/src/app.ts`, `apps/api/src/auth/{controller,http,module,sessions,types}.ts` and `packages/contracts/src/auth.ts`. The API uses the Identity-owned schema and a bounded pool. Browser traffic through the local proxy shares its peer-IP rate limit. Passwords and session credentials are excluded from response DTOs.
+- Database changes under `packages/database/` include `src/schema/auth.ts`, `migrations/0001_short_vanisher.sql`, `migrations/meta/{0001_snapshot.json,_journal.json}` and `tests/foundation.test.mjs`. The additive migration adds a nullable unique access digest with a format constraint. Existing rows acquire access credentials on rotation. Both digest lookups use unique indexes. Use a forward correction if needed after migration. Verification migrated disposable databases only.
+- Web changes are in `apps/web/app/{page,login/page,verify/page}.tsx`, `apps/web/proxy.ts` and `apps/web/features/auth/{mutation,session,transport}.ts`. Web Locks serialize cookie changes across tabs. Identity broadcasts trigger revalidation. Cleanup aborts obsolete requests, closes channels and removes timers/listeners. The shared fetch transport uses the existing generated type import while the D13 application-wide client cutover awaits approval.
+- Test and dependency changes are in `apps/api/tests/{registration.test.mjs,sessions.mjs}`, `tests/workspace.test.mjs`, `apps/api/package.json` and `pnpm-lock.yaml`. The two pinned OpenAPI validators are test dependencies. Review evidence is in `docs/progress.md`.
+
+**Verification from the workspace root**
+
+| Command | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd api:lint` | 0 | YAML lint passed before implementation. |
+| `pnpm.cmd api:bundle`, `pnpm.cmd api:generate`, `pnpm.cmd openapi`, `pnpm.cmd api:check` | 0 each | Modular and transitional Swagger artifacts generated. Operation inventory, wire schemas, security and generated types match. |
+| `pnpm.cmd api:diff 730ce49c6b80e245df814dba925fc01d701cd784` | 0 | oasdiff found zero breaking changes. |
+| `pnpm.cmd db:generate` | 0 | Generated one migration. Repeat generation found zero pending changes. |
+| `pnpm.cmd architecture:check` | 0 | Both production graph and boundary fixture tests passed. |
+| `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build`, `git diff --check` | 0 each | Lint clean, nine typecheck/prerequisite tasks and six build tasks passed. |
+| `pnpm.cmd test` | 1 twice, then 0 | Corrected the Playwright multi-page context and a loading-label locator. Final run passed 3 database and 10 API/browser/workspace tests with zero skips. |
+
+The disposable PostgreSQL, Redis, Mailpit and Chromium tests covered unverified accounts, wrong passwords, malformed bodies, denied Origin/CSRF, missing credentials, access and refresh expiry, account/IP and identity throttling, Redis outage and HTTPS cookie attributes. SQL assertions verified the stored refresh digest, exact absolute lifetime, successor link and replay revocation. Concurrent refresh returned one 200 and one 401. The winning credential subsequently failed and a separate family remained usable. Real HTTP tests checked requests, success and error envelopes, media types and headers against the bundle. A deliberately mismatched identity response failed validation. Chromium exercised pending/disabled, signed-out, error and signed-in states, keyboard submission, mobile overflow, two-tab restoration and sign-out. Development Swagger executed an anonymous identity read and returned 401. Both production docs URLs returned 404. Production load and deployed TLS ingress were outside this run.
+
+**Manual review**
+
+1. From the workspace root, use the README's local Node, pnpm, Docker and development environment files. Run `pnpm.cmd install --frozen-lockfile`, `docker compose --env-file .env --env-file .env.infra --profile mail up -d --wait`, `pnpm.cmd db:migrate` and `pnpm.cmd build`. Start the API with `$env:NODE_ENV='development'` and `pnpm.cmd --filter @folio/api start`. In another shell run `pnpm.cmd --filter @folio/web start`.
+2. Register a disposable account at `http://127.0.0.1:3000/register`. Open its Mailpit message at `http://127.0.0.1:58025` and verify. Open `/login`, submit a wrong password and expect a generic error. Enter the correct password and expect the account name and email. Login returns 200 and sets two HttpOnly SameSite=Lax session cookies.
+3. Open a second tab on `/login`. Remove only `folio_access` in browser cookie storage and reload both tabs. Expect successful rotation and the same identity in both tabs. Sign out in either tab. Expect logout 204 and the sign-in form in both tabs, including after reload.
+4. With a signed-out browser open `http://127.0.0.1:3001/api/docs`, expand **getCurrentIdentity**, select **Try it out** and **Execute**. Expect 401 with an `UNAUTHORIZED` code and request ID. Sign in through the loopback web app in the same browser and repeat the Swagger read. Expect 200 with only the account ID, email and name.
+5. For the database, race and replay assertions, install the Chromium fixture with `pnpm.cmd --filter @folio/api exec playwright install chromium` and run `pnpm.cmd test`. The suite disposes of its own containers and volumes. Stop manual web and API processes with Ctrl+C. If started for this review, stop local services with `docker compose --env-file .env --env-file .env.infra --profile mail down` to retain their volume.
+
+Human review is pending. The next proposed chore after approval is M02-C04, forgot/reset UI and API with replay and rate-limit tests.
+
+**UI revision for owner review.** The supplied sign-in and registration references now share a responsive navy brand panel, two-piece mark and white form panel. Changes are in `apps/web/app/{login,register}/page.tsx`, `apps/web/features/auth/{auth-layout.tsx,split-screen.css}` and `apps/api/tests/{registration.test.mjs,sessions.mjs}`. Registration checks confirmation in the browser and submits the original registration DTO. API contract, migration and event checks are inapplicable to this presentation revision.
+
+From the workspace root, `pnpm.cmd lint` initially exited 1 on CSS selector order and exited 0 after correction. `pnpm.cmd typecheck`, `pnpm.cmd build`, `pnpm.cmd architecture:check` and `node --test apps/api/tests/registration.test.mjs` each exited 0. All three focused tests passed with real PostgreSQL, Redis, Mailpit and Chromium. Desktop screenshots were inspected at the supplied reference dimensions. Browser assertions checked both panel proportions, 320px overflow and keyboard focus on a mismatched confirmation.
+
+For manual review, start the local stack as described above and open `/login` and `/register`. Expect side-by-side panels on desktop and a compact brand header above each form at 320px. Register with different password values and expect an inline error focused on Confirm Password. Match the values and expect the verification email. The chore remains in REVIEW.
+
+**Approved frontend Phase 1 · shared foundations · REVIEW**
+
+The global stylesheet `apps/web/app/design-system.css` is loaded by `apps/web/app/layout.tsx`. The shared password control and error associations live in `apps/web/components/shared/form-field.tsx`. The login, register and verify pages consume common primary button styles. Their layout styles are in `apps/web/features/auth/{form,split-screen}.css`. Usage is recorded in `docs/ui-ux.md`. Browser coverage is in `apps/api/tests/{auth-layout.mjs,registration.test.mjs,sessions.mjs}`.
+
+From baseline `730ce49`, this phase changes Identity presentation only. Existing requests, cookie handling, tables, transaction boundaries and permissions are unaffected. API generation, breaking-change comparison and migrations are inapplicable to this phase.
+
+| Command | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd lint` | 1 initially, then 0 | Corrected hover-selector specificity. |
+| `pnpm.cmd typecheck`, `pnpm.cmd build`, `pnpm.cmd architecture:check`, `git diff --check` | 0 each | Type, production build, boundary and whitespace checks passed. |
+| `$env:FOLIO_UI_CAPTURE_DIR=Join-Path $env:TEMP 'folio-phase1-review'; pnpm.cmd test` | 0 | All 13 tests passed with zero skips. Chromium checked 44px email fields and submit buttons, horizontal overflow, password visibility via Space and Enter, independent confirmation masking, validation, pending submissions, sign-in and session restoration. |
+
+Visual review covered 12 screenshots across login, registration and missing-link verification at 375, 768, 1024 and 1440px. The narrow layout stacks the brand header above the form. Desktop and tablet retain the split panels. The complete verification layout and entry-page redesign belong to Phase 2. Screen-reader and non-Chromium browser testing remain unverified.
+
+Manual review: start the local web/API using the C03 instructions. On `/register`, tab to **Show password** and press Space. Expect the password to become visible while confirmation stays masked. Press Enter on **Hide** to mask it again. Submit mismatched values and expect focus on confirmation and an associated inline error. Resize `/login` below and above 768px to compare the compact header and desktop panel. Reproduce screenshots using the test command above. Await owner review before the next phase.
+
+**Frontend Phase 2 · existing authentication flows · REVIEW**
+
+The owner approved Phase 1 and the proposed Phase 2 follow-up. The public entry and email verification pages now use the shared Folio layout. Registration confirmation links back to sign-in. Login has a session-check loading state. Verification offers an explicit retry for a failed connection and directs users with an invalid or consumed link to sign-in or registration. Client error messages come from recognized API codes. Identity owns the existing calls and the underlying transactions. This UI phase introduces no API changes, migrations, events or cross-context coupling. API regeneration and breaking-change comparisons are inapplicable.
+
+Changed files under `apps/web/` are `app/{page,login/page,register/page,verify/page}.tsx` and `features/auth/{auth-layout.tsx,split-screen.css,mutation.ts,transport.ts}`. Removed the superseded `features/auth/form.css`. Test changes are in `apps/api/tests/{auth-layout.mjs,registration.test.mjs}`. Layout guidance and evidence are in `docs/{ui-ux,progress}.md`.
+
+From the workspace root, `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build`, `pnpm.cmd architecture:check` and `git diff --check` each exited 0. With `$env:FOLIO_UI_CAPTURE_DIR=Join-Path $env:TEMP 'folio-phase2-review'`, `pnpm.cmd test` exited 0 (13 passed, zero skipped). Chromium interrupted a verification request before it reached the API. PostgreSQL still showed an unverified account. Clicking **Try again** completed verification and cleared the fragment. Reopening the used link exposed the recovery links. The suite also exercised login, refresh, logout, and production documentation restrictions.
+
+Visually reviewed 20 Chromium captures of entry, registration, login, missing-link verification and successful verification at 375, 768, 1024 and 1440px. Browser assertions detected no horizontal overflow. Screen-reader and non-Chromium browser compatibility remain unverified.
+
+Manual review: start the local web/API and Mailpit as in the C03 instructions. Open the home page, choose **Create an account**, submit a disposable registration and follow the emailed link. Click **Verify email** and expect **Verification complete** and **Sign in**. Reopen the original link and submit again to see recovery options. Open `/verify` directly to see the missing-link instructions. Use the test command above to reproduce the network interruption and screenshots. Next proposed MVP chore after review is M02-C04, password recovery.
+
+### 2026-12-03 · M02-C04 · REVIEW
+
+The owner approved M02-C03, including the final authentication UI, before C04 implementation. The reviewed baseline was `80b447aa184c65e6310fc45f2a7464a40c644f5b`. The prior C03 record also contains the owner's C02 approval.
+
+**Behavior and ownership**
+
+Identity owns both public global POSTs. `forgotPassword` accepts a normalized email and returns an empty 202 for eligible, unknown and unverified addresses. For a verified user, issuance stores only the SHA-256 digest of a 32-byte random challenge in `password_reset_tokens`. Its lifetime is 30 minutes. Mailpit delivery starts after commit and its outcome does not affect the public response. A failure logs a generic local delivery warning; a user can request another link. Delivery is development-only and in-process under D11. Unexpected process termination can lose pending mail; durable delivery belongs to M07.
+
+`resetPassword` requires the recovery token and a valid new password, exact Origin and matching CSRF cookie/header. Opened links make no credential changes until submitted. One transaction locks the verified user, rechecks and consumes the valid challenge, consumes other live challenges, updates the Argon2id password and revokes all active rows for the user in `auth_sessions`. Success is an empty 204 and issues no session. Login already takes a shared account lock; refresh and logout now take that lock before their family lock. This ensures reset also revokes a successor when rotation races it. Password hashing, Redis operations and email delivery are outside write transactions.
+
+Each operation allows five attempts per hour per peer IP and per identifiable account. Forgot uses the normalized address, including unknown addresses; reset resolves the account from the submitted token digest. Redis outage fails closed. The local proxy shares an IP budget across browsers. Existing Identity indexes and constraints suffice. No migration, cross-context call, FK, event or read projection was introduced. Workspace roles, pagination and optimistic record versions are inapplicable to password recovery.
+
+**Changed files**
+
+- Contract sources under `docs/openapi/`: `openapi.yaml`, `modules/auth/paths.yaml`, `modules/auth/schemas.yaml`. Generated artifacts: `docs/openapi/generated/openapi.json`, `docs/openapi.json`, `packages/api-client/src/generated/schema.ts`, `packages/contracts/openapi.d.ts`.
+- Validation and API: `packages/contracts/src/auth.ts`, `apps/api/src/app.ts`, `apps/api/src/auth/{controller,http,local-mail,registration,sessions,types}.ts`.
+- Web: `apps/web/app/{forgot-password,reset-password,login}/page.tsx`, `apps/web/features/auth/{auth-layout.tsx,mutation.ts,transport.ts}`, `apps/web/proxy.ts`.
+- Tests and evidence: `apps/api/tests/{auth-contract.mjs,recovery.mjs,registration.test.mjs,sessions.mjs}`, `tests/workspace.test.mjs`, `docs/progress.md`.
+
+**Verification from the workspace root**
+
+| Command | Exit | Evidence |
+|---|---:|---|
+| `pnpm.cmd api:lint` | 0 | Canonical YAML lint passed before implementation. |
+| `pnpm.cmd api:bundle`, `pnpm.cmd api:generate`, `pnpm.cmd openapi`, `pnpm.cmd api:check` | 0 each | Regenerated modular and transitional artifacts. Operation inventory, security, wire schemas and generated types match. |
+| `pnpm.cmd api:diff 80b447aa184c65e6310fc45f2a7464a40c644f5b` | 0 | No breaking changes. |
+| `pnpm.cmd db:generate` | 0 | Four existing tables. No migration generated. |
+| `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd build`, `pnpm.cmd architecture:check`, `git diff --check` | 0 each | Both web routes built, and production and fixture boundary checks passed. |
+| `$env:FOLIO_UI_CAPTURE_DIR=Join-Path $env:TEMP 'folio-m02-c04-review'; pnpm.cmd test` | 0 | 3 database and 11 API/browser/workspace tests passed, zero skipped. Real PostgreSQL, Redis, Mailpit and Chromium. |
+
+Real HTTP tests checked the new operations against the bundle, including empty success bodies, invalid input, denied Origin/CSRF, and 429 with Retry-After. A paused Redis returned 503. Database assertions verified digest lookup, exact lifetime, rejection of expired and sibling links, old password rejection and revocation across two signed-in families. Concurrent reset returned one 204 and one 400. A concurrent refresh left zero active sessions. Chromium exercised request error/retry, empty email, missing link, mismatch, pending/disabled reset, confirmed success with a cleared fragment, and a consumed link. Eight recovery screenshots at 375, 768, 1024 and 1440px were visually reviewed. Non-Chromium and assistive-technology runs were not performed. Development Swagger executed both recovery operations with invalid CSRF proof and got 403. Production docs routes returned 404.
+
+**M02 exit scenario:** the full run exercised register, verify, sign in, refresh and sign out, including two-tab restoration and sign-out. The technical exit scenario passed. M02-C04 awaits human approval before the milestone can close. No next-milestone work was started.
+
+**Manual review**
+
+1. Use the local development environment files from the README. Run `pnpm.cmd install --frozen-lockfile`, `docker compose --env-file .env --env-file .env.infra --profile mail up -d --wait`, `pnpm.cmd db:migrate` and `pnpm.cmd build`. Start the API with `$env:NODE_ENV='development'` and `pnpm.cmd --filter @folio/api start`; start the web app in another shell with `pnpm.cmd --filter @folio/web start`.
+2. Register a disposable account at `http://127.0.0.1:3000/register`, verify through Mailpit at `http://127.0.0.1:58025`, and sign in. In another browser profile open `/login` and follow **Forgot password?**. Request a link for a fictional unknown address, then for the verified account. Both show **Check your inbox**. Only the verified address gets a recovery message.
+3. Open the reset email. Submit mismatched passwords and expect a focused confirmation error. Match them and submit. Expect **Password updated** and an empty URL fragment. Reopen the original link and submit again: expect an invalid-link message and **Request a new link**. In the original signed-in profile reload `/login`: expect the sign-in form. The old password fails and the new password works.
+4. For a manual Swagger denial, open `http://127.0.0.1:3001/api/docs` in a fresh browser profile. Select **forgotPassword**, **Try it out**, use the local web origin, a fictional CSRF header and body `{"email":"example@example.test"}`. Execute and expect 403 with the error envelope. For a successful request, use the web form on the configured origin with its real CSRF bootstrap. Avoid pasting real recovery secrets into Swagger.
+5. To reproduce replay, rate limits and the exit scenario, install Chromium with `pnpm.cmd --filter @folio/api exec playwright install chromium` and run the test command above. The suite cleans its disposable containers and volumes. Stop manual app processes with Ctrl+C and, if started for this review, stop dependencies using `docker compose --env-file .env --env-file .env.infra --profile mail down`.
+
+Next proposed chore after M02 approval is M03-C01, workspace and membership schema, bootstrap and switcher.

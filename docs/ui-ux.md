@@ -305,7 +305,7 @@ Maintain documentation for design tokens, component usage, layouts, accessibilit
 
 Record important design decisions and deviations.
 
-Update progress.md after each completed implementation phase.
+Update progress.md status and append evidence to review-log.md after each completed implementation phase.
 
 ## 16. Initial execution plan
 

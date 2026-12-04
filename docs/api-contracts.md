@@ -1,41 +1,94 @@
-# API contract baseline
-Prefix /api/v1; tenant prefix /workspaces/:workspaceId. JSON camelCase; UUID strings, ISO UTC timestamps, YYYY-MM-DD date-only, money decimal strings. Strict DTO allowlists; reject unknown mutation fields. Author each API change in the module YAML before implementation. Success single {data: object}, list {data: [], nextCursor: string|null}; errors {error:{code,message,details?,requestId}}. 201 create, 200 read/update/commands, 204 logout/archive when no body; 400 invalid input, 401 unauthenticated, 403 denied action, 404 invisible/missing record, 409 stale version/duplicate/idempotency conflict, 429 rate limit, 503 unavailable. Never expose SQL errors.
-The table is the MVP route plan. The five published operations are enumerated in the [canonical contract](openapi/openapi.yaml).
+# API contracts
 
-| Module | Routes relative to prefix | Input essentials |
-|---|---|---|
-| Auth (global) | POST /auth/register, /login, /refresh, /logout, /verify, /forgot-password, /reset-password; GET /auth/me | email/password/name; token for verify/reset; cookie for refresh |
-| Workspace (global) | GET/POST /workspaces; POST /invitations/accept | name,currency,timezone; invitation token |
-| Membership | GET /memberships; POST /invitations; PATCH /memberships/:id; CRUD /teams; PUT /teams/:id/members/:membershipId | role/status; email/role; isManager |
-| Companies/contacts/leads | GET/POST collection; GET/PATCH/DELETE /:id | explicit fields from database design, DELETE archives |
-| Leads | POST /leads/:id/assign, /transition, /convert | ownerMembershipId; status/reason; conversion body below |
-| Pipelines | GET/POST /pipelines; PATCH/DELETE /pipelines/:id; POST /pipelines/:id/stages; PATCH/DELETE /pipelines/:id/stages/:stageId | name, category, probability, position |
-| Deals | GET/POST /deals; GET/PATCH/DELETE /deals/:id; POST /deals/:id/move, /reorder, /reopen; GET /deals/:id/history | title, amount, pipelineId, stageId, companyId, contactIds, expectedVersion on edits |
-| Engagement | POST /activities; GET /timeline?targetType=&targetId=; GET/POST /tasks; PATCH /tasks/:id; POST /tasks/:id/complete, /cancel; POST /tasks/:id/reminders; PATCH/DELETE /tasks/:id/reminders/:reminderId | targetType/targetId, activity fields; task fields; remindAt |
-| Reports | POST /search, /leads/query, /contacts/query, /companies/query, /deals/query; GET /reports/dashboard, /funnel, /stage-duration; GET /audit | query body; start/end dates, pipelineId optional |
+Status: Proposed conventions. 11 operations implemented (health and identity). The canonical contract is [openapi/openapi.yaml](openapi/openapi.yaml).
 
-Conversion: Idempotency-Key header required; body {contact:{mode:create|reuse,id?,fields?},company:{mode:none|create|reuse,id?,fields?},deal?:{title,amount,pipelineId,stageId}}. Return leadId/contactId/companyId/dealId. Same actor/key/fingerprint returns stored result after authorization; different fingerprint 409. Converted lead with different request 409. No overwrite on reuse. Move body {targetStageId,expectedVersion,beforeDealId?,afterDealId?,lostReason?}; target WON/LOST closes; reopen body {targetStageId,expectedVersion} requires OPEN. Reorder same stage using neighbors; stale neighbors conflict. Server computes sort_order. 
-Filter body {filter:{op:and|or,children:[...]},sort:[{field,direction}],limit,cursor}; leaf {field,operator,value}. Allowlisted per entity: eq,in,contains for appropriate text, gte/lte for dates/numbers, isNull for nullable fields. Max depth 3, 20 leaves, 100 in values, 2 sort fields, default 25 max 100 rows. Append ID tie-breaker, explicit null ordering; cursor bound to workspace/filter/sort and validated. Mandatory scope AND outside user tree. Search max 100 chars, per entity limit 10, no unauthorized counts.
-Auth default: same-origin HttpOnly Secure production cookies, SameSite=Lax, access 15 min, refresh 30 days absolute, rotating hashed opaque refresh token; validate session revocation, CSRF token and Origin on unsafe requests, local HTTP exception only. Serialize client refresh; replay revokes family; no localStorage tokens. Verification 24h, reset 30min, invitation 7d. Generic forgot-password response. Record exact field lengths and wire schemas in YAML before implementing each endpoint; defaults name/title 200, notes 5000, email 254, page size above. No API breaking changes without decision record.
+## In plain terms
 
+- The web app talks to the API over JSON at `/api/v1`. Workspace data lives under `/api/v1/workspaces/{workspaceId}/…`.
+- Every endpoint is **written down first** as an OpenAPI contract, then built. The web app's types are generated from that contract, so the two cannot drift apart. CI blocks undocumented endpoints and unapproved breaking changes (D13).
+- Every response has the same shape, and every error carries a code and a request ID that support can trace.
+- Interactive API docs (Swagger) are available only in development. They are switched off in production.
 
-## Authoring conventions
+## What exists today
 
-Use OpenAPI 3.0.3. Keep full versioned paths in the root, including the workspace path parameter when applicable. Reference module Path Items by relative file path and JSON Pointer. Use stable lowerCamelCase operation IDs, module tags and PascalCase named component schemas. Escape literal slashes in pointer keys as `~1`. A module may split files by feature and keep its public references stable.
+| Area | Operation | What it does | Milestone |
+|---|---|---|---|
+| Health | `GET /health/live` | Is the API process running? | M01 |
+| Health | `GET /health/ready` | Can the API reach PostgreSQL and Redis? | M01 |
+| Identity | `GET /auth/csrf` | Issues the anti-forgery token needed by every form | M02 |
+| Identity | `POST /auth/register` | Creates an unverified account and emails a link | M02 |
+| Identity | `POST /auth/verify` | Confirms the email link | M02 |
+| Identity | `POST /auth/login` | Signs in and sets session cookies | M02 |
+| Identity | `POST /auth/refresh` | Renews the session | M02 |
+| Identity | `POST /auth/logout` | Signs out | M02 |
+| Identity | `GET /auth/me` | Returns the signed-in account | M02 |
+| Identity | `POST /auth/forgot-password` | Emails a reset link. Always answers the same, so attackers can't probe which emails exist | M02 |
+| Identity | `POST /auth/reset-password` | Sets a new password and signs out every session | M02 |
 
-Describe scope, required policy, content types, parameters, success and applicable errors, along with fictional request/response examples. Express required fields, nullability (`nullable: true` in 3.0), formats, bounds and implemented defaults explicitly. Strict input objects use `additionalProperties: false`. Reference shared components for repeated headers, errors and security. Describe conditional domain rules, retry semantics, concurrency, pagination, filters, sorting and deprecation when applicable. Wire fields and enums retain their established spellings.
+The full request and response schemas are in the contract.
 
-Compatible additions remain under `/api/v1`. Review removals, tighter accepted input, changed output, operation IDs and security against the approved base. Record the owner decision, migration period and deprecation path before introducing a breaking version.
+## Planned routes
 
-## Implemented operations
-### Registration and verification (M02-C02)
+Routes are relative to the workspace prefix unless marked global.
 
-These global routes operate before a session or workspace exists. Use `GET /api/v1/auth/csrf` to obtain the HttpOnly cookie and JSON `data.token`. Send the cookie, matching `X-CSRF-Token`, exact configured `Origin`, and a JSON body on both POSTs. Responses use `Cache-Control: no-store`.
+| Module | Routes | Key inputs | Milestone |
+|---|---|---|---|
+| Workspace (global) | `GET/POST /workspaces`; `POST /invitations/accept` | name, currency, timezone; invitation token | M03 |
+| Membership | `GET /memberships`; `POST /invitations`; `PATCH /memberships/:id`; CRUD `/teams`; `PUT /teams/:id/members/:membershipId` | role/status; email/role; isManager | M03 |
+| Companies, contacts, leads | `GET/POST` collection; `GET/PATCH/DELETE /:id` (DELETE archives) | fields from [database design](database-design.md) | M04 |
+| Leads | `POST /leads/:id/assign`, `/transition`, `/convert` | ownerMembershipId; status/reason; conversion body below | M04–M05 |
+| Pipelines | `GET/POST /pipelines`; `PATCH/DELETE /pipelines/:id`; `POST /pipelines/:id/stages`; `PATCH/DELETE /pipelines/:id/stages/:stageId` | name, category, probability, position | M05 |
+| Deals | `GET/POST /deals`; `GET/PATCH/DELETE /deals/:id`; `POST /deals/:id/move`, `/reorder`, `/reopen`; `GET /deals/:id/history` | title, amount, pipelineId, stageId, companyId, contactIds, expectedVersion on edits | M05 |
+| Engagement | `POST /activities`; `GET /timeline?targetType=&targetId=`; `GET/POST /tasks`; `PATCH /tasks/:id`; `POST /tasks/:id/complete`, `/cancel`; `POST /tasks/:id/reminders`; `PATCH/DELETE /tasks/:id/reminders/:reminderId` | target, activity and task fields; remindAt | M06 |
+| Reports | `POST /search`, `/leads/query`, `/contacts/query`, `/companies/query`, `/deals/query`; `GET /reports/dashboard`, `/funnel`, `/stage-duration`; `GET /metadata/:entity/fields` | query body; start/end dates, optional pipelineId | M08 |
+| Audit | `GET /audit` | pagination | M09 |
 
-- `POST /api/v1/auth/register` accepts only `name`, `email` and `password`. It trims names, trims and lowercases email, and hashes the exact password. After local delivery it returns 201 with `data.status = "verification_required"`. Matching credentials can request another link on a pending registration. Other duplicates receive 409. A 503 after a delivery failure can be retried with the original credentials.
-- `POST /api/v1/auth/verify` accepts only `token`. The local email contains a 32-byte random secret in the URL fragment. The browser submits it after confirmation. A successful command returns 200 with `data.status = "verified"`. An expired, consumed or unrecognized challenge receives 400. Verification consumes the challenge and marks the account verified in one transaction. Neither command creates a session.
-- Local limits allow 20 attempts per operation per API peer address per 15 minutes. Requests through the local web proxy share its loopback address. Redis failure returns 503, throttling returns 429 with `Retry-After`, and failed Origin or CSRF checks return 403. The loopback Mailpit adapter is available in development and tests.
+## Conventions
 
-Public health probes under `/api/v1/health` accept GET with no query parameters. Both return `{data:{status:"ok"}}` on success. `/live` checks the process. `/ready` executes a read-only PostgreSQL probe and authenticated Redis PING, returning 503 with code UNAVAILABLE on failure. Unknown query parameters return 400 with code INVALID_INPUT. No account or workspace is required. The bundled contract is in `docs/openapi/generated/openapi.json`.
+**Format.** JSON with camelCase fields. IDs are UUID strings. Timestamps are ISO UTC; dates are `YYYY-MM-DD`; money is a decimal string. Inputs are strict allowlists, and unknown fields on mutations are rejected.
 
-Exact validation defaults are in validation-standards.md; contract maintenance workflow in openapi/README.md. M08 adds scoped standard field metadata endpoint per metadata-driven-design.md. Runtime DTOs and generated spec must agree.
+**Responses.**
+- Single: `{data: {...}}`. List: `{data: [...], nextCursor: string | null}`.
+- Error: `{error: {code, message, details?, requestId}}`. SQL errors are never exposed.
+
+| Status | Meaning |
+|---|---|
+| 200 / 201 / 204 | Read, update or command / created / no body (logout, archive) |
+| 400 | Invalid input |
+| 401 | Not signed in |
+| 403 | Signed in but not allowed |
+| 404 | Missing, or not visible to you (hidden records look missing) |
+| 409 | Stale version, duplicate or idempotency conflict |
+| 429 | Rate limited (with `Retry-After`) |
+| 503 | A dependency is unavailable |
+
+**Sessions.** Same-origin HttpOnly cookies, `Secure` in production, `SameSite=Lax`. Access token 15 minutes; refresh token 30 days absolute, rotating, opaque and stored hashed. Unsafe requests need a CSRF token and a matching `Origin`; plain HTTP is allowed only locally. The client serializes refresh. A replayed refresh token revokes its whole session family. No tokens in localStorage. Token lifetimes: verification 24 h, reset 30 min, invitation 7 days.
+
+**Field limits.** Defaults are name/title 200, notes 5000, email 254, and page size 25 (max 100). Exact limits are recorded in YAML before each endpoint is implemented; see [validation-standards.md](validation-standards.md).
+
+**Breaking changes.** None without a decision record. Compatible additions stay under `/api/v1`.
+
+## Engineering detail
+
+### Lead conversion (M05)
+The `Idempotency-Key` header is required. Body: `{contact: {mode: create|reuse, id?, fields?}, company: {mode: none|create|reuse, id?, fields?}, deal?: {title, amount, pipelineId, stageId}}`. Returns leadId, contactId, companyId and dealId. The same actor, key and fingerprint returns the stored result after authorization; a different fingerprint gets 409. A converted lead with a different request gets 409. Reuse never overwrites.
+
+### Deal movement (M05)
+Move body `{targetStageId, expectedVersion, beforeDealId?, afterDealId?, lostReason?}`; a WON/LOST target closes the deal. Reopen body `{targetStageId, expectedVersion}` requires an OPEN target. Reorder within a stage uses neighbors, and stale neighbors conflict. The server computes `sort_order`.
+
+### Filters and search (M08)
+Body `{filter: {op: and|or, children: [...]}, sort: [{field, direction}], limit, cursor}`; a leaf is `{field, operator, value}`. Operators are allowlisted per entity: `eq`, `in`, `contains` (text), `gte`/`lte` (dates and numbers), `isNull` (nullable fields). Limits: depth 3, 20 leaves, 100 `in` values, 2 sort fields, default 25 and max 100 rows. An ID tie-breaker is appended, null ordering is explicit, and the cursor is bound to workspace, filter and sort and validated. The mandatory scope is ANDed outside the user's tree. Search: max 100 characters, 10 results per entity, no unauthorized counts. The field metadata endpoint follows [metadata-driven-design.md](metadata-driven-design.md).
+
+### Implemented identity behavior
+- `GET /auth/csrf` returns an HttpOnly cookie plus JSON `data.token`. POSTs send the cookie, a matching `X-CSRF-Token`, the exact configured `Origin` and a JSON body. Responses use `Cache-Control: no-store`.
+- **Register** accepts only `name`, `email` and `password`. It trims the name, trims and lowercases the email, and hashes the exact password. It returns 201 `verification_required`. Matching credentials on a pending registration can request another link; other duplicates get 409. A 503 after a delivery failure can be retried with the original credentials.
+- **Verify** accepts only `token` (a 32-byte secret carried in the URL fragment and submitted after confirmation). It returns 200 `verified`. Expired, consumed or unknown tokens get 400. Consumption and verification happen in one transaction. No session is created.
+- **Forgot password** returns an empty 202 for every address. Only verified users get a 30-minute single-use link, stored as a SHA-256 digest. Delivery happens after commit and does not affect the response.
+- **Reset password** needs the token, a valid new password, Origin and CSRF. One transaction consumes the token (and any sibling tokens), updates the password and revokes every session. It returns 204 with no new session.
+- **Rate limits (local defaults):** register and verify allow 20 attempts per operation per peer address per 15 minutes. Forgot and reset allow 5 per hour per IP and per account. If Redis is down, these routes return 503 (fail closed). Failed Origin or CSRF checks return 403.
+- **Health:** both probes accept no query parameters (otherwise 400 `INVALID_INPUT`). Readiness runs a read-only PostgreSQL probe and an authenticated Redis PING, returning 503 `UNAVAILABLE` on failure.
+
+### Authoring rules
+OpenAPI 3.0.3. Full versioned paths live in the root, including the workspace parameter. Module Path Items are referenced by relative file and JSON Pointer (escape `/` as `~1`). Operation IDs are stable lowerCamelCase; tags are module names; component schemas are PascalCase. Each operation describes its scope, required policy, content types, parameters, success and applicable errors, with fictional examples. Required fields, nullability (`nullable: true`), formats, bounds and defaults are explicit, and strict inputs use `additionalProperties: false`. Shared headers, errors and security come from `shared/`. Conditional rules, retries, concurrency, pagination, filters, sorting and deprecation are described where they apply. Established field and enum spellings are kept.
+
+Review removals, tighter accepted input, changed output, operation IDs and security against the approved base. Record the owner decision, migration period and deprecation path before introducing a breaking version. The step-by-step chore workflow is in [openapi/README.md](openapi/README.md). Runtime DTOs and the generated spec must agree.

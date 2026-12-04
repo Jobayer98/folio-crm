@@ -1,22 +1,51 @@
-# Decision log
-Status: proposed baseline for owner review. These defaults resolve implementation gaps without expanding MVP.
-| ID | Decision | Trade-off |
+# Decisions
+
+Status: No decision has formal owner acceptance yet. D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review.
+
+## How to read this
+
+Each decision records a choice, the alternative given up, and the consequence. **Proposed** means the project currently follows the decision but the owner has not formally accepted it. **In review** means it is waiting for owner review. **Accepted** is written only after explicit owner approval.
+
+## Decisions needing the owner
+
+| What | Why it matters | Blocks |
 |---|---|---|
-| D01 | Shared schema modular monolith | Low operational cost; strict isolation required |
-| D02 | Fixed roles and membership ownership | No custom roles/sharing |
-| D03 | Unique active contact email, one currency | Shared addresses and multicurrency deferred |
-| D04 | Same-origin cookie auth, rotating opaque refresh | CSRF and refresh serialization required |
-| D05 | Current-state reports, explicit stage probabilities | Reopening changes historical period totals |
-| D06 | Once-per-deal onboarding task | Rewinning does not create another task |
-| D07 | Postgres outbox + BullMQ reconciliation | At-least-once, external email duplicates possible |
-| D08 | Single VPS, no HA | Affordable, single point of failure |
-| D09 | Folio provisional branding, restrained UI | User can revise visual tokens |
-| D10 | One chore per agent turn, human review gate | Slower but easier to learn/test |
-| D11 | Local mail catcher initially; durable auth/invite email dispatch wired M07 | Earlier milestones use local adapter; no production release before M07 |
-| D12 | API defaults and field bounds in contracts | Exact DTOs generated per chore; review before implementation |
+| Accept, change or reject D01–D12 | The whole build rests on them | Nothing today, but changing them later is costly |
+| Review D13 and D14 | Contract-first API and module boundaries are already in use | D13 application cutover |
+| Choose hosting provider, domain, transactional email provider and budget (D08, D11) | Needed for any deployment and for real email | M07 email delivery, M10 deployment |
+| Earlier staging environment? `[DECISION NEEDED]` | Today the first deployment happens in M10, so infrastructure risk surfaces last | Roadmap change |
+| Confirm D05 and D06 business rules | They define report numbers and automation behavior | M07, M08 |
+| Confirm initial defaults: rate limits, password length (12–128), money cap and field limits | Proposed refinements in [security](security.md) and [validation](validation-standards.md), together with metadata-driven pipelines, E.164 phone storage, OpenAPI drift checks and reusable UI/security gates | Nothing today; tunable later |
+| Data retention and legal jurisdiction `[OPEN]` | Required before onboarding real customers ([security](security.md)) | Real customer onboarding |
 
-Append decisions with date, context, alternatives, choice, consequences, approval. Do not overwrite history. External email provider, domain, hosting credentials and budget require owner selection before deployment. No live infrastructure or code has been inspected or validated by this documentation kit.
+## Decision register
 
+| ID | Decision | What it means in practice | Trade-off | Status |
+|---|---|---|---|---|
+| D01 | Shared-schema modular monolith | One application and one database; workspaces share tables but are isolated by workspace ID and row-level security | Low running cost; isolation must be strict and heavily tested | Proposed |
+| D02 | Fixed roles and membership ownership | Owner/Admin/Manager/Rep only; records belong to a member | No custom roles or per-record sharing | Proposed |
+| D03 | Unique active contact email; one currency | Two active contacts cannot share an email in a workspace; one currency per workspace | Shared addresses and multi-currency deferred | Proposed |
+| D04 | Same-origin cookie sign-in with rotating opaque refresh token | Sessions live in secure cookies, never readable by page scripts | Requires CSRF protection and serialized refresh | Proposed (implemented in M02) |
+| D05 | Current-state reports; explicit stage probabilities | Reports reflect deals as they are now; each open stage has a set win probability | Reopening a deal changes past period totals | Proposed — confirm before M08 |
+| D06 | Onboarding task created once per deal | Winning a deal creates one onboarding task | Re-winning does not create another | Proposed — confirm before M07 |
+| D07 | PostgreSQL outbox plus BullMQ with reconciliation | Background work survives crashes | At-least-once: an external email may occasionally be sent twice | Proposed |
+| D08 | Single server (VPS), no high availability | Affordable hosting | A single point of failure; downtime during outages | Proposed — provider not selected |
+| D09 | "Folio" provisional brand, restrained UI | Name and look can change | User can revise visual tokens | Proposed |
+| D10 | One chore per agent turn, human review gate | Every change is reviewed before the next | Slower, but easier to learn and test | Proposed — in daily use |
+| D11 | Local mail catcher until M07, then durable email | Real email only from M07 | No production release before M07 | Proposed (local part implemented) |
+| D12 | API defaults and field limits defined in contracts | Exact payloads are fixed per chore | Reviewed before each implementation | Proposed |
+| D13 | Modular contract-first OpenAPI | API is designed in YAML first; types generated | Generated-file churn; needs runtime tests | In review |
+| D14 | Bounded contexts inside one modular monolith | Strict module ownership enforced by CI | One DB role cannot enforce all ownership; review still needed | In review |
+
+## Adding a decision
+
+Append. Never overwrite history. Record the date, context, alternatives, choice, consequences and approval. Changing a decision means adding a new one that supersedes it.
+
+Pending owner selection before any deployment: external email provider, domain, hosting credentials and budget. These documents do not validate any live infrastructure.
+
+## Decision records
+
+The detailed records for D13 and D14 follow, unchanged. D01–D12 have only the register entries above.
 
 ## D13 · Modular contract-first OpenAPI · 2026-12-02
 
@@ -41,6 +70,3 @@ The growing decorator-generated document couples design review to Nest builds. A
 | `packages/contracts/src/auth.ts` contains shared wire validation. The event workspace has no implemented event contract. | Keep field-shape validation shared. Keep password hashing, verification transitions and permission decisions in identity. At M05 define the producer's first real event and atomic outbox write. At M07 test old-version replay and duplicate handling with the real consumer. |
 
 No foreign business-table query was found in current production code. The static gate cannot establish authorization correctness, event compatibility, SQL ownership or atomicity on its own. Human approval is pending before further remediation.
-
-## Cross-cutting standards update
-Proposed refinements: hybrid metadata-driven MVP foundation; strict validation defaults, E.164 phone storage, OpenAPI generation and CI drift checks, reusable UI and security gates. Rate limits, password bounds and numeric caps are initial defaults for owner review; no change to deferred scope.

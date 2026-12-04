@@ -1,41 +1,95 @@
-# Requirements — MVP baseline
-Product: Folio (provisional name), small-business CRM for agencies, retailers and small B2B teams. Manual sales workflow first; no industry-specific workflows.
+# Requirements — MVP
 
-## Functional acceptance requirements
-| ID | Requirement / acceptance |
+Status: Proposed baseline. R01 is implemented; everything else is not started.
+
+## Product
+
+**Folio** (provisional name) is a CRM for small businesses: agencies, retailers and small B2B teams. A sales team captures leads, turns them into customers and deals, moves deals through a pipeline, follows up with tasks and reminders, and sees sales results. The MVP supports a manual sales workflow with no industry-specific features.
+
+**Who uses it:** four fixed roles in each workspace.
+
+| Role | In one sentence |
 |---|---|
-| R01 | Register, verify email, login, refresh, logout, reset password; expired/reused tokens rejected. |
-| R02 | Create workspace atomically with owner; switch among active memberships; invite by email, accept once, deactivate; never remove last active owner. |
-| R03 | Fixed Owner/Admin/Manager/Rep roles; explicit managed teams; deny by default. Owner manages workspace; Owner/Admin manage membership, pipelines and audit; managers manage team records; reps create and edit own records only. |
-| R04 | Company/contact CRUD and archive; contact optionally belongs to one company; normalized active contact email unique per workspace; duplicates suggested, never auto-merged. |
-| R05 | Manual lead capture, assign, qualify: NEW → CONTACTED → QUALIFIED → CONVERTED; disqualify from first three with reason; terminal states immutable except archive by authorized roles. |
-| R06 | Qualified lead conversion creates/reuses contact, optional company/deal; atomic, once, idempotent; original retained. |
-| R07 | Custom pipelines with active OPEN/WON/LOST stages, fixed categories; open probability 0–100; won 100, lost 0. No archive of occupied stages or last required category. |
-| R08 | Deal CRUD, multiple contacts, at most one primary; Kanban order, move, close, reopen; loss reason required; version conflict 409; history on creation and transition. |
-| R09 | Log call/email/meeting/note against one target; related timeline includes converted lead history only if visible; deduplicate. |
-| R10 | Tasks with assignee, due date, priority LOW/NORMAL/HIGH, PENDING/COMPLETED/CANCELLED; overdue derived; assignee active and authorized for target. |
-| R11 | Scheduled reminders, cancel/reschedule, retry, revalidate before send; fixed onboarding task once per won deal. |
-| R12 | Secure nested filters, stable pagination, global search; scope before filters. |
-| R13 | Dashboard and reports: open value, won value, win rate, conversion, average size, cycle, weighted forecast, stage duration. |
-| R14 | Audit critical mutations, authorized paginated audit list; no secrets. |
-| R15 | HTTPS deployment, CI, monitoring, backup and verified restore. |
+| Owner | Runs the workspace. Can do everything, including appointing Admins |
+| Admin | Manages members, pipelines and the audit log. Cannot change the Owner |
+| Manager | Works their own records plus those of the teams they manage |
+| Rep | Creates and edits only their own records |
 
-## Policy defaults
-Owner/Admin ALL; Manager own plus explicitly managed teams; Rep OWN. Unassigned visible only to Owner/Admin. Reps cannot reassign/archive; managers may reassign/archive within managed scope, including destination; no self-claim of unassigned records. Admin cannot modify owner membership or grant Owner; only Owner can appoint Admin. Creation by rep defaults to self; manager defaults to self or managed member. Membership deactivation preserves records. Related objects require independent visibility checks; no leakage through counts, duplicate suggestions or timelines. Archive is not hard delete. No cross-pipeline transfer. Closed deals must reopen explicitly before further stage changes; reopen clears current close fields, retains snapshots. Closed amount edits require reopen. One workspace currency, immutable after first deal; workspace timezone IANA.
+`[OPEN]` Problem statement, target customer size and success measures for the product (for example adoption or retention goals) have not been written down.
 
-## Reporting definitions
-Current-state won/lost metrics use closing timestamp in half-open [start,end) workspace-local date range converted to UTC; reopened deals excluded until closed again. Won value uses closing amount snapshot. Win rate won/(won+lost); conversion cohort created in period, converted as of query time; average size won value/count; sales cycle creation to current win; zero denominator returns null. Open value and weighted forecast are current snapshots independent of close-date filter. Stage duration uses LEAD over ordered history, repeated visits separate, current visit ends at report as-of time; report scope based on current authorized deals. Return decimal money strings, counts integers.
+## Functional requirements
 
-## Nonfunctional targets
-100 workspaces, 50 employees each, 100k CRM records/workspace, 100 concurrent users; standard API p95 <300ms under documented representative load. Targets unverified. RPO 24h/RTO 2h; daily encrypted offsite backups, 30-day retention. WCAG 2.2 AA target; keyboard accessible; responsive desktop/mobile web. No promise of zero defects or high availability.
+| ID | Requirement and acceptance | Milestone | Status |
+|---|---|---|---|
+| **Accounts and access** | | | |
+| R01 | Register, verify email, log in, refresh session, log out, reset password. Expired or reused tokens are rejected. | M02 | Built, in review |
+| R02 | Create a workspace together with its owner. Switch between workspaces the user belongs to. Invite by email; an invitation is accepted once. Deactivate members. The last active owner can never be removed. | M03 | Not started |
+| R03 | Fixed Owner/Admin/Manager/Rep roles with explicit managed teams. Everything is denied unless allowed. Owner manages the workspace. Owner/Admin manage membership, pipelines and audit. Managers manage their teams' records. Reps create and edit only their own records. | M03 | Not started |
+| **Customers and leads** | | | |
+| R04 | Create, edit and archive companies and contacts. A contact optionally belongs to one company. An active contact's email is unique within a workspace. Duplicates are suggested, never merged automatically. | M04 | Not started |
+| R05 | Capture leads manually, assign and qualify them: NEW → CONTACTED → QUALIFIED → CONVERTED. Disqualify from any of the first three with a reason. Finished leads cannot change, except authorized archive. | M04 | Not started |
+| R06 | Converting a qualified lead creates or reuses a contact, with an optional company and deal. Conversion is all-or-nothing, happens once, and is safe to retry. The original lead is kept. | M05 | Not started |
+| **Sales** | | | |
+| R07 | Custom pipelines with OPEN, WON and LOST stages. Open stages have a win probability of 0–100; won is 100, lost is 0. A stage that holds deals, or the last stage of a required category, cannot be archived. | M05 | Not started |
+| R08 | Create and edit deals with multiple contacts, at most one primary. Order, move, close and reopen on a Kanban board. A loss reason is required. Editing a stale copy returns a conflict (409). History is recorded on creation and every stage change. | M05 | Not started |
+| **Engagement** | | | |
+| R09 | Log a call, email, meeting or note against one record. A related timeline includes converted lead history only if the user may see it, without duplicates. | M06 | Not started |
+| R10 | Tasks with assignee, due date, priority (LOW/NORMAL/HIGH) and state (PENDING/COMPLETED/CANCELLED). Overdue is calculated. The assignee must be active and allowed to see the target record. | M06 | Not started |
+| R11 | Scheduled reminders that can be cancelled, rescheduled and retried, and are rechecked before sending. One fixed onboarding task is created once per won deal. | M06–M07 | Not started |
+| **Insight and control** | | | |
+| R12 | Secure nested filters, stable pagination and global search. Permissions apply before any filter. | M04, M08 | Not started |
+| R13 | Dashboard and reports: open value, won value, win rate, conversion, average deal size, sales cycle, weighted forecast and stage duration. | M08 | Not started |
+| R14 | Audit critical changes. Authorized users can page through the audit log. No secrets are recorded. | M03, M09 | Not started |
+| R15 | HTTPS deployment, CI, monitoring, backup and verified restore. | M01, M09, M10 | CI done. Rest not started |
 
-## Excluded
-Custom fields, mailbox sync, workflow builder, marketing, invoicing, payments, AI scoring, support, native mobile, third-party integrations, billing. Transactional email is allowed. No design of deferred features.
+## Business rules
 
+**Visibility.** Owner and Admin see everything in the workspace. A Manager sees their own records plus those of explicitly managed teams. A Rep sees their own records. Unassigned records are visible only to Owner and Admin. Related records are checked independently, so nothing leaks through counts, duplicate suggestions or timelines.
 
-## API consistency requirement
+**Ownership changes.** Reps cannot reassign or archive. Managers can reassign and archive within their managed scope, including the destination owner. Nobody can claim an unassigned record for themselves. A Rep's new records belong to the Rep; a Manager's default to the Manager or a managed member.
 
-Each implemented HTTP operation has one canonical, versioned YAML contract. CI must reproduce the committed bundle and frontend types, detect undocumented operations and unapproved breaking changes, and verify representative live requests and responses, including errors. The chore report records security coverage, the reviewed baseline revision and Swagger verification.
+**Membership.** An Admin cannot modify the Owner's membership or grant the Owner role. Only the Owner can appoint an Admin. Deactivating a member keeps their records.
 
-## Cross-cutting standards update
-Cross-cutting acceptance: security.md, validation-standards.md and engineering-standards.md apply to all features. Metadata-driven standard fields and pipelines are MVP; custom fields remain excluded.
+**Records.** Archive never hard-deletes. Deals cannot move between pipelines. A closed deal must be reopened before changing stage or closing amount. Reopening clears the current close fields and keeps the historical snapshot.
+
+**Workspace settings.** Each workspace has one currency, which cannot change after its first deal, and an IANA timezone.
+
+## Report definitions
+
+All dates use the workspace timezone, as half-open ranges [start, end) converted to UTC. Money is returned as a decimal string, counts as integers. A zero denominator returns null, not zero.
+
+| Metric | Definition |
+|---|---|
+| Open pipeline value | Sum of current open deal amounts. A current snapshot, not filtered by close date |
+| Won value | Sum of closing amounts of deals currently won and closed in the period. Booked value, not cash collected |
+| Win rate | Won ÷ (won + lost), for deals currently closed in the period |
+| Lead conversion | Leads created in the period that have been converted by query time ÷ leads created in the period |
+| Average deal size | Won value ÷ won count |
+| Sales cycle | Average time from deal creation to its current win |
+| Weighted forecast | Sum of open amount × stage probability. A current snapshot |
+| Stage duration | Time between consecutive stage-history entries. Repeated visits count separately. The current visit ends at the report time. Scope is the deals the user may see now |
+
+Reports reflect current state: a reopened deal drops out of won/lost totals until it closes again, so past period totals can change. Immutable historical reporting would be a separate metric (decision D05).
+
+## Non-functional targets
+
+These are design targets, not yet measured. Load testing is in M09.
+
+| Area | Target |
+|---|---|
+| Scale | 100 workspaces × 50 employees, 100k CRM records per workspace, 100 concurrent users |
+| Speed | Standard API calls under 300 ms at the 95th percentile, under a documented representative load |
+| Recovery | Lose at most 24 hours of data (RPO); back online within 2 hours (RTO). Daily encrypted off-site backups kept for 30 days |
+| Availability | Single server; no high-availability guarantee |
+| Accessibility | WCAG 2.2 AA target, fully keyboard accessible |
+| Devices | Responsive web on desktop and mobile; no native app |
+| Quality | No promise of zero defects |
+
+## Out of scope for the MVP
+
+Custom fields, mailbox sync, workflow builder, marketing, invoicing, payments, AI scoring, customer support, native mobile apps, third-party integrations and billing. Transactional email is allowed. Configurable pipelines and standard-field metadata are in scope ([metadata-driven design](metadata-driven-design.md)); custom fields are not. Deferred features are not designed.
+
+## Standards that apply to every feature
+
+- [Security](security.md), [validation](validation-standards.md) and [engineering standards](engineering-standards.md).
+- **API consistency:** every HTTP operation has one versioned YAML contract. CI must reproduce the committed bundle and frontend types, detect undocumented operations and unapproved breaking changes, and verify real requests and responses, including errors. Each chore report records security coverage, the reviewed baseline revision and the Swagger check.

@@ -1,0 +1,57 @@
+# Folio CRM
+
+Status: Draft — pending owner review.
+
+Multi-tenant CRM (provisional name "Folio") for small businesses — agencies, retailers and small B2B
+teams — covering leads, contacts/companies, pipelines, deals, activities, tasks, reports and audit.
+MVP scope is fixed in [docs/requirements.md](docs/requirements.md); "Build later" features are prohibited.
+
+@AGENTS.md
+
+AGENTS.md is the binding execution contract (one chore per turn, human review gate, required reading
+list). This file adds the command and layout reference; where they differ, AGENTS.md wins.
+
+## Commands
+Node 22.15.0, pnpm 12.14.0, Docker (Linux containers). Run from the repo root. On Windows `pnpm.cmd` also works.
+
+- Install: `pnpm install --frozen-lockfile`
+- Local services: `docker compose --env-file .env --env-file .env.infra up -d --wait` (add `--profile mail` for Mailpit); stop with `... down` (keeps volumes)
+- Run: `pnpm build`, then `pnpm --filter @folio/api start` (with `NODE_ENV=development`) and `pnpm --filter @folio/web start`; web dev server: `pnpm --filter @folio/web dev`; worker: `pnpm --filter @folio/worker start`
+- Test (all, needs Docker): `pnpm test` — single file: `node --test apps/api/tests/health.test.mjs`; browser tests need `pnpm --filter @folio/api exec playwright install chromium` once
+- Lint: `pnpm lint` (Biome, warnings are errors). Format: [TODO] no formatter configured
+- Type check: `pnpm typecheck`
+- Architecture boundaries: `pnpm architecture:check`
+- Dependency audit: `pnpm audit --audit-level high`
+- Migrations: create `pnpm db:generate`, apply `pnpm db:migrate`, seed `pnpm db:seed`. No rollback command: fix applied migrations with a forward migration.
+- API contract: `pnpm api:lint`, `pnpm api:bundle`, `pnpm api:generate`, `pnpm api:check`, `pnpm api:diff <base-ref>`. Legacy Nest document (until D13 cutover): `pnpm openapi`
+
+Full pre-review checklist: the "Verify the checkout" section of [README.md](README.md).
+
+## Architecture
+- Style: modular monolith, one PostgreSQL database, Redis/BullMQ for jobs (D01, D14). See [docs/architecture.md](docs/architecture.md).
+- Apps: `apps/web` (Next.js App Router), `apps/api` (NestJS, composition root), `apps/worker` (jobs/outbox relay).
+- Packages: `config` (env validation), `contracts` (browser-safe Zod wire validation), `database` (Drizzle schema, pool, migrations, seed), `api-client` (generated OpenAPI types/transport), `events` (event contracts, empty until M05).
+- Bounded contexts and owned tables: see the context map in architecture.md and the ownership table in [docs/database-design.md](docs/database-design.md). Implemented so far: `auth` (identity) and `health`.
+- Dependency rule: a context owns its writes, queries and repositories. Other contexts call it only through its `public.ts`, never its tables. Keep ORM rows, transactions and HTTP objects inside adapters. Enforced in part by `pnpm architecture:check`.
+
+## Conventions
+- API context layout: `apps/api/src/<context>/` with `module.ts` (Nest wiring), `controller.ts`, and `public.ts` only when another context needs it.
+- DB schema: one file per owning context in `packages/database/src/schema/<context>.ts`.
+- Web: routes in `apps/web/app/<route>/page.tsx`, feature code in `apps/web/features/<feature>/`. Follow [docs/ui-ux.md](docs/ui-ux.md) and the design system.
+- API contract: author YAML in `docs/openapi/modules/` first and keep operation IDs stable. See [docs/openapi/README.md](docs/openapi/README.md).
+- Errors and responses: `{data: ...}` envelope; structured error with code and request ID. See [docs/api-contracts.md](docs/api-contracts.md).
+- Validation: [docs/validation-standards.md](docs/validation-standards.md). Shared field shapes in `packages/contracts`; Nest owns runtime validation, authorization and business rules.
+- Authorization: authenticate → active membership → role permission → tenant-scoped resource → ownership policy, enforced server-side. Tenant context is transaction-local and RLS-backed (from M03).
+- Tests: `node:test` `.mjs` files in `apps/api/tests/`, `packages/database/tests/`, `tests/` (workspace and architecture). They run against real disposable PostgreSQL/Redis/Mailpit (Compose) and Chromium.
+
+## Rules for agents
+- Never edit generated files by hand: `docs/openapi/generated/openapi.json`, `packages/api-client/src/generated/schema.ts`, `docs/openapi.json`, `packages/contracts/openapi.d.ts`. Regenerate them with the commands above.
+- Ask before: new dependencies, schema changes that drop or rename data, auth/tenancy changes, CI/CD or infrastructure changes, commits and pushes.
+- Never commit `.env` or `.env.infra`; use only the `*.example` development fixtures.
+- Record decisions in [docs/decisions.md](docs/decisions.md) (append only) update status in [docs/progress.md](docs/progress.md), and append detailed evidence to [docs/review-log.md](docs/review-log.md). Mark chores REVIEW, never DONE. Keep [docs/README.md](docs/README.md) "Where we are" current.
+
+## Open decisions
+- [DECISION NEEDED] Owner acceptance of D01–D12 (decision log still "proposed baseline") and of D13/D14 (in review).
+- [DECISION NEEDED] Hosting provider, domain, transactional email provider and budget (D08, D11). Required before any deployment.
+- [OPEN] Staging environment arrives only at M10-C02; consider moving it earlier.
+- [OPEN] Formatter not configured (Biome lint only).

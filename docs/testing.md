@@ -1,33 +1,48 @@
-# Testing and review gates
-Each chore includes automated tests and a manual test script: prerequisites, seed account, action, expected UI/API/database result, cleanup. Run lint/typecheck/unit/integration/build and relevant Playwright; record exact commands and results. Use real Postgres/Redis Testcontainers, separate migration and restricted app roles; deterministic clock for expiry and reports. Never point tests at production. Seed two fictional workspaces, owner/admin/manager/rep, managed and unmanaged teams, unassigned records, duplicate emails across tenants.
-| Area | Mandatory negative and recovery tests |
+# Testing
+
+Status: Proposed strategy, in use since M01.
+
+## In plain terms
+
+- **Tests run against real infrastructure.** Every automated run starts throwaway PostgreSQL, Redis, mail-catcher and Chrome instances, so results reflect real behavior, not mocks. Production is never touched.
+- **The bad paths are tested, not just the happy path.** Wrong passwords, replayed links, forged requests, other workspaces' IDs and outages are all exercised.
+- **Every chore is reviewed by a person** with a manual test script before it counts as done. A failing test blocks approval and is never skipped.
+- **CI runs everything on every push:** lint, architecture boundaries, type checks, build, all tests, API contract checks, dependency audit, secret scan and a fresh-setup check.
+
+**Today:** 14 automated tests (3 database, 11 API/browser/workspace) pass. Browser checks run in Chromium at 375, 768, 1024 and 1440 px. Not yet covered: other browsers, screen readers, load tests (M09) and a deployed environment (M10).
+
+## What every chore must include
+
+Automated tests, plus a manual script covering prerequisites, test account, action, expected UI/API/database result and cleanup. Run lint, typecheck, unit/integration tests, build and the relevant Playwright checks, and record the exact commands and results in the [review log](review-log.md). Each applicable chore also includes negative security and validation boundary tests, OpenAPI drift checks, and reusable-UI and overflow checks.
+
+## Mandatory negative and recovery tests
+
+| Area | Tests |
 |---|---|
-| Auth | wrong password, expired/reset replay, refresh reuse, logout, CSRF, rate limit |
-| Tenant | foreign IDs in URL/body, cross-tenant FK, RLS direct SQL, pooled context reset, inactive membership, last owner |
-| Customers | invalid transition, duplicate email, unauthorized owner, archive |
-| Sales | concurrent conversion with separate connections, rollback injected failure, idempotency mismatch, stale version, wrong stage, close/reopen, concurrent reorder |
-| Engagement | hidden target, invalid assignee, duplicate timeline, overdue boundary, cancelled reminder |
-| Jobs | crash before/after publish, duplicate consumer, Redis outage, expired lease, stale reminder generation, provider failure, replay |
-| Reports | nested OR cannot bypass scope, injection, cursor mismatch, timezone boundaries, zero denominator, reopened deal, known fixture totals |
-| UI | keyboard, mobile, slow network, failed mutation, workspace switch race, reduced motion, repeated mount/unmount |
+| Auth | Wrong password, expired or replayed reset, refresh reuse, logout, CSRF, rate limit |
+| Tenant | Foreign IDs in URL or body, cross-tenant FK, RLS with direct SQL, pooled-context reset, inactive membership, last owner |
+| Customers | Invalid transition, duplicate email, unauthorized owner, archive |
+| Sales | Concurrent conversion on separate connections, rollback with injected failure, idempotency mismatch, stale version, wrong stage, close/reopen, concurrent reorder |
+| Engagement | Hidden target, invalid assignee, duplicate timeline, overdue boundary, cancelled reminder |
+| Jobs | Crash before/after publish, duplicate consumer, Redis outage, expired lease, stale reminder generation, provider failure, replay |
+| Reports | Nested OR cannot bypass scope, injection, cursor mismatch, timezone boundaries, zero denominator, reopened deal, known fixture totals |
+| UI | Keyboard, mobile, slow network, failed mutation, workspace-switch race, reduced motion, repeated mount/unmount |
 | Release | k6 documented workload, backup restore, migration compatibility, smoke tests, secrets scan |
 
-Manual approval is required after every chore. A failing test blocks DONE; record known failure and reproduction, never skip to pass. Performance targets measured against documented hardware/data/concurrency; record p50/p95/p99, error rate, pool wait, queue age and browser traces. No live email in automated tests; local mail catcher or fake provider. Review database invariants with SQL assertions, not just HTTP status.
+## Rules for engineers
 
+### Test data and environment
+Use real PostgreSQL and Redis through Testcontainers, with separate migration and restricted app roles, and a deterministic clock for expiry and reports. Seed two fictional workspaces; Owner/Admin/Manager/Rep; managed and unmanaged teams; unassigned records; and duplicate emails across tenants. No live email in automated tests; use the local mail catcher or a fake provider. Check database invariants with SQL assertions, not just HTTP status.
 
-## Contract and implementation checks
+### Performance
+Measure targets against documented hardware, data and concurrency. Record p50/p95/p99, error rate, pool wait, queue age and browser traces.
 
 ### Architecture gate
+`pnpm architecture:check` (also in CI) uses the pinned TypeScript compiler to inspect literal imports, exports, type imports, dynamic imports and CommonJS requires in production sources. Computed import targets fail the gate because they can't be checked. It checks package entry points, relative and alias targets, owner-specific table imports, context-private paths, client/contract dependencies, and file and context cycles. A temporary two-context fixture proves that legal calls pass and forbidden calls fail. Scratch files, build output and integration fixtures are outside the production graph.
 
-Run `pnpm architecture:check` from the workspace root. CI runs the same command. It uses the pinned TypeScript compiler to inspect literal imports, exports, type imports, dynamic imports and CommonJS requires in production sources. Computed import targets fail the gate because their destination cannot be checked. It checks package entry points, relative and resolved alias targets, owner-specific table imports, context-private paths, client/contract dependencies, and file/context dependency cycles. A temporary two-context fixture checks that legal calls pass and forbidden calls fail. Scratch files, build outputs and integration fixtures are outside the production graph.
+Review raw SQL and public payload shapes separately. Integration tests may query with fixture credentials to verify invariants. For an atomic cross-context command, inject a failure after the first participant writes and assert that all writes, audit and publication roll back. Exercise missing and foreign workspace IDs at public calls and in jobs. For event handlers, replay identical IDs concurrently, retry after failure, and verify one committed effect plus correct authorization on replay. Keep compatibility fixtures for every supported version of a public API or event.
 
-Review raw SQL and public payload shapes separately. Integration tests may query with fixture credentials to verify invariants. For an atomic cross-context command inject a failure after the first participant writes and assert that all writes, audit and publication roll back. Exercise missing/foreign workspace IDs at public calls and on jobs. For an event handler, replay identical IDs concurrently, retry after failure, and verify one committed local effect plus correct authorization on replay. When changing a public API or event, keep compatibility fixtures for the versions still supported.
+### HTTP contract checks
+Run `pnpm api:check` and `pnpm api:diff <reviewed-base-sha>`. CI checks generated drift, reference resolution, unique operation IDs and operation coverage. During D13 migration it compares YAML against the controller-derived contract. At cutover, enumerate mounted routes independently and compare method/path pairs in both directions, excluding named infrastructure routes such as Swagger.
 
-### HTTP checks
-
-Run `pnpm api:check` and `pnpm api:diff <reviewed-base-sha>`. CI checks generated drift, reference resolution, unique operation IDs and operation coverage. During migration it compares YAML against the existing controller-derived wire contract. At runtime cutover, enumerate mounted business routes independently and compare method/path pairs in both directions, excluding explicitly named infrastructure routes such as Swagger itself.
-
-For each operation, drive a real application request through the normal HTTP entry point. Use an OpenAPI 3.0-compatible validator against the bundle to validate method, path, media type, headers, status and response body. Positive requests must satisfy the documented input rules after declared normalization. For deliberately invalid requests, assert the expected violation, send them to the server and validate the actual error response. A mismatch or undocumented operation/status fails CI. Test missing Origin/CSRF or authentication, denied roles, cross-tenant identifiers, expired/replayed tokens, concurrent writes and stale-version conflicts as applicable. Assert persisted effects independently in PostgreSQL. Exercise the development docs routes and verify production access restrictions.
-
-## Cross-cutting standards update
-Every applicable chore includes negative security and validation boundary tests, OpenAPI drift checks and reusable UI/overflow checks. See new standards documents.
+For each operation, drive a real request through the normal HTTP entry point and validate method, path, media type, headers, status and body against the bundle with an OpenAPI 3.0 validator. Positive requests must satisfy documented input rules after declared normalization. For deliberately invalid requests, assert the expected violation, send them, and validate the actual error response. A mismatch or an undocumented operation or status fails CI. Test missing Origin, CSRF or authentication; denied roles; cross-tenant IDs; expired or replayed tokens; concurrent writes and stale versions as applicable. Assert persisted effects in PostgreSQL. Exercise the development docs routes and verify their production restrictions.
