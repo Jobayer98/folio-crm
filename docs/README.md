@@ -21,7 +21,7 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 | **Done** | M01 Foundation (approved 2026-12-01), M02 Authentication (approved 2026-12-05), M03 Tenancy & platform base (approved 2026-12-05): workspaces, members and roles, audit log, teams and invitations, staging stack rehearsed locally (D49) |
 | **Users can today (locally)** | Register, verify email, sign in and out, reset a password, create workspaces, switch between them and change workspace settings (M03-C01); invite members by email, accept invitations, change roles, deactivate members, and organize teams with managers (M03-C04) |
 | **Not yet** | CRM records, reports, deployment |
-| **Next** | M04-C01 companies, once D03 is accepted. First Azure staging deploy when the owner chooses (D49) |
+| **Next** | M04-C01 companies (D03 accepted, D52; wireframes awaiting approval). First Azure staging deploy when the owner chooses (D49) |
 | **Progress** | 12 of 45 chores done. [Details](progress.md) |
 | **Design program** | Full-product design started 2026-12-04. Complete (D42): every MVP module is specified, standards are set, the documents were checked against each other (D40, D42), the roadmap and traceability matrix match the specifications (D41), and design readiness is accepted. M03 is unblocked: D01, D02, D14 and D22 accepted and the workspace cap set to 10 (D44, D45). [Plan and tracker](planning/design-program.md) |
 
@@ -36,7 +36,7 @@ Estimated 25–35 focused development days in total. M11 (workspace erasure) mus
 ## Waiting on you
 
 1. **Choose hosting, domain and budget (D08) and accept D23** (trusted proxies). Needed for staging (M03-C05) and production (M10).
-2. **Accept D03, D05, D06 and D07, and choose the email provider (D11)** before M04, M05 and M07.
+2. **Accept D05, D06 and D07, and choose the email provider (D11)** before M05 and M07 (D03 accepted 2026-12-05, D52).
 3. **Answer the legal questions** (jurisdiction, retention, account deletion) and set the erasure waiting period (W10) before real customers; decide Identity gaps I-1 and I-2 before production.
 
 The full list, in the order each decision blocks work, is in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block).

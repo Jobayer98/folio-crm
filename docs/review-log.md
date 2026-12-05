@@ -1095,3 +1095,19 @@ The owner accepted D50 (a stage blocks archiving only while it holds open deals)
 - The error code for AC-SAL-044, settled in the Sales YAML during M05.
 
 No code, migration or OpenAPI file exists for Sales yet, so nothing else changes.
+
+### 2026-12-05 · D03 accepted (D52)
+
+The owner accepted D03 (unique active contact email; one currency per workspace) as written. Recorded as D52, following the D44 pattern.
+
+No requirement, rule, contract, schema, criterion, chore or test changed; the specifications were already written to D03.
+
+Updated:
+- `docs/decisions.md`: D03 row and record set to Accepted (D52); D52 row and record; status line.
+- Customers and Leads specifications: D03 readiness box checked; Customers' M03 box checked (D49); both now **Ready**.
+- Sales specification: the readiness item notes D03 done and D05 still open.
+- `docs/governance/readiness-checklist.md`: module rows, the M04 milestone row and §4 item 5.
+- `docs/modules/README.md`: module status rows.
+- `docs/progress.md` and `docs/README.md`: "next" and "waiting on you".
+
+M04 is unblocked. M04-C01 starts once the owner approves the M04 wireframes.

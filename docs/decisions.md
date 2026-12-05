@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied.
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03 (2026-12-05).
 
 ## How to read this
 
@@ -16,7 +16,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 |---|---|---|---|---|
 | D01 | Shared-schema modular monolith | One application and one database; workspaces share tables but are isolated by workspace ID and row-level security | Low running cost; isolation must be strict and heavily tested | Accepted by the owner 2026-12-05 (D44) |
 | D02 | Fixed roles and membership ownership | Owner/Admin/Manager/Rep only; records belong to a member | No custom roles or per-record sharing | Accepted by the owner 2026-12-05 (D44) |
-| D03 | Unique active contact email; one currency | Two active contacts cannot share an email in a workspace; one currency per workspace | Shared addresses and multi-currency deferred | Proposed |
+| D03 | Unique active contact email; one currency | Two active contacts cannot share an email in a workspace; one currency per workspace | Shared addresses and multi-currency deferred | Accepted by the owner 2026-12-05 (D52) |
 | D04 | Same-origin cookie sign-in with rotating opaque refresh token | Sessions live in secure cookies, never readable by page scripts | Requires CSRF protection and serialized refresh | Proposed (implemented in M02) |
 | D05 | Current-state reports; explicit stage probabilities | Reports reflect deals as they are now; each open stage has a set win probability | Reopening a deal changes past period totals | Proposed — confirm before M08 |
 | D06 | Onboarding task created once per deal | Winning a deal creates one onboarding task | Re-winning does not create another | Proposed — confirm before M07 |
@@ -65,6 +65,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D49 | M03-C05 accepted on the local staging rehearsal | The staging skeleton counts as done when the full stack passes its smoke tests locally behind Caddy; the first Azure deploy is deferred to when the owner chooses, at the latest before M10 | No staging server exists yet, so a deploy has never run on a real host | Accepted by the owner 2026-12-05 |
 | D50 | A stage blocks archiving only while it holds open deals | Owner and Admin can archive a Won, Lost or Open stage once no open, non-archived deal is in it; closed deals keep their stage and stay in reports by category | Closed deals point at an archived stage, so lists and history must show archived stage names | Accepted by the owner 2026-12-05 |
 | D51 | Configurable lead statuses inside fixed categories (Post-MVP) | Each workspace names and orders its own lead statuses; every status belongs to one fixed category, and the rules and reports use the category | A new capability with migration, conversion and report impact; the MVP keeps the fixed statuses of BR-LEA-013 | Proposed 2026-12-05 |
+| D52 | Owner accepts D03 | An active contact's normalized email is unique in its workspace; each workspace has one currency, locked after its first deal. M04 is unblocked | Contacts sharing an address such as `info@` cannot both hold it; multi-currency stays Advanced (CAP-124) | Accepted by the owner 2026-12-05 |
 
 ## Adding a decision
 
@@ -244,7 +245,7 @@ These record decisions the project has followed since the start. Writing them do
 
 **Trade-offs.** Two people sharing an address (such as `info@`) cannot both be contacts with that email. Multi-currency is Advanced (CAP-124).
 
-**Consequences.** Partial unique index; currency lock (D27). **Affected modules.** CUS, TEN, SAL, ANL. **Status.** Proposed.
+**Consequences.** Partial unique index; currency lock (D27). **Affected modules.** CUS, TEN, SAL, ANL. **Status.** Accepted by the owner 2026-12-05 (D52).
 
 ## D04 · Same-origin cookie sessions with rotating opaque refresh tokens
 
@@ -668,3 +669,21 @@ These record decisions the project has followed since the start. Writing them do
 **MVP preparation with no behaviour change.** The Leads list status filter is built from the status list supplied by the generated API types, not hard-coded labels, and becomes a multi-select when the list is long (metadata-driven design: filters come from server-provided fields). This is a UI choice for M04-C03 and changes no rule.
 
 **Status.** Proposed 2026-12-05. Blocks nothing in the MVP. Not applied to any approved document.
+
+## D52 · Owner accepts D03 · 2026-12-05
+
+**Context.** The readiness checklist (§4 item 5) listed acceptance of D03 (unique active contact email; one currency per workspace) as the owner decision blocking M04. The Customers and Leads specifications listed it as their last open readiness item. The owner accepted it on 2026-12-05.
+
+**Choice.** D03 is accepted as written, without changes:
+- An active contact's normalized email is unique within its workspace (BR-CUS-001, BR-CUS-014, BR-CUS-017).
+- Each workspace has one currency, locked after its first deal (D27).
+
+**Alternatives.** Allow duplicate contact emails with warnings only, or several currencies with exchange rates (not chosen; multi-currency stays CAP-124).
+
+**Consequences.**
+- No requirement, rule, contract, schema, criterion, chore or test changes; the specifications were already written to D03.
+- The accepted disclosure W8 stands: creating a contact with an address held by a contact the member cannot see returns 409 `EMAIL_IN_USE` with no details (AC-CUS-008).
+- The Customers and Leads readiness boxes for D03 are checked. With M03 complete (D49), both specifications are Ready, so M04 is unblocked.
+- Sales still waits on D05 and M04.
+
+**Status.** Accepted by the owner 2026-12-05.

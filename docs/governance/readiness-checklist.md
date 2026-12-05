@@ -48,9 +48,9 @@ From each specification's section N. A module is **Ready** when every box its ne
 | Tenancy | Approved (D30) | Ready | — |
 | Audit | Approved (D32) | Ready | — (built from M03-C03) |
 | Platform | Approved (D32, D35, D37) | Ready for M03 | For M11: W10 and backup location (D08) |
-| Customers | Approved (D33) | Blocked | D03; M03 complete |
-| Leads | Approved (D33) | Blocked | D03; M03 complete |
-| Sales | Approved (D34) | Blocked | D03, D05; M04 complete |
+| Customers | Approved (D33) | Ready (2026-12-05) | — (D03 accepted, D52; M03 complete, D49) |
+| Leads | Approved (D33) | Ready (2026-12-05) | — (D03 accepted, D52; M03 complete, D49) |
+| Sales | Approved (D34) | Blocked | D05; M04 complete (D03 accepted, D52) |
 | Engagement | Approved (D35) | Blocked | D06, D07; M05 complete |
 | Analytics | Approved (D36) | Blocked | D05 confirmed; M07 complete |
 
@@ -61,7 +61,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | M02 close | Done: M02-C04 approved 2026-12-05 (D44) | — |
 | M03-C01 to C04 | M02 approved (done, D44) | — (D01, D02, D14, D22 accepted, D44; W3 set to 10, D45) |
 | M03-C05 staging | Done 2026-12-05 on the local rehearsal (D49) | First Azure deploy: a provisioned VM, the DNS record and the owner's approval, before M10 |
-| M04 | M03 complete | D03 |
+| M04 | M03 complete (done, D49) | — (D03 accepted 2026-12-05, D52) |
 | M05 | M04 complete | D05 |
 | M06 | M05 complete | — |
 | M07 | M06 complete | D06, D07, D11 (email provider) |
@@ -78,7 +78,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | 2 | Accept or change D01 (shared schema and RLS), D02 (fixed roles), D14 (bounded contexts), D22 (shared pool). **Accepted 2026-12-05 (D44)** | M03-C01 | [decisions](../decisions.md) |
 | 3 | Set the per-user cap on owned workspaces (W3). **Set to 10 on 2026-12-05 (D45)** | M03-C01 | [Tenancy BR-TEN-022](../modules/tenancy/specification.md) |
 | 4 | Choose hosting, domain and budget (D08); accept D23. **Azure `Standard_B2ats_v2`, Singapore, `staging-f.jocode.live`, free credits; D23 accepted 2026-12-05 (D48). Backup storage and alert channel still open** | M03-C05 deploy, M10 | [deployment](../architecture/deployment.md) |
-| 5 | Accept D03 (unique contact email, one currency) | M04 | [decisions](../decisions.md) |
+| 5 | Accept D03 (unique contact email, one currency). **Accepted 2026-12-05 (D52)** | M04 | [decisions](../decisions.md) |
 | 6 | Accept D05 (current-state reports, stage probabilities) | M05; confirmed again before M08 | [decisions](../decisions.md) |
 | 6a | Accept D50 (a stage blocks archiving only while it holds open deals). **Accepted and applied 2026-12-05.** Still open: whether `STAGE_HAS_DEALS` reports a count and whether archived stages keep closed columns (before M05-C01); how per-stage reports show archived stages (before M08-C04) | M05-C01, M08-C04 | [Sales §J](../modules/sales/specification.md#j-ui-and-ux), [Analytics §E](../modules/analytics/specification.md) |
 | 7 | Accept D06 (onboarding task) and D07 (outbox and queue); choose the email provider (D11) | M07 | [decisions](../decisions.md) |

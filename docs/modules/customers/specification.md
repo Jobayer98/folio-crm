@@ -1,6 +1,6 @@
 # MOD-CUS Customers: specification
 
-Status: Approved 2026-12-04 (D33); amended by TA-2 (D35) and the Analytics contracts (D36). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D33); amended by TA-2 (D35) and the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05).
 Purpose: exactly what companies and contacts are, who may do what with them, and how they are stored and served in M04.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (BR-CUS-*, §4 visibility), [WF-05, WF-10, WF-11](../../workflows/lead-lifecycle.md), [Tenancy](../tenancy/specification.md) (`visibilityScope`, `assertActiveMember`), [Audit](../audit/specification.md), [validation standards](../../validation-standards.md), [requirements](../../requirements.md) R04, R12, decisions D03, D29, D32.
 Authoritative for: `REQ-CUS-*`, `US-CUS-*`, `BR-CUS-*` beyond the domain model's, Customers tables and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -202,14 +202,14 @@ Risk: phone parsing needs a library (`libphonenumber-js`, named in the [validati
 
 ## N. Readiness
 
-**Blocked** until:
+**Ready** (2026-12-05). Every item is met:
 
 - [x] This specification approved, including BR-CUS-010 industry as free text, BR-CUS-011 required fields, BR-CUS-018 restore rights, the hint rate limit and routes (D33)
 - [x] TA-1 approved and applied to the Tenancy specification (D33)
 - [x] `libphonenumber-js` approved as a production dependency for web and API (D33); version pinned in M04-C02
 - [x] D01, D02, D14 accepted (D44)
-- [ ] D03 accepted
+- [x] D03 accepted (D52)
 - [x] Threat model M04 section accepted (D34)
-- [ ] M03 complete
+- [x] M03 complete (D49)
 
 **TA-1 (approved, D33; applied to the Tenancy specification).** Add `default_phone_region` (ISO 3166-1 alpha-2, nullable) to `workspaces`, editable by Owner and Admin through `updateWorkspace`, shown in Settings → General, and suggested from the browser locale at workspace creation. Reason: the [validation standards](../../validation-standards.md#field-rules) require an explicit region for phone input, and today no workspace setting provides one. Without it, every phone input must ask for a country.

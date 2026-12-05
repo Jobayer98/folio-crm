@@ -244,6 +244,6 @@ Proposed targets (measured in M09): board first load p95 under 500 ms for a pipe
 
 - [x] This specification approved, including BR-SAL-012 limits, BR-SAL-014 open-only creation, BR-SAL-015 amount required, BR-SAL-016 closing defaults and reason format, BR-SAL-017 contacts, BR-SAL-018 reorders not audited, BR-SAL-020 archived deals excluded, BR-SAL-022 template and the board closed-column window (D34)
 - [x] Platform §7 (outbox) approved (D35)
-- [ ] D01, D03, D05, D14 accepted
+- [ ] D01, D03, D05, D14 accepted (D01, D14 by D44; D03 by D52; D05 still open)
 - [x] Threat model M05 section accepted (D34)
 - [ ] M04 complete

@@ -1,6 +1,6 @@
 # MOD-LEA Leads: specification
 
-Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05).
 Purpose: exactly what a lead is, how it moves from New to Converted or Disqualified, who may act on it, and how conversion is carried out.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (lead lifecycle, BR-LEA-*), [WF-03, WF-05, WF-06, WF-09, WF-10](../../workflows/lead-lifecycle.md), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md), [Platform](../platform/specification.md) (idempotency), [requirements](../../requirements.md) R05, R06, R12, decisions D03, D29.
 Authoritative for: `REQ-LEA-*`, `US-LEA-*`, `BR-LEA-*` beyond the domain model's, the `leads` table, lead source values and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -188,12 +188,12 @@ Proposed targets: lists p95 under 300 ms with 100,000 leads per workspace; conve
 
 ## N. Readiness
 
-**Blocked** until:
+**Ready** (2026-12-05). Every item is met:
 
 - [x] This specification approved, including BR-LEA-010 identifying fields, BR-LEA-012 source list, BR-LEA-013 skip and steps back, and BR-LEA-014 reason format (D33)
 - [x] Self-claim correction confirmed (D33)
 - [x] Customers specification, TA-1 and `libphonenumber-js` approved (D33)
 - [x] D01, D02, D14 accepted (D44)
-- [ ] D03 accepted
+- [x] D03 accepted (D52)
 - [x] Threat model M04 section accepted (D34)
 - [x] For M05-C03: Sales specification approved (D34)
