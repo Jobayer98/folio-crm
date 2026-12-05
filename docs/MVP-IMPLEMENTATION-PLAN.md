@@ -1,6 +1,6 @@
 # MVP roadmap
 
-Status: Revised in design program Phase 7 (draft for owner review, 2026-12-05) to match the approved module specifications. M01 approved; M02 in review. Live status is in [progress.md](progress.md), the only status source.
+Status: Approved 2026-12-05 (D41). Revised in design program Phase 7 to match the approved module specifications. M01 approved; M02 in review. Live status is in [progress.md](progress.md), the only status source.
 
 ## Goal
 
@@ -164,7 +164,7 @@ Foundation also owns the OpenAPI tooling. D13 adds modular YAML contracts, bundl
 | API | [Analytics §G](modules/analytics/specification.md#g-api-design) |
 | UI | Filter builder, header search, dashboard, reports |
 | Security | Threat model §3d |
-| Tests | TC-ANL-001–008, TC-PLT-011. TC-ANL-006 (EXPLAIN plans) runs in C04 and again in M09-C04; the Analytics specification labels it M09 (owner to confirm) |
+| Tests | TC-ANL-001–008, TC-PLT-011. TC-ANL-006 (EXPLAIN plans) runs in C04 and again in M09-C04 (D41) |
 | Exit gate | Managers search and report on their data; fixture totals match exactly |
 | Risks | Query performance at 100,000 records |
 | Rollback | No schema changes beyond indexes |

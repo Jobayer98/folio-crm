@@ -106,7 +106,7 @@ Waves follow dependencies: data quality before communication, a shared integrati
 
 ### Post-MVP roadmap
 
-Draft for owner review (design program Phase 7, 2026-12-05). It sets order and gates only: no dates, sizes or commitments. Each wave starts only after the one before it is released, and nothing in it is built until its charter in [post-MVP charters](../modules/post-mvp-charters.md) has been raised to a full specification and approved (D15, D16).
+Approved 2026-12-05 (D41). It sets order and gates only: no dates, sizes or commitments. Each wave starts only after the one before it is released, and nothing in it is built until its charter in [post-MVP charters](../modules/post-mvp-charters.md) has been raised to a full specification and approved (D15, D16).
 
 | Step | Goal | Capabilities | Entry conditions |
 |---|---|---|---|

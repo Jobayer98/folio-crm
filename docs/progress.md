@@ -1,6 +1,6 @@
 # Progress
 
-Status: Living document. Last updated 2026-12-04.
+Status: Living document. Last updated 2026-12-05.
 
 ## At a glance
 
@@ -8,9 +8,9 @@ Status: Living document. Last updated 2026-12-04.
 |---|---|
 | **Current milestone** | M02 Authentication: built and tested, last chore awaiting owner approval |
 | **Waiting on the owner** | Approve M02-C04 (password recovery). Review decisions D13 and D14 ([decisions](decisions.md)) |
-| **Next chore after approval** | M03-C01: workspace and membership schema, bootstrap and switcher. Under D16 it also waits for the approved Tenancy and Audit specifications |
-| **Overall** | 2 of 10 milestones complete or in final review. 6 of 40 chores DONE, 1 in REVIEW |
-| **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is planned for M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
+| **Next chore after approval** | M03-C01: workspaces and memberships, idempotency, rate limiter, onboarding, switcher and app shell. Waits on D01, D02, D14, D22 and the owned-workspace cap |
+| **Overall** | 2 of 11 milestones complete or in final review. 6 of 45 chores DONE, 1 in REVIEW |
+| **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
 What a user can do today, locally: register, verify their email, sign in, stay signed in across tabs, sign out, and reset a forgotten password. There are no workspaces or CRM records yet.
 
@@ -20,11 +20,11 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 |---|---|---|
 | M01 Foundation | Repo, local database/Redis, CI, health checks | ✅ Done (approved 2026-12-01, hosted CI passed) |
 | M02 Authentication | Register, verify, sign in/out, password reset | 🟡 In review: C01–C03 approved, C04 pending |
-| M03 Tenancy & roles | Workspaces, members, teams, roles, audit | Not started |
+| M03 Tenancy & platform base | Workspaces, members, teams, roles, audit, idempotency, staging | Not started |
 | M04 Customers & leads | Companies, contacts, leads | Not started |
 | M05 Sales | Pipelines, deals, Kanban, lead conversion | Not started |
 | M06 Engagement | Activity timeline, tasks, reminders | Not started |
-| M07 Background jobs | Reliable reminders and emails | Not started |
+| M07 Background jobs | Reliable reminders and emails, purges | Not started |
 | M08 Search & analytics | Filters, search, dashboard, reports | Not started |
 | M09 Hardening | Security review, monitoring, load test | Not started |
 | M10 Release | Deployment, backups, demo data | Not started |
@@ -44,43 +44,48 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 | M02-C02 | Register/verify and local mail adapter plus client pages | DONE | Owner approval recorded in the M02-C03 review (2026-12-03) |
 | M02-C03 | Login/refresh/logout, cookies/CSRF and client session handling, plus auth UI Phases 1–2 | DONE | Owner approval recorded in the M02-C04 review (2026-12-03) |
 | M02-C04 | Forgot/reset UI/API, replay and rate-limit tests | REVIEW | 14 tests passed; M02 exit scenario passed. Owner review pending |
-| M03-C01 | Workspace/membership schema, bootstrap and switcher | NOT_STARTED | — |
-| M03-C02 | Tenant transaction context/RLS/composite FK tests | NOT_STARTED | — |
-| M03-C03 | Role/action/resource policies and audit infrastructure | NOT_STARTED | — |
-| M03-C04 | Invitation acceptance, deactivation, last-owner protection and team settings | NOT_STARTED | — |
-| M04-C01 | Companies CRUD/archive and client list/detail | NOT_STARTED | — |
-| M04-C02 | Contacts CRUD, company link, normalized email uniqueness and UI | NOT_STARTED | — |
-| M04-C03 | Lead capture/assignment/state machine and UI | NOT_STARTED | — |
-| M04-C04 | Duplicate suggestions, basic filters and permission regression | NOT_STARTED | — |
-| M05-C01 | Pipeline/stage configuration and settings UI | NOT_STARTED | — |
-| M05-C02 | Deal schema, contact associations, CRUD/detail UI and initial history | NOT_STARTED | — |
-| M05-C03 | Atomic lead conversion, idempotency, outbox and conversion dialog | NOT_STARTED | — |
-| M05-C04 | Move/close/reopen commands, version/history and conflict UI | NOT_STARTED | — |
-| M05-C05 | Kanban reorder/locking/rebalance, keyboard board and concurrency tests | NOT_STARTED | — |
-| M06-C01 | Activity schema/API and logging UI | NOT_STARTED | — |
-| M06-C02 | Authorized related timeline with converted history | NOT_STARTED | — |
-| M06-C03 | Tasks/assignee policy, state transitions and My Tasks UI | NOT_STARTED | — |
-| M06-C04 | Reminder schedule/generation/cancel UI and tests | NOT_STARTED | — |
-| M07-C01 | Outbox relay leases, queue persistence and reconciliation | NOT_STARTED | — |
-| M07-C02 | Reminder scheduler/worker, generation checks and retry | NOT_STARTED | — |
-| M07-C03 | Transactional email adapter for auth/invite/reminders; local catcher tests | NOT_STARTED | — |
-| M07-C04 | Once-per-deal onboarding task, dedupe and failed-job replay tests | NOT_STARTED | — |
-| M08-C01 | Allowlisted nested query builder/cursors and filter UI | NOT_STARTED | — |
-| M08-C02 | Global search FTS/trigram and scoped UI | NOT_STARTED | — |
-| M08-C03 | Dashboard metrics with fixture tests and charts | NOT_STARTED | — |
-| M08-C04 | Forecast/funnel/stage duration SQL, report UI and EXPLAIN benchmarks | NOT_STARTED | — |
-| M09-C01 | Security review and audit list UI; rate limits/failure behavior | NOT_STARTED | — |
-| M09-C02 | Structured logs/traces/metrics and health checks | NOT_STARTED | — |
-| M09-C03 | Concurrency, failure recovery, E2E and browser leak profiling | NOT_STARTED | — |
-| M09-C04 | k6 load test, evidence-based optimization and regression review | NOT_STARTED | — |
-| M10-C01 | Production images, Caddy, private network and migration pipeline | NOT_STARTED | — |
-| M10-C02 | Backup/restore procedure, alerts and staging smoke tests | NOT_STARTED | — |
-| M10-C03 | Demo seed, README/ERD/OpenAPI and release checklist | NOT_STARTED | — |
-| M10-C04 | Owner-approved deployment and live smoke/restore evidence | NOT_STARTED | — |
+| M03-C01 | Workspaces, memberships, idempotency, rate limiter, bootstrap policies, onboarding, switcher, general settings, app shell | NOT_STARTED | — |
+| M03-C02 | Shared pool and unit of work, tenant context, RLS on Tenancy tables, Identity and Health on the pool | NOT_STARTED | — |
+| M03-C03 | Request pipeline and IDs, permission table, visibility scope, member list and roles, audit append | NOT_STARTED | — |
+| M03-C04 | Teams, invitations (local delivery), deactivation, last-Owner protection, members and teams UI | NOT_STARTED | — |
+| M03-C05 | Staging skeleton: images, Caddy, migration job, staging deploy and smoke tests | BLOCKED | Waits on hosting choice (D08) |
+| M04-C01 | Companies, archive and restore, list and detail | NOT_STARTED | — |
+| M04-C02 | Contacts, email uniqueness, company link, phone input | NOT_STARTED | — |
+| M04-C03 | Leads, assignment, transitions, archive, list and detail | NOT_STARTED | — |
+| M04-C04 | Duplicate hints, basic filters, permission regression | NOT_STARTED | — |
+| M05-C01 | Pipelines, stages, settings with the template | NOT_STARTED | — |
+| M05-C02 | Deals, deal contacts, first history entry, currency lock, detail and list | NOT_STARTED | — |
+| M05-C03 | Lead conversion, idempotency, conversion dialog | NOT_STARTED | — |
+| M05-C04 | Move, close, reopen, history snapshots, `deal-won` outbox write | NOT_STARTED | — |
+| M05-C05 | Board, reorder and rebalance, keyboard board, concurrency tests | NOT_STARTED | — |
+| M06-C01 | Activities and quick log | NOT_STARTED | — |
+| M06-C02 | Timelines with converted-lead history | NOT_STARTED | — |
+| M06-C03 | Tasks, assignee policy, My Tasks | NOT_STARTED | — |
+| M06-C04 | Reminders, generations, limits | NOT_STARTED | — |
+| M07-C01 | Outbox relay, consumers, failure records, reconciliation | NOT_STARTED | — |
+| M07-C02 | Reminder delivery | NOT_STARTED | — |
+| M07-C03 | Email provider adapter; production registration and recovery | NOT_STARTED | — |
+| M07-C04 | Onboarding task handler; failed-event replay CLI | NOT_STARTED | — |
+| M07-C05 | Daily purges; Identity `purgeExpired` | NOT_STARTED | — |
+| M08-C01 | Query compiler, owner descriptors, filter builder | NOT_STARTED | — |
+| M08-C02 | Owner search; global search | NOT_STARTED | — |
+| M08-C03 | Report aggregates; dashboard | NOT_STARTED | — |
+| M08-C04 | Funnel, stage duration, EXPLAIN benchmarks | NOT_STARTED | — |
+| M09-C01 | Security review; audit list UI | NOT_STARTED | — |
+| M09-C02 | Logs, metrics, traces, alerts | NOT_STARTED | — |
+| M09-C03 | Concurrency, failure-recovery, end-to-end and memory-profile suites | NOT_STARTED | — |
+| M09-C04 | Load test and evidence-based tuning | NOT_STARTED | — |
+| M10-C01 | Production images and pipeline | NOT_STARTED | — |
+| M10-C02 | Backups, restore drill, alerts, runbooks | NOT_STARTED | — |
+| M10-C03 | Fictional demo data, README and documentation | NOT_STARTED | — |
+| M10-C04 | Owner-approved production deployment | NOT_STARTED | — |
+| M11-C01 | Erasure request and cancel; completion email | NOT_STARTED | — |
+| M11-C02 | Erasure runner, ledger, module purgers, restore re-application | NOT_STARTED | — |
+| M11-C03 | Workspace export, only if legal review requires it | NOT_STARTED | — |
 
 Non-chore work also under review: D13 (contract-first OpenAPI) and D14 (module boundaries). See [decisions](decisions.md) and their [review log entries](review-log.md).
 
-Design program: Phase 0 (repository assessment) was approved on 2026-12-04, with D15–D17 accepted. It adds no chore and changes no code. Under D16, M03-C01 starts only after the Tenancy and Audit specifications are approved. Phase 1 (product definition) was approved on 2026-12-04 (D24). Phase 2 (global architecture) was approved on 2026-12-04 with D25–D28 accepted. Phase 3 (business workflows) was approved on 2026-12-04 (D29). Phase 4 (module specifications) is in progress: every specification M03 needs is approved (D30, D32). M03-C01 can start once D01, D02, D14 and D22 are accepted and the owned-workspace cap is set. Phase 4 is complete (D30–D37): every MVP module and workspace erasure are specified, and Post-MVP charters exist. Phase 5 (cross-cutting standards) is complete (D38, D39). Phase 6 (consistency review) is complete (D40). Phase 7 (implementation planning) is next. Phase status lives in the [design program tracker](planning/design-program.md#phase-tracker).
+Design program: Phase 0 (repository assessment) was approved on 2026-12-04, with D15–D17 accepted. It adds no chore and changes no code. Under D16, M03-C01 starts only after the Tenancy and Audit specifications are approved. Phase 1 (product definition) was approved on 2026-12-04 (D24). Phase 2 (global architecture) was approved on 2026-12-04 with D25–D28 accepted. Phase 3 (business workflows) was approved on 2026-12-04 (D29). Phase 4 (module specifications) is in progress: every specification M03 needs is approved (D30, D32). M03-C01 can start once D01, D02, D14 and D22 are accepted and the owned-workspace cap is set. Phase 4 is complete (D30–D37): every MVP module and workspace erasure are specified, and Post-MVP charters exist. Phase 5 (cross-cutting standards) is complete (D38, D39). Phase 6 (consistency review) is complete (D40). Phase 7 (implementation planning) is complete (D41): revised roadmap, chore prompts and traceability matrix. Phase 8 (governance and final validation) is next. Phase status lives in the [design program tracker](planning/design-program.md#phase-tracker).
 
 ## Known limitations today
 

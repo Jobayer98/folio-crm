@@ -40,7 +40,7 @@ Problem statement, segments, personas, objectives and success measures are draft
 | R12 | Secure nested filters, stable pagination and global search. Permissions apply before any filter. | M04, M08 | Not started |
 | R13 | Dashboard and reports: open value, won value, win rate, conversion, average deal size, sales cycle, weighted forecast and stage duration. | M08 | Not started |
 | R14 | Audit critical changes. Authorized users can page through the audit log. No secrets are recorded. | M03, M09 | Not started |
-| R15 | HTTPS deployment, CI, monitoring, backup and verified restore. | M01, M09, M10 | CI done. Rest not started |
+| R15 | HTTPS deployment, CI, monitoring, backup and verified restore. | M01, M03 (staging), M09, M10 | CI done. Rest not started |
 
 ## Business rules
 

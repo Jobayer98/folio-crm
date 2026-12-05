@@ -37,7 +37,7 @@ Each objective is the root of the traceability chain (objective → requirement 
 | OBJ-02 | Qualified leads become customers and deals in one step, without retyping | R06, R04 | Lead conversion rate, as already defined in [report definitions](../requirements.md#report-definitions) |
 | OBJ-03 | Follow-ups happen on time | R09, R10, R11 | Share of tasks completed by their due date; reminders sent versus due |
 | OBJ-04 | Managers see pipeline and results without asking | R07, R08, R12, R13 | Workspaces where a Manager or Owner views the dashboard weekly (needs usage measurement; see §7) |
-| OBJ-05 | Each business's data is private and its history is kept | R02, R03, R14 | Cross-workspace exposure incidents. The requirement is zero; this is a release gate, not a target to trade off |
+| OBJ-05 | Each business's data is private and its history is kept | R01, R02, R03, R14 | Cross-workspace exposure incidents. The requirement is zero; this is a release gate, not a target to trade off |
 | OBJ-06 | A small team can operate Folio cheaply and reliably | R15, D08 | Monthly hosting cost; restore drill passes; RPO 24 h and RTO 2 h met |
 
 ## 4. Target segments

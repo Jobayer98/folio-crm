@@ -45,7 +45,7 @@ Everything runs on **one server** at first (D08). That keeps cost low but gives 
 | Data | PostgreSQL 16, Redis 7 | BullMQ (M05–M07) |
 | Tooling | pnpm workspaces, Turborepo, Biome, Docker Compose, GitHub Actions, Redocly CLI, openapi-typescript | Container image scanning (M10) |
 | Testing | `node:test`, Testcontainers, Playwright (Chromium) | k6 load tests (M09). Vitest and Supertest, listed earlier, are not used |
-| Operations | Local only | Pino, OpenTelemetry (M09); Caddy, encrypted off-site backups (M10, blocked on D08). See [deployment](architecture/deployment.md) and [observability](standards/observability.md) |
+| Operations | Local only | Pino, OpenTelemetry (M09); Caddy (M03 staging, M10 production), encrypted off-site backups (M10); both blocked on D08. See [deployment](architecture/deployment.md) and [observability](standards/observability.md) |
 
 Versions are pinned in the lockfile (Node 22.15.0, pnpm 12.14.0).
 

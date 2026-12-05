@@ -22,16 +22,16 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 | **Users can today (locally)** | Register, verify email, sign in and out, and reset a password |
 | **Not yet** | Workspaces, CRM records, reports, deployment |
 | **Next** | M03: workspaces, roles and teams. The isolation everything else depends on |
-| **Progress** | 6 of 40 chores done, 1 in review. [Details](progress.md) |
-| **Design program** | Full-product design started 2026-12-04. Phases 0–3 approved. Phase 4 (module specifications) in progress: Phases 0–6 approved: every MVP module is specified, standards are set, and the documents were checked against each other and corrected (D40). Phase 7 (implementation planning) is next. M03 waits only on D01, D02, D14, D22 and the workspace cap. M03 waits for its own specifications (D16). [Plan and tracker](planning/design-program.md) |
+| **Progress** | 6 of 45 chores done, 1 in review. [Details](progress.md) |
+| **Design program** | Full-product design started 2026-12-04. Phases 0–7 approved: every MVP module is specified, standards are set, the documents were checked against each other (D40), and the roadmap, chore prompts and traceability matrix were revised to match (D41). Phase 8 (governance and final validation) is next. M03 waits only on D01, D02, D14, D22 and the workspace cap. [Plan and tracker](planning/design-program.md) |
 
 ```mermaid
 flowchart LR
   M01[M01 Foundation ✅] --> M02[M02 Auth 🟡] --> M03[M03 Tenancy] --> M04[M04 Customers & leads] --> M05[M05 Sales pipeline]
-  M05 --> M06[M06 Activities & tasks] --> M07[M07 Reminders & email] --> M08[M08 Search & reports] --> M09[M09 Hardening] --> M10[M10 Release]
+  M05 --> M06[M06 Activities & tasks] --> M07[M07 Reminders & email] --> M08[M08 Search & reports] --> M09[M09 Hardening] --> M10[M10 Release] --> M11[M11 Customer readiness]
 ```
 
-Estimated 19–29 focused development days in total. See the [roadmap](MVP-IMPLEMENTATION-PLAN.md).
+Estimated 25–35 focused development days in total. M11 (workspace erasure) must be done before real customers. See the [roadmap](MVP-IMPLEMENTATION-PLAN.md).
 
 ## Waiting on you
 
@@ -70,7 +70,7 @@ More: [architecture](architecture.md).
 |---|---|---|
 | A workspace sees another's data | Database row-level security plus cross-workspace tests on every feature | Built in M03 |
 | Deployment problems found late | Staging from M03 once hosting is chosen (D38) | Waiting on hosting choice |
-| Double-processing (duplicate conversion, duplicate reminders) | Idempotency keys, version checks, deduplicated jobs | M05, M07 |
+| Double-processing (duplicate conversion, duplicate reminders) | Idempotency keys, version checks, deduplicated jobs | M03, M05, M07 |
 | Performance targets unproven | Load test in M09 | Not measured |
 | Single server outage | Daily encrypted off-site backups, tested restore (lose ≤ 24 h, recover in ≤ 2 h) | M10 |
 

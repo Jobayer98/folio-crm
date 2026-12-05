@@ -1,13 +1,13 @@
 # Traceability matrix
 
-Status: Draft for owner review (design program Phase 7, 2026-12-05). Criteria, test and chore columns are derived by script from the module criteria files and the chore lines in [prompt.md](../prompt.md), then reviewed; objective and parent columns are maintained by hand. Re-check after any specification or chore change.
+Status: Approved 2026-12-05 (D41), design program Phase 7. Criteria, test and chore columns are derived by script from the module criteria files and the chore lines in [prompt.md](../prompt.md), then reviewed; objective and parent columns are maintained by hand. Re-check after any specification or chore change.
 Purpose: show, for every MVP requirement, why it exists (objective), how it is proven (acceptance criteria and tests) and when it is built (chore), and expose anything that breaks the chain.
 Depends on: [vision](../product/vision.md) (`OBJ-*`), [requirements](../requirements.md) (`R*`), [scope](../product/scope.md) (`CAP-*`), [module specifications](../modules/README.md) (`REQ-*`, `AC-*`, `TC-*`), [revised roadmap](../MVP-IMPLEMENTATION-PLAN.md) (chores), [testing](../testing.md#traceability) (how tests carry IDs).
 Authoritative for: the links between these IDs. Each ID is defined in its own document.
 
 ## In plain terms
 
-Every feature traces back to a business objective and forward to the tests that prove it and the chore that builds it. The chain is: **objective → product requirement → module requirement → acceptance criteria → chore → test cases**. The checks at the end confirm there are no orphans: no requirement without tests, no chore without a reason, no feature without an objective. One small gap was found: account sign-in (R01) was never tied to an objective. It is proposed for OBJ-05 below. Building the matrix also corrected the chore list: every acceptance criterion now belongs to exactly one chore (§5).
+Every feature traces back to a business objective and forward to the tests that prove it and the chore that builds it. The chain is: **objective → product requirement → module requirement → acceptance criteria → chore → test cases**. The checks at the end confirm there are no orphans: no requirement without tests, no chore without a reason, no feature without an objective. One small gap was found: account sign-in (R01) was never tied to an objective. It now traces to OBJ-05 (D41). Building the matrix also corrected the chore list: every acceptance criterion now belongs to exactly one chore (§5).
 
 ## 1. Objectives to product requirements
 
@@ -17,7 +17,7 @@ Every feature traces back to a business objective and forward to the tests that 
 | OBJ-02 Qualified leads become customers in one step | R04, R06 | CAP-006–CAP-008, CAP-010 |
 | OBJ-03 Follow-ups happen on time | R09, R10, R11 | CAP-014–CAP-017 |
 | OBJ-04 Managers see pipeline and results | R07, R08, R12, R13 | CAP-011–CAP-013, CAP-018–CAP-020 |
-| OBJ-05 Data is private and its history is kept | R01 (proposed, see §4), R02, R03, R14 | CAP-001–CAP-005, CAP-032 (before real customers) |
+| OBJ-05 Data is private and its history is kept | R01 (D41), R02, R03, R14 | CAP-001–CAP-005, CAP-032 (before real customers) |
 | OBJ-06 Cheap, reliable operation | R15 | CAP-021–CAP-023 |
 
 ## 2. Module requirements to criteria, chores and tests
@@ -32,8 +32,8 @@ Every feature traces back to a business objective and forward to the tests that 
 | REQ-IDN-002 | R01 | OBJ-05 | AC-IDN-003 | M02 (built) | TC-IDN-003 |
 | REQ-IDN-003 | R01 | OBJ-05 | AC-IDN-004, AC-IDN-010 | M02 (built) | TC-IDN-004, TC-IDN-010 |
 | REQ-IDN-004 | R01 | OBJ-05 | AC-IDN-005 | M02 (built) | TC-IDN-005 |
-| REQ-IDN-005 | R01 | OBJ-05 | No criterion written (retrospective); exercised by the M02 session suite | M02 (built) | Existing M02 suite |
-| REQ-IDN-006 | R01 | OBJ-05 | No criterion written (retrospective); exercised by the M02 session suite | M02 (built) | Existing M02 suite |
+| REQ-IDN-005 | R01 | OBJ-05 | None: accepted retrospectively (D41); exercised by the M02 session suite | M02 (built) | Existing M02 suite |
+| REQ-IDN-006 | R01 | OBJ-05 | None: accepted retrospectively (D41); exercised by the M02 session suite | M02 (built) | Existing M02 suite |
 | REQ-IDN-007 | R01 | OBJ-05 | AC-IDN-006 | M02 (built) | TC-IDN-006 |
 | REQ-IDN-008 | R01 | OBJ-05 | AC-IDN-007 | M02 (built) | TC-IDN-007 |
 | REQ-IDN-009 | R01 | OBJ-05 | AC-IDN-008 | M02 (built) | TC-IDN-008 |
@@ -223,7 +223,7 @@ These chores exist for non-functional requirements and operations, traced to R15
 | Every acceptance criterion is owned by exactly one chore | Yes, after Phase 7 corrections (278 non-Identity criteria; Identity's 10 belong to M02). Before: AC-PLT-006 had no chore, AC-LEA-004 had two, and eleven criteria were assigned to a chore before the behaviour they test existed (AC-CUS-013, 014, 016, 018–020, 024, 025, 027, 030 to company chore M04-C01; AC-SAL-035, AC-LEA-015, AC-ENG-036, AC-ANL-029, 030 to chores that precede part of what they check) |
 | Every test case is cited by a criterion or assigned to a chore | Yes. TC-PLT-011 and TC-ANL-006 have no criterion and are assigned directly (§3) |
 | Roadmap test rows match owned criteria | Yes, after adding TC-LEA-004 and 007 to M05, TC-ENG-005 to M06 and TC-ENG-008 to M07 |
-| Milestone labels agree between specifications and roadmap | **No: TC-ANL-006 is labelled M09 in the Analytics specification; the roadmap runs it in M08-C04 and again in M09-C04.** Owner to confirm; the specification label is updated on approval |
-| Every product requirement maps to an objective | **No: R01 maps to none.** Proposed: add R01 to OBJ-05, since secure accounts are the first condition of private data |
+| Milestone labels agree between specifications and roadmap | Yes. TC-ANL-006 was labelled M09 in the Analytics specification; it now runs in M08-C04 and again in M09-C04 (D41) |
+| Every product requirement maps to an objective | Yes. R01 had none; it now maps to OBJ-05, since secure accounts are the first condition of private data (D41) |
 | Every MVP capability maps to a product requirement | Yes (CAP-021–CAP-023 to R01, R02, R11 and R15) |
-| Built Identity behaviour with no written criterion | REQ-IDN-005 (sign-out) and REQ-IDN-006 (current identity) are exercised by the M02 session suite but have no `AC-*`. Proposed: accept as retrospective; add criteria only if the behaviour changes |
+| Built Identity behaviour with no written criterion | REQ-IDN-005 (sign-out) and REQ-IDN-006 (current identity) are exercised by the M02 session suite but have no `AC-*`. Accepted as retrospective (D41); criteria are added only if the behaviour changes |

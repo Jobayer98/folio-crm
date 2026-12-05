@@ -163,7 +163,7 @@ Proposed targets (measured in M09 with the requirements' load: 100,000 records p
 | TC-ANL-003 | Integration | Cursor paging: stability, ties, nulls, tampering, cross-workspace reuse |
 | TC-ANL-004 | Integration | Search ranking, limits, scope |
 | TC-ANL-005 | Integration with fixtures | Each metric against hand-computed fixtures, including timezone boundaries, reopened deals, archived records, zero denominators |
-| TC-ANL-006 | Performance (M09) | EXPLAIN plans on seeded data; index decisions recorded |
+| TC-ANL-006 | Performance (M08-C04; re-run in M09-C04, D41) | EXPLAIN plans on seeded data; index decisions recorded |
 | TC-ANL-007 | Contract | Every operation and error |
 | TC-ANL-008 | Browser | Filter builder, URL sharing, search keyboard use, dashboard states, chart table alternatives |
 
