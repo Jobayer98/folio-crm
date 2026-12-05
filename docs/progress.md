@@ -7,9 +7,9 @@ Status: Living document. Last updated 2026-12-05.
 | | |
 |---|---|
 | **Current milestone** | M03 Tenancy & platform base: not started. M02 approved 2026-12-05 (D44) |
-| **Waiting on the owner** | Nothing blocks M03-C02 to C04 (D44, D45). Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M03-C02: shared pool and unit of work, tenant context, RLS on Tenancy tables (in progress) |
-| **Overall** | 2 of 11 milestones complete. 8 of 45 chores DONE |
+| **Waiting on the owner** | Decide whether to mark Identity gap I-4 fixed and whether to commit the `pnpm-workspace.yaml` release-age exemptions. Nothing else blocks M03-C03 and C04 (D44, D45). Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
+| **Next chore** | M03-C03: request pipeline and IDs, permission table, visibility scope, member list and roles, audit append (in progress) |
+| **Overall** | 2 of 11 milestones complete. 9 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
 What a user can do today, locally: register, verify their email, sign in, stay signed in across tabs, sign out, and reset a forgotten password. There are no workspaces or CRM records yet.
@@ -46,7 +46,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 | M02-C03 | Login/refresh/logout, cookies/CSRF and client session handling, plus auth UI Phases 1–2 | DONE | Owner approval recorded in the M02-C04 review (2026-12-03) |
 | M02-C04 | Forgot/reset UI/API, replay and rate-limit tests | DONE | Owner approved 2026-12-05 (D44). 14 tests passed; M02 exit scenario passed |
 | M03-C01 | Workspaces, memberships, idempotency, rate limiter, bootstrap policies, onboarding, switcher, general settings, app shell | DONE | Owner approved 2026-12-05, with DESIGN.md and the listed deviations. See the [review log](review-log.md) |
-| M03-C02 | Shared pool and unit of work, tenant context, RLS on Tenancy tables, Identity and Health on the pool | NOT_STARTED | — |
+| M03-C02 | Shared pool and unit of work, tenant context, RLS on Tenancy tables, Identity and Health on the pool | DONE | Owner approved 2026-12-05. See the [review log](review-log.md) |
 | M03-C03 | Request pipeline and IDs, permission table, visibility scope, member list and roles, audit append | NOT_STARTED | — |
 | M03-C04 | Teams, invitations (local delivery), deactivation, last-Owner protection, members and teams UI | NOT_STARTED | — |
 | M03-C05 | Staging skeleton: images, Caddy, migration job, staging deploy and smoke tests | BLOCKED | Waits on hosting choice (D08) and trusted proxies (D23) |

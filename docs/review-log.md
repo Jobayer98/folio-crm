@@ -790,3 +790,24 @@ Next proposed chore: M03-C02, after approval of M03-C01.
 ### 2026-12-05 · M03-C01 · APPROVED
 
 The owner approved M03-C01 as reviewed, including `apps/web/DESIGN.md`, native selects for currency and time zone, the "Continue to your workspace" sign-in step, and the carried deviations (audit clause in M03-C03, retries counted by the creation limit, 400 for malformed workspace IDs). Committed at the owner's request. Next: M03-C02.
+
+### 2026-12-05 · M03-C02 · REVIEW
+
+Summary: Every API context now uses one PostgreSQL pool, one unit of work and one Redis command client per process (D22). The unit of work joins nested participants into one transaction, runs after-commit callbacks only after a successful commit, and retries retry-safe work on serialization failures and deadlocks. Identity and Health moved onto the shared pool and client; Identity's rate limits moved onto the shared limiter, which fixes Identity gap I-4 (Retry-After is the remaining window). The architecture gate now rejects any pool or Redis client created outside Platform (BR-PLT-001).
+Contract: no API change. `pnpm api:check` → exit 0; `pnpm api:diff fd3f0d7` → no changes.
+Files changed: created `apps/api/src/platform/redis.ts`, `apps/api/tests/platform.test.mjs`. Updated `apps/api/src/platform/{database,rate-limit,module,public}.ts`, `apps/api/src/auth/{http,sessions,registration}.ts`, `apps/api/src/health/module.ts`, `tests/architecture.test.mjs` (new rule and fixture cases), `apps/api/tests/tenancy.test.mjs` (TC-TEN-004 subtest; limiter construction), `apps/api/tests/recovery.mjs` (Retry-After assertion now expects the remaining window, 3501–3600 s, instead of exactly 3600, per Platform §5 and I-4), `docs/progress.md`, this log.
+Migrations: none. RLS for workspaces, memberships and idempotency keys shipped with M03-C01 (needed by its bootstrap policies); this chore proves it fails closed.
+Checks (2026-12-05):
+- `pnpm lint` → exit 0 (206 files); `pnpm typecheck` → exit 0; `pnpm build` → exit 0; `pnpm architecture:check` → 2 of 2 pass.
+- `pnpm test` → exit 0, 27 of 27 (database 3; API, web and workspace 24), including the M02 health, registration, session and recovery suites on the shared pool and limiter, and the M03-C01 Tenancy and browser tests.
+- New: TC-PLT-001 (AC-PLT-001 peak app connections 1–3 with `DB_POOL_MAX=3` while 60 concurrent requests hit health, auth and tenancy routes; AC-PLT-002 same backend PID, no context and no rows on reuse; AC-PLT-004 nested writes and after-commit skipped on rollback, callback sees committed rows; retries 2 then 3 attempts for retry-safe work, 1 otherwise); TC-PLT-002 (AC-PLT-003: workspaces, memberships and idempotency keys return no rows and refuse inserts without context or with an empty setting, and with A's context never show or accept B's rows); TC-TEN-004 (AC-TEN-020 and the workspace-route part of AC-TEN-021: B's ID returns the same 404 code and message as a random ID on GET, GET /me and PATCH, and B is unchanged; AC-TEN-022, AC-TEN-023; the composite erasure-requester foreign key rejects a membership of another workspace).
+Not covered in this chore, by dependency: AC-TEN-024 (team-member composite FK) and the membership, team and invitation IDs of AC-TEN-021 need tables and routes that M03-C03 and M03-C04 create; they are tested there. Not run: browser checks beyond the regression suite (no UI change), Swagger (no API change), `pnpm audit` (no dependency change).
+Manual test steps: (1) start services and the API with `DB_POOL_MAX=2`; sign in and open several workspace pages and `/api/v1/health/ready` in parallel; `select count(*) from pg_stat_activity where usename = 'folio_app'` never exceeds 2. (2) `docker compose pause redis`; `/api/v1/health/ready` → 503 and sign-in → 503; unpause; both recover. (3) Trigger the forgot-password limit; the 429's `Retry-After` is under 3600 when retried a minute later.
+Security and performance notes: tenant context is only ever set by the unit of work, transaction-local; a nested unit cannot change it. Post-commit callbacks cannot roll back a commit and their failures are logged without detail. One pool replaces up to four per process, so the connection budget in deployment §5 now holds as written.
+Open items for the owner: (1) mark Identity gap I-4 as fixed in the Identity specification (approved document; change needs your approval); (2) the uncommitted `pnpm-workspace.yaml` release-age exemptions from the UI package install.
+Uncommitted: yes, every file above.
+Next proposed chore: M03-C03, after approval.
+
+### 2026-12-05 · M03-C02 · APPROVED
+
+The owner approved M03-C02 as reviewed. Committed at the owner's request. Still open: marking Identity gap I-4 fixed in the Identity specification, and the uncommitted `pnpm-workspace.yaml` release-age exemptions. Next: M03-C03.
