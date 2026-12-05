@@ -1,6 +1,6 @@
 # MVP roadmap
 
-Status: Proposed plan, used for execution. Milestone M01 approved. Live status is in [progress.md](progress.md).
+Status: Revised in design program Phase 7 (draft for owner review, 2026-12-05) to match the approved module specifications. M01 approved; M02 in review. Live status is in [progress.md](progress.md), the only status source.
 
 ## Goal
 
@@ -14,24 +14,25 @@ Sign-in, testing, deployment and operational safeguards support the MVP. Manuall
 
 ## Milestones at a glance
 
-Size is in focused development days. These are estimates, not commitments. Requirement IDs refer to [requirements.md](requirements.md).
+Size is in focused development days: estimates, not commitments. Requirement IDs refer to [requirements.md](requirements.md); every module requirement's chore is in the [traceability matrix](planning/traceability-matrix.md). Status lives only in [progress.md](progress.md).
 
-| # | Milestone | Requirements | Size | Status | Main risk |
-|---|---|---|---|---|---|
-| M01 | Foundation | R15 (CI) | 1–2 d | ✅ Done | — |
-| M02 | Authentication | R01 | 2–3 d | 🟡 In review | Session or token flaws let an attacker take over accounts |
-| M03 | Tenancy, roles & teams | R02, R03, R14 (audit infrastructure) | 2–3 d | Not started | One workspace's data leaking into another. Every later milestone depends on this isolation |
-| M04 | Leads, contacts & companies | R04, R05, R12 (basic filters) | 2–3 d | Not started | Duplicate contacts, or records visible to the wrong role |
-| M05 | Conversion, pipelines & Kanban | R06, R07, R08 | 3–4 d | Not started | Concurrent edits causing double conversion or lost deal history. The most complex milestone |
-| M06 | Activities & tasks | R09, R10, R11 (scheduling) | 1–2 d | Not started | Timeline showing activity on records the user should not see |
-| M07 | Reminders & background jobs | R11 (delivery), R01/R02 (real email) | 2–3 d | Not started | Lost or duplicated reminders when a worker or Redis fails |
-| M08 | Filters, search & analytics | R12, R13 | 3–4 d | Not started | Wrong report numbers, or filters bypassing permissions |
-| M09 | Production hardening | R14 (audit list), R15 (monitoring) | 2–3 d | Not started | Performance targets missed under realistic load |
-| M10 | Deployment & release | R15 | 1–2 d | Not started | First real deployment happens last. See risk note below |
+| # | Milestone | Requirements | Size | Main risk |
+|---|---|---|---|---|
+| M01 | Foundation | R15 (CI) | 1–2 d | — |
+| M02 | Authentication | R01 | 2–3 d | Account takeover through session or token flaws |
+| M03 | Tenancy, roles, teams, audit, platform base, staging | R02, R03, R14, R15 | 4–5 d | A workspace seeing another's data; every later milestone depends on this |
+| M04 | Companies, contacts, leads | R04, R05, R12 (basic) | 2–3 d | Records visible to the wrong role; duplicate contacts |
+| M05 | Pipelines, deals, board, lead conversion | R06, R07, R08 | 3–4 d | Concurrency: double conversion, corrupted board or history |
+| M06 | Activities, timelines, tasks, reminder scheduling | R09, R10, R11 | 2 d | Timelines leaking hidden records |
+| M07 | Background processing, reminders, email, purges | R11, R01–R02 (real email) | 3–4 d | Lost or duplicated work when the worker or Redis fails |
+| M08 | Filters, search, dashboard, reports | R12, R13 | 3–4 d | Wrong numbers, or filters escaping visibility |
+| M09 | Hardening | R14 (audit list), R15 (monitoring) | 2–3 d | Targets missed under realistic load |
+| M10 | Production release | R15 | 1–2 d | First production deploy and restore |
+| M11 | Customer readiness | CAP-032, D24 G3, D25 | 2–3 d | Erasure that misses data, or brings it back after a restore |
 
-**Total:** 19–29 focused days, roughly 4–6 full-time weeks, plus unplanned learning and debugging.
+**Total:** 25–35 focused days (was 19–29). The increase comes from scope the specifications made explicit: idempotency and the request pipeline in M03, the staging skeleton (D38), background-job purges, and the new M11. Unplanned learning and debugging come on top.
 
-**Risk note (architect's view):** there is no staging environment until M10-C02. Hosting, HTTPS, backups and the deploy pipeline (R15) are therefore exercised for the first time at the end. Deploying a skeleton to staging earlier would surface these problems sooner. This needs an owner decision, and hosting, domain and email provider are still unselected. See [decisions](decisions.md). **Decided (D38):** deploy the M03 skeleton to staging as soon as hosting is chosen; this plan is revised in design program Phase 7.
+**Before real customers.** M10 delivers a deployed, demonstrable MVP. Onboarding real customers additionally requires M11 and the open legal items (jurisdiction, retention, Identity I-1 and I-2).
 
 ## Milestone details
 
@@ -60,115 +61,167 @@ Foundation also owns the OpenAPI tooling. D13 adds modular YAML contracts, bundl
 
 **Exit gate:** a user can securely register, verify, sign in, refresh and sign out. The technical scenario passed. M02-C04 awaits owner approval.
 
-### M03 — Multi-tenancy, roles & teams
+### M03 — Tenancy, roles, teams, audit and platform base
 
-**Tables:** `workspaces`, `workspace_memberships`, `teams`, `team_members`, `invitations`, `audit_logs`
+| | |
+|---|---|
+| Objective | Private workspaces with fixed roles and teams, enforced in every request and in the database, plus the shared platform every later module uses |
+| Chores | **C01** workspaces and memberships, idempotency, rate limiter, context-keyed bootstrap policies, onboarding, switcher, general settings, app shell on shadcn/ui (D38). **C02** shared pool and unit of work, tenant context, RLS on Tenancy tables, Identity and Health moved onto the pool. **C03** request pipeline and request IDs, permission table, visibility scope, member list and role changes, audit storage and append. **C04** teams, invitations (local delivery, D26), deactivation, last-Owner protection, members and teams UI. **C05** staging skeleton: images, Caddy, migration job, staging deploy and smoke tests (blocked on D08) |
+| Out of scope | Erasure (M11), bulk reassignment (CAP-043), departments and custom roles (CAP-042), real email (M07) |
+| Depends on | M02 approved; D01, D02, D14, D22 accepted; owned-workspace cap set (W3); D08 for C05 only |
+| Requirements | REQ-TEN-001–014 (REQ-TEN-004: Tenancy's `lockCurrency` only; Sales calls it in M05); REQ-AUD-001–003, 005; REQ-PLT-001–006; REQ-IDN-011, 012 |
+| Database | `workspaces`, `workspace_memberships`, `teams`, `team_members`, `invitations`, `audit_logs`, `idempotency_keys`; RLS and context-keyed policies ([Tenancy §F](modules/tenancy/specification.md#f-database-design), [Audit §F](modules/audit/specification.md#f-database-design), [Platform §2, §4](modules/platform/specification.md)) |
+| API | [Tenancy §G](modules/tenancy/specification.md#g-api-design) except erasure operations |
+| UI | Onboarding, workspace switcher, settings (general, members, invitations, teams), invitation acceptance, app shell |
+| Security | Threat model §3; AC-TEN-050 (CSRF), AC-TEN-051 (stored XSS); RLS with the restricted app role; pool-reuse tests |
+| Tests | TC-TEN-001–010, TC-AUD-001–003, TC-PLT-001–006; criteria AC-TEN-001–052, 057, AC-AUD-001–008, AC-PLT-001–014 |
+| Exit gate | Two seeded workspaces cannot read, write or link each other's data through any path; every M03 criterion passes; staging (C05) deployed if hosting exists |
+| Risks | RLS mistakes; bootstrap policies too broad; pipeline step skipped by a controller |
+| Rollback | Additive migrations; forward fixes only; staging can be rebuilt from images |
 
-- [ ] Create a workspace with its owner atomically; switch between workspaces
-- [ ] Fixed roles and action/resource policies
-- [ ] Invitations, membership deactivation, teams and explicit manager assignments
-- [ ] Enforce active membership on every request; protect the last owner
-- [ ] Tenant-scoped data access, row-level security and composite foreign keys
-- [ ] Workspace switcher and team/settings screens
-- [ ] Audit infrastructure, logging membership and role changes from the start
-- [ ] Tests for cross-tenant reads/writes, role restrictions and inactive memberships
+### M04 — Companies, contacts and leads
 
-**Exit gate:** two seeded workspaces cannot access or link to each other's data.
+| | |
+|---|---|
+| Objective | Teams capture leads and keep clean customer records within their visibility |
+| Chores | **C01** companies. **C02** contacts, email uniqueness, company link, `libphonenumber-js` and phone input (D33). **C03** leads, assignment, transitions, archive. **C04** duplicate hints, basic filters, permission regression across Customers and Leads |
+| Out of scope | Merge (CAP-034), import and export (CAP-030, CAP-031), custom fields, nested filters (M08) |
+| Depends on | M03 complete; D03 accepted |
+| Requirements | REQ-CUS-001–008; REQ-LEA-001–007, 009 |
+| Database | `companies`, `contacts`, `leads` ([Customers §F](modules/customers/specification.md#f-database-design), [Leads §F](modules/leads/specification.md#f-database-design)) |
+| API | [Customers §G](modules/customers/specification.md#g-api-design); [Leads §G](modules/leads/specification.md#g-api-design) except `convertLead` |
+| UI | Company, contact and lead lists and details, create and edit dialogs, duplicate-hint panel, lead status control |
+| Security | Threat model §3a; no total counts; escaped search text |
+| Tests | TC-CUS-001–008, TC-LEA-001–005, 007, 008 |
+| Exit gate | A Rep captures and qualifies a lead; authorized members manage customer records; every M04 criterion passes |
+| Risks | Phone parsing edge cases; scope leaks through hints or filters |
+| Rollback | Additive migrations; forward fixes only |
 
-### M04 — Leads, contacts & companies
+### M05 — Pipelines, deals, board and lead conversion
 
-**Tables:** `leads`, `contacts`, `companies`
+| | |
+|---|---|
+| Objective | Deals move through each business's own pipeline, and qualified leads convert in one safe step |
+| Chores | **C01** pipelines, stages, settings with the template. **C02** deals, contacts, first history entry, currency lock, detail and list. **C03** lead conversion with idempotency and the dialog. **C04** move, close, reopen, history snapshots, `deal-won` outbox write (outbox table and `outbox.add`). **C05** board, reorder and rebalance, keyboard board, concurrency tests |
+| Out of scope | Relay and consumers (M07), products and quotes, automation |
+| Depends on | M04 complete; D05 accepted for stage probabilities |
+| Requirements | REQ-SAL-001–013; REQ-LEA-008; REQ-CUS-009; REQ-TEN-004; REQ-PLT-010 (producer side) |
+| Database | `pipelines`, `pipeline_stages`, `deals`, `deal_contacts`, `deal_stage_history`, `outbox_events`; lead converted-record FKs |
+| API | [Sales §G](modules/sales/specification.md#g-api-design); `convertLead` |
+| UI | Pipeline settings, deal detail, close dialog, board with list view, conversion dialog |
+| Security | Threat model §3b; lock order and version checks; idempotency scope |
+| Tests | TC-SAL-001–008, TC-LEA-004, 006, 007, TC-PLT-007 (producer) |
+| Exit gate | Lead → contact and company → deal → won or lost works end to end with no duplicate conversion or missing history |
+| Risks | Deadlocks under contention; rebalance bugs |
+| Rollback | Additive migrations; forward fixes only |
 
-- [ ] Company and contact create/edit/archive with ownership
-- [ ] Manual lead capture, assignment and qualification
-- [ ] Lead states NEW → CONTACTED → QUALIFIED; disqualify from an open state with a reason
-- [ ] Duplicate suggestions within a workspace; never silently merge or overwrite
-- [ ] Unique email per active contact within a workspace
-- [ ] Basic list filters, pagination, detail forms and audit entries
-- [ ] Tests for state transitions, ownership and tenant-safe relationships
+### M06 — Activities, timelines, tasks and reminder scheduling
 
-**Exit gate:** a rep can capture and qualify a lead; authorized users can manage customer records.
+| | |
+|---|---|
+| Objective | Teams record what happened and plan what happens next |
+| Chores | **C01** activities and quick log. **C02** timelines (W11 composition, TA-2 capabilities, `convertedLeadsFor`). **C03** tasks, assignee policy, My Tasks. **C04** reminders, generations, limits |
+| Out of scope | Reminder delivery (M07), in-app notifications |
+| Depends on | M05 complete |
+| Requirements | REQ-ENG-001–007, 010; REQ-LEA-010 |
+| Database | `activities`, `tasks`, `reminders` |
+| API | [Engagement §G](modules/engagement/specification.md#g-api-design) |
+| UI | Timeline, tasks panel, My Tasks, task dialog |
+| Security | Threat model §3c (timeline and assignment threats) |
+| Tests | TC-ENG-001–005, 007; activity and task parts of TC-ENG-008 |
+| Exit gate | A Rep logs interactions, schedules follow-ups and completes tasks; timelines show only visible history |
+| Risks | Timeline query cost for large companies |
+| Rollback | Additive migrations; forward fixes only |
 
-### M05 — Lead conversion, custom pipelines & Kanban
+### M07 — Background processing, reminders, email and purges
 
-**Tables:** `pipelines`, `pipeline_stages`, `deals`, `deal_contacts`, `deal_stage_history`, `idempotency_keys`, `outbox_events`
+| | |
+|---|---|
+| Objective | Work that happens later is never lost, never doubled in the database, and real email is sent |
+| Chores | **C01** relay, consumers, failure records, reconciliation, relay role, worker readiness. **C02** reminder delivery with `deliveryAddress`. **C03** email provider adapter; event-based verification, reset and invitation email (D26); production registration and recovery enabled (blocked on D11). **C04** onboarding task handler and failed-event replay CLI. **C05** daily purges and Identity `purgeExpired` |
+| Out of scope | Notifications, bounce handling, automation |
+| Depends on | M06 complete; D06, D07, D11 accepted |
+| Requirements | REQ-PLT-010–012; REQ-ENG-008, 009; REQ-IDN-013 |
+| Database | `processed_events`, `event_handler_failures`; `source` columns on tasks |
+| API | No new public operations |
+| UI | Unassigned onboarding tasks tab; nothing else |
+| Security | Threat model §3c; tenant context from persisted events |
+| Tests | TC-PLT-007–010, TC-ENG-005, 006, 008 |
+| Exit gate | Pending reminders and events recover after worker and Redis failures without duplicate database effects |
+| Risks | Provider deliverability; duplicate emails (accepted, D07) |
+| Rollback | Disable the worker to stop sending; events stay in the outbox |
 
-- [ ] Configurable pipelines with OPEN, WON and LOST stages; at least one active stage of each
-- [ ] Deal create/edit, contact associations and one optional primary contact
-- [ ] Convert a qualified lead in one transaction: lock the lead, find or create contact and optional company, optionally create a deal and its history, mark converted, write audit and event
-- [ ] Safe retries: an identical retry returns the original result; a conflicting request is rejected
-- [ ] Move deals with version checks, stage validation, history, audit and events
-- [ ] Won/lost/reopen; loss reason required; closing values preserved
-- [ ] Kanban ordering with safe concurrent reordering
-- [ ] Conversion dialog, pipeline settings, deal details and drag-and-drop board
-- [ ] Tests for concurrent conversion, rollback, stale updates, invalid moves and stage archival
+### M08 — Filters, search, dashboard and reports
 
-**Exit gate:** lead → contact/company → deal → won/lost works end to end, with no duplicate conversion or missing history.
+| | |
+|---|---|
+| Objective | Members find records and see honest numbers within their scope |
+| Chores | **C01** query compiler (Platform §11), owner descriptors, query operations, filter builder. **C02** owner search, global search. **C03** report aggregates, dashboard. **C04** funnel, stage duration, EXPLAIN benchmarks |
+| Out of scope | Saved views, exports, custom-field filters |
+| Depends on | M07 complete; D05 confirmed |
+| Requirements | REQ-ANL-001–007; REQ-PLT-014 |
+| Database | Search indexes only from measured plans |
+| API | [Analytics §G](modules/analytics/specification.md#g-api-design) |
+| UI | Filter builder, header search, dashboard, reports |
+| Security | Threat model §3d |
+| Tests | TC-ANL-001–008, TC-PLT-011. TC-ANL-006 (EXPLAIN plans) runs in C04 and again in M09-C04; the Analytics specification labels it M09 (owner to confirm) |
+| Exit gate | Managers search and report on their data; fixture totals match exactly |
+| Risks | Query performance at 100,000 records |
+| Rollback | No schema changes beyond indexes |
 
-### M06 — Activity timeline & tasks
+### M09 — Hardening
 
-**Tables:** `activities`, `tasks`, `reminders`
+| | |
+|---|---|
+| Objective | Prove security, reliability and performance before production |
+| Chores | **C01** security review and audit list UI. **C02** observability per the standard. **C03** concurrency, failure-recovery, end-to-end and memory-profile suites. **C04** load test and evidence-based tuning |
+| Out of scope | New features |
+| Depends on | M08 complete |
+| Requirements | REQ-AUD-004; R15 monitoring; non-functional targets |
+| Database | Indexes from load-test evidence only |
+| API | `listAuditEntries` |
+| UI | Audit log |
+| Security | Full threat-model review; release security gate ([security](security.md#security-gate-for-every-chore)) |
+| Tests | TC-AUD-004; all suites; k6 |
+| Exit gate | Critical tests pass; known security and reliability issues resolved or recorded |
+| Risks | Targets missed under load |
+| Rollback | Revert tuning changes |
 
-- [ ] Log calls, meetings, emails and notes against exactly one CRM record
-- [ ] Related customer timeline, including converted lead history, with permission checks and no duplicates
-- [ ] Tasks with assignee, due date, priority, completion and cancellation; overdue is calculated
-- [ ] Assignees must be active and allowed to see the target record
-- [ ] Reminder schedules with reschedule and cancel
-- [ ] Timeline and My Tasks pages
+### M10 — Production release
 
-**Exit gate:** a rep can log interactions, schedule follow-ups and complete tasks. Reminder delivery follows in M07.
+| | |
+|---|---|
+| Objective | A deployed, demonstrable MVP with tested backups |
+| Chores | **C01** production images and pipeline (building on the M03 staging work). **C02** backups, restore drill, alerts, runbooks. **C03** fictional demo data, README and documentation. **C04** owner-approved deployment with live smoke and restore evidence |
+| Out of scope | Real customer onboarding (M11) |
+| Depends on | M09 complete; D08, D11 decided |
+| Requirements | R15 |
+| Database | None |
+| API | None |
+| UI | None |
+| Security | Secrets, private network, headers, image scans ([deployment](architecture/deployment.md)) |
+| Tests | Smoke tests; restore drill |
+| Exit gate | Deployed MVP passes smoke tests and a documented restore drill |
+| Risks | First production deploy |
+| Rollback | Redeploy previous images; restore from backup |
 
-### M07 — Task reminders & reliable background jobs
+### M11 — Customer readiness
 
-**Tables:** reuses `reminders`, `outbox_events`; adds `processed_events`
-
-- [ ] Outbox relay with bounded batches, leases and retry recovery
-- [ ] Workers and due-reminder scheduling; recheck task, reminder version and recipient access before sending
-- [ ] Transactional email for invitations, verification, password recovery and reminders
-- [ ] One fixed automation: an onboarding task when a deal is won, at most once per deal
-- [ ] Exponential backoff, bounded attempts, failed-job inspection and replay
-- [ ] Idempotent database effects. Email is at-least-once, never promised exactly-once
-- [ ] Durable queues and recovery of lost or stalled jobs
-- [ ] Tests for duplicate deliveries, worker crashes, Redis outages and cancelled reminders
-
-**Exit gate:** pending reminders and business events recover after temporary failures without duplicate database effects.
-
-### M08 — Dynamic filters & sales analytics
-
-- [ ] Safe nested AND/OR filters with limits and stable sorting
-- [ ] Cursor pagination; permissions applied before any user filter
-- [ ] Global search across entities, respecting permissions
-- [ ] Open pipeline value, won value, win rate, lead conversion, average deal size and sales cycle
-- [ ] Weighted forecast and stage-duration reports
-- [ ] Dashboard, reports and reusable filter UI
-- [ ] Benchmark representative queries; add indexes based on evidence
-- [ ] Tests for metric definitions, date boundaries, reopened deals and visibility
-
-**Exit gate:** managers can search and report on authorized data, with results verified against known fixtures. Metric definitions are in [requirements](requirements.md#report-definitions).
-
-### M09 — Production hardening
-
-- [ ] Review authorization, row-level security, CSRF, XSS, mass assignment, secrets and log redaction
-- [ ] Verify audit coverage and restrict audit access
-- [ ] Structured logs, request correlation, metrics and traces
-- [ ] Redis-backed rate limits with defined failure behavior
-- [ ] Integration, concurrency, end-to-end and failure-recovery suites
-- [ ] Load-test search, deal and analytics workloads; record results
-- [ ] Caching only if measurements justify it, scoped by tenant and visibility
-
-**Exit gate:** critical tests pass; known security and reliability defects are resolved or documented.
-
-### M10 — Deployment & MVP release
-
-- [ ] Production Docker images behind an HTTPS reverse proxy
-- [ ] Private PostgreSQL and Redis; health checks, persistent volumes and resource limits
-- [ ] Migrations in a dedicated deployment step; documented rollback strategy
-- [ ] Encrypted daily off-site backups, 30-day retention, restore verification
-- [ ] Monitoring and alerts for errors, latency, database pool, queue age and backup failures
-- [ ] Fictional demo data for two workspaces and all four roles
-- [ ] README, architecture diagrams, ERD, OpenAPI, trade-offs and demo walkthrough
-
-**Exit gate:** the deployed CRM passes smoke tests and a documented backup restore test.
+| | |
+|---|---|
+| Objective | Everything required before real customers' data is stored |
+| Chores | **C01** erasure request and cancel, Tenancy completion callback, confirmation email. **C02** erasure runner, ledger with external copy, module purgers, restore re-application. **C03** workspace export, only if legal review requires it (D24 G3) |
+| Out of scope | Suspension and operator console (CAP-037) |
+| Depends on | M10 complete; erasure waiting period (W10); backup location (D08); legal review of jurisdiction and retention |
+| Requirements | REQ-TEN-015; REQ-PLT-013; CAP-032 |
+| Database | `erasure_ledger`; `workspaces.erasure_started_at` |
+| API | `requestErasure`, `cancelErasure`; export operations if required |
+| UI | Erase-workspace settings page; cancel page |
+| Security | Threat model §3e |
+| Tests | TC-PLT-012; AC-TEN-053–056; AC-PLT-027–034 |
+| Exit gate | A workspace is fully erased, survives no restore, and the Owner can cancel until the run starts |
+| Risks | Missed rows; restore resurrection |
+| Rollback | Erasure is irreversible by design; test on staging first |
 
 ## Release checklist
 
@@ -181,6 +234,7 @@ Foundation also owns the OpenAPI tooling. D13 adds modular YAML contracts, bundl
 - [ ] Critical business changes are audited
 - [ ] CI, smoke tests, backup restore and deployment documentation are complete
 - [ ] No Build-later feature was introduced as an MVP dependency
+- [ ] Before real customers: M11 complete, legal review done, Identity I-1 and I-2 decided
 
 ## How each milestone is built
 
@@ -193,3 +247,4 @@ Confirm business rules → write migrations → implement domain and API → tes
 - One active contact per email address simplifies duplicates but blocks contacts who share an address (D03).
 - Performance targets are unverified until M09 load tests.
 - After M10, review the MVP before discussing any Build-later feature.
+- Estimates rose from 19–29 to 25–35 focused days because the specifications made scope explicit (Phase 7). They remain estimates.

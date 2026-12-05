@@ -7,7 +7,7 @@ Authoritative for: capability IDs (`CAP-*`), release classification and Post-MVP
 
 ## In plain terms
 
-- **The MVP does not change.** It is the owner's confirmed Build-now list: 20 capabilities (CAP-001–CAP-020) plus 3 supporting ones (CAP-021–CAP-023), all already planned in milestones M01–M10.
+- **The MVP does not change.** It is the owner's confirmed Build-now list: 20 capabilities (CAP-001–CAP-020) plus 3 supporting ones (CAP-021–CAP-023), all already planned in milestones M01–M10. Workspace erasure (CAP-032) is planned in M11, before real customers ([Post-MVP roadmap](#post-mvp-roadmap)).
 - **Everything else is ordered into four Post-MVP waves** that build on each other: first getting data in and out, then communication, then lead acquisition, then automation. Billing's place depends on the business model.
 - **Some things should never be built inside Folio**, such as accounting, payment processing and bulk email sending. Folio would integrate with specialist services instead.
 - **Eight decisions are needed from the owner** to close Phase 1. Each has a recommendation ([list](#decisions-needed-at-the-phase-1-gate)).
@@ -103,6 +103,20 @@ Waves follow dependencies: data quality before communication, a shared integrati
 | CAP-100 | Customer support tickets | Service after the sale | After W4 | CAP-052 | XL | Customer-facing portal is a new trust boundary | Med |
 | CAP-101 | Customer lifecycle stages and segmentation | Distinguish prospects from customers | W1–W2 | CAP-040, CAP-018 | M | — | Low |
 | CAP-110 | Native mobile app | Sellers on the move (responsive web covers the MVP) | Late | Stable public API (CAP-062) | XL | Device token storage | High |
+
+### Post-MVP roadmap
+
+Draft for owner review (design program Phase 7, 2026-12-05). It sets order and gates only: no dates, sizes or commitments. Each wave starts only after the one before it is released, and nothing in it is built until its charter in [post-MVP charters](../modules/post-mvp-charters.md) has been raised to a full specification and approved (D15, D16).
+
+| Step | Goal | Capabilities | Entry conditions |
+|---|---|---|---|
+| Before real customers | Erasure, and export if legal review requires it | CAP-032 ([roadmap M11](../MVP-IMPLEMENTATION-PLAN.md#m11--customer-readiness)) | MVP released (M10); jurisdiction and retention answered; erasure waiting period set (W10) |
+| W1 Data in, data out | Get existing data in, keep it clean, fit it to the business | CAP-030 (first), CAP-031, CAP-033, CAP-034, CAP-040, CAP-041, CAP-042, CAP-043, CAP-101 (with W2) | Owner review of the released MVP ([roadmap assumptions](../MVP-IMPLEMENTATION-PLAN.md#assumptions-still-to-confirm)) |
+| W2 Communication | Conversations recorded without copy-paste | CAP-050 (first), CAP-051, CAP-052, CAP-053, CAP-035, CAP-036, CAP-038 (after privacy review), CAP-054 (by D20) | W1 released; CAP-050 specified before any provider |
+| W3 Acquisition | Leads arrive from every source and are prioritized | CAP-062, CAP-060, CAP-061, CAP-063, CAP-064, CAP-065 | W2's integration platform (CAP-050) and W1's custom fields (CAP-040) released |
+| W4 Automation and selling | Less manual admin; quotes from deals | CAP-070, CAP-071, CAP-090, CAP-091, CAP-094 | W3 released |
+| After W4 | Invoicing, payments, support, mobile | CAP-092, CAP-093, CAP-100, CAP-110 | Owner approval each; CAP-110 needs a stable public API |
+| Business-model dependent | Charging for the service | CAP-080 | Business model decided (vision open question) |
 
 ## Advanced (catalogue only)
 

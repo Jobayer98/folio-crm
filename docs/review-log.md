@@ -573,3 +573,25 @@ Review steps for the owner: read the report's §2 and §5 and approve packages A
 ### 2026-12-04 · Design program Phase 6 · APPROVED AND APPLIED
 
 Owner decision in session: approve and apply correction packages A–D (recorded as D40). Report committed as `8aea504`. This change applies all 24 findings across the domain model, glossary, workflows, event catalog, module registry, database design, API contracts, current-state assessment and the Identity, Tenancy, Platform, Customers, Leads, Sales, Engagement and Analytics specifications and criteria. No business rule changed. Phase 6 is closed.
+
+### 2026-12-05 · Design program Phase 7 (implementation planning) · REVIEW
+
+Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- `docs/MVP-IMPLEMENTATION-PLAN.md`: roadmap revised to the approved specifications. Idempotency, rate limiter, request pipeline and context-keyed policies move into M03 (W3); staging skeleton added as M03-C05 (D38, blocked on D08); daily purges added as M07-C05; new M11 Customer readiness holds workspace erasure before real customers (CAP-032, D24 G3, D25); per-milestone requirement, criteria and test rows; estimate 25–35 focused days (was 19–29).
+- `docs/prompt.md`: per-chore prompts rewritten as one line per chore (build, specification sections, owned criteria, prerequisites) under a standard chore prompt; criterion-ownership rule and "also" convention added.
+- `docs/planning/traceability-matrix.md` (new): objectives → product requirements → module requirements → criteria → chores → tests, a per-chore reverse view, chores without a module requirement, and checks.
+- `docs/product/scope.md`: Post-MVP roadmap (order and entry conditions only).
+- `docs/planning/design-program.md`: Phase 7 in review.
+
+Checks run (scripts over the module criteria files and prompt.md, kept outside the repository): 288 criteria, 93 module requirements, 76 test cases parsed; 0 undefined criteria referenced; every criterion names a test; every criterion owned by exactly one chore; matrix criteria and test columns equal the specification rows for all 77 non-Identity requirements that have their own criteria; only TC-PLT-011 and TC-ANL-006 are cited by no criterion (assigned directly). Not run: lint, typecheck and tests (no code changed); link checker (none in the repository; new anchors checked by hand).
+
+Corrections the check forced: AC-PLT-006 had no chore (now M03-C04); AC-LEA-004 had two (now M04-C04); company chore M04-C01 claimed ten contact criteria (moved to M04-C02); AC-SAL-035, AC-LEA-015, AC-ENG-036, AC-ANL-029 and 030 moved to the chore where everything they test exists; M05, M06 and M07 test rows corrected.
+
+Open items for the owner: (1) approve the revised roadmap; (2) R01 has no objective, proposed OBJ-05; (3) TC-ANL-006 is labelled M09 in the Analytics specification but runs in M08-C04 and again in M09-C04; (4) REQ-IDN-005 and 006 have no written criterion, proposed retrospective acceptance.
+
+On approval, also update to match: progress.md (chore list with M03-C05, M07-C05, M11-C01 to C03 and revised descriptions; 11 milestones; first deployment is staging in M03), docs/README.md (milestone diagram, estimate, idempotency in M03), requirements.md R15 (adds M03), architecture.md (Caddy from M03 staging), the TC-ANL-006 label, and a decision record.
+
+Review steps: read the roadmap's M03 and M11 sections, the prompt.md M03 table and the matrix §3 and §5. Expected outcome: approval, after which M03-C01 remains blocked only on D01, D02, D14, D22 and the owned-workspace cap.
