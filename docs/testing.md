@@ -9,7 +9,7 @@ Status: Proposed strategy, in use since M01.
 - **Every chore is reviewed by a person** with a manual test script before it counts as done. A failing test blocks approval and is never skipped.
 - **CI runs everything on every push:** lint, architecture boundaries, type checks, build, all tests, API contract checks, dependency audit, secret scan and a fresh-setup check.
 
-**Today:** 20 automated tests (3 database, 17 API/browser/workspace) pass. Browser checks run in Chromium at 320, 375, 768, 1024 and 1440 px. Not yet covered: other browsers, screen readers, load tests (M09) and a deployed environment (M10).
+**Today:** 35 automated tests and subtests (3 database, 32 API/browser/workspace) pass. Browser checks run in Chromium at 320, 375, 768, 1024 and 1440 px. Not yet covered: other browsers, screen readers, load tests (M09) and a deployed environment (M10).
 
 ## What every chore must include
 

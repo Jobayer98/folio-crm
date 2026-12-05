@@ -59,6 +59,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D43 | Post-design consistency corrections (package G) and identifier legend | Ten stale or contradictory statements corrected without changing behaviour; every ID family defined in one glossary table; the P- and W collisions resolved by qualifier, not renumbering | Ten approved documents edited in one change; one edit touches the living table at the top of decisions.md | Accepted by the owner 2026-12-05 |
 | D44 | Owner accepts D01, D02, D14 and D22; M02-C04 approved | The tenancy model, fixed roles, bounded contexts and shared pool are accepted as written; M02 is closed | M03-C01 still waits on the owned-workspace cap (W3) | Accepted by the owner 2026-12-05 |
 | D45 | Per-user cap on owned workspaces (W3) is 10 | A user can hold the Owner role in at most 10 workspaces; creating an eleventh is refused | Agencies with more than 10 client workspaces need another owner or a later change | Accepted by the owner 2026-12-05 |
+| D46 | Tenancy audit actions; Identity gaps I-4 and I-5 closed | Tenancy declares four audited actions and their fields (BR-TEN-025); Retry-After reports the remaining window; one pool per process | Teams and invitation actions are declared later, with M03-C04 | Accepted by the owner 2026-12-05 |
 
 ## Adding a decision
 
@@ -540,5 +541,17 @@ These record decisions the project has followed since the start. Writing them do
 **Alternatives.** 3 (too tight for agencies with a workspace per client), 25 (abuse protection would rest mostly on the rate limit), no cap (TM-12 and AC-TEN-006 rely on a cap).
 
 **Consequences.** BR-TEN-022 states the value; Tenancy is Ready and M03-C01 can start. Changing the value later needs no schema migration.
+
+**Status.** Accepted by the owner 2026-12-05.
+
+## D46 · Tenancy audit actions; Identity gaps I-4 and I-5 closed · 2026-12-05
+
+**Context.** BR-AUD-002 requires each writing module to declare its audited actions and change-set fields; the Tenancy specification did not. M03-C03 proposed them in its review. M03-C02 moved Identity onto the Platform pool and limiter, which resolves Identity gaps I-4 (Retry-After states the full window) and I-5 (one pool per provider).
+
+**Choice.** Add BR-TEN-025 to the Tenancy specification: `workspace.created` {name, currency, timezone, defaultPhoneRegion}; `workspace.updated` {each changed settings field, old and new}; `membership.role-changed` {role, old and new}; `membership.deactivated` {status, old and new}; no entry when nothing changes. Mark I-4 and I-5 fixed in the Identity specification. Also accepted with M03-C03: `updateMembership` takes one change per request; 409 `MEMBERSHIP_DEACTIVATED` for a role change on a deactivated member; last-Owner protection checked before role authorization.
+
+**Alternatives.** Leave the actions only in code (rejected: BR-AUD-002 makes the specification the owner of the allowlist).
+
+**Consequences.** M03-C04 declares its team and invitation actions in the same rule. No schema, contract or test change.
 
 **Status.** Accepted by the owner 2026-12-05.

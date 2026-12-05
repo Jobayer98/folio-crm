@@ -1,6 +1,6 @@
 # MOD-IDN Identity: specification (retrospective)
 
-Status: Approved 2026-12-04 (D30). Documents behaviour built and tested in M02 at commit `e34a46c`; changes nothing that is built. Planned additions are marked.
+Status: Approved 2026-12-04 (D30). Documents behaviour built and tested in M02 at commit `e34a46c`; changes nothing that is built. Planned additions are marked. Gaps I-4 and I-5 marked fixed by D46 (2026-12-05).
 Purpose: the single statement of what Identity does, so later modules and the Tenancy pipeline can rely on it.
 Depends on: [module index](../README.md) (template), [requirements](../../requirements.md) R01, [API contracts](../../api-contracts.md#implemented-identity-behavior), [security](../../security.md#identity-and-access), decisions D04, D11, D22, D23, D26, D27.
 Authoritative for: Identity requirements (`REQ-IDN-*`), rules (`BR-IDN-*`) and acceptance criteria (`AC-IDN-*`). The wire contract is the YAML in `docs/openapi/modules/auth/`.
@@ -135,8 +135,8 @@ Built controls: Argon2id, generic credential errors, dummy-hash timing for unkno
 | I-1 | Registration returns 409 for an address that already has a verified account, so it reveals that the address is registered. Security standards ask for generic auth errors | Account enumeration, limited by 20 attempts per 15 minutes per address | Decide before production: either accept and document, or always answer 201 and email the existing owner instead. Owner decision |
 | I-2 | No check against known compromised passwords, which [security](../../security.md#identity-and-access) asks for "where a privacy-preserving check is available" | Weak passwords accepted | Decide before production whether to add a k-anonymity range check (an external call and dependency) or document the omission |
 | I-3 | Rate limits key on the socket address (finding F18) | Behind the proxy, all users share limits | D23, before any deployment |
-| I-4 | `Retry-After` always states the full window, not the time remaining | Clients wait longer than needed | Fix when the rate limiter moves to PLT |
-| I-5 | Each provider opens its own database pool (F17) | Connection growth | D22 in M03-C02. **Blocks M03-C02** until D22 is accepted |
+| I-4 | `Retry-After` always states the full window, not the time remaining | Clients wait longer than needed | **Fixed in M03-C02** (D46): Identity uses the Platform limiter; `Retry-After` is the remaining window |
+| I-5 | Each provider opens its own database pool (F17) | Connection growth | **Fixed in M03-C02** (D22, D46): one shared pool per process |
 
 ## J. UI and UX (as built)
 

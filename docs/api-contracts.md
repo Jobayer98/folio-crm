@@ -1,6 +1,6 @@
 # API contracts
 
-Status: Proposed conventions. 16 operations implemented (health, identity and the first five Tenancy operations). The canonical contract is [openapi/openapi.yaml](openapi/openapi.yaml).
+Status: Proposed conventions. 18 operations implemented (health, identity, and Tenancy workspaces and members). The canonical contract is [openapi/openapi.yaml](openapi/openapi.yaml).
 
 ## In plain terms
 
