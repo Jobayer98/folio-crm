@@ -598,3 +598,21 @@ Review steps: read the roadmap's M03 and M11 sections, the prompt.md M03 table a
 ### 2026-12-05 · Design program Phase 7 · APPROVED AND APPLIED
 
 Owner decision in session: approve the revised roadmap, R01 under OBJ-05, TC-ANL-006 in M08-C04 and M09-C04, and retrospective acceptance of REQ-IDN-005 and 006 (recorded as D41). Phase 7 deliverables committed as `d0c13a2`. This change marks the roadmap, chore prompts, traceability matrix and Post-MVP roadmap approved, and applies the follow-ups: progress.md (45 chores, M03-C05 BLOCKED on D08, M07-C05, M11, 11 milestones, staging as first deployment), docs/README.md, requirements.md R15, architecture.md, vision.md OBJ-05, the TC-ANL-006 label in the Analytics specification, and the design program tracker. Phase 7 is closed; Phase 8 is next.
+### 2026-12-05 · Design program Phase 8 (governance and final validation) · REVIEW
+
+Documentation only: no code, migration, dependency or infrastructure change, and no chore status change.
+
+Files changed:
+
+- Created — `docs/governance/change-management.md` (document classes, ownership of each kind of information, change procedure, conflict precedence, checks, approval gates), `docs/governance/session-handoff.md` (session start, reading order by task, end-of-session checklist, review-log entry template, resuming interrupted work), `docs/governance/readiness-checklist.md` (design readiness with evidence for each brief item, module and milestone readiness, one ordered list of owner decisions).
+- Updated — `docs/planning/design-validation-report.md` part 2 (eight reviewer perspectives, findings V-25 to V-38, packages E and F); `AGENTS.md` (task-based reading via session handoff, module registry, design and documentation rules; V-33); `CLAUDE.md` (governance pointers, registry, chore and matrix pointers, current blocking decisions; V-34); `docs/README.md` (document map); `docs/planning/design-program.md` (Phase 8 in review).
+
+Checks run (scripts outside the repository, see V-31): links and anchors over `docs/`, `CLAUDE.md`, `AGENTS.md`, `README.md` → 63 files, 0 problems; traceability check → 288 criteria, 0 undefined, 0 unowned, 0 owned twice; status lines, `[OPEN]` markers and module readiness checklists read for every document. Not run: lint, typecheck and tests (no code changed).
+
+Assumption: the design brief that names the eight perspectives is not in the repository; the report uses a conventional set (product owner, end user, architect, security, data, QA, operations, implementing agent).
+
+Findings: V-25 (High) staging and production lack the D23 prerequisite; V-26 (Medium) "production" means demo in the roadmap and real customers in the deployment document, and I-1/I-2 are gated inconsistently; V-38 (Medium) five modules have no CSRF criterion; V-31 (Medium) the check scripts are not in the repository; V-33 (Medium) AGENTS.md reading list outdated; V-37 (Medium) D01, D02, D14, D22 still Proposed; V-27 to V-30, V-32, V-34 to V-36 (Low) stale statuses, screen-map rows, table count, test titles, design-program checklist, Platform criteria header.
+
+Review steps for the owner: read the readiness checklist (§3–§4), the report's part 2 §7 and §9, and the diffs of AGENTS.md and CLAUDE.md. Decide packages E and F, the V-31 tooling change and the perspective set. Expected outcome: approval of the governance documents and agent instructions, packages applied, design readiness accepted; implementation then waits only on the owner decisions in readiness §4.
+
+Uncommitted: all files above.

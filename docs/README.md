@@ -1,6 +1,6 @@
 # Folio CRM — start here
 
-Status: Living overview for the product owner. Last updated 2026-12-04.
+Status: Living overview for the product owner. Last updated 2026-12-05.
 
 ## What we are building
 
@@ -81,11 +81,14 @@ More: [architecture](architecture.md).
 | Document | Answers |
 |---|---|
 | [progress.md](progress.md) | Where are we? What is waiting? |
+| [governance/readiness-checklist.md](governance/readiness-checklist.md) | Is the design complete, and which of my decisions blocks what? |
 | [MVP-IMPLEMENTATION-PLAN.md](MVP-IMPLEMENTATION-PLAN.md) | What ships in each milestone, and its risks? |
 | [requirements.md](requirements.md) | What must the product do? Business rules, report definitions, targets |
 | [decisions.md](decisions.md) | What has been decided, and what needs your call? |
 | [planning/design-program.md](planning/design-program.md) | How is the full product being designed, and where does that stand? |
 | [planning/current-state.md](planning/current-state.md) | What exists today, and where do code and documents disagree? |
+| [planning/design-validation-report.md](planning/design-validation-report.md) | Do the documents agree with each other, and does the design hold up from each reviewer's point of view? |
+| [planning/traceability-matrix.md](planning/traceability-matrix.md) | Why does each feature exist, which chore builds it and which test proves it? |
 | [product/vision.md](product/vision.md) | Why Folio exists, for whom, and how success is judged |
 | [product/scope.md](product/scope.md) | Everything Folio might do, and in which release |
 | [product/glossary.md](product/glossary.md) | What each term means |
@@ -117,4 +120,6 @@ More: [architecture](architecture.md).
 | [ui-ux.md](ui-ux.md) | Design-system and frontend workflow |
 | [openapi/README.md](openapi/README.md) | API contract authoring workflow |
 | [prompt.md](prompt.md) | Per-chore agent prompts |
+| [governance/session-handoff.md](governance/session-handoff.md) | How a session starts, what it reads and what it leaves behind |
+| [governance/change-management.md](governance/change-management.md) | Who owns each kind of information, which document wins in a conflict, how approved documents change |
 | [../AGENTS.md](../AGENTS.md), [../CLAUDE.md](../CLAUDE.md) | Agent execution rules and commands |

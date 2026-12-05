@@ -1,7 +1,7 @@
 # Agent instructions — CRM MVP
-Read docs/requirements.md, architecture.md, database-design.md, api-contracts.md, ui-design.md, testing.md, decisions.md, progress.md and MVP-IMPLEMENTATION-PLAN.md before editing. Use docs/prompt.md for the current milestone. Requirements and decisions refine the original plan; do not silently resolve contradictions.
+Start every session with [docs/governance/session-handoff.md](docs/governance/session-handoff.md): it says how to find the current state and what to read for the task. For a chore, use its line in docs/prompt.md and read every specification section and criterion it cites; the specification is the source of truth. Requirements and decisions refine the original plan; do not silently resolve contradictions (see [change management](docs/governance/change-management.md#4-when-documents-disagree)).
 
-Read security.md, validation-standards.md, engineering-standards.md and metadata-driven-design.md under docs/ as mandatory additional standards. Apply MVP sections only.
+Read security.md, validation-standards.md, testing.md, engineering-standards.md and metadata-driven-design.md under docs/ as mandatory additional standards, and docs/ui-ux.md for any frontend work. Apply MVP sections only.
 
 ## Execution contract
 - Inspect existing code, git status and current progress first. Preserve unrelated changes. Never reset, delete user work, expose secrets or deploy without approval.
@@ -28,13 +28,20 @@ Before implementing or modifying any frontend feature, read and strictly follow 
 
 ## Module boundaries
 
-Identify the owning bounded context, tables, public calls and event versions before editing. Use the context map in `docs/architecture.md`. Cross-context calls use a narrow in-process public interface. Repositories, providers and table access stay with their owner. Preserve tenant policy and required atomic commits across orchestration. Put asynchronous side effects behind the owner’s transactional outbox and an idempotent consumer when the owning milestone introduces them.
+Identify the owning bounded context, tables, public calls and event versions before editing. Use the [module registry](docs/architecture/module-registry.md) and the module's specification (sections F and H). Cross-context calls use a narrow in-process public interface. Repositories, providers and table access stay with their owner. Preserve tenant policy and required atomic commits across orchestration. Put asynchronous side effects behind the owner’s transactional outbox and an idempotent consumer when the owning milestone introduces them.
 
 Run `pnpm architecture:check` and report the result for dependency, persistence or module changes. Explain any new cross-context transaction, FK or read projection. Keep domain behavior out of shared packages. Get an architectural decision before introducing a service process, network boundary, broker or new consistency model.
 
 ## End-of-chore report
 
 Summary; files changed; migrations; commands/results; manual test steps with expected results; security/performance considerations; blockers; next proposed chore. Stop for approval.
+
+## Design and documentation work
+
+- Design work follows the [design program](docs/planning/design-program.md) working protocol: one phase or one approved correction package per session, no application code, migrations or infrastructure changes.
+- Change approved documents only as [change management](docs/governance/change-management.md#3-changing-an-approved-document) describes: edit the owning document, trace the impact through the traceability matrix, propose before applying, record a decision, then re-run the link and traceability checks.
+- Never invent business rules, limits or legal requirements; mark them `[OPEN]` in the owning document and list them in the [readiness checklist](docs/governance/readiness-checklist.md).
+- End every session as the [session handoff](docs/governance/session-handoff.md#ending-a-session) requires, so the next session can continue without memory of this one.
 
 ## Mandatory cross-cutting gate
 Follow the API chore checklist in docs/openapi/README.md. Author contracts in docs/openapi/ and regenerate the bundle and client types by command. Preserve stable operation IDs. Never edit generated files by hand. Before REVIEW, record the baseline revision, breaking-change result, runtime request/response and permission tests, Swagger verification and manual steps. Include the reason for any inapplicable check.

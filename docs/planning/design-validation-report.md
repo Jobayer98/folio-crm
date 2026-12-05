@@ -1,9 +1,9 @@
 # Design validation report
 
-Status: Part 1 (consistency review, design program Phase 6) approved 2026-12-04; packages A–D applied (D40). Part 2 (eight reviewer perspectives) follows in Phase 8.
+Status: Part 1 (consistency review, design program Phase 6) approved 2026-12-04; packages A–D applied (D40). Part 2 (eight reviewer perspectives, design program Phase 8) draft for owner review, 2026-12-05.
 Purpose: evidence that the approved documents agree with each other, and a list of the corrections needed where they do not.
 Depends on: every approved document listed in the [documentation map](../README.md#document-map), decisions D15–D39.
-Authoritative for: Phase 6 findings (`V-*`) and the proposed correction packages. The corrections themselves are applied to their owning documents after approval.
+Authoritative for: Phase 6 and Phase 8 findings (`V-*`) and the proposed correction packages. The corrections themselves are applied to their owning documents after approval.
 
 ## In plain terms
 
@@ -117,3 +117,70 @@ Items that remain genuinely open: data retention and jurisdiction, user account 
 | **D — single source** | V-19, V-20 | Moves column and route detail to module specifications; no rule changes |
 
 All four packages were approved and applied on 2026-12-04 (D40). Phase 6 is closed; Phase 7 (implementation planning) follows.
+
+---
+
+# Part 2: Reviewer perspectives (design program Phase 8)
+
+## In plain terms
+
+The whole design was read again from eight points of view, each asking one question: would this person find what they need, and would it work for them? The design passes. Fourteen findings (V-25 to V-38) remain. Two matter before any server exists: staging and production must also wait for the trusted-proxy decision (D23), and the documents disagree on whether "production" means "demo" or "real customers". Five feature modules also lack a written CSRF criterion although their specifications require the protection. The rest are stale statuses, missing screen rows, and check scripts that live outside the repository. Nothing changes a business rule.
+
+The design brief that named the eight perspectives is not in the repository. The set below is the conventional one and is an assumption the owner can change.
+
+| # | Perspective | Question asked |
+|---|---|---|
+| 1 | Product owner | Can I see what I am getting, what it costs and what I must decide? |
+| 2 | End user (UX and accessibility) | Is every screen a user needs specified, with its states? |
+| 3 | Architect | Do boundaries, dependencies and decisions hold together? |
+| 4 | Security | Is every gate in place before the exposure it guards? |
+| 5 | Data | Is every table owned, specified once and scheduled? |
+| 6 | QA | Can every claim be checked, repeatably, by someone else? |
+| 7 | Operations | Can it be deployed, observed, restored and erased safely? |
+| 8 | Implementing agent | Can a session with no memory start, do one chore correctly and hand off? |
+
+## 6. Method
+
+Automated, over `docs/`, `CLAUDE.md`, `AGENTS.md` and `README.md` (scripts outside the repository, see V-31): links and anchors (60 files, 0 problems); `[OPEN]` markers (all remaining ones are genuine open questions except V-27); status lines of every document; readiness checklists (section N) of every module; the traceability check from Phase 7 (288 criteria, 0 orphans). By reading: each perspective's question against the documents a person in that role would open first.
+
+## 7. Findings
+
+| ID | Perspective | Severity | Finding | Proposed correction |
+|---|---|---|---|---|
+| V-25 | Security, Operations | High | D23 (trusted-proxy list) is "required before any deployment", but the staging chore M03-C05 lists only D08 as its prerequisite (roadmap M03, prompt.md). Staging without it would rate-limit every client as the proxy's address (finding F18) | Add D23 to M03-C05 and M10 prerequisites |
+| V-26 | Security, Product owner | Medium | "Production" means two things. The [deployment](../architecture/deployment.md) document says production is "Real customers, M10"; the roadmap says M10 is a demonstrable MVP and real customers come only after M11. The Identity specification puts I-1 and I-2 "before production"; the roadmap's release checklist puts them "before real customers" | Production is the deployed MVP from M10 (demo data only); real customers only after the M11 gate. I-1, I-2 and D23 are decided before M10-C04, as the Identity specification says. Update the deployment environment table and the roadmap M10 prerequisites |
+| V-27 | Product owner | Low | [vision](../product/vision.md) and [glossary](../product/glossary.md) still say "Draft for owner review" although Phase 1 was approved (D24); [requirements](../requirements.md) calls the vision "in review" | Status lines: approved (D24), open questions remain `[OPEN]` |
+| V-28 | Product owner | Low | The README's "Waiting on you" list repeats items (D01–D14 twice, hosting twice) and is ordered differently from the decision log | Replace with the top items and link the single ordered list in [readiness checklist §4](../governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
+| V-29 | End user | Low | The [screen map](../ui-design.md#screens) omits invitation acceptance (M03), the unassigned onboarding tasks tab (M07), header search and the filter builder (M08), and the erase-workspace and cancel pages (M11). Each is specified in its module's section J | Add the rows |
+| V-30 | Data | Low | [Database design](../database-design.md) says "4 of 24 tables" but lists 26; `erasure_ledger` is scheduled "Before real customers" instead of M11 | Correct the count and milestone |
+| V-31 | QA | Medium | The link and traceability checks that Phases 6–8 rely on, and that the [matrix](traceability-matrix.md) and [change management](../governance/change-management.md#5-checks-after-any-documentation-change) cite, exist only in an agent's scratch space. Nobody else can rerun them | Add a dependency-free `scripts/check-docs.mjs` (links, anchors, criterion ownership, test citations) and a `pnpm docs:check` command, as a separate tooling change after Phase 8 (the design program writes no code). Adding it to CI needs separate approval |
+| V-32 | QA | Low | The M02 tests predate the test-ID rule ([testing](../testing.md#traceability)); their titles carry no `TC-IDN-*` IDs, so Identity's matrix rows cannot be checked by search | Accept; add the IDs to test titles when a chore next edits those files. Renaming does not change what a test checks |
+| V-33 | Implementing agent | Medium | [AGENTS.md](../../AGENTS.md)'s required reading names `ui-design.md` (now a summary), omits the module specifications, registry, standards index and governance, and makes every chore read the whole 490-line decision log | Replace with the task-based reading order in [session handoff](../governance/session-handoff.md#what-to-read). Drafted in this phase |
+| V-34 | Implementing agent, Architect | Low | [CLAUDE.md](../../CLAUDE.md) sends readers to architecture.md and database-design.md for module ownership (the registry is now authoritative), lists outdated open decisions, and has no rules for design sessions or for document conflicts | Update; drafted in this phase |
+| V-35 | Architect | Low | The design program's "brief completion checklist" is entirely unchecked although Phases 1–7 are approved | Replace with a link to [readiness checklist §1](../governance/readiness-checklist.md#1-design-readiness) |
+| V-36 | Data | Low | The Platform criteria header still says "Criteria for sections 7–10 are added when those sections are specified"; they were added (D35, D37) | Correct the header |
+| V-37 | Architect | Medium (risk, not defect) | D01, D02, D14 and D22 remain Proposed although every specification and the built code rest on them, and they block M03 | Owner decision; first in [readiness §4](../governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block). No document change |
+| V-38 | Security, QA | Medium | Every workspace operation requires a CSRF token and exact Origin (section G of each specification; [security gate](../security.md#security-gate-for-every-chore)), but only Identity (AC-IDN-008) and Tenancy (AC-TEN-050, from threat-model P-1) have a criterion. Customers, Leads, Sales, Engagement and Analytics have none, so the requirement has no named test in their chores | Add one criterion per module in the AC-TEN-050 form (missing token, wrong token, foreign Origin → 403, nothing changes), owned by the first chore with an unsafe operation: M04-C01, M04-C03, M05-C01, M06-C01, M08-C01. Adds criteria only |
+
+## 8. What each perspective found sound
+
+| Perspective | Checked and consistent |
+|---|---|
+| Product owner | Every MVP capability traces to an objective and a chore ([matrix](traceability-matrix.md)); estimate and pre-customer gate stated in the roadmap; Post-MVP order and entry conditions in [scope](../product/scope.md#post-mvp-roadmap) |
+| End user | Every MVP module with screens has section J; empty, error, loading and conflict states have criteria (categories E, X, C); the 320–1440 px and keyboard checks apply to every screen through the [ui-ux.md](../ui-ux.md#performance-and-memory-acceptance) acceptance rules, with explicit criteria for the riskiest layouts (Customers lists, Sales board, Analytics keyboard); the frontend standard is one document |
+| Architect | Dependency direction (D27) and the registry agree after V-07; cross-module writes stay with owners, including conversion; every event has a producer and consumer; no Post-MVP module is a dependency of an MVP chore |
+| Security | Every threat-model section is accepted and cites existing criteria; every module that displays user text has a stored-XSS criterion; tenant isolation is tested at API, RLS and pool-reuse level; erasure is gated before real customers. CSRF criteria are missing outside Identity and Tenancy (V-38) |
+| Data | Every table has one owner and one column definition (section F); idempotency, outbox, failure and ledger tables are scheduled in the milestone that first needs them; nothing is hard-deleted except by erasure |
+| QA | 288 criteria, each naming a test case and owned by one chore; only two test cases (TC-PLT-011, TC-ANL-006) have no criterion, and both are assigned; tests run against real PostgreSQL, Redis and Chromium |
+| Operations | Environments, secrets inventory, backup, restore with erasure re-application, alerts and runbooks are in [deployment](../architecture/deployment.md) and [observability](../standards/observability.md); staging precedes production |
+| Implementing agent | Every chore line in [prompt.md](../prompt.md) names its specification sections, criteria and prerequisites; generated files are listed; the one-chore review boundary is consistent across AGENTS.md, CLAUDE.md and prompt.md |
+
+## 9. Proposed correction package
+
+| Package | Contains | Changes a rule? |
+|---|---|---|
+| **E — readiness corrections** | V-25, V-26 (gates), V-27, V-28, V-29, V-30, V-35, V-36 (bookkeeping), V-32 (accepted as stated) | No business rule. V-25 and V-26 add decision prerequisites to chores, as the cited documents already require |
+| **F — coverage** | V-38 | Adds five criteria (AC-CUS, AC-LEA, AC-SAL, AC-ENG, AC-ANL; next free numbers) and their chore assignments; re-run the traceability check |
+| **Phase 8 drafts** | V-33, V-34: the AGENTS.md and CLAUDE.md changes in this phase | Agent instructions only |
+| **Later tooling change** | V-31 | Adds a script and a package command; outside the design program |
+| **Owner decision** | V-37 | — |
