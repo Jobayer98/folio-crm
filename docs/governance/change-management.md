@@ -90,8 +90,8 @@ A Proposed decision (D01–D14 today) ranks with the document that states it: th
 
 | Check | What it proves | How today |
 |---|---|---|
-| Links and anchors | Every relative link and `#anchor` resolves | Script run by the agent (Phases 6–8); not yet in the repository (V-31) |
-| Traceability | Every criterion exists, names a test and is owned by exactly one chore; matrix columns equal the specification rows | Script run by the agent (Phase 7); not yet in the repository (V-31) |
+| Links and anchors | Every relative link and `#anchor` resolves | `pnpm docs:check` |
+| Traceability | Every criterion exists, names a test and is owned by exactly one chore; matrix criteria and test columns equal the specification rows | `pnpm docs:check` |
 | Generated contract | Bundle and client types match the YAML | `pnpm api:check` |
 | Status consistency | progress.md, the tracker and README agree | By reading; covered by the [session handoff](session-handoff.md#ending-a-session) |
 

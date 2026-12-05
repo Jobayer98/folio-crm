@@ -1,6 +1,6 @@
 # Traceability matrix
 
-Status: Approved 2026-12-05 (D41), design program Phase 7. Criteria, test and chore columns are derived by script from the module criteria files and the chore lines in [prompt.md](../prompt.md), then reviewed; objective and parent columns are maintained by hand. Re-check after any specification or chore change.
+Status: Approved 2026-12-05 (D41), design program Phase 7. Criteria, test and chore columns are derived by script from the module criteria files and the chore lines in [prompt.md](../prompt.md), then reviewed; objective and parent columns are maintained by hand. Re-check with `pnpm docs:check` after any specification or chore change.
 Purpose: show, for every MVP requirement, why it exists (objective), how it is proven (acceptance criteria and tests) and when it is built (chore), and expose anything that breaks the chain.
 Depends on: [vision](../product/vision.md) (`OBJ-*`), [requirements](../requirements.md) (`R*`), [scope](../product/scope.md) (`CAP-*`), [module specifications](../modules/README.md) (`REQ-*`, `AC-*`, `TC-*`), [revised roadmap](../MVP-IMPLEMENTATION-PLAN.md) (chores), [testing](../testing.md#traceability) (how tests carry IDs).
 Authoritative for: the links between these IDs. Each ID is defined in its own document.

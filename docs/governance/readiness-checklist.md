@@ -32,7 +32,7 @@ The design brief's definition of done (formerly the checklist in the [design pro
 | Authorization and tenant isolation specified | ✅ | Tenancy permission table, Platform §1–§4, [threat model](../architecture/threat-model.md) | — |
 | Failure scenarios documented | ✅ | Criteria categories I, R and C in every module; workflow failure paths | — |
 | Engineering standards established | ✅ | [standards index](../standards/README.md), D38, D39 | Formatter `[OPEN]` (tooling, not design) |
-| Requirements traceability established | ✅ | [traceability matrix](../planning/traceability-matrix.md), D41 | Check scripts not in the repository (V-31) |
+| Requirements traceability established | ✅ | [traceability matrix](../planning/traceability-matrix.md), D41; checked by `pnpm docs:check` (D42) | — |
 | Implementation milestones dependency-ordered | ✅ | [roadmap](../MVP-IMPLEMENTATION-PLAN.md), D41 | — |
 | Claude Code and agent instructions established | ✅ | [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), [session handoff](session-handoff.md), [change management](change-management.md) (D42) | — |
 | No unresolved implementation-critical decisions | ⬜ | §3 and §4 | Owner decisions in §4 |

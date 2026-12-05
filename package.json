@@ -19,7 +19,8 @@
     "api:bundle": "redocly bundle docs/openapi/openapi.yaml -o docs/openapi/generated/openapi.json",
     "api:generate": "openapi-typescript docs/openapi/generated/openapi.json -o packages/api-client/src/generated/schema.ts",
     "api:check": "pnpm api:lint && node scripts/check-api.mjs && openapi-typescript docs/openapi/generated/openapi.json -o packages/api-client/src/generated/schema.ts --check",
-    "api:diff": "node scripts/diff-api.mjs"
+    "api:diff": "node scripts/diff-api.mjs",
+    "docs:check": "node scripts/check-docs.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
