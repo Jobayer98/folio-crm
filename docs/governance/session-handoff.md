@@ -1,6 +1,6 @@
 # Session handoff
 
-Status: Draft for owner review (design program Phase 8, 2026-12-05).
+Status: Approved 2026-12-05 (D42).
 Purpose: how a new working session, human or agent, finds where things stand, what to read for its task, and what it must leave behind so the next session can continue.
 Depends on: [AGENTS.md](../../AGENTS.md), [change management](change-management.md), [progress](../progress.md), [design program](../planning/design-program.md).
 Authoritative for: the session start and end procedure and the reading order by task. Not for: the execution contract itself (AGENTS.md).

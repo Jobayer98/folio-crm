@@ -1,6 +1,6 @@
 # MOD-SAL Sales: acceptance criteria
 
-Status: Approved 2026-12-04 (D34).
+Status: Approved 2026-12-04 (D34); AC-SAL-042 added by D42 (V-38).
 Purpose: testable criteria for the Sales specification.
 Depends on: [specification](specification.md), [sales lifecycle workflows](../../workflows/sales-lifecycle.md).
 Authoritative for: `AC-SAL-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -74,3 +74,4 @@ These checks prove that pipelines always stay usable, that deals only move along
 | AC-SAL-039 | Given a deal title with HTML or script, when shown on cards, lists, detail and history, then it renders as text | 004 | — | TC-SAL-008 | V |
 | AC-SAL-040 | Given a pipeline with no open deals, when its board opens, then each Open column shows an empty state and a "New deal" action for members who can create deals | 012 | — | TC-SAL-008 | E |
 | AC-SAL-041 | Given a workspace with no pipeline, when an Owner opens the board, then it offers "Create your pipeline"; when a Rep opens it, then it says to ask an Owner or Admin and offers no create action (D40) | 001 | WF-01 | TC-SAL-008 | E |
+| AC-SAL-042 | Given each unsafe Sales operation, when it is sent without the CSRF token, with a wrong token, or with a foreign `Origin`, then the response is 403 and nothing changes (V-38, D42) | 001–007 | — | TC-SAL-007 | A |

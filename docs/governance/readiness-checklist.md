@@ -1,13 +1,13 @@
 # Readiness checklist
 
-Status: Draft for owner review (design program Phase 8, 2026-12-05). Living after approval: update it in the change that closes an item.
+Status: Approved 2026-12-05 (D42); design readiness accepted. Living: update it in the change that closes an item.
 Purpose: one place that says whether the design is complete, what each milestone still waits for, and which owner decisions block what.
 Depends on: [design program](../planning/design-program.md), each module specification's section N, [decisions](../decisions.md), [roadmap](../MVP-IMPLEMENTATION-PLAN.md), [design validation report](../planning/design-validation-report.md).
 Authoritative for: the consolidated readiness view. Each item's detail stays in its owning document; module checklists (section N) remain the source for their module.
 
 ## In plain terms
 
-- **The MVP design is complete.** Every MVP module is specified and approved, every requirement traces to tests and a chore, and the documents agree with each other (Phases 1–7, part 2 of the validation report).
+- **The MVP design is complete and accepted (D42).** Every MVP module is specified and approved, every requirement traces to tests and a chore, and the documents agree with each other (Phases 1–8).
 - **Building is blocked by owner decisions, not by missing design.** The next chore, M03-C01, waits on accepting four baseline decisions (D01, D02, D14, D22) and setting one number (how many workspaces one person may own).
 - **Real deployment and real customers wait on further decisions**: hosting and email provider, trusted-proxy handling, two Identity gaps, and the legal questions on retention and jurisdiction.
 
@@ -26,7 +26,7 @@ The design brief's definition of done (formerly the checklist in the [design pro
 | Business workflows documented | ✅ | [workflows](../workflows/README.md), D29 | — |
 | Business rules resolved | 🟡 | `BR-*` in the domain model and specifications | Owner values W3, W10; D05, D06 confirmations; legal items (§4) |
 | User stories documented | ✅ | `US-*` in each MVP specification | — |
-| Testable acceptance criteria defined | 🟡 | 288 criteria, each naming a test ([matrix](../planning/traceability-matrix.md#5-checks)) | CSRF criteria for five modules (V-38, package F) |
+| Testable acceptance criteria defined | ✅ | 293 criteria, each naming a test, including CSRF criteria for every module with unsafe operations (D42) ([matrix](../planning/traceability-matrix.md#5-checks)) | — |
 | Database relationships validated | ✅ | Section F, composite FK rules, part 1 checks | — |
 | API and event contracts defined | ✅ | Section G operation IDs (YAML written per chore, D13); [event catalog](../architecture/event-catalog.md) | D13 cutover in review |
 | Authorization and tenant isolation specified | ✅ | Tenancy permission table, Platform §1–§4, [threat model](../architecture/threat-model.md) | — |
@@ -34,9 +34,9 @@ The design brief's definition of done (formerly the checklist in the [design pro
 | Engineering standards established | ✅ | [standards index](../standards/README.md), D38, D39 | Formatter `[OPEN]` (tooling, not design) |
 | Requirements traceability established | ✅ | [traceability matrix](../planning/traceability-matrix.md), D41 | Check scripts not in the repository (V-31) |
 | Implementation milestones dependency-ordered | ✅ | [roadmap](../MVP-IMPLEMENTATION-PLAN.md), D41 | — |
-| Claude Code and agent instructions established | 🟡 | [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), [session handoff](session-handoff.md), [change management](change-management.md) | Phase 8 approval |
+| Claude Code and agent instructions established | ✅ | [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), [session handoff](session-handoff.md), [change management](change-management.md) (D42) | — |
 | No unresolved implementation-critical decisions | ⬜ | §3 and §4 | Owner decisions in §4 |
-| Final architecture consistency review passed | 🟡 | [Validation report](../planning/design-validation-report.md) part 1 (D40) and part 2 | Part 2 corrections (packages E and F) |
+| Final architecture consistency review passed | ✅ | [Validation report](../planning/design-validation-report.md) part 1 (D40) and part 2 (D42) | — |
 
 ## 2. Module readiness
 
@@ -60,14 +60,14 @@ From each specification's section N. A module is **Ready** when every box its ne
 |---|---|---|
 | M02 close | M02-C04 approved | — |
 | M03-C01 to C04 | M02 approved | D01, D02, D14, D22; W3 value |
-| M03-C05 staging | M03-C04 approved | D08 (hosting, domain, budget); D23 (trusted proxies, V-25 proposed) |
+| M03-C05 staging | M03-C04 approved | D08 (hosting, domain, budget); D23 (trusted proxies, D42) |
 | M04 | M03 complete | D03 |
 | M05 | M04 complete | D05 |
 | M06 | M05 complete | — |
 | M07 | M06 complete | D06, D07, D11 (email provider) |
 | M08 | M07 complete | D05 confirmed |
 | M09 | M08 complete | — |
-| M10 production | M09 complete | D08, D11, D23; I-1 and I-2 decided (V-26 proposed) |
+| M10 production | M09 complete | D08, D11, D23; I-1 and I-2 decided (D42) |
 | M11 and real customers | M10 complete | W10; backup location (D08); legal review of jurisdiction and retention |
 
 ## 4. Owner decisions, in the order they block

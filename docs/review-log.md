@@ -616,3 +616,10 @@ Findings: V-25 (High) staging and production lack the D23 prerequisite; V-26 (Me
 Review steps for the owner: read the readiness checklist (§3–§4), the report's part 2 §7 and §9, and the diffs of AGENTS.md and CLAUDE.md. Decide packages E and F, the V-31 tooling change and the perspective set. Expected outcome: approval of the governance documents and agent instructions, packages applied, design readiness accepted; implementation then waits only on the owner decisions in readiness §4.
 
 Uncommitted: all files above.
+### 2026-12-05 · Design program Phase 8 · APPROVED AND APPLIED
+
+Owner decision in session: approve the governance documents, the AGENTS.md and CLAUDE.md changes, packages E and F, the V-31 tooling change and the eight perspectives, and accept design readiness (recorded as D42). Phase 8 drafts committed as `caada14`.
+
+This change applies package E (D23 prerequisite for M03-C05 and M10; production defined as the deployed MVP with fictional data, real customers after M11; I-1 and I-2 before the production deploy, in the roadmap, prompt.md, progress.md and deployment document; status lines of vision, glossary and requirements; README owner list; screen-map rows; database table count and ledger milestone; testing note on M02 test IDs; design-program checklist moved to the readiness checklist; Platform criteria header) and package F (AC-CUS-031, AC-LEA-034, AC-SAL-042, AC-ENG-038, AC-ANL-035, owned by M04-C02, M05-C03, M05-C05, M06-C04 and M08-C02, with "also" parts in earlier chores; matrix regenerated). Deviation from the proposal: V-38 named each module's first chore as owner; the D41 rule requires the chore in which every operation the criterion covers exists, so the last one was used.
+
+Checks: traceability → 293 criteria, 0 undefined, 0 unowned, 0 owned twice; matrix criteria, test and chore columns regenerated from the specifications (24 rows changed, all CSRF-related); links and anchors → 63 files, 0 problems. Not run: lint, typecheck and tests (no code changed). The design program is closed.

@@ -32,7 +32,7 @@ Size is in focused development days: estimates, not commitments. Requirement IDs
 
 **Total:** 25–35 focused days (was 19–29). The increase comes from scope the specifications made explicit: idempotency and the request pipeline in M03, the staging skeleton (D38), background-job purges, and the new M11. Unplanned learning and debugging come on top.
 
-**Before real customers.** M10 delivers a deployed, demonstrable MVP. Onboarding real customers additionally requires M11 and the open legal items (jurisdiction, retention, Identity I-1 and I-2).
+**Before real customers.** M10 delivers a deployed, demonstrable MVP in production with fictional data only. Onboarding real customers additionally requires M11 and the open legal items (jurisdiction, retention). Identity I-1 and I-2 are decided before the production deploy (D42).
 
 ## Milestone details
 
@@ -68,7 +68,7 @@ Foundation also owns the OpenAPI tooling. D13 adds modular YAML contracts, bundl
 | Objective | Private workspaces with fixed roles and teams, enforced in every request and in the database, plus the shared platform every later module uses |
 | Chores | **C01** workspaces and memberships, idempotency, rate limiter, context-keyed bootstrap policies, onboarding, switcher, general settings, app shell on shadcn/ui (D38). **C02** shared pool and unit of work, tenant context, RLS on Tenancy tables, Identity and Health moved onto the pool. **C03** request pipeline and request IDs, permission table, visibility scope, member list and role changes, audit storage and append. **C04** teams, invitations (local delivery, D26), deactivation, last-Owner protection, members and teams UI. **C05** staging skeleton: images, Caddy, migration job, staging deploy and smoke tests (blocked on D08) |
 | Out of scope | Erasure (M11), bulk reassignment (CAP-043), departments and custom roles (CAP-042), real email (M07) |
-| Depends on | M02 approved; D01, D02, D14, D22 accepted; owned-workspace cap set (W3); D08 for C05 only |
+| Depends on | M02 approved; D01, D02, D14, D22 accepted; owned-workspace cap set (W3); D08 and D23 for C05 only (V-25, D42) |
 | Requirements | REQ-TEN-001–014 (REQ-TEN-004: Tenancy's `lockCurrency` only; Sales calls it in M05); REQ-AUD-001–003, 005; REQ-PLT-001–006; REQ-IDN-011, 012 |
 | Database | `workspaces`, `workspace_memberships`, `teams`, `team_members`, `invitations`, `audit_logs`, `idempotency_keys`; RLS and context-keyed policies ([Tenancy §F](modules/tenancy/specification.md#f-database-design), [Audit §F](modules/audit/specification.md#f-database-design), [Platform §2, §4](modules/platform/specification.md)) |
 | API | [Tenancy §G](modules/tenancy/specification.md#g-api-design) except erasure operations |
@@ -194,7 +194,7 @@ Foundation also owns the OpenAPI tooling. D13 adds modular YAML contracts, bundl
 | Objective | A deployed, demonstrable MVP with tested backups |
 | Chores | **C01** production images and pipeline (building on the M03 staging work). **C02** backups, restore drill, alerts, runbooks. **C03** fictional demo data, README and documentation. **C04** owner-approved deployment with live smoke and restore evidence |
 | Out of scope | Real customer onboarding (M11) |
-| Depends on | M09 complete; D08, D11 decided |
+| Depends on | M09 complete; D08, D11 decided; D23 accepted; Identity I-1 and I-2 decided before C04 (V-26, D42) |
 | Requirements | R15 |
 | Database | None |
 | API | None |
@@ -234,7 +234,7 @@ Foundation also owns the OpenAPI tooling. D13 adds modular YAML contracts, bundl
 - [ ] Critical business changes are audited
 - [ ] CI, smoke tests, backup restore and deployment documentation are complete
 - [ ] No Build-later feature was introduced as an MVP dependency
-- [ ] Before real customers: M11 complete, legal review done, Identity I-1 and I-2 decided
+- [ ] Before the production deploy: D23 accepted, Identity I-1 and I-2 decided
 
 ## How each milestone is built
 

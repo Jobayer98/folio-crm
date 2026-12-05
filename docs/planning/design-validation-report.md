@@ -1,6 +1,6 @@
 # Design validation report
 
-Status: Part 1 (consistency review, design program Phase 6) approved 2026-12-04; packages A–D applied (D40). Part 2 (eight reviewer perspectives, design program Phase 8) draft for owner review, 2026-12-05.
+Status: Part 1 (consistency review, design program Phase 6) approved 2026-12-04; packages A–D applied (D40). Part 2 (eight reviewer perspectives, design program Phase 8) approved 2026-12-05; packages E and F applied (D42).
 Purpose: evidence that the approved documents agree with each other, and a list of the corrections needed where they do not.
 Depends on: every approved document listed in the [documentation map](../README.md#document-map), decisions D15–D39.
 Authoritative for: Phase 6 and Phase 8 findings (`V-*`) and the proposed correction packages. The corrections themselves are applied to their owning documents after approval.
@@ -184,3 +184,4 @@ Automated, over `docs/`, `CLAUDE.md`, `AGENTS.md` and `README.md` (scripts outsi
 | **Phase 8 drafts** | V-33, V-34: the AGENTS.md and CLAUDE.md changes in this phase | Agent instructions only |
 | **Later tooling change** | V-31 | Adds a script and a package command; outside the design program |
 | **Owner decision** | V-37 | — |
+All part 2 packages were approved on 2026-12-05 (D42). Packages E and F and the Phase 8 drafts were applied; V-38's criteria are owned by the last chore that adds an unsafe operation in each module (the D41 ownership rule), not the first as proposed, with earlier chores testing their own operations. V-31 follows as a separate tooling change. The design program is closed.

@@ -1,6 +1,6 @@
 # Product vision, segments and personas
 
-Status: Draft for owner review (design program Phase 1, 2026-12-04).
+Status: Approved 2026-12-04 with Phase 1 (D24); status line corrected by D42. Items marked `[OPEN]` remain open questions for the owner.
 Purpose: why Folio exists, for whom, and how success is judged. Scope decisions in [scope.md](scope.md) trace back to the objectives here.
 Depends on: [requirements](../requirements.md), [decisions](../decisions.md) D02, D08, D15, D20, D21.
 Authoritative for: problem statement, business objectives (`OBJ-*`), target segments, personas (`P-*`), product principles and success measures. Not for: features ([scope](scope.md)), terms ([glossary](glossary.md)) or rules ([requirements](../requirements.md)).

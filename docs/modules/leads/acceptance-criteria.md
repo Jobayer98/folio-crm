@@ -1,6 +1,6 @@
 # MOD-LEA Leads: acceptance criteria
 
-Status: Approved 2026-12-04 (D33).
+Status: Approved 2026-12-04 (D33); AC-LEA-034 added by D42 (V-38).
 Purpose: testable criteria for the Leads specification.
 Depends on: [specification](specification.md), [lead lifecycle workflows](../../workflows/lead-lifecycle.md).
 Authoritative for: `AC-LEA-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -71,6 +71,7 @@ These checks prove that every lead has a clear status and owner, that status can
 | AC-LEA-031 | Given a lead name or reason containing HTML or script, when shown in list, detail, hints and the final-lead banner, then it renders as text | 001, 004 | — | TC-LEA-008 | V |
 | AC-LEA-032 | Given a disqualification, when audited, then the entry records the status change and marks the reason as changed without storing its text | 009 | — | TC-LEA-002 | S |
 | AC-LEA-033 | Given an unassigned lead, when a Manager assigns it to themselves, then 404, because unassigned leads are outside every Manager's scope (D40) | 003 | WF-06.AC3 | TC-LEA-003 | A |
+| AC-LEA-034 | Given each unsafe Leads operation, when it is sent without the CSRF token, with a wrong token, or with a foreign `Origin`, then the response is 403 and nothing changes (V-38, D42) | 001–005, 008 | — | TC-LEA-007 | A |
 
 ## Coverage provided elsewhere (D40)
 

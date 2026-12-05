@@ -16,7 +16,7 @@ Folio runs on one rented server: a web app, an API, a background worker, a datab
 | Local | Development with Docker Compose (PostgreSQL, Redis, Mailpit) | Built |
 | CI | Disposable services per run; full checks on every push | Built |
 | Staging | Production-like rehearsal of deploys, migrations, backups and restores | **Decided (D38):** the M03 skeleton is deployed to staging as soon as hosting is chosen (D08); deploys and restores are rehearsed there before production |
-| Production | Real customers | M10; owner approval required for every deploy |
+| Production | The deployed MVP: fictional demo data from M10; real customers only after M11 and the legal items (D42) | M10; owner approval required for every deploy; D23, I-1 and I-2 decided first |
 
 ## 2. Runtime topology (single server, D08)
 

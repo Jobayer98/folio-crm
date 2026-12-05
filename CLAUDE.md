@@ -1,6 +1,6 @@
 # Folio CRM
 
-Status: Draft for owner review (design program Phase 8, 2026-12-05).
+Status: Approved 2026-12-05 (D42).
 
 Multi-tenant CRM (provisional name "Folio") for small businesses — agencies, retailers and small B2B
 teams — covering leads, contacts/companies, pipelines, deals, activities, tasks, reports and audit.

@@ -1,6 +1,6 @@
 # Database design
 
-Status: Proposed. 4 of 24 tables built (Identity, M02). The rest are added in the milestone that needs them.
+Status: Proposed. 4 of 26 tables built (Identity, M02). The rest are added in the milestone that needs them.
 
 ## In plain terms
 
@@ -32,7 +32,7 @@ Status: Proposed. 4 of 24 tables built (Identity, M02). The rest are added in th
 | Reliability | `outbox_events` | Events waiting to be processed by the worker | M05 | — |
 | Reliability | `processed_events` | Stops the worker processing the same event twice | M07 | — |
 | Reliability | `event_handler_failures` | Background handlers that exhausted their retries, awaiting replay | M07 | — |
-| Reliability | `erasure_ledger` | Record of workspace erasures, re-applied after any restore (no customer data) | Before real customers | — |
+| Reliability | `erasure_ledger` | Record of workspace erasures, re-applied after any restore (no customer data) | M11 | — |
 
 There are no custom-field tables or free-form JSON value columns in the MVP.
 

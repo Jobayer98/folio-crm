@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 is accepted (2026-12-05). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7.
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 and D42 are accepted (2026-12-05). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8.
 
 ## How to read this
 
@@ -65,6 +65,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D39 | Observability standard, deployment and operations document, and standards index approved | Logging, metrics, alerts, release, backup and restore procedures are fixed; provider-specific parts wait for D08 and D11 | Thresholds are starting values | Accepted by the owner 2026-12-04 |
 | D40 | Phase 6 consistency corrections (packages A–D) | 24 corrections applied: missing capabilities, one layering fix, one status code, two screen states, new criteria, resolved open items, single sources for columns and routes | Many approved documents edited in one change | Accepted by the owner 2026-12-04 |
 | D41 | Phase 7 revised roadmap, chore prompts and traceability matrix | Idempotency and the request pipeline in M03; staging from M03 (M03-C05); daily purges (M07-C05); new M11 for workspace erasure before real customers; each acceptance criterion owned by one chore; R01 traced to OBJ-05; TC-ANL-006 runs in M08-C04 and M09-C04; REQ-IDN-005 and 006 accepted without written criteria | Estimate rises to 25–35 focused days; 45 chores instead of 40 | Accepted by the owner 2026-12-05 |
+| D42 | Phase 8 governance, final validation and design readiness | Change management, session handoff and readiness checklist adopted; AGENTS.md and CLAUDE.md updated; packages E (deployment gates, bookkeeping) and F (five CSRF criteria) applied; the eight reviewer perspectives confirmed; design readiness accepted | Implementation now waits only on owner decisions; staging and production also wait on D23 | Accepted by the owner 2026-12-05 |
 
 ## Adding a decision
 
@@ -487,5 +488,23 @@ These record decisions the project has followed since the start. Writing them do
 **Alternatives.** Keep the original plan and add work as found (rejected: scope hidden from estimates and review); put erasure in M10 (rejected: it waits on legal answers that must not block a demonstrable release).
 
 **Consequences.** 45 chores instead of 40; estimate 25–35 focused days instead of 19–29. Real customers require M11 as well as M10.
+
+**Status.** Accepted by the owner 2026-12-05.
+
+## D42 · Phase 8 governance, final validation and design readiness · 2026-12-05
+
+**Context.** Phase 8 closes the design program: governance documents, final agent instructions, and a review from eight perspectives ([validation report part 2](planning/design-validation-report.md#part-2-reviewer-perspectives-design-program-phase-8), V-25 to V-38).
+
+**Choice.**
+- Adopt [change management](governance/change-management.md), [session handoff](governance/session-handoff.md) and the [readiness checklist](governance/readiness-checklist.md), and the updated AGENTS.md and CLAUDE.md.
+- Confirm the eight perspectives used (product owner, end user, architect, security, data, QA, operations, implementing agent).
+- Package E: D23 is a prerequisite of staging (M03-C05) and production (M10); production is the deployed MVP with fictional data from M10, real customers only after M11; Identity I-1 and I-2 are decided before the production deploy. Bookkeeping corrections V-27 to V-30, V-35, V-36; V-32 accepted (M02 tests gain `TC-IDN-*` IDs when next edited).
+- Package F: CSRF criteria AC-CUS-031, AC-LEA-034, AC-SAL-042, AC-ENG-038, AC-ANL-035. Each is owned by its module's last chore that adds an unsafe operation (M04-C02, M05-C03, M05-C05, M06-C04, M08-C02), following the D41 ownership rule rather than the first chore as V-38 proposed; earlier chores test their own operations.
+- V-31: add a dependency-free documentation check script and package command as a separate tooling change.
+- Design readiness accepted.
+
+**Alternatives.** Leave governance in AGENTS.md fragments (rejected: no conflict rule, no handoff); assign CSRF criteria to each module's first chore (rejected: breaks D41's ownership rule).
+
+**Consequences.** 293 acceptance criteria. Implementation waits only on owner decisions, in the order of [readiness §4](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block). The design program is complete; later design changes follow change management.
 
 **Status.** Accepted by the owner 2026-12-05.

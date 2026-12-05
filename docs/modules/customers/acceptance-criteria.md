@@ -1,6 +1,6 @@
 # MOD-CUS Customers: acceptance criteria
 
-Status: Approved 2026-12-04 (D33).
+Status: Approved 2026-12-04 (D33); AC-CUS-031 added by D42 (V-38).
 Purpose: testable criteria for the Customers specification.
 Depends on: [specification](specification.md), [WF-05 and WF-11](../../workflows/lead-lifecycle.md).
 Authoritative for: `AC-CUS-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -73,6 +73,7 @@ These checks prove that customer records are stored cleanly, that people only se
 |---|---|---|---|---|---|
 | AC-CUS-029 | Given an address change, when audited, then the entry records `address` as changed without either value, while a name change records old and new values | 008 | — | TC-CUS-008 | S |
 | AC-CUS-030 | Given a failure injected after the contact insert and before audit, when the request ends, then no contact and no audit entry exist | 008 | — | TC-CUS-008 | R |
+| AC-CUS-031 | Given each unsafe Customers operation, when it is sent without the CSRF token, with a wrong token, or with a foreign `Origin`, then the response is 403 and nothing changes (V-38, D42) | 001, 002, 004, 005 | — | TC-CUS-006 | A |
 
 ## Coverage provided elsewhere (D40)
 

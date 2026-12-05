@@ -1,6 +1,6 @@
 # MOD-ENG Engagement: acceptance criteria
 
-Status: Approved 2026-12-04 (D35).
+Status: Approved 2026-12-04 (D35); AC-ENG-038 added by D42 (V-38).
 Purpose: testable criteria for the Engagement specification.
 Depends on: [specification](specification.md), [engagement workflows](../../workflows/engagement-lifecycle.md).
 Authoritative for: `AC-ENG-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -75,3 +75,4 @@ These checks prove that every logged interaction lands on exactly one record, th
 |---|---|---|---|---|---|
 | AC-ENG-036 | Given a subject, description or task title containing HTML or script, when shown on timelines, panels, My Tasks and in reminder emails, then it is shown as text | 001, 004, 008 | WF-07.AC3 | TC-ENG-008 | V |
 | AC-ENG-037 | Given each audited Engagement action, when it commits, then exactly one audit entry exists, descriptions are recorded as changed without text, and a failed audit write rolls the change back (D40) | 010 | — | TC-ENG-001 | R |
+| AC-ENG-038 | Given each unsafe Engagement operation, when it is sent without the CSRF token, with a wrong token, or with a foreign `Origin`, then the response is 403 and nothing changes (V-38, D42) | 001, 002, 004, 005, 007 | — | TC-ENG-007 | A |

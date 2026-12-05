@@ -15,7 +15,7 @@ Status: Proposed baseline. R01 is implemented; everything else is not started.
 | Manager | Works their own records plus those of the teams they manage |
 | Rep | Creates and edits only their own records |
 
-Problem statement, segments, personas, objectives and success measures are drafted in [product/vision.md](product/vision.md) (Phase 1, in review). Targets for the success measures remain `[OPEN]`.
+Problem statement, segments, personas, objectives and success measures are drafted in [product/vision.md](product/vision.md) (Phase 1, approved with D24). Targets for the success measures remain `[OPEN]`.
 
 ## Functional requirements
 

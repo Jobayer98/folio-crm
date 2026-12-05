@@ -32,35 +32,35 @@ M02-C01 to C03 approved. M02-C04 in review. Behaviour is documented in the [Iden
 | M03-C02 | Shared pool and unit of work; tenant context; RLS on Tenancy tables; Identity and Health on the shared pool | Platform §1, §2; Tenancy §F | AC-PLT-001–004; AC-TEN-020–024 | D22 accepted |
 | M03-C03 | Request pipeline and request IDs; role-to-permission table; visibility scope; member list and role changes; audit storage and append | Tenancy REQ-TEN-008, 011–014, §H, §I; [Audit](modules/audit/specification.md) §B–§F, §H; Platform §3; Identity REQ-IDN-011 | AC-TEN-014–019, 025–030, 048, 050, 057; AC-AUD-001–008; AC-PLT-013, 014 | — |
 | M03-C04 | Teams, invitations with local delivery (D26) and the invitation-lookup policy, deactivation, last-Owner protection, members, invitations, teams and acceptance UI | Tenancy REQ-TEN-005–007, 009, 010; Identity REQ-IDN-012; [WF-02, WF-16](workflows/workspace-lifecycle.md) | AC-TEN-031–047, 049, 051; AC-PLT-006 | — |
-| M03-C05 | Staging skeleton: images, Caddy, migration job, deploy and smoke tests | [Deployment](architecture/deployment.md) §1–§4 | Smoke tests pass on staging | D08 decided |
+| M03-C05 | Staging skeleton: images, Caddy, migration job, deploy and smoke tests | [Deployment](architecture/deployment.md) §1–§4 | Smoke tests pass on staging | D08 decided; D23 accepted |
 
 ## M04 — Companies, contacts and leads
 
 | Chore | Build | Specification | Criteria | Prerequisites |
 |---|---|---|---|---|
-| M04-C01 | Companies, archive and restore, list and detail | [Customers](modules/customers/specification.md) REQ-CUS-001, 004, 005, 007, 008 | AC-CUS-001, 002, 006, 007, 015, 017, 028, 029 | D03 accepted |
-| M04-C02 | Contacts, email uniqueness, company link, phone input with `libphonenumber-js` | Customers REQ-CUS-002, 003 | AC-CUS-003–005, 008–014, 016, 018, 020, 021, 024, 025, 027, 030 | — |
-| M04-C03 | Leads, assignment, transitions, archive, list and detail | [Leads](modules/leads/specification.md) REQ-LEA-001–005, 007, 009 | AC-LEA-001–003, 005–014, 017, 018, 031–033 (also the read, edit, transition and assign parts of AC-LEA-015) | — |
+| M04-C01 | Companies, archive and restore, list and detail | [Customers](modules/customers/specification.md) REQ-CUS-001, 004, 005, 007, 008 | AC-CUS-001, 002, 006, 007, 015, 017, 028, 029 (also the company operations of AC-CUS-031) | D03 accepted |
+| M04-C02 | Contacts, email uniqueness, company link, phone input with `libphonenumber-js` | Customers REQ-CUS-002, 003 | AC-CUS-003–005, 008–014, 016, 018, 020, 021, 024, 025, 027, 030, 031 | — |
+| M04-C03 | Leads, assignment, transitions, archive, list and detail | [Leads](modules/leads/specification.md) REQ-LEA-001–005, 007, 009 | AC-LEA-001–003, 005–014, 017, 018, 031–033 (also the read, edit, transition and assign parts of AC-LEA-015; also the lead operations of AC-LEA-034) | — |
 | M04-C04 | Duplicate hints, basic filters, permission regression | Customers REQ-CUS-006; Leads REQ-LEA-006 | AC-CUS-019, 022, 023, 026; AC-LEA-004, 016 | — |
 
 ## M05 — Pipelines, deals, board and lead conversion
 
 | Chore | Build | Specification | Criteria | Prerequisites |
 |---|---|---|---|---|
-| M05-C01 | Pipelines, stages, settings with the template | [Sales](modules/sales/specification.md) REQ-SAL-001–003 | AC-SAL-001–009, 041 | D05 accepted |
-| M05-C02 | Deals, deal contacts, first history entry, currency lock, detail and list | Sales REQ-SAL-004, 005, 008, 011; Tenancy REQ-TEN-004 | AC-SAL-010–019, 039 (also the read part of AC-SAL-035) | — |
-| M05-C03 | Lead conversion, idempotency, conversion dialog | Leads REQ-LEA-008; Customers REQ-CUS-009; Sales REQ-SAL-010; [WF-10](workflows/lead-lifecycle.md#wf-10--lead-conversion) | AC-LEA-015, 019–030; AC-SAL-032, 033 | — |
-| M05-C04 | Move, close, reopen, history snapshots, `deal-won` outbox write | Sales REQ-SAL-006, 007, 009; Platform §7 (producer) | AC-SAL-020, 021, 025, 026, 028–031; AC-PLT-015 | — |
-| M05-C05 | Board, reorder and rebalance, keyboard board, concurrency tests | Sales REQ-SAL-006, 012 | AC-SAL-022–024, 027, 034–038, 040 | — |
+| M05-C01 | Pipelines, stages, settings with the template | [Sales](modules/sales/specification.md) REQ-SAL-001–003 | AC-SAL-001–009, 041 (also the pipeline operations of AC-SAL-042) | D05 accepted |
+| M05-C02 | Deals, deal contacts, first history entry, currency lock, detail and list | Sales REQ-SAL-004, 005, 008, 011; Tenancy REQ-TEN-004 | AC-SAL-010–019, 039 (also the read part of AC-SAL-035; also the deal operations of AC-SAL-042) | — |
+| M05-C03 | Lead conversion, idempotency, conversion dialog | Leads REQ-LEA-008; Customers REQ-CUS-009; Sales REQ-SAL-010; [WF-10](workflows/lead-lifecycle.md#wf-10--lead-conversion) | AC-LEA-015, 019–030, 034; AC-SAL-032, 033 | — |
+| M05-C04 | Move, close, reopen, history snapshots, `deal-won` outbox write | Sales REQ-SAL-006, 007, 009; Platform §7 (producer) | AC-SAL-020, 021, 025, 026, 028–031; AC-PLT-015 (also the move, close and reopen operations of AC-SAL-042) | — |
+| M05-C05 | Board, reorder and rebalance, keyboard board, concurrency tests | Sales REQ-SAL-006, 012 | AC-SAL-022–024, 027, 034–038, 040, 042 | — |
 
 ## M06 — Activities, timelines, tasks and reminder scheduling
 
 | Chore | Build | Specification | Criteria | Prerequisites |
 |---|---|---|---|---|
-| M06-C01 | Activities and quick log | [Engagement](modules/engagement/specification.md) REQ-ENG-001, 002 | AC-ENG-001–007, 037 (also the activity part of AC-ENG-036) | — |
+| M06-C01 | Activities and quick log | [Engagement](modules/engagement/specification.md) REQ-ENG-001, 002 | AC-ENG-001–007, 037 (also the activity part of AC-ENG-036; also the activity operations of AC-ENG-038) | — |
 | M06-C02 | Timelines with W11 composition | Engagement REQ-ENG-003; Leads REQ-LEA-010; TA-2 capabilities | AC-ENG-008–013 | — |
-| M06-C03 | Tasks, assignee policy, My Tasks | Engagement REQ-ENG-004–006 | AC-ENG-014–022 (also the task part of AC-ENG-036) | — |
-| M06-C04 | Reminders, generations, limits | Engagement REQ-ENG-007 | AC-ENG-023 | — |
+| M06-C03 | Tasks, assignee policy, My Tasks | Engagement REQ-ENG-004–006 | AC-ENG-014–022 (also the task part of AC-ENG-036; also the task operations of AC-ENG-038) | — |
+| M06-C04 | Reminders, generations, limits | Engagement REQ-ENG-007 | AC-ENG-023, 038 | — |
 
 ## M07 — Background processing, reminders, email and purges
 
@@ -76,8 +76,8 @@ M02-C01 to C03 approved. M02-C04 in review. Behaviour is documented in the [Iden
 
 | Chore | Build | Specification | Criteria | Prerequisites |
 |---|---|---|---|---|
-| M08-C01 | Query compiler, owner descriptors, query operations, filter builder | Platform §11; [Analytics](modules/analytics/specification.md) REQ-ANL-001, 002, 007 | AC-ANL-001–013 | D05 confirmed |
-| M08-C02 | Owner search; global search | Analytics REQ-ANL-003 | AC-ANL-014–017, 034 | — |
+| M08-C01 | Query compiler, owner descriptors, query operations, filter builder | Platform §11; [Analytics](modules/analytics/specification.md) REQ-ANL-001, 002, 007 | AC-ANL-001–013 (also the query operations of AC-ANL-035) | D05 confirmed |
+| M08-C02 | Owner search; global search | Analytics REQ-ANL-003 | AC-ANL-014–017, 034, 035 | — |
 | M08-C03 | Report aggregates; dashboard | Analytics REQ-ANL-004 | AC-ANL-018–025, 032, 033 (also the dashboard parts of AC-ANL-029, 030) | — |
 | M08-C04 | Funnel, stage duration, EXPLAIN benchmarks | Analytics REQ-ANL-005, 006 | AC-ANL-026–031 | — |
 
@@ -94,10 +94,10 @@ M02-C01 to C03 approved. M02-C04 in review. Behaviour is documented in the [Iden
 
 | Chore | Build | Specification | Criteria | Prerequisites |
 |---|---|---|---|---|
-| M10-C01 | Production images and pipeline | [Deployment](architecture/deployment.md) §2–§4 | Image scans clean; deploy rehearsed on staging | D08 decided |
+| M10-C01 | Production images and pipeline | [Deployment](architecture/deployment.md) §2–§4 | Image scans clean; deploy rehearsed on staging | D08 decided; D23 accepted |
 | M10-C02 | Backups, restore drill, alerts, runbooks | Deployment §6, §7, §10 | Restore within the RTO, recorded | — |
 | M10-C03 | Fictional demo data, README and documentation | Release checklist | Demo walkthrough works | — |
-| M10-C04 | Owner-approved production deployment | Deployment §4 | Live smoke and restore evidence | Owner approval |
+| M10-C04 | Owner-approved production deployment | Deployment §4 | Live smoke and restore evidence | Owner approval; Identity I-1 and I-2 decided |
 
 ## M11 — Customer readiness
 

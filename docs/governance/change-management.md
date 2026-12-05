@@ -1,6 +1,6 @@
 # Change management
 
-Status: Draft for owner review (design program Phase 8, 2026-12-05).
+Status: Approved 2026-12-05 (D42).
 Purpose: who owns each kind of information, which document wins when two disagree, and how an approved document is changed without breaking the chain from objective to test.
 Depends on: [decisions](../decisions.md) D15–D19 and D41, [design program](../planning/design-program.md#documentation-reconciliation-plan) (canonical homes, D17), [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md).
 Authoritative for: document classes, conflict precedence and the change procedure. Not for: the decisions themselves ([decisions](../decisions.md)) or status ([progress](../progress.md)).

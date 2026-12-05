@@ -1,6 +1,6 @@
 # MOD-ANL Analytics: acceptance criteria
 
-Status: Approved 2026-12-04 (D36).
+Status: Approved 2026-12-04 (D36); AC-ANL-035 added by D42 (V-38).
 Purpose: testable criteria for the Analytics specification.
 Depends on: [specification](specification.md), [report definitions](../../requirements.md#report-definitions).
 Authoritative for: `AC-ANL-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -64,6 +64,7 @@ All metric criteria use a fixed fixture workspace on `America/New_York` with han
 | AC-ANL-032 | Given each dashboard chart, then a table with the same numbers is reachable by keyboard and screen reader | 004 | TC-ANL-008 | S |
 | AC-ANL-033 | Given a workspace with no deals, then the dashboard shows empty states with a "Create a deal" action, not zero-filled charts | 004 | TC-ANL-008 | E |
 | AC-ANL-034 | Given the keyboard only, when using global search, then results can be reached, moved through and opened without a mouse | 003 | TC-ANL-008 | S |
+| AC-ANL-035 | Given each unsafe Analytics (query and search use POST) operation, when it is sent without the CSRF token, with a wrong token, or with a foreign `Origin`, then the response is 403 and nothing changes (V-38, D42) | 002, 003 | TC-ANL-007 | A |
 
 ## Coverage provided elsewhere (D40)
 

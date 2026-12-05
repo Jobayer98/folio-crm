@@ -23,7 +23,7 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 | **Not yet** | Workspaces, CRM records, reports, deployment |
 | **Next** | M03: workspaces, roles and teams. The isolation everything else depends on |
 | **Progress** | 6 of 45 chores done, 1 in review. [Details](progress.md) |
-| **Design program** | Full-product design started 2026-12-04. Phases 0–7 approved: every MVP module is specified, standards are set, the documents were checked against each other (D40), and the roadmap, chore prompts and traceability matrix were revised to match (D41). Phase 8 (governance and final validation) is next. M03 waits only on D01, D02, D14, D22 and the workspace cap. [Plan and tracker](planning/design-program.md) |
+| **Design program** | Full-product design started 2026-12-04. Complete (D42): every MVP module is specified, standards are set, the documents were checked against each other (D40, D42), the roadmap and traceability matrix match the specifications (D41), and design readiness is accepted. M03 waits only on D01, D02, D14, D22 and the workspace cap. [Plan and tracker](planning/design-program.md) |
 
 ```mermaid
 flowchart LR
@@ -36,17 +36,12 @@ Estimated 25–35 focused development days in total. M11 (workspace erasure) mus
 ## Waiting on you
 
 1. **Approve M02-C04** (password recovery) to close M02. Review steps are in the [review log](review-log.md#2026-12-03--m02-c04--review).
-2. **Review D13 and D14** (API contract approach and module boundaries).
-3. **Accept or change D01–D12**, the baseline decisions the build already follows. None is formally accepted yet.
-4. **Choose hosting, domain and email provider.** Needed before real email (M07) and deployment (M10).
-5. **Choose hosting (D08)** so staging can start: you decided to deploy the M03 skeleton to staging as soon as hosting exists (D38).
-6. **Choose the MVP's target customer segments (D20)** and review D18, D19 and D21–D23. See [decisions](decisions.md).
-7. **Answer the open questions in the [vision](product/vision.md#open-questions-for-the-owner)**: business model, validation, targets and jurisdiction.
-8. **Accept or change D01–D14**, the baseline decisions (full records in [decisions](decisions.md)).
-9. **Set two values**: the cap on workspaces one user can own (W3) and the erasure waiting period (W10).
-10. **Decide Identity gaps I-1 and I-2** before production ([Identity specification](modules/identity/specification.md#i-authorization-and-security)).
+2. **Accept or change D01, D02, D14 and D22, and set the cap on workspaces one user can own (W3).** These are all that block M03-C01.
+3. **Choose hosting, domain and budget (D08) and accept D23** (trusted proxies). Needed for staging (M03-C05) and production (M10).
+4. **Accept D03, D05, D06 and D07, and choose the email provider (D11)** before M04, M05 and M07.
+5. **Answer the legal questions** (jurisdiction, retention, account deletion) and set the erasure waiting period (W10) before real customers; decide Identity gaps I-1 and I-2 before production.
 
-All of these are listed in [decisions](decisions.md#decisions-needing-the-owner).
+The full list, in the order each decision blocks work, is in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block).
 
 ## How the system works
 

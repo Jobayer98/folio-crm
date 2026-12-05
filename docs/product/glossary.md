@@ -1,6 +1,6 @@
 # Glossary
 
-Status: Draft for owner review (design program Phase 1, 2026-12-04).
+Status: Approved 2026-12-04 with Phase 1 (D24); status line corrected by D42.
 Purpose: one meaning per word across product, documents, code, API and UI. Modules use these terms and do not redefine them.
 Depends on: [requirements](../requirements.md), [database design](../database-design.md), [decisions](../decisions.md) D02, D03, D05, D06, D21.
 Authoritative for: term definitions and preferred wording. Entity relationships, cardinalities and invariants are specified in the domain model (Phase 2, `architecture/domain-model.md`); business rules stay in [requirements](../requirements.md) and module specifications.

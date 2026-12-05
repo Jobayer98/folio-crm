@@ -3,7 +3,7 @@
 Status: AC-PLT-001–014 approved 2026-12-04 (D32); AC-PLT-015–026 approved 2026-12-04 (D35); AC-PLT-027–034 approved 2026-12-04 (D37).
 Purpose: testable criteria for Platform sections 1–6.
 Depends on: [specification](specification.md).
-Authoritative for: `AC-PLT-*`. Criteria for sections 7–10 are added when those sections are specified.
+Authoritative for: `AC-PLT-*`. Section 11 (query compiler) is verified by Analytics criteria and TC-PLT-011.
 
 ## In plain terms
 
