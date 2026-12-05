@@ -1,0 +1,83 @@
+import { sql } from "drizzle-orm";
+import { char, check, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { users } from "./auth.js";
+
+// Tenancy-owned tables (Tenancy specification §F). Row-level security, the composite erasure-requester
+// foreign key and the app-role grants live in the hand-written migration 0003_tenancy_rls.sql.
+const instant = (name: string) => timestamp(name, { withTimezone: true });
+const auditTimes = () => ({
+  createdAt: instant("created_at").defaultNow().notNull(),
+  updatedAt: instant("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
+});
+
+export const workspaceRoles = ["OWNER", "ADMIN", "MANAGER", "REP"] as const;
+export type WorkspaceRole = (typeof workspaceRoles)[number];
+
+export const workspaces = pgTable(
+  "workspaces",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    timezone: text("timezone").notNull(),
+    defaultPhoneRegion: char("default_phone_region", { length: 2 }),
+    currencyLockedAt: instant("currency_locked_at"),
+    status: text("status").notNull().default("ACTIVE"),
+    erasureRequestedAt: instant("erasure_requested_at"),
+    erasureDueAt: instant("erasure_due_at"),
+    erasureRequestedBy: uuid("erasure_requested_by"),
+    erasureStartedAt: instant("erasure_started_at"),
+    createdByUserId: uuid("created_by_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    version: integer("version").notNull().default(1),
+    ...auditTimes(),
+  },
+  (t) => [
+    check(
+      "workspaces_name_bounds",
+      sql`char_length(${t.name}) between 1 and 200 and ${t.name} !~ '^[[:space:]]|[[:space:]]$' and ${t.name} !~ '[[:cntrl:]]'`,
+    ),
+    check("workspaces_currency_code", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check("workspaces_timezone_bounds", sql`char_length(${t.timezone}) between 1 and 64`),
+    check("workspaces_phone_region_code", sql`${t.defaultPhoneRegion} ~ '^[A-Z]{2}$'`),
+    check("workspaces_status", sql`${t.status} in ('ACTIVE', 'ERASURE_REQUESTED')`),
+    check(
+      "workspaces_erasure_state",
+      sql`(${t.status} = 'ACTIVE' and ${t.erasureRequestedAt} is null and ${t.erasureDueAt} is null
+        and ${t.erasureRequestedBy} is null and ${t.erasureStartedAt} is null)
+        or (${t.status} = 'ERASURE_REQUESTED' and ${t.erasureRequestedAt} is not null and ${t.erasureDueAt} is not null)`,
+    ),
+    check("workspaces_version", sql`${t.version} >= 1`),
+  ],
+);
+
+export const workspaceMemberships = pgTable(
+  "workspace_memberships",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    role: text("role").$type<WorkspaceRole>().notNull(),
+    status: text("status").$type<"ACTIVE" | "DEACTIVATED">().notNull().default("ACTIVE"),
+    deactivatedAt: instant("deactivated_at"),
+    version: integer("version").notNull().default(1),
+    ...auditTimes(),
+  },
+  (t) => [
+    unique("workspace_memberships_one_per_user").on(t.workspaceId, t.userId),
+    unique("workspace_memberships_tenant_key").on(t.workspaceId, t.id),
+    index("workspace_memberships_active_user").on(t.userId).where(sql`${t.status} = 'ACTIVE'`),
+    check("workspace_memberships_role", sql`${t.role} in ('OWNER', 'ADMIN', 'MANAGER', 'REP')`),
+    check("workspace_memberships_status", sql`${t.status} in ('ACTIVE', 'DEACTIVATED')`),
+    check(
+      "workspace_memberships_deactivation",
+      sql`(${t.status} = 'DEACTIVATED') = (${t.deactivatedAt} is not null)`,
+    ),
+    check("workspace_memberships_version", sql`${t.version} >= 1`),
+  ],
+);

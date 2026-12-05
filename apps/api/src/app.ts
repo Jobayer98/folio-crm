@@ -5,11 +5,13 @@ import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { HealthModule } from "./health/module.js";
 import { AuthModule } from "./auth/module.js";
+import { PlatformModule } from "./platform/module.js";
+import { TenancyModule } from "./tenancy/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 
 @Module({
-  imports: [HealthModule, AuthModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule],
 })
 class ApiModule {}
 
@@ -30,6 +32,7 @@ export async function createApp() {
     });
   };
   app.use("/api/v1/auth", privateResponse, json({ limit: "256kb" }), invalidJson);
+  app.use("/api/v1/workspaces", privateResponse, json({ limit: "256kb" }), invalidJson);
   return app;
 }
 
@@ -40,6 +43,7 @@ export function openapi(app: INestApplication) {
     .addServer("/")
     .addTag("health", "Public API liveness and readiness probes.")
     .addTag("auth", "Public account registration and email verification.")
+    .addTag("tenancy", "Workspaces, memberships and workspace settings.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -49,9 +53,14 @@ export function openapi(app: INestApplication) {
     .addCookieAuth("folio_refresh", { type: "apiKey", in: "cookie" }, "refreshCookie")
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  for (const name of ["RegisterInput", "VerifyInput", "LoginInput", "ForgotPasswordInput", "ResetPasswordInput", "SessionCommand"]) {
+  for (const name of [
+    "RegisterInput", "VerifyInput", "LoginInput", "ForgotPasswordInput", "ResetPasswordInput", "SessionCommand",
+    "CreateWorkspaceInput", "UpdateWorkspaceInput",
+  ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;
   }
+  const update = document.components?.schemas?.UpdateWorkspaceInput;
+  if (update && !("$ref" in update)) update.minProperties = 2;
   return { ...document, security: [] };
 }

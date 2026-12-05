@@ -1,0 +1,88 @@
+import { z } from "zod";
+
+// Browser-safe wire validation for Tenancy (Tenancy specification BR-TEN-020, BR-TEN-021, TA-1; Platform §4).
+// The server re-validates with these same schemas; database constraints back the durable invariants.
+
+/**
+ * Active ISO 4217 currencies with exactly two minor units (W2, BR-TEN-020), as of 2026-12. Excluded on purpose:
+ * zero- and three-decimal currencies (for example JPY, KRW, KWD, BHD), funds, metals and testing codes (X-codes
+ * other than XCD and XCG), and withdrawn codes (for example ANG, BGN, HRK, SLL, ZWL).
+ */
+export const workspaceCurrencies = [
+  "AED", "AFN", "ALL", "AMD", "AOA", "ARS", "AUD", "AWG", "AZN", "BAM", "BBD", "BDT", "BMD", "BND", "BOB", "BRL",
+  "BSD", "BTN", "BWP", "BYN", "BZD", "CAD", "CDF", "CHF", "CNY", "COP", "CRC", "CUP", "CVE", "CZK", "DKK", "DOP",
+  "DZD", "EGP", "ERN", "ETB", "EUR", "FJD", "FKP", "GBP", "GEL", "GHS", "GIP", "GMD", "GTQ", "GYD", "HKD", "HNL",
+  "HTG", "HUF", "IDR", "ILS", "INR", "IRR", "JMD", "KES", "KGS", "KHR", "KPW", "KYD", "KZT", "LAK", "LBP", "LKR",
+  "LRD", "LSL", "MAD", "MDL", "MGA", "MKD", "MMK", "MNT", "MOP", "MRU", "MUR", "MVR", "MWK", "MXN", "MYR", "MZN",
+  "NAD", "NGN", "NIO", "NOK", "NPR", "NZD", "PAB", "PEN", "PGK", "PHP", "PKR", "PLN", "QAR", "RON", "RSD", "RUB",
+  "SAR", "SBD", "SCR", "SDG", "SEK", "SGD", "SHP", "SLE", "SOS", "SRD", "SSP", "STN", "SVC", "SYP", "SZL", "THB",
+  "TJS", "TMT", "TOP", "TRY", "TTD", "TWD", "TZS", "UAH", "USD", "UYU", "UZS", "VED", "VES", "WST", "XCD", "XCG",
+  "ZAR", "ZMW", "ZWG",
+] as const;
+
+/** Officially assigned ISO 3166-1 alpha-2 codes (249). `UK`, `EU` and user-assigned codes such as `XX` are not. */
+export const phoneRegions = [
+  "AD", "AE", "AF", "AG", "AI", "AL", "AM", "AO", "AQ", "AR", "AS", "AT", "AU", "AW", "AX", "AZ", "BA", "BB", "BD",
+  "BE", "BF", "BG", "BH", "BI", "BJ", "BL", "BM", "BN", "BO", "BQ", "BR", "BS", "BT", "BV", "BW", "BY", "BZ", "CA",
+  "CC", "CD", "CF", "CG", "CH", "CI", "CK", "CL", "CM", "CN", "CO", "CR", "CU", "CV", "CW", "CX", "CY", "CZ", "DE",
+  "DJ", "DK", "DM", "DO", "DZ", "EC", "EE", "EG", "EH", "ER", "ES", "ET", "FI", "FJ", "FK", "FM", "FO", "FR", "GA",
+  "GB", "GD", "GE", "GF", "GG", "GH", "GI", "GL", "GM", "GN", "GP", "GQ", "GR", "GS", "GT", "GU", "GW", "GY", "HK",
+  "HM", "HN", "HR", "HT", "HU", "ID", "IE", "IL", "IM", "IN", "IO", "IQ", "IR", "IS", "IT", "JE", "JM", "JO", "JP",
+  "KE", "KG", "KH", "KI", "KM", "KN", "KP", "KR", "KW", "KY", "KZ", "LA", "LB", "LC", "LI", "LK", "LR", "LS", "LT",
+  "LU", "LV", "LY", "MA", "MC", "MD", "ME", "MF", "MG", "MH", "MK", "ML", "MM", "MN", "MO", "MP", "MQ", "MR", "MS",
+  "MT", "MU", "MV", "MW", "MX", "MY", "MZ", "NA", "NC", "NE", "NF", "NG", "NI", "NL", "NO", "NP", "NR", "NU", "NZ",
+  "OM", "PA", "PE", "PF", "PG", "PH", "PK", "PL", "PM", "PN", "PR", "PS", "PT", "PW", "PY", "QA", "RE", "RO", "RS",
+  "RU", "RW", "SA", "SB", "SC", "SD", "SE", "SG", "SH", "SI", "SJ", "SK", "SL", "SM", "SN", "SO", "SR", "SS", "ST",
+  "SV", "SX", "SY", "SZ", "TC", "TD", "TF", "TG", "TH", "TJ", "TK", "TL", "TM", "TN", "TO", "TR", "TT", "TV", "TW",
+  "TZ", "UA", "UG", "UM", "US", "UY", "UZ", "VA", "VC", "VE", "VG", "VI", "VN", "VU", "WF", "WS", "YE", "YT", "ZA",
+  "ZM", "ZW",
+] as const;
+
+export const workspaceRoles = ["OWNER", "ADMIN", "MANAGER", "REP"] as const;
+export type WorkspaceRole = (typeof workspaceRoles)[number];
+
+const currencySet: ReadonlySet<string> = new Set(workspaceCurrencies);
+const regionSet: ReadonlySet<string> = new Set(phoneRegions);
+let zones: ReadonlySet<string> | undefined;
+
+export const isWorkspaceCurrency = (value: string) => currencySet.has(value);
+export const isPhoneRegion = (value: string) => regionSet.has(value);
+/** Canonical IANA names known to this runtime's Intl data, plus UTC. Aliases and other casing are rejected. */
+export function isTimeZone(value: string) {
+  zones ??= new Set([...Intl.supportedValuesOf("timeZone"), "UTC"]);
+  return zones.has(value);
+}
+
+const name = z
+  .string()
+  .trim()
+  .min(1, "Enter a name.")
+  .refine(
+    (value) => Array.from(value).length <= 200 && !/[\p{Cc}\p{Cs}]/u.test(value),
+    "Use up to 200 characters without control characters.",
+  );
+const currency = z.string().refine(isWorkspaceCurrency, "Choose a supported currency.");
+const timezone = z.string().max(64).refine(isTimeZone, "Choose a valid time zone.");
+const region = z.string().refine(isPhoneRegion, "Choose a valid country.").nullable();
+
+export const createWorkspaceInput = z.strictObject({
+  name,
+  currency,
+  timezone,
+  defaultPhoneRegion: region.optional(),
+});
+export type CreateWorkspaceInput = z.infer<typeof createWorkspaceInput>;
+
+export const updateWorkspaceInput = z
+  .strictObject({
+    expectedVersion: z.number().int().min(1).max(2147483647),
+    name: name.optional(),
+    currency: currency.optional(),
+    timezone: timezone.optional(),
+    defaultPhoneRegion: region.optional(),
+  })
+  .refine((input) => Object.keys(input).length > 1, { message: "Change at least one setting.", path: ["body"] });
+export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceInput>;
+
+/** `Idempotency-Key` header (Platform §4): 1–64 characters from `[A-Za-z0-9_-]`. */
+export const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);

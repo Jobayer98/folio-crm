@@ -1,0 +1,5 @@
+// Platform's public interface (Platform specification §H). Contexts import only from here (D14).
+export { Database, type Transaction, type TransactionContext } from "./database.js";
+export { ApiError, ApiErrorDetail, apiError, notFound, unavailable } from "./errors.js";
+export { idempotent, idempotencyKeyRequired, type IdempotencyScope, type IdempotentResult } from "./idempotency.js";
+export { RateLimiter, type LimitRule } from "./rate-limit.js";

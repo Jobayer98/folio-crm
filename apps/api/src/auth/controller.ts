@@ -30,7 +30,7 @@ import {
 } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { forgotInput, resetInput, loginInput, registration, sessionCommand, verification } from "@folio/contracts/auth";
-import { AuthRequests, authError, issueCsrf, webOrigin } from "./http.js";
+import { AuthRequests, authError, cookieName, cookieOptions, issueCsrf, sessionCookie as cookie } from "./http.js";
 import { Sessions } from "./sessions.js";
 import { Registration } from "./registration.js";
 import {
@@ -247,27 +247,6 @@ export class AuthController {
 function validateCommand(body: unknown) {
   if (!sessionCommand.safeParse(body).success)
     throw authError(400, "INVALID_INPUT", "Send an empty JSON object.");
-}
-type CookieKind = "access" | "refresh";
-function cookieOptions() {
-  return {
-    path: "/",
-    sameSite: "lax" as const,
-    httpOnly: true,
-    secure: webOrigin().startsWith("https:"),
-  };
-}
-function cookieName(kind: CookieKind) {
-  return `${cookieOptions().secure ? "__Host-" : ""}folio_${kind}`;
-}
-function cookie(req: Request, kind: CookieKind) {
-  const prefix = `${cookieName(kind)}=`;
-  const values = (req.headers.cookie ?? "")
-    .split(";")
-    .map((v) => v.trim())
-    .filter((v) => v.startsWith(prefix));
-  const value = values.length === 1 ? values[0]?.slice(prefix.length) : undefined;
-  return value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
 }
 function setCookies(res: Response, session: { access: string; refresh: string; expiresAt: Date }) {
   res.cookie(cookieName("access"), session.access, {

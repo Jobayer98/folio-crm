@@ -224,6 +224,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the signed-in user's workspaces
+         * @description Pre-membership read under the user's own context (D31). Returns workspaces where the user has an Active membership, with their role. A workspace awaiting erasure appears only for its Owners, flagged with its due time. Deactivated memberships are omitted. Not paginated. Reject query parameters.
+         */
+        get: operations["listMyWorkspaces"];
+        put?: never;
+        /**
+         * Create a workspace and become its Owner
+         * @description Pre-membership command for a verified user. One transaction creates the workspace, the caller's Active Owner membership and the idempotency record. Requires the configured Origin, CSRF proof and an Idempotency-Key. Repeating the same key with the same body returns the stored result, including its status; the same key with a different body returns 409 IDEMPOTENCY_CONFLICT. Keys are kept for 24 hours. Limited to 5 creations per user per hour (fails closed with 503 when the limiter is unavailable); every attempt counts, including retries. A user may hold the Owner role in at most 10 workspaces (403 WORKSPACE_LIMIT). JSON only, no query parameters.
+         */
+        post: operations["createWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read workspace settings
+         * @description Workspace-scoped read. Requires an Active membership in an active workspace and workspace.settings.read (every role). Missing workspaces, workspaces the caller does not belong to and Deactivated memberships all return 404. Reject query parameters.
+         */
+        get: operations["getWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change workspace settings
+         * @description Workspace-scoped command. Requires workspace.settings.update (Owner and Admin; other roles get 403), the configured Origin and CSRF proof. Optimistic concurrency on expectedVersion: a stale version returns 409 VERSION_CONFLICT and changes nothing. Changing the currency after it is locked returns 409 CURRENCY_LOCKED; sending the current currency is allowed. An omitted field is unchanged and null clears defaultPhoneRegion. Hidden workspaces return 404. JSON only, no query parameters.
+         */
+        patch: operations["updateWorkspace"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the caller's membership and permissions
+         * @description Workspace-scoped read for any Active member. Returns the membership ID, role and the role's permissions from the role matrix. Hidden workspaces and Deactivated memberships return 404. Reject query parameters.
+         */
+        get: operations["getMyMembership"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -325,6 +393,79 @@ export interface components {
             token: string;
             /** Format: password */
             password: string;
+        };
+        ApiErrorDetail: {
+            code: string;
+            message: string;
+            /** Format: uuid */
+            requestId: string;
+            /** @description Field errors keyed by field name. */
+            details?: {
+                [key: string]: string;
+            };
+        };
+        ApiError: {
+            error: components["schemas"]["ApiErrorDetail"];
+        };
+        /** @enum {string} */
+        WorkspaceRole: "OWNER" | "ADMIN" | "MANAGER" | "REP";
+        CreateWorkspaceInput: {
+            /** @description Trim surrounding whitespace, then count Unicode code points. Reject control characters. */
+            name: string;
+            /** @description ISO 4217 code with exactly two minor units, from the allowlist in packages/contracts. Uppercase only. */
+            currency: string;
+            /** @description Canonical IANA time zone name, or UTC. */
+            timezone: string;
+            /** @description Assigned ISO 3166-1 alpha-2 code, uppercase. Omitted or null means no default region. */
+            defaultPhoneRegion?: string | null;
+        };
+        /** @description An omitted field is unchanged. At least one field besides expectedVersion is required. */
+        UpdateWorkspaceInput: {
+            expectedVersion: number;
+            /** @description Trim surrounding whitespace, then count Unicode code points. Reject control characters. */
+            name?: string;
+            /** @description Allowed only until the currency is locked by the first deal. */
+            currency?: string;
+            /** @description Canonical IANA time zone name, or UTC. */
+            timezone?: string;
+            /** @description Assigned ISO 3166-1 alpha-2 code. null clears the region. */
+            defaultPhoneRegion?: string | null;
+        };
+        Workspace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            currency: string;
+            currencyLocked: boolean;
+            timezone: string;
+            defaultPhoneRegion: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WorkspaceResponse: {
+            data: components["schemas"]["Workspace"];
+        };
+        WorkspaceSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            role: components["schemas"]["WorkspaceRole"];
+            erasureRequested: boolean;
+            /** Format: date-time */
+            erasureDueAt: string | null;
+        };
+        WorkspaceListResponse: {
+            data: components["schemas"]["WorkspaceSummary"][];
+        };
+        MyMembership: {
+            /** Format: uuid */
+            membershipId: string;
+            role: components["schemas"]["WorkspaceRole"];
+            permissions: string[];
+        };
+        MyMembershipResponse: {
+            data: components["schemas"]["MyMembership"];
         };
     };
     responses: {
@@ -477,6 +618,155 @@ export interface components {
                 "application/json": components["schemas"]["AuthError"];
             };
         };
+        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (IDEMPOTENCY_KEY_REQUIRED). */
+        ApiBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "INVALID_INPUT",
+                 *         "message": "Check the details and try again.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description No valid session. Unverified accounts cannot sign in. */
+        ApiUnauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "UNAUTHORIZED",
+                 *         "message": "Unable to authenticate with these credentials.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), or the owned-workspace cap is reached (WORKSPACE_LIMIT). */
+        ApiForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "FORBIDDEN",
+                 *         "message": "You do not have permission to do this.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description The workspace does not exist or is not visible to the caller. */
+        ApiNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "NOT_FOUND",
+                 *         "message": "Not found.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT or CURRENCY_LOCKED. */
+        ApiConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "VERSION_CONFLICT",
+                 *         "message": "This changed since you loaded it. Reload and try again.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description Body exceeds 256 KiB. */
+        ApiPayloadTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "PAYLOAD_TOO_LARGE",
+                 *         "message": "Invalid request body.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description Rate limit reached. Retry-After gives the seconds until the window resets. */
+        ApiRateLimited: {
+            headers: {
+                /**
+                 * @description Seconds until the current window resets.
+                 * @example 2400
+                 */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "RATE_LIMITED",
+                 *         "message": "Too many attempts. Try again later.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description A required dependency is unavailable. */
+        ApiUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "UNAVAILABLE",
+                 *         "message": "Service temporarily unavailable.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
         /** @description Credentials or session invalid or expired. */
         AuthUnauthorized: {
             headers: {
@@ -492,6 +782,9 @@ export interface components {
         BrowserOrigin: string;
         /** @description Token returned by GET /auth/csrf. */
         CsrfHeader: string;
+        /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+        IdempotencyKey: string;
+        WorkspaceId: string;
     };
     requestBodies: never;
     headers: never;
@@ -905,6 +1198,216 @@ export interface operations {
             413: components["responses"]["AuthPayloadTooLarge"];
             429: components["responses"]["AuthRateLimited"];
             503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    listMyWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user's active memberships. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "7f0c8a2e-3b1d-4c5e-9a6f-0d1e2f3a4b5c",
+                     *           "name": "Northwind Studio",
+                     *           "role": "OWNER",
+                     *           "erasureRequested": false,
+                     *           "erasureDueAt": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createWorkspace: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Northwind Studio",
+                 *       "currency": "EUR",
+                 *       "timezone": "Europe/Berlin",
+                 *       "defaultPhoneRegion": "DE"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateWorkspaceInput"];
+            };
+        };
+        responses: {
+            /** @description Workspace created, or the stored result of an earlier request with the same key. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "id": "7f0c8a2e-3b1d-4c5e-9a6f-0d1e2f3a4b5c",
+                     *         "name": "Northwind Studio",
+                     *         "currency": "EUR",
+                     *         "currencyLocked": false,
+                     *         "timezone": "Europe/Berlin",
+                     *         "defaultPhoneRegion": "DE",
+                     *         "version": 1,
+                     *         "createdAt": "2026-12-05T09:30:00.000Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current settings. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateWorkspace: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "name": "Northwind Studio GmbH",
+                 *       "defaultPhoneRegion": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateWorkspaceInput"];
+            };
+        };
+        responses: {
+            /** @description Updated settings with the new version. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getMyMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's membership. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *         "role": "OWNER",
+                     *         "permissions": [
+                     *           "workspace.settings.read",
+                     *           "workspace.settings.update"
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MyMembershipResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
         };
     };
 }

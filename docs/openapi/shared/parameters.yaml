@@ -12,3 +12,18 @@ CsrfHeader:
   required: true
   schema:
     type: "string"
+IdempotencyKey:
+  name: "Idempotency-Key"
+  in: "header"
+  description: "Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours."
+  required: true
+  schema:
+    type: "string"
+    pattern: "^[A-Za-z0-9_-]{1,64}$"
+WorkspaceId:
+  name: "workspaceId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

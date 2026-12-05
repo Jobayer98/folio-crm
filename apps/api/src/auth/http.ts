@@ -48,24 +48,51 @@ export function issueCsrf(req: Request, res: Response) {
   return token;
 }
 
+/** Origin and double-submit CSRF proof required on every unsafe browser request (AC-TEN-050, TM-13). */
+export function assertBrowserCommand(req: Request) {
+  const cookie = csrfCookie(req);
+  const header = req.get("x-csrf-token");
+  if (
+    req.get("origin") !== webOrigin() ||
+    !cookie ||
+    !header ||
+    !/^[A-Za-z0-9_-]{43}$/.test(header) ||
+    !timingSafeEqual(Buffer.from(cookie), Buffer.from(header))
+  ) {
+    throw authError(403, "FORBIDDEN", "Refresh the page and try again.");
+  }
+  if (!req.is("application/json") || Object.keys(req.query).length) {
+    throw authError(400, "INVALID_INPUT", "Send a JSON body without query parameters.");
+  }
+}
+
+export type CookieKind = "access" | "refresh";
+export function cookieOptions() {
+  return {
+    path: "/",
+    sameSite: "lax" as const,
+    httpOnly: true,
+    secure: webOrigin().startsWith("https:"),
+  };
+}
+export function cookieName(kind: CookieKind) {
+  return `${cookieOptions().secure ? "__Host-" : ""}folio_${kind}`;
+}
+export function sessionCookie(req: Request, kind: CookieKind) {
+  const prefix = `${cookieName(kind)}=`;
+  const values = (req.headers.cookie ?? "")
+    .split(";")
+    .map((v) => v.trim())
+    .filter((v) => v.startsWith(prefix));
+  const value = values.length === 1 ? values[0]?.slice(prefix.length) : undefined;
+  return value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
+}
+
 @Injectable()
 export class AuthRequests implements OnApplicationShutdown {
   private redis?: Redis;
   async check(req: Request, res: Response, action: "register" | "verify" | "login" | "refresh" | "logout" | "forgot" | "reset") {
-    const cookie = csrfCookie(req);
-    const header = req.get("x-csrf-token");
-    if (
-      req.get("origin") !== webOrigin() ||
-      !cookie ||
-      !header ||
-      !/^[A-Za-z0-9_-]{43}$/.test(header) ||
-      !timingSafeEqual(Buffer.from(cookie), Buffer.from(header))
-    ) {
-      throw authError(403, "FORBIDDEN", "Refresh the page and try again.");
-    }
-    if (!req.is("application/json") || Object.keys(req.query).length) {
-      throw authError(400, "INVALID_INPUT", "Send a JSON body without query parameters.");
-    }
+    assertBrowserCommand(req);
     if (action === "forgot" || action === "reset") {
       await this.limit(res, `auth:public:${action}:${req.socket.remoteAddress}`, 5, 3600);
       return;

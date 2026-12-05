@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, and workspace creation, listing and settings."
 servers:
   -
     url: "/"
@@ -13,6 +13,9 @@ tags:
   -
     name: "auth"
     description: "Account registration, email verification and session management."
+  -
+    name: "tenancy"
+    description: "Workspaces, memberships and workspace settings."
 security: []
 paths:
   "/api/v1/health/live":
@@ -37,6 +40,12 @@ paths:
     $ref: "./modules/auth/paths.yaml#/forgotPassword"
   "/api/v1/auth/reset-password":
     $ref: "./modules/auth/paths.yaml#/resetPassword"
+  "/api/v1/workspaces":
+    $ref: "./modules/tenancy/paths.yaml#/workspaces"
+  "/api/v1/workspaces/{workspaceId}":
+    $ref: "./modules/tenancy/paths.yaml#/workspace"
+  "/api/v1/workspaces/{workspaceId}/me":
+    $ref: "./modules/tenancy/paths.yaml#/myMembership"
 components:
   schemas:
     ErrorDetail:
@@ -77,11 +86,26 @@ components:
       $ref: "./modules/auth/schemas.yaml#/IdentityResponse"
     ForgotPasswordInput: {$ref: "./modules/auth/schemas.yaml#/ForgotPasswordInput"}
     ResetPasswordInput: {$ref: "./modules/auth/schemas.yaml#/ResetPasswordInput"}
+    ApiErrorDetail: {$ref: "./shared/schemas.yaml#/ApiErrorDetail"}
+    ApiError: {$ref: "./shared/schemas.yaml#/ApiError"}
+    WorkspaceRole: {$ref: "./modules/tenancy/schemas.yaml#/WorkspaceRole"}
+    CreateWorkspaceInput: {$ref: "./modules/tenancy/schemas.yaml#/CreateWorkspaceInput"}
+    UpdateWorkspaceInput: {$ref: "./modules/tenancy/schemas.yaml#/UpdateWorkspaceInput"}
+    Workspace: {$ref: "./modules/tenancy/schemas.yaml#/Workspace"}
+    WorkspaceResponse: {$ref: "./modules/tenancy/schemas.yaml#/WorkspaceResponse"}
+    WorkspaceSummary: {$ref: "./modules/tenancy/schemas.yaml#/WorkspaceSummary"}
+    WorkspaceListResponse: {$ref: "./modules/tenancy/schemas.yaml#/WorkspaceListResponse"}
+    MyMembership: {$ref: "./modules/tenancy/schemas.yaml#/MyMembership"}
+    MyMembershipResponse: {$ref: "./modules/tenancy/schemas.yaml#/MyMembershipResponse"}
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"
     CsrfHeader:
       $ref: "./shared/parameters.yaml#/CsrfHeader"
+    IdempotencyKey:
+      $ref: "./shared/parameters.yaml#/IdempotencyKey"
+    WorkspaceId:
+      $ref: "./shared/parameters.yaml#/WorkspaceId"
   responses:
     HealthBadRequest:
       $ref: "./shared/responses.yaml#/HealthBadRequest"
@@ -99,6 +123,22 @@ components:
       $ref: "./shared/responses.yaml#/AuthRateLimited"
     AuthUnavailable:
       $ref: "./shared/responses.yaml#/AuthUnavailable"
+    ApiBadRequest:
+      $ref: "./shared/responses.yaml#/ApiBadRequest"
+    ApiUnauthorized:
+      $ref: "./shared/responses.yaml#/ApiUnauthorized"
+    ApiForbidden:
+      $ref: "./shared/responses.yaml#/ApiForbidden"
+    ApiNotFound:
+      $ref: "./shared/responses.yaml#/ApiNotFound"
+    ApiConflict:
+      $ref: "./shared/responses.yaml#/ApiConflict"
+    ApiPayloadTooLarge:
+      $ref: "./shared/responses.yaml#/ApiPayloadTooLarge"
+    ApiRateLimited:
+      $ref: "./shared/responses.yaml#/ApiRateLimited"
+    ApiUnavailable:
+      $ref: "./shared/responses.yaml#/ApiUnavailable"
   securitySchemes:
     csrfCookie:
       $ref: "./shared/security.yaml#/csrfCookie"

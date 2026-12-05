@@ -1,0 +1,177 @@
+workspaces:
+  get:
+    tags: [tenancy]
+    operationId: listMyWorkspaces
+    summary: List the signed-in user's workspaces
+    description: Pre-membership read under the user's own context (D31). Returns workspaces where the user has an Active membership, with their role. A workspace awaiting erasure appears only for its Owners, flagged with its due time. Deactivated memberships are omitted. Not paginated. Reject query parameters.
+    security:
+      - accessCookie: []
+    responses:
+      "200":
+        description: The user's active memberships.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WorkspaceListResponse"}
+            example:
+              data:
+                - {id: "7f0c8a2e-3b1d-4c5e-9a6f-0d1e2f3a4b5c", name: "Northwind Studio", role: OWNER, erasureRequested: false, erasureDueAt: null}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [tenancy]
+    operationId: createWorkspace
+    summary: Create a workspace and become its Owner
+    description: >-
+      Pre-membership command for a verified user. One transaction creates the workspace, the caller's Active Owner
+      membership and the idempotency record. Requires the configured Origin, CSRF proof and an Idempotency-Key.
+      Repeating the same key with the same body returns the stored result, including its status; the same key with a
+      different body returns 409 IDEMPOTENCY_CONFLICT. Keys are kept for 24 hours. Limited to 5 creations per user per
+      hour (fails closed with 503 when the limiter is unavailable); every attempt counts, including retries. A user may
+      hold the Owner role in at most 10 workspaces (403 WORKSPACE_LIMIT). JSON only, no query parameters.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/IdempotencyKey"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/CreateWorkspaceInput"}
+          example: {name: "Northwind Studio", currency: EUR, timezone: "Europe/Berlin", defaultPhoneRegion: DE}
+    responses:
+      "201":
+        description: Workspace created, or the stored result of an earlier request with the same key.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WorkspaceResponse"}
+            example:
+              data: {id: "7f0c8a2e-3b1d-4c5e-9a6f-0d1e2f3a4b5c", name: "Northwind Studio", currency: EUR, currencyLocked: false, timezone: "Europe/Berlin", defaultPhoneRegion: DE, version: 1, createdAt: "2026-12-05T09:30:00.000Z"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+workspace:
+  get:
+    tags: [tenancy]
+    operationId: getWorkspace
+    summary: Read workspace settings
+    description: Workspace-scoped read. Requires an Active membership in an active workspace and workspace.settings.read (every role). Missing workspaces, workspaces the caller does not belong to and Deactivated memberships all return 404. Reject query parameters.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: Current settings.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WorkspaceResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  patch:
+    tags: [tenancy]
+    operationId: updateWorkspace
+    summary: Change workspace settings
+    description: >-
+      Workspace-scoped command. Requires workspace.settings.update (Owner and Admin; other roles get 403), the configured
+      Origin and CSRF proof. Optimistic concurrency on expectedVersion: a stale version returns 409 VERSION_CONFLICT and
+      changes nothing. Changing the currency after it is locked returns 409 CURRENCY_LOCKED; sending the current currency
+      is allowed. An omitted field is unchanged and null clears defaultPhoneRegion. Hidden workspaces return 404.
+      JSON only, no query parameters.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/UpdateWorkspaceInput"}
+          example: {expectedVersion: 1, name: "Northwind Studio GmbH", defaultPhoneRegion: null}
+    responses:
+      "200":
+        description: Updated settings with the new version.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WorkspaceResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+myMembership:
+  get:
+    tags: [tenancy]
+    operationId: getMyMembership
+    summary: Read the caller's membership and permissions
+    description: Workspace-scoped read for any Active member. Returns the membership ID, role and the role's permissions from the role matrix. Hidden workspaces and Deactivated memberships return 404. Reject query parameters.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: The caller's membership.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/MyMembershipResponse"}
+            example:
+              data: {membershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b", role: OWNER, permissions: [workspace.settings.read, workspace.settings.update]}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

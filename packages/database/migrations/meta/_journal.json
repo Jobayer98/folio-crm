@@ -15,6 +15,20 @@
       "when": 1796302053292,
       "tag": "0001_short_vanisher",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796449532654,
+      "tag": "0002_tenancy_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796449534192,
+      "tag": "0003_tenancy_rls",
+      "breakpoints": true
     }
   ]
 }
