@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03 (2026-12-05).
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03 and D53 approves the M04 wireframes (2026-12-05).
 
 ## How to read this
 
@@ -66,6 +66,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D50 | A stage blocks archiving only while it holds open deals | Owner and Admin can archive a Won, Lost or Open stage once no open, non-archived deal is in it; closed deals keep their stage and stay in reports by category | Closed deals point at an archived stage, so lists and history must show archived stage names | Accepted by the owner 2026-12-05 |
 | D51 | Configurable lead statuses inside fixed categories (Post-MVP) | Each workspace names and orders its own lead statuses; every status belongs to one fixed category, and the rules and reports use the category | A new capability with migration, conversion and report impact; the MVP keeps the fixed statuses of BR-LEA-013 | Proposed 2026-12-05 |
 | D52 | Owner accepts D03 | An active contact's normalized email is unique in its workspace; each workspace has one currency, locked after its first deal. M04 is unblocked | Contacts sharing an address such as `info@` cannot both hold it; multi-currency stays Advanced (CAP-124) | Accepted by the owner 2026-12-05 |
+| D53 | M04 wireframes approved with their drawn defaults | Tables wrap long values; archived records stay editable; the phone input arrives in M04-C01; wider form dialogs, stacked rows on phones, a hand-built record combobox; a fixed lead display-name order | `libphonenumber-js` lands one chore earlier; DESIGN.md gains three patterns | Accepted by the owner 2026-12-05 |
 
 ## Adding a decision
 
@@ -685,5 +686,37 @@ These record decisions the project has followed since the start. Writing them do
 - The accepted disclosure W8 stands: creating a contact with an address held by a contact the member cannot see returns 409 `EMAIL_IN_USE` with no details (AC-CUS-008).
 - The Customers and Leads readiness boxes for D03 are checked. With M03 complete (D49), both specifications are Ready, so M04 is unblocked.
 - Sales still waits on D05 and M04.
+
+**Status.** Accepted by the owner 2026-12-05.
+
+## D53 · M04 wireframes approved with their drawn defaults · 2026-12-05
+
+**Context.** Before coding M04, the M04-C01 to C04 screens were wireframed (https://claude.ai/artifact/1WW4Z7T9cDEKhhNDs951fg, 13 boards on four pages, annotated with REQ and AC IDs). The wireframes raised questions where the documents were silent or disagreed. The owner approved the wireframes and chose "use the defaults drawn".
+
+**Choice.**
+1. **Long values in tables wrap, never truncate.** This follows `apps/web/DESIGN.md`. The Customers specification §J said "truncate"; it is corrected.
+2. **Archived companies and contacts stay editable** by members with edit rights on them (new BR-CUS-021). Archiving changes where a record appears, not who may edit it.
+3. **The phone input (`libphonenumber-js`, approved in D33) arrives in M04-C01** for the company phone. M04-C02 reuses it. Customers §M and prompt.md updated.
+4. **Form dialogs** for create and edit are `min(40rem, 100vw - 2rem)`, full page below 768 px (DESIGN.md).
+5. **Below 768 px, record lists render as stacked rows** (DESIGN.md).
+6. **Record pickers** (company picker and filters) are a hand-built ARIA combobox with server search, so no new dependency. Currency and time zone stay native selects (DESIGN.md open question unchanged).
+7. **Lead display name order** is first and last name → company name → email → phone (new BR-LEA-020). The `name` sort uses the same value.
+8. UI choices, recorded in §J of Customers and Leads:
+   - The edit form has no owner field; ownership changes through Reassign.
+   - Duplicate-hint links open in a new tab.
+   - A failed hint (429 or network) hides the panel without blocking save.
+   - The status chips come from the generated status list.
+   - The Convert button appears only with M05-C03.
+
+**Still open, unchanged by this decision.**
+- What counts as a company name match for duplicate hints (exact, starts-with, contains). Settle in M04-C04 under REQ-CUS-006.
+- Customers use `status=` and Leads use `archived=` for the archived filter (spec §G). Both stay as specified.
+
+**Alternatives.** Truncate long values in tables; freeze archived records; ship company phone as E.164 text until C02; keep 28rem dialogs. Not chosen.
+
+**Consequences.**
+- Changed: Customers specification BR-CUS-021, §J and §M; Leads specification BR-LEA-020 and §J; prompt.md M04-C01 and C02 lines; `apps/web/DESIGN.md`.
+- No acceptance criterion, test or migration changed.
+- The company phone in M04-C01 is validated by BR-CUS-012 and BR-CUS-013 within TC-CUS-001.
 
 **Status.** Accepted by the owner 2026-12-05.

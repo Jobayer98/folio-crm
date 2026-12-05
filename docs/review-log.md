@@ -1111,3 +1111,19 @@ Updated:
 - `docs/progress.md` and `docs/README.md`: "next" and "waiting on you".
 
 M04 is unblocked. M04-C01 starts once the owner approves the M04 wireframes.
+
+### 2026-12-05 · M04 wireframes approved (D53)
+
+The owner approved the M04 wireframes (https://claude.ai/artifact/1WW4Z7T9cDEKhhNDs951fg) and the defaults they drew. Recorded as D53 and applied to the owning documents:
+- `docs/modules/customers/specification.md`:
+  - BR-CUS-021: archived records stay editable.
+  - §J: wrap, never truncate; stacked rows on phones; form dialog; searchable company picker; no owner field in the edit form; hint links in a new tab; quiet hint failure; wireframe link.
+  - §M: `PhoneInput` moves to C01, and the library is pinned in C01.
+- `docs/modules/leads/specification.md`: BR-LEA-020 display-name order; §J data-driven status chips, allowed steps only, Convert only with M05-C03, wireframe link.
+- `docs/prompt.md`: M04-C01 gains the phone input; C02 reuses it. Acceptance criteria are unchanged.
+- `apps/web/DESIGN.md`: form dialogs at 40rem; stacked list rows below 768 px; a hand-built record combobox with no new dependency.
+- `docs/decisions.md`, `docs/progress.md`, `docs/README.md`: D53 recorded; status updated.
+
+Still open: the company name match rule for hints (M04-C04); filter parameter names stay as specified.
+
+Next: M04-C01, starting with `docs/openapi/modules/` Customers YAML.

@@ -38,8 +38,8 @@ M02-C01 to C04 approved (C04 on 2026-12-05, D44). Behaviour is documented in the
 
 | Chore | Build | Specification | Criteria | Prerequisites |
 |---|---|---|---|---|
-| M04-C01 | Companies, archive and restore, list and detail | [Customers](modules/customers/specification.md) REQ-CUS-001, 004, 005, 007, 008 | AC-CUS-001, 002, 006, 007, 015, 017, 028, 029 (also the company operations of AC-CUS-031) | D03 accepted |
-| M04-C02 | Contacts, email uniqueness, company link, phone input with `libphonenumber-js` | Customers REQ-CUS-002, 003 | AC-CUS-003–005, 008–014, 016, 018, 020, 021, 024, 025, 027, 030, 031 | — |
+| M04-C01 | Companies, archive and restore, list and detail; phone input with `libphonenumber-js` (D53) | [Customers](modules/customers/specification.md) REQ-CUS-001, 004, 005, 007, 008 | AC-CUS-001, 002, 006, 007, 015, 017, 028, 029 (also the company operations of AC-CUS-031) | D03 accepted |
+| M04-C02 | Contacts, email uniqueness, company link, phone input (from C01) | Customers REQ-CUS-002, 003 | AC-CUS-003–005, 008–014, 016, 018, 020, 021, 024, 025, 027, 030, 031 | — |
 | M04-C03 | Leads, assignment, transitions, archive, list and detail | [Leads](modules/leads/specification.md) REQ-LEA-001–005, 007, 009 | AC-LEA-001–003, 005–014, 017, 018, 031–033 (also the read, edit, transition and assign parts of AC-LEA-015; also the lead operations of AC-LEA-034) | — |
 | M04-C04 | Duplicate hints, basic filters, permission regression | Customers REQ-CUS-006; Leads REQ-LEA-006 | AC-CUS-019, 022, 023, 026; AC-LEA-004, 016 | — |
 

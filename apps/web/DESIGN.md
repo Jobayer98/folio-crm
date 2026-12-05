@@ -1,6 +1,6 @@
 # Design: Folio CRM web app
 
-Status: Approved by the owner with M03-C01 on 2026-12-05. Extracted from the approved frontend standard ([ui-ux.md](../../docs/ui-ux.md), D38) and the tokens in `app/design-system.css`. ui-ux.md stays authoritative for rules; this file fixes the concrete values. Tokens in code must match this file; change both together.
+Status: Approved by the owner with M03-C01 on 2026-12-05; form dialogs, stacked list rows and the combobox choice added by D53 (M04 wireframes). Extracted from the approved frontend standard ([ui-ux.md](../../docs/ui-ux.md), D38) and the tokens in `app/design-system.css`. ui-ux.md stays authoritative for rules; this file fixes the concrete values. Tokens in code must match this file; change both together.
 
 ## Brief
 - **Users:** owners, admins, managers and reps in small agencies, retailers and B2B teams. Daily work tool, mostly desktop and laptop (1280–1440 px), sometimes a phone between meetings (from 320 px).
@@ -45,7 +45,8 @@ Status: Approved by the owner with M03-C01 on 2026-12-05. Extracted from the app
 - **Forms:** persistent labels above fields, hint text below, error below in danger with `aria-describedby`. Native `select` for long code lists (currency, time zone, country) so type-ahead and screen readers work everywhere. Disabled fields explain why in the hint.
 - **Menus:** Radix Dropdown Menu; items 36 px min; current item marked with a check icon and `aria-current`-equivalent text for screen readers.
 - **Dialogs (M03-C04):** Radix Dialog, centred, `min(28rem, 100vw - 2rem)`, 24 px padding, overlay shadow. Title 16 px semibold, description muted. Footer: actions right-aligned with the primary last from 768 px, stacked full width below. Destructive confirmations use `role="alertdialog"`, name the effect, focus Cancel first, show the server's error in place and close only after the server confirms. Focus returns to the opener, or to the row's menu button when opened from a menu.
-- **Tables:** bordered container on `--surface`, header row on `--surface-subtle` in 12 px muted text, 12 px cell padding, dividers `--border-subtle`. Wide tables scroll inside their own keyboard-focusable region (`relative`, so visually hidden labels are clipped); the page never scrolls sideways. Long names and emails wrap, never truncate. Row actions sit in a trailing "⋯" menu named "Actions for {name}".
+- **Form dialogs (M04, D53):** create and edit forms with more than a few fields use the same dialog at `min(40rem, 100vw - 2rem)`, fields in a two-column grid from 768 px, one column below; full page below 768 px with the primary action in a bottom bar.
+- **Tables:** bordered container on `--surface`, header row on `--surface-subtle` in 12 px muted text, 12 px cell padding, dividers `--border-subtle`. Wide tables scroll inside their own keyboard-focusable region (`relative`, so visually hidden labels are clipped); the page never scrolls sideways. Long names and emails wrap, never truncate. Row actions sit in a trailing "⋯" menu named "Actions for {name}". Below 768 px, record lists (companies, contacts, leads) render as stacked rows: the name as a link, then secondary values in muted text; no table (D53).
 - **Settings sections:** tabs under the header (General, Members, Teams) with a 2 px `--action` underline on the current page and `aria-current`; they scroll sideways on narrow screens. Lists of things (invitations, team members) use divided rows inside a bordered panel; teams are bordered panels with the add-member form in a `--surface-subtle` footer.
 - **Empty states:** dashed `--border-subtle` panel, muted icon, a title, one sentence, and the next action only for roles that may take it.
 - **Badges:** roles in neutral; "Erasure scheduled" in warning. Never colour alone: badges always carry text.
@@ -67,4 +68,5 @@ Status: Approved by the owner with M03-C01 on 2026-12-05. Extracted from the app
 
 ## Open questions
 - Searchable combobox for currency and time zone (ui-ux §J says "searchable"): native select type-ahead now; a combobox needs `cmdk` or a hand-built listbox (owner decision).
+- Record pickers (company picker and filters, M04, D53): a hand-built ARIA combobox (input plus listbox, server search, debounced 300 ms), with no new dependency. Currency and time zone stay native selects until the open question above is decided.
 - Sidebar collapsed state is per page load, not remembered (no client storage until a reason exists).

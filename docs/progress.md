@@ -7,8 +7,8 @@ Status: Living document. Last updated 2026-12-05.
 | | |
 |---|---|
 | **Current milestone** | M03 Tenancy & platform base complete; M04 Customers & leads next (D03 accepted, D52) |
-| **Waiting on the owner** | Approval of the M04 wireframes before M04-C01 code. D05 before M05; open D50 items before M05-C01. The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M04-C01 (companies): unblocked; starts with the Customers YAML once the wireframes are approved |
+| **Waiting on the owner** | D05 before M05; open D50 items before M05-C01. The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
+| **Next chore** | M04-C01 (companies): unblocked, wireframes approved (D53); starts with the Customers YAML |
 | **Overall** | 3 of 11 milestones complete. 12 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 

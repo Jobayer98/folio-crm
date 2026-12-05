@@ -1,6 +1,6 @@
 # MOD-CUS Customers: specification
 
-Status: Approved 2026-12-04 (D33); amended by TA-2 (D35) and the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05).
+Status: Approved 2026-12-04 (D33); amended by TA-2 (D35) and the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05). §E, §J and §M amended by D53 (M04 wireframes).
 Purpose: exactly what companies and contacts are, who may do what with them, and how they are stored and served in M04.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (BR-CUS-*, §4 visibility), [WF-05, WF-10, WF-11](../../workflows/lead-lifecycle.md), [Tenancy](../tenancy/specification.md) (`visibilityScope`, `assertActiveMember`), [Audit](../audit/specification.md), [validation standards](../../validation-standards.md), [requirements](../../requirements.md) R04, R12, decisions D03, D29, D32.
 Authoritative for: `REQ-CUS-*`, `US-CUS-*`, `BR-CUS-*` beyond the domain model's, Customers tables and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -67,6 +67,7 @@ Shared rules: BR-CUS-001 to 003 ([domain model](../../architecture/domain-model.
 | BR-CUS-018 | Restore rights equal archive rights: a Manager within scope, Owner, Admin (*settled by this specification, D33*) |
 | BR-CUS-019 | Archived records are hidden from default lists, duplicate hints and pickers, and stay readable by direct link within scope |
 | BR-CUS-020 | A contact shows its company's name only if the viewer can see the company; otherwise "restricted company" with no link |
+| BR-CUS-021 | Archived companies and contacts stay editable by members with edit rights on them; archiving changes where a record appears (BR-CUS-019), not who may edit it (*owner decision, D53*) |
 
 Audited actions: `company.created`, `company.updated`, `company.reassigned`, `company.archived`, `company.restored`, and the same for `contact.*`. Change sets may contain names, domain, website, industry, phone, email, job title, company ID and owner; address changes are recorded as changed without values (BR-AUD-003).
 
@@ -168,9 +169,9 @@ Uses: TEN `visibilityScope`, `assertActiveMember`, `describeMembers`; AUD `appen
 | Company detail | `/w/{workspaceId}/companies/{companyId}` | Summary and edit, owner badge, contacts tab (visible only), deals tab (M05), timeline (M06), archive or restore |
 | Contacts | `/w/{workspaceId}/contacts` | Toolbar (search, owner, company, status), table (name, email, phone, company, owner) |
 | Contact detail | `/w/{workspaceId}/contacts/{contactId}` | Summary, company link or "restricted company", deals (M05), timeline (M06) |
-| Create and edit | Dialog on desktop, full page on mobile | Shared `TextField`, `EmailInput`, `PhoneInput` (region picker), `FormField`; duplicate-hint panel under email and phone, with links to open matches |
+| Create and edit | Form dialog on desktop (DESIGN.md), full page on mobile | Shared `TextField`, `EmailInput`, `PhoneInput` (region picker), `FormField`; company picker as a searchable combobox of visible, active companies (`listCompanies?q=`); duplicate-hint panel under email and phone (contacts) or name and domain (companies), with links that open matches in a new tab so input is kept. Edit has no owner field: ownership changes only through Reassign |
 
-States: skeleton rows; empty state with "New company" or "New contact" (and "No archived records" for the archived filter); error with retry; conflict banner that reloads the record; success toast after the server confirms. Archive uses a confirmation dialog stating that contacts stay linked. Long names, emails and URLs truncate in tables with the full value on the detail page; detail views wrap with `overflow-wrap: anywhere`. Filters live in the URL. Fully keyboard operable; checked at 320, 768 and 1440 px.
+States: skeleton rows; empty state with "New company" or "New contact" (and "No archived records" for the archived filter); error with retry; conflict banner that reloads the record; success toast after the server confirms. Archive uses a confirmation dialog stating that contacts stay linked. Long names, emails and URLs wrap in tables and detail views (`overflow-wrap: anywhere`) and are never truncated, as in `apps/web/DESIGN.md` (D53). Below 768 px, lists show stacked rows (name, then secondary values) instead of a table. Archived records show a banner with Restore for members who may archive (BR-CUS-018). Duplicate hints that fail (429 or network) hide the panel without blocking save. Filters live in the URL. Fully keyboard operable; checked at 320, 768 and 1440 px. Approved wireframes (D53): https://claude.ai/artifact/1WW4Z7T9cDEKhhNDs951fg (pages C01, C02, C04).
 
 ## K. Non-functional
 
@@ -193,8 +194,8 @@ Proposed targets (measured in M09): list and detail p95 under 300 ms with 100,00
 
 | Chore | Scope |
 |---|---|
-| M04-C01 | Companies table, operations, list and detail UI, archive and restore |
-| M04-C02 | Contacts table, email uniqueness, company link, UI; `PhoneInput` and region handling (needs TA-1 and the phone-library approval) |
+| M04-C01 | Companies table, operations, list and detail UI, archive and restore; `PhoneInput` and region handling for the company phone (D53; needs TA-1 and the phone-library approval) |
+| M04-C02 | Contacts table, email uniqueness, company link (searchable company picker), UI; reuses `PhoneInput` from C01 |
 | M04-C04 | Duplicate hints, basic filters, permission regression across Customers and Leads |
 | M05-C03 | `createForConversion`, `assertReusable` |
 
@@ -206,7 +207,7 @@ Risk: phone parsing needs a library (`libphonenumber-js`, named in the [validati
 
 - [x] This specification approved, including BR-CUS-010 industry as free text, BR-CUS-011 required fields, BR-CUS-018 restore rights, the hint rate limit and routes (D33)
 - [x] TA-1 approved and applied to the Tenancy specification (D33)
-- [x] `libphonenumber-js` approved as a production dependency for web and API (D33); version pinned in M04-C02
+- [x] `libphonenumber-js` approved as a production dependency for web and API (D33); version pinned in M04-C01 (D53)
 - [x] D01, D02, D14 accepted (D44)
 - [x] D03 accepted (D52)
 - [x] Threat model M04 section accepted (D34)

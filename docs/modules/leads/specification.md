@@ -1,6 +1,6 @@
 # MOD-LEA Leads: specification
 
-Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05).
+Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05). §E and §J amended by D53 (M04 wireframes).
 Purpose: exactly what a lead is, how it moves from New to Converted or Disqualified, who may act on it, and how conversion is carried out.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (lead lifecycle, BR-LEA-*), [WF-03, WF-05, WF-06, WF-09, WF-10](../../workflows/lead-lifecycle.md), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md), [Platform](../platform/specification.md) (idempotency), [requirements](../../requirements.md) R05, R06, R12, decisions D03, D29.
 Authoritative for: `REQ-LEA-*`, `US-LEA-*`, `BR-LEA-*` beyond the domain model's, the `leads` table, lead source values and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -68,6 +68,7 @@ Shared: BR-LEA-001 to 004 ([domain model](../../architecture/domain-model.md#5-i
 | BR-LEA-017 | Conversion: produced records are owned by the lead's owner, who must be active; an unassigned lead must be assigned before conversion (W9) |
 | BR-LEA-018 | Conversion field mapping as in [WF-10](../../workflows/lead-lifecycle.md#wf-10--lead-conversion); values can be edited in the dialog; reused records are never changed |
 | BR-LEA-019 | A converted lead stores the IDs it produced; they never change, even if those records are later archived or reassigned |
+| BR-LEA-020 | A lead's display name is its first and last name; if both are empty, its company name; then its email; then its phone. Lists, detail, hints and the `name` sort use this value (*owner decision, D53*) |
 
 Audited actions: `lead.created`, `lead.updated`, `lead.reassigned`, `lead.status-changed`, `lead.disqualified`, `lead.archived`, `lead.restored`, `lead.converted`. Change sets may contain every lead field except the disqualification reason, which is recorded as changed without its value (BR-AUD-003, free text).
 
@@ -158,7 +159,7 @@ Transaction ownership: Leads owns the conversion unit of work and its lock order
 | New lead | Dialog on desktop, page on mobile | Fields with duplicate-hint panel (leads and contacts) |
 | Convert dialog | From lead detail | Contact: create (pre-filled) or reuse (search visible contacts); company: none, create (pre-filled) or reuse; optional deal (title, amount, pipeline, Open stage). Never optimistic; the dialog stays open until the server answers ([UI design](../../ui-ux.md#interaction-rules)) |
 
-States as in Customers. Final leads show a read-only banner ("Converted on …" with links, or "Disqualified: reason"). Status badges pair colour with text.
+States as in Customers. The status chips are built from the status list in the generated API types, not hard-coded labels (D51 note). The status control offers only the allowed next steps (BR-LEA-013), labelling steps back as corrections. The Convert button appears only with M05-C03. Approved wireframes (D53): https://claude.ai/artifact/1WW4Z7T9cDEKhhNDs951fg (pages C03, C04). Final leads show a read-only banner ("Converted on …" with links, or "Disqualified: reason"). Status badges pair colour with text.
 
 ## K. Non-functional
 
