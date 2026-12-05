@@ -1,6 +1,6 @@
 # MOD-TEN Tenancy: specification
 
-Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), by TA-1 (D33), and by TA-4 (D37); corrected 2026-12-05 by D43. Readiness: **Blocked** (section N) on the owned-workspace cap (W3) only; D01, D02, D14 and D22 accepted 2026-12-05 (D44).
+Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), by TA-1 (D33), and by TA-4 (D37); corrected 2026-12-05 by D43. Readiness: **Ready** (section N): D01, D02, D14 and D22 accepted 2026-12-05 (D44); owned-workspace cap set to 10 (D45).
 Purpose: exactly what Tenancy must do in M03 and later, so the M03 chores can be built without inventing rules.
 Depends on: [module index](../README.md) (template), [WF-01, WF-02, WF-16, WF-17](../../workflows/workspace-lifecycle.md), [domain model](../../architecture/domain-model.md), [module registry](../../architecture/module-registry.md), [requirements](../../requirements.md) R02, R03, R14, decisions D01, D02, D14, D22, D25–D27, D29.
 Authoritative for: `REQ-TEN-*`, `US-TEN-*`, `BR-TEN-*` (extending the domain model's), permission identifiers, Tenancy tables and operation IDs. Acceptance criteria are in [acceptance-criteria.md](acceptance-criteria.md).
@@ -81,7 +81,7 @@ Rules BR-TEN-001 to 011 are defined in the [domain model](../../architecture/dom
 | BR-TEN-019 | Deleting a team deletes its team-member rows only; members and records are untouched (*settled by this specification, D30*) | — |
 | BR-TEN-020 | Workspace currency is an ISO 4217 code with exactly two minor units, from the allowlist in `packages/contracts` | W2 |
 | BR-TEN-021 | Workspace timezone is a valid IANA zone name; name is 1–200 code points, trimmed, no control characters | Requirements, validation |
-| BR-TEN-022 | Workspace creation needs an `Idempotency-Key`, a per-user creation rate limit, and the per-user cap on Owner memberships (value `[OPEN]`, W3) | W3 |
+| BR-TEN-022 | Workspace creation needs an `Idempotency-Key`, a per-user creation rate limit, and the per-user cap on Owner memberships: at most 10 workspaces in which the user holds an Owner membership (W3, set by the owner 2026-12-05, D45) | W3, D45 |
 | BR-TEN-023 | A workspace in Erasure requested is reachable only by its Owners, and only to cancel; all other workspace requests return 404 | W10 |
 | BR-TEN-024 | Invitations are also limited per inviting user across all workspaces: 50 per hour initially (D32, threat-model P-3) | TM-12 |
 | BR-TEN-030 | Role permissions follow the matrix in section I; anything not listed is denied | R03 |
@@ -290,7 +290,7 @@ Risks: RLS mistakes leak data (mitigated by TC-TEN-004 in every later milestone)
 
 ## N. Readiness
 
-**Blocked.** Implementation of M03 may not start until each box is checked.
+**Ready** (D44, D45). Implementation of M03 may not start until each box is checked.
 
 - [x] This specification approved, including REQ-TEN-003 settings rights, REQ-TEN-011 email visibility, BR-TEN-019 team deletion, the Admin-on-Admin rule and routes (D30)
 - [x] D01 (shared schema and RLS), D02 (fixed roles) and D14 (bounded contexts) accepted (D44)
@@ -298,7 +298,7 @@ Risks: RLS mistakes leak data (mitigated by TC-TEN-004 in every later milestone)
 - [x] Threat model for M03 accepted (D32)
 - [x] Audit specification approved (D32)
 - [x] Platform specification sections 1–6 approved, including idempotency (D32)
-- [ ] Per-user cap on owned workspaces set (W3)
+- [x] Per-user cap on owned workspaces set (W3): 10 (D45)
 - [x] Initial rate-limit values accepted (D30)
 - [x] Workflows WF-01, WF-02, WF-16 accepted (D29)
 - [x] Domain model, registry and event contracts accepted (Phase 2)

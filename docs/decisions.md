@@ -58,6 +58,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D42 | Phase 8 governance, final validation and design readiness | Change management, session handoff and readiness checklist adopted; AGENTS.md and CLAUDE.md updated; packages E (deployment gates, bookkeeping) and F (five CSRF criteria) applied; the eight reviewer perspectives confirmed; design readiness accepted | Implementation now waits only on owner decisions; staging and production also wait on D23 | Accepted by the owner 2026-12-05 |
 | D43 | Post-design consistency corrections (package G) and identifier legend | Ten stale or contradictory statements corrected without changing behaviour; every ID family defined in one glossary table; the P- and W collisions resolved by qualifier, not renumbering | Ten approved documents edited in one change; one edit touches the living table at the top of decisions.md | Accepted by the owner 2026-12-05 |
 | D44 | Owner accepts D01, D02, D14 and D22; M02-C04 approved | The tenancy model, fixed roles, bounded contexts and shared pool are accepted as written; M02 is closed | M03-C01 still waits on the owned-workspace cap (W3) | Accepted by the owner 2026-12-05 |
+| D45 | Per-user cap on owned workspaces (W3) is 10 | A user can hold the Owner role in at most 10 workspaces; creating an eleventh is refused | Agencies with more than 10 client workspaces need another owner or a later change | Accepted by the owner 2026-12-05 |
 
 ## Adding a decision
 
@@ -527,5 +528,17 @@ These record decisions the project has followed since the start. Writing them do
 **Alternatives.** Change or reject any of the four (not chosen).
 
 **Consequences.** Tenancy, Audit, Platform, Customers and Leads readiness boxes for these decisions are checked. M03-C01 still waits on the owned-workspace cap (W3, BR-TEN-022), which remains `[OPEN]` until the owner sets a value. No requirement, rule, contract, schema, criterion, chore or test changes.
+
+**Status.** Accepted by the owner 2026-12-05.
+
+## D45 · Per-user cap on owned workspaces (W3) · 2026-12-05
+
+**Context.** W3 (D29) protects workspace creation with a required `Idempotency-Key`, a per-user creation rate limit and a cap on the workspaces one user can own, with the value left to the owner. BR-TEN-022 carried it as `[OPEN]` and it was the last unchecked box in Tenancy section N.
+
+**Choice.** A user may hold an Owner membership in at most **10** workspaces. Memberships with other roles do not count. Creating a workspace beyond the cap is refused (WF-01 failure row "Creation limit reached": 403 for the hard cap).
+
+**Alternatives.** 3 (too tight for agencies with a workspace per client), 25 (abuse protection would rest mostly on the rate limit), no cap (TM-12 and AC-TEN-006 rely on a cap).
+
+**Consequences.** BR-TEN-022 states the value; Tenancy is Ready and M03-C01 can start. Changing the value later needs no schema migration.
 
 **Status.** Accepted by the owner 2026-12-05.

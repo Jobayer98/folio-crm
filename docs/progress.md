@@ -7,8 +7,8 @@ Status: Living document. Last updated 2026-12-05.
 | | |
 |---|---|
 | **Current milestone** | M03 Tenancy & platform base: not started. M02 approved 2026-12-05 (D44) |
-| **Waiting on the owner** | To unblock M03-C01: set the owned-workspace cap (W3). D01, D02, D14 and D22 were accepted 2026-12-05 (D44). Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M03-C01: workspaces and memberships, idempotency, rate limiter, onboarding, switcher and app shell. Waits only on the owned-workspace cap (W3) |
+| **Waiting on the owner** | Nothing blocks M03-C01 to C04 (D44, D45). Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
+| **Next chore** | M03-C01: workspaces and memberships, idempotency, rate limiter, onboarding, switcher and app shell. Prerequisites met (D44, D45) |
 | **Overall** | 2 of 11 milestones complete. 7 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 

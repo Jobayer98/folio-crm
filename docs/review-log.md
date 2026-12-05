@@ -722,3 +722,13 @@ Security and performance notes: none; D01 and D22 are now binding for M03-C01 an
 Open items and blockers: W3 (per-user cap on owned workspaces, BR-TEN-022) is still `[OPEN]` and is the only box unchecked in Tenancy section N. Owner.
 Uncommitted: yes, all files above. Commits happen only when the owner asks.
 Next proposed step: M03-C01, waiting on the W3 value.
+
+### 2026-12-05 · W3 owned-workspace cap · APPROVED AND APPLIED (D45)
+
+Summary: The owner set the per-user cap on owned workspaces (W3) to 10. Recorded as D45; BR-TEN-022 states the value and Tenancy section N is fully checked, so M03-C01 to C04 have no open owner prerequisites.
+Files changed: updated `docs/decisions.md` (D45 row and record), `docs/modules/tenancy/specification.md` (BR-TEN-022, status line, section N), `docs/modules/README.md`, `docs/governance/readiness-checklist.md` (§2, §3, §4 item 3), `docs/progress.md`, `docs/README.md`, `docs/workflows/README.md`, `CLAUDE.md` (open-decision line removed).
+Migrations: none.
+Checks: `pnpm docs:check` → 63 documents, 93 requirements, 293 criteria, 76 test cases, no problems (exit 0). Not run: lint, typecheck, tests (no code changed).
+Open items and blockers: none for M03-C01 to C04. M03-C05 waits on D08 and D23.
+Uncommitted: committed with this entry at the owner's request.
+Next proposed step: M03-C01.

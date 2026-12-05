@@ -58,7 +58,6 @@ Full pre-review checklist: the "Verify the checkout" section of [README.md](READ
 
 ## Open decisions
 The full ordered list is in [readiness checklist §4](docs/governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block). The ones that block the next work:
-- [DECISION NEEDED] Accept D01, D02, D14 and D22 and set the owned-workspace cap (W3). Blocks M03-C01.
 - [DECISION NEEDED] Hosting provider, domain and budget (D08) and trusted proxies (D23). Blocks staging (M03-C05, D38) and production (M10). Email provider (D11) blocks M07.
 - [DECISION NEEDED] Jurisdiction, data retention and the erasure waiting period (W10). Block M11 and real customers.
 - [OPEN] Formatter not configured (Biome lint only).

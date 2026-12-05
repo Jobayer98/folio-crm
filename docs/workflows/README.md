@@ -39,7 +39,7 @@ Every MVP workflow states: brief number, release, actors, trigger, preconditions
 
 ## Decisions needed at the Phase 3 gate
 
-All eleven were accepted as recommended on 2026-12-04 (D29). W3's ownership cap value and W10's waiting period are still to be set.
+All eleven were accepted as recommended on 2026-12-04 (D29). W3's ownership cap was set to 10 on 2026-12-05 (D45); W10's waiting period is still to be set.
 
 | # | Question | Recommendation (accepted) | Alternatives and why not |
 |---|---|---|---|
