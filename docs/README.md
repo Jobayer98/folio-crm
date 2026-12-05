@@ -18,11 +18,11 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 
 | | |
 |---|---|
-| **Done** | M01 Foundation (approved 2026-12-01), M02 Authentication (approved 2026-12-05), M03 chores C01–C04: workspaces, members and roles, audit log, teams and invitations |
+| **Done** | M01 Foundation (approved 2026-12-01), M02 Authentication (approved 2026-12-05), M03 Tenancy & platform base (approved 2026-12-05): workspaces, members and roles, audit log, teams and invitations, staging stack rehearsed locally (D49) |
 | **Users can today (locally)** | Register, verify email, sign in and out, reset a password, create workspaces, switch between them and change workspace settings (M03-C01); invite members by email, accept invitations, change roles, deactivate members, and organize teams with managers (M03-C04) |
 | **Not yet** | CRM records, reports, deployment |
-| **Next** | Staging (M03-C05) once D08 and D23 are decided |
-| **Progress** | 11 of 45 chores done. [Details](progress.md) |
+| **Next** | M04-C01 companies, once D03 is accepted. First Azure staging deploy when the owner chooses (D49) |
+| **Progress** | 12 of 45 chores done. [Details](progress.md) |
 | **Design program** | Full-product design started 2026-12-04. Complete (D42): every MVP module is specified, standards are set, the documents were checked against each other (D40, D42), the roadmap and traceability matrix match the specifications (D41), and design readiness is accepted. M03 is unblocked: D01, D02, D14 and D22 accepted and the workspace cap set to 10 (D44, D45). [Plan and tracker](planning/design-program.md) |
 
 ```mermaid

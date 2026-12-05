@@ -60,7 +60,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 |---|---|---|
 | M02 close | Done: M02-C04 approved 2026-12-05 (D44) | — |
 | M03-C01 to C04 | M02 approved (done, D44) | — (D01, D02, D14, D22 accepted, D44; W3 set to 10, D45) |
-| M03-C05 staging | M03-C04 approved | D08 (hosting, domain, budget); D23 (trusted proxies, D42) |
+| M03-C05 staging | Done 2026-12-05 on the local rehearsal (D49) | First Azure deploy: a provisioned VM, the DNS record and the owner's approval, before M10 |
 | M04 | M03 complete | D03 |
 | M05 | M04 complete | D05 |
 | M06 | M05 complete | — |
@@ -77,7 +77,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | 1 | Approve M02-C04. **Done 2026-12-05 (D44)** | Closing M02 | [review log](../review-log.md) |
 | 2 | Accept or change D01 (shared schema and RLS), D02 (fixed roles), D14 (bounded contexts), D22 (shared pool). **Accepted 2026-12-05 (D44)** | M03-C01 | [decisions](../decisions.md) |
 | 3 | Set the per-user cap on owned workspaces (W3). **Set to 10 on 2026-12-05 (D45)** | M03-C01 | [Tenancy BR-TEN-022](../modules/tenancy/specification.md) |
-| 4 | Choose hosting, domain and budget (D08); accept D23 | M03-C05 staging, M10 | [deployment](../architecture/deployment.md) |
+| 4 | Choose hosting, domain and budget (D08); accept D23. **Azure `Standard_B2ats_v2`, Singapore, `staging-f.jocode.live`, free credits; D23 accepted 2026-12-05 (D48). Backup storage and alert channel still open** | M03-C05 deploy, M10 | [deployment](../architecture/deployment.md) |
 | 5 | Accept D03 (unique contact email, one currency) | M04 | [decisions](../decisions.md) |
 | 6 | Accept D05 (current-state reports, stage probabilities) | M05; confirmed again before M08 | [decisions](../decisions.md) |
 | 7 | Accept D06 (onboarding task) and D07 (outbox and queue); choose the email provider (D11) | M07 | [decisions](../decisions.md) |

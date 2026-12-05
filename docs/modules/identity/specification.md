@@ -134,7 +134,7 @@ Built controls: Argon2id, generic credential errors, dummy-hash timing for unkno
 |---|---|---|---|
 | I-1 | Registration returns 409 for an address that already has a verified account, so it reveals that the address is registered. Security standards ask for generic auth errors | Account enumeration, limited by 20 attempts per 15 minutes per address | Decide before production: either accept and document, or always answer 201 and email the existing owner instead. Owner decision |
 | I-2 | No check against known compromised passwords, which [security](../../security.md#identity-and-access) asks for "where a privacy-preserving check is available" | Weak passwords accepted | Decide before production whether to add a k-anonymity range check (an external call and dependency) or document the omission |
-| I-3 | Rate limits key on the socket address (finding F18) | Behind the proxy, all users share limits | D23, before any deployment |
+| I-3 | Rate limits key on the socket address (finding F18) | Behind the proxy, all users share limits | **Fixed in M03-C05** (D23, D48): limits key on `req.ip`, which Express derives from `X-Forwarded-For` only when the peer is in `TRUSTED_PROXIES` |
 | I-4 | `Retry-After` always states the full window, not the time remaining | Clients wait longer than needed | **Fixed in M03-C02** (D46): Identity uses the Platform limiter; `Retry-After` is the remaining window |
 | I-5 | Each provider opens its own database pool (F17) | Connection growth | **Fixed in M03-C02** (D22, D46): one shared pool per process |
 

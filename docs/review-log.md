@@ -953,3 +953,72 @@ The owner ran the checks (all passed) and approved M03-C04 (code committed as `1
 ### 2026-12-05 · D47 · APPROVED
 
 The owner accepted D47. Applied: Tenancy BR-TEN-014 (only the Owner role resends an Admin invitation; Owner and Admin revoke), BR-TEN-017 (flags cleared when a member is reactivated with another role), BR-TEN-025 (ten team and invitation actions with their fields, and `managerFlagsCleared` on `membership.role-changed`); WF-02's retry and concurrent-accept rows now say a repeated accept returns the invalid-link error (AC-TEN-033). No code or test change: M03-C04 already implements and tests these. Checks: `pnpm docs:check` → no problems.
+
+### 2026-12-05 · M03-C05 · REVIEW
+
+Summary: The staging skeleton is built and rehearsed end to end on this machine; it has not been deployed. What exists:
+- Release images: `folio-server` runs the API, worker, migration job and operator command; `folio-web` is the Next.js standalone server. Multi-stage builds, pinned base digest, non-root, no package managers at runtime.
+- The staging Compose stack behind Caddy, with automatic TLS for `staging-f.jocode.live`, security headers and a private network where only Caddy publishes ports.
+- D23: the API believes `X-Forwarded-For` only from `TRUSTED_PROXIES` (Caddy's fixed `172.30.0.10`), and production refuses an empty list. This fixes review finding SEC-01 and Identity gap I-3.
+- An operator command that creates the verified smoke-test account (D48).
+- Smoke tests, Azure provisioning and deploy scripts, a runbook, and a CI job that rehearses the stack and scans the images.
+Decisions: D48 records the owner's choices: Azure `Standard_B2ats_v2` in Southeast Asia, `staging-f.jocode.live`, free credits, D23 accepted, smoke sign-in through an operator command. Open items: backup storage, alert channel, budget after the credits.
+Files changed:
+- Created, infrastructure: `infrastructure/docker/Dockerfile`, `.dockerignore`, and in `infrastructure/staging/`: `compose.yaml`, `Caddyfile`, `staging.env.example`, `cloud-init.yaml`, `provision-azure.sh`, `deploy.sh`, `smoke.mjs`, `rehearse-local.sh`, `README.md`.
+- Created, API: `apps/api/src/auth/{operator,operator-command}.ts`.
+- Created, web and tests: `apps/web/next.config.ts` (standalone output only when `NEXT_OUTPUT=standalone`; removes `X-Powered-By`), `apps/api/tests/proxy-operator.test.mjs`.
+- Updated, code and CI: `packages/config/src/env.ts` (`readTrustedProxies`, `readApiHost`), `apps/api/src/{app,main}.ts`, `apps/api/src/auth/http.ts` (limits key on `req.ip`), `.github/workflows/ci.yml` (new `images` job).
+- Updated, tests: `packages/database/tests/foundation.test.mjs` (config unit test), `tests/workspace.test.mjs` (production start-up fixture gains `TRUSTED_PROXIES`, which D23 requires; the refusal is unit-tested).
+- Updated, docs: `docs/{decisions,progress,README}.md`, `docs/governance/readiness-checklist.md`, `docs/architecture/deployment.md` (D48 values, new settings, blocked items), `docs/modules/identity/specification.md` (I-3 fixed, in review), this log.
+Migrations: none.
+Checks (2026-12-05):
+- `pnpm lint` → exit 0 (249 files); `pnpm typecheck` → exit 0; `pnpm build` → exit 0.
+- `pnpm architecture:check` → 2 of 2. It first flagged the operator entry at the API root and `node:path` in `next.config.ts`; both were fixed in code, not in the gate.
+- `pnpm api:check` → contract unchanged; `pnpm docs:check` → no problems.
+- `pnpm test` → 56 of 57 on the full run. Database 4 of 4 (new trusted-proxy and API-host unit test). API, web and workspace 52 of 53: the one failure was the production start-up fixture without `TRUSTED_PROXIES`, i.e. the new D23 rule working. After updating that fixture, `node --test tests/workspace.test.mjs` → 4 of 4. The full suite was not rerun after that change.
+- New `proxy-operator.test.mjs` → 4 of 4:
+  - The operator command creates a verified Argon2id account from a mixed-case, padded email; a second run changes nothing; invalid input exits 1 naming fields, never values; an unknown command exits 2; the password never appears in output.
+  - That account signs in through the API.
+  - Behind a trusted proxy, limits key on the forwarded client, and a forged leading hop is ignored.
+  - Without trusted proxies, forwarding headers are ignored.
+  - Mutation check: with `trust proxy` forced off, the D23 subtest fails; restored → 4 of 4.
+- `bash infrastructure/staging/rehearse-local.sh` → `REHEARSAL PASSED`, three times (the last on the final images):
+  - The same Compose file and Caddyfile at `https://localhost:8443` with Caddy's internal CA.
+  - Migrations run twice (idempotent); the worker start-up check passes; the operator command runs twice (create, then "nothing was changed").
+  - Only Caddy publishes ports.
+  - Smoke 22 of 22: health live and ready; sign-in page; `nosniff`; `frame-ancestors 'none'`; no `X-Powered-By` or `Server`; Swagger 404; signed-out 401 with request ID; `__Host-` CSRF cookie; wrong CSRF 403; sign-in; workspace list; smoke workspace created idempotently; settings; Owner membership; members; teams; unknown workspace 404; sign-out; session ended.
+  - D23 through Caddy: a forged `X-Forwarded-For` got 401 rather than 429; the rate-limit key was the real peer (`172.30.0.1`), not Caddy's own address.
+  - Idle memory about 145 MiB in total (Caddy 14, API 58, web 33, PostgreSQL 31, Redis 8).
+- Image scan, Trivy pinned by digest, HIGH and CRITICAL with fixes available → 0 for both images. The first scan found 27 OS findings from the old Alpine packages in the pinned Node base, plus 74 from npm's bundled CLI. Fixed with `apk upgrade` and by removing npm, npx, Corepack and Yarn from the runtime images.
+- `caddy validate` → valid for both `localhost` with internal TLS and `staging-f.jocode.live`. `docker compose config` on the example environment → valid. `bash -n` on all scripts → valid.
+Not run:
+- The staging deploy itself and smoke tests on staging, so the chore's criterion "Smoke tests pass on staging" is not met yet. It needs the owner to run `provision-azure.sh`, create the DNS record, write `/etc/folio/staging.env`, run `deploy.sh`, create the smoke account and run `smoke.mjs` against `https://staging-f.jocode.live` (runbook steps 2–7).
+- The hosted CI `images` job (only runs on push).
+- `pnpm audit` (no dependency change).
+Manual test steps: follow `infrastructure/staging/README.md`. Expected results: `REHEARSAL PASSED` locally. On staging, `all smoke checks passed`; `curl -sI https://staging-f.jocode.live/login` shows `x-content-type-options: nosniff` and the CSP; `ssh` works from the address in `ADMIN_CIDR` only.
+Security and performance notes:
+- Runtime containers run as non-root, read-only, with all capabilities dropped and `no-new-privileges`. Secrets live only in `/etc/folio/staging.env` (root, 600) and reach each service through Compose interpolation; each service gets only the variables it needs.
+- PostgreSQL and Redis publish no ports. SSH is key-only and allowed from the owner's address; only 80 and 443 are open.
+- The operator command is reachable only through SSH, reads its secrets from the environment, and never modifies an existing account.
+- PostgreSQL is sized for 1 GiB (`shared_buffers` 64 MB, `max_connections` 30); Node heaps are capped at 160 MB; a 2 GiB swap file is added.
+Open items and deviations:
+- The script CSP with nonces is open for M09; HSTS is added for production.
+- Nightly off-site encrypted backups and the restore drill come in M10, after the backup storage is chosen; for now there is only the pre-release dump on the server.
+- The worker is a one-off start-up check until M07.
+- Image builds use the working tree, including the uncommitted `pnpm-workspace.yaml`; `deploy.sh` refuses any other uncommitted change. Whether the committed `pnpm-workspace.yaml` alone installs inside the image is unverified, and CI's `images` job will show it.
+- One `folio-server` image serves the API, worker, migration and operator roles, to keep a single copy of dependencies on the small VM; deployment §2 described images per application.
+- Release images are built on the owner's machine and copied over SSH; there is no registry.
+Uncommitted: yes, every file above, plus `pnpm-workspace.yaml` (not part of this chore).
+Next proposed step: the owner provisions the VM and runs the first staging deploy (runbook steps 2–7); then approval of M03-C05, which completes M03. M04-C01 needs D03.
+
+### 2026-12-05 · M03-C05 · APPROVED
+
+The owner chose not to deploy to a server and approved M03-C05 on the local rehearsal (D49). M03 is complete. Final local checks (2026-12-05):
+- `pnpm build` → exit 0.
+- `pnpm test` → exit 0, 57 of 57 (database 4; API, web and workspace 53), including the updated production start-up test.
+- `bash infrastructure/staging/rehearse-local.sh` → `REHEARSAL PASSED`: smoke checks all pass; D23 through Caddy (a forged `X-Forwarded-For` got 401, not 429).
+Deferred to the first Azure deploy, at the latest before M10:
+- the public certificate, network rules and memory on the real VM;
+- `provision-azure.sh` and `deploy.sh`, so far only syntax-checked;
+- the hosted CI `images` job (runs on the next push).
+Uncommitted: the M03-C05 files listed in the REVIEW entry above, these documentation updates, and `pnpm-workspace.yaml` (not part of this chore). Next: M04-C01, which needs D03.

@@ -1,6 +1,6 @@
 # Deployment and operations
 
-Status: Approved 2026-12-04 (D39). Provider-specific parts are **blocked on D08** (hosting, domain, budget) and D11 (email provider).
+Status: Approved 2026-12-04 (D39). Hosting chosen 2026-12-05 (D48): Azure `Standard_B2ats_v2` in Southeast Asia, `staging-f.jocode.live`, on the owner's credits. Still blocked: D11 (email provider); backup storage and alert channel (D48 open items). The staging files are in [`infrastructure/staging`](../../infrastructure/staging/README.md) (M03-C05).
 Purpose: how Folio is packaged, configured, released, backed up, restored and operated, so M10 can be built and the owner knows what running it involves.
 Depends on: [architecture](../architecture.md), [security](../security.md), [observability](../standards/observability.md), [Platform specification](../modules/platform/specification.md) (§1 pools, §7 queues, §10 erasure), [requirements](../requirements.md#non-functional-targets), decisions D08, D11, D22, D23, D25.
 Authoritative for: environments, runtime topology, configuration and secrets inventory, release and rollback procedure, backup and restore procedure, capacity triggers and the runbook list.
@@ -15,7 +15,7 @@ Folio runs on one rented server: a web app, an API, a background worker, a datab
 |---|---|---|
 | Local | Development with Docker Compose (PostgreSQL, Redis, Mailpit) | Built |
 | CI | Disposable services per run; full checks on every push | Built |
-| Staging | Production-like rehearsal of deploys, migrations, backups and restores | **Decided (D38):** the M03 skeleton is deployed to staging as soon as hosting is chosen (D08); deploys and restores are rehearsed there before production |
+| Staging | Production-like rehearsal of deploys, migrations, backups and restores | **Built in M03-C05**, rehearsed locally by `infrastructure/staging/rehearse-local.sh` (D49). First Azure deploy when the owner chooses, before M10; deploys and restores are rehearsed there before production |
 | Production | The deployed MVP: fictional demo data from M10; real customers only after M11 and the legal items (D42) | M10; owner approval required for every deploy; D23, I-1 and I-2 decided first |
 
 ## 2. Runtime topology (single server, D08)
@@ -49,7 +49,9 @@ All configuration comes from environment variables validated at start-up by `pac
 | Relay and erasure role passwords | Worker relay; erasure runner | New roles (Platform §7, §10) |
 | `REDIS_PASSWORD` | API, worker | Existing |
 | `WEB_ORIGIN` | API (CSRF and Origin checks) | Existing; HTTPS in production |
-| `TRUSTED_PROXIES` | API | D23; empty list refused in production |
+| `TRUSTED_PROXIES` | API | D23 (accepted, D48): IPs or CIDR ranges of at least /8, comma-separated; empty list refused in production. Staging: Caddy's fixed address `172.30.0.10` |
+| `API_HOST` | API | `127.0.0.1` locally; `0.0.0.0` in the container behind Caddy |
+| `SMOKE_EMAIL`, `SMOKE_PASSWORD`, `SMOKE_NAME` | Operator command (D48) | Smoke-test account on staging, created once over SSH |
 | `DB_POOL_MAX` per service | API, worker | Sum rule in §5 |
 | Mail provider credentials, sender address | Worker | D11 |
 | Backup encryption public key; storage credentials | Backup job | Private key kept off the server |
@@ -108,8 +110,7 @@ Written and rehearsed in M10, one per alert in the [observability standard](../s
 
 | Item | Blocked on |
 |---|---|
-| Provider, server size, region, backup storage, alert channel | D08 |
+| Backup storage, alert channel (provider, size and region chosen, D48) | D08 open items |
 | Email provider and sender domain (SPF, DKIM, DMARC) | D11 |
-| Trusted-proxy configuration values | D23 |
-| Staging environment start | D08 (decided to start at M03, D38) |
+| First staging deploy | A provisioned VM, the DNS record and the owner's approval (M03-C05 runbook) |
 | Customer-facing statements on backup and log retention | Jurisdiction (`[OPEN]`) |

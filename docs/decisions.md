@@ -21,7 +21,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D05 | Current-state reports; explicit stage probabilities | Reports reflect deals as they are now; each open stage has a set win probability | Reopening a deal changes past period totals | Proposed — confirm before M08 |
 | D06 | Onboarding task created once per deal | Winning a deal creates one onboarding task | Re-winning does not create another | Proposed — confirm before M07 |
 | D07 | PostgreSQL outbox plus BullMQ with reconciliation | Background work survives crashes | At-least-once: an external email may occasionally be sent twice | Proposed |
-| D08 | Single server (VPS), no high availability | Affordable hosting | A single point of failure; downtime during outages | Proposed — provider not selected |
+| D08 | Single server (VPS), no high availability | Affordable hosting | A single point of failure; downtime during outages | Accepted by the owner 2026-12-05 (D48): Azure `Standard_B2ats_v2`, Southeast Asia (Singapore), `staging-f.jocode.live`, on the owner's free credits; backup storage and alert channel open |
 | D09 | "Folio" provisional brand, restrained UI | Name and look can change | User can revise visual tokens | Proposed |
 | D10 | One chore per agent turn, human review gate | Every change is reviewed before the next | Slower, but easier to learn and test | Proposed — in daily use |
 | D11 | Local mail catcher until M07, then durable email | Real email only from M07 | No production release before M07 | Proposed (local part implemented) |
@@ -36,7 +36,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D20 | MVP target customer segments | Which businesses the MVP must serve well | — | Blocked: needs owner input |
 | D21 | Departments, custom roles and record sharing are Post-MVP | MVP keeps fixed roles and teams (D02); departments arrive as a Tenancy extension | Multi-department organizations are served only through teams in the MVP | In review |
 | D22 | One database pool and transaction runner per process | Contexts share one pool and one unit of work instead of creating their own | Small refactor of the auth and health providers in M03-C02 | Accepted by the owner 2026-12-05 (D44) |
-| D23 | Derive client address from an explicit trusted-proxy list | Rate limits key on the real client, not the proxy | Misconfiguration can let clients spoof addresses; needs deployment tests | Proposed — required before any deployment |
+| D23 | Derive client address from an explicit trusted-proxy list | Rate limits key on the real client, not the proxy | Misconfiguration can let clients spoof addresses; needs deployment tests | Accepted by the owner 2026-12-05 (D48) |
 | D24 | Product scope and release plan (Phase 1 gate G1–G8) | MVP is CAP-001–CAP-023 unchanged; CSV import first after the MVP; workspace export and deletion release-gating before real customers unless legal review says otherwise; no operator console in the MVP; four Post-MVP waves; accounting, payment processing, bulk sending, telephony and e-signature outside the product | Import and erasure are not in the MVP demo; billing timing depends on the business model | Accepted by the owner 2026-12-04 |
 | D25 | Workspace erasure is the only hard delete | An Owner can have a whole workspace erased; an erasure ledger is re-applied after any backup restore | Erased data survives in backups for up to 30 days | Accepted by the owner 2026-12-04 |
 | D26 | Secret-bearing emails mint their secret at send time | Invitation, verification and reset links are created by the delivery handler, never stored in events or queues | A retried send invalidates the earlier link | Accepted by the owner 2026-12-04 |
@@ -61,6 +61,8 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D45 | Per-user cap on owned workspaces (W3) is 10 | A user can hold the Owner role in at most 10 workspaces; creating an eleventh is refused | Agencies with more than 10 client workspaces need another owner or a later change | Accepted by the owner 2026-12-05 |
 | D46 | Tenancy audit actions; Identity gaps I-4 and I-5 closed | Tenancy declares four audited actions and their fields (BR-TEN-025); Retry-After reports the remaining window; one pool per process | Teams and invitation actions are declared later, with M03-C04 | Accepted by the owner 2026-12-05 |
 | D47 | Team and invitation audit actions, and M03-C04 behaviour choices | Tenancy declares ten more audited actions and their fields (BR-TEN-025); resending an Admin invitation needs the Owner role; a repeated accept returns 400 as AC-TEN-033 says | WF-02's retry row says a repeated accept returns the membership; it needs correcting if this is accepted | Accepted by the owner 2026-12-05 |
+| D48 | Owner chooses Azure for hosting (D08) and accepts D23 | Staging and production run on one Azure virtual machine in Southeast Asia (Singapore), paid from the owner's Azure credits; client addresses come from forwarding headers only via configured proxies | 1 GiB of memory is tight for five containers; what happens when the credits end, backup storage and alert channel are still open | Accepted by the owner 2026-12-05 |
+| D49 | M03-C05 accepted on the local staging rehearsal | The staging skeleton counts as done when the full stack passes its smoke tests locally behind Caddy; the first Azure deploy is deferred to when the owner chooses, at the latest before M10 | No staging server exists yet, so a deploy has never run on a real host | Accepted by the owner 2026-12-05 |
 
 ## Adding a decision
 
@@ -579,3 +581,33 @@ These record decisions the project has followed since the start. Writing them do
 **Consequences.** Implemented as proposed in M03-C04 and covered by its tests; rejecting any item changes code and tests. On acceptance, BR-TEN-025 is extended and WF-02's retry row corrected.
 
 **Status.** Accepted by the owner 2026-12-05. Applied the same day: BR-TEN-014, BR-TEN-017 and BR-TEN-025 in the Tenancy specification, and WF-02's retry and concurrent-accept rows.
+
+## D48 · Hosting on Azure (D08) and trusted proxies (D23) accepted · 2026-12-05
+
+**Context.** M03-C05 (staging) was blocked on D08 (provider, domain, budget) and D23 (trusted proxies).
+
+**Decision (owner, 2026-12-05).**
+- D08: the single server is an Azure virtual machine, size `Standard_B2ats_v2` (2 vCPU, 1 GiB), in the Southeast Asia region (Singapore). Staging is served at `staging-f.jocode.live` (the owner points its DNS A record at the VM). Hosting is paid from the owner's free Azure credits; no monthly cap was set.
+- Smoke-test sign-in on staging: an operator command, run over SSH on the server, creates one verified smoke-test account from a root-only environment file. Sign-up email stays disabled in production-mode environments until the email provider (D11, M07).
+- D23: accepted as written. The API derives the client address from forwarding headers only when the immediate peer is in `TRUSTED_PROXIES`; production refuses an empty list.
+
+**Still open, recorded as `[OPEN]` in the deployment document.**
+- Memory risk: 1 GiB for PostgreSQL, Redis, API, web and Caddy. Mitigations in M03-C05: images built off the server, a 2 GiB swap file, container memory limits, Node heap limits, a small PostgreSQL configuration. The fallback is a larger size such as `Standard_B2s` (4 GiB).
+- Off-site backup storage. Proposed: Azure Blob Storage in a different region from the VM; needed by M10.
+- Alert channel; needed by M09-C02.
+- What happens when the credits end, and the budget after that.
+- The jurisdiction question (W10) is unaffected; data residency in Singapore is noted for the legal review.
+
+**Consequences.** M03-C05 can build the images, Caddy, migration job, trusted-proxy handling, the smoke-account command and smoke tests now. The deploy itself waits for a provisioned VM, the DNS record and the owner's approval of each deploy (deployment §4, AGENTS.md). Identity gap I-3 and review finding SEC-01 are fixed by the D23 implementation in M03-C05.
+
+**Status.** Accepted by the owner 2026-12-05.
+
+## D49 · M03-C05 accepted on the local staging rehearsal · 2026-12-05
+
+**Context.** M03-C05's acceptance criterion is "Smoke tests pass on staging" (prompt.md). The chore built and rehearsed the staging stack locally; deploying needs an Azure VM, a DNS record and the owner's approval. The owner decided not to deploy to a server now.
+
+**Decision (owner).** M03-C05 is accepted on the local rehearsal: `infrastructure/staging/rehearse-local.sh` runs the same images, Compose file and Caddyfile with HTTPS at `https://localhost:8443`, and the smoke tests pass there. The first Azure deploy, following the M03-C05 runbook, happens when the owner chooses and at the latest before M10 (production).
+
+**Consequences.** M03 is complete. Not yet proven on a real host: the public certificate for `staging-f.jocode.live`, the network rules, the 1 GiB VM under load, and `deploy.sh` and `provision-azure.sh`, which have only been syntax-checked. These are verified at the first deploy and recorded in the review log then.
+
+**Status.** Accepted by the owner 2026-12-05.

@@ -6,10 +6,10 @@ Status: Living document. Last updated 2026-12-05.
 
 | | |
 |---|---|
-| **Current milestone** | M03 Tenancy & platform base: C01–C04 approved; C05 (staging) blocked on D08 and D23 |
-| **Waiting on the owner** | D08 hosting and D23 trusted proxies. Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M03-C05 (staging), blocked on D08 and D23; otherwise M04-C01 if the owner reorders |
-| **Overall** | 2 of 11 milestones complete. 11 of 45 chores DONE |
+| **Current milestone** | M03 Tenancy & platform base: M03 complete; M04 next, needs D03 |
+| **Waiting on the owner** | D03 (unique contact email, one currency) before M04. The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
+| **Next chore** | M04-C01 (companies), once D03 is accepted |
+| **Overall** | 3 of 11 milestones complete. 12 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
 What a user can do today, locally: register, verify their email, sign in, stay signed in across tabs, sign out, and reset a forgotten password. There are no workspaces or CRM records yet.
@@ -20,7 +20,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 |---|---|---|
 | M01 Foundation | Repo, local database/Redis, CI, health checks | ✅ Done (approved 2026-12-01, hosted CI passed) |
 | M02 Authentication | Register, verify, sign in/out, password reset | ✅ Done (M02-C04 approved 2026-12-05, D44) |
-| M03 Tenancy & platform base | Workspaces, members, teams, roles, audit, idempotency, staging | 🟡 In progress: C01–C04 approved, C05 blocked (D08, D23) |
+| M03 Tenancy & platform base | Workspaces, members, teams, roles, audit, idempotency, staging | ✅ Done (approved 2026-12-05; staging accepted on the local rehearsal, D49) |
 | M04 Customers & leads | Companies, contacts, leads | Not started |
 | M05 Sales | Pipelines, deals, Kanban, lead conversion | Not started |
 | M06 Engagement | Activity timeline, tasks, reminders | Not started |
@@ -49,7 +49,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 | M03-C02 | Shared pool and unit of work, tenant context, RLS on Tenancy tables, Identity and Health on the pool | DONE | Owner approved 2026-12-05. See the [review log](review-log.md) |
 | M03-C03 | Request pipeline and IDs, permission table, visibility scope, member list and roles, audit append | DONE | Owner approved 2026-12-05, with the audit actions and I-4 (D46). See the [review log](review-log.md) |
 | M03-C04 | Teams, invitations (local delivery), deactivation, last-Owner protection, members and teams UI | DONE | Owner approved 2026-12-05, with D47. See the [review log](review-log.md) |
-| M03-C05 | Staging skeleton: images, Caddy, migration job, staging deploy and smoke tests | BLOCKED | Waits on hosting choice (D08) and trusted proxies (D23) |
+| M03-C05 | Staging skeleton: images, Caddy, migration job, staging deploy and smoke tests | DONE | Owner approved 2026-12-05 on the local rehearsal (D49); first Azure deploy deferred. See the [review log](review-log.md) |
 | M04-C01 | Companies, archive and restore, list and detail | NOT_STARTED | — |
 | M04-C02 | Contacts, email uniqueness, company link, phone input | NOT_STARTED | — |
 | M04-C03 | Leads, assignment, transitions, archive, list and detail | NOT_STARTED | — |
@@ -94,7 +94,7 @@ Design program: complete (D42). Phases 0–8 were approved on 2026-12-04 and 202
 - Performance targets have not been measured. Load testing is in M09.
 - Browser testing covers Chromium only. Screen readers and other browsers have not been tested.
 - `pnpm audit` reports six moderate advisories, all in development tooling, and no high or critical ones.
-- Open findings from the code review of 2026-12-05 (details in the [review log](review-log.md)), each with the stage that must fix it: rate limits key on the proxy's address, so all clients share one bucket (SEC-01, Identity gap I-3; before staging, needs D23); an unverified registration can pre-claim someone else's email (SEC-02; before production, needs an expiry rule from the owner); failed and successful sign-ins both count toward the per-account limit, so a known email can be kept locked (SEC-04; M09 or earlier); no general per-user API limit on workspace routes yet (SEC-05; M09); unexpected errors return 503 rather than 500 (CR-4; M09-C02 with structured logging); no security headers yet and the refresh cookie path is `/` (staging or M10).
+- Open findings from the code review of 2026-12-05 (details in the [review log](review-log.md)), each with the stage that must fix it: ~~rate limits key on the proxy's address~~ fixed in M03-C05 (SEC-01, I-3, D23); an unverified registration can pre-claim someone else's email (SEC-02; before production, needs an expiry rule from the owner); failed and successful sign-ins both count toward the per-account limit, so a known email can be kept locked (SEC-04; M09 or earlier); no general per-user API limit on workspace routes yet (SEC-05; M09); unexpected errors return 503 rather than 500 (CR-4; M09-C02 with structured logging); security headers partly added by Caddy in M03-C05 (script CSP with nonces and HSTS still open: M09 and production); the refresh cookie path is `/` (M10).
 
 ## Release gate
 
