@@ -628,3 +628,84 @@ Checks: traceability → 293 criteria, 0 undefined, 0 unowned, 0 owned twice; ma
 Tooling change approved with D42, made after the design program closed. Added `scripts/check-docs.mjs` (node built-ins only, no new dependency) and the `pnpm docs:check` command. It checks relative links and anchors in `docs/`, `README.md`, `AGENTS.md` and `CLAUDE.md`; that every acceptance criterion is defined once and cites a defined test case; that every non-Identity criterion is owned by exactly one chore in prompt.md; that every test case is cited by a criterion or assigned in the matrix; and that the matrix's criteria and test columns equal the specification rows. Not added to CI (needs separate approval).
 
 Checks: `pnpm docs:check` → 63 documents, 93 requirements, 293 criteria, 76 test cases, no problems (exit 0); `pnpm exec biome lint scripts/check-docs.mjs --error-on-warnings` → exit 0; negative test on a copy of the docs with a missing file, a bad anchor, an undefined owned criterion, an unowned criterion and a matrix mismatch → all five reported, exit 1. Docs updated to name the command: change management §5, readiness checklist, traceability matrix, CLAUDE.md.
+### 2026-12-05 · Package G consistency corrections and identifier legend · REVIEW
+
+Summary: proposal only, under [change management §3](governance/change-management.md#3-changing-an-approved-document). Ten corrections (G-01 to G-10) and an identifier legend, recorded as D43 (Proposed). No approved document has been edited; only this entry and the D43 register row and record were added.
+
+Origin: architecture and documentation review requested by the owner in session on 2026-12-05.
+
+Classification: Correction. Behaviour, scope, permissions, contracts, schemas, criteria, chores and tests are unchanged.
+
+Traceability impact: none. No `R*`, `REQ-*`, `AC-*`, `TC-*` or chore line changes ownership or wording of a criterion, so the [traceability matrix](planning/traceability-matrix.md) is untouched.
+
+**Fix 1 — contradictions and stale text**
+
+| ID | Document | Current text | Proposed text |
+|---|---|---|---|
+| G-01 | [progress.md](progress.md) Milestones table | Ends at M10, while "Overall" says 11 milestones and the chore table lists M11 | Add row: `M11 Customer readiness \| Workspace erasure; export only if legal review requires it \| Not started` |
+| G-02 | progress.md "Waiting on the owner" | "Approve M02-C04 (password recovery). Review decisions D13 and D14" | "Approve M02-C04 (password recovery). To unblock M03-C01: accept D01, D02, D14 and D22 and set the owned-workspace cap (W3). Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block)" |
+| G-03 | progress.md "Design program" paragraph | Phase-by-phase history that says both "Phase 4 is in progress" and "Phase 4 is complete" | "Design program: complete (D42). Phases 0–8 were approved on 2026-12-04 and 2026-12-05 (D15–D42); no chore was added or changed by design work. Implementation resumes with M03-C01 once the decisions in the readiness checklist are made. Phase history is in the [design program tracker](planning/design-program.md#phase-tracker)." |
+| G-04 | [Tenancy specification](modules/tenancy/specification.md) §A Release, §M intro, §M last row | "Erasure request (CAP-032 part) in a pre-customer chore (Phase 7)"; "to be reconciled there in Phase 7"; row "Pre-customer chore (Phase 7)" | "Erasure request (CAP-032 part) in M11-C01"; "Matches the M03 and M11 chores in the roadmap and prompt.md (D41)."; row label "M11-C01 (Tenancy), M11-C02 (Platform runner and purgers)" with scope and prerequisites unchanged |
+| G-05 | [decisions.md](decisions.md) "Decisions needing the owner" | Nine rows, two of them duplicates ("Accept D01–D12" and "Accept D01–D14"), one marked decided (D38), one referring to Phase 1 as future | Replace the table with one sentence linking to [readiness checklist §4](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block), which already owns the ordered list. **Needs explicit approval: decisions.md is append-only** |
+| G-06 | [engineering-standards.md](engineering-standards.md) "Reusable UI" | "Follow the motion and performance rules in [ui-design.md]" (rules moved by D38) | Link to [UI/UX: Motion and performance](ui-ux.md#motion-and-performance) |
+| G-07 | engineering-standards.md status line | "Status: Proposed, in use" | "Status: Approved design, mapped by the [standards index](standards/README.md) (D39)." **Owner to confirm**: D39 approved the index that names this document authoritative; if that was not meant to approve its content, keep "Proposed" and add it to the readiness checklist instead |
+| G-08 | [modules/README.md](modules/README.md) "Proposals inside a specification" | Describes marking items *Proposed in this specification*; every approved specification now uses *settled by this specification* | "**Items settled by a specification.** Where a specification settles an item that the workflows left open, the item is marked *settled by this specification* with the decision that approved it (for example D30)." |
+| G-09 | [prompt.md](prompt.md) title | "Codex prompts — execute one chore per turn" | "Chore prompts — execute one chore per turn" |
+| G-10 | [Roadmap](MVP-IMPLEMENTATION-PLAN.md) status line, M01 and M02 headings and deliverable lists | Status line repeats "M01 approved; M02 in review"; headings carry ✅ and 🟡; M01–M02 deliverables are `- [x]` while M03–M11 are plain bullets (status in three places, finding F08) | Status line keeps only "Live status is in progress.md, the only status source"; remove ✅ and 🟡 from headings; M01–M02 deliverables become plain bullets. The release checklist keeps its boxes (it is a gate, not status) |
+
+**Fix 2 — identifier legend**
+
+Add a section "Identifiers" to the [glossary](product/glossary.md), after "How to use this glossary", with this table. Add one line under the D18 table in the [design program](planning/design-program.md#identifier-scheme-d18): "The complete list, including families added after D18, is in the glossary."
+
+| ID | Meaning | Defined in |
+|---|---|---|
+| `Rnn` | Product requirement | requirements.md |
+| `OBJ-nn` | Business objective | product/vision.md |
+| `P-nn` (two digits) | Persona | product/vision.md |
+| `CAP-nnn` | Capability, independent of modules | product/scope.md |
+| `G1`–`G4` | Scope gate question (Phase 1) | product/scope.md |
+| `Post-MVP Wn` | Post-MVP release wave. Always written with "Post-MVP" | product/scope.md |
+| `WF-nn`, `WF-nn.ACn` | Workflow and workflow-level criterion | workflows/ |
+| `Wn` (bare) | Workflow gate decision W1–W11 (D29) | workflows/README.md |
+| `MOD-<CODE>` | Module | architecture/module-registry.md |
+| `REQ-`, `US-`, `BR-`, `TC-<CODE>-nnn` | Module requirement, user story, business rule, test case | The module specification (global `BR-*` in the domain model) |
+| `AC-<CODE>-nnn` | Acceptance criterion | The module's acceptance-criteria.md |
+| `EVT-<context>.<name>.vN` | Domain event | architecture/event-catalog.md |
+| `TM-nn` | Threat | architecture/threat-model.md |
+| `threat-model P-n` | Proposal from the threat model (P-1 to P-3). Always written with "threat-model" | architecture/threat-model.md §4 |
+| `TA-n` | Amendment one specification made to another (TA-1 phone region, D33; TA-2 timeline reads, D35; TA-3 query compiler, D36; TA-4 erasure, D37) | The amending specification and its decision |
+| `I-n` | Identity gap awaiting an owner decision | modules/identity/specification.md |
+| `Mnn`, `Mnn-Cnn` | Milestone and chore | Roadmap, prompt.md |
+| `Dnn` | Decision | decisions.md |
+| `Fnn` | Phase 0 finding (snapshot) | planning/current-state.md |
+| `V-nn` | Consistency-review finding (snapshot) | planning/design-validation-report.md |
+
+Collision rule (D43): IDs are not renumbered (D18). Where the threat model itself lists P-1 to P-3 and where scope.md lists waves, the qualifier is already implied by the document; elsewhere, citing text uses "threat-model P-n" and "Post-MVP Wn". Current citations already follow this except the D32 register row, which is an accepted record and stays as written.
+
+Apply order on approval (change management §3 step 6): Tenancy specification (G-04) → modules/README (G-08) → engineering-standards (G-06, G-07) → glossary and design program (fix 2) → roadmap and prompt.md (G-09, G-10) → progress.md (G-01 to G-03) → decisions.md (G-05) → D43 status to Accepted and a new review-log entry.
+
+Checks run for this proposal: `pnpm docs:check` → 63 documents, 93 requirements, 293 criteria, 76 test cases, no problems (before this entry). Checks to run after applying: `pnpm docs:check`; read progress.md, README "Where we are" and the roadmap status line together for agreement (change management §5). Not run: lint, typecheck, tests (no code).
+
+Open items for the owner: (1) approve or change G-01 to G-10; (2) approve editing the living table in decisions.md (G-05); (3) confirm whether D39 approved the content of engineering-standards.md (G-07); (4) approve the identifier legend and the qualifier rule instead of renumbering.
+
+Uncommitted: this entry and the D43 register row and record in decisions.md.
+
+Next proposed step: apply package G on approval, then continue waiting on D01, D02, D14, D22 and W3 for M03-C01.
+
+### 2026-12-05 · Package G consistency corrections and identifier legend · APPROVED AND APPLIED
+
+Owner decision in session: approve G-01 to G-10, the edit to the living table in decisions.md (G-05), engineering-standards.md as approved under D39 (G-07), and the identifier legend with the qualifier rule (recorded as D43, Accepted).
+
+Files changed (updated): `docs/modules/tenancy/specification.md` (G-04, status line), `docs/modules/README.md` (G-08), `docs/engineering-standards.md` (G-06, G-07), `docs/product/glossary.md` (Identifiers section, status line), `docs/planning/design-program.md` (pointer to the legend), `docs/prompt.md` (G-09, status line), `docs/MVP-IMPLEMENTATION-PLAN.md` (G-10), `docs/progress.md` (G-01 to G-03), `docs/decisions.md` (G-05, D43 row and record, status line), `docs/README.md` (document map row for the glossary now mentions IDs). No new files. Migrations: none.
+
+Deviation from the proposal: the proposed G-03 text said "no chore was added or changed by design work", which is wrong (Phase 7 revised the chore list, D41). Applied instead: "Phase 7 revised the chore list to the one below (D41)."
+
+G-05 coverage check: every row removed from decisions.md is in [readiness checklist §4](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block): D01–D14 (rows 2, 4–7, 10), hosting and email provider (rows 4, 7), retention and jurisdiction (row 9), D20 (row 11), initial defaults and field limits (D12, row 10). The D38 staging row was already decided.
+
+Checks: `pnpm docs:check` → 63 documents, 93 requirements, 293 criteria, 76 test cases, no problems (exit 0); search for "Phase 7)", "reconciled there", "Proposed in this specification", "Codex", ✅ and 🟡 in the modules, prompt.md, roadmap and engineering standards → no stale hits; progress.md "At a glance", README "Where we are" and the roadmap status line read together → agree. Not run: lint, typecheck, tests (no code changed).
+
+Not changed, noted for later: the M02 exit-gate sentence in the roadmap still says "M02-C04 awaits owner approval" (status inside a gate description); it becomes stale when M02-C04 is approved.
+
+Uncommitted: all files above, plus the D43 proposal entry. Commits happen only when the owner asks.
+
+Next proposed step: none from this package. M03-C01 still waits on D01, D02, D14, D22 and W3.

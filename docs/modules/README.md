@@ -45,7 +45,7 @@ Post-MVP modules: [charters](post-mvp-charters.md) (accepted as charters, D37; n
 
 **OpenAPI timing.** The YAML for a module's operations is written and linted at the start of the implementation chore that builds them, as [AGENTS.md](../../AGENTS.md) requires. Section G fixes the operation IDs, paths, permissions, schemas and errors so that YAML is a transcription, not a design step. Adding unimplemented operations to the bundle now would fail the CI operation-inventory check. This replaces the Phase 4 note "module YAML in `openapi/modules/`" in the [design program](../planning/design-program.md).
 
-**Proposals inside a specification.** Where a specification settles an item that the workflows left to it, the item is marked *Proposed in this specification* and is accepted or changed when the specification is approved.
+**Items settled by a specification.** Where a specification settles an item that the workflows left open, the item is marked *settled by this specification* with the decision that approved it (for example D30).
 
 Cross-cutting: the [threat model](../architecture/threat-model.md) (accepted, D32) covers M03; its M04 and M05 sections are accepted (D34); its M06–M07 section is accepted (D35); its M08 section is accepted (D36); its erasure section is accepted (D37); each later milestone adds its section before it starts.
 

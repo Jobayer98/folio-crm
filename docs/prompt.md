@@ -1,6 +1,6 @@
-# Codex prompts — execute one chore per turn
+# Chore prompts — execute one chore per turn
 
-Status: Approved 2026-12-05 (D41). Copy the global prompt plus one chore line below. Never run a whole milestone unattended. Each prompt inherits AGENTS.md and all docs. Human approval is required before advancing.
+Status: Approved 2026-12-05 (D41); title corrected by D43. Copy the global prompt plus one chore line below. Never run a whole milestone unattended. Each prompt inherits AGENTS.md and all docs. Human approval is required before advancing.
 
 ## Global prompt
 

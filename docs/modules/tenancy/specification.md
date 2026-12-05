@@ -1,6 +1,6 @@
 # MOD-TEN Tenancy: specification
 
-Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), by TA-1 (D33), and by TA-4 (D37). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), by TA-1 (D33), and by TA-4 (D37); corrected 2026-12-05 by D43. Readiness: **Blocked** (section N).
 Purpose: exactly what Tenancy must do in M03 and later, so the M03 chores can be built without inventing rules.
 Depends on: [module index](../README.md) (template), [WF-01, WF-02, WF-16, WF-17](../../workflows/workspace-lifecycle.md), [domain model](../../architecture/domain-model.md), [module registry](../../architecture/module-registry.md), [requirements](../../requirements.md) R02, R03, R14, decisions D01, D02, D14, D22, D25–D27, D29.
 Authoritative for: `REQ-TEN-*`, `US-TEN-*`, `BR-TEN-*` (extending the domain model's), permission identifiers, Tenancy tables and operation IDs. Acceptance criteria are in [acceptance-criteria.md](acceptance-criteria.md).
@@ -15,7 +15,7 @@ Tenancy is the walls and the doors of Folio. It creates each business's private 
 |---|---|
 | Module | MOD-TEN, `apps/api/src/tenancy`, schema `packages/database/src/schema/tenancy.ts`, web `apps/web/features/tenancy` |
 | Purpose | Workspace isolation, membership, roles, teams, actor context and visibility policy |
-| Release | MVP: CAP-002, CAP-003, CAP-004 in M03. Erasure request (CAP-032 part) in a pre-customer chore (Phase 7) |
+| Release | MVP: CAP-002, CAP-003, CAP-004 in M03. Erasure request (CAP-032 part) in M11-C01 |
 | Actors | Verified user, Owner, Admin, Manager, Rep, invitee, request pipeline (system) |
 | In scope | Create, list and switch workspaces; workspace settings and currency lock; memberships, role changes, deactivation; invitations (issue, resend, revoke, preview, accept); teams and team managers; actor resolution and permission checks; visibility scope; erasure request and cancel |
 | Out of scope | Departments, custom roles, sharing (CAP-042); bulk reassignment (CAP-043); suspension and operator console (CAP-037); billing (CAP-080); the erasure runner (PLT); record reassignment (each record owner) |
@@ -276,7 +276,7 @@ Mapping to criteria is in [acceptance-criteria.md](acceptance-criteria.md).
 
 ## M. Implementation plan
 
-Revises the M03 chore scopes in the [roadmap](../../MVP-IMPLEMENTATION-PLAN.md) and [progress](../../progress.md), to be reconciled there in Phase 7.
+Matches the M03 and M11 chores in the [roadmap](../../MVP-IMPLEMENTATION-PLAN.md) and [prompt.md](../../prompt.md) (D41).
 
 | Chore | Scope | Prerequisites |
 |---|---|---|
@@ -284,7 +284,7 @@ Revises the M03 chore scopes in the [roadmap](../../MVP-IMPLEMENTATION-PLAN.md) 
 | M03-C02 | Shared pool and unit of work (D22); transaction-local tenant context; RLS on Tenancy tables; composite FK and pool-reuse tests; Identity moved to the shared pool | D22 accepted; threat model |
 | M03-C03 | Request pipeline (D27); role matrix; visibility scope; `listMemberships`, `updateMembership`; Audit append and storage (Audit specification) | Audit specification approved |
 | M03-C04 | Teams, team members, invitations (with local post-commit delivery under D26), deactivation, last-Owner protection; members, invitations, teams and acceptance UI | IDN `findUserByEmail`, `describeUsers` |
-| Pre-customer chore (Phase 7) | `requestErasure`, `cancelErasure`, erasure runner and ledger, module purgers | All MVP module specifications (each needs a purger) |
+| M11-C01 (Tenancy), M11-C02 (Platform runner and purgers) | `requestErasure`, `cancelErasure`, erasure runner and ledger, module purgers | All MVP module specifications (each needs a purger) |
 
 Risks: RLS mistakes leak data (mitigated by TC-TEN-004 in every later milestone); bootstrap operations becoming a general bypass (mitigated by one function per operation and review). Rollback: migrations are additive; a failed chore is reverted by a forward migration, never by dropping data.
 

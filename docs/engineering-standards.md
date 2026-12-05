@@ -1,6 +1,6 @@
 # Engineering standards
 
-Status: Proposed, in use. The agent execution contract is in [AGENTS.md](../AGENTS.md).
+Status: Approved design, mapped by the [standards index](standards/README.md) (D39); status corrected by D43. The agent execution contract is in [AGENTS.md](../AGENTS.md).
 
 ## In plain terms
 
@@ -16,7 +16,7 @@ Status: Proposed, in use. The agent execution contract is in [AGENTS.md](../AGEN
 ## Reusable UI and frontend quality
 - Use shadcn primitives and design tokens. Organize as `components/ui` (primitives), `components/shared` (FormField, EmailInput, PhoneInput, MoneyInput, DataTable, Pagination, FilterBuilder, EmptyState, ErrorState, ConfirmDialog, StatusBadge) and `features/<module>` (domain composition). Extract only after genuine reuse; no universal mega-component. Typed props, accessible labels, focus and error associations, and consistent loading and disabled states.
 - Tables use `min-width: 0` in flex/grid, constrained cells, ellipsis for single lines and line-clamp for summaries. Full values must be reachable via the detail view or a keyboard-accessible disclosure, not hover only. Wrap long URLs and unbroken text with `overflow-wrap: anywhere` in detail views. Never hide important amounts, statuses or actions. Use local horizontal scroll for tables and the board, never page overflow. Test long names, Unicode, a 320 px viewport and 200% zoom.
-- Follow the motion and performance rules in [ui-design.md](ui-design.md). Test repeated navigation, dialogs and drag operations for retained objects and lag, and document actual results.
+- Follow the rules in [UI/UX: Motion and performance](ui-ux.md#motion-and-performance). Test repeated navigation, dialogs and drag operations for retained objects and lag, and document actual results.
 
 ## Code and review
 

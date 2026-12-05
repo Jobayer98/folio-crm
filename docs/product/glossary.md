@@ -1,6 +1,6 @@
 # Glossary
 
-Status: Approved 2026-12-04 with Phase 1 (D24); status line corrected by D42.
+Status: Approved 2026-12-04 with Phase 1 (D24); status line corrected by D42; identifier legend added by D43.
 Purpose: one meaning per word across product, documents, code, API and UI. Modules use these terms and do not redefine them.
 Depends on: [requirements](../requirements.md), [database design](../database-design.md), [decisions](../decisions.md) D02, D03, D05, D06, D21.
 Authoritative for: term definitions and preferred wording. Entity relationships, cardinalities and invariants are specified in the domain model (Phase 2, `architecture/domain-model.md`); business rules stay in [requirements](../requirements.md) and module specifications.
@@ -11,6 +11,35 @@ Authoritative for: term definitions and preferred wording. Entity relationships,
 - "Avoid" lists words that mean something else in Folio or are ambiguous.
 - **MVP** marks terms in the MVP. **Reserved** marks Post-MVP terms: defined now so later modules don't take the name for something else, refined in their charters.
 - `[OPEN]` marks a definition that depends on an unmade decision. It is listed again at the end.
+
+## Identifiers
+
+Every ID family used in the documents, and where each one is defined (D18, D43). IDs are never renumbered or reused.
+
+| ID | Meaning | Defined in |
+|---|---|---|
+| `Rnn` | Product requirement | [requirements](../requirements.md) |
+| `OBJ-nn` | Business objective | [vision](vision.md) |
+| `P-nn` (two digits) | Persona | [vision](vision.md) |
+| `CAP-nnn` | Capability, independent of modules | [scope](scope.md) |
+| `G1`–`G4` | Scope gate question (Phase 1) | [scope](scope.md) |
+| `Post-MVP Wn` | Post-MVP release wave. Always written with "Post-MVP" | [scope](scope.md) |
+| `WF-nn`, `WF-nn.ACn` | Workflow and workflow-level criterion | [workflows](../workflows/README.md) |
+| `Wn` (bare) | Workflow gate decision W1–W11 (D29) | [workflows](../workflows/README.md) |
+| `MOD-<CODE>` | Module | [module registry](../architecture/module-registry.md) |
+| `REQ-`, `US-`, `BR-`, `TC-<CODE>-nnn` | Module requirement, user story, business rule, test case | The [module specification](../modules/README.md); global `BR-*` in the [domain model](../architecture/domain-model.md#5-invariants) |
+| `AC-<CODE>-nnn` | Acceptance criterion | The module's acceptance-criteria.md |
+| `EVT-<context>.<name>.vN` | Domain event | [event catalog](../architecture/event-catalog.md) |
+| `TM-nn` | Threat | [threat model](../architecture/threat-model.md) |
+| `threat-model P-n` | Proposal from the threat model (P-1 to P-3). Always written with "threat-model" | [threat model §4](../architecture/threat-model.md#4-proposals-from-this-analysis) |
+| `TA-n` | Amendment one specification made to another: TA-1 phone region (D33), TA-2 timeline reads (D35), TA-3 query compiler (D36), TA-4 erasure (D37) | The amending specification and its decision |
+| `I-n` | Identity gap awaiting an owner decision | [Identity specification](../modules/identity/specification.md) |
+| `Mnn`, `Mnn-Cnn` | Milestone and chore | [roadmap](../MVP-IMPLEMENTATION-PLAN.md), [prompt.md](../prompt.md) |
+| `Dnn` | Decision | [decisions](../decisions.md) |
+| `Fnn` | Phase 0 finding (snapshot) | [current state](../planning/current-state.md) |
+| `V-nn` | Consistency-review finding (snapshot) | [design validation report](../planning/design-validation-report.md) |
+
+Two families share a letter. A bare `P-nn` with two digits is a persona and a bare `Wn` is a workflow decision; threat-model proposals and release waves always carry their qualifier. Inside the threat model and scope documents the qualifier is implied.
 
 ## Platform and access
 

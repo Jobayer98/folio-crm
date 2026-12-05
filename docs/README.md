@@ -86,7 +86,7 @@ More: [architecture](architecture.md).
 | [planning/traceability-matrix.md](planning/traceability-matrix.md) | Why does each feature exist, which chore builds it and which test proves it? |
 | [product/vision.md](product/vision.md) | Why Folio exists, for whom, and how success is judged |
 | [product/scope.md](product/scope.md) | Everything Folio might do, and in which release |
-| [product/glossary.md](product/glossary.md) | What each term means |
+| [product/glossary.md](product/glossary.md) | What each term and each ID (D43, R01, AC-TEN-001 …) means |
 | [architecture/domain-model.md](architecture/domain-model.md) | What the business objects are, how they relate, and which rules always hold |
 | [architecture/module-registry.md](architecture/module-registry.md) | Which module owns what, and how modules may depend on each other |
 | [architecture/event-catalog.md](architecture/event-catalog.md) | Which background events exist and how they are delivered |

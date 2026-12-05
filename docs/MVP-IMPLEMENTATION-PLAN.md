@@ -1,6 +1,6 @@
 # MVP roadmap
 
-Status: Approved 2026-12-05 (D41). Revised in design program Phase 7 to match the approved module specifications. M01 approved; M02 in review. Live status is in [progress.md](progress.md), the only status source.
+Status: Approved 2026-12-05 (D41). Revised in design program Phase 7 to match the approved module specifications. Status markers removed by D43. Live status is in [progress.md](progress.md), the only status source.
 
 ## Goal
 
@@ -36,28 +36,28 @@ Size is in focused development days: estimates, not commitments. Requirement IDs
 
 ## Milestone details
 
-### M01 — Project foundation ✅
+### M01 — Project foundation
 
-- [x] Monorepo with web, API and worker applications
-- [x] Local PostgreSQL and Redis via Docker Compose
-- [x] Drizzle, connection pooling, migrations and environment validation
-- [x] Lint, type checks, tests, CI and health endpoints
-- [x] Local setup documentation and seed command
+- Monorepo with web, API and worker applications
+- Local PostgreSQL and Redis via Docker Compose
+- Drizzle, connection pooling, migrations and environment validation
+- Lint, type checks, tests, CI and health endpoints
+- Local setup documentation and seed command
 
 Foundation also owns the OpenAPI tooling. D13 adds modular YAML contracts, bundling, generated types and baseline comparison. Its application cutover needs owner review.
 
 **Exit gate:** a fresh clone starts locally and CI passes. Met on 2026-12-01: owner approved all three chores and [hosted CI passed](https://github.com/Jobayer98/folio-crm/actions/runs/46677311556).
 
-### M02 — Authentication 🟡
+### M02 — Authentication
 
 **Tables:** `users`, `auth_sessions`, `password_reset_tokens`, `email_verification_tokens`
 
-- [x] Registration, Argon2id password hashing, login and logout
-- [x] Short-lived access tokens, refresh rotation, revocation and secure cookies
-- [x] Email verification and password reset with expiring, hashed, single-use tokens
-- [x] Rate limits and authentication guards
-- [x] Authentication pages; local mail catcher until production email (M07)
-- [x] Tests for expired tokens, replay, revocation and invalid credentials
+- Registration, Argon2id password hashing, login and logout
+- Short-lived access tokens, refresh rotation, revocation and secure cookies
+- Email verification and password reset with expiring, hashed, single-use tokens
+- Rate limits and authentication guards
+- Authentication pages; local mail catcher until production email (M07)
+- Tests for expired tokens, replay, revocation and invalid credentials
 
 **Exit gate:** a user can securely register, verify, sign in, refresh and sign out. The technical scenario passed. M02-C04 awaits owner approval.
 

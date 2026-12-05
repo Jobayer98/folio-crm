@@ -150,7 +150,7 @@ Rule (D17): one canonical home per kind of information. Existing documents keep 
 | Domain event | `EVT-<context>.<name>.vN` | `EVT-sales.deal-won.v1` | New. Matches the `deal.won.v1` naming in architecture.md |
 | Test case | `TC-<CODE>-nnn` | `TC-LEA-020` | New. Test names include the ID so the matrix can be checked by search |
 
-IDs are never reused. A withdrawn item keeps its ID and is marked withdrawn.
+IDs are never reused. A withdrawn item keeps its ID and is marked withdrawn. The complete list, including families added after D18, is in the [glossary](../product/glossary.md#identifiers) (D43).
 
 ## Working protocol
 

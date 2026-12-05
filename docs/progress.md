@@ -7,7 +7,7 @@ Status: Living document. Last updated 2026-12-05.
 | | |
 |---|---|
 | **Current milestone** | M02 Authentication: built and tested, last chore awaiting owner approval |
-| **Waiting on the owner** | Approve M02-C04 (password recovery). Review decisions D13 and D14 ([decisions](decisions.md)) |
+| **Waiting on the owner** | Approve M02-C04 (password recovery). To unblock M03-C01: accept D01, D02, D14 and D22 and set the owned-workspace cap (W3). Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
 | **Next chore after approval** | M03-C01: workspaces and memberships, idempotency, rate limiter, onboarding, switcher and app shell. Waits on D01, D02, D14, D22 and the owned-workspace cap |
 | **Overall** | 2 of 11 milestones complete or in final review. 6 of 45 chores DONE, 1 in REVIEW |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
@@ -28,6 +28,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 | M08 Search & analytics | Filters, search, dashboard, reports | Not started |
 | M09 Hardening | Security review, monitoring, load test | Not started |
 | M10 Release | Deployment, backups, demo data | Not started |
+| M11 Customer readiness | Workspace erasure; export only if legal review requires it | Not started |
 
 ## Status rules
 
@@ -85,7 +86,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 
 Non-chore work also under review: D13 (contract-first OpenAPI) and D14 (module boundaries). See [decisions](decisions.md) and their [review log entries](review-log.md).
 
-Design program: Phase 0 (repository assessment) was approved on 2026-12-04, with D15–D17 accepted. It adds no chore and changes no code. Under D16, M03-C01 starts only after the Tenancy and Audit specifications are approved. Phase 1 (product definition) was approved on 2026-12-04 (D24). Phase 2 (global architecture) was approved on 2026-12-04 with D25–D28 accepted. Phase 3 (business workflows) was approved on 2026-12-04 (D29). Phase 4 (module specifications) is in progress: every specification M03 needs is approved (D30, D32). M03-C01 can start once D01, D02, D14 and D22 are accepted and the owned-workspace cap is set. Phase 4 is complete (D30–D37): every MVP module and workspace erasure are specified, and Post-MVP charters exist. Phase 5 (cross-cutting standards) is complete (D38, D39). Phase 6 (consistency review) is complete (D40). Phase 7 (implementation planning) is complete (D41): revised roadmap, chore prompts and traceability matrix. Phase 8 (governance and final validation) is complete (D42): design readiness accepted. Implementation resumes with M03-C01 once the decisions in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) are made. Phase status lives in the [design program tracker](planning/design-program.md#phase-tracker).
+Design program: complete (D42). Phases 0–8 were approved on 2026-12-04 and 2026-12-05 (D15–D42); Phase 7 revised the chore list to the one below (D41). Implementation resumes with M03-C01 once the decisions in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) are made. Phase history is in the [design program tracker](planning/design-program.md#phase-tracker).
 
 ## Known limitations today
 

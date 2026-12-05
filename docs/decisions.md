@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 and D42 are accepted (2026-12-05). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8.
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D43 are accepted (2026-12-05). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8.
 
 ## How to read this
 
@@ -8,17 +8,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 
 ## Decisions needing the owner
 
-| What | Why it matters | Blocks |
-|---|---|---|
-| Accept, change or reject D01–D12 | The whole build rests on them | Nothing today, but changing them later is costly |
-| Review D13 and D14 | Contract-first API and module boundaries are already in use | D13 application cutover |
-| Choose hosting provider, domain, transactional email provider and budget (D08, D11) | Needed for any deployment and for real email | M07 email delivery, M10 deployment |
-| Earlier staging environment: **decided** (D38) — deploy the M03 skeleton to staging once D08 is chosen | Infrastructure risk surfaces early | Roadmap changed (M03-C05, D41); needs D08 |
-| Confirm D05 and D06 business rules | They define report numbers and automation behavior | M07, M08 |
-| Confirm initial defaults: rate limits, password length (12–128), money cap and field limits | Proposed refinements in [security](security.md) and [validation](validation-standards.md), together with metadata-driven pipelines, E.164 phone storage, OpenAPI drift checks and reusable UI/security gates | Nothing today; tunable later |
-| Data retention and legal jurisdiction `[OPEN]` | Required before onboarding real customers ([security](security.md)) | Real customer onboarding |
-| Accept or change D01–D14 | Phase 2 was approved on 2026-12-04 without them. D01–D12 now have full records; the build already follows all fourteen | Nothing immediately; changing them later is costly |
-| D20 target segments; review D18, D19 and D21–D23 | Segments shape the vision, personas and default configuration. The others set IDs, status labels, the MVP role model and two pre-M03/pre-deployment fixes | Final vision and personas (Phase 1); D22 before M03-C02; D23 before any deployment |
+The owner decisions still open, in the order each one blocks work, are listed only in the [readiness checklist §4](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) (D43).
 
 ## Decision register
 
@@ -66,6 +56,7 @@ Each decision records a choice, the alternative given up, and the consequence. *
 | D40 | Phase 6 consistency corrections (packages A–D) | 24 corrections applied: missing capabilities, one layering fix, one status code, two screen states, new criteria, resolved open items, single sources for columns and routes | Many approved documents edited in one change | Accepted by the owner 2026-12-04 |
 | D41 | Phase 7 revised roadmap, chore prompts and traceability matrix | Idempotency and the request pipeline in M03; staging from M03 (M03-C05); daily purges (M07-C05); new M11 for workspace erasure before real customers; each acceptance criterion owned by one chore; R01 traced to OBJ-05; TC-ANL-006 runs in M08-C04 and M09-C04; REQ-IDN-005 and 006 accepted without written criteria | Estimate rises to 25–35 focused days; 45 chores instead of 40 | Accepted by the owner 2026-12-05 |
 | D42 | Phase 8 governance, final validation and design readiness | Change management, session handoff and readiness checklist adopted; AGENTS.md and CLAUDE.md updated; packages E (deployment gates, bookkeeping) and F (five CSRF criteria) applied; the eight reviewer perspectives confirmed; design readiness accepted | Implementation now waits only on owner decisions; staging and production also wait on D23 | Accepted by the owner 2026-12-05 |
+| D43 | Post-design consistency corrections (package G) and identifier legend | Ten stale or contradictory statements corrected without changing behaviour; every ID family defined in one glossary table; the P- and W collisions resolved by qualifier, not renumbering | Ten approved documents edited in one change; one edit touches the living table at the top of decisions.md | Accepted by the owner 2026-12-05 |
 
 ## Adding a decision
 
@@ -508,3 +499,18 @@ These record decisions the project has followed since the start. Writing them do
 **Consequences.** 293 acceptance criteria. Implementation waits only on owner decisions, in the order of [readiness §4](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block). The design program is complete; later design changes follow change management.
 
 **Status.** Accepted by the owner 2026-12-05.
+
+## D43 · Post-design consistency corrections (package G) and identifier legend · 2026-12-05
+
+**Context.** An architecture review after D42 found ten statements in approved or living documents that contradict each other or describe a finished phase as pending, and found that about a third of the identifier families cited in specifications (W, V, TA, TM, I, G, threat-model P) have no definition in the [identifier scheme](planning/design-program.md#identifier-scheme-d18). Two families collide: `P-nn` is a persona while `P-1` to `P-3` are threat-model proposals, and `W1`–`W11` are workflow decisions while `Post-MVP W1`–`W4` are release waves. `pnpm docs:check` passes because it checks links and traceability, not meaning. The full proposal, with every edit, is the [review-log entry of 2026-12-05](review-log.md#2026-12-05--package-g-consistency-corrections-and-identifier-legend--review).
+
+**Choice.**
+- Package G, corrections only (change management §3 "Correction"): G-01 to G-10 as listed in the review-log entry. No requirement, rule, permission, contract, schema, criterion, chore or test changes.
+- Identifier legend: the [glossary](product/glossary.md) gains an "Identifiers" section defining every ID family, where it is defined and who owns it. The D18 table in the design program stays as the historical record and links to the glossary.
+- Collisions are resolved by a written qualifier, not renumbering, because D18 forbids renumbering and decisions.md is append-only: threat-model proposals are always cited as "threat-model P-n"; release waves always as "Post-MVP Wn". Bare `P-nn` (two digits) is a persona; bare `Wn` is a workflow decision.
+
+**Alternatives.** Renumber threat-model proposals to `TMP-n` and waves to `PW-n` (rejected: breaks D18 and leaves the old IDs in accepted decision records); fix only the status documents (rejected: leaves stale text in the Tenancy specification and an undefined vocabulary for new engineers); extend `docs:check` to catch status drift (deferred: separate tooling change if the owner wants it).
+
+**Consequences.** Status agrees across progress.md, README and the roadmap; the Tenancy specification names M11 instead of "Phase 7"; a reader can decode every ID from one table. G-05 edits the "Decisions needing the owner" table at the top of this file, which is a living view, not a decision record; it needs explicit owner approval because this file is otherwise append-only.
+
+**Status.** Accepted by the owner 2026-12-05, including G-05 and G-07 as proposed. Applied the same day.
