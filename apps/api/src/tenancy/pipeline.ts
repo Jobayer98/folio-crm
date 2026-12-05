@@ -49,6 +49,17 @@ export async function resolveActor(tx: Transaction, userId: string, workspaceId:
   return { workspaceId, userId, membershipId: row.membershipId, role: row.role as WorkspaceRole };
 }
 
+/**
+ * Re-reads the actor inside a command's own transaction, after it has taken its locks, so a member demoted or
+ * deactivated since the pipeline ran (in an earlier transaction) acts with their current rights only. Returns the
+ * actor with the current role, or 404 when the membership or workspace is no longer active.
+ */
+export async function reconfirmActor(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
+  const current = await resolveActor(tx, actor.userId, actor.workspaceId);
+  if (current.membershipId !== actor.membershipId) throw notFound();
+  return current;
+}
+
 /** The actor the pipeline attached to this request. */
 export function actorOf(req: Request): ActorContext {
   const actor = (req as Request & { actor?: ActorContext }).actor;

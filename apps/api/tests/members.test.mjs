@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { createApp } from "../dist/app.js";
 import { append } from "../dist/audit/append.js";
 import { Database } from "../dist/platform/database.js";
+import { Workspaces } from "../dist/tenancy/workspaces.js";
 import { client, startStack } from "./stack.mjs";
 
 const list = "/api/v1/workspaces/{workspaceId}/memberships";
@@ -282,5 +283,53 @@ test("Members, role changes, audit and request IDs against PostgreSQL and Redis"
       ),
       (error) => error.code === "23503",
     );
+  });
+
+  // Review corrections (2026-12-05): CR-1 malformed cursors are 400; CR-2 a settings change re-checks the caller's
+  // current role under the row lock; CR-3 a membership ID from another workspace is 404 and changes nothing.
+  await t.test("TC-TEN-008 TC-TEN-004 review corrections CR-1, CR-2 and CR-3", async () => {
+    const owner = await user("Cora Owner");
+    const adminUser = await user("Cora Admin");
+    const ws = await workspace("Corrections", [{ user: owner, role: "OWNER" }, { user: adminUser, role: "ADMIN" }]);
+    const cursor = (value) => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
+    const good = { w: ws.id, s: "", t: "2026-12-05T09:30:00.123456Z", i: randomUUID() };
+    for (const bad of [
+      "null", "[]", "42", '"text"',
+      { ...good, i: "zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz" },
+      { ...good, i: "------------------------------------" },
+      { ...good, t: "2026-13-45T00:00:00.000000Z" },
+      { ...good, t: "2026-02-30T00:00:00.000000Z" },
+      { ...good, t: 1765000000 },
+    ]) {
+      const res = await call("GET", list, { ...members(ws.id, `?cursor=${cursor(bad)}`), as: owner });
+      assert.equal(res.status, 400, JSON.stringify(bad));
+      assert.equal(res.body.error.code, "INVALID_INPUT");
+      assert.ok(res.body.error.details.cursor);
+    }
+    assert.equal((await call("GET", list, { ...members(ws.id, `?cursor=${cursor(good)}`), as: owner })).status, 200);
+
+    // CR-2: an actor whose role or membership changed after the pipeline ran is judged by the current state.
+    const workspaces = app.get(Workspaces, { strict: false });
+    const stale = { workspaceId: ws.id, userId: adminUser.id, membershipId: ws.memberships[1], role: "ADMIN" };
+    await admin.query("update workspace_memberships set role = 'REP' where id = $1", [ws.memberships[1]]);
+    await assert.rejects(workspaces.update(stale, { expectedVersion: 1, name: "Demoted edit" }), (e) => e.getStatus() === 403);
+    await admin.query("update workspace_memberships set role = 'ADMIN', status = 'DEACTIVATED', deactivated_at = now() where id = $1", [ws.memberships[1]]);
+    await assert.rejects(workspaces.update(stale, { expectedVersion: 1, name: "Deactivated edit" }), (e) => e.getStatus() === 404);
+    await admin.query("update workspace_memberships set status = 'ACTIVE', deactivated_at = null where id = $1", [ws.memberships[1]]);
+    await admin.query("update workspaces set status = 'ERASURE_REQUESTED', erasure_requested_at = now(), erasure_due_at = now() + interval '30 days' where id = $1", [ws.id]);
+    await assert.rejects(workspaces.update(stale, { expectedVersion: 1, name: "Erasing edit" }), (e) => e.getStatus() === 404);
+    await admin.query("update workspaces set status = 'ACTIVE', erasure_requested_at = null, erasure_due_at = null where id = $1", [ws.id]);
+    const allowed = await workspaces.update(stale, { expectedVersion: 1, name: "Current admin edit" });
+    assert.equal(allowed.data.name, "Current admin edit");
+    assert.equal(await count("select count(*) from workspaces where id = $1 and version = 2", [ws.id]), 1);
+
+    // CR-3: another workspace's membership ID behaves like a missing one.
+    const stranger = await user("Other Owner");
+    const other = await workspace("Elsewhere", [{ user: stranger, role: "OWNER" }, { user: await user("Other Rep"), role: "REP" }]);
+    const foreign = await call("PATCH", one, { ...member(ws.id, other.memberships[1]), as: owner, body: { expectedVersion: 1, role: "MANAGER" } });
+    const missing = await call("PATCH", one, { ...member(ws.id, randomUUID()), as: owner, body: { expectedVersion: 1, role: "MANAGER" } });
+    assert.deepEqual([foreign.status, foreign.body.error.code], [missing.status, missing.body.error.code]);
+    assert.equal(foreign.status, 404);
+    assert.equal(await count("select count(*) from workspace_memberships where id = $1 and role = 'REP' and version = 1", [other.memberships[1]]), 1);
   });
 });

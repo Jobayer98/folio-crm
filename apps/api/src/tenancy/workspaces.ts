@@ -6,8 +6,8 @@ import { and, asc, count, eq, or, sql } from "drizzle-orm";
 import type { Response } from "express";
 import { append } from "../audit/public.js";
 import { Database, RateLimiter, apiError, idempotent, notFound, type IdempotentResult } from "../platform/public.js";
-import { permissionsOf } from "./permissions.js";
-import type { ActorContext } from "./pipeline.js";
+import { can, permissionsOf } from "./permissions.js";
+import { reconfirmActor, type ActorContext } from "./pipeline.js";
 
 /** BR-TEN-022 (W3, D45): a user may hold an Active Owner membership in at most this many workspaces. */
 export const OWNED_WORKSPACE_CAP = 10;
@@ -177,6 +177,11 @@ export class Workspaces {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const [current] = await tx.select(settings).from(workspaces).where(eq(workspaces.id, actor.workspaceId)).for("update");
       if (!current) throw notFound();
+      // CR-2: the pipeline read the role in an earlier transaction; re-check it under the row lock.
+      const caller = await reconfirmActor(tx, actor);
+      if (!can(caller.role, "workspace.settings.update")) {
+        throw apiError(403, "FORBIDDEN", "You do not have permission to change workspace settings.");
+      }
       if (current.version !== input.expectedVersion) {
         throw apiError(409, "VERSION_CONFLICT", "These settings changed since you loaded them. Reload and try again.");
       }

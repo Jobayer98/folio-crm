@@ -4,11 +4,12 @@ import { workspaceMemberships as memberships, workspaces } from "@folio/database
 import { and, asc, eq, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { IdentityDirectory } from "../auth/public.js";
-import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
+import { Database, apiError, notFound } from "../platform/public.js";
 import { can } from "./permissions.js";
-import type { ActorContext } from "./pipeline.js";
+import { reconfirmActor, type ActorContext } from "./pipeline.js";
 
 const DEFAULT_PAGE = 25;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const forbidden = () => apiError(403, "FORBIDDEN", "You do not have permission to change this member.");
 
 interface MembershipRow {
@@ -40,21 +41,31 @@ function encodeCursor(cursor: Cursor) {
   return Buffer.from(JSON.stringify(cursor)).toString("base64url");
 }
 /** Cursors are bound to the workspace and status filter (same rule as BR-ANL-005). */
+/** True for a calendar-valid UTC instant: rejects 2026-13-45 or 2026-02-30 that the pattern alone accepts. */
+function realInstant(value: string) {
+  const millis = Date.parse(`${value.slice(0, 23)}Z`);
+  return !Number.isNaN(millis) && new Date(millis).toISOString().slice(0, 23) === value.slice(0, 23);
+}
 function decodeCursor(value: string, workspaceId: string, status: string): { at: string; id: string } {
   const invalid = () => apiError(400, "INVALID_INPUT", "Invalid cursor.", { cursor: "Start again from the first page." });
-  let cursor: Partial<Cursor>;
+  let parsed: unknown;
   try {
-    cursor = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+    parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
   } catch {
     throw invalid();
   }
-  const at = String(cursor.t);
+  // Anything but exactly our cursor shape is a 400, never a TypeError or a PostgreSQL cast error (review CR-1).
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw invalid();
+  const cursor = parsed as Partial<Cursor>;
+  const at = cursor.t;
   if (
     cursor.w !== workspaceId ||
     cursor.s !== status ||
+    typeof at !== "string" ||
     !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(at) ||
+    !realInstant(at) ||
     typeof cursor.i !== "string" ||
-    !/^[0-9a-f-]{36}$/.test(cursor.i)
+    !uuid.test(cursor.i)
   ) {
     throw invalid();
   }
@@ -112,13 +123,19 @@ export class Memberships {
       const owners = await tx
         .select({ id: memberships.id })
         .from(memberships)
-        .where(and(eq(memberships.role, "OWNER"), eq(memberships.status, "ACTIVE")))
+        .where(
+          and(
+            eq(memberships.workspaceId, actor.workspaceId),
+            eq(memberships.role, "OWNER"),
+            eq(memberships.status, "ACTIVE"),
+          ),
+        )
         .orderBy(asc(memberships.id))
         .for("update");
       const [target] = (await tx
         .select(columns)
         .from(memberships)
-        .where(eq(memberships.id, membershipId))
+        .where(and(eq(memberships.workspaceId, actor.workspaceId), eq(memberships.id, membershipId)))
         .for("update")) as MembershipRow[];
       if (!target) throw notFound();
       // BR-TEN-001 first: whoever tries to remove the last Active Owner gets LAST_OWNER (AC-TEN-028), including the
@@ -131,7 +148,7 @@ export class Memberships {
         throw apiError(409, "LAST_OWNER", "A workspace needs at least one active Owner. Promote someone else first.");
       }
       // The caller's own membership may have changed since the pipeline ran; re-read it under the same locks.
-      const caller = await this.currentRole(tx, actor);
+      const caller = (await reconfirmActor(tx, actor)).role;
       this.authorize(caller, target, input);
       if (target.version !== input.expectedVersion) {
         throw apiError(409, "VERSION_CONFLICT", "This member changed since you loaded it. Reload and try again.");
@@ -139,7 +156,7 @@ export class Memberships {
       if (target.status === "DEACTIVATED") {
         throw apiError(409, "MEMBERSHIP_DEACTIVATED", "This member is deactivated. Invite them again to restore access.");
       }
-      if (input.role !== undefined && input.role === target.role) return { row: target, changed: false };
+      if (input.role !== undefined && input.role === target.role) return { row: target, caller };
       const [row] = (await tx
         .update(memberships)
         .set(
@@ -168,19 +185,10 @@ export class Memberships {
               changes: { role: { old: target.role, new: row.role } },
             },
       );
-      return { row, changed: true };
+      return { row, caller };
     });
     const people = await this.identity.describeUsers([result.row.userId]);
-    return { data: this.view(result.row, people.get(result.row.userId), can(actor.role, "members.email.read")) };
-  }
-
-  private async currentRole(tx: Transaction, actor: ActorContext): Promise<WorkspaceRole> {
-    const [self] = await tx
-      .select({ role: memberships.role, status: memberships.status })
-      .from(memberships)
-      .where(eq(memberships.id, actor.membershipId));
-    if (self?.status !== "ACTIVE") throw notFound();
-    return self.role as WorkspaceRole;
+    return { data: this.view(result.row, people.get(result.row.userId), can(result.caller, "members.email.read")) };
   }
 
   /** BR-TEN-004 and the Admin-on-Admin rule (Tenancy §I note, D30). */
