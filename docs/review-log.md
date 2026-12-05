@@ -945,3 +945,7 @@ Mutation check: each deliberate bug was applied alone, the API rebuilt, the inte
 Not run again: the full `pnpm test`, last run before this addendum at 49 of 49; this round changed only tests, one web component and one label.
 Files changed: `apps/web/features/tenancy/{invitations-section,members-settings,teams-settings}.tsx`, `apps/api/tests/{teams-invitations,tenancy-permissions}.test.mjs`, this log.
 Uncommitted: yes.
+
+### 2026-12-05 · M03-C04 · APPROVED
+
+The owner ran the checks (all passed) and approved M03-C04 (code committed as `1cd7bc6`, documentation as `cc97109`). D47 (team and invitation audit actions, the Admin-invitation resend rule, repeated-accept behaviour, flag clearing on reactivation) remains Proposed; BR-TEN-025 and WF-02 are not yet changed. Not decided: committing the `pnpm-workspace.yaml` release-age exemptions. Next: M03-C05 (staging), blocked on D08 and D23.

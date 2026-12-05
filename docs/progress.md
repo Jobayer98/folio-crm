@@ -6,10 +6,10 @@ Status: Living document. Last updated 2026-12-05.
 
 | | |
 |---|---|
-| **Current milestone** | M03 Tenancy & platform base: C01–C03 approved; C04 in REVIEW; C05 (staging) blocked on D08 and D23 |
-| **Waiting on the owner** | Review M03-C04 and decide D47 (team and invitation audit actions). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M03-C04 awaits review and D47; then M03-C05 once D08 and D23 are decided |
-| **Overall** | 2 of 11 milestones complete. 10 of 45 chores DONE |
+| **Current milestone** | M03 Tenancy & platform base: C01–C04 approved; C05 (staging) blocked on D08 and D23 |
+| **Waiting on the owner** | Decide D47 (team and invitation audit actions), D08 hosting and D23 trusted proxies. Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
+| **Next chore** | M03-C05 (staging), blocked on D08 and D23; otherwise M04-C01 if the owner reorders |
+| **Overall** | 2 of 11 milestones complete. 11 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
 What a user can do today, locally: register, verify their email, sign in, stay signed in across tabs, sign out, and reset a forgotten password. There are no workspaces or CRM records yet.
@@ -20,7 +20,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 |---|---|---|
 | M01 Foundation | Repo, local database/Redis, CI, health checks | ✅ Done (approved 2026-12-01, hosted CI passed) |
 | M02 Authentication | Register, verify, sign in/out, password reset | ✅ Done (M02-C04 approved 2026-12-05, D44) |
-| M03 Tenancy & platform base | Workspaces, members, teams, roles, audit, idempotency, staging | 🟡 In progress: C01–C03 approved, C04 in REVIEW, C05 blocked (D08, D23) |
+| M03 Tenancy & platform base | Workspaces, members, teams, roles, audit, idempotency, staging | 🟡 In progress: C01–C04 approved, C05 blocked (D08, D23) |
 | M04 Customers & leads | Companies, contacts, leads | Not started |
 | M05 Sales | Pipelines, deals, Kanban, lead conversion | Not started |
 | M06 Engagement | Activity timeline, tasks, reminders | Not started |
@@ -48,7 +48,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 | M03-C01 | Workspaces, memberships, idempotency, rate limiter, bootstrap policies, onboarding, switcher, general settings, app shell | DONE | Owner approved 2026-12-05, with DESIGN.md and the listed deviations. See the [review log](review-log.md) |
 | M03-C02 | Shared pool and unit of work, tenant context, RLS on Tenancy tables, Identity and Health on the pool | DONE | Owner approved 2026-12-05. See the [review log](review-log.md) |
 | M03-C03 | Request pipeline and IDs, permission table, visibility scope, member list and roles, audit append | DONE | Owner approved 2026-12-05, with the audit actions and I-4 (D46). See the [review log](review-log.md) |
-| M03-C04 | Teams, invitations (local delivery), deactivation, last-Owner protection, members and teams UI | REVIEW | Awaiting owner review and D47. See the [review log](review-log.md) |
+| M03-C04 | Teams, invitations (local delivery), deactivation, last-Owner protection, members and teams UI | DONE | Owner approved 2026-12-05. D47 still Proposed. See the [review log](review-log.md) |
 | M03-C05 | Staging skeleton: images, Caddy, migration job, staging deploy and smoke tests | BLOCKED | Waits on hosting choice (D08) and trusted proxies (D23) |
 | M04-C01 | Companies, archive and restore, list and detail | NOT_STARTED | — |
 | M04-C02 | Contacts, email uniqueness, company link, phone input | NOT_STARTED | — |
