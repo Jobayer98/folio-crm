@@ -60,3 +60,25 @@ jobs:
       - name: Stop local services
         if: always() && hashFiles('.env.infra') != ''
         run: docker compose --env-file .env --env-file .env.infra down
+
+  # M03-C05: build the release images, rehearse the staging stack behind Caddy (migrations, operator command,
+  # smoke tests, D23 through the proxy), then fail on fixable high or critical vulnerabilities (deployment §2, §4).
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.15.0
+      - name: Rehearse the staging stack
+        run: bash infrastructure/staging/rehearse-local.sh
+      - name: Scan images
+        run: |
+          for image in folio-server:rehearsal folio-web:rehearsal; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08 \
+              image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
+          done

@@ -40,7 +40,8 @@ test("web serves the Folio home page", async (t) => {
 });
 
 test("API starts and rejects an unknown route", async (t) => {
-  const origin = await startServer(t, ["dist/main.js"], "apps/api", /API listening at http:\/\/127\.0\.0\.1:\d+/, { ...env, API_PORT: "0", NODE_ENV: "production" });
+  // Production requires the trusted-proxy list (D23, D48); its refusal without one is unit-tested with the config.
+  const origin = await startServer(t, ["dist/main.js"], "apps/api", /API listening at http:\/\/127\.0\.0\.1:\d+/, { ...env, API_PORT: "0", NODE_ENV: "production", TRUSTED_PROXIES: "127.0.0.1" });
   const response = await fetch(`${origin}/unmapped`);
   assert.equal(response.status, 404);
   assert.equal((await response.json()).statusCode, 404);

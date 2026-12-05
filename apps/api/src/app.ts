@@ -2,6 +2,8 @@ import "reflect-metadata";
 import { Module } from "@nestjs/common";
 import type { INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { readTrustedProxies } from "@folio/config/env";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { HealthModule } from "./health/module.js";
 import { AuthModule } from "./auth/module.js";
@@ -16,7 +18,12 @@ import { assignRequestId, errorReference } from "./platform/public.js";
 class ApiModule {}
 
 export async function createApp() {
-  const app = await NestFactory.create(ApiModule);
+  const app = await NestFactory.create<NestExpressApplication>(ApiModule);
+  // D23: believe X-Forwarded-For only from the listed proxies; `req.ip` is then the client, else the socket peer.
+  // An empty list sets `trust proxy` to false, so forwarding headers are ignored entirely.
+  const proxies = readTrustedProxies(process.env);
+  app.set("trust proxy", proxies.length > 0 ? proxies : false);
+  app.disable("x-powered-by");
   const privateResponse: RequestHandler = (_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     next();

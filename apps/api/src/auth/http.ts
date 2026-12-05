@@ -87,16 +87,21 @@ export function sessionCookie(req: Request, kind: CookieKind) {
   return value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
 }
 
+/** The client address: the socket peer, or the forwarded client when the peer is a trusted proxy (D23, `trust proxy`). */
+function clientAddress(req: Request) {
+  return req.ip ?? req.socket.remoteAddress ?? "unknown";
+}
+
 @Injectable()
 export class AuthRequests {
   constructor(@Inject(RateLimiter) private readonly limiter: RateLimiter) {}
   async check(req: Request, res: Response, action: "register" | "verify" | "login" | "refresh" | "logout" | "forgot" | "reset") {
     assertBrowserCommand(req);
     if (action === "forgot" || action === "reset") {
-      await this.limit(res, `auth:public:${action}:${req.socket.remoteAddress}`, 5, 3600);
+      await this.limit(res, `auth:public:${action}:${clientAddress(req)}`, 5, 3600);
       return;
     }
-    await this.limit(res, `auth:public:${action}:${req.socket.remoteAddress}`, action === "login" ? 10 : 20);
+    await this.limit(res, `auth:public:${action}:${clientAddress(req)}`, action === "login" ? 10 : 20);
   }
   async loginAccount(res: Response, email: string) {
     await this.limit(res, `auth:account:${createHash("sha256").update(email).digest("hex")}`, 10);

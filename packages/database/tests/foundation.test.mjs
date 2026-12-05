@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { test } from "node:test";
-import { readDatabaseEnv, readRuntimeEnv } from "@folio/config/env";
+import { readApiHost, readDatabaseEnv, readRuntimeEnv, readTrustedProxies } from "@folio/config/env";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
@@ -30,6 +30,23 @@ test("runtime validates required settings, role and pool bounds", () => {
     assert.throws(() => readRuntimeEnv({ ...runtime, [key]: value }), new RegExp(key));
   }
   assert.throws(() => readDatabaseEnv(runtime, "migration"), /MIGRATION_PASSWORD/);
+});
+
+// D23 (D48): the API believes forwarding headers only from explicitly listed proxies; production needs the list.
+test("trusted proxies accept explicit addresses and ranges only, and are required in production", () => {
+  assert.deepEqual(readTrustedProxies({}), []);
+  assert.deepEqual(readTrustedProxies({ TRUSTED_PROXIES: " 172.30.0.10 , 10.0.0.0/8,fd00::1, fd00::/64 " }), [
+    "172.30.0.10", "10.0.0.0/8", "fd00::1", "fd00::/64",
+  ]);
+  for (const entry of ["loopback", "0.0.0.0/0", "10.0.0.0/7", "10.0.0.1/33", "1.2.3", "256.1.1.1", "a.b.c.d", "1.2.3.4/8/1", "::/0", "10.0.0.0/x"]) {
+    assert.throws(() => readTrustedProxies({ TRUSTED_PROXIES: entry }), /TRUSTED_PROXIES entry/, entry);
+  }
+  assert.throws(() => readTrustedProxies({ NODE_ENV: "production" }), /TRUSTED_PROXIES must list/);
+  assert.throws(() => readTrustedProxies({ NODE_ENV: "production", TRUSTED_PROXIES: " , " }), /TRUSTED_PROXIES must list/);
+  assert.deepEqual(readTrustedProxies({ NODE_ENV: "production", TRUSTED_PROXIES: "172.30.0.10" }), ["172.30.0.10"]);
+  assert.equal(readApiHost({}), "127.0.0.1");
+  assert.equal(readApiHost({ API_HOST: "0.0.0.0" }), "0.0.0.0");
+  assert.throws(() => readApiHost({ API_HOST: "10.0.0.5" }), /API_HOST/);
 });
 
 test("Compose roles, migration journal, seed and Redis configuration", async (t) => {

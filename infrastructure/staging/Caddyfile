@@ -1,0 +1,42 @@
+# HTTPS front door (deployment §2). Automatic certificates for FOLIO_DOMAIN; CADDY_TLS=internal uses Caddy's local
+# CA instead (local rehearsal only). Caddy replaces any client-supplied X-Forwarded-For with the real peer, and the
+# API trusts that header from this container's fixed address only (D23).
+{
+	admin off
+}
+
+{$FOLIO_DOMAIN} {
+	{$CADDY_TLS}
+
+	encode zstd gzip
+
+	# Security headers (security.md "Input and output"). A script CSP with nonces needs Next.js middleware support
+	# and is open for the M09 security review; this policy already blocks framing, plugins and foreign form targets.
+	# HSTS is added for production after HTTPS is verified there.
+	header {
+		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+		-X-Powered-By
+	}
+
+	# Swagger is development-only (security.md); refuse its paths here too.
+	@docs path /api/docs /api/docs/* /api/docs-json
+	handle @docs {
+		respond 404
+	}
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

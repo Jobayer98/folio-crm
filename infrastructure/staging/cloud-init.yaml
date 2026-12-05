@@ -1,0 +1,28 @@
+#cloud-config
+# First-boot setup for the staging VM (D48): Docker Engine from Docker's repository, a 2 GiB swap file for the
+# 1 GiB VM, automatic security updates, key-only SSH, and the directories the deploy script uses.
+package_update: true
+package_upgrade: true
+packages: [ca-certificates, curl, unattended-upgrades]
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-folio.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+  - path: /etc/sysctl.d/90-folio.conf
+    content: |
+      vm.swappiness=10
+runcmd:
+  - fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  - echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  - sysctl --system
+  - install -m 0755 -d /etc/apt/keyrings
+  - curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  - chmod a+r /etc/apt/keyrings/docker.asc
+  - echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" > /etc/apt/sources.list.d/docker.list
+  - apt-get update && apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  - systemctl enable --now docker
+  - install -d -m 0755 /opt/folio
+  - install -d -m 0700 /etc/folio /var/backups/folio
+  - systemctl restart ssh
