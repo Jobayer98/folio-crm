@@ -1064,3 +1064,34 @@ Lead statuses are fixed (BR-LEA-013), not configurable.
 **Checks.** See the command results reported with this change.
 
 **Next.** The owner accepts, changes or rejects D50 before M05-C01, and D51 at Post-MVP planning. On acceptance, apply in dependency order (domain model → specification → criteria → prompt.md → matrix) and re-run `pnpm docs:check`.
+
+### 2026-12-05 · D50 accepted and applied · REVIEW
+
+The owner accepted D50 (a stage blocks archiving only while it holds open deals). It was applied in dependency order (change management §3 step 6):
+- `docs/requirements.md`: R07 now says "holds open deals" and that closed deals keep their archived stage.
+- `docs/architecture/domain-model.md`: BR-SAL-007 reworded; status line notes the amendment.
+- `docs/modules/sales/specification.md`:
+  - status line;
+  - §D range now AC-SAL-001 to 044 (it was already stale at 041 since D42 added 042);
+  - new BR-SAL-023;
+  - `archiveStage` description (errors unchanged);
+  - §J archive wording, no bulk move, the "Archived" marker, and two `[OPEN]` items.
+- `docs/modules/sales/acceptance-criteria.md`:
+  - AC-SAL-006 amended to "open, non-archived deal";
+  - new AC-SAL-043: archiving a used Won stage succeeds, and its deals, history and won list are unchanged (REQ-SAL-002, TC-SAL-001, M05-C01);
+  - new AC-SAL-044: an archived Open stage is never a create, move or reopen target, refused with 400 (REQ-SAL-004, 006, 007, TC-SAL-003, M05-C04).
+- `docs/prompt.md`: M05-C01 gains AC-SAL-043; M05-C04 gains AC-SAL-044.
+- `docs/planning/traceability-matrix.md`:
+  - REQ-SAL-002 gains AC-SAL-043;
+  - REQ-SAL-004, 006 and 007 gain AC-SAL-044;
+  - REQ-SAL-004 also gains chore C04 and TC-SAL-003.
+- `docs/modules/analytics/specification.md`: `[OPEN]` note on per-stage results for archived stages; status line.
+- `docs/decisions.md`: D50 register row and record set to Accepted; status line.
+- `docs/governance/readiness-checklist.md`: row 6a marked accepted, with the remaining open items.
+
+**Still open (owner).**
+- Whether `STAGE_HAS_DEALS` carries the open-deal count, and closed columns for archived stages (before M05-C01).
+- Per-stage report treatment (before M08-C04).
+- The error code for AC-SAL-044, settled in the Sales YAML during M05.
+
+No code, migration or OpenAPI file exists for Sales yet, so nothing else changes.

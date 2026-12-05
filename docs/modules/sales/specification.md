@@ -1,6 +1,6 @@
 # MOD-SAL Sales: specification
 
-Status: Approved 2026-12-04 (D34); amended by TA-2 (D35) and the Analytics contracts (D36). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D34); amended by TA-2 (D35), the Analytics contracts (D36) and stage archiving (D50). Readiness: **Blocked** (section N).
 Purpose: exactly how pipelines, stages and deals behave, including the board, closing, reopening, history and the Sales side of lead conversion.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (deal lifecycle, BR-SAL-*), [WF-12 to WF-15](../../workflows/sales-lifecycle.md), [WF-10](../../workflows/lead-lifecycle.md#wf-10--lead-conversion), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md) (`lockCurrency`), [Platform](../platform/specification.md) (§7 outbox), [event catalog](../../architecture/event-catalog.md#evt-salesdeal-wonv1), [requirements](../../requirements.md) R07, R08, R13, decisions D03, D05, D06, D27–D29.
 Authoritative for: `REQ-SAL-*`, `US-SAL-*`, `BR-SAL-*` beyond the domain model's, Sales tables, the stage template and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -53,7 +53,7 @@ A pipeline is a business's own sales process: a set of named stages, each with a
 
 ## D. Acceptance criteria
 
-[acceptance-criteria.md](acceptance-criteria.md): AC-SAL-001 to AC-SAL-041.
+[acceptance-criteria.md](acceptance-criteria.md): AC-SAL-001 to AC-SAL-044.
 
 ## E. Business rules
 
@@ -74,6 +74,7 @@ Shared: BR-SAL-001 to 007 ([domain model](../../architecture/domain-model.md#5-i
 | BR-SAL-020 | Archived deals leave the board and default lists and are excluded from every report metric (*settled by this specification, D34*; confirmed in the Analytics specification) |
 | BR-SAL-021 | Owner rules follow BR-CUS-015 and BR-LEA-016: nobody assigns an unassigned deal to themselves |
 | BR-SAL-022 | Stage template for a new pipeline, pre-filled in the form and fully editable (W1): Open "New" 10, "Qualified" 25, "Proposal" 50, "Negotiation" 75; Won "Won" 100; Lost "Lost" 0 (*settled by this specification, D34*) |
+| BR-SAL-023 | Archiving a stage (BR-SAL-007, D50): only open, non-archived deals block it. Closed and archived deals keep their `stage_id`, and nothing is moved or rewritten. An archived stage is never the target of a create, move or reopen. Won and lost metrics count by stage category, which never changes (BR-SAL-010), so archiving a Won or Lost stage leaves revenue unchanged. Wherever a deal or history entry names an archived stage, the name is shown with an "Archived" marker |
 
 Audited actions: `pipeline.created`, `pipeline.updated`, `pipeline.archived`, `pipeline.restored`, `stage.created`, `stage.updated`, `stage.archived`, `stage.restored`, `deal.created`, `deal.updated`, `deal.reassigned`, `deal.moved`, `deal.won`, `deal.lost`, `deal.reopened`, `deal.archived`, `deal.restored`, `deal.contact-added`, `deal.contact-removed`. The loss reason is recorded as changed without its text (BR-AUD-003).
 
@@ -142,7 +143,7 @@ Workspace-scoped; session, CSRF, Origin; hidden or missing returns 404.
 | `restorePipeline` | POST `/pipelines/{pipelineId}/restore` | `pipelines.manage` | | 200 | 404, 409 `DUPLICATE_NAME`, 409 `LIMIT_REACHED` |
 | `createStage` | POST `/pipelines/{pipelineId}/stages` | `pipelines.manage` | `{expectedVersion, name, category, probability, position}` | 201 | 400, 404, 409 |
 | `updateStage` | PATCH `/pipelines/{pipelineId}/stages/{stageId}` | `pipelines.manage` | `{expectedVersion, name?, probability?, position?}` | 200 | 400, 404, 409 |
-| `archiveStage` | DELETE `/pipelines/{pipelineId}/stages/{stageId}` | `pipelines.manage` | `expectedVersion` | 204 | 404, 409 `STAGE_HAS_DEALS`, 409 `LAST_STAGE_OF_CATEGORY` |
+| `archiveStage` | DELETE `/pipelines/{pipelineId}/stages/{stageId}` | `pipelines.manage` | `expectedVersion`; blocked only by open, non-archived deals (BR-SAL-023) | 204 | 404, 409 `STAGE_HAS_DEALS`, 409 `LAST_STAGE_OF_CATEGORY` |
 | `restoreStage` | POST `/pipelines/{pipelineId}/stages/{stageId}/restore` | `pipelines.manage` | `{expectedVersion}` | 200 | 404, 409 |
 | `getBoard` | GET `/pipelines/{pipelineId}/board` | `deals.read` | `stageId`, `cursor`, `limit` (50, max 100), `owner` | 200 per-stage pages of visible open deals plus per-stage count and sum of visible deals; Won and Lost columns show deals closed in the last 30 days (*settled by this specification, D34*) | 404 |
 | `listDeals` | GET `/deals` | `deals.read` | `cursor`, `limit`, `sort`, `pipelineId`, `stageId`, `state` (`open`, `won`, `lost`), `owner`, `companyId`, `contactId`, `q`, `archived` | 200 | 400 |
@@ -203,6 +204,8 @@ Uses: TEN `visibilityScope`, `assertActiveMember`, `lockCurrency`; CUS `assertVi
 | Deal detail | `/w/{workspaceId}/deals/{dealId}` | Summary and edit, stage control, close and reopen, contacts with primary marker, company, history tab, timeline (M06) |
 | Close dialog | From the board or detail | Closing amount (pre-filled), loss reason for Lost; never optimistic |
 | Pipeline settings | `/w/{workspaceId}/settings/pipelines` | Owner and Admin: pipeline list, stage editor with drag to reorder, probability inputs, archive with reasons why it is blocked |
+
+Archiving a stage (D50): the stage editor offers "Archive stage", never "Delete". When open deals block it, the dialog says "Move its open deals to another stage first" (no bulk move in the MVP). Deal detail, lists and history show an archived stage's name with an "Archived" marker. **[OPEN]** (D50): whether the `STAGE_HAS_DEALS` response carries the number of open deals, and whether deals recently closed in an archived Won or Lost stage still appear in the board's closed columns. Archived stages have no column of their own.
 
 A workspace with no pipeline shows Owners and Admins "Create your pipeline" with the template, and Managers and Reps "No pipeline yet. Ask an Owner or Admin to set one up." (V-11, D40).
 

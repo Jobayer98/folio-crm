@@ -30,7 +30,7 @@ Problem statement, segments, personas, objectives and success measures are draft
 | R05 | Capture leads manually, assign and qualify them: NEW → CONTACTED → QUALIFIED → CONVERTED. Disqualify from any of the first three with a reason. Finished leads cannot change, except authorized archive. | M04 | Not started |
 | R06 | Converting a qualified lead creates or reuses a contact, with an optional company and deal. Conversion is all-or-nothing, happens once, and is safe to retry. The original lead is kept. | M05 | Not started |
 | **Sales** | | | |
-| R07 | Custom pipelines with OPEN, WON and LOST stages. Open stages have a win probability of 0–100; won is 100, lost is 0. A stage that holds deals, or the last stage of a required category, cannot be archived. | M05 | Not started |
+| R07 | Custom pipelines with OPEN, WON and LOST stages. Open stages have a win probability of 0–100; won is 100, lost is 0. A stage that holds open deals, or the last stage of a required category, cannot be archived; closed deals keep their archived stage (D50). | M05 | Not started |
 | R08 | Create and edit deals with multiple contacts, at most one primary. Order, move, close and reopen on a Kanban board. A loss reason is required. Editing a stale copy returns a conflict (409). History is recorded on creation and every stage change. | M05 | Not started |
 | **Engagement** | | | |
 | R09 | Log a call, email, meeting or note against one record. A related timeline includes converted lead history only if the user may see it, without duplicates. | M06 | Not started |

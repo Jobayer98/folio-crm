@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 and D51 are proposed (2026-12-05) and not yet applied.
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied.
 
 ## How to read this
 
@@ -63,7 +63,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D47 | Team and invitation audit actions, and M03-C04 behaviour choices | Tenancy declares ten more audited actions and their fields (BR-TEN-025); resending an Admin invitation needs the Owner role; a repeated accept returns 400 as AC-TEN-033 says | WF-02's retry row says a repeated accept returns the membership; it needs correcting if this is accepted | Accepted by the owner 2026-12-05 |
 | D48 | Owner chooses Azure for hosting (D08) and accepts D23 | Staging and production run on one Azure virtual machine in Southeast Asia (Singapore), paid from the owner's Azure credits; client addresses come from forwarding headers only via configured proxies | 1 GiB of memory is tight for five containers; what happens when the credits end, backup storage and alert channel are still open | Accepted by the owner 2026-12-05 |
 | D49 | M03-C05 accepted on the local staging rehearsal | The staging skeleton counts as done when the full stack passes its smoke tests locally behind Caddy; the first Azure deploy is deferred to when the owner chooses, at the latest before M10 | No staging server exists yet, so a deploy has never run on a real host | Accepted by the owner 2026-12-05 |
-| D50 | A stage blocks archiving only while it holds open deals | Owner and Admin can archive a Won, Lost or Open stage once no open, non-archived deal is in it; closed deals keep their stage and stay in reports by category | Closed deals point at an archived stage, so lists and history must show archived stage names | Proposed 2026-12-05 |
+| D50 | A stage blocks archiving only while it holds open deals | Owner and Admin can archive a Won, Lost or Open stage once no open, non-archived deal is in it; closed deals keep their stage and stay in reports by category | Closed deals point at an archived stage, so lists and history must show archived stage names | Accepted by the owner 2026-12-05 |
 | D51 | Configurable lead statuses inside fixed categories (Post-MVP) | Each workspace names and orders its own lead statuses; every status belongs to one fixed category, and the rules and reports use the category | A new capability with migration, conversion and report impact; the MVP keeps the fixed statuses of BR-LEA-013 | Proposed 2026-12-05 |
 
 ## Adding a decision
@@ -640,7 +640,7 @@ These record decisions the project has followed since the start. Writing them do
 
 **Not decided here.** Whether the `STAGE_HAS_DEALS` response includes the number of open deals. Only Owner and Admin manage pipelines and they see every deal, so it would reveal nothing, but it is an API change. **[OPEN]**
 
-**Status.** Proposed 2026-12-05. Needed before M05-C01. Not applied to any approved document.
+**Status.** Accepted by the owner 2026-12-05. Applied the same day: requirements R07; domain model BR-SAL-007; Sales specification BR-SAL-023, `archiveStage` and §J; Sales criteria AC-SAL-006 (amended), AC-SAL-043 (M05-C01) and AC-SAL-044 (M05-C04); prompt.md; traceability matrix; an `[OPEN]` note in the Analytics specification. Still open, recorded in the owning documents: the open-deal count in `STAGE_HAS_DEALS` and closed columns for archived stages (Sales §J), per-stage reports (Analytics §E), and the error code for an archived target stage (Sales YAML, M05).
 
 ## D51 · Configurable lead statuses inside fixed categories (Post-MVP) · 2026-12-05
 

@@ -1,6 +1,6 @@
 # MOD-SAL Sales: acceptance criteria
 
-Status: Approved 2026-12-04 (D34); AC-SAL-042 added by D42 (V-38).
+Status: Approved 2026-12-04 (D34); AC-SAL-042 added by D42 (V-38); AC-SAL-006 amended and AC-SAL-043 and AC-SAL-044 added by D50.
 Purpose: testable criteria for the Sales specification.
 Depends on: [specification](specification.md), [sales lifecycle workflows](../../workflows/sales-lifecycle.md).
 Authoritative for: `AC-SAL-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -18,7 +18,8 @@ These checks prove that pipelines always stay usable, that deals only move along
 | AC-SAL-003 | Given a Won stage with probability 90, or an Open stage with 101 or −1, then 400; given an Open stage with 0 or 100, it is accepted | 002 | — | TC-SAL-001 | B |
 | AC-SAL-004 | Given a stage, when its category change is attempted through any operation or directly in SQL with the app role, then it is refused | 002 | — | TC-SAL-001 | X |
 | AC-SAL-005 | Given a Manager or Rep, when they create, edit or archive a pipeline or stage, then 403 | 001–003 | — | TC-SAL-001 | A |
-| AC-SAL-006 | Given a stage holding one non-archived deal, when it is archived, then 409 `STAGE_HAS_DEALS`; given the only active Won stage, then 409 `LAST_STAGE_OF_CATEGORY` | 002 | — | TC-SAL-001 | X |
+| AC-SAL-006 | Given a stage holding one open, non-archived deal, when it is archived, then 409 `STAGE_HAS_DEALS`; given the only active Won stage, then 409 `LAST_STAGE_OF_CATEGORY` (D50) | 002 | — | TC-SAL-001 | X |
+| AC-SAL-043 | Given a Won stage holding only closed deals and another active Won stage in the pipeline, when an Admin archives it, then it is archived, the deals keep their stage and close fields, their history is unchanged, and `listDeals` with `state=won` returns the same deals as before (D50) | 002 | — | TC-SAL-001 | S |
 | AC-SAL-007 | Given a pipeline with one open deal, when it is archived, then 409 `PIPELINE_HAS_OPEN_DEALS`; with only closed deals, it is archived and those deals remain readable | 003 | — | TC-SAL-001 | X |
 | AC-SAL-008 | Given 20 active pipelines, when a 21st is created, then 409 `LIMIT_REACHED`; likewise a 31st active stage | 001, 002 | — | TC-SAL-001 | B |
 | AC-SAL-009 | Given two Admins editing the same pipeline from version 4, then one succeeds and the other gets 409 | 002 | — | TC-SAL-001 | C |
@@ -52,6 +53,7 @@ These checks prove that pipelines always stay usable, that deals only move along
 | AC-SAL-027 | Given a stage with 10 deals of which a Rep can see 3, when the Rep loads the board, then the stage shows 3 deals and the count and sum of those 3 only | 012 | — | TC-SAL-005 | A |
 | AC-SAL-028 | Given an open deal, when it is reopened, then 409 `DEAL_NOT_CLOSED`; given a reopen to a Won stage, then 400 `STAGE_NOT_OPEN` | 007 | — | TC-SAL-003 | X |
 | AC-SAL-029 | Given a reorder within a stage, then no history entry and no audit entry are written; given a stage change, both are written | 008, 013 | — | TC-SAL-003 | S |
+| AC-SAL-044 | Given an archived Open stage, when a deal is created in it, moved to it or reopened into it, then the request is refused with 400 and nothing changes; the error code is settled in the Sales YAML (D50) | 004, 006, 007 | — | TC-SAL-003 | X |
 
 ## Events and conversion
 

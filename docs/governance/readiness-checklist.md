@@ -80,7 +80,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | 4 | Choose hosting, domain and budget (D08); accept D23. **Azure `Standard_B2ats_v2`, Singapore, `staging-f.jocode.live`, free credits; D23 accepted 2026-12-05 (D48). Backup storage and alert channel still open** | M03-C05 deploy, M10 | [deployment](../architecture/deployment.md) |
 | 5 | Accept D03 (unique contact email, one currency) | M04 | [decisions](../decisions.md) |
 | 6 | Accept D05 (current-state reports, stage probabilities) | M05; confirmed again before M08 | [decisions](../decisions.md) |
-| 6a | Accept or reject D50 (a stage blocks archiving only while it holds open deals); decide how per-stage reports show archived stages and whether `STAGE_HAS_DEALS` reports a count | M05-C01 | [decisions](../decisions.md) |
+| 6a | Accept D50 (a stage blocks archiving only while it holds open deals). **Accepted and applied 2026-12-05.** Still open: whether `STAGE_HAS_DEALS` reports a count and whether archived stages keep closed columns (before M05-C01); how per-stage reports show archived stages (before M08-C04) | M05-C01, M08-C04 | [Sales §J](../modules/sales/specification.md#j-ui-and-ux), [Analytics §E](../modules/analytics/specification.md) |
 | 7 | Accept D06 (onboarding task) and D07 (outbox and queue); choose the email provider (D11) | M07 | [decisions](../decisions.md) |
 | 8 | Decide Identity gaps I-1 and I-2 | M10 production | [Identity §I](../modules/identity/specification.md#i-authorization-and-security) |
 | 9 | Jurisdiction, data retention, account deletion; erasure waiting period (W10) | M11 and real customers | [security](../security.md), [workflows W10](../workflows/README.md) |

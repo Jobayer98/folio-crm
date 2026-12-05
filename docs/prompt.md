@@ -47,10 +47,10 @@ M02-C01 to C04 approved (C04 on 2026-12-05, D44). Behaviour is documented in the
 
 | Chore | Build | Specification | Criteria | Prerequisites |
 |---|---|---|---|---|
-| M05-C01 | Pipelines, stages, settings with the template | [Sales](modules/sales/specification.md) REQ-SAL-001–003 | AC-SAL-001–009, 041 (also the pipeline operations of AC-SAL-042) | D05 accepted |
+| M05-C01 | Pipelines, stages, settings with the template | [Sales](modules/sales/specification.md) REQ-SAL-001–003 | AC-SAL-001–009, 041, 043 (also the pipeline operations of AC-SAL-042) | D05 accepted |
 | M05-C02 | Deals, deal contacts, first history entry, currency lock, detail and list | Sales REQ-SAL-004, 005, 008, 011; Tenancy REQ-TEN-004 | AC-SAL-010–019, 039 (also the read part of AC-SAL-035; also the deal operations of AC-SAL-042) | — |
 | M05-C03 | Lead conversion, idempotency, conversion dialog | Leads REQ-LEA-008; Customers REQ-CUS-009; Sales REQ-SAL-010; [WF-10](workflows/lead-lifecycle.md#wf-10--lead-conversion) | AC-LEA-015, 019–030, 034; AC-SAL-032, 033 | — |
-| M05-C04 | Move, close, reopen, history snapshots, `deal-won` outbox write | Sales REQ-SAL-006, 007, 009; Platform §7 (producer) | AC-SAL-020, 021, 025, 026, 028–031; AC-PLT-015 (also the move, close and reopen operations of AC-SAL-042) | — |
+| M05-C04 | Move, close, reopen, history snapshots, `deal-won` outbox write | Sales REQ-SAL-006, 007, 009; Platform §7 (producer) | AC-SAL-020, 021, 025, 026, 028–031, 044; AC-PLT-015 (also the move, close and reopen operations of AC-SAL-042) | — |
 | M05-C05 | Board, reorder and rebalance, keyboard board, concurrency tests | Sales REQ-SAL-006, 012 | AC-SAL-022–024, 027, 034–038, 040, 042 | — |
 
 ## M06 — Activities, timelines, tasks and reminder scheduling

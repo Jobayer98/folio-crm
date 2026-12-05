@@ -1,6 +1,6 @@
 # Domain model
 
-Status: Accepted 2026-12-04 (design program Phase 2). `[OPEN]` items are resolved in the owning module specifications.
+Status: Accepted 2026-12-04 (design program Phase 2); BR-SAL-007 amended by D50 (2026-12-05). `[OPEN]` items are resolved in the owning module specifications.
 Purpose: the shared business model every module specification must agree with: entities, aggregates, relationships, lifecycles, invariants, ownership, visibility, tenancy and retention.
 Depends on: [glossary](../product/glossary.md) (terms), [scope](../product/scope.md) (D24), [requirements](../requirements.md), [database design](../database-design.md), [decisions](../decisions.md).
 Authoritative for: aggregate boundaries, cross-entity relationships and cardinalities, lifecycle states, global invariants (`BR-*`) and the visibility model. Not for: column types and indexes ([database design](../database-design.md)), module dependencies ([module registry](module-registry.md)) or events ([event catalog](event-catalog.md)).
@@ -197,7 +197,7 @@ Global rules each module must enforce and test. IDs follow D18; the source colum
 | BR-SAL-004 | Won stages have probability 100, Lost 0, Open 0–100. Closing as Lost requires a loss reason | R07, R08 | Check + service |
 | BR-SAL-005 | A closed deal must be reopened before its stage or closing amount changes. Reopening clears current close fields | Requirements | State machine |
 | BR-SAL-006 | Deal creation and every stage change append one history entry with a strictly increasing sequence | R08 | Unique (deal, sequence) |
-| BR-SAL-007 | A stage holding deals, or the last active stage of a category, cannot be archived | R07 | Transactional check |
+| BR-SAL-007 | A stage holding open, non-archived deals, or the last active stage of a category, cannot be archived. Closed and archived deals keep their stage when it is archived; an archived stage receives no deal (D50) | R07 | Transactional check |
 | BR-ENG-001 | An activity or task targets exactly one lead, contact, company or deal in the same workspace | R09, R10 | Check + composite FKs |
 | BR-ENG-002 | A task's assignee is active and allowed to see the target record | R10 | Service, rechecked before reminders |
 | BR-ENG-003 | At most one onboarding task per deal, ever (D06) | R11 | Unique source deal |

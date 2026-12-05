@@ -1,6 +1,6 @@
 # MOD-ANL Analytics: specification
 
-Status: Approved 2026-12-04 (D36). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D36); [OPEN] on archived stages added by D50. Readiness: **Blocked** (section N).
 Purpose: exactly how filters, search, the dashboard and reports work, what each number means, and how they respect visibility.
 Depends on: [module index](../README.md), [metadata-driven design](../../metadata-driven-design.md), [API contracts](../../api-contracts.md#filters-and-search-m08), [requirements](../../requirements.md#report-definitions) (report definitions), [WF-15](../../workflows/sales-lifecycle.md#wf-15--customer-history-and-reporting), the [Customers](../customers/specification.md), [Leads](../leads/specification.md) and [Sales](../sales/specification.md) specifications, decisions D05, D27, D34.
 Authoritative for: `REQ-ANL-*`, `BR-ANL-*`, the standard field registry, the filter AST rules, report parameters and operation IDs. Metric definitions stay in [requirements](../../requirements.md#report-definitions); this specification only settles what they leave open. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -66,6 +66,8 @@ Analytics answers "find me these records", "where is that person?" and "how are 
 | BR-ANL-011 | Metrics follow the [report definitions](../../requirements.md#report-definitions) exactly; reopened deals leave won and lost totals until closed again (D05) |
 | BR-ANL-012 | Stage duration counts visits whose start falls in the period; an open visit ends at the report time; results per stage are count, average and median duration in hours |
 | BR-ANL-013 | Report endpoints allow 30 requests per minute per member, besides the general limit (*settled by this specification, D36*) |
+
+**[OPEN]** (D50, before M08-C04): stages can now be archived while closed deals and history still reference them (BR-SAL-023). Won and lost metrics already count by category and are unaffected. Still to decide: whether per-stage results (stage duration, filter by `stage`) omit archived stages or list them marked "(archived)". The funnel counts only open deals, which an archived stage never holds.
 
 ## Standard field registry (MVP)
 
