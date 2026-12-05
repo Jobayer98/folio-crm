@@ -1,9 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { HttpException, Injectable } from "@nestjs/common";
-import type { OnApplicationShutdown } from "@nestjs/common";
+import { HttpException, Inject, Injectable } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { Redis } from "ioredis";
-import { readRuntimeEnv } from "@folio/config/env";
+import { RateLimiter } from "../platform/public.js";
 
 export function authError(status: number, code: string, message: string, details?: Record<string, string>) {
   return new HttpException({ error: { code, message, requestId: randomUUID(), details } }, status);
@@ -89,8 +87,8 @@ export function sessionCookie(req: Request, kind: CookieKind) {
 }
 
 @Injectable()
-export class AuthRequests implements OnApplicationShutdown {
-  private redis?: Redis;
+export class AuthRequests {
+  constructor(@Inject(RateLimiter) private readonly limiter: RateLimiter) {}
   async check(req: Request, res: Response, action: "register" | "verify" | "login" | "refresh" | "logout" | "forgot" | "reset") {
     assertBrowserCommand(req);
     if (action === "forgot" || action === "reset") {
@@ -109,33 +107,8 @@ export class AuthRequests implements OnApplicationShutdown {
   async identity(res: Response, id: string) {
     await this.limit(res, `auth:identity:${id}`, 120, 60);
   }
-  private async limit(res: Response, key: string, maximum: number, seconds = 900) {
-    if (!this.redis) {
-      this.redis = new Redis({
-        ...readRuntimeEnv(process.env).redis,
-        connectTimeout: 2000,
-        commandTimeout: 2500,
-        maxRetriesPerRequest: 1,
-        retryStrategy: () => 500,
-      });
-      this.redis.on("error", () => {}); // Command errors are handled below.
-    }
-    let count: unknown;
-    try {
-      count = await this.redis.eval(
-        "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n",
-        1,
-        key, seconds,
-      );
-    } catch {
-      throw unavailable();
-    }
-    if (Number(count) > maximum) {
-      res.setHeader("Retry-After", String(seconds));
-      throw authError(429, "RATE_LIMITED", "Too many attempts. Try again later.");
-    }
-  }
-  onApplicationShutdown() {
-    this.redis?.disconnect();
+  /** Identity limits on the shared limiter (Platform §5): fail closed; Retry-After is the remaining window (I-4). */
+  private async limit(res: Response, key: string, max: number, windowSeconds = 900) {
+    await this.limiter.limit(res, { key, max, windowSeconds, failClosed: true });
   }
 }

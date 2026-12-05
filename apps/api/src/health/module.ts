@@ -1,10 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Controller, Get, Header, HttpException, Inject, Injectable, Module, Query } from "@nestjs/common";
-import type { OnApplicationShutdown, PipeTransform } from "@nestjs/common";
+import type { PipeTransform } from "@nestjs/common";
 import { ApiBadRequestResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/swagger";
-import { readRuntimeEnv } from "@folio/config/env";
-import { createDatabase } from "@folio/database";
-import { Redis } from "ioredis";
+import { Database, RedisConnection } from "../platform/public.js";
 
 class HealthStatus {
   @ApiProperty({ type: String, enum: ["ok"], example: "ok" })
@@ -33,10 +31,14 @@ class EmptyQuery implements PipeTransform {
   }
 }
 
+/** Probes the process's shared pool and Redis client (D22), so readiness reflects what requests actually use. */
 @Injectable()
-class Readiness implements OnApplicationShutdown {
-  private database?: ReturnType<typeof createDatabase>;
+class Readiness {
   private pending?: Promise<boolean>;
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(RedisConnection) private readonly redis: RedisConnection,
+  ) {}
 
   check() {
     this.pending ??= this.probe().finally(() => { this.pending = undefined; });
@@ -44,27 +46,8 @@ class Readiness implements OnApplicationShutdown {
   }
 
   private async probe() {
-    const { redis } = readRuntimeEnv(process.env);
-    this.database ??= createDatabase(process.env);
-    const client = new Redis({
-      ...redis, lazyConnect: true, connectTimeout: 2000, commandTimeout: 2000, socketTimeout: 2000,
-      enableOfflineQueue: false, retryStrategy: () => null,
-    });
-    // Connection failures are reported by connect()/ping() below.
-    client.on("error", () => {});
-    try {
-      const results = await Promise.allSettled([
-        this.database.ping(),
-        client.connect().then(() => client.ping()),
-      ]);
-      return results[0].status === "fulfilled" && results[1].status === "fulfilled" && results[1].value === "PONG";
-    } finally {
-      client.disconnect();
-    }
-  }
-
-  async onApplicationShutdown() {
-    await this.database?.close();
+    const results = await Promise.allSettled([this.database.ping(), this.redis.client.ping()]);
+    return results[0].status === "fulfilled" && results[1].status === "fulfilled" && results[1].value === "PONG";
   }
 }
 

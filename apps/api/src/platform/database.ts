@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { setTimeout as sleep } from "node:timers/promises";
 import { HttpException, Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { createDatabase } from "@folio/database";
 import { sql } from "drizzle-orm";
@@ -7,7 +9,7 @@ type Connection = ReturnType<typeof createDatabase>;
 export type Transaction = Parameters<Parameters<Connection["db"]["transaction"]>[0]>[0];
 
 /**
- * Context applied to one transaction (Platform §2). Values come only from verified sources: the authenticated user
+ * Context applied to one unit of work (Platform §2). Values come only from verified sources: the authenticated user
  * and a workspace ID the server chose or took from the path before checking membership.
  */
 export interface TransactionContext {
@@ -15,32 +17,104 @@ export interface TransactionContext {
   userId?: string;
 }
 
+export interface RunOptions {
+  /**
+   * The work may be repeated from the start: no side effects outside the database before it commits. Retried at most
+   * 3 attempts on serialization failures and deadlocks, with jittered backoff (Platform §1, D32).
+   */
+  retrySafe?: boolean;
+}
+
+interface Unit {
+  tx: Transaction;
+  context: TransactionContext;
+  afterCommit: Array<() => void | Promise<void>>;
+}
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const retryable = new Set(["40001", "40P01"]);
+const MAX_ATTEMPTS = 3;
+
+function sqlState(error: unknown): string | undefined {
+  for (let current = error; current && typeof current === "object"; current = (current as { cause?: unknown }).cause) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
+  }
+  return undefined;
+}
 
 /**
- * One pool for every context that uses Platform (D22). Identity and Health move onto it in M03-C02, which also adds
- * after-commit callbacks, nested participation and retries. Settings are transaction-local (`set_config(..., true)`),
- * so a pooled connection never carries one request's context into the next (TM-03).
+ * The process's single PostgreSQL pool and unit of work (D22, REQ-PLT-001, REQ-PLT-002). `run` opens one READ
+ * COMMITTED transaction, applies the context with transaction-local `set_config`, so a pooled connection never
+ * carries context into the next transaction (TM-03), and commits or rolls back. A `run` inside a running unit joins
+ * it and receives the same transaction; its context must match. No network calls belong inside the work: register
+ * them with `afterCommit` (BR-PLT-002).
  */
 @Injectable()
 export class Database implements OnApplicationShutdown {
   private connection?: Connection;
+  private readonly units = new AsyncLocalStorage<Unit>();
 
-  async run<T>(context: TransactionContext, work: (tx: Transaction) => Promise<T>): Promise<T> {
+  private get pool() {
+    this.connection ??= createDatabase(process.env);
+    return this.connection;
+  }
+
+  /** Statements outside any unit of work, for data without tenant context (Identity's global tables). */
+  get db() {
+    return this.pool.db;
+  }
+
+  /** Read-only readiness probe on the shared pool. */
+  ping() {
+    return this.pool.ping();
+  }
+
+  async run<T>(context: TransactionContext, work: (tx: Transaction) => Promise<T>, options: RunOptions = {}): Promise<T> {
     for (const value of [context.workspaceId, context.userId]) {
       if (value !== undefined && !uuid.test(value)) throw new Error("Transaction context must be a UUID.");
     }
-    this.connection ??= createDatabase(process.env);
-    try {
-      return await this.connection.db.transaction(async (tx) => {
-        if (context.workspaceId) await tx.execute(sql`select set_config('app.workspace_id', ${context.workspaceId}, true)`);
-        if (context.userId) await tx.execute(sql`select set_config('app.user_id', ${context.userId}, true)`);
-        return work(tx);
-      });
-    } catch (error) {
-      if (error instanceof HttpException) throw error;
-      throw unavailable();
+    const outer = this.units.getStore();
+    if (outer) {
+      if (
+        (context.workspaceId && context.workspaceId !== outer.context.workspaceId) ||
+        (context.userId && context.userId !== outer.context.userId)
+      ) {
+        throw new Error("A nested unit of work cannot change the transaction context.");
+      }
+      return work(outer.tx);
     }
+    for (let attempt = 1; ; attempt += 1) {
+      const callbacks: Unit["afterCommit"] = [];
+      try {
+        const result = await this.pool.db.transaction(async (tx) => {
+          if (context.workspaceId) await tx.execute(sql`select set_config('app.workspace_id', ${context.workspaceId}, true)`);
+          if (context.userId) await tx.execute(sql`select set_config('app.user_id', ${context.userId}, true)`);
+          return this.units.run({ tx, context, afterCommit: callbacks }, () => work(tx));
+        });
+        for (const callback of callbacks) {
+          // Post-commit work never undoes the commit; its own failure is reported, not rethrown.
+          await Promise.resolve()
+            .then(callback)
+            .catch(() => console.error("A post-commit callback failed."));
+        }
+        return result;
+      } catch (error) {
+        if (error instanceof HttpException) throw error;
+        if (options.retrySafe && attempt < MAX_ATTEMPTS && retryable.has(sqlState(error) ?? "")) {
+          await sleep(10 * 2 ** attempt + Math.random() * 20);
+          continue;
+        }
+        throw unavailable();
+      }
+    }
+  }
+
+  /** Runs `callback` only if the current unit of work commits. Throws outside a unit of work. */
+  afterCommit(callback: () => void | Promise<void>) {
+    const unit = this.units.getStore();
+    if (!unit) throw new Error("afterCommit needs a running unit of work.");
+    unit.afterCommit.push(callback);
   }
 
   async onApplicationShutdown() {

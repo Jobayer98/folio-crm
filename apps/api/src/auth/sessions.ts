@@ -1,8 +1,8 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { HttpException, Injectable, type OnApplicationShutdown } from "@nestjs/common";
-import { createDatabase } from "@folio/database";
+import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { authSessions as sessions, users } from "@folio/database/schema/auth";
 import { and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
+import { Database } from "../platform/public.js";
 import { authError, unavailable } from "./http.js";
 import { hashPassword, verifyPassword } from "./password.js";
 
@@ -25,15 +25,12 @@ async function databaseCall<T>(operation: () => Promise<T>) {
 }
 
 @Injectable()
-export class Sessions implements OnApplicationShutdown {
-  private connection?: ReturnType<typeof createDatabase>;
+export class Sessions {
   private dummyHash?: Promise<string>;
+  constructor(@Inject(Database) private readonly database: Database) {}
+  // Identity's tables are global (no tenant context), so plain statements use the shared pool directly (D22).
   private get db() {
-    this.connection ??= createDatabase(process.env);
-    return this.connection.db;
-  }
-  async onApplicationShutdown() {
-    await this.connection?.close();
+    return this.database.db;
   }
 
   async login(email: string, password: string) {
@@ -44,7 +41,7 @@ export class Sessions implements OnApplicationShutdown {
       if (!matches || !account?.verifiedAt) throw denied();
       const access = secret();
       const refresh = secret();
-      return this.db.transaction(async (tx) => {
+      return this.database.run({}, async (tx) => {
         const [data] = await tx
           .select(identity)
           .from(users)
@@ -97,7 +94,7 @@ export class Sessions implements OnApplicationShutdown {
   async change(refresh: string | undefined, action: "refresh" | "logout") {
     if (!refresh) throw denied();
     const result = await databaseCall(() =>
-      this.db.transaction(async (tx) => {
+      this.database.run({}, async (tx) => {
         const match = eq(sessions.refreshHash, digest(refresh));
         const [key] = await tx.select({ family: sessions.familyId, userId: sessions.userId }).from(sessions).where(match);
         if (!key) return;

@@ -159,6 +159,9 @@ function inspect(root) {
           workspacePolicy(unit, target.unit, report);
           if (from.endsWith("/public.ts") && name === "@folio/database")
             report("persistence import in public interface");
+          // BR-PLT-001 (D22): only Platform creates the process's pool; contexts receive it by injection.
+          if (name === "@folio/database" && !subpath && /^(api|worker):/.test(owner) && !owner.endsWith(":platform"))
+            report("connection pool outside Platform");
           const key = subpath ? `./${subpath}` : ".";
           if (!Object.hasOwn(target.pkg.exports ?? {}, key)) report("use an explicit package export");
           if (
@@ -177,6 +180,8 @@ function inspect(root) {
           report("server dependency in browser-safe code");
         if (from.endsWith("/public.ts") && /^(?:pg$|drizzle-orm(?:\/|$))/.test(spec))
           report("persistence import in public interface");
+        if (/^(?:pg|ioredis)$/.test(spec) && /^(api|worker):/.test(owner) && !owner.endsWith(":platform"))
+          report("connection pool outside Platform");
         const resolved = ts.resolveModuleName(spec, file, options, ts.sys).resolvedModule?.resolvedFileName;
         if (!resolved && !spec.startsWith(".")) continue;
         const to = local(resolved ?? resolve(dirname(file), spec));
@@ -248,6 +253,16 @@ test("boundary rules accept public calls and reject private, cyclic and foreign 
   put("apps/worker/src/main.ts", "import './relay/module.js';");
   put("apps/worker/src/relay/module.ts", "export class RelayModule {}");
   assert.deepEqual(inspect(root), []);
+  // BR-PLT-001: Platform may create the pool and Redis client; any other context may not.
+  put(
+    "packages/database/package.json",
+    JSON.stringify({ name: "@folio/database", exports: { ".": "./dist/pool.js", "./schema/auth": "./dist/schema/auth.js" } }),
+  );
+  put("apps/api/src/platform/database.ts", "import 'ioredis'; import '@folio/database';");
+  assert.deepEqual(inspect(root), []);
+  put("apps/api/src/auth/pool.ts", "import 'ioredis'; import 'pg'; import '@folio/database';");
+  assert.equal(inspect(root).filter((v) => v.includes("connection pool outside Platform")).length, 3);
+  rmSync(join(root, "apps/api/src/auth/pool.ts"));
   put("apps/worker/src/mail/handler.ts", "import '../relay/private.js';");
   put("apps/worker/src/relay/private.ts", "export const id = 1;");
   put("apps/api/src/auth/public.ts", "export { users } from '@folio/database/schema/auth';");

@@ -13,6 +13,7 @@ import responseValidation from "openapi-response-validator";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
 import { createApp } from "../dist/app.js";
 import { RateLimiter } from "../dist/platform/rate-limit.js";
+import { RedisConnection } from "../dist/platform/redis.js";
 import { lockCurrency } from "../dist/tenancy/public.js";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -278,7 +279,7 @@ test("Tenancy workspaces, idempotency, rate limits and bootstrap RLS against Pos
 
     // AC-PLT-011: 20 minutes into the window, Retry-After is the remaining time, not the full hour.
     const late = await user("Late");
-    await redis.set(`limit:tenancy:workspace-create:${late.id}`, "5", "EX", 2400);
+    await redis.set(`tenancy:workspace-create:${late.id}`, "5", "EX", 2400);
     const remaining = await create(late);
     assert.equal(remaining.status, 429);
     const seconds = Number(remaining.headers.get("retry-after"));
@@ -299,7 +300,8 @@ test("Tenancy workspaces, idempotency, rate limits and bootstrap RLS against Pos
     assert.equal((await create(member)).status, 201);
 
     // AC-PLT-012: with Redis paused, the fail-closed creation limit returns 503; a non-fail-closed limit proceeds.
-    const limiter = new RateLimiter();
+    const connection = new RedisConnection();
+    const limiter = new RateLimiter(connection);
     const headers = new Map();
     const response = { setHeader: (name, value) => headers.set(name, value) };
     await exec("docker", ["pause", redisContainer.getId()]);
@@ -313,7 +315,7 @@ test("Tenancy workspaces, idempotency, rate limits and bootstrap RLS against Pos
       );
     } finally {
       await exec("docker", ["unpause", redisContainer.getId()]);
-      limiter.onApplicationShutdown();
+      connection.onApplicationShutdown();
     }
   });
 
@@ -455,6 +457,42 @@ test("Tenancy workspaces, idempotency, rate limits and bootstrap RLS against Pos
     assert.equal(
       (await call("PATCH", one, { ...at(id), as: owner, body: { expectedVersion: 4, name: "x" }, headers: { Origin: "https://evil.example" } })).status,
       403,
+    );
+  });
+
+  // TC-TEN-004 AC-TEN-020, AC-TEN-021 (workspace routes; membership, team and invitation IDs join in M03-C03/C04)
+  // and the composite tenant foreign key that exists today (AC-TEN-024's team-member key arrives with M03-C04).
+  await t.test("TC-TEN-004 another workspace's ID behaves exactly like a missing one", async () => {
+    const alice = await user("Alice");
+    const bob = await user("Bob");
+    const own = await seedWorkspace("Alice's shop", [{ user: alice, role: "OWNER" }]);
+    const foreign = await seedWorkspace("Bob's shop", [{ user: bob, role: "OWNER" }]);
+    const missing = randomUUID();
+    const strip = ({ status, body }) => ({ status, code: body.error.code, message: body.error.message });
+    for (const [method, suffix, body] of [
+      ["GET", "", undefined],
+      ["GET", "/me", undefined],
+      ["PATCH", "", { expectedVersion: 1, name: "Taken over" }],
+    ]) {
+      const template = suffix ? `${one}${suffix}` : one;
+      const seen = await call(method, template, { ...at(foreign, suffix), as: alice, body });
+      const absent = await call(method, template, { ...at(missing, suffix), as: alice, body });
+      assert.deepEqual(strip(seen), strip(absent), `${method} ${suffix || "/"}`);
+      assert.equal(seen.status, 404);
+      assert.ok(!JSON.stringify(seen.body).includes("Bob"), "no data from the other workspace");
+    }
+    assert.equal(await count("workspaces", "id = $1 and name = $2 and version = 1", [foreign, "Bob's shop"]), 1);
+    assert.equal((await call("GET", one, { ...at(own), as: alice })).status, 200);
+
+    // A workspace cannot reference a membership of another workspace, even with the migration role.
+    const { rows: [bobs] } = await admin.query("select id from workspace_memberships where workspace_id = $1", [foreign]);
+    await assert.rejects(
+      admin.query(
+        `update workspaces set status = 'ERASURE_REQUESTED', erasure_requested_at = now(),
+           erasure_due_at = now() + interval '30 days', erasure_requested_by = $1 where id = $2`,
+        [bobs.id, own],
+      ),
+      (error) => error.code === "23503" && error.constraint === "workspaces_erasure_requester_fk",
     );
   });
 });

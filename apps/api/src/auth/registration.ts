@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import type { OnApplicationShutdown } from "@nestjs/common";
-import { createDatabase } from "@folio/database";
 import { authSessions, emailVerificationTokens as tokens, passwordResetTokens as resets, users } from "@folio/database/schema/auth";
 import { and, eq, gt, isNull, isNotNull, sql } from "drizzle-orm";
+import { Database } from "../platform/public.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { authError, unavailable } from "./http.js";
 import { LocalMail } from "./local-mail.js";
@@ -17,23 +17,24 @@ const invalidReset = () => authError(400, "INVALID_RESET", "This reset link is i
 
 @Injectable()
 export class Registration implements OnApplicationShutdown {
-  private connection?: ReturnType<typeof createDatabase>;
   private readonly deliveries = new Set<Promise<void>>();
-  constructor(@Inject(LocalMail) private readonly mail: LocalMail) {}
+  constructor(
+    @Inject(LocalMail) private readonly mail: LocalMail,
+    @Inject(Database) private readonly database: Database,
+  ) {}
+  // Global Identity tables: plain statements use the shared pool; transactions use the unit of work (D22).
   private get db() {
-    this.connection ??= createDatabase(process.env);
-    return this.connection.db;
+    return this.database.db;
   }
   async onApplicationShutdown() {
     await Promise.all(this.deliveries);
-    await this.connection?.close();
   }
 
   async forgot(email: string) {
     if (process.env.NODE_ENV === "production") throw unavailable();
     const token = randomBytes(32).toString("base64url");
     try {
-      const issued = await this.db.transaction(async (tx) => {
+      const issued = await this.database.run({}, async (tx) => {
         const [account] = await tx.select({ id: users.id }).from(users)
           .where(and(eq(users.normalizedEmail, email), isNotNull(users.verifiedAt))).for("share");
         if (!account) return false;
@@ -71,7 +72,7 @@ export class Registration implements OnApplicationShutdown {
       const [valid] = await this.db.select({ id: resets.id }).from(resets).where(target);
       if (!valid) throw invalidReset();
       const passwordHash = await hashPassword(password);
-      await this.db.transaction(async (tx) => {
+      await this.database.run({}, async (tx) => {
         const [account] = await tx.select({ id: users.id }).from(users)
           .where(and(eq(users.id, challenge.userId), isNotNull(users.verifiedAt))).for("update");
         if (!account) throw invalidReset();
@@ -98,7 +99,7 @@ export class Registration implements OnApplicationShutdown {
       if (existing && (existing.verifiedAt || !(await verifyPassword(existing.passwordHash, input.password))))
         throw duplicate();
       const passwordHash = existing?.passwordHash ?? (await hashPassword(input.password));
-      await this.db.transaction(async (tx) => {
+      await this.database.run({}, async (tx) => {
         const [account] = existing
           ? await tx
               .select({ id: users.id })
@@ -135,7 +136,7 @@ export class Registration implements OnApplicationShutdown {
 
   async verify(token: string) {
     try {
-      await this.db.transaction(async (tx) => {
+      await this.database.run({}, async (tx) => {
         const [used] = await tx
           .update(tokens)
           .set({ consumedAt: sql`statement_timestamp()` })

@@ -189,7 +189,9 @@ export async function checkRecovery({ page, email, password, web, api, headers, 
       assert.ok((await redis.ttl(account)) > 3500);
       await redis.del(ip);
       const accountDenied = await call(route, 429, body);
-      assert.equal(accountDenied.headers.get("retry-after"), "3600");
+      // Retry-After is the remaining window, not the full window (Platform §5, Identity gap I-4).
+      const retryAfter = Number(accountDenied.headers.get("retry-after"));
+      assert.ok(retryAfter > 3500 && retryAfter <= 3600, `Retry-After ${retryAfter}`);
       await redis.del(account);
       await redis.set(ip, 5, "EX", 3600);
       await call(route, 429, body);
