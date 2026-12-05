@@ -153,3 +153,137 @@ UpdateMembershipInput:
       type: string
       enum: [DEACTIVATED]
       description: Deactivation keeps record ownership; reactivation happens through an invitation (W5).
+InvitationRole:
+  type: string
+  enum: [ADMIN, MANAGER, REP]
+  description: Invitations never grant Owner (BR-TEN-012).
+CreateInvitationInput:
+  type: object
+  additionalProperties: false
+  required: [email, role]
+  properties:
+    email:
+      type: string
+      format: email
+      maxLength: 254
+      description: Trimmed and lowercased before use; at most 254 bytes after normalization.
+    role:
+      allOf: [{$ref: "./schemas.yaml#/InvitationRole"}]
+Invitation:
+  type: object
+  required: [invitationId, email, role, invitedByMembershipId, invitedByName, createdAt, expiresAt, expired]
+  properties:
+    invitationId: {type: string, format: uuid}
+    email: {type: string, format: email, maxLength: 254}
+    role:
+      allOf: [{$ref: "./schemas.yaml#/InvitationRole"}]
+    invitedByMembershipId: {type: string, format: uuid}
+    invitedByName: {type: string, maxLength: 200}
+    createdAt: {type: string, format: date-time}
+    expiresAt: {type: string, format: date-time}
+    expired:
+      type: boolean
+      description: True once expiresAt has passed; the invitation stays Pending and can be resent.
+InvitationResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/Invitation"}
+InvitationListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "./schemas.yaml#/Invitation"}
+    nextCursor: {type: string, nullable: true}
+InvitationTokenInput:
+  type: object
+  additionalProperties: false
+  required: [token]
+  properties:
+    token:
+      type: string
+      pattern: "^[A-Za-z0-9_-]{43}$"
+      description: The secret from the invitation link's URL fragment. Never logged or stored; only its SHA-256 hash is kept.
+InvitationPreview:
+  type: object
+  required: [workspaceName, role, invitedByName]
+  properties:
+    workspaceName: {type: string, maxLength: 200}
+    role:
+      allOf: [{$ref: "./schemas.yaml#/InvitationRole"}]
+    invitedByName: {type: string, maxLength: 200}
+InvitationPreviewResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/InvitationPreview"}
+InvitationAcceptance:
+  type: object
+  required: [workspaceId, membershipId]
+  properties:
+    workspaceId: {type: string, format: uuid}
+    membershipId: {type: string, format: uuid}
+InvitationAcceptanceResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/InvitationAcceptance"}
+TeamMember:
+  type: object
+  required: [membershipId, name, role, status, isManager]
+  properties:
+    membershipId: {type: string, format: uuid}
+    name: {type: string, maxLength: 200}
+    role:
+      allOf: [{$ref: "./schemas.yaml#/WorkspaceRole"}]
+    status:
+      allOf: [{$ref: "./schemas.yaml#/MembershipStatus"}]
+    isManager: {type: boolean}
+Team:
+  type: object
+  required: [teamId, name, createdAt, members]
+  properties:
+    teamId: {type: string, format: uuid}
+    name: {type: string, maxLength: 200}
+    createdAt: {type: string, format: date-time}
+    members:
+      type: array
+      description: Ordered by member name.
+      items: {$ref: "./schemas.yaml#/TeamMember"}
+TeamResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/Team"}
+TeamListResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: {$ref: "./schemas.yaml#/Team"}
+TeamNameInput:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: Trim surrounding whitespace, then count Unicode code points. Reject control characters. Unique in the workspace ignoring case.
+TeamMemberInput:
+  type: object
+  additionalProperties: false
+  required: [isManager]
+  properties:
+    isManager:
+      type: boolean
+      description: True only for members with the Manager role (BR-TEN-017).
+TeamMemberResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/TeamMember"}

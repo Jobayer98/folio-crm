@@ -12,6 +12,8 @@ export const buttonVariants = cva(
           "border-transparent bg-action text-on-brand hover:bg-action-hover hover:text-on-brand active:bg-action-active disabled:bg-action disabled:opacity-45",
         secondary:
           "border-border-subtle bg-surface text-ink hover:bg-surface-subtle hover:text-ink active:bg-surface-muted disabled:text-ink-subtle",
+        danger:
+          "border-transparent bg-danger text-on-brand hover:bg-danger/90 hover:text-on-brand active:bg-danger disabled:opacity-45",
         ghost:
           "border-transparent bg-transparent text-ink-muted hover:bg-surface-muted hover:text-ink active:bg-border-subtle disabled:text-ink-subtle",
       },

@@ -26,8 +26,8 @@ interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  /** Breadcrumb after the section label, for sections whose first page has its own name. */
-  page?: string;
+  /** Sub-pages of a section, shown as tabs inside it and as the breadcrumb's last step. */
+  pages?: ReadonlyArray<{ href: string; label: string }>;
   /** Permission from the role matrix that the item needs; the server enforces it regardless (ui-ux §6). */
   permission?: string;
 }
@@ -35,8 +35,27 @@ interface NavItem {
 /** Configuration-driven navigation. Only implemented features appear here. */
 const navigation: NavItem[] = [
   { href: "", label: "Home", icon: House },
-  { href: "/settings", label: "Settings", icon: Settings, permission: "workspace.settings.read", page: "General" },
+  {
+    href: "/settings",
+    label: "Settings",
+    icon: Settings,
+    permission: "workspace.settings.read",
+    pages: [
+      { href: "", label: "General" },
+      { href: "/members", label: "Members" },
+      { href: "/teams", label: "Teams" },
+    ],
+  },
 ];
+
+/** The section that owns a path below the workspace (`""` for Home), and the sub-page within it. */
+function locate(rest: string) {
+  const item = navigation.find((entry) => (entry.href === "" ? rest === "" : rest === entry.href || rest.startsWith(`${entry.href}/`)));
+  const page = item?.pages?.find((p) => `${item.href}${p.href}` === rest);
+  return { item, page };
+}
+
+export const settingsPages = navigation.find((item) => item.href === "/settings")?.pages ?? [];
 
 export function useWorkspaceId() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
@@ -69,7 +88,7 @@ function Navigation({
         .filter((item) => !item.permission || permissions.includes(item.permission))
         .map((item) => {
           const href = `/w/${workspaceId}${item.href}`;
-          const active = pathname === href;
+          const active = locate(pathname.slice(`/w/${workspaceId}`.length)).item === item;
           const Icon = item.icon;
           return (
             <Link
@@ -134,8 +153,8 @@ function UserMenu() {
 
 function Breadcrumb({ pathname, workspaceId }: { pathname: string; workspaceId: string }) {
   const rest = pathname.slice(`/w/${workspaceId}`.length);
-  const item = navigation.find((entry) => entry.href === rest);
-  const trail = item ? [item.label, ...(item.page ? [item.page] : [])] : ["Folio"];
+  const { item, page } = locate(rest);
+  const trail = item ? [item.label, ...(page ? [page.label] : [])] : ["Folio"];
   return (
     <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
       <ol className="m-0 flex min-w-0 list-none items-center gap-1.5 p-0 text-sm">

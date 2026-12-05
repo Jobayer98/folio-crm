@@ -15,6 +15,11 @@ export type Transaction = Parameters<Parameters<Connection["db"]["transaction"]>
 export interface TransactionContext {
   workspaceId?: string;
   userId?: string;
+  /**
+   * SHA-256 hex of an invitation secret, for the invitation lookup only (D31, AC-PLT-006). Never combined with a
+   * workspace or user context.
+   */
+  invitationTokenHash?: string;
 }
 
 export interface RunOptions {
@@ -32,6 +37,7 @@ interface Unit {
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const sha256 = /^[0-9a-f]{64}$/;
 const retryable = new Set(["40001", "40P01"]);
 const MAX_ATTEMPTS = 3;
 
@@ -74,11 +80,16 @@ export class Database implements OnApplicationShutdown {
     for (const value of [context.workspaceId, context.userId]) {
       if (value !== undefined && !uuid.test(value)) throw new Error("Transaction context must be a UUID.");
     }
+    if (context.invitationTokenHash !== undefined) {
+      if (!sha256.test(context.invitationTokenHash)) throw new Error("Invitation lookup context must be a SHA-256 hex digest.");
+      if (context.workspaceId || context.userId) throw new Error("The invitation lookup runs without other context.");
+    }
     const outer = this.units.getStore();
     if (outer) {
       if (
         (context.workspaceId && context.workspaceId !== outer.context.workspaceId) ||
-        (context.userId && context.userId !== outer.context.userId)
+        (context.userId && context.userId !== outer.context.userId) ||
+        (context.invitationTokenHash && context.invitationTokenHash !== outer.context.invitationTokenHash)
       ) {
         throw new Error("A nested unit of work cannot change the transaction context.");
       }
@@ -90,6 +101,9 @@ export class Database implements OnApplicationShutdown {
         const result = await this.pool.db.transaction(async (tx) => {
           if (context.workspaceId) await tx.execute(sql`select set_config('app.workspace_id', ${context.workspaceId}, true)`);
           if (context.userId) await tx.execute(sql`select set_config('app.user_id', ${context.userId}, true)`);
+          if (context.invitationTokenHash) {
+            await tx.execute(sql`select set_config('app.invitation_token_hash', ${context.invitationTokenHash}, true)`);
+          }
           return this.units.run({ tx, context, afterCommit: callbacks }, () => work(tx));
         });
         for (const callback of callbacks) {

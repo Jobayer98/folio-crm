@@ -1,10 +1,12 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PATH_METADATA } from "@nestjs/common/constants.js";
+import { MODULE_METADATA, PATH_METADATA } from "@nestjs/common/constants.js";
 import { AuditRejected, validateEntry } from "../dist/audit/append.js";
-import { TenancyController } from "../dist/tenancy/controller.js";
+import { TenancyModule } from "../dist/tenancy/module.js";
 import { can, permissions, permissionsOf } from "../dist/tenancy/permissions.js";
+import { decodeCursor, encodeCursor } from "../dist/tenancy/cursor.js";
+import { maskEmail } from "../dist/tenancy/invitations.js";
 import { declaredPermissions } from "../dist/tenancy/pipeline.js";
 
 const all = ["OWNER", "ADMIN", "MANAGER", "REP"];
@@ -66,24 +68,36 @@ test("TC-TEN-001 role matrix grants exactly the specified permissions and denies
   assert.equal(can("owner", "workspace.settings.read"), false, "roles are exact");
 });
 
-// TC-TEN-001 AC-TEN-057: every permission a controller declares exists in the table, and every workspace route
-// declares one, so no workspace handler can run without the pipeline.
+// TC-TEN-001 AC-TEN-057: every permission a controller declares exists in the table, and every workspace route in
+// every Tenancy controller declares one, so no workspace handler can run without the pipeline. Routes outside a
+// workspace are the known pre-membership operations only.
 test("TC-TEN-001 every workspace route declares permissions that exist in the table", () => {
-  const prototype = TenancyController.prototype;
+  const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, TenancyModule);
   let workspaceRoutes = 0;
-  for (const name of Object.getOwnPropertyNames(prototype)) {
-    const handler = prototype[name];
-    if (name === "constructor" || typeof handler !== "function") continue;
-    const path = Reflect.getMetadata(PATH_METADATA, handler);
-    if (typeof path !== "string") continue;
-    const declared = declaredPermissions(handler);
-    for (const permission of declared) assert.ok(permissions.includes(permission), `${name}: ${permission}`);
-    if (path.includes(":workspaceId")) {
-      workspaceRoutes += 1;
-      assert.ok(declared.length > 0, `${name} runs the workspace pipeline`);
+  const outside = [];
+  for (const controller of controllers) {
+    const base = Reflect.getMetadata(PATH_METADATA, controller);
+    const prototype = controller.prototype;
+    for (const name of Object.getOwnPropertyNames(prototype)) {
+      const handler = prototype[name];
+      if (name === "constructor" || typeof handler !== "function") continue;
+      const path = Reflect.getMetadata(PATH_METADATA, handler);
+      if (typeof path !== "string") continue;
+      const declared = declaredPermissions(handler);
+      for (const permission of declared) assert.ok(permissions.includes(permission), `${name}: ${permission}`);
+      if (`${base}/${path}`.includes(":workspaceId")) {
+        workspaceRoutes += 1;
+        assert.ok(declared.length > 0, `${controller.name}.${name} runs the workspace pipeline`);
+      } else {
+        outside.push(`${controller.name}.${name}`);
+      }
     }
   }
-  assert.equal(workspaceRoutes, 5);
+  assert.equal(workspaceRoutes, 15);
+  assert.deepEqual(outside.sort(), [
+    "InvitationAcceptanceController.accept", "InvitationAcceptanceController.preview",
+    "TenancyController.create", "TenancyController.list",
+  ]);
 });
 
 // TC-AUD-003 Audit entry validation. Covers AC-AUD-006, AC-AUD-007 and BR-AUD-005.
@@ -107,4 +121,37 @@ test("TC-AUD-003 audit entries reject secret-like keys, oversized change sets an
   assert.throws(() => validateEntry(entry({}, "workspace.created", "Workspace")), AuditRejected);
   assert.throws(() => validateEntry(entry([])), AuditRejected);
   assert.doesNotThrow(() => validateEntry(entry({ role: { old: "REP", new: "MANAGER" } })));
+});
+
+// TC-TEN-006 unit: the partly hidden address of INVITATION_EMAIL_MISMATCH (Tenancy §J) reveals one code point and the
+// domain only, whatever the local part looks like.
+test("TC-TEN-006 maskEmail shows the first character and the domain only", () => {
+  assert.equal(maskEmail("sam.lee@example.test"), "s***@example.test");
+  assert.equal(maskEmail("s@example.test"), "s***@example.test");
+  assert.equal(maskEmail("élodie@example.test"), "é***@example.test");
+  assert.equal(maskEmail("😀x@example.test"), "😀***@example.test", "one code point, not half a surrogate pair");
+  assert.equal(maskEmail('"a@b"@example.test'), '"***@example.test', "the domain is after the last @");
+});
+
+// Cursor binding shared by member and invitation lists (review CR-1, BR-ANL-005 rule): a cursor decodes only for its
+// own workspace and filter, and any malformed value is a 400, never an exception of another kind.
+test("TC-TEN-008 cursors are bound to their workspace and filter", () => {
+  const ws = "7f0c8a2e-3b1d-4c5e-9a6f-0d1e2f3a4b5c";
+  const position = { at: "2026-12-05T09:30:00.123456Z", id: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b" };
+  const cursor = encodeCursor(ws, "PENDING", position);
+  assert.deepEqual(decodeCursor(cursor, ws, "PENDING"), position);
+  const refused = (value, workspaceId = ws, filter = "PENDING") =>
+    assert.throws(() => decodeCursor(value, workspaceId, filter), (error) => error.getStatus() === 400);
+  refused(cursor, ws, "");
+  refused(cursor, "00000000-0000-4000-8000-000000000000");
+  for (const tampered of [
+    { ...position, at: "2026-02-30T09:30:00.123456Z" },
+    { ...position, at: "2026-12-05T09:30:00Z" },
+    { ...position, id: "not-a-uuid" },
+  ]) {
+    refused(encodeCursor(ws, "PENDING", tampered));
+  }
+  for (const garbage of ["", "%%%", Buffer.from("[]").toString("base64url"), Buffer.from("null").toString("base64url")]) {
+    refused(garbage);
+  }
 });

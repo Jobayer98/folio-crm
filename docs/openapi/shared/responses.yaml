@@ -99,7 +99,7 @@ AuthUnauthorized:
     application/json:
       schema: {$ref: "./schemas.yaml#/AuthError"}
 ApiBadRequest:
-  description: "Invalid input, path parameter, query parameter or missing Idempotency-Key (IDEMPOTENCY_KEY_REQUIRED)."
+  description: "Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE)."
   content:
     application/json:
       schema:
@@ -127,7 +127,7 @@ ApiUnauthorized:
     X-Request-Id:
       $ref: "./headers.yaml#/RequestId"
 ApiForbidden:
-  description: "CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), or the owned-workspace cap is reached (WORKSPACE_LIMIT)."
+  description: "CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), the owned-workspace cap is reached (WORKSPACE_LIMIT), or the invitation is for another email address (INVITATION_EMAIL_MISMATCH, with details.email partly hidden)."
   content:
     application/json:
       schema:
@@ -141,7 +141,7 @@ ApiForbidden:
     X-Request-Id:
       $ref: "./headers.yaml#/RequestId"
 ApiNotFound:
-  description: "The workspace does not exist or is not visible to the caller."
+  description: "The workspace, or a member, team or invitation in its path, does not exist or is not visible to the caller."
   content:
     application/json:
       schema:
@@ -155,7 +155,7 @@ ApiNotFound:
     X-Request-Id:
       $ref: "./headers.yaml#/RequestId"
 ApiConflict:
-  description: "IDEMPOTENCY_CONFLICT, VERSION_CONFLICT or CURRENCY_LOCKED."
+  description: "IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING or DUPLICATE_NAME."
   content:
     application/json:
       schema:

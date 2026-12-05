@@ -1,9 +1,24 @@
 import { sql } from "drizzle-orm";
-import { char, check, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  char,
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
 
 // Tenancy-owned tables (Tenancy specification §F). Row-level security, the composite erasure-requester
-// foreign key and the app-role grants live in the hand-written migration 0003_tenancy_rls.sql.
+// foreign key and the app-role grants live in the hand-written migrations 0003_tenancy_rls.sql (workspaces,
+// memberships) and 0007_teams_invitations_rls.sql (teams, team members, invitations).
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 const auditTimes = () => ({
   createdAt: instant("created_at").defaultNow().notNull(),
@@ -79,5 +94,101 @@ export const workspaceMemberships = pgTable(
       sql`(${t.status} = 'DEACTIVATED') = (${t.deactivatedAt} is not null)`,
     ),
     check("workspace_memberships_version", sql`${t.version} >= 1`),
+  ],
+);
+
+// Same rule as workspace names (BR-TEN-021), applied to team names (§F).
+const nameBounds = (column: unknown) =>
+  sql`char_length(${column}) between 1 and 200 and ${column} !~ '^[[:space:]]|[[:space:]]$' and ${column} !~ '[[:cntrl:]]'`;
+
+export const teams = pgTable(
+  "teams",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    ...auditTimes(),
+  },
+  (t) => [
+    unique("teams_tenant_key").on(t.workspaceId, t.id),
+    uniqueIndex("teams_name_unique").on(t.workspaceId, sql`lower(${t.name})`),
+    check("teams_name_bounds", nameBounds(t.name)),
+  ],
+);
+
+/**
+ * Both foreign keys carry `workspace_id`, so a row can never join a team and a membership of different workspaces
+ * (AC-TEN-024). Deleting a team deletes its rows (BR-TEN-019); memberships are never deleted by the app role.
+ */
+export const teamMembers = pgTable(
+  "team_members",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    teamId: uuid("team_id").notNull(),
+    membershipId: uuid("membership_id").notNull(),
+    isManager: boolean("is_manager").notNull().default(false),
+    ...auditTimes(),
+  },
+  (t) => [
+    primaryKey({ name: "team_members_pk", columns: [t.teamId, t.membershipId] }),
+    foreignKey({
+      name: "team_members_team_fk",
+      columns: [t.workspaceId, t.teamId],
+      foreignColumns: [teams.workspaceId, teams.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "team_members_membership_fk",
+      columns: [t.workspaceId, t.membershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    index("team_members_scope").on(t.workspaceId, t.membershipId),
+  ],
+);
+
+export const invitationRoles = ["ADMIN", "MANAGER", "REP"] as const;
+export type InvitationRole = (typeof invitationRoles)[number];
+export type InvitationStatus = "PENDING" | "ACCEPTED" | "REVOKED";
+
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    email: text("email").notNull(),
+    role: text("role").$type<InvitationRole>().notNull(),
+    status: text("status").$type<InvitationStatus>().notNull().default("PENDING"),
+    // SHA-256 hex of the link secret, minted at send time (D26); null between issue and delivery.
+    tokenHash: text("token_hash"),
+    expiresAt: instant("expires_at").notNull(),
+    invitedBy: uuid("invited_by").notNull(),
+    acceptedMembershipId: uuid("accepted_membership_id"),
+    ...auditTimes(),
+  },
+  (t) => [
+    unique("invitations_tenant_key").on(t.workspaceId, t.id),
+    unique("invitations_token_hash").on(t.tokenHash),
+    uniqueIndex("invitations_one_pending").on(t.workspaceId, t.email).where(sql`${t.status} = 'PENDING'`),
+    foreignKey({
+      name: "invitations_inviter_fk",
+      columns: [t.workspaceId, t.invitedBy],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "invitations_accepted_membership_fk",
+      columns: [t.workspaceId, t.acceptedMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check(
+      "invitations_email",
+      sql`octet_length(${t.email}) between 3 and 254 and ${t.email} = lower(btrim(${t.email})) and ${t.email} like '%_@_%'`,
+    ),
+    check("invitations_role", sql`${t.role} in ('ADMIN', 'MANAGER', 'REP')`),
+    check("invitations_status", sql`${t.status} in ('PENDING', 'ACCEPTED', 'REVOKED')`),
+    check("invitations_token_hash_format", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check("invitations_accepted", sql`(${t.status} = 'ACCEPTED') = (${t.acceptedMembershipId} is not null)`),
   ],
 );

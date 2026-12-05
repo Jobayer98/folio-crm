@@ -327,9 +327,185 @@ export interface paths {
         head?: never;
         /**
          * Change a member's role or deactivate them
-         * @description Workspace-scoped command; exactly one of role or status per request. Role changes need members.role.update: Owners may set any role; Admins only move members between Manager and Rep. Deactivation needs members.deactivate; Admins cannot deactivate Owners or Admins. Changing another Admin needs the Owner role. The last Active Owner cannot be demoted or deactivated (409 LAST_OWNER), checked under lock. Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT). A deactivated member's role cannot change (409 MEMBERSHIP_DEACTIVATED). An unchanged role returns the member without a new version. Audited. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         * @description Workspace-scoped command; exactly one of role or status per request. Role changes need members.role.update: Owners may set any role; Admins only move members between Manager and Rep. Deactivation needs members.deactivate; Admins cannot deactivate Owners or Admins. Changing another Admin needs the Owner role. The last Active Owner cannot be demoted or deactivated (409 LAST_OWNER), checked under lock. Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT). A deactivated member's role cannot change (409 MEMBERSHIP_DEACTIVATED). An unchanged role returns the member without a new version. Changing a Manager to another role clears their team-manager flags in the same transaction (BR-TEN-017). Audited. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
          */
         patch: operations["updateMembership"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pending invitations
+         * @description Workspace-scoped read for invitations.manage (Owner and Admin; other roles get 403). Returns Pending invitations only, including expired ones (flagged expired) so they can be resent. Ordered by creation time, then ID; cursor pages of 25 by default, at most 100. A cursor is valid only for the same workspace. Never returns link secrets. Hidden workspaces return 404.
+         */
+        get: operations["listInvitations"];
+        put?: never;
+        /**
+         * Invite an email address to the workspace
+         * @description Workspace-scoped command for invitations.manage. The email is trimmed and lowercased. Roles Admin, Manager and Rep only (Owner is refused with 400); only the Owner role may invite as Admin (403). An address with an Active membership here returns 409 ALREADY_MEMBER; a Deactivated member may be invited and is reactivated on acceptance. A Pending invitation for the same address is replaced (new role, new 7-day expiry, earlier link invalid), so at most one is Pending. One transaction stores the invitation and its audit entry (invitation.issued); after commit the link secret is created, only its SHA-256 hash is stored, and the email is sent (D26). Limited to 50 per hour per workspace and 50 per hour per inviting user across workspaces; both fail closed with 503 when the limiter is unavailable. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["createInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a pending invitation
+         * @description Workspace-scoped command for invitations.manage. Pending becomes Revoked and its link stops working. An invitation that is already Accepted or Revoked returns 409 INVITATION_NOT_PENDING; one of another workspace returns 404. Audited as invitation.revoked. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["revokeInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/invitations/{invitationId}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a pending invitation again
+         * @description Workspace-scoped command for invitations.manage. Restarts the 7-day expiry, invalidates the earlier link immediately and sends a new one after commit (D26). Allowed for an expired invitation that is still Pending. Resending an Admin invitation needs the Owner role (403). An invitation that is Accepted or Revoked returns 409 INVITATION_NOT_PENDING. An invitation of another workspace returns 404. Audited as invitation.resent. Shares the invitation rate limits. Requires the configured Origin and CSRF proof; no body.
+         */
+        post: operations["resendInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show which workspace an invitation is for
+         * @description Pre-membership read for a signed-in user, keyed by the link secret (the token travels in the URL fragment and is posted here). The invitation is found through its hash only (D31). A token that is unknown, expired, revoked, replaced or already used returns 400 INVITATION_INVALID. A valid invitation for another address returns 403 INVITATION_EMAIL_MISMATCH, with details.email naming the invited address only partly (for example s***@example.test); the invitation stays Pending. Limited to 20 per 15 minutes per user, failing closed. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["previewInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join the workspace through an invitation
+         * @description Pre-membership command for a signed-in user whose verified email equals the invitation's. One transaction locks the invitation, creates an Active membership with the invited role, or reactivates the user's Deactivated membership with that role (same membership ID, records kept), marks the invitation Accepted and audits invitation.accepted. Single use: concurrent accepts create one membership, and any later accept with the same link returns 400 INVITATION_INVALID, as do unknown, expired, revoked and replaced links. Another address returns 403 INVITATION_EMAIL_MISMATCH and nothing changes. Shares the preview rate limit. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["acceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace's teams and their members
+         * @description Workspace-scoped read for teams.read (every role). Every team with its members (name, role, status and the team-manager flag; no emails), ordered by team name. Deactivated members stay listed with their status (BR-TEN-018). Not paginated: teams are few at the MVP scale. Hidden workspaces return 404. Reject query parameters.
+         */
+        get: operations["listTeams"];
+        put?: never;
+        /**
+         * Create a team
+         * @description Workspace-scoped command for teams.manage (Owner and Admin). Names are 1–200 code points after trimming, without control characters, and unique in the workspace ignoring case (409 DUPLICATE_NAME). Audited as team.created. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["createTeam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/teams/{teamId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a team
+         * @description Workspace-scoped command for teams.manage. Deletes the team and its member rows only; memberships and records are untouched (BR-TEN-019), and its manager's visibility of those members ends on the next request. Audited as team.deleted. A team of another workspace returns 404. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["deleteTeam"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a team
+         * @description Workspace-scoped command for teams.manage. Same name rules as createTeam (409 DUPLICATE_NAME). The unchanged name returns the team without an audit entry; otherwise audited as team.renamed. A team of another workspace returns 404. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["renameTeam"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/teams/{teamId}/members/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add a member to a team or set their team-manager flag
+         * @description Workspace-scoped command for teams.manage. Adds the membership to the team, or updates its flag if already there. Only Active members (400 INACTIVE_MEMBER) and, for isManager true, only Manager-role members (400 NOT_MANAGER_ROLE). Checked under a lock on the membership, so a concurrent role change cannot leave a flag on a non-Manager (BR-TEN-017). A team or membership of another workspace returns 404. Audited as team.member-added or team.manager-changed; an unchanged flag writes nothing. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        put: operations["putTeamMember"];
+        post?: never;
+        /**
+         * Remove a member from a team
+         * @description Workspace-scoped command for teams.manage. Removes the membership from the team; the membership itself is untouched. A membership that is not in the team, or a team or membership of another workspace, returns 404. Audited as team.member-removed. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["removeTeamMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -543,6 +719,97 @@ export interface components {
              */
             status?: "DEACTIVATED";
         };
+        /**
+         * @description Invitations never grant Owner (BR-TEN-012).
+         * @enum {string}
+         */
+        InvitationRole: "ADMIN" | "MANAGER" | "REP";
+        CreateInvitationInput: {
+            /**
+             * Format: email
+             * @description Trimmed and lowercased before use; at most 254 bytes after normalization.
+             */
+            email: string;
+            role: components["schemas"]["InvitationRole"];
+        };
+        Invitation: {
+            /** Format: uuid */
+            invitationId: string;
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["InvitationRole"];
+            /** Format: uuid */
+            invitedByMembershipId: string;
+            invitedByName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description True once expiresAt has passed; the invitation stays Pending and can be resent. */
+            expired: boolean;
+        };
+        InvitationResponse: {
+            data: components["schemas"]["Invitation"];
+        };
+        InvitationListResponse: {
+            data: components["schemas"]["Invitation"][];
+            nextCursor: string | null;
+        };
+        InvitationTokenInput: {
+            /** @description The secret from the invitation link's URL fragment. Never logged or stored; only its SHA-256 hash is kept. */
+            token: string;
+        };
+        InvitationPreview: {
+            workspaceName: string;
+            role: components["schemas"]["InvitationRole"];
+            invitedByName: string;
+        };
+        InvitationPreviewResponse: {
+            data: components["schemas"]["InvitationPreview"];
+        };
+        InvitationAcceptance: {
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            membershipId: string;
+        };
+        InvitationAcceptanceResponse: {
+            data: components["schemas"]["InvitationAcceptance"];
+        };
+        TeamMember: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+            role: components["schemas"]["WorkspaceRole"];
+            status: components["schemas"]["MembershipStatus"];
+            isManager: boolean;
+        };
+        Team: {
+            /** Format: uuid */
+            teamId: string;
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Ordered by member name. */
+            members: components["schemas"]["TeamMember"][];
+        };
+        TeamResponse: {
+            data: components["schemas"]["Team"];
+        };
+        TeamListResponse: {
+            data: components["schemas"]["Team"][];
+        };
+        TeamNameInput: {
+            /** @description Trim surrounding whitespace, then count Unicode code points. Reject control characters. Unique in the workspace ignoring case. */
+            name: string;
+        };
+        TeamMemberInput: {
+            /** @description True only for members with the Manager role (BR-TEN-017). */
+            isManager: boolean;
+        };
+        TeamMemberResponse: {
+            data: components["schemas"]["TeamMember"];
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -694,7 +961,7 @@ export interface components {
                 "application/json": components["schemas"]["AuthError"];
             };
         };
-        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (IDEMPOTENCY_KEY_REQUIRED). */
+        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE). */
         ApiBadRequest: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -732,7 +999,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), or the owned-workspace cap is reached (WORKSPACE_LIMIT). */
+        /** @description CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), the owned-workspace cap is reached (WORKSPACE_LIMIT), or the invitation is for another email address (INVITATION_EMAIL_MISMATCH, with details.email partly hidden). */
         ApiForbidden: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -751,7 +1018,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description The workspace does not exist or is not visible to the caller. */
+        /** @description The workspace, or a member, team or invitation in its path, does not exist or is not visible to the caller. */
         ApiNotFound: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -770,7 +1037,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT or CURRENCY_LOCKED. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING or DUPLICATE_NAME. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -870,6 +1137,8 @@ export interface components {
         IdempotencyKey: string;
         WorkspaceId: string;
         MembershipId: string;
+        TeamId: string;
+        InvitationId: string;
     };
     requestBodies: never;
     headers: {
@@ -1592,6 +1861,508 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listInvitations: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of pending invitations. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "invitationId": "5d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6",
+                     *           "email": "sam.lee@example.test",
+                     *           "role": "REP",
+                     *           "invitedByMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *           "invitedByName": "Priya Nair",
+                     *           "createdAt": "2026-12-05T09:30:00.000Z",
+                     *           "expiresAt": "2026-12-12T09:30:00.000Z",
+                     *           "expired": false
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InvitationListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "email": "sam.lee@example.test",
+                 *       "role": "REP"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateInvitationInput"];
+            };
+        };
+        responses: {
+            /** @description The Pending invitation, new or replacing the earlier one for this address. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    revokeInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                invitationId: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    resendInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                invitationId: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invitation with its new expiry; the email is being sent. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    previewInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationTokenInput"];
+            };
+        };
+        responses: {
+            /** @description The inviting workspace, offered role and inviter. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "workspaceName": "Northwind Studio",
+                     *         "role": "REP",
+                     *         "invitedByName": "Priya Nair"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InvitationPreviewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    acceptInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationTokenInput"];
+            };
+        };
+        responses: {
+            /** @description The workspace joined and the caller's membership in it. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "workspaceId": "7f0c8a2e-3b1d-4c5e-9a6f-0d1e2f3a4b5c",
+                     *         "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["InvitationAcceptanceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listTeams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All teams. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "teamId": "8e9f0a1b-2c3d-4e5f-9a6b-7c8d9e0f1a2b",
+                     *           "name": "North",
+                     *           "createdAt": "2026-12-05T09:30:00.000Z",
+                     *           "members": [
+                     *             {
+                     *               "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *               "name": "Priya Nair",
+                     *               "role": "MANAGER",
+                     *               "status": "ACTIVE",
+                     *               "isManager": true
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TeamListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createTeam: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "North"
+                 *     }
+                 */
+                "application/json": components["schemas"]["TeamNameInput"];
+            };
+        };
+        responses: {
+            /** @description The new team, without members. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    deleteTeam: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                teamId: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    renameTeam: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                teamId: components["parameters"]["TeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamNameInput"];
+            };
+        };
+        responses: {
+            /** @description The renamed team with its members. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    putTeamMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                teamId: components["parameters"]["TeamId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "isManager": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["TeamMemberInput"];
+            };
+        };
+        responses: {
+            /** @description The team member. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMemberResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    removeTeamMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                teamId: components["parameters"]["TeamId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             503: components["responses"]["ApiUnavailable"];
         };
     };

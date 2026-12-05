@@ -1,5 +1,5 @@
 "use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenancyApi, type Schema, type Workspace } from "./api";
 import { useSession } from "./session";
 
@@ -10,6 +10,9 @@ export const keys = {
   workspace: (userId: string, id: string) => ["identity", userId, "workspace", id] as const,
   settings: (userId: string, id: string) => ["identity", userId, "workspace", id, "settings"] as const,
   membership: (userId: string, id: string) => ["identity", userId, "workspace", id, "membership"] as const,
+  members: (userId: string, id: string) => ["identity", userId, "workspace", id, "members"] as const,
+  invitations: (userId: string, id: string) => ["identity", userId, "workspace", id, "invitations"] as const,
+  teams: (userId: string, id: string) => ["identity", userId, "workspace", id, "teams"] as const,
 };
 
 export function useWorkspaces() {
@@ -58,4 +61,43 @@ export function useUpdateWorkspace(id: string) {
       await client.invalidateQueries({ queryKey: keys.workspaces(identity.id) });
     },
   });
+}
+
+/** Every member, page by page (cursor pages of 100; the MVP scale is under 50 members, §K). */
+export function useMembers(id: string) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: keys.members(identity.id, id),
+    queryFn: ({ pageParam, signal }) => tenancyApi.listMembers(id, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
+export function useInvitations(id: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: keys.invitations(identity.id, id),
+    queryFn: ({ pageParam, signal }) => tenancyApi.listInvitations(id, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    enabled,
+  });
+}
+
+export function useTeams(id: string) {
+  const { identity } = useSession();
+  return useQuery({ queryKey: keys.teams(identity.id, id), queryFn: ({ signal }) => tenancyApi.listTeams(id, signal) });
+}
+
+/**
+ * One mutation hook for the Members, Invitations and Teams screens. After the server confirms (or refuses with a
+ * conflict), the affected lists are refetched, so the screen always shows server state (ui-ux §12).
+ */
+export function useTenancyCommand<I, O>(id: string, run: (input: I) => Promise<O>, refresh: ReadonlyArray<"members" | "invitations" | "teams" | "membership">) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  const reload = () =>
+    Promise.all(refresh.map((name) => client.invalidateQueries({ queryKey: keys[name](identity.id, id) })));
+  return useMutation({ mutationFn: run, onSettled: reload });
 }

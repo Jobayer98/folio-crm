@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { membershipStatuses, workspaceRoles, type WorkspaceRole } from "@folio/contracts/tenancy";
+import {
+  invitationRoles,
+  membershipStatuses,
+  workspaceRoles,
+  type InvitationRole,
+  type MembershipStatus,
+  type WorkspaceRole,
+} from "@folio/contracts/tenancy";
 
 // Swagger mirrors of docs/openapi/modules/tenancy/schemas.yaml for the D13 migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/tenancy, not these classes.
@@ -77,4 +84,76 @@ export class UpdateMembershipInput {
   @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) expectedVersion!: number;
   @ApiPropertyOptional(role) role?: WorkspaceRole;
   @ApiPropertyOptional({ type: String, enum: ["DEACTIVATED"] }) status?: "DEACTIVATED";
+}
+
+const invitationRole = { enum: invitationRoles, enumName: "InvitationRole" } as const;
+const uuidString = { type: String, format: "uuid" } as const;
+const instantString = { type: String, format: "date-time" } as const;
+
+export class CreateInvitationInput {
+  @ApiProperty({ type: String, format: "email", maxLength: 254 }) email!: string;
+  @ApiProperty(invitationRole) role!: InvitationRole;
+}
+export class Invitation {
+  @ApiProperty(uuidString) invitationId!: string;
+  @ApiProperty({ type: String, format: "email", maxLength: 254 }) email!: string;
+  @ApiProperty(invitationRole) role!: InvitationRole;
+  @ApiProperty(uuidString) invitedByMembershipId!: string;
+  @ApiProperty({ type: String, maxLength: 200 }) invitedByName!: string;
+  @ApiProperty(instantString) createdAt!: string;
+  @ApiProperty(instantString) expiresAt!: string;
+  @ApiProperty({ type: Boolean }) expired!: boolean;
+}
+export class InvitationResponse {
+  @ApiProperty({ type: Invitation }) data!: Invitation;
+}
+export class InvitationListResponse {
+  @ApiProperty({ type: [Invitation] }) data!: Invitation[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+export class InvitationTokenInput {
+  @ApiProperty({ type: String, pattern: "^[A-Za-z0-9_-]{43}$" }) token!: string;
+}
+export class InvitationPreview {
+  @ApiProperty({ type: String, maxLength: 200 }) workspaceName!: string;
+  @ApiProperty(invitationRole) role!: InvitationRole;
+  @ApiProperty({ type: String, maxLength: 200 }) invitedByName!: string;
+}
+export class InvitationPreviewResponse {
+  @ApiProperty({ type: InvitationPreview }) data!: InvitationPreview;
+}
+export class InvitationAcceptance {
+  @ApiProperty(uuidString) workspaceId!: string;
+  @ApiProperty(uuidString) membershipId!: string;
+}
+export class InvitationAcceptanceResponse {
+  @ApiProperty({ type: InvitationAcceptance }) data!: InvitationAcceptance;
+}
+export class TeamMember {
+  @ApiProperty(uuidString) membershipId!: string;
+  @ApiProperty({ type: String, maxLength: 200 }) name!: string;
+  @ApiProperty(role) role!: WorkspaceRole;
+  @ApiProperty(membershipStatus) status!: MembershipStatus;
+  @ApiProperty({ type: Boolean }) isManager!: boolean;
+}
+export class Team {
+  @ApiProperty(uuidString) teamId!: string;
+  @ApiProperty({ type: String, maxLength: 200 }) name!: string;
+  @ApiProperty(instantString) createdAt!: string;
+  @ApiProperty({ type: [TeamMember] }) members!: TeamMember[];
+}
+export class TeamResponse {
+  @ApiProperty({ type: Team }) data!: Team;
+}
+export class TeamListResponse {
+  @ApiProperty({ type: [Team] }) data!: Team[];
+}
+export class TeamNameInput {
+  @ApiProperty(name) name!: string;
+}
+export class TeamMemberInput {
+  @ApiProperty({ type: Boolean }) isManager!: boolean;
+}
+export class TeamMemberResponse {
+  @ApiProperty({ type: TeamMember }) data!: TeamMember;
 }

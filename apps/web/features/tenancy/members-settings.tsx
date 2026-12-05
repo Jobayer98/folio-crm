@@ -1,0 +1,351 @@
+"use client";
+import type { WorkspaceRole } from "@folio/contracts/tenancy";
+import { Ellipsis, UserPlus } from "lucide-react";
+import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
+import { ConfirmDialog } from "../../components/shared/confirm-dialog";
+import { ErrorState } from "../../components/shared/error-state";
+import { PageHeader } from "../../components/shared/page-header";
+import { SelectField } from "../../components/shared/select-field";
+import { Toast } from "../../components/shared/toast";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
+import { Skeleton } from "../../components/ui/skeleton";
+import { ApiFailure, failureMessage, tenancyApi, type Member } from "./api";
+import { useWorkspaceId } from "./app-shell";
+import { InvitationsSection, InviteDialog } from "./invitations-section";
+import { roleLabel } from "./labels";
+import { useMembers, useMembership, useTeams, useTenancyCommand } from "./queries";
+
+type Me = { membershipId: string; role: WorkspaceRole; permissions: readonly string[] };
+
+/** Roles the caller may set on this member (BR-TEN-004 and the Admin-on-Admin rule). The server decides regardless. */
+function assignableRoles(me: Me, target: Member): WorkspaceRole[] {
+  if (target.status !== "ACTIVE" || !me.permissions.includes("members.role.update")) return [];
+  if (me.role === "OWNER") return ["OWNER", "ADMIN", "MANAGER", "REP"];
+  return target.role === "MANAGER" || target.role === "REP" ? ["MANAGER", "REP"] : [];
+}
+function canDeactivate(me: Me, target: Member) {
+  if (target.status !== "ACTIVE" || target.membershipId === me.membershipId) return false;
+  if (!me.permissions.includes("members.deactivate")) return false;
+  return me.role === "OWNER" || target.role === "MANAGER" || target.role === "REP";
+}
+
+const failureOf = (error: unknown) =>
+  error ? { message: failureMessage(error), requestId: error instanceof ApiFailure ? error.requestId : undefined } : null;
+
+/** Settings → Members (Tenancy §J): everyone reads; Owner and Admin change roles, deactivate and invite. */
+export function MembersSettings() {
+  const workspaceId = useWorkspaceId();
+  const membership = useMembership(workspaceId);
+  const members = useMembers(workspaceId);
+  const teams = useTeams(workspaceId);
+  const [toast, setToast] = useState<string | null>(null);
+  const dismiss = useCallback(() => setToast(null), []);
+  const [inviting, setInviting] = useState(false);
+  const me = membership.data;
+  const canInvite = Boolean(me?.permissions.includes("invitations.manage"));
+  const withEmail = Boolean(me?.permissions.includes("members.email.read"));
+
+  const teamNames = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const team of teams.data ?? []) {
+      for (const m of team.members) map.set(m.membershipId, [...(map.get(m.membershipId) ?? []), team.name]);
+    }
+    return map;
+  }, [teams.data]);
+  const rows = members.data?.pages.flatMap((page) => page.data) ?? [];
+
+  return (
+    <div className="grid min-w-0 gap-8">
+      <PageHeader
+        title="Members"
+        description="Everyone in this workspace, their role and their teams."
+        actions={
+          canInvite ? (
+            <Button variant="primary" onClick={() => setInviting(true)}>
+              <UserPlus aria-hidden="true" />
+              Invite member
+            </Button>
+          ) : undefined
+        }
+      />
+      {members.isError ? (
+        <ErrorState
+          message={failureMessage(members.error)}
+          requestId={members.error instanceof ApiFailure ? members.error.requestId : undefined}
+          onRetry={() => void members.refetch()}
+        />
+      ) : !members.data || !me ? (
+        <div className="grid gap-2" role="status" aria-label="Loading members">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-12" />
+          ))}
+        </div>
+      ) : (
+        <section aria-labelledby="members-title" className="grid min-w-0 gap-3">
+          <h2 id="members-title" className="m-0 text-base font-semibold">
+            {rows.length === 1 ? "1 member" : `${rows.length} members`}
+          </h2>
+          <section
+            // relative: the sr-only header label is absolutely positioned and must be clipped by this region.
+            className="relative min-w-0 overflow-x-auto rounded-control border border-border-subtle"
+            aria-labelledby="members-title"
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard (WCAG 2.1.1).
+            tabIndex={0}
+          >
+            <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+              <thead className="bg-surface-subtle text-xs font-medium text-ink-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Name</th>
+                  {withEmail && <th scope="col" className="px-4 py-2.5 font-medium">Email</th>}
+                  <th scope="col" className="px-4 py-2.5 font-medium">Role</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Status</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Teams</th>
+                  <th scope="col" className="w-14 px-2 py-2.5 font-medium">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((member) => (
+                  <MemberRow
+                    key={member.membershipId}
+                    member={member}
+                    me={me}
+                    withEmail={withEmail}
+                    teams={teamNames.get(member.membershipId) ?? []}
+                    onDone={setToast}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </section>
+          {members.hasNextPage && (
+            <div>
+              <Button size="sm" disabled={members.isFetchingNextPage} onClick={() => void members.fetchNextPage()}>
+                {members.isFetchingNextPage ? "Loading…" : "Show more members"}
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
+      {canInvite && me && <InvitationsSection workspaceId={workspaceId} callerRole={me.role} onDone={setToast} />}
+      {canInvite && me && (
+        <InviteDialog
+          open={inviting}
+          onOpenChange={setInviting}
+          workspaceId={workspaceId}
+          callerRole={me.role}
+          onDone={setToast}
+        />
+      )}
+      <Toast message={toast} onDismiss={dismiss} />
+    </div>
+  );
+}
+
+function MemberRow({
+  member,
+  me,
+  withEmail,
+  teams,
+  onDone,
+}: {
+  member: Member;
+  me: Me;
+  withEmail: boolean;
+  teams: string[];
+  onDone: (message: string) => void;
+}) {
+  const workspaceId = useWorkspaceId();
+  const [dialog, setDialog] = useState<"role" | "deactivate" | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const roles = assignableRoles(me, member);
+  const deactivatable = canDeactivate(me, member);
+  const self = member.membershipId === me.membershipId;
+  return (
+    <tr className="border-t border-border-subtle align-top">
+      <td className="max-w-72 px-4 py-3">
+        <span className="font-medium text-ink [overflow-wrap:anywhere]">{member.name}</span>
+        {self && <span className="ml-2 text-xs text-ink-subtle">(you)</span>}
+      </td>
+      {withEmail && <td className="max-w-64 px-4 py-3 text-ink-muted [overflow-wrap:anywhere]">{member.email}</td>}
+      <td className="px-4 py-3">
+        <Badge>{roleLabel[member.role]}</Badge>
+      </td>
+      <td className="px-4 py-3">
+        {member.status === "ACTIVE" ? (
+          <span className="text-ink-muted">Active</span>
+        ) : (
+          <Badge tone="warning">Deactivated</Badge>
+        )}
+      </td>
+      <td className="max-w-56 px-4 py-3 text-ink-muted [overflow-wrap:anywhere]">
+        {teams.length ? teams.join(", ") : <span className="text-ink-subtle">None</span>}
+      </td>
+      <td className="px-2 py-2">
+        {(roles.length > 0 || deactivatable) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button ref={trigger} variant="ghost" size="icon" className="size-9" aria-label={`Actions for ${member.name}`}>
+                <Ellipsis aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {roles.length > 0 && <DropdownMenuItem onSelect={() => setDialog("role")}>Change role…</DropdownMenuItem>}
+              {deactivatable && (
+                <DropdownMenuItem className="text-danger" onSelect={() => setDialog("deactivate")}>
+                  Deactivate…
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {dialog === "role" && (
+          <RoleDialog
+            member={member}
+            roles={roles}
+            workspaceId={workspaceId}
+            returnFocusTo={trigger}
+            onClose={() => setDialog(null)}
+            onDone={onDone}
+          />
+        )}
+        {dialog === "deactivate" && (
+          <DeactivateDialog
+            member={member}
+            workspaceId={workspaceId}
+            returnFocusTo={trigger}
+            onClose={() => setDialog(null)}
+            onDone={onDone}
+          />
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function RoleDialog({
+  member,
+  roles,
+  workspaceId,
+  returnFocusTo,
+  onClose,
+  onDone,
+}: {
+  member: Member;
+  roles: WorkspaceRole[];
+  workspaceId: string;
+  returnFocusTo: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const [role, setRole] = useState<WorkspaceRole>(member.role);
+  const change = useTenancyCommand(
+    workspaceId,
+    (next: WorkspaceRole) => tenancyApi.updateMember(workspaceId, member.membershipId, { expectedVersion: member.version, role: next }),
+    ["members", "teams", "membership"],
+  );
+  const loses = member.role === "MANAGER" && role !== "MANAGER";
+  return (
+    <Dialog open onOpenChange={(open) => !open && !change.isPending && onClose()}>
+      <DialogContent
+        title="Change role"
+        description={<>Choose the role for {member.name}.</>}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocusTo.current?.focus();
+        }}
+      >
+        <form
+          className="grid gap-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            change.mutate(role, {
+              onSuccess: () => {
+                onDone(`${member.name} is now ${roleLabel[role]}.`);
+                onClose();
+              },
+            });
+          }}
+        >
+          <SelectField
+            id={`role-${member.membershipId}`}
+            label="Role"
+            value={role}
+            onChange={(event) => setRole(event.target.value as WorkspaceRole)}
+            options={roles.map((value) => ({ value, label: roleLabel[value] }))}
+            hint={
+              loses
+                ? "They will stop managing their teams and see only their own records."
+                : "Owners and Admins manage the workspace; Managers see their teams' records; Reps see their own."
+            }
+          />
+          {change.error && (
+            <ErrorState
+              tone={change.error instanceof ApiFailure && change.error.status === 409 ? "warning" : "danger"}
+              message={failureMessage(change.error)}
+              requestId={change.error instanceof ApiFailure ? change.error.requestId : undefined}
+            />
+          )}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button disabled={change.isPending}>Cancel</Button>
+            </DialogClose>
+            <Button type="submit" variant="primary" disabled={change.isPending || role === member.role}>
+              {change.isPending ? "Saving…" : "Change role"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DeactivateDialog({
+  member,
+  workspaceId,
+  returnFocusTo,
+  onClose,
+  onDone,
+}: {
+  member: Member;
+  workspaceId: string;
+  returnFocusTo: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const deactivate = useTenancyCommand(
+    workspaceId,
+    () => tenancyApi.updateMember(workspaceId, member.membershipId, { expectedVersion: member.version, status: "DEACTIVATED" }),
+    ["members", "teams"],
+  );
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={`Deactivate ${member.name}?`}
+      description="They lose access to this workspace immediately. Their records and team memberships stay. To restore access, invite them again."
+      confirmLabel="Deactivate"
+      pendingLabel="Deactivating…"
+      pending={deactivate.isPending}
+      error={failureOf(deactivate.error)}
+      returnFocusTo={returnFocusTo}
+      onConfirm={() =>
+        deactivate.mutate(undefined, {
+          onSuccess: () => {
+            onDone(`${member.name} was deactivated.`);
+            onClose();
+          },
+        })
+      }
+    />
+  );
+}

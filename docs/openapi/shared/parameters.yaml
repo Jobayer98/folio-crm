@@ -34,3 +34,17 @@ MembershipId:
   schema:
     type: "string"
     format: "uuid"
+TeamId:
+  name: "teamId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
+InvitationId:
+  name: "invitationId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

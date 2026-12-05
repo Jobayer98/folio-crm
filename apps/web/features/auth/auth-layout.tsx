@@ -9,6 +9,7 @@ const brandLabels = {
   recovery: "Account recovery",
   workspaces: "Your workspaces",
   onboarding: "Set up your workspace",
+  invitation: "Join a workspace",
 };
 
 export function AuthLayout({ mode, children }: { mode: keyof typeof brandLabels; children: ReactNode }) {

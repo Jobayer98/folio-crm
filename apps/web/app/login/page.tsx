@@ -14,6 +14,12 @@ export default function Login() {
   const [identity, setIdentity] = useState<Identity | null>();
   const [pending, setPending] = useState(true);
   const [error, setErrorMessage] = useState("");
+  // An invitee sent here from /invitations/accept carries the link secret in the fragment, never in the query.
+  const [invitation, setInvitation] = useState<string | null>(null);
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.hash.slice(1)).get("invitation");
+    setInvitation(value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : null);
+  }, []);
   const task = useRef<AbortController | null>(null);
   const channel = useRef<BroadcastChannel | null>(null);
   const {
@@ -100,8 +106,8 @@ export default function Login() {
           <p role="status">
             Signed in as {identity.name} ({identity.email}).
           </p>
-          <Link className="primary-action" href="/workspaces">
-            Continue to your workspace
+          <Link className="primary-action" href={invitation ? `/invitations/accept#token=${invitation}` : "/workspaces"}>
+            {invitation ? "Continue to your invitation" : "Continue to your workspace"}
           </Link>
           <button className="secondary-action" type="button" disabled={pending} onClick={() => void run({ kind: "logout" })}>
             {pending ? "Signing out…" : "Sign out"}

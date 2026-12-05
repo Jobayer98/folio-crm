@@ -24,7 +24,7 @@ const widths = [320, 375, 768, 1024, 1440];
 
 // TC-TEN-009 Browser: onboarding, workspace switch data clearing, general settings, shell responsiveness.
 // Covers AC-TEN-010 (switch clears and stops requesting the previous workspace), and the UI side of AC-TEN-001,
-// AC-TEN-011, AC-TEN-013 and AC-TEN-052. Members, invitations, teams and acceptance join this test in M03-C04.
+// AC-TEN-011, AC-TEN-013 and AC-TEN-052. Members, invitations, teams and acceptance are in tenancy-members-browser.test.mjs.
 test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", async (t) => {
   const credentials = {
     PGDATABASE: "folio_tenancy_ui_test",

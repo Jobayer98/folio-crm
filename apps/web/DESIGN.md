@@ -4,7 +4,7 @@ Status: Approved by the owner with M03-C01 on 2026-12-05. Extracted from the app
 
 ## Brief
 - **Users:** owners, admins, managers and reps in small agencies, retailers and B2B teams. Daily work tool, mostly desktop and laptop (1280–1440 px), sometimes a phone between meetings (from 320 px).
-- **Key tasks now (M03):** create a workspace, move between workspaces, read and change workspace settings. Later: lists, records, the pipeline board.
+- **Key tasks now (M03):** create a workspace, move between workspaces, read and change workspace settings, see and manage members, invite people, organize teams, accept an invitation. Later: lists, records, the pipeline board.
 - **Axes:** work tool, not marketing. Medium-compact density, conventional navigation (sidebar plus content), restrained colour, consistency over novelty.
 - **References (principles only, ui-ux §2):** Linear for hierarchy and quiet chrome; Attio and HubSpot for CRM structure; Stripe for forms and settings. Nothing is copied.
 
@@ -41,9 +41,13 @@ Status: Approved by the owner with M03-C01 on 2026-12-05. Extracted from the app
 
 ## Components
 - **Library:** shadcn/ui pattern on Radix primitives (`radix-ui`), Lucide icons, Tailwind utilities mapped to the tokens (no preflight). Primitives in `components/ui`, shared compositions in `components/shared`, domain UI in `features/<module>`.
-- **Buttons:** one primary per view; secondary bordered; ghost for toolbar icons. Heights 40 px (32 px small). Label names the action ("Create workspace", "Save changes"). Pending: disabled plus a verb in progress ("Creating…").
+- **Buttons:** one primary per view; secondary bordered; ghost for toolbar icons; `danger` (solid `--danger`) only as the confirm button of a destructive dialog. Heights 40 px (32 px small). Label names the action ("Create workspace", "Save changes", "Revoke invitation"). Pending: disabled plus a verb in progress ("Creating…").
 - **Forms:** persistent labels above fields, hint text below, error below in danger with `aria-describedby`. Native `select` for long code lists (currency, time zone, country) so type-ahead and screen readers work everywhere. Disabled fields explain why in the hint.
 - **Menus:** Radix Dropdown Menu; items 36 px min; current item marked with a check icon and `aria-current`-equivalent text for screen readers.
+- **Dialogs (M03-C04):** Radix Dialog, centred, `min(28rem, 100vw - 2rem)`, 24 px padding, overlay shadow. Title 16 px semibold, description muted. Footer: actions right-aligned with the primary last from 768 px, stacked full width below. Destructive confirmations use `role="alertdialog"`, name the effect, focus Cancel first, show the server's error in place and close only after the server confirms. Focus returns to the opener, or to the row's menu button when opened from a menu.
+- **Tables:** bordered container on `--surface`, header row on `--surface-subtle` in 12 px muted text, 12 px cell padding, dividers `--border-subtle`. Wide tables scroll inside their own keyboard-focusable region (`relative`, so visually hidden labels are clipped); the page never scrolls sideways. Long names and emails wrap, never truncate. Row actions sit in a trailing "⋯" menu named "Actions for {name}".
+- **Settings sections:** tabs under the header (General, Members, Teams) with a 2 px `--action` underline on the current page and `aria-current`; they scroll sideways on narrow screens. Lists of things (invitations, team members) use divided rows inside a bordered panel; teams are bordered panels with the add-member form in a `--surface-subtle` footer.
+- **Empty states:** dashed `--border-subtle` panel, muted icon, a title, one sentence, and the next action only for roles that may take it.
 - **Badges:** roles in neutral; "Erasure scheduled" in warning. Never colour alone: badges always carry text.
 - **Feedback:** success toast (polite live region, bottom right, 4 s) only after the server confirms; inline alert for errors with Retry and "Reference: {requestId}".
 - **States required:** loading skeleton, empty, error with retry, read-only (permission), conflict (409 reload), session expired (back to sign in).

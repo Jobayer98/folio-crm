@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, and members. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -15,7 +15,7 @@ tags:
     description: "Account registration, email verification and session management."
   -
     name: "tenancy"
-    description: "Workspaces, memberships and workspace settings."
+    description: "Workspaces, settings, memberships, invitations and teams."
 security: []
 paths:
   "/api/v1/health/live":
@@ -50,6 +50,22 @@ paths:
     $ref: "./modules/tenancy/paths.yaml#/memberships"
   "/api/v1/workspaces/{workspaceId}/memberships/{membershipId}":
     $ref: "./modules/tenancy/paths.yaml#/membership"
+  "/api/v1/workspaces/{workspaceId}/invitations":
+    $ref: "./modules/tenancy/paths.yaml#/invitations"
+  "/api/v1/workspaces/{workspaceId}/invitations/{invitationId}":
+    $ref: "./modules/tenancy/paths.yaml#/invitation"
+  "/api/v1/workspaces/{workspaceId}/invitations/{invitationId}/resend":
+    $ref: "./modules/tenancy/paths.yaml#/invitationResend"
+  "/api/v1/invitations/preview":
+    $ref: "./modules/tenancy/paths.yaml#/invitationPreview"
+  "/api/v1/invitations/accept":
+    $ref: "./modules/tenancy/paths.yaml#/invitationAccept"
+  "/api/v1/workspaces/{workspaceId}/teams":
+    $ref: "./modules/tenancy/paths.yaml#/teams"
+  "/api/v1/workspaces/{workspaceId}/teams/{teamId}":
+    $ref: "./modules/tenancy/paths.yaml#/team"
+  "/api/v1/workspaces/{workspaceId}/teams/{teamId}/members/{membershipId}":
+    $ref: "./modules/tenancy/paths.yaml#/teamMember"
 components:
   schemas:
     ErrorDetail:
@@ -106,6 +122,23 @@ components:
     MemberListResponse: {$ref: "./modules/tenancy/schemas.yaml#/MemberListResponse"}
     MemberResponse: {$ref: "./modules/tenancy/schemas.yaml#/MemberResponse"}
     UpdateMembershipInput: {$ref: "./modules/tenancy/schemas.yaml#/UpdateMembershipInput"}
+    InvitationRole: {$ref: "./modules/tenancy/schemas.yaml#/InvitationRole"}
+    CreateInvitationInput: {$ref: "./modules/tenancy/schemas.yaml#/CreateInvitationInput"}
+    Invitation: {$ref: "./modules/tenancy/schemas.yaml#/Invitation"}
+    InvitationResponse: {$ref: "./modules/tenancy/schemas.yaml#/InvitationResponse"}
+    InvitationListResponse: {$ref: "./modules/tenancy/schemas.yaml#/InvitationListResponse"}
+    InvitationTokenInput: {$ref: "./modules/tenancy/schemas.yaml#/InvitationTokenInput"}
+    InvitationPreview: {$ref: "./modules/tenancy/schemas.yaml#/InvitationPreview"}
+    InvitationPreviewResponse: {$ref: "./modules/tenancy/schemas.yaml#/InvitationPreviewResponse"}
+    InvitationAcceptance: {$ref: "./modules/tenancy/schemas.yaml#/InvitationAcceptance"}
+    InvitationAcceptanceResponse: {$ref: "./modules/tenancy/schemas.yaml#/InvitationAcceptanceResponse"}
+    TeamMember: {$ref: "./modules/tenancy/schemas.yaml#/TeamMember"}
+    Team: {$ref: "./modules/tenancy/schemas.yaml#/Team"}
+    TeamResponse: {$ref: "./modules/tenancy/schemas.yaml#/TeamResponse"}
+    TeamListResponse: {$ref: "./modules/tenancy/schemas.yaml#/TeamListResponse"}
+    TeamNameInput: {$ref: "./modules/tenancy/schemas.yaml#/TeamNameInput"}
+    TeamMemberInput: {$ref: "./modules/tenancy/schemas.yaml#/TeamMemberInput"}
+    TeamMemberResponse: {$ref: "./modules/tenancy/schemas.yaml#/TeamMemberResponse"}
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"
@@ -117,6 +150,10 @@ components:
       $ref: "./shared/parameters.yaml#/WorkspaceId"
     MembershipId:
       $ref: "./shared/parameters.yaml#/MembershipId"
+    TeamId:
+      $ref: "./shared/parameters.yaml#/TeamId"
+    InvitationId:
+      $ref: "./shared/parameters.yaml#/InvitationId"
   headers:
     RequestId:
       $ref: "./shared/headers.yaml#/RequestId"

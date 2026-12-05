@@ -59,7 +59,8 @@ export function assertBrowserCommand(req: Request) {
   ) {
     throw authError(403, "FORBIDDEN", "Refresh the page and try again.");
   }
-  if (!req.is("application/json") || Object.keys(req.query).length) {
+  // A body must be JSON; a command without a body (DELETE, resend) has no Content-Type, and `req.is` is then null.
+  if (req.is("application/json") === false || Object.keys(req.query).length) {
     throw authError(400, "INVALID_INPUT", "Send a JSON body without query parameters.");
   }
 }

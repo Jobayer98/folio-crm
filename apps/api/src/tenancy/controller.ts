@@ -40,25 +40,10 @@ import {
 } from "./types.js";
 import { Memberships } from "./memberships.js";
 import { RequirePermission, actorOf } from "./pipeline.js";
+import { invalid, noQuery } from "./http.js";
 import { Workspaces } from "./workspaces.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-interface ValidationFailure {
-  issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; code: string; message: string }>;
-}
-function invalid(error: ValidationFailure) {
-  const details = Object.fromEntries(
-    error.issues.map((issue) => [
-      String(issue.path[0] ?? "body"),
-      issue.code === "unrecognized_keys" ? "Unexpected fields." : issue.message,
-    ]),
-  );
-  return apiError(400, "INVALID_INPUT", "Check the details and try again.", details);
-}
-function noQuery(req: Request) {
-  if (Object.keys(req.query).length) throw apiError(400, "INVALID_INPUT", "Unexpected query parameters.");
-}
 
 const read = () =>
   applyDecorators(

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { users } from "@folio/database/schema/auth";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { Database } from "../platform/public.js";
 
 export interface UserDescription {
@@ -10,8 +10,8 @@ export interface UserDescription {
 }
 
 /**
- * Identity's `describeUsers` (REQ-IDN-012, brought forward from M03-C04 for the member list). Returns name and email
- * for the given IDs only; callers decide who may see the email (Tenancy REQ-TEN-011).
+ * Identity's directory for Tenancy (REQ-IDN-012): `describeUsers` for member lists and `findUserByEmail` for
+ * invitations. Callers decide who may see an email (Tenancy REQ-TEN-011).
  */
 @Injectable()
 export class IdentityDirectory {
@@ -24,5 +24,14 @@ export class IdentityDirectory {
       .from(users)
       .where(inArray(users.id, [...new Set(ids)]));
     return new Map(rows.map((row) => [row.id, row]));
+  }
+
+  /** The account registered with this normalized email, if any. Callers pass an already normalized address. */
+  async findUserByEmail(normalizedEmail: string): Promise<string | undefined> {
+    const [row] = await this.database.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.normalizedEmail, normalizedEmail));
+    return row?.id;
   }
 }

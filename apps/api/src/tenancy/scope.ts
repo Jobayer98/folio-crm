@@ -1,14 +1,37 @@
+import { teamMembers } from "@folio/database/schema/tenancy";
+import { and, eq, inArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import type { Transaction } from "../platform/public.js";
 import type { ActorContext } from "./pipeline.js";
 
 /** Which records' owners an actor may see (Tenancy §H, BR-TEN-010). */
 export type VisibilityScope = { all: true } | { all: false; membershipIds: string[] };
 
+const managed = alias(teamMembers, "managed");
+
 /**
- * Owner and Admin: everything. Rep: their own records. Manager: their own plus every member (any status) of the
- * teams they manage; teams arrive in M03-C04, so until then a Manager's scope is their own records only, which is
- * the narrower, safe side (AC-TEN-018 is completed in M03-C04). Never cached across requests.
+ * Owner and Admin: everything. Rep: their own records. Manager: their own plus every member, in any status, of the
+ * teams where they hold the team-manager flag (AC-TEN-018, WF-16.AC3). Read inside the caller's unit of work, which
+ * carries the workspace context, so a team change or a cleared flag applies on the next request (AC-TEN-030,
+ * AC-TEN-045). Never cached across requests (§H). One query on the `team_members_scope` index.
  */
-export function visibilityScope(actor: ActorContext): VisibilityScope {
+export async function visibilityScope(tx: Transaction, actor: ActorContext): Promise<VisibilityScope> {
   if (actor.role === "OWNER" || actor.role === "ADMIN") return { all: true };
-  return { all: false, membershipIds: [actor.membershipId] };
+  if (actor.role !== "MANAGER") return { all: false, membershipIds: [actor.membershipId] };
+  const teams = tx
+    .select({ teamId: managed.teamId })
+    .from(managed)
+    .where(
+      and(
+        eq(managed.workspaceId, actor.workspaceId),
+        eq(managed.membershipId, actor.membershipId),
+        eq(managed.isManager, true),
+      ),
+    );
+  const rows = await tx
+    .selectDistinct({ membershipId: teamMembers.membershipId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.workspaceId, actor.workspaceId), inArray(teamMembers.teamId, teams)));
+  const ids = new Set([actor.membershipId, ...rows.map((row) => row.membershipId)]);
+  return { all: false, membershipIds: [...ids].sort() };
 }

@@ -1,8 +1,11 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
+import { MailSender } from "../platform/public.js";
 import { unavailable, webOrigin } from "./http.js";
 
 @Injectable()
 export class LocalMail {
+  constructor(@Inject(MailSender) private readonly sender: MailSender) {}
+
   async sendVerification(email: string, token: string) {
     const link = `${webOrigin()}/verify#token=${token}`;
     await this.send(email, "Verify your Folio CRM email",
@@ -16,24 +19,8 @@ export class LocalMail {
   }
 
   private async send(email: string, subject: string, message: string) {
-    if (process.env.NODE_ENV === "production") throw unavailable();
-    const port = Number(process.env.MAILPIT_PORT ?? 58025);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw unavailable();
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/api/v1/send`, {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(4000),
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          From: { Email: "accounts@folio.test", Name: "Folio CRM" },
-          To: [{ Email: email }],
-          Subject: subject,
-          Text: message,
-        }),
-      });
-      await response.body?.cancel();
-      if (!response.ok) throw unavailable();
+      await this.sender.send({ to: email, subject, text: message });
     } catch {
       throw unavailable();
     }

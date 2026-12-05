@@ -6,12 +6,16 @@ export type Workspace = Schema["Workspace"];
 export type WorkspaceSummary = Schema["WorkspaceSummary"];
 export type Membership = Schema["MyMembership"];
 export type Identity = Schema["IdentityData"];
+export type Member = Schema["Member"];
+export type Invitation = Schema["Invitation"];
+export type Team = Schema["Team"];
+export type TeamMember = Schema["TeamMember"];
 
 const messages: Record<string, string> = {
   INVALID_INPUT: "Check the highlighted fields and try again.",
   UNAUTHORIZED: "Your session has ended. Sign in again to continue.",
   FORBIDDEN: "You do not have permission to do this.",
-  NOT_FOUND: "This workspace is not available to you.",
+  NOT_FOUND: "This item is no longer available. The list has been refreshed.",
   WORKSPACE_LIMIT: "You already own the maximum of 10 workspaces.",
   IDEMPOTENCY_CONFLICT: "This request was already used. Refresh the page and try again.",
   VERSION_CONFLICT: "Someone changed these settings while you were editing. The latest values are shown.",
@@ -19,6 +23,15 @@ const messages: Record<string, string> = {
   RATE_LIMITED: "Too many attempts. Wait a while and try again.",
   UNAVAILABLE: "The service is temporarily unavailable. Try again in a moment.",
   PAYLOAD_TOO_LARGE: "The request is too large.",
+  LAST_OWNER: "A workspace needs at least one active Owner. Promote someone else first.",
+  MEMBERSHIP_DEACTIVATED: "This member is deactivated. Invite them again to restore access.",
+  ALREADY_MEMBER: "This person is already a member of the workspace.",
+  INVITATION_NOT_PENDING: "This invitation was already accepted or revoked. The list has been refreshed.",
+  INVITATION_INVALID: "This invitation is no longer valid. Ask for a new one.",
+  INVITATION_EMAIL_MISMATCH: "This invitation is for another email address. Sign in with that address.",
+  DUPLICATE_NAME: "Another team already has this name.",
+  NOT_MANAGER_ROLE: "Only members with the Manager role can manage a team.",
+  INACTIVE_MEMBER: "Only active members can join a team.",
 };
 
 /** A failed API call with the server's error code, field errors and request reference (Platform §J). */
@@ -40,7 +53,7 @@ export function failureMessage(error: unknown) {
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST" | "PATCH";
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   idempotencyKey?: string;
   signal?: AbortSignal;
@@ -88,6 +101,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       body?.error?.details ?? {},
     );
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
@@ -106,4 +120,58 @@ export const tenancyApi = {
     ),
   getMyMembership: (id: string, signal?: AbortSignal) =>
     request<Schema["MyMembershipResponse"]>(`/api/v1/workspaces/${id}/me`, { signal }).then((r) => r.data),
+  listMembers: (id: string, cursor: string | null, signal?: AbortSignal) =>
+    request<Schema["MemberListResponse"]>(
+      `/api/v1/workspaces/${id}/memberships?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      { signal },
+    ),
+  updateMember: (id: string, membershipId: string, input: Schema["UpdateMembershipInput"]) =>
+    request<Schema["MemberResponse"]>(`/api/v1/workspaces/${id}/memberships/${membershipId}`, {
+      method: "PATCH",
+      body: input,
+    }).then((r) => r.data),
+  listInvitations: (id: string, cursor: string | null, signal?: AbortSignal) =>
+    request<Schema["InvitationListResponse"]>(
+      `/api/v1/workspaces/${id}/invitations?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      { signal },
+    ),
+  createInvitation: (id: string, input: Schema["CreateInvitationInput"]) =>
+    request<Schema["InvitationResponse"]>(`/api/v1/workspaces/${id}/invitations`, { method: "POST", body: input }).then(
+      (r) => r.data,
+    ),
+  resendInvitation: (id: string, invitationId: string) =>
+    request<Schema["InvitationResponse"]>(`/api/v1/workspaces/${id}/invitations/${invitationId}/resend`, {
+      method: "POST",
+    }).then((r) => r.data),
+  revokeInvitation: (id: string, invitationId: string) =>
+    request<void>(`/api/v1/workspaces/${id}/invitations/${invitationId}`, { method: "DELETE" }),
+  previewInvitation: (token: string, signal?: AbortSignal) =>
+    request<Schema["InvitationPreviewResponse"]>("/api/v1/invitations/preview", {
+      method: "POST",
+      body: { token },
+      signal,
+    }).then((r) => r.data),
+  acceptInvitation: (token: string) =>
+    request<Schema["InvitationAcceptanceResponse"]>("/api/v1/invitations/accept", { method: "POST", body: { token } }).then(
+      (r) => r.data,
+    ),
+  listTeams: (id: string, signal?: AbortSignal) =>
+    request<Schema["TeamListResponse"]>(`/api/v1/workspaces/${id}/teams`, { signal }).then((r) => r.data),
+  createTeam: (id: string, name: string) =>
+    request<Schema["TeamResponse"]>(`/api/v1/workspaces/${id}/teams`, { method: "POST", body: { name } }).then(
+      (r) => r.data,
+    ),
+  renameTeam: (id: string, teamId: string, name: string) =>
+    request<Schema["TeamResponse"]>(`/api/v1/workspaces/${id}/teams/${teamId}`, { method: "PATCH", body: { name } }).then(
+      (r) => r.data,
+    ),
+  deleteTeam: (id: string, teamId: string) =>
+    request<void>(`/api/v1/workspaces/${id}/teams/${teamId}`, { method: "DELETE" }),
+  putTeamMember: (id: string, teamId: string, membershipId: string, isManager: boolean) =>
+    request<Schema["TeamMemberResponse"]>(`/api/v1/workspaces/${id}/teams/${teamId}/members/${membershipId}`, {
+      method: "PUT",
+      body: { isManager },
+    }).then((r) => r.data),
+  removeTeamMember: (id: string, teamId: string, membershipId: string) =>
+    request<void>(`/api/v1/workspaces/${id}/teams/${teamId}/members/${membershipId}`, { method: "DELETE" }),
 };

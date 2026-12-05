@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { registration } from "./auth.js";
 
 // Browser-safe wire validation for Tenancy (Tenancy specification BR-TEN-020, BR-TEN-021, TA-1; Platform §4).
 // The server re-validates with these same schemas; database constraints back the durable invariants.
@@ -115,3 +116,38 @@ export const listMembershipsQuery = z.strictObject({
     .optional(),
 });
 export type ListMembershipsQuery = z.infer<typeof listMembershipsQuery>;
+
+const limit = z
+  .string()
+  .regex(/^[1-9][0-9]{0,2}$/, "Use a whole number from 1 to 100.")
+  .transform(Number)
+  .refine((value) => value <= 100, "Use a whole number from 1 to 100.");
+
+/** Invitations grant Admin, Manager or Rep, never Owner (BR-TEN-012). */
+export const invitationRoles = ["ADMIN", "MANAGER", "REP"] as const;
+export type InvitationRole = (typeof invitationRoles)[number];
+
+/** `createInvitation`: the address is normalized exactly like a registration email (BR-TEN-013, users.normalized_email). */
+export const createInvitationInput = z.strictObject({
+  email: registration.shape.email,
+  role: z.enum(invitationRoles, { error: "Choose Admin, Manager or Rep." }),
+});
+export type CreateInvitationInput = z.infer<typeof createInvitationInput>;
+
+/** `listInvitations` query string. */
+export const listInvitationsQuery = z.strictObject({
+  cursor: z.string().min(1).max(512).optional(),
+  limit: limit.optional(),
+});
+export type ListInvitationsQuery = z.infer<typeof listInvitationsQuery>;
+
+/** `previewInvitation` and `acceptInvitation`: the 256-bit link secret, base64url (43 characters). */
+export const invitationTokenInput = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
+
+/** `createTeam` and `renameTeam`: same name rule as workspaces (BR-TEN-021, §F). */
+export const teamNameInput = z.strictObject({ name });
+export type TeamNameInput = z.infer<typeof teamNameInput>;
+
+/** `putTeamMember`. */
+export const teamMemberInput = z.strictObject({ isManager: z.boolean() });
+export type TeamMemberInput = z.infer<typeof teamMemberInput>;

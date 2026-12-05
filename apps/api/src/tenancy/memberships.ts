@@ -1,15 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { ListMembershipsQuery, MembershipStatus, UpdateMembershipInput, WorkspaceRole } from "@folio/contracts/tenancy";
-import { workspaceMemberships as memberships, workspaces } from "@folio/database/schema/tenancy";
+import { workspaceMemberships as memberships, teamMembers, workspaces } from "@folio/database/schema/tenancy";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { IdentityDirectory } from "../auth/public.js";
 import { Database, apiError, notFound } from "../platform/public.js";
+import { after, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { can } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
 
 const DEFAULT_PAGE = 25;
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const forbidden = () => apiError(403, "FORBIDDEN", "You do not have permission to change this member.");
 
 interface MembershipRow {
@@ -29,49 +29,6 @@ const columns = {
   createdAt: memberships.createdAt,
 };
 
-const microseconds = sql<string>`to_char(${memberships.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
-
-interface Cursor {
-  w: string;
-  s: string;
-  t: string;
-  i: string;
-}
-function encodeCursor(cursor: Cursor) {
-  return Buffer.from(JSON.stringify(cursor)).toString("base64url");
-}
-/** Cursors are bound to the workspace and status filter (same rule as BR-ANL-005). */
-/** True for a calendar-valid UTC instant: rejects 2026-13-45 or 2026-02-30 that the pattern alone accepts. */
-function realInstant(value: string) {
-  const millis = Date.parse(`${value.slice(0, 23)}Z`);
-  return !Number.isNaN(millis) && new Date(millis).toISOString().slice(0, 23) === value.slice(0, 23);
-}
-function decodeCursor(value: string, workspaceId: string, status: string): { at: string; id: string } {
-  const invalid = () => apiError(400, "INVALID_INPUT", "Invalid cursor.", { cursor: "Start again from the first page." });
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
-  } catch {
-    throw invalid();
-  }
-  // Anything but exactly our cursor shape is a 400, never a TypeError or a PostgreSQL cast error (review CR-1).
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw invalid();
-  const cursor = parsed as Partial<Cursor>;
-  const at = cursor.t;
-  if (
-    cursor.w !== workspaceId ||
-    cursor.s !== status ||
-    typeof at !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(at) ||
-    !realInstant(at) ||
-    typeof cursor.i !== "string" ||
-    !uuid.test(cursor.i)
-  ) {
-    throw invalid();
-  }
-  return { at, id: cursor.i };
-}
-
 @Injectable()
 export class Memberships {
   constructor(
@@ -83,17 +40,16 @@ export class Memberships {
   async list(actor: ActorContext, query: ListMembershipsQuery) {
     const limit = query.limit ?? DEFAULT_PAGE;
     const status = query.status ?? "";
-    const after = query.cursor ? decodeCursor(query.cursor, actor.workspaceId, status) : undefined;
+    const position = query.cursor ? decodeCursor(query.cursor, actor.workspaceId, status) : undefined;
     const rows = await this.database.run({ workspaceId: actor.workspaceId }, (tx) =>
       tx
-        .select({ ...columns, position: microseconds })
+        .select({ ...columns, position: microseconds(memberships.createdAt) })
         .from(memberships)
         .where(
           and(
             eq(memberships.workspaceId, actor.workspaceId),
             query.status ? eq(memberships.status, query.status) : undefined,
-            // Keyset on (created_at, id) at the database's microsecond precision; Date would drop microseconds.
-            after ? sql`(${memberships.createdAt}, ${memberships.id}) > (${after.at}::timestamptz, ${after.id}::uuid)` : undefined,
+            position ? after(memberships.createdAt, memberships.id, position) : undefined,
           ),
         )
         .orderBy(asc(memberships.createdAt), asc(memberships.id))
@@ -107,7 +63,7 @@ export class Memberships {
       data: page.map((row) => this.view(row, people.get(row.userId), withEmail)),
       nextCursor:
         rows.length > limit && last
-          ? encodeCursor({ w: actor.workspaceId, s: status, t: last.position, i: last.id })
+          ? encodeCursor(actor.workspaceId, status, { at: last.position, id: last.id })
           : null,
     };
   }
@@ -167,7 +123,22 @@ export class Memberships {
         .where(eq(memberships.id, target.id))
         .returning(columns)) as MembershipRow[];
       if (!row) throw notFound();
-      // M03-C04 clears team-manager flags here when a Manager changes role (BR-TEN-017, AC-TEN-030).
+      // BR-TEN-017 (W6, AC-TEN-030): leaving the Manager role clears every team-manager flag in this transaction. The
+      // target row is locked above, and putTeamMember takes the same lock before setting a flag.
+      const cleared =
+        input.role !== undefined && target.role === "MANAGER" && input.role !== "MANAGER"
+          ? await tx
+              .update(teamMembers)
+              .set({ isManager: false })
+              .where(
+                and(
+                  eq(teamMembers.workspaceId, actor.workspaceId),
+                  eq(teamMembers.membershipId, target.id),
+                  eq(teamMembers.isManager, true),
+                ),
+              )
+              .returning({ teamId: teamMembers.teamId })
+          : [];
       await append(
         tx,
         { type: "MEMBER", workspaceId: actor.workspaceId, membershipId: actor.membershipId },
@@ -182,7 +153,10 @@ export class Memberships {
               action: "membership.role-changed",
               entityType: "membership",
               entityId: target.id,
-              changes: { role: { old: target.role, new: row.role } },
+              changes: {
+                role: { old: target.role, new: row.role },
+                ...(cleared.length ? { managerFlagsCleared: cleared.map((entry) => entry.teamId).sort() } : {}),
+              },
             },
       );
       return { row, caller };

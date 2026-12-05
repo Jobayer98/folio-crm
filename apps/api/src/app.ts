@@ -34,6 +34,7 @@ export async function createApp() {
   app.use(assignRequestId);
   app.use("/api/v1/auth", privateResponse, json({ limit: "256kb" }), invalidJson);
   app.use("/api/v1/workspaces", privateResponse, json({ limit: "256kb" }), invalidJson);
+  app.use("/api/v1/invitations", privateResponse, json({ limit: "256kb" }), invalidJson);
   return app;
 }
 
@@ -44,7 +45,7 @@ export function openapi(app: INestApplication) {
     .addServer("/")
     .addTag("health", "Public API liveness and readiness probes.")
     .addTag("auth", "Public account registration and email verification.")
-    .addTag("tenancy", "Workspaces, memberships and workspace settings.")
+    .addTag("tenancy", "Workspaces, settings, memberships, invitations and teams.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -56,7 +57,8 @@ export function openapi(app: INestApplication) {
   const document = SwaggerModule.createDocument(app, config);
   for (const name of [
     "RegisterInput", "VerifyInput", "LoginInput", "ForgotPasswordInput", "ResetPasswordInput", "SessionCommand",
-    "CreateWorkspaceInput", "UpdateWorkspaceInput", "UpdateMembershipInput",
+    "CreateWorkspaceInput", "UpdateWorkspaceInput", "UpdateMembershipInput", "CreateInvitationInput",
+    "InvitationTokenInput", "TeamNameInput", "TeamMemberInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;
