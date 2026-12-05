@@ -207,7 +207,8 @@ Risk: phone parsing needs a library (`libphonenumber-js`, named in the [validati
 - [x] This specification approved, including BR-CUS-010 industry as free text, BR-CUS-011 required fields, BR-CUS-018 restore rights, the hint rate limit and routes (D33)
 - [x] TA-1 approved and applied to the Tenancy specification (D33)
 - [x] `libphonenumber-js` approved as a production dependency for web and API (D33); version pinned in M04-C02
-- [ ] D01, D02, D03, D14 accepted
+- [x] D01, D02, D14 accepted (D44)
+- [ ] D03 accepted
 - [x] Threat model M04 section accepted (D34)
 - [ ] M03 complete
 

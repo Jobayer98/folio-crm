@@ -44,13 +44,13 @@ From each specification's section N. A module is **Ready** when every box its ne
 
 | Module | Specification | Readiness | Waiting on |
 |---|---|---|---|
-| Identity | Approved (D30), built in M02 | Built; changes planned in M03, M07 | D04, D11, D22, D23; I-1 and I-2 before production; account deletion (legal) |
-| Tenancy | Approved (D30) | Blocked | D01, D02, D14, D22; owned-workspace cap (W3) |
-| Audit | Approved (D32) | Blocked | D01, D14 |
-| Platform | Approved (D32, D35, D37) | Blocked | D01, D14, D22; for M11: W10 and backup location (D08) |
-| Customers | Approved (D33) | Blocked | D01, D02, D03, D14; M03 complete |
-| Leads | Approved (D33) | Blocked | D01, D02, D03, D14; M03 complete |
-| Sales | Approved (D34) | Blocked | D01, D03, D05, D14; M04 complete |
+| Identity | Approved (D30), built in M02 | Built; changes planned in M03, M07 | D04, D11, D23; I-1 and I-2 before production; account deletion (legal) |
+| Tenancy | Approved (D30) | Blocked | Owned-workspace cap (W3) |
+| Audit | Approved (D32) | Ready | — (built from M03-C03) |
+| Platform | Approved (D32, D35, D37) | Ready for M03 | For M11: W10 and backup location (D08) |
+| Customers | Approved (D33) | Blocked | D03; M03 complete |
+| Leads | Approved (D33) | Blocked | D03; M03 complete |
+| Sales | Approved (D34) | Blocked | D03, D05; M04 complete |
 | Engagement | Approved (D35) | Blocked | D06, D07; M05 complete |
 | Analytics | Approved (D36) | Blocked | D05 confirmed; M07 complete |
 
@@ -58,8 +58,8 @@ From each specification's section N. A module is **Ready** when every box its ne
 
 | Milestone | Can start when | Owner decisions it needs |
 |---|---|---|
-| M02 close | M02-C04 approved | — |
-| M03-C01 to C04 | M02 approved | D01, D02, D14, D22; W3 value |
+| M02 close | Done: M02-C04 approved 2026-12-05 (D44) | — |
+| M03-C01 to C04 | M02 approved (done, D44) | W3 value (D01, D02, D14, D22 accepted, D44) |
 | M03-C05 staging | M03-C04 approved | D08 (hosting, domain, budget); D23 (trusted proxies, D42) |
 | M04 | M03 complete | D03 |
 | M05 | M04 complete | D05 |
@@ -74,8 +74,8 @@ From each specification's section N. A module is **Ready** when every box its ne
 
 | # | Decision | Blocks | Where |
 |---|---|---|---|
-| 1 | Approve M02-C04 | Closing M02 | [review log](../review-log.md) |
-| 2 | Accept or change D01 (shared schema and RLS), D02 (fixed roles), D14 (bounded contexts), D22 (shared pool) | M03-C01 | [decisions](../decisions.md) |
+| 1 | Approve M02-C04. **Done 2026-12-05 (D44)** | Closing M02 | [review log](../review-log.md) |
+| 2 | Accept or change D01 (shared schema and RLS), D02 (fixed roles), D14 (bounded contexts), D22 (shared pool). **Accepted 2026-12-05 (D44)** | M03-C01 | [decisions](../decisions.md) |
 | 3 | Set the per-user cap on owned workspaces (W3) | M03-C01 | [Tenancy BR-TEN-022](../modules/tenancy/specification.md) |
 | 4 | Choose hosting, domain and budget (D08); accept D23 | M03-C05 staging, M10 | [deployment](../architecture/deployment.md) |
 | 5 | Accept D03 (unique contact email, one currency) | M04 | [decisions](../decisions.md) |

@@ -18,16 +18,16 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 
 | | |
 |---|---|
-| **Done** | M01 Foundation. M02 Authentication is built and tested, with its last chore awaiting your approval |
+| **Done** | M01 Foundation and M02 Authentication (approved 2026-12-05) |
 | **Users can today (locally)** | Register, verify email, sign in and out, and reset a password |
 | **Not yet** | Workspaces, CRM records, reports, deployment |
 | **Next** | M03: workspaces, roles and teams. The isolation everything else depends on |
-| **Progress** | 6 of 45 chores done, 1 in review. [Details](progress.md) |
-| **Design program** | Full-product design started 2026-12-04. Complete (D42): every MVP module is specified, standards are set, the documents were checked against each other (D40, D42), the roadmap and traceability matrix match the specifications (D41), and design readiness is accepted. M03 waits only on D01, D02, D14, D22 and the workspace cap. [Plan and tracker](planning/design-program.md) |
+| **Progress** | 7 of 45 chores done. [Details](progress.md) |
+| **Design program** | Full-product design started 2026-12-04. Complete (D42): every MVP module is specified, standards are set, the documents were checked against each other (D40, D42), the roadmap and traceability matrix match the specifications (D41), and design readiness is accepted. M03 waits only on the workspace cap (W3); D01, D02, D14 and D22 were accepted 2026-12-05 (D44). [Plan and tracker](planning/design-program.md) |
 
 ```mermaid
 flowchart LR
-  M01[M01 Foundation ✅] --> M02[M02 Auth 🟡] --> M03[M03 Tenancy] --> M04[M04 Customers & leads] --> M05[M05 Sales pipeline]
+  M01[M01 Foundation ✅] --> M02[M02 Auth ✅] --> M03[M03 Tenancy] --> M04[M04 Customers & leads] --> M05[M05 Sales pipeline]
   M05 --> M06[M06 Activities & tasks] --> M07[M07 Reminders & email] --> M08[M08 Search & reports] --> M09[M09 Hardening] --> M10[M10 Release] --> M11[M11 Customer readiness]
 ```
 
@@ -35,11 +35,10 @@ Estimated 25–35 focused development days in total. M11 (workspace erasure) mus
 
 ## Waiting on you
 
-1. **Approve M02-C04** (password recovery) to close M02. Review steps are in the [review log](review-log.md#2026-12-03--m02-c04--review).
-2. **Accept or change D01, D02, D14 and D22, and set the cap on workspaces one user can own (W3).** These are all that block M03-C01.
-3. **Choose hosting, domain and budget (D08) and accept D23** (trusted proxies). Needed for staging (M03-C05) and production (M10).
-4. **Accept D03, D05, D06 and D07, and choose the email provider (D11)** before M04, M05 and M07.
-5. **Answer the legal questions** (jurisdiction, retention, account deletion) and set the erasure waiting period (W10) before real customers; decide Identity gaps I-1 and I-2 before production.
+1. **Set the cap on workspaces one user can own (W3).** This is all that blocks M03-C01.
+2. **Choose hosting, domain and budget (D08) and accept D23** (trusted proxies). Needed for staging (M03-C05) and production (M10).
+3. **Accept D03, D05, D06 and D07, and choose the email provider (D11)** before M04, M05 and M07.
+4. **Answer the legal questions** (jurisdiction, retention, account deletion) and set the erasure waiting period (W10) before real customers; decide Identity gaps I-1 and I-2 before production.
 
 The full list, in the order each decision blocks work, is in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block).
 

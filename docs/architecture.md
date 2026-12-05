@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Proposed (D01, D14 in review). Identity and health are built; other modules arrive with their milestones.
+Status: Proposed; D01 and D14 accepted 2026-12-05 (D44). Identity and health are built; other modules arrive with their milestones.
 
 ## The system in one picture
 

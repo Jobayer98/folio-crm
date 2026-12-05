@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D43 are accepted (2026-12-05). D01–D12 are the proposed baseline the project is built on; D13 and D14 are in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8.
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8.
 
 ## How to read this
 
@@ -14,8 +14,8 @@ The owner decisions still open, in the order each one blocks work, are listed on
 
 | ID | Decision | What it means in practice | Trade-off | Status |
 |---|---|---|---|---|
-| D01 | Shared-schema modular monolith | One application and one database; workspaces share tables but are isolated by workspace ID and row-level security | Low running cost; isolation must be strict and heavily tested | Proposed |
-| D02 | Fixed roles and membership ownership | Owner/Admin/Manager/Rep only; records belong to a member | No custom roles or per-record sharing | Proposed |
+| D01 | Shared-schema modular monolith | One application and one database; workspaces share tables but are isolated by workspace ID and row-level security | Low running cost; isolation must be strict and heavily tested | Accepted by the owner 2026-12-05 (D44) |
+| D02 | Fixed roles and membership ownership | Owner/Admin/Manager/Rep only; records belong to a member | No custom roles or per-record sharing | Accepted by the owner 2026-12-05 (D44) |
 | D03 | Unique active contact email; one currency | Two active contacts cannot share an email in a workspace; one currency per workspace | Shared addresses and multi-currency deferred | Proposed |
 | D04 | Same-origin cookie sign-in with rotating opaque refresh token | Sessions live in secure cookies, never readable by page scripts | Requires CSRF protection and serialized refresh | Proposed (implemented in M02) |
 | D05 | Current-state reports; explicit stage probabilities | Reports reflect deals as they are now; each open stage has a set win probability | Reopening a deal changes past period totals | Proposed — confirm before M08 |
@@ -27,7 +27,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D11 | Local mail catcher until M07, then durable email | Real email only from M07 | No production release before M07 | Proposed (local part implemented) |
 | D12 | API defaults and field limits defined in contracts | Exact payloads are fixed per chore | Reviewed before each implementation | Proposed |
 | D13 | Modular contract-first OpenAPI | API is designed in YAML first; types generated | Generated-file churn; needs runtime tests | In review |
-| D14 | Bounded contexts inside one modular monolith | Strict module ownership enforced by CI | One DB role cannot enforce all ownership; review still needed | In review |
+| D14 | Bounded contexts inside one modular monolith | Strict module ownership enforced by CI | One DB role cannot enforce all ownership; review still needed | Accepted by the owner 2026-12-05 (D44) |
 | D15 | Design the full product, with depth set by release class | MVP modules get full specifications; Post-MVP modules get boundary charters; Advanced gets catalogue entries. Nothing beyond the MVP is built without a later approval | Future modules are less detailed and may need rework when scheduled | Accepted by the owner 2026-12-04 |
 | D16 | Each milestone waits only for its own specifications | M03 starts once Tenancy and Audit are specified and approved, not after the whole design | Later design work may change an earlier module, requiring a forward migration | Accepted by the owner 2026-12-04 |
 | D17 | Reconcile documentation incrementally | Existing docs keep their paths; new kinds of content get new files; no duplicates | The tree differs from the brief's target layout | Accepted by the owner 2026-12-04 |
@@ -35,7 +35,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D19 | Decision status vocabulary | Proposed, In review, Accepted, Rejected, Superseded, Blocked. Owner-stated facts are recorded as Confirmed requirements, not decisions | Brief's "Approved" is written "Accepted" here | In review (applied) |
 | D20 | MVP target customer segments | Which businesses the MVP must serve well | — | Blocked: needs owner input |
 | D21 | Departments, custom roles and record sharing are Post-MVP | MVP keeps fixed roles and teams (D02); departments arrive as a Tenancy extension | Multi-department organizations are served only through teams in the MVP | In review |
-| D22 | One database pool and transaction runner per process | Contexts share one pool and one unit of work instead of creating their own | Small refactor of the auth and health providers in M03-C02 | Proposed |
+| D22 | One database pool and transaction runner per process | Contexts share one pool and one unit of work instead of creating their own | Small refactor of the auth and health providers in M03-C02 | Accepted by the owner 2026-12-05 (D44) |
 | D23 | Derive client address from an explicit trusted-proxy list | Rate limits key on the real client, not the proxy | Misconfiguration can let clients spoof addresses; needs deployment tests | Proposed — required before any deployment |
 | D24 | Product scope and release plan (Phase 1 gate G1–G8) | MVP is CAP-001–CAP-023 unchanged; CSV import first after the MVP; workspace export and deletion release-gating before real customers unless legal review says otherwise; no operator console in the MVP; four Post-MVP waves; accounting, payment processing, bulk sending, telephony and e-signature outside the product | Import and erasure are not in the MVP demo; billing timing depends on the business model | Accepted by the owner 2026-12-04 |
 | D25 | Workspace erasure is the only hard delete | An Owner can have a whole workspace erased; an erasure ledger is re-applied after any backup restore | Erased data survives in backups for up to 30 days | Accepted by the owner 2026-12-04 |
@@ -57,6 +57,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D41 | Phase 7 revised roadmap, chore prompts and traceability matrix | Idempotency and the request pipeline in M03; staging from M03 (M03-C05); daily purges (M07-C05); new M11 for workspace erasure before real customers; each acceptance criterion owned by one chore; R01 traced to OBJ-05; TC-ANL-006 runs in M08-C04 and M09-C04; REQ-IDN-005 and 006 accepted without written criteria | Estimate rises to 25–35 focused days; 45 chores instead of 40 | Accepted by the owner 2026-12-05 |
 | D42 | Phase 8 governance, final validation and design readiness | Change management, session handoff and readiness checklist adopted; AGENTS.md and CLAUDE.md updated; packages E (deployment gates, bookkeeping) and F (five CSRF criteria) applied; the eight reviewer perspectives confirmed; design readiness accepted | Implementation now waits only on owner decisions; staging and production also wait on D23 | Accepted by the owner 2026-12-05 |
 | D43 | Post-design consistency corrections (package G) and identifier legend | Ten stale or contradictory statements corrected without changing behaviour; every ID family defined in one glossary table; the P- and W collisions resolved by qualifier, not renumbering | Ten approved documents edited in one change; one edit touches the living table at the top of decisions.md | Accepted by the owner 2026-12-05 |
+| D44 | Owner accepts D01, D02, D14 and D22; M02-C04 approved | The tenancy model, fixed roles, bounded contexts and shared pool are accepted as written; M02 is closed | M03-C01 still waits on the owned-workspace cap (W3) | Accepted by the owner 2026-12-05 |
 
 ## Adding a decision
 
@@ -76,7 +77,7 @@ The growing decorator-generated document couples design review to Nest builds. A
 
 ## D14 · Bounded contexts inside one modular monolith · 2026-12-02
 
-**Status:** implementation and standards in review. Keep local calls, one PostgreSQL migration journal and the existing process layout. Group functionality by business invariants according to the context map. Contexts expose narrow public contracts. Asynchronous effects use versioned events and the transactional outbox at the scheduled milestone. The Strangler Fig migration path keeps the public contract stable and changes the adapter or routing only when extraction is justified.
+**Status:** accepted by the owner 2026-12-05 (D44); previously implementation and standards in review. Keep local calls, one PostgreSQL migration journal and the existing process layout. Group functionality by business invariants according to the context map. Contexts expose narrow public contracts. Asynchronous effects use versioned events and the transactional outbox at the scheduled milestone. The Strangler Fig migration path keeps the public contract stable and changes the adapter or routing only when extraction is justified.
 
 **Trade-offs.** A single database preserves atomic conversion, composite foreign keys and tenant-scoped transactions. One runtime DB role cannot enforce all code ownership boundaries. Scoped schema imports and CI prevent common mistakes. SQL and permission review plus real database tests remain necessary. Process-per-context deployment would increase operational and consistency costs now. A generic service/repository framework would hide ownership and add little value for the current five endpoints.
 
@@ -176,7 +177,7 @@ Context for all of these: the owner's design brief of 2026-12-04 asks for a full
 
 **Trade-offs.** A small refactor of built code, done inside M03-C02 (tenant transaction context) where it is needed anyway. Not a separate chore.
 
-**Affected modules.** Identity, Health, all future contexts. **Migration impact.** None (no schema change). **Status.** Proposed.
+**Affected modules.** Identity, Health, all future contexts. **Migration impact.** None (no schema change). **Status.** Accepted by the owner 2026-12-05 (D44).
 
 ## D23 · Client address from an explicit trusted-proxy list · 2026-12-04
 
@@ -212,7 +213,7 @@ These record decisions the project has followed since the start. Writing them do
 
 **Trade-offs.** Lowest cost and simplest operations. Isolation depends on correct RLS, composite foreign keys and tests. One workspace cannot be restored or moved on its own, which matters for erasure (D25) and future data residency (CAP-125).
 
-**Consequences.** Transaction-local tenant context; restricted app role without BYPASSRLS; cross-tenant tests on every feature. **Affected modules.** All. **Migration impact.** Changing the tenancy model later would touch every table. **Status.** Proposed.
+**Consequences.** Transaction-local tenant context; restricted app role without BYPASSRLS; cross-tenant tests on every feature. **Affected modules.** All. **Migration impact.** Changing the tenancy model later would touch every table. **Status.** Accepted by the owner 2026-12-05 (D44).
 
 ## D02 · Fixed roles and membership ownership
 
@@ -224,7 +225,7 @@ These record decisions the project has followed since the start. Writing them do
 
 **Trade-offs.** Easy to understand and test. No custom roles or sharing until CAP-042 (D21).
 
-**Affected modules.** TEN and every record-owning module. **Migration impact.** Custom roles later are additive if visibility stays in one Tenancy policy function (domain model §4). **Status.** Proposed.
+**Affected modules.** TEN and every record-owning module. **Migration impact.** Custom roles later are additive if visibility stays in one Tenancy policy function (domain model §4). **Status.** Accepted by the owner 2026-12-05 (D44).
 
 ## D03 · Unique active contact email; one currency per workspace
 
@@ -514,3 +515,17 @@ These record decisions the project has followed since the start. Writing them do
 **Consequences.** Status agrees across progress.md, README and the roadmap; the Tenancy specification names M11 instead of "Phase 7"; a reader can decode every ID from one table. G-05 edits the "Decisions needing the owner" table at the top of this file, which is a living view, not a decision record; it needs explicit owner approval because this file is otherwise append-only.
 
 **Status.** Accepted by the owner 2026-12-05, including G-05 and G-07 as proposed. Applied the same day.
+
+## D44 · Owner accepts D01, D02, D14 and D22; M02-C04 approved · 2026-12-05
+
+**Context.** The readiness checklist (§4 items 1 and 2) listed M02-C04 approval and acceptance of D01, D02, D14 and D22 as the first owner decisions blocking M03-C01. The owner answered yes to both on 2026-12-05.
+
+**Choice.**
+- M02-C04 (forgot and reset password) approved; M02 Authentication is closed.
+- D01 (shared-schema modular monolith with RLS), D02 (fixed roles and membership ownership), D14 (bounded contexts inside one modular monolith) and D22 (one pool and transaction runner per process) accepted as written, without changes.
+
+**Alternatives.** Change or reject any of the four (not chosen).
+
+**Consequences.** Tenancy, Audit, Platform, Customers and Leads readiness boxes for these decisions are checked. M03-C01 still waits on the owned-workspace cap (W3, BR-TEN-022), which remains `[OPEN]` until the owner sets a value. No requirement, rule, contract, schema, criterion, chore or test changes.
+
+**Status.** Accepted by the owner 2026-12-05.

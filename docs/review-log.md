@@ -709,3 +709,16 @@ Not changed, noted for later: the M02 exit-gate sentence in the roadmap still sa
 Uncommitted: all files above, plus the D43 proposal entry. Commits happen only when the owner asks.
 
 Next proposed step: none from this package. M03-C01 still waits on D01, D02, D14, D22 and W3.
+
+### 2026-12-05 · M02-C04 and decisions D01, D02, D14, D22 · APPROVED AND APPLIED (D44)
+
+Summary: The owner approved M02-C04 (forgot and reset password), closing M02, and accepted D01, D02, D14 and D22 as written. Recorded as D44 and applied to the status and readiness documents. No behaviour, contract, schema, criterion or test changes.
+Files changed: updated `docs/decisions.md` (status line, register rows D01, D02, D14, D22, new D44 row, D01, D02, D14 and D22 record status lines, D44 record), `docs/progress.md` (At a glance, M02 milestone, M02-C04 → DONE), `docs/README.md` (Where we are, milestone diagram, Waiting on you), `docs/governance/readiness-checklist.md` (§2 module readiness, §3 M02 and M03 rows, §4 items 1–2 marked done), `docs/modules/README.md` (readiness column), section N in the Tenancy, Audit, Platform, Customers and Leads specifications, `docs/architecture.md` (status line), `docs/MVP-IMPLEMENTATION-PLAN.md` (M02 exit-gate sentence, noted as stale in the package G entry), `docs/prompt.md` (M02 status line).
+Not changed: `docs/planning/current-state.md` R01 row still says "M02-C04 in review"; it is a dated snapshot whose status line changes only after approval (change management §2).
+Migrations: none.
+Checks: `pnpm docs:check` → 63 documents, 93 requirements, 293 criteria, 76 test cases, no problems (exit 0). Not run: lint, typecheck, tests (no code changed).
+Manual test steps: read progress.md "At a glance", README "Where we are" and readiness checklist §3–§4 together; all three should say M02 is done and M03-C01 waits only on W3.
+Security and performance notes: none; D01 and D22 are now binding for M03-C01 and M03-C02 (RLS, restricted app role, shared pool).
+Open items and blockers: W3 (per-user cap on owned workspaces, BR-TEN-022) is still `[OPEN]` and is the only box unchecked in Tenancy section N. Owner.
+Uncommitted: yes, all files above. Commits happen only when the owner asks.
+Next proposed step: M03-C01, waiting on the W3 value.

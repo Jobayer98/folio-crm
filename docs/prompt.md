@@ -22,7 +22,7 @@ M01-C01 to M01-C03 approved 2026-12-01. No further prompts.
 
 ## M02 — Authentication
 
-M02-C01 to C03 approved. M02-C04 in review. Behaviour is documented in the [Identity specification](modules/identity/specification.md).
+M02-C01 to C04 approved (C04 on 2026-12-05, D44). Behaviour is documented in the [Identity specification](modules/identity/specification.md).
 
 ## M03 — Tenancy, roles, teams, audit and platform base
 

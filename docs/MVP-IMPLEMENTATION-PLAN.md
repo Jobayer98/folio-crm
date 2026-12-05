@@ -59,7 +59,7 @@ Foundation also owns the OpenAPI tooling. D13 adds modular YAML contracts, bundl
 - Authentication pages; local mail catcher until production email (M07)
 - Tests for expired tokens, replay, revocation and invalid credentials
 
-**Exit gate:** a user can securely register, verify, sign in, refresh and sign out. The technical scenario passed. M02-C04 awaits owner approval.
+**Exit gate:** a user can securely register, verify, sign in, refresh and sign out. The technical scenario passed. M02-C04 approved 2026-12-05 (D44).
 
 ### M03 — Tenancy, roles, teams, audit and platform base
 

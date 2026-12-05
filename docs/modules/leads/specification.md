@@ -193,6 +193,7 @@ Proposed targets: lists p95 under 300 ms with 100,000 leads per workspace; conve
 - [x] This specification approved, including BR-LEA-010 identifying fields, BR-LEA-012 source list, BR-LEA-013 skip and steps back, and BR-LEA-014 reason format (D33)
 - [x] Self-claim correction confirmed (D33)
 - [x] Customers specification, TA-1 and `libphonenumber-js` approved (D33)
-- [ ] D01, D02, D03, D14 accepted
+- [x] D01, D02, D14 accepted (D44)
+- [ ] D03 accepted
 - [x] Threat model M04 section accepted (D34)
 - [x] For M05-C03: Sales specification approved (D34)

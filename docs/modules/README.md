@@ -14,13 +14,13 @@ Each module gets a specification that says exactly what it must do, what it stor
 |---|---|---|---|---|---|
 | MOD-IDN Identity | [specification](identity/specification.md) | Inline (retrospective) | M02 (built) | Approved (D30) | Built; I-1, I-2 decisions due before production |
 | MOD-TEN Tenancy | [specification](tenancy/specification.md) | [criteria](tenancy/acceptance-criteria.md) | M03 | Approved (D30) | Blocked (section N) |
-| MOD-AUD Audit | [specification](audit/specification.md) | [criteria](audit/acceptance-criteria.md) | M03 (list M09) | Approved (D32) | Blocked on D01, D14 |
-| MOD-CUS Customers | [specification](customers/specification.md) | [criteria](customers/acceptance-criteria.md) | M04 (conversion parts M05) | Approved (D33) | Blocked: D01–D03, D14, M03 |
-| MOD-LEA Leads | [specification](leads/specification.md) | [criteria](leads/acceptance-criteria.md) | M04–M05 | Approved (D33) | Blocked: D01–D03, D14, M03 |
-| MOD-SAL Sales | [specification](sales/specification.md) | [criteria](sales/acceptance-criteria.md) | M05 | Approved (D34, TA-2 in D35) | Blocked: D01, D03, D05, D14, M04 |
+| MOD-AUD Audit | [specification](audit/specification.md) | [criteria](audit/acceptance-criteria.md) | M03 (list M09) | Approved (D32) | Ready (section N); built from M03-C03 |
+| MOD-CUS Customers | [specification](customers/specification.md) | [criteria](customers/acceptance-criteria.md) | M04 (conversion parts M05) | Approved (D33) | Blocked: D03, M03 |
+| MOD-LEA Leads | [specification](leads/specification.md) | [criteria](leads/acceptance-criteria.md) | M04–M05 | Approved (D33) | Blocked: D03, M03 |
+| MOD-SAL Sales | [specification](sales/specification.md) | [criteria](sales/acceptance-criteria.md) | M05 | Approved (D34, TA-2 in D35) | Blocked: D03, D05, M04 |
 | MOD-ENG Engagement | [specification](engagement/specification.md) | [criteria](engagement/acceptance-criteria.md) | M06–M07 | Approved (D35) | Blocked: D06, D07, M05 |
 | MOD-ANL Analytics | [specification](analytics/specification.md) | [criteria](analytics/acceptance-criteria.md) | M08 | Approved (D36) | Blocked: D05, M07 |
-| MOD-PLT Platform reliability | [specification](platform/specification.md) | [criteria](platform/acceptance-criteria.md) (M03 scope) | M03, M05–M07, pre-customer | Approved (D32, D35–D37): sections 1–11 | Blocked on D01, D14, D22 |
+| MOD-PLT Platform reliability | [specification](platform/specification.md) | [criteria](platform/acceptance-criteria.md) (M03 scope) | M03, M05–M07, pre-customer | Approved (D32, D35–D37): sections 1–11 | M03 items ready; pre-customer part blocked on W10 and D08 |
 
 Post-MVP modules: [charters](post-mvp-charters.md) (accepted as charters, D37; not approved for implementation, D15).
 

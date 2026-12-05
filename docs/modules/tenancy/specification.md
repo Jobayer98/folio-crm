@@ -1,6 +1,6 @@
 # MOD-TEN Tenancy: specification
 
-Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), by TA-1 (D33), and by TA-4 (D37); corrected 2026-12-05 by D43. Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), by TA-1 (D33), and by TA-4 (D37); corrected 2026-12-05 by D43. Readiness: **Blocked** (section N) on the owned-workspace cap (W3) only; D01, D02, D14 and D22 accepted 2026-12-05 (D44).
 Purpose: exactly what Tenancy must do in M03 and later, so the M03 chores can be built without inventing rules.
 Depends on: [module index](../README.md) (template), [WF-01, WF-02, WF-16, WF-17](../../workflows/workspace-lifecycle.md), [domain model](../../architecture/domain-model.md), [module registry](../../architecture/module-registry.md), [requirements](../../requirements.md) R02, R03, R14, decisions D01, D02, D14, D22, D25–D27, D29.
 Authoritative for: `REQ-TEN-*`, `US-TEN-*`, `BR-TEN-*` (extending the domain model's), permission identifiers, Tenancy tables and operation IDs. Acceptance criteria are in [acceptance-criteria.md](acceptance-criteria.md).
@@ -293,8 +293,8 @@ Risks: RLS mistakes leak data (mitigated by TC-TEN-004 in every later milestone)
 **Blocked.** Implementation of M03 may not start until each box is checked.
 
 - [x] This specification approved, including REQ-TEN-003 settings rights, REQ-TEN-011 email visibility, BR-TEN-019 team deletion, the Admin-on-Admin rule and routes (D30)
-- [ ] D01 (shared schema and RLS), D02 (fixed roles) and D14 (bounded contexts) accepted. All three are Proposed or In review
-- [ ] D22 (shared pool) accepted. Proposed
+- [x] D01 (shared schema and RLS), D02 (fixed roles) and D14 (bounded contexts) accepted (D44)
+- [x] D22 (shared pool) accepted (D44)
 - [x] Threat model for M03 accepted (D32)
 - [x] Audit specification approved (D32)
 - [x] Platform specification sections 1–6 approved, including idempotency (D32)

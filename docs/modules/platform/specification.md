@@ -210,6 +210,6 @@ Added by TA-3 (D36). A business-free library used by owner modules to run [Analy
 - [x] Sections 7–9 approved, including the relay interval, retry backoff, reconciliation interval, purge schedule and periods (D35)
 - [x] Section 10 approved, including the external ledger copy; TA-4 applied to Tenancy (D37)
 - [ ] Erasure waiting period set (W10) and backup location chosen (D08)
-- [ ] D22 accepted (D31 accepted)
-- [ ] D01 and D14 accepted
+- [x] D22 accepted (D44; D31 accepted)
+- [x] D01 and D14 accepted (D44)
 - [x] Threat model accepted (D32)

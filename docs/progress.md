@@ -6,10 +6,10 @@ Status: Living document. Last updated 2026-12-05.
 
 | | |
 |---|---|
-| **Current milestone** | M02 Authentication: built and tested, last chore awaiting owner approval |
-| **Waiting on the owner** | Approve M02-C04 (password recovery). To unblock M03-C01: accept D01, D02, D14 and D22 and set the owned-workspace cap (W3). Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore after approval** | M03-C01: workspaces and memberships, idempotency, rate limiter, onboarding, switcher and app shell. Waits on D01, D02, D14, D22 and the owned-workspace cap |
-| **Overall** | 2 of 11 milestones complete or in final review. 6 of 45 chores DONE, 1 in REVIEW |
+| **Current milestone** | M03 Tenancy & platform base: not started. M02 approved 2026-12-05 (D44) |
+| **Waiting on the owner** | To unblock M03-C01: set the owned-workspace cap (W3). D01, D02, D14 and D22 were accepted 2026-12-05 (D44). Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
+| **Next chore** | M03-C01: workspaces and memberships, idempotency, rate limiter, onboarding, switcher and app shell. Waits only on the owned-workspace cap (W3) |
+| **Overall** | 2 of 11 milestones complete. 7 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
 What a user can do today, locally: register, verify their email, sign in, stay signed in across tabs, sign out, and reset a forgotten password. There are no workspaces or CRM records yet.
@@ -19,7 +19,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 | Milestone | Delivers | Status |
 |---|---|---|
 | M01 Foundation | Repo, local database/Redis, CI, health checks | ✅ Done (approved 2026-12-01, hosted CI passed) |
-| M02 Authentication | Register, verify, sign in/out, password reset | 🟡 In review: C01–C03 approved, C04 pending |
+| M02 Authentication | Register, verify, sign in/out, password reset | ✅ Done (M02-C04 approved 2026-12-05, D44) |
 | M03 Tenancy & platform base | Workspaces, members, teams, roles, audit, idempotency, staging | Not started |
 | M04 Customers & leads | Companies, contacts, leads | Not started |
 | M05 Sales | Pipelines, deals, Kanban, lead conversion | Not started |
@@ -44,7 +44,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 | M02-C01 | Users/session/token migrations and password hashing | DONE | Owner approved 2026-12-01 |
 | M02-C02 | Register/verify and local mail adapter plus client pages | DONE | Owner approval recorded in the M02-C03 review (2026-12-03) |
 | M02-C03 | Login/refresh/logout, cookies/CSRF and client session handling, plus auth UI Phases 1–2 | DONE | Owner approval recorded in the M02-C04 review (2026-12-03) |
-| M02-C04 | Forgot/reset UI/API, replay and rate-limit tests | REVIEW | 14 tests passed; M02 exit scenario passed. Owner review pending |
+| M02-C04 | Forgot/reset UI/API, replay and rate-limit tests | DONE | Owner approved 2026-12-05 (D44). 14 tests passed; M02 exit scenario passed |
 | M03-C01 | Workspaces, memberships, idempotency, rate limiter, bootstrap policies, onboarding, switcher, general settings, app shell | NOT_STARTED | — |
 | M03-C02 | Shared pool and unit of work, tenant context, RLS on Tenancy tables, Identity and Health on the pool | NOT_STARTED | — |
 | M03-C03 | Request pipeline and IDs, permission table, visibility scope, member list and roles, audit append | NOT_STARTED | — |

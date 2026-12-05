@@ -135,6 +135,6 @@ Append adds one insert to the caller's transaction; proposed target under 2 ms p
 ## N. Readiness
 
 - [x] This specification approved, including REQ-AUD-004 filters, BR-AUD-003 value rules and BR-AUD-004 limits (D32)
-- [ ] D01, D14 accepted (D27 accepted)
+- [x] D01, D14 accepted (D44; D27 accepted)
 - [x] Threat model accepted (D32)
 - [x] Platform request ID and unit of work approved (D32)
