@@ -7,7 +7,7 @@ Status: Living document. Last updated 2026-12-05.
 | | |
 |---|---|
 | **Current milestone** | M03 Tenancy & platform base: C01–C04 approved; C05 (staging) blocked on D08 and D23 |
-| **Waiting on the owner** | Decide D47 (team and invitation audit actions), D08 hosting and D23 trusted proxies. Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
+| **Waiting on the owner** | D08 hosting and D23 trusted proxies. Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
 | **Next chore** | M03-C05 (staging), blocked on D08 and D23; otherwise M04-C01 if the owner reorders |
 | **Overall** | 2 of 11 milestones complete. 11 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
@@ -48,7 +48,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 | M03-C01 | Workspaces, memberships, idempotency, rate limiter, bootstrap policies, onboarding, switcher, general settings, app shell | DONE | Owner approved 2026-12-05, with DESIGN.md and the listed deviations. See the [review log](review-log.md) |
 | M03-C02 | Shared pool and unit of work, tenant context, RLS on Tenancy tables, Identity and Health on the pool | DONE | Owner approved 2026-12-05. See the [review log](review-log.md) |
 | M03-C03 | Request pipeline and IDs, permission table, visibility scope, member list and roles, audit append | DONE | Owner approved 2026-12-05, with the audit actions and I-4 (D46). See the [review log](review-log.md) |
-| M03-C04 | Teams, invitations (local delivery), deactivation, last-Owner protection, members and teams UI | DONE | Owner approved 2026-12-05. D47 still Proposed. See the [review log](review-log.md) |
+| M03-C04 | Teams, invitations (local delivery), deactivation, last-Owner protection, members and teams UI | DONE | Owner approved 2026-12-05, with D47. See the [review log](review-log.md) |
 | M03-C05 | Staging skeleton: images, Caddy, migration job, staging deploy and smoke tests | BLOCKED | Waits on hosting choice (D08) and trusted proxies (D23) |
 | M04-C01 | Companies, archive and restore, list and detail | NOT_STARTED | — |
 | M04-C02 | Contacts, email uniqueness, company link, phone input | NOT_STARTED | — |

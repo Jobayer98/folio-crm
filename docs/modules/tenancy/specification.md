@@ -1,6 +1,6 @@
 # MOD-TEN Tenancy: specification
 
-Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), by TA-1 (D33), and by TA-4 (D37); corrected 2026-12-05 by D43; audit actions added by D46 (BR-TEN-025). Readiness: **Ready** (section N): D01, D02, D14 and D22 accepted 2026-12-05 (D44); owned-workspace cap set to 10 (D45).
+Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), by TA-1 (D33), and by TA-4 (D37); corrected 2026-12-05 by D43; audit actions added by D46 (BR-TEN-025); team and invitation actions, the Admin-invitation resend rule and flag clearing on reactivation added by D47. Readiness: **Ready** (section N): D01, D02, D14 and D22 accepted 2026-12-05 (D44); owned-workspace cap set to 10 (D45).
 Purpose: exactly what Tenancy must do in M03 and later, so the M03 chores can be built without inventing rules.
 Depends on: [module index](../README.md) (template), [WF-01, WF-02, WF-16, WF-17](../../workflows/workspace-lifecycle.md), [domain model](../../architecture/domain-model.md), [module registry](../../architecture/module-registry.md), [requirements](../../requirements.md) R02, R03, R14, decisions D01, D02, D14, D22, D25–D27, D29.
 Authoritative for: `REQ-TEN-*`, `US-TEN-*`, `BR-TEN-*` (extending the domain model's), permission identifiers, Tenancy tables and operation IDs. Acceptance criteria are in [acceptance-criteria.md](acceptance-criteria.md).
@@ -73,10 +73,10 @@ Rules BR-TEN-001 to 011 are defined in the [domain model](../../architecture/dom
 |---|---|---|
 | BR-TEN-012 | An invitation grants Admin, Manager or Rep, never Owner | W4 |
 | BR-TEN-013 | At most one Pending invitation per normalized email per workspace; resending replaces its secret and restarts its 7-day expiry | W4, API contracts |
-| BR-TEN-014 | Only Owner and Admin may invite, resend or revoke; only the Owner role may invite as Admin | BR-TEN-004 |
+| BR-TEN-014 | Only Owner and Admin may invite, resend or revoke; only the Owner role may invite as Admin, and so only the Owner role may resend an Admin invitation (D47). Owner and Admin may revoke any Pending invitation | BR-TEN-004 |
 | BR-TEN-015 | An address with an Active membership cannot be invited | WF-02 |
 | BR-TEN-016 | Preview and acceptance require a signed-in user whose verified normalized email equals the invitation's | W4 |
-| BR-TEN-017 | The team-manager flag exists only on Manager-role memberships; changing the role away from Manager clears it in the same transaction | W6 |
+| BR-TEN-017 | The team-manager flag exists only on Manager-role memberships; changing the role away from Manager clears it in the same transaction, and so does reactivating a Deactivated member through an invitation with another role (D47) | W6 |
 | BR-TEN-018 | Deactivation keeps record ownership and team membership; a Deactivated membership cannot be set as owner or assignee (BR-TEN-011) | W7 |
 | BR-TEN-019 | Deleting a team deletes its team-member rows only; members and records are untouched (*settled by this specification, D30*) | — |
 | BR-TEN-020 | Workspace currency is an ISO 4217 code with exactly two minor units, from the allowlist in `packages/contracts` | W2 |
@@ -84,7 +84,7 @@ Rules BR-TEN-001 to 011 are defined in the [domain model](../../architecture/dom
 | BR-TEN-022 | Workspace creation needs an `Idempotency-Key`, a per-user creation rate limit, and the per-user cap on Owner memberships: at most 10 workspaces in which the user holds an Owner membership (W3, set by the owner 2026-12-05, D45) | W3, D45 |
 | BR-TEN-023 | A workspace in Erasure requested is reachable only by its Owners, and only to cancel; all other workspace requests return 404 | W10 |
 | BR-TEN-024 | Invitations are also limited per inviting user across all workspaces: 50 per hour initially (D32, threat-model P-3) | TM-12 |
-| BR-TEN-025 | Audited actions and their change-set allowlist (BR-AUD-002): `workspace.created` {name, currency, timezone, defaultPhoneRegion}; `workspace.updated` {each changed settings field, old and new}; `membership.role-changed` {role, old and new}; `membership.deactivated` {status, old and new}. A request that changes nothing writes no entry. Actions for teams and invitations are declared with M03-C04 | D46 |
+| BR-TEN-025 | Audited actions and their change-set allowlist (BR-AUD-002): `workspace.created` {name, currency, timezone, defaultPhoneRegion}; `workspace.updated` {each changed settings field, old and new}; `membership.role-changed` {role, old and new}; `membership.deactivated` {status, old and new}. A request that changes nothing writes no entry. Added by D47: `membership.role-changed` also carries `managerFlagsCleared` (team IDs) when a Manager leaves the role; `invitation.issued` {email, role, replaced}; `invitation.resent` {expiresAt, old and new}; `invitation.revoked` {status, old and new}; `invitation.accepted` {status old and new, membershipId, role, reactivated, managerFlagsCleared when flags were cleared}, with the new or reactivated membership as actor; `team.created` {name}; `team.renamed` {name, old and new}; `team.deleted` {name}; `team.member-added` {membershipId, isManager}; `team.manager-changed` {membershipId, isManager old and new}; `team.member-removed` {membershipId, isManager} | D46, D47 |
 | BR-TEN-030 | Role permissions follow the matrix in section I; anything not listed is denied | R03 |
 
 Retention and deletion follow [domain model §8](../../architecture/domain-model.md#8-deletion-archival-and-retention). Memberships and invitations are never deleted except by workspace erasure.

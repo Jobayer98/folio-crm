@@ -1,6 +1,6 @@
 # Workspace lifecycle workflows
 
-Status: Accepted 2026-12-04 (design program Phase 3, D29). Items marked open are settled in the module specifications.
+Status: Accepted 2026-12-04 (design program Phase 3, D29); WF-02 retry behaviour corrected 2026-12-05 (D47). Items marked open are settled in the module specifications.
 Purpose: end-to-end behaviour for setting up a workspace, bringing people in, handling departures and erasing a workspace.
 Depends on: [workflows index](README.md) (template, gate decisions W1–W11), [domain model](../architecture/domain-model.md), [module registry](../architecture/module-registry.md), [event catalog](../architecture/event-catalog.md), [requirements](../requirements.md) R01–R03, R14, decisions D02, D24–D27.
 Authoritative for: workflows WF-01, WF-02, WF-16 and WF-17. Module specifications turn each step into requirements and acceptance criteria (`AC-*`) and may not contradict these flows.
@@ -80,7 +80,7 @@ Decisions these flows need are marked **W1–W11** and listed in the [index](REA
 | Transactions | Issue: invitation row + audit. Delivery: separate, after commit (D26). Accept: consume invitation + create or reactivate membership + audit |
 | Events | `EVT-tenancy.invitation-issued.v1` from M07; before M07 a post-commit local send ([event catalog](../architecture/event-catalog.md#evt-tenancyinvitation-issuedv1)) |
 | Audit | `invitation.issued`, `invitation.resent`, `invitation.revoked`, `invitation.accepted`, `membership.role-changed` |
-| Retry | Delivery retries per the event catalog. Accept is single-use; a repeated accept by the same user after success returns the existing membership |
+| Retry | Delivery retries per the event catalog. Accept is single-use; a repeated accept after success returns the invalid-link error (AC-TEN-033, D47) |
 
 ```mermaid
 sequenceDiagram
@@ -123,7 +123,7 @@ sequenceDiagram
 | Address already an Active member | 409 | "Already a member" |
 | Signed in with a different email | 403; invitation stays Pending | "This invitation is for another email address. Sign in with that address." |
 | Link expired, revoked, replaced or already used | 400 generic invalid-link error | "This invitation is no longer valid. Ask for a new one." |
-| Two accept requests at once | One succeeds; the other returns the same membership or the invalid-link error | One membership |
+| Two accept requests at once | One succeeds; the other returns the invalid-link error (D47) | One membership |
 | Invitation revoked (W4) | Pending → Revoked; link stops working | Removed from the pending list |
 | Email delivery fails | Retried; inviter can resend | Pending invitation with "Resend" |
 | Invitee's account does not exist yet | Registration, then acceptance. The invitation does not create a user | Sign-up page with the email pre-filled |
