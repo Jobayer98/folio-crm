@@ -1,8 +1,14 @@
 "use client";
 import { useState, type ComponentProps } from "react";
 
-type Props = ComponentProps<"input"> & { id: string; label: string; error?: string | undefined };
-export function FormField({ id, label, error, type, ...props }: Props) {
+type Props = ComponentProps<"input"> & {
+  id: string;
+  label: string;
+  error?: string | undefined;
+  /** Guidance shown under the field, before any error. */
+  hint?: string | undefined;
+};
+export function FormField({ id, label, error, hint, type, ...props }: Props) {
   const [visible, setVisible] = useState(false);
   const password = type === "password";
   return (
@@ -14,7 +20,9 @@ export function FormField({ id, label, error, type, ...props }: Props) {
           id={id}
           type={password && visible ? "text" : type}
           aria-invalid={Boolean(error)}
-          aria-describedby={[props["aria-describedby"], error && `${id}-error`].filter(Boolean).join(" ") || undefined}
+          aria-describedby={
+            [props["aria-describedby"], hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined
+          }
         />
         {password && (
           <button
@@ -29,6 +37,11 @@ export function FormField({ id, label, error, type, ...props }: Props) {
           </button>
         )}
       </div>
+      {hint && (
+        <span className="field-hint" id={`${id}-hint`}>
+          {hint}
+        </span>
+      )}
       {error && (
         <span role="alert" id={`${id}-error`}>
           {error}

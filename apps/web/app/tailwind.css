@@ -1,0 +1,68 @@
+/*
+ * Tailwind utilities mapped to the semantic tokens in design-system.css (D38). Preflight is not imported, so the
+ * built authentication screens keep their current rendering. Utilities are unlayered and load after the design
+ * system, so a utility class wins over the design system's element selectors.
+ */
+@import "tailwindcss/utilities.css";
+@source "../components";
+@source "../features";
+@source "../app";
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-brand-panel: var(--brand-panel);
+  --color-brand-mark: var(--brand-mark);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-on-brand: var(--on-brand);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-active: var(--action-active);
+  --color-action-disabled: var(--action-disabled);
+  --color-action-tint: var(--action-tint);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --font-sans: var(--font-ui);
+  --radius-control: var(--radius-control);
+  --shadow-overlay: var(--elevation-overlay);
+  --width-sidebar: var(--sidebar-width);
+  --width-sidebar-collapsed: var(--sidebar-collapsed);
+  --height-header: var(--header-height);
+  --height-control: var(--control-height);
+  --container-content: var(--content-width);
+  --z-sticky: var(--layer-sticky);
+  --z-overlay: var(--layer-overlay);
+  --z-popover: var(--layer-popover);
+  --z-toast: var(--layer-toast);
+}
+
+@theme {
+  --spacing: 0.25rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.875rem;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --tracking-tight: -0.015em;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+}

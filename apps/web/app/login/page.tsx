@@ -100,7 +100,10 @@ export default function Login() {
           <p role="status">
             Signed in as {identity.name} ({identity.email}).
           </p>
-          <button className="primary-action" type="button" disabled={pending} onClick={() => void run({ kind: "logout" })}>
+          <Link className="primary-action" href="/workspaces">
+            Continue to your workspace
+          </Link>
+          <button className="secondary-action" type="button" disabled={pending} onClick={() => void run({ kind: "logout" })}>
             {pending ? "Signing out…" : "Sign out"}
           </button>
         </>

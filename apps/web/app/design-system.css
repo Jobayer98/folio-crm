@@ -36,9 +36,31 @@
   --motion-control: 120ms;
   --elevation-flat: none;
   --layer-control: 1;
+  /* Application shell (M03-C01, ui-ux §4 and §6). */
+  --surface-subtle: #f7f9fc;
+  --border-subtle: #dde3ec;
+  --ink-subtle: #5f6e85;
+  --action-tint: #e8effd;
+  --success: #13653f;
+  --success-tint: #e6f4ec;
+  --danger-tint: #fbeaec;
+  --warning: #8a5300;
+  --warning-tint: #fdf3e1;
+  --elevation-overlay: 0 8px 24px rgb(11 32 62 / .12), 0 1px 3px rgb(11 32 62 / .08);
+  --sidebar-width: 15rem;
+  --sidebar-collapsed: 4rem;
+  --header-height: 3.5rem;
+  --content-width: 45rem;
+  --layer-sticky: 10;
+  --layer-overlay: 40;
+  --layer-popover: 50;
+  --layer-toast: 60;
+  --motion-surface: 180ms;
 }
 
+*, ::before, ::after { box-sizing: border-box; }
 body {
+  margin: 0;
   color: var(--ink);
   background: var(--surface);
   font: 400 var(--text-body) / 1.5 var(--font-ui);
@@ -48,7 +70,7 @@ a { color: var(--action); text-underline-offset: .16em; }
 a:hover { color: var(--action-hover); }
 a:active { color: var(--action-active); }
 [role="alert"] { color: var(--danger); }
-.primary-action, .field input, .password-toggle {
+.primary-action, .secondary-action, .field input, .password-toggle {
   box-sizing: border-box;
   min-height: var(--control-height);
   border-radius: var(--radius-control);
@@ -68,6 +90,19 @@ a:active { color: var(--action-active); }
 .primary-action:hover:where(:enabled) { background: var(--action-hover); }
 .primary-action:active:where(:enabled) { background: var(--action-active); }
 .primary-action:disabled { background: var(--action-disabled); cursor: wait; }
+.secondary-action {
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: var(--weight-label);
+  cursor: pointer;
+  transition: background-color var(--motion-control) ease-out;
+}
+.secondary-action:hover:where(:enabled) { background: var(--surface-muted); }
+.secondary-action:active:where(:enabled) { background: var(--border-subtle); }
+.secondary-action:disabled { color: var(--ink-muted); cursor: wait; }
 .field { display: grid; gap: var(--space-2); min-width: 0; }
 .field label { font-size: var(--text-small); font-weight: var(--weight-label); }
 .field-control { position: relative; display: grid; min-width: 0; }
@@ -101,6 +136,7 @@ a:active { color: var(--action-active); }
 .password-toggle:active { color: var(--action-active); }
 .password-toggle:disabled { color: var(--ink-muted); cursor: default; }
 .field [role="alert"] { font-size: var(--text-small); }
+.field-hint { color: var(--ink-muted); font-size: var(--text-small); }
 @media (prefers-reduced-motion: reduce) {
-  .primary-action { transition: none; }
+  .primary-action, .secondary-action { transition: none; }
 }

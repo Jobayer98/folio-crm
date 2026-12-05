@@ -1,0 +1,208 @@
+"use client";
+import { updateWorkspaceInput } from "@folio/contracts/tenancy";
+import { Info } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { ErrorState } from "../../components/shared/error-state";
+import { FormField } from "../../components/shared/form-field";
+import { PageHeader } from "../../components/shared/page-header";
+import { SelectField } from "../../components/shared/select-field";
+import { Toast } from "../../components/shared/toast";
+import { Button } from "../../components/ui/button";
+import { Skeleton } from "../../components/ui/skeleton";
+import { ApiFailure, failureMessage, type Workspace } from "./api";
+import { useWorkspaceId } from "./app-shell";
+import { currencies, regions, timeZones } from "./options";
+import { useMembership, useUpdateWorkspace, useWorkspaceSettings } from "./queries";
+
+interface Values {
+  name: string;
+  currency: string;
+  timezone: string;
+  defaultPhoneRegion: string;
+}
+const fields = ["name", "currency", "timezone", "defaultPhoneRegion"] as const;
+const toValues = (w: Workspace): Values => ({
+  name: w.name,
+  currency: w.currency,
+  timezone: w.timezone,
+  defaultPhoneRegion: w.defaultPhoneRegion ?? "",
+});
+
+/** Settings → General (Tenancy §J): all members read; Owner and Admin edit; currency fixed once locked. */
+export function GeneralSettings() {
+  const workspaceId = useWorkspaceId();
+  const settings = useWorkspaceSettings(workspaceId);
+  const membership = useMembership(workspaceId);
+
+  if (settings.isError) {
+    return (
+      <ErrorState
+        message={failureMessage(settings.error)}
+        requestId={settings.error instanceof ApiFailure ? settings.error.requestId : undefined}
+        onRetry={() => void settings.refetch()}
+      />
+    );
+  }
+  return (
+    <div className="grid max-w-content gap-8">
+      <PageHeader title="General" description="Name, currency, time zone and phone defaults for this workspace." />
+      {settings.data && membership.data ? (
+        <SettingsForm
+          workspace={settings.data}
+          canEdit={membership.data.permissions.includes("workspace.settings.update")}
+          reload={() => void settings.refetch()}
+        />
+      ) : (
+        <div className="grid gap-6" role="status" aria-label="Loading settings">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="grid gap-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-11" />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SettingsForm({ workspace, canEdit, reload }: { workspace: Workspace; canEdit: boolean; reload: () => void }) {
+  const update = useUpdateWorkspace(workspace.id);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const dismiss = useCallback(() => setToast(null), []);
+  const options = useMemo(() => ({ currencies: currencies(), zones: timeZones(), regions: regions() }), []);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    watch,
+    formState: { errors, isDirty, dirtyFields },
+  } = useForm<Values>({ defaultValues: toValues(workspace) });
+
+  // New server data (after a save or a conflict reload) replaces the form values.
+  useEffect(() => reset(toValues(workspace)), [workspace, reset]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
+
+  const name = watch("name");
+  const length = Array.from(name ?? "").length;
+  const locked = workspace.currencyLocked;
+
+  const submit = handleSubmit((values) => {
+    setFailure(null);
+    setToast(null);
+    const changes: Record<string, unknown> = { expectedVersion: workspace.version };
+    if (dirtyFields.name) changes.name = values.name;
+    if (dirtyFields.currency) changes.currency = values.currency;
+    if (dirtyFields.timezone) changes.timezone = values.timezone;
+    if (dirtyFields.defaultPhoneRegion) changes.defaultPhoneRegion = values.defaultPhoneRegion || null;
+    const parsed = updateWorkspaceInput.safeParse(changes);
+    if (!parsed.success) {
+      parsed.error.issues.forEach((issue, index) => {
+        const field = fields.find((f) => f === issue.path[0]);
+        if (field) setError(field, { message: issue.message }, { shouldFocus: index === 0 });
+      });
+      return;
+    }
+    update.mutate(parsed.data, {
+      onSuccess: () => setToast("Settings saved."),
+      onError: (error) => {
+        setFailure(error);
+        if (error instanceof ApiFailure) {
+          if (error.code === "VERSION_CONFLICT" || error.code === "CURRENCY_LOCKED") reload();
+          for (const [field, message] of Object.entries(error.details)) {
+            const known = fields.find((f) => f === field);
+            if (known) setError(known, { message });
+          }
+        }
+      },
+    });
+  });
+
+  return (
+    <form noValidate onSubmit={submit} className="grid gap-6" aria-labelledby="general-title">
+      <h2 id="general-title" className="sr-only">
+        General
+      </h2>
+      {!canEdit && (
+        <p className="m-0 flex items-start gap-2 rounded-control border border-border-subtle bg-surface-subtle p-3 text-sm text-ink-muted">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          Only Owners and Admins can change these settings.
+        </p>
+      )}
+      {failure !== null && (
+        <ErrorState
+          tone={failure instanceof ApiFailure && failure.status === 409 ? "warning" : "danger"}
+          message={failureMessage(failure)}
+          requestId={failure instanceof ApiFailure ? failure.requestId : undefined}
+        />
+      )}
+      <fieldset disabled={!canEdit || update.isPending} className="m-0 grid min-w-0 gap-6 border-0 p-0">
+        <FormField
+          id="settings-name"
+          label="Workspace name"
+          maxLength={400}
+          hint={length > 180 ? `${length} of 200 characters` : undefined}
+          {...register("name")}
+          error={errors.name?.message}
+        />
+        <SelectField
+          id="settings-currency"
+          label="Currency"
+          options={options.currencies}
+          disabled={locked || !canEdit || update.isPending}
+          hint={
+            locked
+              ? "Locked because deals already use this currency."
+              : "Used for deal amounts. It can change until the first deal is created."
+          }
+          {...register("currency")}
+          error={errors.currency?.message}
+        />
+        <SelectField
+          id="settings-timezone"
+          label="Time zone"
+          options={options.zones}
+          hint="Due dates and reports follow this time zone."
+          {...register("timezone")}
+          error={errors.timezone?.message}
+        />
+        <SelectField
+          id="settings-region"
+          label="Default phone country"
+          emptyLabel="No default"
+          options={options.regions}
+          hint="Suggested when someone enters a phone number without a country code."
+          {...register("defaultPhoneRegion")}
+          error={errors.defaultPhoneRegion?.message}
+        />
+      </fieldset>
+      {canEdit && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-border-subtle pt-5">
+          <Button type="submit" variant="primary" disabled={!isDirty || update.isPending}>
+            {update.isPending ? "Saving…" : "Save changes"}
+          </Button>
+          {isDirty && !update.isPending && (
+            <Button
+              onClick={() => {
+                reset(toValues(workspace));
+                setFailure(null);
+              }}
+            >
+              Discard
+            </Button>
+          )}
+        </div>
+      )}
+      <Toast message={toast} onDismiss={dismiss} />
+    </form>
+  );
+}

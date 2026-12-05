@@ -7,6 +7,8 @@ const brandLabels = {
   register: "Create Account",
   verify: "Folio CRM",
   recovery: "Account recovery",
+  workspaces: "Your workspaces",
+  onboarding: "Set up your workspace",
 };
 
 export function AuthLayout({ mode, children }: { mode: keyof typeof brandLabels; children: ReactNode }) {
