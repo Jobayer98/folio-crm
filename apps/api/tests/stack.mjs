@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import responseValidation from "openapi-response-validator";
+import { DockerComposeEnvironment, Wait } from "testcontainers";
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const exec = promisify(execFile);
+const pg = createRequire(new URL("../../../packages/database/package.json", import.meta.url))("pg");
+const bundle = JSON.parse(readFileSync(new URL("../../../docs/openapi/generated/openapi.json", import.meta.url), "utf8"));
+export const origin = "http://127.0.0.1:3000";
+const digest = (value) => createHash("sha256").update(value).digest("hex");
+const fakeHash = "$argon2id$v=19$m=65536,t=2,p=1$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaA";
+
+function resolve(node) {
+  if (Array.isArray(node)) return node.map(resolve);
+  if (!node || typeof node !== "object") return node;
+  if (node.$ref) return resolve(node.$ref.slice(2).split("/").reduce((value, key) => value[key], bundle));
+  return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, resolve(value)]));
+}
+const validators = new Map();
+/** Validates a response against the bundled contract for its documented operation and status. */
+export function validateResponse(method, template, status, body) {
+  const id = `${method} ${template}`;
+  if (!validators.has(id)) {
+    const op = resolve(bundle.paths[template][method.toLowerCase()]);
+    validators.set(id, { op, validator: new responseValidation.default(op) });
+  }
+  const { op, validator } = validators.get(id);
+  assert.ok(op.responses[status], `${id} documents status ${status}`);
+  assert.equal(validator.validateResponse(status, body), undefined, `${id} ${status} matches the contract`);
+}
+
+/**
+ * A disposable PostgreSQL and Redis stack, migrated, with fixture helpers that use the migration role (which owns
+ * the tables and so bypasses RLS). Register teardown with the returned `cleanup` list; it runs last-in, first-out.
+ */
+export async function startStack(t, database) {
+  const credentials = {
+    PGDATABASE: database,
+    POSTGRES_PASSWORD: randomUUID(),
+    MIGRATION_PASSWORD: randomUUID(),
+    APP_DB_PASSWORD: randomUUID(),
+    REDIS_PASSWORD: randomUUID(),
+  };
+  const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")
+    .withEnvironment({ ...credentials, PGPORT: "0", REDIS_PORT: "0" })
+    .withDefaultWaitStrategy(Wait.forHealthCheck())
+    .up();
+  const cleanup = [() => stack.down({ removeVolumes: true })];
+  t.after(async () => {
+    for (const step of cleanup.reverse()) await step();
+  });
+  const postgres = stack.getContainer("postgres-1");
+  const redis = stack.getContainer("redis-1");
+  Object.assign(process.env, credentials, {
+    NODE_ENV: "test",
+    WEB_ORIGIN: origin,
+    PGHOST: postgres.getHost(),
+    PGPORT: String(postgres.getMappedPort(5432)),
+    REDIS_HOST: redis.getHost(),
+    REDIS_PORT: String(redis.getMappedPort(6379)),
+  });
+  await exec(process.execPath, ["packages/database/dist/migrate.js"], { cwd: root });
+  const connect = async (user, password) => {
+    const client = new pg.Client({
+      host: process.env.PGHOST, port: Number(process.env.PGPORT), database, user, password,
+    });
+    await client.connect();
+    cleanup.push(() => client.end());
+    return client;
+  };
+  const admin = await connect("folio_migrator", credentials.MIGRATION_PASSWORD);
+  const appRole = await connect("folio_app", credentials.APP_DB_PASSWORD);
+
+  async function user(name) {
+    const id = randomUUID();
+    await admin.query(
+      "insert into users (id, normalized_email, name, password_hash, verified_at) values ($1, $2, $3, $4, now())",
+      [id, `${name.toLowerCase().replaceAll(" ", ".")}.${id.slice(0, 8)}@example.test`, name, fakeHash],
+    );
+    const access = randomBytes(32).toString("base64url");
+    await admin.query(
+      `insert into auth_sessions (user_id, family_id, access_hash, refresh_hash, expires_at)
+       values ($1, $2, $3, $4, now() + interval '30 days')`,
+      [id, randomUUID(), digest(access), digest(randomBytes(32).toString("base64url"))],
+    );
+    return { id, name, cookie: `folio_access=${access}` };
+  }
+  /** Seeds a workspace; returns its ID and each member's membership ID, in order. */
+  async function workspace(name, members) {
+    const { rows: [row] } = await admin.query(
+      "insert into workspaces (name, currency, timezone, created_by_user_id) values ($1, 'EUR', 'UTC', $2) returning id",
+      [name, members[0].user.id],
+    );
+    const ids = [];
+    for (const member of members) {
+      const { rows: [m] } = await admin.query(
+        `insert into workspace_memberships (workspace_id, user_id, role, status, deactivated_at)
+         values ($1, $2, $3, $4::text, case when $4::text = 'DEACTIVATED' then now() end) returning id`,
+        [row.id, member.user.id, member.role, member.status ?? "ACTIVE"],
+      );
+      ids.push(m.id);
+    }
+    return { id: row.id, memberships: ids };
+  }
+  const count = async (query, params = []) => Number((await admin.query(query, params)).rows[0].count);
+  return { admin, appRole, user, workspace, count, redisContainer: redis, postgresContainer: postgres, cleanup, exec };
+}
+
+/** HTTP helper with CSRF proof for unsafe methods and contract validation of every response. */
+export async function client(base) {
+  const csrf = await fetch(`${base}/api/v1/auth/csrf`);
+  const token = (await csrf.json()).data.token;
+  const cookie = csrf.headers.get("set-cookie").split(";")[0];
+  return async function call(method, template, { path = template, as, body, headers = {}, contract = true } = {}) {
+    const requestHeaders = { Cookie: [cookie, as?.cookie].filter(Boolean).join("; ") };
+    if (method !== "GET") {
+      Object.assign(requestHeaders, { "Content-Type": "application/json", Origin: origin, "X-CSRF-Token": token });
+    }
+    Object.assign(requestHeaders, headers);
+    const res = await fetch(`${base}${path}`, {
+      method,
+      headers: requestHeaders,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => null);
+    if (contract) validateResponse(method, template, res.status, json);
+    return { status: res.status, body: json, headers: res.headers };
+  };
+}

@@ -4,3 +4,4 @@ export { ApiError, ApiErrorDetail, apiError, notFound, unavailable } from "./err
 export { idempotent, idempotencyKeyRequired, type IdempotencyScope, type IdempotentResult } from "./idempotency.js";
 export { RateLimiter, type LimitRule } from "./rate-limit.js";
 export { RedisConnection } from "./redis.js";
+export { assignRequestId, currentRequestId, errorReference } from "./request-context.js";

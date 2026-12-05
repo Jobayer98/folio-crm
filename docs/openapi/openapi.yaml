@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, and workspace creation, listing and settings."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, and members. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -46,6 +46,10 @@ paths:
     $ref: "./modules/tenancy/paths.yaml#/workspace"
   "/api/v1/workspaces/{workspaceId}/me":
     $ref: "./modules/tenancy/paths.yaml#/myMembership"
+  "/api/v1/workspaces/{workspaceId}/memberships":
+    $ref: "./modules/tenancy/paths.yaml#/memberships"
+  "/api/v1/workspaces/{workspaceId}/memberships/{membershipId}":
+    $ref: "./modules/tenancy/paths.yaml#/membership"
 components:
   schemas:
     ErrorDetail:
@@ -97,6 +101,11 @@ components:
     WorkspaceListResponse: {$ref: "./modules/tenancy/schemas.yaml#/WorkspaceListResponse"}
     MyMembership: {$ref: "./modules/tenancy/schemas.yaml#/MyMembership"}
     MyMembershipResponse: {$ref: "./modules/tenancy/schemas.yaml#/MyMembershipResponse"}
+    MembershipStatus: {$ref: "./modules/tenancy/schemas.yaml#/MembershipStatus"}
+    Member: {$ref: "./modules/tenancy/schemas.yaml#/Member"}
+    MemberListResponse: {$ref: "./modules/tenancy/schemas.yaml#/MemberListResponse"}
+    MemberResponse: {$ref: "./modules/tenancy/schemas.yaml#/MemberResponse"}
+    UpdateMembershipInput: {$ref: "./modules/tenancy/schemas.yaml#/UpdateMembershipInput"}
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"
@@ -106,6 +115,11 @@ components:
       $ref: "./shared/parameters.yaml#/IdempotencyKey"
     WorkspaceId:
       $ref: "./shared/parameters.yaml#/WorkspaceId"
+    MembershipId:
+      $ref: "./shared/parameters.yaml#/MembershipId"
+  headers:
+    RequestId:
+      $ref: "./shared/headers.yaml#/RequestId"
   responses:
     HealthBadRequest:
       $ref: "./shared/responses.yaml#/HealthBadRequest"

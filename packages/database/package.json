@@ -5,6 +5,7 @@
   "exports": {
     ".": "./dist/pool.js",
     "./schema": "./dist/schema/auth.js",
+    "./schema/audit": "./dist/schema/audit.js",
     "./schema/auth": "./dist/schema/auth.js",
     "./schema/platform": "./dist/schema/platform.js",
     "./schema/tenancy": "./dist/schema/tenancy.js"

@@ -86,3 +86,32 @@ export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceInput>;
 
 /** `Idempotency-Key` header (Platform §4): 1–64 characters from `[A-Za-z0-9_-]`. */
 export const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+export const membershipStatuses = ["ACTIVE", "DEACTIVATED"] as const;
+export type MembershipStatus = (typeof membershipStatuses)[number];
+
+/** `updateMembership`: exactly one change, role or deactivation, per request (one audit entry per change). */
+export const updateMembershipInput = z
+  .strictObject({
+    expectedVersion: z.number().int().min(1).max(2147483647),
+    role: z.enum(workspaceRoles).optional(),
+    status: z.literal("DEACTIVATED").optional(),
+  })
+  .refine((input) => (input.role === undefined) !== (input.status === undefined), {
+    message: "Change either the role or the status.",
+    path: ["body"],
+  });
+export type UpdateMembershipInput = z.infer<typeof updateMembershipInput>;
+
+/** `listMemberships` query string. Values arrive as strings. */
+export const listMembershipsQuery = z.strictObject({
+  status: z.enum(membershipStatuses).optional(),
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9][0-9]{0,2}$/, "Use a whole number from 1 to 100.")
+    .transform(Number)
+    .refine((value) => value <= 100, "Use a whole number from 1 to 100.")
+    .optional(),
+});
+export type ListMembershipsQuery = z.infer<typeof listMembershipsQuery>;

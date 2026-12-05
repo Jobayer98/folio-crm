@@ -267,7 +267,7 @@ export interface paths {
         head?: never;
         /**
          * Change workspace settings
-         * @description Workspace-scoped command. Requires workspace.settings.update (Owner and Admin; other roles get 403), the configured Origin and CSRF proof. Optimistic concurrency on expectedVersion: a stale version returns 409 VERSION_CONFLICT and changes nothing. Changing the currency after it is locked returns 409 CURRENCY_LOCKED; sending the current currency is allowed. An omitted field is unchanged and null clears defaultPhoneRegion. Hidden workspaces return 404. JSON only, no query parameters.
+         * @description Workspace-scoped command. Requires workspace.settings.update (Owner and Admin; other roles get 403), the configured Origin and CSRF proof. Optimistic concurrency on expectedVersion: a stale version returns 409 VERSION_CONFLICT and changes nothing. Changing the currency after it is locked returns 409 CURRENCY_LOCKED; sending the current currency is allowed. An omitted field is unchanged and null clears defaultPhoneRegion; a request that changes nothing returns the settings without a new version or audit entry. Changes are audited as workspace.updated. Hidden workspaces return 404. JSON only, no query parameters.
          */
         patch: operations["updateWorkspace"];
         trace?: never;
@@ -290,6 +290,46 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace's members
+         * @description Workspace-scoped read for members.read (every role). Names, roles and statuses for everyone; email addresses only for Owner and Admin. Ordered by joining time, then ID; cursor pages of 25 by default, at most 100. A cursor is valid only for the same workspace and status filter. Hidden workspaces return 404.
+         */
+        get: operations["listMemberships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/memberships/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a member's role or deactivate them
+         * @description Workspace-scoped command; exactly one of role or status per request. Role changes need members.role.update: Owners may set any role; Admins only move members between Manager and Rep. Deactivation needs members.deactivate; Admins cannot deactivate Owners or Admins. Changing another Admin needs the Owner role. The last Active Owner cannot be demoted or deactivated (409 LAST_OWNER), checked under lock. Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT). A deactivated member's role cannot change (409 MEMBERSHIP_DEACTIVATED). An unchanged role returns the member without a new version. Audited. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        patch: operations["updateMembership"];
         trace?: never;
     };
 }
@@ -467,6 +507,42 @@ export interface components {
         MyMembershipResponse: {
             data: components["schemas"]["MyMembership"];
         };
+        /** @enum {string} */
+        MembershipStatus: "ACTIVE" | "DEACTIVATED";
+        Member: {
+            /** Format: uuid */
+            membershipId: string;
+            /** Format: uuid */
+            userId: string;
+            name: string;
+            /**
+             * Format: email
+             * @description Present only for callers with members.email.read (Owner and Admin, REQ-TEN-011).
+             */
+            email?: string;
+            role: components["schemas"]["WorkspaceRole"];
+            status: components["schemas"]["MembershipStatus"];
+            version: number;
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        MemberListResponse: {
+            data: components["schemas"]["Member"][];
+            nextCursor: string | null;
+        };
+        MemberResponse: {
+            data: components["schemas"]["Member"];
+        };
+        /** @description Exactly one change per request, either role or status, so each change has one audit entry. */
+        UpdateMembershipInput: {
+            expectedVersion: number;
+            role?: components["schemas"]["WorkspaceRole"];
+            /**
+             * @description Deactivation keeps record ownership; reactivation happens through an invitation (W5).
+             * @enum {string}
+             */
+            status?: "DEACTIVATED";
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -621,6 +697,7 @@ export interface components {
         /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (IDEMPOTENCY_KEY_REQUIRED). */
         ApiBadRequest: {
             headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
                 [name: string]: unknown;
             };
             content: {
@@ -639,6 +716,7 @@ export interface components {
         /** @description No valid session. Unverified accounts cannot sign in. */
         ApiUnauthorized: {
             headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
                 [name: string]: unknown;
             };
             content: {
@@ -657,6 +735,7 @@ export interface components {
         /** @description CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), or the owned-workspace cap is reached (WORKSPACE_LIMIT). */
         ApiForbidden: {
             headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
                 [name: string]: unknown;
             };
             content: {
@@ -675,6 +754,7 @@ export interface components {
         /** @description The workspace does not exist or is not visible to the caller. */
         ApiNotFound: {
             headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
                 [name: string]: unknown;
             };
             content: {
@@ -693,6 +773,7 @@ export interface components {
         /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT or CURRENCY_LOCKED. */
         ApiConflict: {
             headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
                 [name: string]: unknown;
             };
             content: {
@@ -711,6 +792,7 @@ export interface components {
         /** @description Body exceeds 256 KiB. */
         ApiPayloadTooLarge: {
             headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
                 [name: string]: unknown;
             };
             content: {
@@ -729,6 +811,7 @@ export interface components {
         /** @description Rate limit reached. Retry-After gives the seconds until the window resets. */
         ApiRateLimited: {
             headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
                 /**
                  * @description Seconds until the current window resets.
                  * @example 2400
@@ -752,6 +835,7 @@ export interface components {
         /** @description A required dependency is unavailable. */
         ApiUnavailable: {
             headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
                 [name: string]: unknown;
             };
             content: {
@@ -785,9 +869,13 @@ export interface components {
         /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
         IdempotencyKey: string;
         WorkspaceId: string;
+        MembershipId: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description Request reference generated by the API for every response. Error bodies carry the same value in error.requestId; support uses it to trace the request. Inbound values are not adopted until a trusted proxy is configured (D23). */
+        RequestId: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -1407,6 +1495,103 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listMemberships: {
+        parameters: {
+            query?: {
+                status?: "ACTIVE" | "DEACTIVATED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of members. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *           "userId": "9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                     *           "name": "Priya Nair",
+                     *           "email": "priya.nair@example.test",
+                     *           "role": "OWNER",
+                     *           "status": "ACTIVE",
+                     *           "version": 1,
+                     *           "joinedAt": "2026-12-05T09:30:00.000Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MemberListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateMembership: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "role": "MANAGER"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateMembershipInput"];
+            };
+        };
+        responses: {
+            /** @description The member after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             503: components["responses"]["ApiUnavailable"];
         };
     };

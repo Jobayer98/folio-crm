@@ -29,6 +29,20 @@
       "when": 1796449534192,
       "tag": "0003_tenancy_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796452762169,
+      "tag": "0004_audit_logs",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796452763688,
+      "tag": "0005_audit_rls",
+      "breakpoints": true
     }
   ]
 }

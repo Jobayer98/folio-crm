@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { Controller, Get, Header, HttpException, Inject, Injectable, Module, Query } from "@nestjs/common";
 import type { PipeTransform } from "@nestjs/common";
 import { ApiBadRequestResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/swagger";
-import { Database, RedisConnection } from "../platform/public.js";
+import { Database, RedisConnection, errorReference } from "../platform/public.js";
 
 class HealthStatus {
   @ApiProperty({ type: String, enum: ["ok"], example: "ok" })
@@ -22,7 +21,7 @@ class HealthError {
 }
 
 function failure(status: number, code: string, message: string) {
-  return new HttpException({ error: { code, message, requestId: randomUUID() } }, status);
+  return new HttpException({ error: { code, message, requestId: errorReference() } }, status);
 }
 class EmptyQuery implements PipeTransform {
   transform(query: Record<string, unknown>) {

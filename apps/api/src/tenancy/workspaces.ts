@@ -1,19 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import type { CreateWorkspaceInput, UpdateWorkspaceInput, WorkspaceRole } from "@folio/contracts/tenancy";
+import type { CreateWorkspaceInput, UpdateWorkspaceInput } from "@folio/contracts/tenancy";
 import { workspaceMemberships as memberships, workspaces } from "@folio/database/schema/tenancy";
 import { and, asc, count, eq, or, sql } from "drizzle-orm";
 import type { Response } from "express";
-import {
-  Database,
-  RateLimiter,
-  apiError,
-  idempotent,
-  notFound,
-  type IdempotentResult,
-  type Transaction,
-} from "../platform/public.js";
-import { can, permissionsOf } from "./permissions.js";
+import { append } from "../audit/public.js";
+import { Database, RateLimiter, apiError, idempotent, notFound, type IdempotentResult } from "../platform/public.js";
+import { permissionsOf } from "./permissions.js";
+import type { ActorContext } from "./pipeline.js";
 
 /** BR-TEN-022 (W3, D45): a user may hold an Active Owner membership in at most this many workspaces. */
 export const OWNED_WORKSPACE_CAP = 10;
@@ -65,6 +59,9 @@ function view(row: SettingsRow): WorkspaceView {
   };
 }
 
+/** Settings fields that may appear in audit change sets (BR-AUD-002, proposed with M03-C03). */
+const AUDITED_SETTINGS = ["name", "currency", "timezone", "defaultPhoneRegion"] as const;
+
 @Injectable()
 export class Workspaces {
   constructor(
@@ -72,7 +69,10 @@ export class Workspaces {
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
   ) {}
 
-  /** REQ-TEN-001 and WF-01: one transaction for the workspace, the Owner membership and the idempotency record. */
+  /**
+   * REQ-TEN-001 and WF-01: one transaction for the workspace, the Owner membership, the `workspace.created` audit
+   * entry and the idempotency record (AC-TEN-001, AC-TEN-002).
+   */
   async create(
     res: Response,
     userId: string,
@@ -103,9 +103,26 @@ export class Workspaces {
             createdByUserId: userId,
           })
           .returning(settings);
-        await tx.insert(memberships).values({ workspaceId, userId, role: "OWNER" });
-        if (!row) throw new Error("Workspace insert returned no row.");
-        // M03-C03 adds the `workspace.created` audit entry to this transaction (AC-TEN-001, AC-TEN-002).
+        const [owner] = await tx
+          .insert(memberships)
+          .values({ workspaceId, userId, role: "OWNER" })
+          .returning({ id: memberships.id });
+        if (!row || !owner) throw new Error("Workspace insert returned no row.");
+        await append(
+          tx,
+          { type: "MEMBER", workspaceId, membershipId: owner.id },
+          {
+            action: "workspace.created",
+            entityType: "workspace",
+            entityId: workspaceId,
+            changes: {
+              name: input.name,
+              currency: input.currency,
+              timezone: input.timezone,
+              defaultPhoneRegion: input.defaultPhoneRegion ?? null,
+            },
+          },
+        );
         return { status: 201, body: { data: view(row) } };
       }),
     );
@@ -144,77 +161,56 @@ export class Workspaces {
     };
   }
 
-  async get(userId: string, workspaceId: string) {
-    return this.database.run({ workspaceId }, async (tx) => {
-      const actor = await this.actor(tx, userId, workspaceId);
-      if (!can(actor.role, "workspace.settings.read")) throw notFound();
-      const [row] = await tx.select(settings).from(workspaces).where(eq(workspaces.id, workspaceId));
+  async get(actor: ActorContext) {
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const [row] = await tx.select(settings).from(workspaces).where(eq(workspaces.id, actor.workspaceId));
       if (!row) throw notFound();
       return { data: view(row) };
-    });
-  }
-
-  /** REQ-TEN-003: optimistic concurrency on `version`; currency changes refused once locked (BR-TEN-005). */
-  async update(userId: string, workspaceId: string, input: UpdateWorkspaceInput) {
-    return this.database.run({ workspaceId }, async (tx) => {
-      const actor = await this.actor(tx, userId, workspaceId);
-      if (!can(actor.role, "workspace.settings.update")) {
-        throw apiError(403, "FORBIDDEN", "You do not have permission to change workspace settings.");
-      }
-      const [current] = await tx
-        .select({ version: workspaces.version, currency: workspaces.currency, lockedAt: workspaces.currencyLockedAt })
-        .from(workspaces)
-        .where(eq(workspaces.id, workspaceId))
-        .for("update");
-      if (!current) throw notFound();
-      if (current.version !== input.expectedVersion) {
-        throw apiError(409, "VERSION_CONFLICT", "These settings changed since you loaded them. Reload and try again.");
-      }
-      if (input.currency !== undefined && input.currency !== current.currency && current.lockedAt) {
-        throw apiError(409, "CURRENCY_LOCKED", "The currency cannot change after the first deal is created.");
-      }
-      const [row] = await tx
-        .update(workspaces)
-        .set({
-          ...(input.name !== undefined && { name: input.name }),
-          ...(input.currency !== undefined && { currency: input.currency }),
-          ...(input.timezone !== undefined && { timezone: input.timezone }),
-          ...(input.defaultPhoneRegion !== undefined && { defaultPhoneRegion: input.defaultPhoneRegion }),
-          version: current.version + 1,
-        })
-        .where(eq(workspaces.id, workspaceId))
-        .returning(settings);
-      if (!row) throw notFound();
-      // M03-C03 adds the `workspace.settings-changed` audit entry to this transaction.
-      return { data: view(row) };
-    });
-  }
-
-  async myMembership(userId: string, workspaceId: string) {
-    return this.database.run({ workspaceId }, async (tx) => {
-      const actor = await this.actor(tx, userId, workspaceId);
-      return { data: { membershipId: actor.membershipId, role: actor.role, permissions: permissionsOf(actor.role) } };
     });
   }
 
   /**
-   * Active membership in an active workspace, or 404 (BR-TEN-023; hidden looks missing). The transaction's context is
-   * the path workspace only, so RLS limits every read to it. M03-C03 replaces this with the request pipeline.
+   * REQ-TEN-003: optimistic concurrency on `version`; currency changes refused once locked (BR-TEN-005). Audited as
+   * `workspace.updated` with old and new values of the changed fields.
    */
-  private async actor(tx: Transaction, userId: string, workspaceId: string) {
-    const [actor] = await tx
-      .select({ membershipId: memberships.id, role: memberships.role })
-      .from(memberships)
-      .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
-      .where(
-        and(
-          eq(memberships.workspaceId, workspaceId),
-          eq(memberships.userId, userId),
-          eq(memberships.status, "ACTIVE"),
-          eq(workspaces.status, "ACTIVE"),
-        ),
+  async update(actor: ActorContext, input: UpdateWorkspaceInput) {
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const [current] = await tx.select(settings).from(workspaces).where(eq(workspaces.id, actor.workspaceId)).for("update");
+      if (!current) throw notFound();
+      if (current.version !== input.expectedVersion) {
+        throw apiError(409, "VERSION_CONFLICT", "These settings changed since you loaded them. Reload and try again.");
+      }
+      if (input.currency !== undefined && input.currency !== current.currency && current.currencyLockedAt) {
+        throw apiError(409, "CURRENCY_LOCKED", "The currency cannot change after the first deal is created.");
+      }
+      const changes: Record<string, { old: unknown; new: unknown }> = {};
+      for (const field of AUDITED_SETTINGS) {
+        const next = input[field];
+        if (next !== undefined && next !== current[field]) changes[field] = { old: current[field], new: next };
+      }
+      if (Object.keys(changes).length === 0) return { data: view(current) };
+      const [row] = await tx
+        .update(workspaces)
+        .set({
+          ...(changes.name && { name: input.name }),
+          ...(changes.currency && { currency: input.currency }),
+          ...(changes.timezone && { timezone: input.timezone }),
+          ...(changes.defaultPhoneRegion && { defaultPhoneRegion: input.defaultPhoneRegion ?? null }),
+          version: current.version + 1,
+        })
+        .where(eq(workspaces.id, actor.workspaceId))
+        .returning(settings);
+      if (!row) throw notFound();
+      await append(
+        tx,
+        { type: "MEMBER", workspaceId: actor.workspaceId, membershipId: actor.membershipId },
+        { action: "workspace.updated", entityType: "workspace", entityId: actor.workspaceId, changes },
       );
-    if (!actor) throw notFound();
-    return actor as { membershipId: string; role: WorkspaceRole };
+      return { data: view(row) };
+    });
+  }
+
+  myMembership(actor: ActorContext) {
+    return { data: { membershipId: actor.membershipId, role: actor.role, permissions: permissionsOf(actor.role) } };
   }
 }

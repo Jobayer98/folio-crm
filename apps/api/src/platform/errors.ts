@@ -1,10 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { HttpException } from "@nestjs/common";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { errorReference } from "./request-context.js";
 
-/** Standard error envelope (API contracts: Responses). The request ID becomes the X-Request-Id value in M03-C03. */
+/** Standard error envelope (API contracts: Responses). `requestId` equals the response's X-Request-Id (AC-PLT-013). */
 export function apiError(status: number, code: string, message: string, details?: Record<string, string>) {
-  return new HttpException({ error: { code, message, requestId: randomUUID(), details } }, status);
+  return new HttpException({ error: { code, message, requestId: errorReference(), details } }, status);
 }
 export const unavailable = () => apiError(503, "UNAVAILABLE", "Service temporarily unavailable.");
 export const notFound = () => apiError(404, "NOT_FOUND", "Not found.");

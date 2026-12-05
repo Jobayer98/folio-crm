@@ -109,6 +109,9 @@ ApiBadRequest:
           code: "INVALID_INPUT"
           message: "Check the details and try again."
           requestId: "00000000-0000-4000-8000-000000000001"
+  headers:
+    X-Request-Id:
+      $ref: "./headers.yaml#/RequestId"
 ApiUnauthorized:
   description: "No valid session. Unverified accounts cannot sign in."
   content:
@@ -120,6 +123,9 @@ ApiUnauthorized:
           code: "UNAUTHORIZED"
           message: "Unable to authenticate with these credentials."
           requestId: "00000000-0000-4000-8000-000000000001"
+  headers:
+    X-Request-Id:
+      $ref: "./headers.yaml#/RequestId"
 ApiForbidden:
   description: "CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), or the owned-workspace cap is reached (WORKSPACE_LIMIT)."
   content:
@@ -131,6 +137,9 @@ ApiForbidden:
           code: "FORBIDDEN"
           message: "You do not have permission to do this."
           requestId: "00000000-0000-4000-8000-000000000001"
+  headers:
+    X-Request-Id:
+      $ref: "./headers.yaml#/RequestId"
 ApiNotFound:
   description: "The workspace does not exist or is not visible to the caller."
   content:
@@ -142,6 +151,9 @@ ApiNotFound:
           code: "NOT_FOUND"
           message: "Not found."
           requestId: "00000000-0000-4000-8000-000000000001"
+  headers:
+    X-Request-Id:
+      $ref: "./headers.yaml#/RequestId"
 ApiConflict:
   description: "IDEMPOTENCY_CONFLICT, VERSION_CONFLICT or CURRENCY_LOCKED."
   content:
@@ -153,6 +165,9 @@ ApiConflict:
           code: "VERSION_CONFLICT"
           message: "This changed since you loaded it. Reload and try again."
           requestId: "00000000-0000-4000-8000-000000000001"
+  headers:
+    X-Request-Id:
+      $ref: "./headers.yaml#/RequestId"
 ApiPayloadTooLarge:
   description: "Body exceeds 256 KiB."
   content:
@@ -164,6 +179,9 @@ ApiPayloadTooLarge:
           code: "PAYLOAD_TOO_LARGE"
           message: "Invalid request body."
           requestId: "00000000-0000-4000-8000-000000000001"
+  headers:
+    X-Request-Id:
+      $ref: "./headers.yaml#/RequestId"
 ApiRateLimited:
   description: "Rate limit reached. Retry-After gives the seconds until the window resets."
   content:
@@ -176,6 +194,8 @@ ApiRateLimited:
           message: "Too many attempts. Try again later."
           requestId: "00000000-0000-4000-8000-000000000001"
   headers:
+    X-Request-Id:
+      $ref: "./headers.yaml#/RequestId"
     Retry-After:
       description: "Seconds until the current window resets."
       schema:
@@ -193,3 +213,6 @@ ApiUnavailable:
           code: "UNAVAILABLE"
           message: "Service temporarily unavailable."
           requestId: "00000000-0000-4000-8000-000000000001"
+  headers:
+    X-Request-Id:
+      $ref: "./headers.yaml#/RequestId"

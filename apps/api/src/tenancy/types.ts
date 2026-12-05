@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { workspaceRoles, type WorkspaceRole } from "@folio/contracts/tenancy";
+import { membershipStatuses, workspaceRoles, type WorkspaceRole } from "@folio/contracts/tenancy";
 
 // Swagger mirrors of docs/openapi/modules/tenancy/schemas.yaml for the D13 migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/tenancy, not these classes.
@@ -52,4 +52,29 @@ export class MyMembership {
 }
 export class MyMembershipResponse {
   @ApiProperty({ type: MyMembership }) data!: MyMembership;
+}
+
+const membershipStatus = { enum: membershipStatuses, enumName: "MembershipStatus" } as const;
+
+export class Member {
+  @ApiProperty({ type: String, format: "uuid" }) membershipId!: string;
+  @ApiProperty({ type: String, format: "uuid" }) userId!: string;
+  @ApiProperty({ type: String, maxLength: 200 }) name!: string;
+  @ApiPropertyOptional({ type: String, format: "email", maxLength: 254 }) email?: string;
+  @ApiProperty(role) role!: WorkspaceRole;
+  @ApiProperty(membershipStatus) status!: (typeof membershipStatuses)[number];
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty({ type: String, format: "date-time" }) joinedAt!: string;
+}
+export class MemberListResponse {
+  @ApiProperty({ type: [Member] }) data!: Member[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+export class MemberResponse {
+  @ApiProperty({ type: Member }) data!: Member;
+}
+export class UpdateMembershipInput {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) expectedVersion!: number;
+  @ApiPropertyOptional(role) role?: WorkspaceRole;
+  @ApiPropertyOptional({ type: String, enum: ["DEACTIVATED"] }) status?: "DEACTIVATED";
 }

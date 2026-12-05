@@ -1,10 +1,10 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { RateLimiter } from "../platform/public.js";
+import { RateLimiter, errorReference } from "../platform/public.js";
 
 export function authError(status: number, code: string, message: string, details?: Record<string, string>) {
-  return new HttpException({ error: { code, message, requestId: randomUUID(), details } }, status);
+  return new HttpException({ error: { code, message, requestId: errorReference(), details } }, status);
 }
 export const unavailable = () =>
   authError(503, "UNAVAILABLE", "Service temporarily unavailable. Please try again.");

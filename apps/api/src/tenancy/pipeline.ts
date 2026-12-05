@@ -1,0 +1,104 @@
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Inject,
+  Injectable,
+  SetMetadata,
+  applyDecorators,
+  UseGuards,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import type { WorkspaceRole } from "@folio/contracts/tenancy";
+import { workspaceMemberships as memberships, workspaces } from "@folio/database/schema/tenancy";
+import { and, eq } from "drizzle-orm";
+import type { Request } from "express";
+import { RequestAuthentication } from "../auth/public.js";
+import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
+import { can, type Permission } from "./permissions.js";
+
+/** The resolved caller of a workspace request (Tenancy §H). Never taken from the client. */
+export interface ActorContext {
+  workspaceId: string;
+  membershipId: string;
+  userId: string;
+  role: WorkspaceRole;
+}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PERMISSION = "folio:permission";
+const SAFE = new Set(["GET", "HEAD"]);
+
+/**
+ * Active membership in an active workspace, or 404 (BR-TEN-023: hidden looks missing). `tx` must carry the
+ * workspace's context, so RLS limits every read to that workspace.
+ */
+export async function resolveActor(tx: Transaction, userId: string, workspaceId: string): Promise<ActorContext> {
+  const [row] = await tx
+    .select({ membershipId: memberships.id, role: memberships.role })
+    .from(memberships)
+    .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
+    .where(
+      and(
+        eq(memberships.workspaceId, workspaceId),
+        eq(memberships.userId, userId),
+        eq(memberships.status, "ACTIVE"),
+        eq(workspaces.status, "ACTIVE"),
+      ),
+    );
+  if (!row) throw notFound();
+  return { workspaceId, userId, membershipId: row.membershipId, role: row.role as WorkspaceRole };
+}
+
+/** The actor the pipeline attached to this request. */
+export function actorOf(req: Request): ActorContext {
+  const actor = (req as Request & { actor?: ActorContext }).actor;
+  if (!actor) throw new Error("Route is missing the workspace pipeline.");
+  return actor;
+}
+
+/**
+ * Request pipeline for workspace routes (D27, REQ-TEN-012): a well-formed workspace ID (400), Origin and CSRF on
+ * unsafe methods (403), authentication (401), an active membership (404), then the role permission (403). Runs before
+ * the controller, so a refused request never reaches it (AC-TEN-017). Membership is re-read on every request, never
+ * cached (TM-15).
+ */
+@Injectable()
+export class WorkspacePipeline implements CanActivate {
+  constructor(
+    @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(RequestAuthentication) private readonly auth: RequestAuthentication,
+    @Inject(Database) private readonly database: Database,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const allowed = this.reflector.get<Permission[] | undefined>(PERMISSION, context.getHandler());
+    if (!allowed?.length) throw new Error("Workspace route without a declared permission.");
+    const req = context.switchToHttp().getRequest<Request & { actor?: ActorContext }>();
+    const workspaceId = req.params.workspaceId;
+    if (typeof workspaceId !== "string" || !uuid.test(workspaceId)) {
+      throw apiError(400, "INVALID_INPUT", "Invalid workspace ID.");
+    }
+    if (!SAFE.has(req.method)) this.auth.assertBrowserCommand(req);
+    const { userId } = await this.auth.authenticate(req);
+    const id = workspaceId.toLowerCase();
+    const actor = await this.database.run({ workspaceId: id }, (tx) => resolveActor(tx, userId, id));
+    if (!allowed.some((permission) => can(actor.role, permission))) {
+      throw apiError(403, "FORBIDDEN", "You do not have permission to do this.");
+    }
+    req.actor = actor;
+    return true;
+  }
+}
+
+/**
+ * Declares the permissions a workspace route accepts (any one suffices) and runs the pipeline before it. Finer rules,
+ * such as which roles an Admin may change, stay with the operation.
+ */
+export function RequirePermission(...permissions: [Permission, ...Permission[]]) {
+  return applyDecorators(SetMetadata(PERMISSION, permissions), UseGuards(WorkspacePipeline));
+}
+
+/** The permissions a handler declared, for the catalogue check (AC-TEN-057). */
+export function declaredPermissions(handler: object): string[] {
+  return Reflect.getMetadata(PERMISSION, handler) ?? [];
+}

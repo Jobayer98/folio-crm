@@ -104,3 +104,52 @@ MyMembershipResponse:
   required: [data]
   properties:
     data: {$ref: "./schemas.yaml#/MyMembership"}
+MembershipStatus:
+  type: string
+  enum: [ACTIVE, DEACTIVATED]
+Member:
+  type: object
+  required: [membershipId, userId, name, role, status, version, joinedAt]
+  properties:
+    membershipId: {type: string, format: uuid}
+    userId: {type: string, format: uuid}
+    name: {type: string, maxLength: 200}
+    email:
+      type: string
+      format: email
+      maxLength: 254
+      description: Present only for callers with members.email.read (Owner and Admin, REQ-TEN-011).
+    role:
+      allOf: [{$ref: "./schemas.yaml#/WorkspaceRole"}]
+    status:
+      allOf: [{$ref: "./schemas.yaml#/MembershipStatus"}]
+    version: {type: integer, minimum: 1}
+    joinedAt: {type: string, format: date-time}
+MemberListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "./schemas.yaml#/Member"}
+    nextCursor: {type: string, nullable: true}
+MemberResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/Member"}
+UpdateMembershipInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  maxProperties: 2
+  description: Exactly one change per request, either role or status, so each change has one audit entry.
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    role:
+      allOf: [{$ref: "./schemas.yaml#/WorkspaceRole"}]
+    status:
+      type: string
+      enum: [DEACTIVATED]
+      description: Deactivation keeps record ownership; reactivation happens through an invitation (W5).

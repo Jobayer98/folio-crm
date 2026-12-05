@@ -1,25 +1,60 @@
 import type { WorkspaceRole } from "@folio/contracts/tenancy";
 
+const ALL = ["OWNER", "ADMIN", "MANAGER", "REP"] as const;
+const OWNER_ADMIN = ["OWNER", "ADMIN"] as const;
+const NOT_REP = ["OWNER", "ADMIN", "MANAGER"] as const;
+
 /**
- * Tenancy's rows of the role matrix (Tenancy specification §I, BR-TEN-030): anything not listed is denied.
- * Order-sensitive rules (Admins change only Managers and Reps; only Owners invite Admins) are enforced by the
- * operations that need them (M03-C03, M03-C04). M03-C03 adds the other modules' permissions to this table.
+ * The single role-to-permission table (Tenancy §I, V-08 and D40; BR-TEN-030): anything not listed is denied.
+ * A role listed here may attempt the operation; record-level limits ("Scope", "Own", "Within scope") and
+ * order-sensitive rules (Admins change only Managers and Reps; only Owners invite Admins) are enforced by the owning
+ * operation. Sources: Tenancy §I, Customers §I, Leads §I, Sales §I. "—" in a source means the role is not listed.
  */
 const matrix = {
-  "workspace.settings.read": ["OWNER", "ADMIN", "MANAGER", "REP"],
-  "workspace.settings.update": ["OWNER", "ADMIN"],
+  // Tenancy §I
+  "workspace.settings.read": ALL,
+  "workspace.settings.update": OWNER_ADMIN,
   "workspace.erase": ["OWNER"],
-  "members.read": ["OWNER", "ADMIN", "MANAGER", "REP"],
-  "members.email.read": ["OWNER", "ADMIN"],
-  "members.role.update": ["OWNER", "ADMIN"],
-  "members.deactivate": ["OWNER", "ADMIN"],
-  "invitations.manage": ["OWNER", "ADMIN"],
-  "teams.read": ["OWNER", "ADMIN", "MANAGER", "REP"],
-  "teams.manage": ["OWNER", "ADMIN"],
-  "audit.read": ["OWNER", "ADMIN"],
+  "members.read": ALL,
+  "members.email.read": OWNER_ADMIN,
+  "members.role.update": OWNER_ADMIN,
+  "members.deactivate": OWNER_ADMIN,
+  "invitations.manage": OWNER_ADMIN,
+  "teams.read": ALL,
+  "teams.manage": OWNER_ADMIN,
+  "audit.read": OWNER_ADMIN,
+  // Customers §I
+  "companies.read": ALL,
+  "companies.create": ALL,
+  "companies.update": ALL,
+  "companies.reassign": NOT_REP,
+  "companies.archive": NOT_REP,
+  "contacts.read": ALL,
+  "contacts.create": ALL,
+  "contacts.update": ALL,
+  "contacts.reassign": NOT_REP,
+  "contacts.archive": NOT_REP,
+  // Leads §I
+  "leads.read": ALL,
+  "leads.update": ALL,
+  "leads.create": ALL,
+  "leads.assign": NOT_REP,
+  "leads.archive": NOT_REP,
+  "leads.convert": ALL,
+  // Sales §I
+  "pipelines.read": ALL,
+  "pipelines.manage": OWNER_ADMIN,
+  "deals.read": ALL,
+  "deals.update": ALL,
+  "deals.create": ALL,
+  "deals.reassign": NOT_REP,
+  "deals.archive": NOT_REP,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;
+
+/** Every permission in the table, for the catalogue check (AC-TEN-057). */
+export const permissions = Object.keys(matrix) as Permission[];
 
 /** Deny by default: an unknown permission or role is never granted (BR-TEN-030). */
 export function can(role: WorkspaceRole, permission: Permission): boolean {
@@ -27,6 +62,7 @@ export function can(role: WorkspaceRole, permission: Permission): boolean {
   return (matrix[permission] as readonly WorkspaceRole[]).includes(role);
 }
 
+/** The role's column of the matrix (AC-TEN-016). */
 export function permissionsOf(role: WorkspaceRole): Permission[] {
-  return (Object.keys(matrix) as Permission[]).filter((permission) => can(role, permission));
+  return permissions.filter((permission) => can(role, permission));
 }

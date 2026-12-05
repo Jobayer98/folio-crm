@@ -8,7 +8,7 @@ import { AuthModule } from "./auth/module.js";
 import { PlatformModule } from "./platform/module.js";
 import { TenancyModule } from "./tenancy/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
-import { randomUUID } from "node:crypto";
+import { assignRequestId, errorReference } from "./platform/public.js";
 
 @Module({
   imports: [PlatformModule, HealthModule, AuthModule, TenancyModule],
@@ -27,10 +27,11 @@ export async function createApp() {
       error: {
         code: large ? "PAYLOAD_TOO_LARGE" : "INVALID_INPUT",
         message: "Invalid request body.",
-        requestId: randomUUID(),
+        requestId: errorReference(),
       },
     });
   };
+  app.use(assignRequestId);
   app.use("/api/v1/auth", privateResponse, json({ limit: "256kb" }), invalidJson);
   app.use("/api/v1/workspaces", privateResponse, json({ limit: "256kb" }), invalidJson);
   return app;
@@ -55,12 +56,14 @@ export function openapi(app: INestApplication) {
   const document = SwaggerModule.createDocument(app, config);
   for (const name of [
     "RegisterInput", "VerifyInput", "LoginInput", "ForgotPasswordInput", "ResetPasswordInput", "SessionCommand",
-    "CreateWorkspaceInput", "UpdateWorkspaceInput",
+    "CreateWorkspaceInput", "UpdateWorkspaceInput", "UpdateMembershipInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;
   }
   const update = document.components?.schemas?.UpdateWorkspaceInput;
   if (update && !("$ref" in update)) update.minProperties = 2;
+  const membership = document.components?.schemas?.UpdateMembershipInput;
+  if (membership && !("$ref" in membership)) Object.assign(membership, { minProperties: 2, maxProperties: 2 });
   return { ...document, security: [] };
 }
