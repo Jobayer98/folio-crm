@@ -155,7 +155,7 @@ Conventions from [API contracts](../../api-contracts.md#conventions). Workspace-
 | `updateWorkspace` | PATCH `/{workspaceId}` | `workspace.settings.update` | `{expectedVersion, name?, timezone?, currency?, defaultPhoneRegion?}` (`null` clears the region) | 200 | 400, 409 `VERSION_CONFLICT`, 409 `CURRENCY_LOCKED` |
 | `getMyMembership` | GET `/{workspaceId}/me` | Active member | — | 200 `{membershipId, role, permissions[]}` | 404 |
 | `listMemberships` | GET `/{workspaceId}/memberships` | `members.read` | `?status&cursor&limit` | 200 list, `nextCursor` | 400 |
-| `updateMembership` | PATCH `/{workspaceId}/memberships/{membershipId}` | `members.role.update` or `members.deactivate` | `{expectedVersion, role?, status?: "DEACTIVATED"}` | 200 | 403, 404, 409 `LAST_OWNER`, 409 `VERSION_CONFLICT` |
+| `updateMembership` | PATCH `/{workspaceId}/memberships/{membershipId}` | `members.role.update` or `members.deactivate` | `{expectedVersion, role?, status?: "DEACTIVATED"}`, exactly one of role or status (D46) | 200 (an unchanged role returns 200 without a new version) | 400, 403, 404, 409 `LAST_OWNER`, 409 `VERSION_CONFLICT`, 409 `MEMBERSHIP_DEACTIVATED` (role change on a deactivated member, D46) |
 | `listInvitations` | GET `/{workspaceId}/invitations` | `invitations.manage` | `?cursor&limit` | 200 pending list | 403 |
 | `createInvitation` | POST `/{workspaceId}/invitations` | `invitations.manage` | `{email, role}` | 201 (replaces an existing pending one) | 400, 403, 409 `ALREADY_MEMBER`, 429 |
 | `resendInvitation` | POST `/{workspaceId}/invitations/{invitationId}/resend` | `invitations.manage` | — | 202 | 404, 409 `INVITATION_NOT_PENDING`, 429 |

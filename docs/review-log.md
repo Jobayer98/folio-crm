@@ -836,3 +836,17 @@ Next proposed chore: M03-C04, after approval.
 ### 2026-12-05 · M03-C03 · APPROVED
 
 The owner approved M03-C03 (code committed earlier as `341247f`), the proposed Tenancy audit actions and marking Identity gap I-4 fixed; recorded as D46, which adds BR-TEN-025 and also marks I-5 fixed. Not decided: committing the `pnpm-workspace.yaml` release-age exemptions. Documentation changes are uncommitted. Next: M03-C04.
+
+### 2026-12-05 · Code review of M01–M03-C03 and corrections · REVIEW
+
+Summary: The owner reviewed `dev` at `98fa85b` (report: 1 high, 4 must-fix and should-fix items, docs drift). Every finding was checked against the code: all confirmed except CR-6, which is allowed wiring (Nest `module.ts` to `module.ts`, engineering standards "Dependency direction"; the architecture gate passes). The owner chose to fix now: CR-1, CR-2 with CR-5, CR-3 and the docs; the rest is scheduled below. The owner confirmed I-5 as fixed (D46).
+Fixed now:
+- CR-1: `listMemberships` cursors that are not an object, or carry a malformed UUID or an impossible date (for example 2026-13-45 or 2026-02-30), now return 400 `INVALID_INPUT` instead of 500 or 503.
+- CR-2 (SEC-03): `updateWorkspace` re-reads the caller's membership, role and the workspace status under the row lock (`reconfirmActor` in `tenancy/pipeline.ts`), so an Admin demoted or deactivated after the pipeline ran gets 403 or 404. `updateMembership` uses the same helper.
+- CR-5: the email in the `updateMembership` response follows the caller's role as re-read in the transaction. Not separately testable today: every role allowed to change members may also read emails.
+- CR-3: the Owner-count, target and caller queries in `updateMembership` filter by `workspace_id` explicitly as well as through RLS.
+- Docs: progress "Current milestone" and the M03 row, README "Done", "Not yet" and "Next" (M01 approved 2026-12-01), Tenancy §G `updateMembership` row now states the D46 behaviour (one change per request, unchanged role, 409 `MEMBERSHIP_DEACTIVATED`), known limitations list the deferred findings and the six moderate advisories. The M03-C03 REVIEW entry above says "Uncommitted"; the code was committed as `341247f` and the docs as `98fa85b`.
+Scheduled, not fixed: SEC-01 (rate limits key on the proxy address; Identity gap I-3) before staging, needs D23; SEC-02 (unverified registration can pre-claim an email) before production, needs an expiry rule from the owner; SEC-04 (per-account sign-in limit counts every attempt) and SEC-05 (no general per-user API limit on workspace routes) in M09 or earlier; CR-4 (unexpected errors become 503) with structured logging in M09-C02; security headers and the refresh-cookie path at staging or M10.
+Files changed: `apps/api/src/tenancy/{pipeline,memberships,workspaces}.ts`, `apps/api/tests/members.test.mjs` (new subtest), `docs/{progress,README,review-log}.md`, `docs/modules/tenancy/specification.md`.
+Checks (2026-12-05): `pnpm lint` → exit 0 (219 files); `pnpm typecheck` → exit 0; `pnpm build` → exit 0; `pnpm architecture:check` → 2 of 2; `pnpm api:check` → exit 0 (no contract change); `pnpm docs:check` → no problems; `pnpm test` → exit 0, 39 of 39 including subtests (database 3, API, web and workspace 36), with the new corrections subtest. Before the fix, CR-1 returned 500 and the CR-2 stale-Admin edit succeeded; the CR-3 case was already blocked by RLS and is now also filtered explicitly.
+Uncommitted: yes, all files above.

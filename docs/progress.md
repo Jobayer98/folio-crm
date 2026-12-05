@@ -6,7 +6,7 @@ Status: Living document. Last updated 2026-12-05.
 
 | | |
 |---|---|
-| **Current milestone** | M03 Tenancy & platform base: not started. M02 approved 2026-12-05 (D44) |
+| **Current milestone** | M03 Tenancy & platform base: C01–C03 approved; C04 next; C05 (staging) blocked on D08 and D23 |
 | **Waiting on the owner** | Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Nothing else blocks M03-C04 (D44, D45). Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
 | **Next chore** | M03-C04: teams, invitations, deactivation UI, members and teams UI |
 | **Overall** | 2 of 11 milestones complete. 10 of 45 chores DONE |
@@ -20,7 +20,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 |---|---|---|
 | M01 Foundation | Repo, local database/Redis, CI, health checks | ✅ Done (approved 2026-12-01, hosted CI passed) |
 | M02 Authentication | Register, verify, sign in/out, password reset | ✅ Done (M02-C04 approved 2026-12-05, D44) |
-| M03 Tenancy & platform base | Workspaces, members, teams, roles, audit, idempotency, staging | Not started |
+| M03 Tenancy & platform base | Workspaces, members, teams, roles, audit, idempotency, staging | 🟡 In progress: C01–C03 approved, C04 next, C05 blocked (D08, D23) |
 | M04 Customers & leads | Companies, contacts, leads | Not started |
 | M05 Sales | Pipelines, deals, Kanban, lead conversion | Not started |
 | M06 Engagement | Activity timeline, tasks, reminders | Not started |
@@ -93,7 +93,8 @@ Design program: complete (D42). Phases 0–8 were approved on 2026-12-04 and 202
 - Email is delivered only to the local mail catcher (Mailpit). Real email delivery arrives in M07 (decision D11).
 - Performance targets have not been measured. Load testing is in M09.
 - Browser testing covers Chromium only. Screen readers and other browsers have not been tested.
-- `pnpm audit` reports five moderate advisories and no high or critical ones.
+- `pnpm audit` reports six moderate advisories, all in development tooling, and no high or critical ones.
+- Open findings from the code review of 2026-12-05 (details in the [review log](review-log.md)), each with the stage that must fix it: rate limits key on the proxy's address, so all clients share one bucket (SEC-01, Identity gap I-3; before staging, needs D23); an unverified registration can pre-claim someone else's email (SEC-02; before production, needs an expiry rule from the owner); failed and successful sign-ins both count toward the per-account limit, so a known email can be kept locked (SEC-04; M09 or earlier); no general per-user API limit on workspace routes yet (SEC-05; M09); unexpected errors return 503 rather than 500 (CR-4; M09-C02 with structured logging); no security headers yet and the refresh cookie path is `/` (staging or M10).
 
 ## Release gate
 
