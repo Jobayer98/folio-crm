@@ -1022,3 +1022,45 @@ Deferred to the first Azure deploy, at the latest before M10:
 - `provision-azure.sh` and `deploy.sh`, so far only syntax-checked;
 - the hosted CI `images` job (runs on the next push).
 Uncommitted: the M03-C05 files listed in the REVIEW entry above, these documentation updates, and `pnpm-workspace.yaml` (not part of this chore). Next: M04-C01, which needs D03.
+
+### 2026-12-05 · Change proposals D50 and D51 · REVIEW
+
+Raised during the M04 wireframe session, after the owner checked the pipeline rules and asked about configurable lead statuses. Proposals only (change management §3 step 4). No approved specification, criterion, roadmap or matrix was edited.
+
+**Checked against the approved design.** Every deal rule the owner stated is already specified:
+- Fixed Open, Won and Lost categories (BR-SAL-010).
+- Renaming stages (REQ-SAL-002).
+- Pipeline and stage integrity (BR-SAL-002).
+- Amount 0 or more (BR-SAL-015).
+- Open deals moving both ways (domain model deal lifecycle).
+- Loss reason required (BR-SAL-004, BR-SAL-016).
+- Every stage change recorded (BR-SAL-006; reorders excluded by BR-SAL-018).
+- Explicit reopen (BR-SAL-005).
+- At least one stage per category (BR-SAL-001).
+- No archiving a stage that holds deals (BR-SAL-007, AC-SAL-006).
+- Stages archived, never deleted.
+
+Differences from the owner's example:
+- Only Owner and Admin manage pipelines, not Managers (AC-SAL-005).
+- The action is Archive, not Delete.
+- There is no bulk move in the MVP.
+
+Lead statuses are fixed (BR-LEA-013), not configurable.
+
+**D50 (behaviour change, blocks M05-C01).** AC-SAL-006 counts closed deals as "holding deals". Closed deals cannot move without being reopened, so a used Won or Lost stage could never be archived without reopening or archiving its deals. Proposed: only open, non-archived deals block archiving; closed deals keep their stage; reports count by category.
+- Impact: domain model BR-SAL-007, Sales §E, §G and §J, AC-SAL-006 plus one new criterion, M05-C01 and C04, TC-SAL-001 and 003, Analytics per-stage display.
+- Open: per-stage report treatment of archived stages; whether `STAGE_HAS_DEALS` carries a count.
+
+**D51 (scope change, Post-MVP).** Workspace-defined lead statuses inside the fixed categories `OPEN`, `QUALIFIED`, `CONVERTED` and `DISQUALIFIED`; rules and reports use the category; the MVP is unchanged.
+- Impact if accepted: scope, glossary, domain model, Leads §E, §F, §G and §J, AC-LEA-008 and 010, Analytics lead filter and conversion cohort.
+- Open: transition model, limits, wave, capability ID.
+- MVP-safe UI note for M04-C03: build the status filter from the generated status list.
+
+**Changed files.**
+- `docs/decisions.md`: register rows D50 and D51, two records (Proposed), status line.
+- `docs/governance/readiness-checklist.md` §4: rows 6a (D50) and 12 (D51).
+- `docs/review-log.md`: this entry.
+
+**Checks.** See the command results reported with this change.
+
+**Next.** The owner accepts, changes or rejects D50 before M05-C01, and D51 at Post-MVP planning. On acceptance, apply in dependency order (domain model → specification → criteria → prompt.md → matrix) and re-run `pnpm docs:check`.

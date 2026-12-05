@@ -80,8 +80,10 @@ From each specification's section N. A module is **Ready** when every box its ne
 | 4 | Choose hosting, domain and budget (D08); accept D23. **Azure `Standard_B2ats_v2`, Singapore, `staging-f.jocode.live`, free credits; D23 accepted 2026-12-05 (D48). Backup storage and alert channel still open** | M03-C05 deploy, M10 | [deployment](../architecture/deployment.md) |
 | 5 | Accept D03 (unique contact email, one currency) | M04 | [decisions](../decisions.md) |
 | 6 | Accept D05 (current-state reports, stage probabilities) | M05; confirmed again before M08 | [decisions](../decisions.md) |
+| 6a | Accept or reject D50 (a stage blocks archiving only while it holds open deals); decide how per-stage reports show archived stages and whether `STAGE_HAS_DEALS` reports a count | M05-C01 | [decisions](../decisions.md) |
 | 7 | Accept D06 (onboarding task) and D07 (outbox and queue); choose the email provider (D11) | M07 | [decisions](../decisions.md) |
 | 8 | Decide Identity gaps I-1 and I-2 | M10 production | [Identity §I](../modules/identity/specification.md#i-authorization-and-security) |
 | 9 | Jurisdiction, data retention, account deletion; erasure waiting period (W10) | M11 and real customers | [security](../security.md), [workflows W10](../workflows/README.md) |
 | 10 | Review D13 cutover; accept D04, D09–D12, D18, D19, D21 | Nothing immediately; the build already follows them | [decisions](../decisions.md) |
 | 11 | Target segments (D20); vision targets and business model | Post-MVP prioritization, billing | [vision](../product/vision.md#open-questions-for-the-owner) |
+| 12 | Accept or reject D51 (configurable lead statuses inside fixed categories) as a Post-MVP capability; if accepted, choose its transition model, limits and wave | Post-MVP only; the MVP keeps BR-LEA-013 | [decisions](../decisions.md) |

@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8.
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 and D51 are proposed (2026-12-05) and not yet applied.
 
 ## How to read this
 
@@ -63,6 +63,8 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D47 | Team and invitation audit actions, and M03-C04 behaviour choices | Tenancy declares ten more audited actions and their fields (BR-TEN-025); resending an Admin invitation needs the Owner role; a repeated accept returns 400 as AC-TEN-033 says | WF-02's retry row says a repeated accept returns the membership; it needs correcting if this is accepted | Accepted by the owner 2026-12-05 |
 | D48 | Owner chooses Azure for hosting (D08) and accepts D23 | Staging and production run on one Azure virtual machine in Southeast Asia (Singapore), paid from the owner's Azure credits; client addresses come from forwarding headers only via configured proxies | 1 GiB of memory is tight for five containers; what happens when the credits end, backup storage and alert channel are still open | Accepted by the owner 2026-12-05 |
 | D49 | M03-C05 accepted on the local staging rehearsal | The staging skeleton counts as done when the full stack passes its smoke tests locally behind Caddy; the first Azure deploy is deferred to when the owner chooses, at the latest before M10 | No staging server exists yet, so a deploy has never run on a real host | Accepted by the owner 2026-12-05 |
+| D50 | A stage blocks archiving only while it holds open deals | Owner and Admin can archive a Won, Lost or Open stage once no open, non-archived deal is in it; closed deals keep their stage and stay in reports by category | Closed deals point at an archived stage, so lists and history must show archived stage names | Proposed 2026-12-05 |
+| D51 | Configurable lead statuses inside fixed categories (Post-MVP) | Each workspace names and orders its own lead statuses; every status belongs to one fixed category, and the rules and reports use the category | A new capability with migration, conversion and report impact; the MVP keeps the fixed statuses of BR-LEA-013 | Proposed 2026-12-05 |
 
 ## Adding a decision
 
@@ -611,3 +613,58 @@ These record decisions the project has followed since the start. Writing them do
 **Consequences.** M03 is complete. Not yet proven on a real host: the public certificate for `staging-f.jocode.live`, the network rules, the 1 GiB VM under load, and `deploy.sh` and `provision-azure.sh`, which have only been syntax-checked. These are verified at the first deploy and recorded in the review log then.
 
 **Status.** Accepted by the owner 2026-12-05.
+
+## D50 · A stage blocks archiving only while it holds open deals · 2026-12-05
+
+**Context.** BR-SAL-007 says a stage "holding deals" cannot be archived, and AC-SAL-006 tests it with "one non-archived deal", which includes closed deals. A closed deal cannot change stage without being reopened first (BR-SAL-005, AC-SAL-026). So a Won or Lost stage that has ever been used can only be archived after every deal in it is reopened, which rewrites close history and revenue, or archived, which removes it from every report (BR-SAL-020). A business renaming its process ("Closed Won" → "Contract Signed" in a new stage) could never retire the old stage cleanly. Found while checking the owner's stated pipeline rules against the Sales specification on 2026-12-05.
+
+**Proposal.** Classified as a behaviour change (change management §3).
+1. A stage can be archived when it holds no **open**, non-archived deal (category Open, or any deal not closed). Closed deals (Won or Lost) and archived deals keep their `stage_id`; nothing is moved or rewritten.
+2. BR-SAL-001 still applies: the last active stage of a category cannot be archived (`LAST_STAGE_OF_CATEGORY`, unchanged).
+3. An archived stage takes no new deals: create, move and reopen accept only active stages (create and reopen already require Open stages).
+4. Reports count closed deals by the stage **category**, which never changes (BR-SAL-010), so archiving a Won stage does not change revenue figures.
+5. Wherever a closed deal names its stage (detail, list, history), an archived stage shows its name with an "Archived" marker.
+6. The error for an Open stage that still holds open deals stays 409 `STAGE_HAS_DEALS`. The UI says "Move its open deals to another stage first". There is no bulk move in the MVP (CAP-043 is Post-MVP).
+
+**Alternatives.**
+- Keep the current rule. Rejected: retiring a used Won or Lost stage requires reopening or archiving its deals, which distorts history and reports.
+- Move closed deals to another stage of the same category automatically. Rejected: it rewrites recorded history and bypasses BR-SAL-005.
+- Allow deleting stages. Rejected: stages are referenced by deal history (BR-SAL-006) and are only ever archived.
+
+**Impact if accepted (traceability matrix).**
+- Domain model BR-SAL-007: "a stage holding open, non-archived deals". The global invariant is owned there, so it changes first.
+- Sales specification: §E note on archived stages and display; §G `archiveStage` description (errors unchanged); §J stage settings and the closed-deal display.
+- Sales criteria: AC-SAL-006 reworded to "one open, non-archived deal"; a new criterion: given a Won stage holding only closed deals and another active Won stage, archiving succeeds, the deals keep their stage, and Won totals are unchanged.
+- Chores: M05-C01 (stage management) and M05-C04 (reopen into active stages only). Tests TC-SAL-001 and TC-SAL-003.
+- Analytics: confirm that won and lost metrics group by category, and decide how a per-stage breakdown shows archived stages. **[OPEN]**: hide them, or list them as "(archived)".
+
+**Not decided here.** Whether the `STAGE_HAS_DEALS` response includes the number of open deals. Only Owner and Admin manage pipelines and they see every deal, so it would reveal nothing, but it is an API change. **[OPEN]**
+
+**Status.** Proposed 2026-12-05. Needed before M05-C01. Not applied to any approved document.
+
+## D51 · Configurable lead statuses inside fixed categories (Post-MVP) · 2026-12-05
+
+**Context.** The owner asked whether fixed lead statuses are good design, because businesses use more and different steps (2026-12-05). The approved Leads specification fixes the statuses: New → Contacted → Qualified → Converted, or Disqualified (BR-LEA-013, D33). Scope lists no capability for configurable lead statuses. Deal stages already follow the pattern of workspace-named stages inside fixed Open, Won and Lost categories (BR-SAL-010), so revenue calculations survive renames.
+
+**Proposal.** Classified as a scope change: a new Post-MVP capability, entered in [scope](product/scope.md) first. The MVP is unchanged.
+1. **Fixed system categories** that carry every rule: `OPEN`, `QUALIFIED`, `CONVERTED`, `DISQUALIFIED`.
+2. **Workspace statuses.** Owner and Admin add, rename, reorder, archive and restore statuses inside `OPEN` and `QUALIFIED`. `CONVERTED` and `DISQUALIFIED` each have exactly one status, which can be renamed but not removed. Each workspace has at least one active status in `OPEN` and one in `QUALIFIED`. A status holding open leads cannot be archived (as D50).
+3. **Rules stay on categories.** Conversion only from a `QUALIFIED` status (BR-LEA-017). Disqualifying needs a reason (BR-LEA-014). `CONVERTED` and `DISQUALIFIED` are final (BR-LEA-015). Reports and the lead-conversion cohort count by category.
+4. **Migration.** New and Contacted become the first two `OPEN` statuses; Qualified, Converted and Disqualified map to their categories. Existing leads keep their meaning.
+
+**Open questions for the owner (not decided here).**
+- **[OPEN]** Moves between custom statuses: free movement inside and between `OPEN` and `QUALIFIED` (like deal stages), or ordered steps with single steps back (like BR-LEA-013 today)?
+- **[OPEN]** Limits on the number of statuses per workspace (deal stages use 30 per pipeline, BR-SAL-012).
+- **[OPEN]** Release wave: W1 (fit the product to the business), W3 (acquisition), or with CAP-101 lifecycle stages.
+- **[OPEN]** Capability ID: assigned when scope accepts it.
+
+**Alternatives.**
+- Keep fixed statuses permanently. Simplest, but businesses with their own lead process have only deal stages to model it.
+- Free-form statuses with no categories. Rejected: conversion, finality, disqualification reasons and reports would lose their meaning.
+- Only rename the fixed statuses. Cheaper, but it doesn't add steps, which was the owner's concern.
+
+**Impact if accepted.** Scope (new CAP and wave); glossary "Lead status"; domain model lead lifecycle and BR-LEA-001; Leads specification §E (BR-LEA-013 becomes category rules), §F (a `lead_statuses` table and `status_id`, plus a migration), §G (status settings operations, `transitionLead` targets), §J (settings page, data-driven status filter); Leads criteria AC-LEA-008 and AC-LEA-010; Analytics lead `status` filter and `conversionCohort`; a threat-model note on settings permissions. Its own specification work and chores after the MVP (D15).
+
+**MVP preparation with no behaviour change.** The Leads list status filter is built from the status list supplied by the generated API types, not hard-coded labels, and becomes a multi-select when the list is long (metadata-driven design: filters come from server-provided fields). This is a UI choice for M04-C03 and changes no rule.
+
+**Status.** Proposed 2026-12-05. Blocks nothing in the MVP. Not applied to any approved document.
