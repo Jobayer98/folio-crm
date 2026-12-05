@@ -60,6 +60,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D44 | Owner accepts D01, D02, D14 and D22; M02-C04 approved | The tenancy model, fixed roles, bounded contexts and shared pool are accepted as written; M02 is closed | M03-C01 still waits on the owned-workspace cap (W3) | Accepted by the owner 2026-12-05 |
 | D45 | Per-user cap on owned workspaces (W3) is 10 | A user can hold the Owner role in at most 10 workspaces; creating an eleventh is refused | Agencies with more than 10 client workspaces need another owner or a later change | Accepted by the owner 2026-12-05 |
 | D46 | Tenancy audit actions; Identity gaps I-4 and I-5 closed | Tenancy declares four audited actions and their fields (BR-TEN-025); Retry-After reports the remaining window; one pool per process | Teams and invitation actions are declared later, with M03-C04 | Accepted by the owner 2026-12-05 |
+| D47 | Team and invitation audit actions, and M03-C04 behaviour choices | Tenancy declares ten more audited actions and their fields (BR-TEN-025); resending an Admin invitation needs the Owner role; a repeated accept returns 400 as AC-TEN-033 says | WF-02's retry row says a repeated accept returns the membership; it needs correcting if this is accepted | Proposed |
 
 ## Adding a decision
 
@@ -555,3 +556,26 @@ These record decisions the project has followed since the start. Writing them do
 **Consequences.** M03-C04 declares its team and invitation actions in the same rule. No schema, contract or test change.
 
 **Status.** Accepted by the owner 2026-12-05.
+
+## D47 · Team and invitation audit actions, and M03-C04 behaviour choices · 2026-12-05
+
+**Context.** BR-TEN-025 (D46) says the team and invitation actions are declared with M03-C04. WF-02 already names `invitation.issued`, `invitation.resent`, `invitation.revoked` and `invitation.accepted`; team actions are named nowhere. M03-C04 also met three points the specification does not settle.
+
+**Proposal.**
+1. Add to BR-TEN-025, with these change-set allowlists (no entry when nothing changes):
+   - `invitation.issued` {email, role, replaced (true when it replaced a Pending invitation for the same address)}
+   - `invitation.resent` {expiresAt, old and new}
+   - `invitation.revoked` {status, old and new}
+   - `invitation.accepted` {status old and new, membershipId, role, reactivated, managerFlagsCleared (team IDs, only when a reactivated member's flags were cleared)}; the actor is the new or reactivated membership
+   - `team.created` {name}; `team.renamed` {name, old and new}; `team.deleted` {name}
+   - `team.member-added` {membershipId, isManager}; `team.manager-changed` {membershipId, isManager old and new}; `team.member-removed` {membershipId, isManager}
+   - `membership.role-changed` gains `managerFlagsCleared` (team IDs) when a Manager leaves the role (BR-TEN-017)
+2. Resending an invitation for the Admin role needs the Owner role, because it is inviting as Admin (derived from BR-TEN-014). Revoking it stays open to Owner and Admin.
+3. A repeated accept after success returns 400 `INVITATION_INVALID` (AC-TEN-033). WF-02's retry row ("returns the existing membership") contradicts it; if accepted, that row is corrected to match.
+4. Reactivating a Deactivated member with a role other than Manager clears the team-manager flags kept through deactivation (BR-TEN-017 with BR-TEN-018).
+
+**Alternatives.** One generic `team.updated` action (rejected: change sets would mix fields); allowing Admins to resend Admin invitations (rejected: lets an Admin prolong an Owner's Admin invitation indefinitely).
+
+**Consequences.** Implemented as proposed in M03-C04 and covered by its tests; rejecting any item changes code and tests. On acceptance, BR-TEN-025 is extended and WF-02's retry row corrected.
+
+**Status.** Proposed 2026-12-05, awaiting the owner.

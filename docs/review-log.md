@@ -850,3 +850,98 @@ Scheduled, not fixed: SEC-01 (rate limits key on the proxy address; Identity gap
 Files changed: `apps/api/src/tenancy/{pipeline,memberships,workspaces}.ts`, `apps/api/tests/members.test.mjs` (new subtest), `docs/{progress,README,review-log}.md`, `docs/modules/tenancy/specification.md`.
 Checks (2026-12-05): `pnpm lint` → exit 0 (219 files); `pnpm typecheck` → exit 0; `pnpm build` → exit 0; `pnpm architecture:check` → 2 of 2; `pnpm api:check` → exit 0 (no contract change); `pnpm docs:check` → no problems; `pnpm test` → exit 0, 39 of 39 including subtests (database 3, API, web and workspace 36), with the new corrections subtest. Before the fix, CR-1 returned 500 and the CR-2 stale-Admin edit succeeded; the CR-3 case was already blocked by RLS and is now also filtered explicitly.
 Uncommitted: yes, all files above.
+
+### 2026-12-05 · Code review of M01–M03-C03 and corrections · APPROVED
+
+The owner approved the corrections entry above (code committed as `3ed08f2`, documentation as `037d912`). The scheduled findings (SEC-01, SEC-02, SEC-04, SEC-05, CR-4, security headers and the refresh-cookie path) stay open as listed there. Next: M03-C04.
+
+### 2026-12-05 · M03-C04 · REVIEW
+
+Summary: Teams, team members and invitations are in place end to end. Owners and Admins invite by email (Owner only for Admin), resend, revoke and list pending invitations. The link secret is minted after commit and stored only as a SHA-256 hash (D26). Invitees preview and accept with the matching verified email, which creates or reactivates their membership. Teams can be created, renamed and deleted, and members added or removed, with team-manager flags for Manager-role members only. A Manager's visibility scope now covers the members of the teams they manage (AC-TEN-018). Changing a Manager to another role clears their flags in the same transaction (AC-TEN-030). New screens: Settings → Members (with pending invitations), Settings → Teams, and `/invitations/accept`. Deactivation and last-Owner protection were already built in M03-C03; this chore adds their UI and the remaining criteria.
+Contract: 12 operations added to `docs/openapi/modules/tenancy`, with operation IDs as in §G: `listInvitations`, `createInvitation`, `resendInvitation`, `revokeInvitation`, `previewInvitation`, `acceptInvitation`, `listTeams`, `createTeam`, `renameTeam`, `deleteTeam`, `putTeamMember`, `removeTeamMember`. Also added: shared `TeamId` and `InvitationId` parameters, 17 schemas, shared error descriptions listing the new codes, and the `updateMembership` description now states BR-TEN-017. `pnpm api:lint` → valid. `pnpm api:check` → bundle reproduced; inventory, wire schemas and security match Nest. `pnpm api:diff 037d912` → no breaking changes (additions only). Bundle and both client type files regenerated.
+Files changed:
+- Created, API: `apps/api/src/tenancy/{teams,invitations,teams-controller,invitations-controller,cursor,http}.ts`, `apps/api/src/platform/mail.ts`.
+- Created, database: migrations `0006_teams_invitations.sql` (generated) and `0007_teams_invitations_rls.sql`.
+- Created, web: `apps/web/components/ui/dialog.tsx`, `apps/web/components/shared/confirm-dialog.tsx`, `apps/web/features/tenancy/{members-settings,invitations-section,teams-settings,invitation-accept,settings-nav}.tsx`, routes `apps/web/app/w/[workspaceId]/settings/{layout,members/page,teams/page}.tsx` and `apps/web/app/invitations/accept/page.tsx`.
+- Created, tests: `apps/api/tests/{teams-invitations,tenancy-members-browser}.test.mjs`.
+- Updated, API: `apps/api/src/tenancy/{memberships,scope,types,module,controller}.ts`, `apps/api/src/platform/{database,module,public}.ts`, `apps/api/src/auth/{directory,local-mail,public,http}.ts`, `apps/api/src/app.ts`.
+- Updated, packages: `packages/database/src/schema/tenancy.ts`, `packages/contracts/src/tenancy.ts`.
+- Updated, web: `apps/web/proxy.ts`, `apps/web/app/login/page.tsx`, `apps/web/features/auth/auth-layout.tsx`, `apps/web/features/tenancy/{api,queries,app-shell}.ts|tsx`, `apps/web/components/ui/button.tsx`, `apps/web/DESIGN.md`.
+- Updated, tests: `apps/api/tests/{stack.mjs,tenancy-permissions.test.mjs,tenancy-browser.test.mjs}`, `packages/database/tests/foundation.test.mjs` (journal now 8 migrations, 11 tables).
+- Updated, contract: the OpenAPI YAML above; generated `docs/openapi.json`, `docs/openapi/generated/openapi.json`, `packages/contracts/openapi.d.ts`, `packages/api-client/src/generated/schema.ts`.
+- Updated, docs: `docs/{decisions,progress,README}.md`, this log.
+Migrations: both additive.
+- `0006` creates `teams` (unique `(workspace_id, lower(name))`, name check), `team_members` (primary key `(team_id, membership_id)`; composite foreign keys with `workspace_id` to `teams`, cascading for BR-TEN-019, and to `workspace_memberships`, restrict; index `(workspace_id, membership_id)`), and `invitations` (normalized-email, role, status and hash-format checks; partial unique `(workspace_id, email) WHERE status = 'PENDING'`; unique `token_hash`; composite foreign keys for inviter and accepted membership; `accepted_membership_id` set exactly when Accepted).
+- `0007` enables row-level security with the workspace policy on all three tables and adds the lookup policy `invitations_token_lookup` (SELECT only, on `app.invitation_token_hash`). It also revokes DELETE and TRUNCATE on `invitations` from `folio_app`.
+- `drizzle-kit generate` → no schema changes.
+Checks (2026-12-05):
+- `pnpm lint` → exit 0 (241 files).
+- `pnpm typecheck` → exit 0.
+- `pnpm build` → exit 0.
+- `pnpm architecture:check` → 2 of 2 pass.
+- `pnpm docs:check` → no problems.
+- `pnpm test` → exit 0, 49 of 49 (database 3; API, web and workspace 46), including the two new files and every earlier suite.
+- New integration suite (`teams-invitations.test.mjs`, 8 subtests against PostgreSQL, Redis and Mailpit; every response validated against the bundle):
+  - TC-TEN-006, invitations: AC-TEN-031 (403 with `details.email` `i***@example.test`, no membership, invitation stays Pending), 032, 033 (two concurrent accepts → one 200 and one 400; one membership; a later accept → 400), 034 (per-workspace and per-inviter limits → 429 with Retry-After; preview limit), 035, 036 (including upper case), 037 (replaced in place, first link refused, new link works), 038, 039 (expiry set 1 s in the past in the database → 400; resend restarts it, the old link stays void), 040 (no delivered secret in audit, any invitation column, Redis keys or the API's log output; stored values are SHA-256 hashes), 041 (same membership ID, ACTIVE, new role, version 2; team membership kept, manager flag cleared).
+  - TC-TEN-006, delivery and failure: failed delivery with Mailpit paused → 201 and Pending, then a resend delivers. AC-TEN-049: Redis paused → 503 and nothing created; injected insert failure → 503 with no invitation and no audit entry; failing `invitation.accepted` audit write → no membership and the invitation stays Pending.
+  - TC-TEN-007 and TC-TEN-002, teams and scope: AC-TEN-018, 030 (both flags cleared, audit lists the teams, scope shrinks), 042, 044, 045, 046. BR-TEN-017: five rounds of a concurrent flag-set and role change never leave a flag on a non-Manager.
+  - TC-TEN-004 and TC-PLT-003, isolation: AC-TEN-021 (eight cross-workspace attempts → 404, nothing changed), 022, 024 (composite foreign key → 23503), AC-PLT-006 (the lookup context sees exactly one row and cannot update it; no DELETE grant).
+  - TC-TEN-008, CSRF: AC-TEN-050 on all ten new unsafe operations (missing token, wrong token, foreign Origin → 403, no audit entries).
+- `tenancy-permissions.test.mjs` now walks every controller in `TenancyModule`: 15 workspace routes all declare permissions in the table, and the only routes outside a workspace are the four pre-membership operations.
+- Browser (`tenancy-members-browser.test.mjs`, Chromium):
+  - AC-TEN-047 for Rep and Owner.
+  - AC-TEN-051: workspace, team and member names containing `<script>alert(1)</script>` and `<b>` render as text in the switcher, member table, team cards, toasts, dialogs and invitation preview; a dialog listener recorded no alert.
+  - Invite (including ALREADY_MEMBER inline), resend, revoke with confirmation, role change with the team-manager warning and focus returning to the row's menu button, and deactivation with confirmation (that member's next page is "not available").
+  - Acceptance signed out (Sign in link carries the token in a fragment), with another address (partly hidden address shown), and as the invitee (preview, join, lands in the workspace, link then invalid); the login page then offers "Continue to your invitation".
+  - No sideways page scroll at 320, 375, 768, 1024 and 1440 px on Teams, Members and acceptance.
+Visual review (ui-design critique, two rounds on screenshots at 1440 and 375 px: teams empty and populated, members as Owner and as Rep, role and revoke dialogs, acceptance and mismatch):
+- Round 1: dialog footers stacked on desktop (`sm:` is not a configured breakpoint; now `md:`); the visually hidden "Actions" header label overflowed the page at 320 px (the table's scroll region is now `relative`).
+- Round 2: clean. Known compromises: the member table scrolls sideways inside its own region below about 640 px; the team-manager checkbox wraps to a second line at 375 px.
+Manual Swagger check: not exercised by hand in a browser this session. The `development Swagger serves the generated contract` test passed, and `docs/openapi.json` (the document Swagger serves) lists the 12 new operations with the statuses above. Owner action: open `/api/docs` and confirm the new operations under "tenancy".
+Manual test steps:
+1. `pnpm db:migrate`, start Mailpit (`--profile mail`), the API and web; sign in as a workspace Owner.
+2. Settings → Members → Invite member: an address and role Rep → toast "Invitation sent…"; the email appears in Mailpit with a `/invitations/accept#token=…` link; `select token_hash from invitations` shows a 64-character hash, never the link's token.
+3. Open the link signed out → "Sign in to see your invitation"; sign in with that address → "Continue to your invitation" → preview names the workspace, role and inviter → Join → lands in the workspace.
+4. Open the same link again → "This invitation is no longer valid".
+5. Settings → Teams → Create team; add a Manager and tick "Team manager"; change that member to Rep in Members → the flag is gone; `select action, changes from audit_logs order by occurred_at desc limit 3` shows `membership.role-changed` with `managerFlagsCleared`.
+6. Deactivate a Rep → they keep their team row; their next page shows "This workspace is not available".
+Security and performance notes:
+- Secrets appear only in the email and the URL fragment; storage, audit, Redis and logs hold none (AC-TEN-040).
+- The lookup policy is keyed to one hash and grants SELECT only; consuming happens under the invitation's own workspace context with the row locked.
+- Manager-flag changes and role changes lock the same membership row (BR-TEN-017); the lock order matches §F.
+- Rate limits fail closed; `createInvitation` waits for the post-commit send (4 s timeout) before responding, until M07 moves delivery to the outbox.
+- Scope is one indexed query per call, never cached.
+- Identity change, flagged for review: `assertBrowserCommand` now rejects only a body that is not JSON, so body-less DELETE and resend commands pass; Origin and CSRF checks are unchanged. Identity's `LocalMail` now sends through the new Platform `MailSender`.
+- Web: `proxy.ts` forwards the two `/api/v1/invitations` routes.
+Decisions for the owner: D47 (Proposed) declares the ten team and invitation audit actions and their fields, extends `membership.role-changed` with `managerFlagsCleared`, restricts resending Admin invitations to Owners, keeps AC-TEN-033's 400 on a repeated accept, and clears manager flags when a member is reactivated with a non-Manager role. On acceptance, BR-TEN-025 is extended and WF-02's retry row is corrected.
+Deviations and open items:
+- The Platform §2 lookup policy allows UPDATE; this chore grants SELECT only, which is narrower.
+- An invitee who registers during acceptance must reopen the email link after verifying, because no client storage holds the token.
+- Not covered by dependency: `assertActiveMember` and `describeMembers` (§H) arrive with their first consumers in M04.
+- Not run: `pnpm audit` (no dependency change).
+Uncommitted: yes, every file above, plus the earlier `pnpm-workspace.yaml` change, which is not part of this chore.
+Next proposed step: owner review of M03-C04 and D47; M03-C05 stays blocked on D08 and D23.
+
+### 2026-12-05 · M03-C04 · REVIEW (addendum: self-review and test hardening)
+
+Summary: Self-review of the M03-C04 diff found one defect and six test gaps, all addressed. The defect: an Admin was shown "Resend" on an Admin-role invitation, which the server always refuses (D47 item 2); it is now hidden for non-Owners. The team card's "Adding…" label now shows only for the add request, not for a flag toggle. Nits left: `sqlState` is duplicated in `tenancy/teams.ts` and `platform/database.ts`.
+Tests added:
+- `teams-invitations.test.mjs`, new subtest: five concurrent invites of one address leave one Pending invitation, all return the same ID, and one entry has `replaced: false` (BR-TEN-013). Five concurrent creates of one team name give one 201 and four 409 (AC-TEN-046). A Manager in a team without the flag sees only themselves, and with the flag also its members (AC-TEN-018 boundary). An Admin cannot resend an Admin invitation but can revoke it (D47). A workspace awaiting erasure cannot be previewed or joined, and the same link works once it is active again (BR-TEN-023).
+- `tenancy-permissions.test.mjs`, two unit tests: `maskEmail` edge cases, including a single-character local part, a non-ASCII first letter and an emoji as one code point; cursor binding to workspace and filter, impossible dates, missing microseconds, bad IDs and garbage, all 400.
+Checks:
+- `node --test apps/api/tests/teams-invitations.test.mjs` → 10 of 10, twice in a row (concurrency tests stable).
+- Unit file → 5 of 5.
+- `tenancy-members-browser.test.mjs` → pass after the UI change.
+- `pnpm lint` → exit 0.
+- Web `tsc --noEmit` → exit 0.
+Mutation check: each deliberate bug was applied alone, the API rebuilt, the integration suite run, and the code restored. Every one made the suite fail:
+- M1, email match skipped on preview and accept → AC-TEN-031 subtest fails.
+- M2, manager flags kept on role change → teams subtest fails (AC-TEN-030).
+- M3, scope ignores the manager flag → edge-case subtest fails.
+- M4, a wrong hash stored at delivery → six subtests fail.
+- M5, manager flag allowed for any role → teams subtest fails (AC-TEN-044).
+- M6, an Admin may invite as Admin → AC-TEN-035 subtest fails.
+- After restoring, the six original lines were confirmed by grep and the API was rebuilt.
+Not run again: the full `pnpm test`, last run before this addendum at 49 of 49; this round changed only tests, one web component and one label.
+Files changed: `apps/web/features/tenancy/{invitations-section,members-settings,teams-settings}.tsx`, `apps/api/tests/{teams-invitations,tenancy-permissions}.test.mjs`, this log.
+Uncommitted: yes.
