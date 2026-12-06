@@ -12,7 +12,7 @@ import {
 import { createInvitationInput, invitationTokenInput, listInvitationsQuery } from "@folio/contracts/tenancy";
 import type { Request, Response } from "express";
 import { RequestAuthentication } from "../auth/public.js";
-import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "./http.js";
+import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { Invitations } from "./invitations.js";
 import { RequirePermission, actorOf } from "./pipeline.js";
 import {

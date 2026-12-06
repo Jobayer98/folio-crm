@@ -2,7 +2,7 @@ import { Controller, Delete, Get, HttpCode, Inject, Patch, Post, Put, Req } from
 import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { teamMemberInput, teamNameInput } from "@folio/contracts/tenancy";
 import type { Request } from "express";
-import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "./http.js";
+import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { RequirePermission, actorOf } from "./pipeline.js";
 import { Teams } from "./teams.js";
 import { TeamListResponse, TeamMemberInput, TeamMemberResponse, TeamNameInput, TeamResponse } from "./types.js";

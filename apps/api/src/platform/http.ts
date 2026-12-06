@@ -1,10 +1,10 @@
 import { applyDecorators } from "@nestjs/common";
 import { ApiHeader, ApiParam, ApiResponse, ApiSecurity } from "@nestjs/swagger";
 import type { Request } from "express";
-import { ApiError, apiError } from "../platform/public.js";
+import { ApiError, apiError } from "./errors.js";
 
-// Controller helpers shared by the Tenancy controllers: input failures in the standard envelope and the Swagger
-// decorations that the migration bridge compares with docs/openapi (pnpm api:check).
+// Controller helpers shared by every workspace context (Tenancy, Customers, ...): input failures in the standard
+// envelope and the Swagger decorations that the migration bridge compares with docs/openapi (pnpm api:check).
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

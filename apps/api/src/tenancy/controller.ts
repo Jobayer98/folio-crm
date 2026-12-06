@@ -40,7 +40,7 @@ import {
 } from "./types.js";
 import { Memberships } from "./memberships.js";
 import { RequirePermission, actorOf } from "./pipeline.js";
-import { invalid, noQuery } from "./http.js";
+import { invalid, noQuery } from "../platform/public.js";
 import { Workspaces } from "./workspaces.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
