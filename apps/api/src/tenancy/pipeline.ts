@@ -26,6 +26,7 @@ export interface ActorContext {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PERMISSION = "folio:permission";
+const COMMAND_QUERY = "folio:command-query";
 const SAFE = new Set(["GET", "HEAD"]);
 
 /**
@@ -89,7 +90,10 @@ export class WorkspacePipeline implements CanActivate {
     if (typeof workspaceId !== "string" || !uuid.test(workspaceId)) {
       throw apiError(400, "INVALID_INPUT", "Invalid workspace ID.");
     }
-    if (!SAFE.has(req.method)) this.auth.assertBrowserCommand(req);
+    if (!SAFE.has(req.method)) {
+      const allowedQuery = this.reflector.get<string[] | undefined>(COMMAND_QUERY, context.getHandler()) ?? [];
+      this.auth.assertBrowserCommand(req, allowedQuery);
+    }
     const { userId } = await this.auth.authenticate(req);
     const id = workspaceId.toLowerCase();
     const actor = await this.database.run({ workspaceId: id }, (tx) => resolveActor(tx, userId, id));
@@ -107,6 +111,19 @@ export class WorkspacePipeline implements CanActivate {
  */
 export function RequirePermission(...permissions: [Permission, ...Permission[]]) {
   return applyDecorators(SetMetadata(PERMISSION, permissions), UseGuards(WorkspacePipeline));
+}
+
+/**
+ * Lets one unsafe workspace route accept the named query parameters (for example `expectedVersion` on an archive,
+ * whose DELETE carries no body). The route must validate its query strictly; every other command still refuses any.
+ */
+export function AcceptsCommandQuery(...names: [string, ...string[]]) {
+  return SetMetadata(COMMAND_QUERY, names);
+}
+
+/** The query parameters a command route accepts, for the route check. */
+export function declaredCommandQuery(handler: object): string[] {
+  return Reflect.getMetadata(COMMAND_QUERY, handler) ?? [];
 }
 
 /** The permissions a handler declared, for the catalogue check (AC-TEN-057). */

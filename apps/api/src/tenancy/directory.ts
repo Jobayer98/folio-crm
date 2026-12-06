@@ -1,0 +1,119 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type { WorkspaceRole } from "@folio/contracts/tenancy";
+import { workspaceMemberships as memberships, workspaces } from "@folio/database/schema/tenancy";
+import { and, eq, inArray } from "drizzle-orm";
+import { IdentityDirectory } from "../auth/public.js";
+import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
+import { can } from "./permissions.js";
+import type { ActorContext } from "./pipeline.js";
+import { visibilityScope } from "./scope.js";
+
+/** A member as other contexts may show them (Tenancy §H `describeMembers`). */
+export interface MemberSummary {
+  membershipId: string;
+  name: string;
+  role: WorkspaceRole;
+  /** Only for callers allowed to read member emails (Owner and Admin, TM-20). */
+  email?: string;
+}
+
+/** Read-only workspace settings for other contexts (Tenancy §H `workspaceSettings`, V-05). */
+export interface WorkspaceSettings {
+  name: string;
+  currency: string;
+  currencyLocked: boolean;
+  timezone: string;
+  defaultPhoneRegion: string | null;
+  status: string;
+}
+
+/**
+ * Tenancy §H `assertActiveMember`: the membership must be Active in the actor's workspace (400 INACTIVE_MEMBER
+ * otherwise, also for an unknown or foreign ID, so a caller learns nothing about other workspaces) and, with
+ * `inScopeOf`, inside that actor's visibility scope (403 FORBIDDEN). Runs in the caller's unit of work and takes a
+ * share lock on the membership, so a concurrent deactivation (which locks it for update) waits for the caller's commit
+ * or is seen by it: a record is never assigned to a member whose deactivation committed first.
+ */
+export async function assertActiveMember(
+  tx: Transaction,
+  actor: ActorContext,
+  membershipId: string,
+  options: { inScopeOf?: ActorContext } = {},
+): Promise<void> {
+  const [row] = await tx
+    .select({ id: memberships.id })
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.workspaceId, actor.workspaceId),
+        eq(memberships.id, membershipId),
+        eq(memberships.status, "ACTIVE"),
+      ),
+    )
+    .for("share");
+  if (!row) throw apiError(400, "INACTIVE_MEMBER", "Choose an active member of this workspace.");
+  if (options.inScopeOf) {
+    const scope = await visibilityScope(tx, options.inScopeOf);
+    if (!scope.all && !scope.membershipIds.includes(membershipId)) {
+      throw apiError(403, "FORBIDDEN", "You can only choose members of your teams.");
+    }
+  }
+}
+
+/** Tenancy §H `workspaceSettings`, read in the caller's unit of work. */
+export async function workspaceSettings(tx: Transaction, workspaceId: string): Promise<WorkspaceSettings> {
+  const [row] = await tx
+    .select({
+      name: workspaces.name,
+      currency: workspaces.currency,
+      currencyLockedAt: workspaces.currencyLockedAt,
+      timezone: workspaces.timezone,
+      defaultPhoneRegion: workspaces.defaultPhoneRegion,
+      status: workspaces.status,
+    })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId));
+  if (!row) throw notFound();
+  return {
+    name: row.name,
+    currency: row.currency,
+    currencyLocked: row.currencyLockedAt !== null,
+    timezone: row.timezone,
+    defaultPhoneRegion: row.defaultPhoneRegion,
+    status: row.status,
+  };
+}
+
+/** Tenancy §H `describeMembers`: names and roles of memberships (any status); emails only for Owner and Admin. */
+@Injectable()
+export class MemberDirectory {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(IdentityDirectory) private readonly identity: IdentityDirectory,
+  ) {}
+
+  async describeMembers(actor: ActorContext, membershipIds: readonly string[]): Promise<Map<string, MemberSummary>> {
+    const ids = [...new Set(membershipIds)];
+    if (ids.length === 0) return new Map();
+    const rows = await this.database.run({ workspaceId: actor.workspaceId }, (tx) =>
+      tx
+        .select({ id: memberships.id, userId: memberships.userId, role: memberships.role })
+        .from(memberships)
+        .where(and(eq(memberships.workspaceId, actor.workspaceId), inArray(memberships.id, ids))),
+    );
+    const people = await this.identity.describeUsers(rows.map((row) => row.userId));
+    const withEmail = can(actor.role, "members.email.read");
+    return new Map(
+      rows.map((row) => {
+        const person = people.get(row.userId);
+        const summary: MemberSummary = {
+          membershipId: row.id,
+          name: person?.name ?? "Unknown member",
+          role: row.role as WorkspaceRole,
+          ...(withEmail && person ? { email: person.email } : {}),
+        };
+        return [row.id, summary];
+      }),
+    );
+  }
+}

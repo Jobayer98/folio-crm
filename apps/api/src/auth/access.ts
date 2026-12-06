@@ -14,8 +14,11 @@ export class RequestAuthentication {
     return { userId: data.id };
   }
 
-  /** Requires the configured Origin, a matching CSRF proof and a JSON body without query parameters. */
-  assertBrowserCommand(req: Request) {
-    assertBrowserCommand(req);
+  /**
+   * Requires the configured Origin, a matching CSRF proof and a JSON body without query parameters other than the
+   * route's explicitly allowed ones.
+   */
+  assertBrowserCommand(req: Request, allowedQuery: readonly string[] = []) {
+    assertBrowserCommand(req, allowedQuery);
   }
 }

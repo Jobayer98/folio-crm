@@ -46,8 +46,12 @@ export function issueCsrf(req: Request, res: Response) {
   return token;
 }
 
-/** Origin and double-submit CSRF proof required on every unsafe browser request (AC-TEN-050, TM-13). */
-export function assertBrowserCommand(req: Request) {
+/**
+ * Origin and double-submit CSRF proof required on every unsafe browser request (AC-TEN-050, TM-13). Commands take no
+ * query parameters, except the names a route explicitly allows (`allowedQuery`, for example `expectedVersion` on an
+ * archive, Customers §G); the route then validates them itself. The Origin and CSRF checks never change.
+ */
+export function assertBrowserCommand(req: Request, allowedQuery: readonly string[] = []) {
   const cookie = csrfCookie(req);
   const header = req.get("x-csrf-token");
   if (
@@ -60,7 +64,8 @@ export function assertBrowserCommand(req: Request) {
     throw authError(403, "FORBIDDEN", "Refresh the page and try again.");
   }
   // A body must be JSON; a command without a body (DELETE, resend) has no Content-Type, and `req.is` is then null.
-  if (req.is("application/json") === false || Object.keys(req.query).length) {
+  const unexpected = Object.keys(req.query).some((name) => !allowedQuery.includes(name));
+  if (req.is("application/json") === false || unexpected) {
     throw authError(400, "INVALID_INPUT", "Send a JSON body without query parameters.");
   }
 }
