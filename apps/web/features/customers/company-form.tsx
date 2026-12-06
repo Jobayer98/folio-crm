@@ -1,12 +1,6 @@
 "use client";
-import {
-  callingCode,
-  companyFieldRules,
-  createCompanyInput,
-  normalizePhone,
-  updateCompanyInput,
-} from "@folio/contracts/customers";
-import { useEffect, useMemo, useState } from "react";
+import { companyFieldRules, createCompanyInput, updateCompanyInput } from "@folio/contracts/customers";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { afterGesture } from "../../lib/after-gesture";
@@ -14,9 +8,10 @@ import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
-import { ApiFailure, failureMessage, regions, useWorkspaceSettings } from "../tenancy/public";
+import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
 import { companiesApi, type Company, type CreateCompanyBody, type UpdateCompanyBody } from "./api";
 import { useOwnerOptions } from "./owners";
+import { PhoneFields, checkPhone } from "./phone-fields";
 import { useCompanyCommand } from "./queries";
 
 interface Values {
@@ -73,10 +68,6 @@ export function CompanyFormDialog({
 }) {
   const settings = useWorkspaceSettings(workspaceId);
   const owners = useOwnerOptions(workspaceId);
-  const regionOptions = useMemo(
-    () => regions().map((region) => ({ ...region, detail: callingCode(region.value) })),
-    [],
-  );
   const defaultRegion = settings.data?.defaultPhoneRegion ?? "";
   const editing = Boolean(company);
   const [failure, setFailure] = useState<unknown>(null);
@@ -121,11 +112,7 @@ export function CompanyFormDialog({
         if (errors[field]) void trigger(field);
       },
     });
-  const phoneRule = (value: string) => {
-    if (!value.trim() || (company && value === company.phone)) return true;
-    const checked = normalizePhone(value, getValues("phoneRegion") || null);
-    return checked.ok || checked.message;
-  };
+  const phoneRule = (value: string) => checkPhone(value, getValues("phoneRegion"), company?.phone);
 
   const submit = handleSubmit((values) => {
     setFailure(null);
@@ -253,38 +240,23 @@ export function CompanyFormDialog({
               {...checked("industry", rule("industry"))}
               error={errors.industry?.message}
             />
-            <div className="grid gap-5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
-              <Controller
-                control={control}
-                name="phoneRegion"
-                render={({ field }) => (
-                  <ComboboxField
-                    id="company-phone-region"
-                    label="Phone country"
-                    value={field.value}
-                    onChange={(next) => {
-                      field.onChange(next);
-                      if (getValues("phone").trim()) void trigger("phone");
-                    }}
-                    options={regionOptions}
-                    placeholder="Choose a country"
-                    searchPlaceholder="Search countries or codes"
-                    emptyText="No country matches."
-                    error={errors.phoneRegion?.message}
-                  />
-                )}
-              />
-              <FormField
-                id="company-phone"
-                label="Phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                hint="Numbers starting with + need no country."
-                {...checked("phone", phoneRule)}
-                error={errors.phone?.message}
-              />
-            </div>
+            <Controller
+              control={control}
+              name="phoneRegion"
+              render={({ field }) => (
+                <PhoneFields
+                  idPrefix="company"
+                  region={field.value}
+                  onRegionChange={(next) => {
+                    field.onChange(next);
+                    if (getValues("phone").trim()) void trigger("phone");
+                  }}
+                  regionError={errors.phoneRegion?.message}
+                  phone={checked("phone", phoneRule)}
+                  phoneError={errors.phone?.message}
+                />
+              )}
+            />
             <div className="grid gap-2">
               <label htmlFor="company-address" className="text-sm font-semibold">
                 Address

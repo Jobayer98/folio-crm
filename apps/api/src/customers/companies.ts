@@ -1,26 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import {
-  normalizePhone,
-  type CompanySort,
-  type CreateCompanyInput,
-  type ListCompaniesQuery,
-  type UpdateCompanyInput,
-} from "@folio/contracts/customers";
+import type { CompanySort, CreateCompanyInput, ListCompaniesQuery, UpdateCompanyInput } from "@folio/contracts/customers";
 import { companies } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
-import {
-  MemberDirectory,
-  assertActiveMember,
-  can,
-  resolveActor,
-  visibilityScope,
-  workspaceSettings,
-  type ActorContext,
-  type VisibilityScope,
-} from "../tenancy/public.js";
+import { MemberDirectory, can, visibilityScope, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
+import { chooseOwner, currentCaller, forbidden, likePattern, member, storedPhone } from "./records.js";
 
 const DEFAULT_PAGE = 25;
 
@@ -75,7 +61,6 @@ const columns = {
 const STRUCTURED = ["name", "domain", "website", "industry", "phone"] as const;
 type EditableField = (typeof STRUCTURED)[number] | "address";
 
-const forbidden = (message = "You do not have permission to do this.") => apiError(403, "FORBIDDEN", message);
 const versionConflict = () =>
   apiError(409, "VERSION_CONFLICT", "This company changed since you loaded it. Reload and try again.");
 
@@ -94,9 +79,6 @@ const sortValue: Record<CompanySort, SQL<string>> = {
   createdAt: sql<string>`to_char(${companies.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
   updatedAt: sql<string>`to_char(${companies.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
 };
-
-/** `%`, `_` and `\` match literally (AC-CUS-024 rule, BR-ANL-006). */
-const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 /**
  * Companies (Customers REQ-CUS-001, 004, 005, 007, 008). Every statement runs in the workspace's unit of work, so RLS
@@ -182,9 +164,15 @@ export class Companies {
 
   async create(actor: ActorContext, input: CreateCompanyInput) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const caller = await this.caller(tx, actor);
-      const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
-      const owner = await this.chooseOwner(tx, caller, input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId, false);
+      const caller = await currentCaller(tx, actor);
+      const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
+      const owner = await chooseOwner(
+        tx,
+        caller,
+        input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
+        false,
+        "company",
+      );
       const [created] = (await tx
         .insert(companies)
         .values({
@@ -212,7 +200,7 @@ export class Companies {
 
   async update(actor: ActorContext, companyId: string, input: UpdateCompanyInput) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const caller = await this.caller(tx, actor);
+      const caller = await currentCaller(tx, actor);
       const current = await this.lockVisible(tx, caller, companyId);
       if (current.version !== input.expectedVersion) throw versionConflict();
 
@@ -223,13 +211,13 @@ export class Companies {
         if (value !== undefined && value !== current[field]) next[field] = value;
       }
       if (input.phone !== undefined) {
-        const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
+        const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
         if (phone !== undefined && phone !== current.phone) next.phone = phone;
       }
       let owner: string | null | undefined;
       if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {
         if (!can(caller.role, "companies.reassign")) throw forbidden();
-        owner = await this.chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null);
+        owner = await chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null, "company");
       }
       const fields = Object.keys(next) as EditableField[];
       if (fields.length === 0 && owner === undefined) return current;
@@ -267,7 +255,7 @@ export class Companies {
 
   async archive(actor: ActorContext, companyId: string, expectedVersion: number) {
     await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const caller = await this.caller(tx, actor);
+      const caller = await currentCaller(tx, actor);
       if (!can(caller.role, "companies.archive")) throw forbidden();
       const current = await this.lockVisible(tx, caller, companyId);
       if (current.version !== expectedVersion) throw versionConflict();
@@ -287,7 +275,7 @@ export class Companies {
 
   async restore(actor: ActorContext, companyId: string, expectedVersion: number) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const caller = await this.caller(tx, actor);
+      const caller = await currentCaller(tx, actor);
       if (!can(caller.role, "companies.archive")) throw forbidden();
       const current = await this.lockVisible(tx, caller, companyId);
       if (current.version !== expectedVersion) throw versionConflict();
@@ -309,13 +297,6 @@ export class Companies {
     return { data: (await this.views(actor, [row]))[0] };
   }
 
-  /** Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. */
-  private async caller(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
-    const current = await resolveActor(tx, actor.userId, actor.workspaceId);
-    if (current.membershipId !== actor.membershipId) throw notFound();
-    return current;
-  }
-
   /** Locks a company the caller may see (and so edit, archive within role rights), or 404. */
   private async lockVisible(tx: Transaction, caller: ActorContext, companyId: string): Promise<CompanyRow> {
     const scope = await visibilityScope(tx, caller);
@@ -326,38 +307,6 @@ export class Companies {
       .for("update")) as CompanyRow[];
     if (!row) throw notFound();
     return row;
-  }
-
-  /**
-   * BR-CUS-015 and REQ-CUS-004: who may own a company the caller creates or reassigns. `null` unassigns (Owner and
-   * Admin only). Nobody assigns an unassigned company to themselves (AC-CUS-017). A Rep only names themselves; a
-   * Manager chooses members in scope (403 otherwise); every chosen member must be active (400).
-   */
-  private async chooseOwner(tx: Transaction, caller: ActorContext, owner: string | null, wasUnassigned: boolean) {
-    const ownerAdmin = caller.role === "OWNER" || caller.role === "ADMIN";
-    if (owner === null) {
-      if (!ownerAdmin) throw forbidden("Only Owners and Admins can leave a company unassigned.");
-      return null;
-    }
-    if (owner === caller.membershipId) {
-      if (wasUnassigned) throw forbidden("You can't assign an unassigned company to yourself. Ask another Owner or Admin.");
-      return owner;
-    }
-    if (caller.role === "REP") throw forbidden("You can only create companies that you own.");
-    await assertActiveMember(tx, caller, owner, caller.role === "MANAGER" ? { inScopeOf: caller } : {});
-    return owner;
-  }
-
-  /**
-   * BR-CUS-013: E.164 or null; `undefined` when the input is absent. A number without a leading + is read in the
-   * region chosen in the input, else the workspace's default phone region; otherwise it is rejected (400).
-   */
-  private async phone(tx: Transaction, workspaceId: string, input: string | null | undefined, region: string | undefined) {
-    if (input === undefined) return undefined;
-    const fallback = region ?? (input?.trim().startsWith("+") ? null : (await workspaceSettings(tx, workspaceId)).defaultPhoneRegion);
-    const result = normalizePhone(input, fallback);
-    if (!result.ok) throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { phone: result.message });
-    return result.e164;
   }
 
   private async views(actor: ActorContext, rows: CompanyRow[]): Promise<CompanyView[]> {
@@ -382,6 +331,3 @@ export class Companies {
     }));
   }
 }
-
-const member = (caller: ActorContext) =>
-  ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;

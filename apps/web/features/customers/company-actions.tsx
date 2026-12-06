@@ -1,15 +1,14 @@
 "use client";
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useEffect } from "react";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
 import { ErrorState } from "../../components/shared/error-state";
-import { ComboboxField } from "../../components/shared/combobox-field";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { ApiFailure, failureMessage } from "../tenancy/public";
 import { companiesApi, type Company } from "./api";
 import { CompanyFormDialog } from "./company-form";
-import { useOwnerOptions } from "./owners";
 import { useCompanyCommand } from "./queries";
+import { ReassignDialog } from "./reassign-dialog";
 
 export type CompanyAction = "edit" | "reassign" | "archive" | "restore";
 
@@ -52,6 +51,9 @@ export function CompanyActionDialogs({
   const restore = useCompanyCommand(workspaceId, (target: Company) =>
     companiesApi.restore(workspaceId, target.id, target.version),
   );
+  const reassign = useCompanyCommand(workspaceId, ({ id, version, owner }: { id: string; version: number; owner: string | null }) =>
+    companiesApi.update(workspaceId, id, { expectedVersion: version, ownerMembershipId: owner }),
+  );
   useEffect(() => {
     if (action === null) {
       archive.reset();
@@ -69,11 +71,20 @@ export function CompanyActionDialogs({
         onOpenChange={(open) => !open && onClose()}
         onSaved={(saved) => onDone("Company saved.", saved)}
       />
-      <ReassignDialog
+      <ReassignDialog<Company>
         workspaceId={workspaceId}
-        company={company}
+        noun="company"
+        name={company.name}
+        ownerMembershipId={company.ownerMembershipId}
+        ownerName={company.ownerName}
         open={action === "reassign"}
         onClose={onClose}
+        save={{
+          mutate: (owner, options) => reassign.mutate({ id: company.id, version: company.version, owner }, options),
+          reset: reassign.reset,
+          isPending: reassign.isPending,
+          error: reassign.error,
+        }}
         onDone={(saved) => onDone("Company reassigned.", saved)}
       />
       <ConfirmDialog
@@ -110,101 +121,5 @@ export function CompanyActionDialogs({
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-const UNASSIGNED = "unassigned";
-
-/** Reassign (REQ-CUS-004). Offers only owners the caller may choose; never the caller for an unassigned company. */
-function ReassignDialog({
-  workspaceId,
-  company,
-  open,
-  onClose,
-  onDone,
-}: {
-  workspaceId: string;
-  company: Company;
-  open: boolean;
-  onClose: () => void;
-  onDone: (company: Company) => void;
-}) {
-  const owners = useOwnerOptions(workspaceId);
-  const [owner, setOwner] = useState("");
-  const [fieldError, setFieldError] = useState<string>();
-  const save = useCompanyCommand(workspaceId, (ownerMembershipId: string | null) =>
-    companiesApi.update(workspaceId, company.id, { expectedVersion: company.version, ownerMembershipId }),
-  );
-  useEffect(() => {
-    if (open) {
-      setOwner("");
-      setFieldError(undefined);
-      save.reset();
-    }
-  }, [open, save.reset]);
-
-  const unassigned = company.ownerMembershipId === null;
-  const options = [
-    ...owners.options.filter(
-      (o) => o.value !== company.ownerMembershipId && !(unassigned && o.value === owners.me?.membershipId),
-    ),
-    ...(owners.canUnassign && !unassigned ? [{ value: UNASSIGNED, label: "Unassigned" }] : []),
-  ];
-  return (
-    <Dialog open={open} onOpenChange={(next) => !next && !save.isPending && onClose()}>
-      <DialogContent title={`Reassign ${company.name}`} description={`Current owner: ${company.ownerName ?? "Unassigned"}`}>
-        <form
-          noValidate
-          className="grid gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!owner) {
-              setFieldError("Choose the new owner.");
-              return;
-            }
-            save.mutate(owner === UNASSIGNED ? null : owner, { onSuccess: (saved) => saved && onDone(saved) });
-          }}
-        >
-          {save.error !== null && (
-            <ErrorState
-              tone={save.error instanceof ApiFailure && save.error.status === 409 ? "warning" : "danger"}
-              message={failureMessage(save.error)}
-              requestId={failureOf(save.error)?.requestId}
-            />
-          )}
-          <ComboboxField
-            id="reassign-owner"
-            label="New owner"
-            required
-            placeholder="Choose a member"
-            searchPlaceholder="Search members"
-            emptyText="No member matches."
-            options={options}
-            value={owner}
-            onChange={(next) => {
-              setOwner(next);
-              setFieldError(undefined);
-            }}
-            disabled={save.isPending || !owners.ready}
-            hint={
-              unassigned
-                ? "You can't assign an unassigned company to yourself. Choose another member."
-                : owners.me?.role === "MANAGER"
-                  ? "Members of the teams you manage."
-                  : undefined
-            }
-            error={fieldError}
-          />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button disabled={save.isPending}>Cancel</Button>
-            </DialogClose>
-            <Button type="submit" variant="primary" disabled={save.isPending}>
-              {save.isPending ? "Reassigning…" : "Reassign"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
