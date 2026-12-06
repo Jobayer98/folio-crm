@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03 and D53 approves the M04 wireframes (2026-12-05).
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03, D53 approves the M04 wireframes and D54 lets command routes opt in to query parameters and D55 sets the form-field rules (2026-12-05).
 
 ## How to read this
 
@@ -67,6 +67,10 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D51 | Configurable lead statuses inside fixed categories (Post-MVP) | Each workspace names and orders its own lead statuses; every status belongs to one fixed category, and the rules and reports use the category | A new capability with migration, conversion and report impact; the MVP keeps the fixed statuses of BR-LEA-013 | Proposed 2026-12-05 |
 | D52 | Owner accepts D03 | An active contact's normalized email is unique in its workspace; each workspace has one currency, locked after its first deal. M04 is unblocked | Contacts sharing an address such as `info@` cannot both hold it; multi-currency stays Advanced (CAP-124) | Accepted by the owner 2026-12-05 |
 | D53 | M04 wireframes approved with their drawn defaults | Tables wrap long values; archived records stay editable; the phone input arrives in M04-C01; wider form dialogs, stacked rows on phones, a hand-built record combobox; a fixed lead display-name order | `libphonenumber-js` lands one chore earlier; DESIGN.md gains three patterns | Accepted by the owner 2026-12-05 |
+| D54 | A command route may opt in to named query parameters | The CSRF and Origin checks are unchanged; an unsafe workspace route can accept only the query names it declares (archive takes `expectedVersion`), and validates them itself | Each opt-in widens accepted input on one route; a route test lists every opt-in | Accepted by the owner 2026-12-05 |
+| D55 | Form fields: required marker, check on leave, top-aligned rows, searchable long lists | Required fields are marked; errors appear when a field is left and replace its hint; rows never shift; long lists and member lists use a searchable picker | Settings currency and time zone keep native selects until that screen is touched | Accepted by the owner 2026-12-05 (with M04-C01) |
+| D56 | Every required field shows a red asterisk | All forms mark required fields with a red `*` automatically; forms with optional fields explain the marker | Sign-in and registration labels now carry the marker too | Accepted by the owner 2026-12-05 |
+| D57 | Company lists show a total and numbered pages | `listCompanies` returns `total` (visible matches only) and accepts `page`; the list shows "Showing 21–40 of 342" and page numbers | One count query per page; deep pages use OFFSET, slower than cursors on very large lists | Accepted by the owner 2026-12-05 |
 
 ## Adding a decision
 
@@ -720,3 +724,74 @@ These record decisions the project has followed since the start. Writing them do
 - The company phone in M04-C01 is validated by BR-CUS-012 and BR-CUS-013 within TC-CUS-001.
 
 **Status.** Accepted by the owner 2026-12-05.
+
+## D54 · A command route may opt in to named query parameters · 2026-12-05
+
+**Context.** In M04-C01, `archiveCompany` follows the approved Customers §G contract: `DELETE /companies/{companyId}?expectedVersion=…`, because a DELETE carries no body. Leads (`archiveLead`) and Sales (`archiveDeal`) specify the same shape. Identity's browser-command check (`assertBrowserCommand`, M02) refused every unsafe request with any query parameter, so archive always returned 400. Changing the check is an auth change, so the owner was asked.
+
+**Choice (owner, option 1 of 3).**
+- The Origin and double-submit CSRF checks are unchanged.
+- An unsafe workspace route may declare `@AcceptsCommandQuery(...names)`. The pipeline then lets only those names through; any other query parameter is still refused with 400.
+- The route validates its query strictly (`archiveCompanyQuery` accepts `expectedVersion` only).
+- Today only `archiveCompany` opts in, with `expectedVersion`. Identity's own routes and every Tenancy command accept no query parameters, and a route test asserts this.
+
+**Alternatives.** Send the version in an `If-Match` header, or make archive `POST …/archive` with a JSON body. Both would change the approved contracts of Customers, Leads and Sales; not chosen.
+
+**Consequences.** `archiveLead` and `archiveDeal` use the same opt-in when they are built. Tests: `companies.test.mjs` shows an extra query name and a query on PATCH are refused; `tenancy-permissions.test.mjs` lists every route's opt-in.
+
+**Status.** Accepted by the owner 2026-12-05. Applied in M04-C01.
+
+## D55 · Form fields: required marker, check on leave, top-aligned rows, searchable long lists · 2026-12-05
+
+**Context.** Reviewing the M04-C01 company form, the owner found three problems:
+- Name was not visibly required, and errors appeared only after Save.
+- Native dropdowns were unusable for long lists: 249 countries with no search and a popup larger than the dialog.
+- An error under one field pushed the field beside it out of line.
+
+**Choice (applied in M04-C01, `apps/web/DESIGN.md` Forms).**
+1. Required fields carry a red `*`, and the form states "Fields marked * are required." Only Name is required for a company (BR-CUS-010, unchanged).
+2. Each field is checked against the shared contract rules when the user leaves it (react-hook-form `onTouched`) and again on submit. Server field errors land on the same fields.
+3. While an error shows, it replaces the field's hint.
+4. Field containers are top-aligned (`.field`, `SelectField` and `ComboboxField` use `align-content: start`), so messages never move neighbouring fields. A browser test asserts that two inputs in a row keep the same top.
+5. A new shared `ComboboxField` (hand-built ARIA combobox on a Radix Popover, no new dependency, as D53 chose for record pickers) is used for phone country (with calling codes), owner, reassign and the list's owner filter. It searches, fits a 320 px screen and keeps focus in its search box.
+
+**Not changed.** Settings → General currency and time zone keep native selects. They move to `ComboboxField` when that screen is next changed (Tenancy, outside M04-C01).
+
+**Status.** Accepted by the owner 2026-12-05, with the approval of M04-C01.
+
+## D56 · Every required field shows a red asterisk · 2026-12-05
+
+**Context.** D55 marked required fields in the company form only; forms whose fields were all required (sign-in, registration, password reset) carried no marker. The owner asked for one rule across the system: every required field shows `*` in the danger colour, recorded in the UI design rules.
+
+**Decision (owner instruction, 2026-12-05).**
+- `FormField`, `SelectField` and `ComboboxField` show a red `*` after the label of every `required` field.
+- The marker is CSS-generated (`.label-required::after { content: "*" / ""; color: var(--danger) }`), so labels' accessible names stay unchanged ("Email", not "Email *"). The required state is announced from the input's `required` attribute or, for pickers, a visually hidden "Required.".
+- Forms that also contain optional fields add "Fields marked * are required." (company form, onboarding, Settings → General).
+- Fields newly marked `required`:
+  - Settings → General: name, currency, time zone.
+  - Onboarding: currency, time zone.
+  - Invitation: email and role.
+  - Change-role dialog: role.
+  - Team name, and a team's "Add a member".
+  - Their forms use `noValidate`, so the browser shows no popups of its own; the app's messages apply.
+
+**Consequences.** Recorded in `docs/ui-ux.md` §9 and `apps/web/DESIGN.md` Forms. This supersedes D55's opt-in wording (`markRequired` is removed); D55's other rules stand.
+
+**Status.** Accepted by the owner 2026-12-05.
+
+## D57 · Company lists show a total and numbered pages · 2026-12-05
+
+**Context.** Customers §G said `listCompanies` returns no total counts and pages by cursor only, so the list showed "Showing 1–20" with Previous and Next. The owner asked for "of N" and numbered pages (1, 2, 3 … 10).
+
+**Decision (owner instruction, 2026-12-05).**
+- `listCompanies` returns `total`: the number of companies matching the filters **inside the viewer's scope**. Hidden companies never count (threat row updated; AC-CUS-032).
+- It accepts `page` (1–10,000) for numbered pages, computed with LIMIT and OFFSET in the same order as the cursor. `cursor` stays for API clients, so the change is additive; `page` and `cursor` together return 400.
+- The list shows "Showing 21–40 of 342", Previous, numbered pages with ellipses (at most 7 buttons, so it fits narrow screens) and Next. The page is kept in the URL.
+
+**Alternatives.** Keep the range without a total (rejected by the owner); estimated totals (`EXPLAIN` row estimates), which are cheap but inexact and not scoped.
+
+**Consequences.**
+- An extra `count(*)` per list request, filtered by scope and filters. OFFSET on deep pages is slower than cursors; measure in M09 against spec §K (100,000 contacts, 20,000 companies).
+- The same choice for contacts and leads is decided in their chores, not here.
+
+**Status.** Accepted by the owner 2026-12-05. Applied in M04-C01.

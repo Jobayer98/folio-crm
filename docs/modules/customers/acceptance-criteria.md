@@ -1,6 +1,6 @@
 # MOD-CUS Customers: acceptance criteria
 
-Status: Approved 2026-12-04 (D33); AC-CUS-031 added by D42 (V-38).
+Status: Approved 2026-12-04 (D33); AC-CUS-031 added by D42 (V-38); AC-CUS-032 added by D57.
 Purpose: testable criteria for the Customers specification.
 Depends on: [specification](specification.md), [WF-05 and WF-11](../../workflows/lead-lifecycle.md).
 Authoritative for: `AC-CUS-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -66,6 +66,7 @@ These checks prove that customer records are stored cleanly, that people only se
 | AC-CUS-026 | Given a company name, job title or address containing `<img src=x onerror=alert(1)>`, when it is shown in lists, detail and hints, then it appears as text and no script runs | 001, 002 | — | TC-CUS-007 | V |
 | AC-CUS-027 | Given a workspace with no contacts, when the list opens, then the empty state offers "New contact"; given the archived filter with none archived, then "No archived contacts" | 007 | — | TC-CUS-007 | E |
 | AC-CUS-028 | Given a 320 px viewport and a 200-character company name, when the list and detail are shown, then there is no horizontal page scroll and the full name is reachable on the detail view | 007 | — | TC-CUS-007 | B |
+| AC-CUS-032 | Given 45 companies a Manager can see among 60 in the workspace, when they list `page=2` with `limit=20`, then rows 21–40 of their visible companies return in order with `total` 45, never 60; `page` together with `cursor` is 400 (D57) | 007 | — | TC-CUS-006 | L, A |
 
 ## Audit and recovery
 

@@ -6,10 +6,10 @@ Status: Living document. Last updated 2026-12-05.
 
 | | |
 |---|---|
-| **Current milestone** | M03 Tenancy & platform base complete; M04 Customers & leads next (D03 accepted, D52) |
+| **Current milestone** | M04 Customers & leads: M04-C01 done; M04-C02 next |
 | **Waiting on the owner** | D05 before M05; open D50 items before M05-C01. The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M04-C01 (companies): unblocked, wireframes approved (D53); starts with the Customers YAML |
-| **Overall** | 3 of 11 milestones complete. 12 of 45 chores DONE |
+| **Next chore** | M04-C02 (contacts, email uniqueness, company link; reuses the phone input) |
+| **Overall** | 3 of 11 milestones complete. 13 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
 What a user can do today, locally: register, verify their email, sign in, stay signed in across tabs, sign out, and reset a forgotten password. There are no workspaces or CRM records yet.
@@ -21,7 +21,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 | M01 Foundation | Repo, local database/Redis, CI, health checks | ✅ Done (approved 2026-12-01, hosted CI passed) |
 | M02 Authentication | Register, verify, sign in/out, password reset | ✅ Done (M02-C04 approved 2026-12-05, D44) |
 | M03 Tenancy & platform base | Workspaces, members, teams, roles, audit, idempotency, staging | ✅ Done (approved 2026-12-05; staging accepted on the local rehearsal, D49) |
-| M04 Customers & leads | Companies, contacts, leads | Not started |
+| M04 Customers & leads | Companies, contacts, leads | In progress |
 | M05 Sales | Pipelines, deals, Kanban, lead conversion | Not started |
 | M06 Engagement | Activity timeline, tasks, reminders | Not started |
 | M07 Background jobs | Reliable reminders and emails, purges | Not started |
@@ -50,7 +50,7 @@ What a user can do today, locally: register, verify their email, sign in, stay s
 | M03-C03 | Request pipeline and IDs, permission table, visibility scope, member list and roles, audit append | DONE | Owner approved 2026-12-05, with the audit actions and I-4 (D46). See the [review log](review-log.md) |
 | M03-C04 | Teams, invitations (local delivery), deactivation, last-Owner protection, members and teams UI | DONE | Owner approved 2026-12-05, with D47. See the [review log](review-log.md) |
 | M03-C05 | Staging skeleton: images, Caddy, migration job, staging deploy and smoke tests | DONE | Owner approved 2026-12-05 on the local rehearsal (D49); first Azure deploy deferred. See the [review log](review-log.md) |
-| M04-C01 | Companies, archive and restore, list and detail | NOT_STARTED | — |
+| M04-C01 | Companies, archive and restore, list and detail | DONE | Owner approved 2026-12-05, with D54 and D55. See the [review log](review-log.md) |
 | M04-C02 | Contacts, email uniqueness, company link, phone input | NOT_STARTED | — |
 | M04-C03 | Leads, assignment, transitions, archive, list and detail | NOT_STARTED | — |
 | M04-C04 | Duplicate hints, basic filters, permission regression | NOT_STARTED | — |

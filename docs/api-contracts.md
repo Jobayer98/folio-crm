@@ -1,6 +1,6 @@
 # API contracts
 
-Status: Proposed conventions. 18 operations implemented (health, identity, and Tenancy workspaces and members). The canonical contract is [openapi/openapi.yaml](openapi/openapi.yaml).
+Status: Proposed conventions. Implemented operations: health, identity, Tenancy (workspaces, members, invitations, teams) and, from M04-C01, companies. The canonical contract is [openapi/openapi.yaml](openapi/openapi.yaml).
 
 ## In plain terms
 
@@ -24,6 +24,9 @@ Status: Proposed conventions. 18 operations implemented (health, identity, and T
 | Identity | `GET /auth/me` | Returns the signed-in account | M02 |
 | Identity | `POST /auth/forgot-password` | Emails a reset link. Always answers the same, so attackers can't probe which emails exist | M02 |
 | Identity | `POST /auth/reset-password` | Sets a new password and signs out every session | M02 |
+| Customers | `GET /workspaces/{id}/companies` and `POST` | Lists visible companies (filters, sort, numbered or cursor pages, total of visible matches, D57); creates one | M04 |
+| Customers | `GET`, `PATCH`, `DELETE /workspaces/{id}/companies/{companyId}` | Reads, edits or reassigns, archives (expectedVersion as query, D54) | M04 |
+| Customers | `POST /workspaces/{id}/companies/{companyId}/restore` | Restores an archived company | M04 |
 
 The full request and response schemas are in the contract.
 

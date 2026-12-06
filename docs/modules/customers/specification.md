@@ -1,6 +1,6 @@
 # MOD-CUS Customers: specification
 
-Status: Approved 2026-12-04 (D33); amended by TA-2 (D35) and the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05). §E, §J and §M amended by D53 (M04 wireframes).
+Status: Approved 2026-12-04 (D33); amended by TA-2 (D35), the Analytics contracts (D36) and list totals with numbered pages (D57). Readiness: **Ready** (section N, 2026-12-05). §E, §J and §M amended by D53 (M04 wireframes).
 Purpose: exactly what companies and contacts are, who may do what with them, and how they are stored and served in M04.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (BR-CUS-*, §4 visibility), [WF-05, WF-10, WF-11](../../workflows/lead-lifecycle.md), [Tenancy](../tenancy/specification.md) (`visibilityScope`, `assertActiveMember`), [Audit](../audit/specification.md), [validation standards](../../validation-standards.md), [requirements](../../requirements.md) R04, R12, decisions D03, D29, D32.
 Authoritative for: `REQ-CUS-*`, `US-CUS-*`, `BR-CUS-*` beyond the domain model's, Customers tables and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -109,7 +109,7 @@ Workspace-scoped (`/api/v1/workspaces/{workspaceId}`). Session, CSRF and Origin 
 
 | Operation ID | Method and path | Permission | Notes | Errors |
 |---|---|---|---|---|
-| `listCompanies` | GET `/companies` | `companies.read` | `cursor`, `limit` (25, max 100), `sort` (`name`, `createdAt`, `updatedAt`), `direction`, `owner` (membership ID, or `unassigned` for Owner and Admin), `status` (`active` default, `archived`, `all`), `q` (1–100). No total counts | 400 |
+| `listCompanies` | GET `/companies` | `companies.read` | `cursor`, `limit` (25, max 100), `sort` (`name`, `createdAt`, `updatedAt`), `direction`, `owner` (membership ID, or `unassigned` for Owner and Admin), `status` (`active` default, `archived`, `all`), `q` (1–100), `page` (numbered pages, 1–10,000; not with `cursor`). Returns `total`: the number of companies matching the filters **that the viewer can see** (D57) | 400 |
 | `createCompany` | POST `/companies` | `companies.create` | Fields per BR-CUS-010, optional `ownerMembershipId` | 400, 403 |
 | `getCompany` | GET `/companies/{companyId}` | `companies.read` | Includes `version`, owner summary | 404 |
 | `updateCompany` | PATCH `/companies/{companyId}` | `companies.update` | `expectedVersion` plus changed fields; `ownerMembershipId` requires `companies.reassign` | 400, 403, 404, 409 |
@@ -153,7 +153,7 @@ Uses: TEN `visibilityScope`, `assertActiveMember`, `describeMembers`; AUD `appen
 | Threat | Control | Criterion |
 |---|---|---|
 | Reading another rep's contacts by ID | Scope check plus RLS; 404 | AC-CUS-010 |
-| Learning about invisible records through duplicate hints or counts | Hints filtered by scope; no totals anywhere | AC-CUS-023, AC-CUS-014 |
+| Learning about invisible records through duplicate hints or counts | Hints filtered by scope; list totals count only records inside the viewer's scope (D57); no other counts | AC-CUS-023, AC-CUS-014, AC-CUS-032 |
 | Email uniqueness reveals an invisible contact | Conflict without details (accepted, W8) | AC-CUS-008 |
 | `q` used for wildcard or regex abuse | `%`, `_` and `\` escaped; length bounded | AC-CUS-024 |
 | Linking a contact to an invisible or foreign company | `assertVisible`; composite FK | AC-CUS-011, AC-CUS-012 |
