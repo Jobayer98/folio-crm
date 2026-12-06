@@ -7,7 +7,7 @@ import { TenancyModule } from "../dist/tenancy/module.js";
 import { can, permissions, permissionsOf } from "../dist/tenancy/permissions.js";
 import { decodeCursor, encodeCursor } from "../dist/tenancy/cursor.js";
 import { maskEmail } from "../dist/tenancy/invitations.js";
-import { declaredPermissions } from "../dist/tenancy/pipeline.js";
+import { declaredCommandQuery, declaredPermissions } from "../dist/tenancy/pipeline.js";
 
 const all = ["OWNER", "ADMIN", "MANAGER", "REP"];
 const ownerAdmin = ["OWNER", "ADMIN"];
@@ -85,6 +85,7 @@ test("TC-TEN-001 every workspace route declares permissions that exist in the ta
       if (typeof path !== "string") continue;
       const declared = declaredPermissions(handler);
       for (const permission of declared) assert.ok(permissions.includes(permission), `${name}: ${permission}`);
+      assert.deepEqual(declaredCommandQuery(handler), [], `${name}: Tenancy commands accept no query parameters`);
       if (`${base}/${path}`.includes(":workspaceId")) {
         workspaceRoutes += 1;
         assert.ok(declared.length > 0, `${controller.name}.${name} runs the workspace pipeline`);
@@ -154,4 +155,29 @@ test("TC-TEN-008 cursors are bound to their workspace and filter", () => {
   for (const garbage of ["", "%%%", Buffer.from("[]").toString("base64url"), Buffer.from("null").toString("base64url")]) {
     refused(garbage);
   }
+});
+
+// AC-TEN-057 for Customers (M04-C01): every Customers route runs the workspace pipeline with a permission from the
+// table, so no company handler can run without authentication, membership and the role check.
+test("TC-CUS-006 every Customers route declares permissions that exist in the table", async () => {
+  const { CustomersModule } = await import("../dist/customers/module.js");
+  const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, CustomersModule);
+  const declared = [];
+  for (const controller of controllers) {
+    const base = Reflect.getMetadata(PATH_METADATA, controller);
+    assert.match(base, /:workspaceId/);
+    for (const name of Object.getOwnPropertyNames(controller.prototype)) {
+      const handler = controller.prototype[name];
+      if (name === "constructor" || typeof handler !== "function" || typeof Reflect.getMetadata(PATH_METADATA, handler) !== "string") continue;
+      const permissionsOfRoute = declaredPermissions(handler);
+      assert.ok(permissionsOfRoute.length > 0, `${controller.name}.${name} runs the workspace pipeline`);
+      for (const permission of permissionsOfRoute) assert.ok(permissions.includes(permission), `${name}: ${permission}`);
+      const query = declaredCommandQuery(handler);
+      declared.push(`${name}:${permissionsOfRoute.join("|")}${query.length ? `?${query.join("&")}` : ""}`);
+    }
+  }
+  assert.deepEqual(declared.sort(), [
+    "archive:companies.archive?expectedVersion", "create:companies.create", "get:companies.read", "list:companies.read",
+    "restore:companies.archive", "update:companies.update",
+  ]);
 });

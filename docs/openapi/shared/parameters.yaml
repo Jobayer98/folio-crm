@@ -48,3 +48,10 @@ InvitationId:
   schema:
     type: "string"
     format: "uuid"
+CompanyId:
+  name: "companyId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

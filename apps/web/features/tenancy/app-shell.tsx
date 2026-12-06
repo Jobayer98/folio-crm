@@ -1,6 +1,16 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, House, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, type LucideIcon } from "lucide-react";
+import {
+  Building2,
+  ChevronRight,
+  House,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -35,6 +45,7 @@ interface NavItem {
 /** Configuration-driven navigation. Only implemented features appear here. */
 const navigation: NavItem[] = [
   { href: "", label: "Home", icon: House },
+  { href: "/companies", label: "Companies", icon: Building2, permission: "companies.read" },
   {
     href: "/settings",
     label: "Settings",

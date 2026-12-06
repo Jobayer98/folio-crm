@@ -8,13 +8,15 @@
       "types": "./openapi.d.ts"
     },
     "./auth": "./dist/auth.js",
-    "./tenancy": "./dist/tenancy.js"
+    "./tenancy": "./dist/tenancy.js",
+    "./customers": "./dist/customers.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "libphonenumber-js": "1.13.17",
     "zod": "4.6.7"
   },
   "devDependencies": {

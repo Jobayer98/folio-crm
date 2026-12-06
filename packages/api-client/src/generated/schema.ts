@@ -508,6 +508,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List visible companies
+         * @description Workspace-scoped read for companies.read. Returns only companies inside the viewer's scope (Owner and Admin: all, including unassigned; Manager: own plus their managed teams' members'; Rep: own). Pages of 25 by default, at most 100, sorted by sort and direction with the ID as tie-breaker. Page either by number (page, 1-based) or by cursor (valid only for the same workspace, filters and sort); both together is 400. total counts the companies matching the filters inside the viewer's scope only (D57). owner takes a membership ID, or unassigned (Owner and Admin only; for other roles it returns no rows); an owner outside the viewer's scope returns no rows. q matches name or domain, case-insensitive, with %, _ and \ matched literally. status defaults to active (archived companies hidden).
+         */
+        get: operations["listCompanies"];
+        put?: never;
+        /**
+         * Create a company
+         * @description Workspace-scoped command for companies.create (every role). Only the name is required. Owner rules as in CreateCompanyInput (403 for an owner the caller may not choose; 400 for an inactive member). Audited as company.created; the address is recorded as changed without its value. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["createCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/companies/{companyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a company
+         * @description Workspace-scoped read for companies.read. Archived companies stay readable by direct link within scope (BR-CUS-019). A company outside the viewer's scope, of another workspace or missing returns 404. No query parameters.
+         */
+        get: operations["getCompany"];
+        put?: never;
+        post?: never;
+        /**
+         * Archive a company
+         * @description Workspace-scoped command for companies.archive (Owner and Admin: all; Manager: scope). Never deletes: sets archivedAt. The company leaves default lists and pickers; its contacts stay linked (BR-CUS-016). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived company returns 409 ALREADY_ARCHIVED. Audited as company.archived. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["archiveCompany"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit or reassign a company
+         * @description Workspace-scoped command for companies.update on a company inside the caller's edit scope (Owner and Admin: all; Manager: scope; Rep: own). Optimistic concurrency on expectedVersion: a stale version gets 409 VERSION_CONFLICT and nothing changes (AC-CUS-007). Changing ownerMembershipId needs companies.reassign (403 otherwise). A request whose values equal the stored ones returns the company without a new version or audit entry. Audited as company.updated or company.reassigned (or both). Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateCompany"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/companies/{companyId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived company
+         * @description Workspace-scoped command for companies.archive, the same rights as archiving (BR-CUS-018). Clears archivedAt. A stale expectedVersion gets 409 VERSION_CONFLICT; a company that is not archived gets 409 NOT_ARCHIVED. Audited as company.restored. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["restoreCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -809,6 +881,77 @@ export interface components {
         };
         TeamMemberResponse: {
             data: components["schemas"]["TeamMember"];
+        };
+        /** @description A customer company (Customers §F). Optional text fields are null when not set. Every value is plain text and is rendered as text by clients (AC-CUS-026). archivedAt is set while the company is archived (REQ-CUS-005). */
+        Company: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Lowercase hostname without scheme or path (BR-CUS-012). */
+            domain: string | null;
+            /** @description Absolute http or https URL (BR-CUS-012). Never fetched by the server. */
+            website: string | null;
+            industry: string | null;
+            /** @description E.164 (BR-CUS-013). */
+            phone: string | null;
+            /** @description Plain text; line breaks are kept. */
+            address: string | null;
+            /**
+             * Format: uuid
+             * @description null when the company is unassigned (visible to Owner and Admin only).
+             */
+            ownerMembershipId: string | null;
+            /** @description The owner's display name from Tenancy (describeMembers); null when unassigned. */
+            ownerName: string | null;
+            /** Format: date-time */
+            archivedAt: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CompanyResponse: {
+            data: components["schemas"]["Company"];
+        };
+        CompanyListResponse: {
+            data: components["schemas"]["Company"][];
+            /** @description Opaque; valid only with the same workspace, filters and sort. null on the last page. */
+            nextCursor: string | null;
+            /** @description Companies matching the filters inside the viewer's scope (D57). Hidden companies never count. */
+            total: number;
+        };
+        /** @description Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015). */
+        CreateCompanyInput: {
+            /** @description Trim surrounding whitespace, then count Unicode code points (1–200). Reject control characters. */
+            name: string;
+            /** @description Hostname such as example.com, without scheme, path or port; stored lowercase. */
+            domain?: string | null;
+            /** @description Absolute http:// or https:// URL. Other schemes are rejected (AC-CUS-006). */
+            website?: string | null;
+            industry?: string | null;
+            phone?: string | null;
+            /** @description ISO 3166-1 alpha-2 region for phone input without a leading +. */
+            phoneRegion?: string;
+            address?: string | null;
+            /** Format: uuid */
+            ownerMembershipId?: string | null;
+        };
+        /** @description An omitted field is unchanged; null clears an optional field. Same field rules as CreateCompanyInput. ownerMembershipId reassigns the company and needs companies.reassign: a Manager moves records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned company to themselves (AC-CUS-017). Archived companies stay editable (BR-CUS-021). */
+        UpdateCompanyInput: {
+            expectedVersion: number;
+            name?: string;
+            domain?: string | null;
+            website?: string | null;
+            industry?: string | null;
+            phone?: string | null;
+            phoneRegion?: string;
+            address?: string | null;
+            /** Format: uuid */
+            ownerMembershipId?: string | null;
+        };
+        RestoreCompanyInput: {
+            expectedVersion: number;
         };
     };
     responses: {
@@ -1139,6 +1282,7 @@ export interface components {
         MembershipId: string;
         TeamId: string;
         InvitationId: string;
+        CompanyId: string;
     };
     requestBodies: never;
     headers: {
@@ -2363,6 +2507,270 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listCompanies: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: "name" | "createdAt" | "updatedAt";
+                direction?: "asc" | "desc";
+                owner?: string;
+                status?: "active" | "archived" | "all";
+                q?: string;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of companies. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                     *           "name": "Northwind Traders",
+                     *           "domain": "northwind.example",
+                     *           "website": "https://northwind.example/",
+                     *           "industry": "Wholesale",
+                     *           "phone": "+442079460018",
+                     *           "address": null,
+                     *           "ownerMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *           "ownerName": "Priya Nair",
+                     *           "archivedAt": null,
+                     *           "version": 1,
+                     *           "createdAt": "2026-12-05T09:30:00.000Z",
+                     *           "updatedAt": "2026-12-05T09:30:00.000Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null,
+                     *       "total": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CompanyListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createCompany: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Northwind Traders",
+                 *       "domain": "northwind.example",
+                 *       "phone": "020 7946 0018",
+                 *       "phoneRegion": "GB"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateCompanyInput"];
+            };
+        };
+        responses: {
+            /** @description The new company, version 1. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The company with its version and owner. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archiveCompany: {
+        parameters: {
+            query: {
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateCompany: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 3,
+                 *       "industry": "Logistics"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateCompanyInput"];
+            };
+        };
+        responses: {
+            /** @description The company after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    restoreCompany: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 4
+                 *     }
+                 */
+                "application/json": components["schemas"]["RestoreCompanyInput"];
+            };
+        };
+        responses: {
+            /** @description The restored company. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             503: components["responses"]["ApiUnavailable"];
         };
     };

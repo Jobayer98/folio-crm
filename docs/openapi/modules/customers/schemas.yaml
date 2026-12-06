@@ -1,0 +1,184 @@
+Company:
+  type: object
+  description: >-
+    A customer company (Customers §F). Optional text fields are null when not set. Every value is plain text and is
+    rendered as text by clients (AC-CUS-026). archivedAt is set while the company is archived (REQ-CUS-005).
+  required: [id, name, domain, website, industry, phone, address, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    domain:
+      type: string
+      nullable: true
+      maxLength: 253
+      description: Lowercase hostname without scheme or path (BR-CUS-012).
+    website:
+      type: string
+      nullable: true
+      maxLength: 2048
+      description: Absolute http or https URL (BR-CUS-012). Never fetched by the server.
+    industry:
+      type: string
+      nullable: true
+      maxLength: 100
+    phone:
+      type: string
+      nullable: true
+      pattern: "^\\+[1-9][0-9]{1,14}$"
+      description: E.164 (BR-CUS-013).
+    address:
+      type: string
+      nullable: true
+      maxLength: 500
+      description: Plain text; line breaks are kept.
+    ownerMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+      description: null when the company is unassigned (visible to Owner and Admin only).
+    ownerName:
+      type: string
+      nullable: true
+      maxLength: 200
+      description: The owner's display name from Tenancy (describeMembers); null when unassigned.
+    archivedAt:
+      type: string
+      format: date-time
+      nullable: true
+    version:
+      type: integer
+      minimum: 1
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+CompanyResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/Company"
+CompanyListResponse:
+  type: object
+  required: [data, nextCursor, total]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "./schemas.yaml#/Company"
+    nextCursor:
+      type: string
+      nullable: true
+      description: Opaque; valid only with the same workspace, filters and sort. null on the last page.
+    total:
+      type: integer
+      minimum: 0
+      description: Companies matching the filters inside the viewer's scope (D57). Hidden companies never count.
+CreateCompanyInput:
+  type: object
+  additionalProperties: false
+  required: [name]
+  description: >-
+    Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. Phone input
+    without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when
+    the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored.
+    ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be
+    active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015).
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: Trim surrounding whitespace, then count Unicode code points (1–200). Reject control characters.
+    domain:
+      type: string
+      nullable: true
+      maxLength: 253
+      description: Hostname such as example.com, without scheme, path or port; stored lowercase.
+    website:
+      type: string
+      nullable: true
+      maxLength: 2048
+      description: Absolute http:// or https:// URL. Other schemes are rejected (AC-CUS-006).
+    industry:
+      type: string
+      nullable: true
+      maxLength: 100
+    phone:
+      type: string
+      nullable: true
+      maxLength: 32
+    phoneRegion:
+      type: string
+      pattern: "^[A-Z]{2}$"
+      description: ISO 3166-1 alpha-2 region for phone input without a leading +.
+    address:
+      type: string
+      nullable: true
+      maxLength: 500
+    ownerMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+UpdateCompanyInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  description: >-
+    An omitted field is unchanged; null clears an optional field. Same field rules as CreateCompanyInput.
+    ownerMembershipId reassigns the company and needs companies.reassign: a Manager moves records in scope to members
+    in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned company to
+    themselves (AC-CUS-017). Archived companies stay editable (BR-CUS-021).
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    domain:
+      type: string
+      nullable: true
+      maxLength: 253
+    website:
+      type: string
+      nullable: true
+      maxLength: 2048
+    industry:
+      type: string
+      nullable: true
+      maxLength: 100
+    phone:
+      type: string
+      nullable: true
+      maxLength: 32
+    phoneRegion:
+      type: string
+      pattern: "^[A-Z]{2}$"
+    address:
+      type: string
+      nullable: true
+      maxLength: 500
+    ownerMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+RestoreCompanyInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647

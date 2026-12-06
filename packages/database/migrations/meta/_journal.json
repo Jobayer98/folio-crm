@@ -57,6 +57,20 @@
       "when": 1796458649954,
       "tag": "0007_teams_invitations_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796478262537,
+      "tag": "0008_companies",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796478265809,
+      "tag": "0009_companies_rls",
+      "breakpoints": true
     }
   ]
 }
