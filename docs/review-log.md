@@ -1253,3 +1253,24 @@ The owner asked for review findings #1, #4 and #5, a touch check (#3), and the s
 - **Page size:** "Rows per page" is a native select limited to 20, 30 and 50. Its value is kept in the URL (`limit`); any other value falls back to 20; the default is 20. The API still accepts 1–100, so there is no contract change. Clearing filters keeps the chosen page size.
 - **Tests:** `companies-browser.test.mjs` asserts at 1440 px that the page does not scroll, column headers stay pinned after the table is scrolled to the bottom, the app header stays visible, the options are exactly 20/30/50, range text appears for page 1 and page 2 at 30 rows, and `limit=25` falls back to 20. A screenshot of the scrolled state was reviewed.
 - **Results:** `pnpm test` exit 0 (database 4 of 4; API, web and workspace 69 of 69), typecheck 9 of 9, lint clean.
+
+### 2026-12-06 · Change proposal D58 · REVIEW
+
+Raised while the owner tested invitations locally. An invitee without an account registered from the invitation page, lost the invitation on the way, and landed on onboarding ("Create your workspace"). The owner asked how production CRMs handle invitations and chose sign-up inside the invitation (option B). This is a proposal only (change management §3 step 4). No approved specification, criterion, roadmap, matrix or code was edited.
+
+**Found deviation.** The approved WF-02 edge row "Invitee's account does not exist yet: sign-up page with the email pre-filled" is not built: "Create an account" opens a blank `/register` (`invitation-accept.tsx`), and the register page reads no invitation. D58 replaces this row if accepted; if it is rejected, alternative A fixes the build to match WF-02.
+
+**D58 (behaviour change).**
+- `previewInvitation` answers callers who are not signed in, with what the invitation email already shows plus the invited address.
+- New Tenancy operation `registerAndAcceptInvitation`: in one transaction it creates a user verified by the invitation secret (through a new Identity public `createVerifiedUser`), accepts the invitation and starts a session.
+- BR-TEN-016 reworded, TM-07 control changed, and the invitation email text updated.
+- Accepted-risk item: a forwarded or leaked unused link alone can now create the account and join.
+- Impact: WF-02, threat model TM-07, Identity §E and §H, Tenancy BR-TEN-016, §G and §J, AC-TEN-031 and 033 plus new criteria, OpenAPI Tenancy YAML, TC-TEN-006 and 009, prompt.md, the matrix and the readiness checklist.
+- Open: the risk acceptance, the chore's placement, and unverified registrations for the same address.
+
+**Changed files.**
+- `docs/decisions.md`: register row D58, record (Proposed), status line.
+- `docs/governance/readiness-checklist.md` §4: row 13.
+- `docs/review-log.md`: this entry.
+
+**Next.** The owner accepts, changes or rejects D58. On acceptance, apply in dependency order (workflow → threat model → Identity and Tenancy specifications → criteria → prompt.md → matrix), re-run the documentation checks, then build it as its own chore.

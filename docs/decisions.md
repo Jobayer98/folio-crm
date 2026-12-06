@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03, D53 approves the M04 wireframes and D54 lets command routes opt in to query parameters and D55 sets the form-field rules (2026-12-05).
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03, D53 approves the M04 wireframes and D54 lets command routes opt in to query parameters and D55 sets the form-field rules (2026-12-05). D58 (sign-up inside the invitation) is proposed and not applied (2026-12-06).
 
 ## How to read this
 
@@ -71,6 +71,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D55 | Form fields: required marker, check on leave, top-aligned rows, searchable long lists | Required fields are marked; errors appear when a field is left and replace its hint; rows never shift; long lists and member lists use a searchable picker | Settings currency and time zone keep native selects until that screen is touched | Accepted by the owner 2026-12-05 (with M04-C01) |
 | D56 | Every required field shows a red asterisk | All forms mark required fields with a red `*` automatically; forms with optional fields explain the marker | Sign-in and registration labels now carry the marker too | Accepted by the owner 2026-12-05 |
 | D57 | Company lists show a total and numbered pages | `listCompanies` returns `total` (visible matches only) and accepts `page`; the list shows "Showing 21–40 of 342" and page numbers | One count query per page; deep pages use OFFSET, slower than cursors on very large lists | Accepted by the owner 2026-12-05 |
+| D58 | Sign-up inside the invitation | An invitee without an account sets their name and password on the invitation page; one transaction creates the verified user, accepts the invitation and starts a session. Existing users sign in and accept as today | The invitation link becomes proof of email ownership for that address: a forwarded or leaked link alone can now create the account and join (accepted risk, TM-07) | Proposed 2026-12-06 |
 
 ## Adding a decision
 
@@ -795,3 +796,69 @@ These record decisions the project has followed since the start. Writing them do
 - The same choice for contacts and leads is decided in their chores, not here.
 
 **Status.** Accepted by the owner 2026-12-05. Applied in M04-C01.
+
+## D58 · Sign-up inside the invitation · 2026-12-06
+
+**Context.** While testing invitations locally, the owner invited `alice.sales@yopmail.com`. Alice, who had no account, followed today's flow (WF-02 step 4, BR-TEN-016):
+- "Create an account" opens a blank `/register`; the invitation token is not carried through.
+- After verifying, the page offers "Continue to your workspace". Alice has no membership, so the app sends her to onboarding ("Create your workspace", `workspace-entry.tsx`), which looks as if the system made her a workspace of her own.
+- To join, she must find the invitation email and open the link again.
+
+This also deviates from the approved WF-02 edge-case row "Invitee's account does not exist yet: sign-up page with the email pre-filled", which the build does not do. The owner asked how production CRMs handle invitations and chose this option (option B of three) on 2026-12-06.
+
+**Proposal.** Classified as a behaviour change (an operation, an auth rule and a threat control change). Scope is unchanged: invitations are already MVP (WF-02).
+1. **Preview without signing in.** `previewInvitation` also answers a caller who is not signed in, returning only what the invitation email already shows (inviter name, workspace name, role) plus the invited address. Signed-in callers keep today's behaviour, including 403 `INVITATION_EMAIL_MISMATCH`.
+2. **Two choices on the invitation page** when not signed in:
+   - "Sign in": the login page has the invited address pre-filled and returns to the invitation (as today).
+   - "Create your account": name and password; the email is fixed by the invitation and cannot be edited.
+3. **New operation `registerAndAcceptInvitation`** (Tenancy-owned, `POST /api/v1/invitations/register`, `{token, name, password}`, a browser command with the usual Origin and CSRF checks). In one database transaction:
+   1. lock the invitation and check it is Pending and not expired (as `acceptInvitation`);
+   2. create the user through Identity's public interface with the email marked **verified**: possession of the single-use invitation secret proves control of the inbox, as a verification link does;
+   3. accept the invitation and create the membership (as `acceptInvitation`, including its concurrency rules, AC-TEN-033);
+   4. write the audit entries each module already writes for registration and `invitation.accepted`.
+
+   Then start a session (Identity) and land in the workspace. Errors:
+   - 400 `INVITATION_INVALID`, or the field errors for name and password;
+   - 409 when a **verified** account already holds the address. The page then offers "Sign in". This tells the link holder nothing beyond what I-1 already discloses.
+   - 403 for a failed Origin or CSRF check; 429 from the existing registration and acceptance limits.
+4. **Rules kept.**
+   - BR-IDN-001 (unique normalized email) and BR-IDN-004 (password rules).
+   - BR-IDN-005 (only verified users sign in): satisfied, because the user is verified by the invitation.
+   - BR-TEN-012 (never Owner), BR-TEN-013 (one Pending per address), the secret only in the URL fragment, and the 7-day single use.
+   - Normal registration (`/register` with an emailed verification link) is unchanged for everyone else.
+5. **Rule reworded.** BR-TEN-016 reads: preview of the invitation's own details needs only the secret; acceptance needs a signed-in user whose verified email matches, **or** an account created by `registerAndAcceptInvitation` for exactly that address.
+6. **Invitation email text.** "Open this link to join. If you don't have an account yet, you can create one there", in place of "Sign in or create an account …, then open this link".
+7. **Module boundaries.**
+   - Tenancy owns the command and calls Identity's public interface only. Identity gains a `createVerifiedUser(tx, …)` that takes Tenancy's transaction, and reuses its existing session start.
+   - Identity never depends on Tenancy, so the dependency direction (Tenancy → Identity) is unchanged.
+   - This is a new cross-context transaction in one database. It needs no outbox or saga; it is recorded here as AGENTS.md requires.
+
+**Accepted risk (needs the owner's explicit acceptance).** With today's flow, a forwarded or leaked invitation link alone cannot join: registration needs a fresh verification email that only the real inbox receives. With this proposal, whoever holds the link before it is used can create the account for the invited address and join with the invited role. Mitigations, all existing:
+- 7-day expiry, single use, revoke, and resend replaces the secret (BR-TEN-013).
+- The secret appears only in the URL fragment, never in logs (AC-TEN-040).
+- The account belongs to the invited address, so the real owner can take it back with "Forgot password", which revokes every session (BR-IDN-003).
+- Admins see who joined, and the join is audited.
+
+Most invitation-based SaaS products accept this risk. The threat model's TM-07 control changes from "verified email must match" to "verified email must match, or the invitation secret itself verifies a new account".
+
+**Alternatives.**
+- **A. Keep today's flow, and carry the invitation through sign-up** (pre-filled email, return to the invitation after verifying). This matches the approved WF-02 row with no rule change and no new risk, but keeps the second email and the six-step path. Not chosen by the owner; it remains the fallback if the risk above is not accepted.
+- **C. Passwordless (the link signs the user in each time).** This adds a new sign-in method with weaker session security and is outside the MVP. Rejected.
+
+**Effect on SSO later.** None. Acceptance checks "signed in with the invited verified email", never "has a password". A future SSO sign-in reuses the same acceptance and Identity's user creation; only Identity changes then.
+
+**Open questions for the owner (not decided here).**
+- **[OPEN]** Accept the forwarded-link risk above. Without that, use alternative A.
+- **[OPEN]** Where the chore sits in the roadmap: as a Tenancy correction chore before M04-C02, or later in M04.
+- **[OPEN]** A user who registered normally but never verified and then accepts an invitation for the same address: does their pending registration become void, as when a competing registration is verified first? Follow Identity's existing rule, to be confirmed when the Identity specification is amended.
+
+**Impact if accepted (applied in dependency order).**
+- **Workflows:** WF-02 steps 4–6, its sequence diagram and its "account does not exist yet" edge row.
+- **Threat model:** TM-07 control and its criteria.
+- **Identity specification:** §E notes that the user is verified by an invitation; §H adds `createVerifiedUser` to the public interface. I-1 is unaffected.
+- **Tenancy specification:** BR-TEN-016, §G `previewInvitation` (no sign-in for its own details) and the new `registerAndAcceptInvitation`, §J acceptance screen, the invitation email.
+- **Tenancy criteria:** AC-TEN-031 (mismatch still applies when signed in) and AC-TEN-033 (concurrency, now also covering the new operation), plus new criteria for sign-up inside the invitation. IDs are assigned when this is applied.
+- **Contract and tests:** the OpenAPI Tenancy module YAML; TC-TEN-006 (lifecycle) and TC-TEN-009 (browser flow).
+- **Planning:** a new chore line in prompt.md, the traceability matrix, and the readiness checklist §4.
+
+**Status.** Proposed 2026-12-06. Not applied to any approved document or code. Blocks nothing in M04.

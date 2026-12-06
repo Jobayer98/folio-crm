@@ -87,3 +87,4 @@ From each specification's section N. A module is **Ready** when every box its ne
 | 10 | Review D13 cutover; accept D04, D09–D12, D18, D19, D21 | Nothing immediately; the build already follows them | [decisions](../decisions.md) |
 | 11 | Target segments (D20); vision targets and business model | Post-MVP prioritization, billing | [vision](../product/vision.md#open-questions-for-the-owner) |
 | 12 | Accept or reject D51 (configurable lead statuses inside fixed categories) as a Post-MVP capability; if accepted, choose its transition model, limits and wave | Post-MVP only; the MVP keeps BR-LEA-013 | [decisions](../decisions.md) |
+| 13 | Accept or reject D58 (sign-up inside the invitation), including its forwarded-link risk; if accepted, place its chore | Nothing blocked; the invitation onboarding fix waits on it | [decisions](../decisions.md) |
