@@ -1,6 +1,6 @@
 # MOD-CUS Customers: specification
 
-Status: Approved 2026-12-04 (D33); amended by TA-2 (D35), the Analytics contracts (D36) and list totals with numbered pages (D57). Readiness: **Ready** (section N, 2026-12-05). §E, §J and §M amended by D53 (M04 wireframes).
+Status: Approved 2026-12-04 (D33); amended by TA-2 (D35), the Analytics contracts (D36) and list totals with numbered pages (D57). Readiness: **Ready** (section N, 2026-12-05). §E, §J and §M amended by D53 (M04 wireframes). §G input-field table added by D60 (proposed 2026-12-06; restates existing rules, no behaviour change).
 Purpose: exactly what companies and contacts are, who may do what with them, and how they are stored and served in M04.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (BR-CUS-*, §4 visibility), [WF-05, WF-10, WF-11](../../workflows/lead-lifecycle.md), [Tenancy](../tenancy/specification.md) (`visibilityScope`, `assertActiveMember`), [Audit](../audit/specification.md), [validation standards](../../validation-standards.md), [requirements](../../requirements.md) R04, R12, decisions D03, D29, D32.
 Authoritative for: `REQ-CUS-*`, `US-CUS-*`, `BR-CUS-*` beyond the domain model's, Customers tables and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -125,6 +125,28 @@ Workspace-scoped (`/api/v1/workspaces/{workspaceId}`). Session, CSRF and Origin 
 | `findDuplicateContacts` | GET `/contacts/duplicates` | `contacts.read` | `email`, `phone`, `excludeId`; at most 5 | 400, 429 |
 
 Duplicate-hint endpoints share the general API limit plus 60 calls per minute per member (*settled by this specification, D33*), because they are called while typing (debounced 300 ms).
+
+### Input fields
+
+What a caller must send, may send and must not leave empty, per write operation (D60, proposed). This table restates BR-CUS-010 to BR-CUS-015 and changes no behaviour; the business rules stay authoritative, and the OpenAPI input schemas, the `packages/contracts` schemas and the forms must agree with it. **Required** means the request fails with 400 when the field is missing or empty. Response schemas list every key as present (null when not set), which is a different thing. The DB `Null` column in §F describes storage, not input.
+
+Common to every row: text is trimmed and control characters are rejected; on create an omitted or empty optional field is stored as null; on update an omitted field is unchanged and null (or empty) clears an optional field. `phoneRegion` only interprets `phone` and is never stored. Updates also need `expectedVersion` (409 `VERSION_CONFLICT` when stale) and at least one field other than `expectedVersion` and `phoneRegion`.
+
+| Field | `createCompany` | `updateCompany` | Form | Rule |
+|---|---|---|---|---|
+| `name` | **Required**, 1–200 code points | Optional; null or empty is refused | `*` | BR-CUS-010, AC-CUS-002 |
+| `domain`, `website`, `industry`, `address` | Optional | Optional; null clears | No marker | BR-CUS-010, BR-CUS-012 |
+| `phone` (+ `phoneRegion`) | Optional; without a leading `+`, read in `phoneRegion`, else the workspace default region, else 400 | As create; null clears | No marker | BR-CUS-013, AC-CUS-005 |
+| `ownerMembershipId` | Optional; omitted = the creator; null = unassigned (Owner and Admin only) | Optional; reassigns, needs `companies.reassign` | Create only | BR-CUS-015, AC-CUS-017 |
+
+| Field | `createContact` | `updateContact` | Form | Rule |
+|---|---|---|---|---|
+| `firstName`, `lastName` | **At least one required** (group), each at most 200 | Optional each; at least one must remain after the change, checked against the stored contact | Dialog states "Enter at least a first or last name"; no `*` (`[OPEN]`, D60) | BR-CUS-011, AC-CUS-003 |
+| `email` | Optional; unique among active contacts, else 409 `EMAIL_IN_USE` | As create; null clears | No marker | BR-CUS-001, BR-CUS-014, AC-CUS-008 |
+| `phone` (+ `phoneRegion`) | As companies | As companies | No marker | BR-CUS-013 |
+| `jobTitle` | Optional, at most 200 | Optional; null clears | No marker | BR-CUS-011 |
+| `companyId` | Optional; must be a visible company (else 404) that is active (else 409 `COMPANY_ARCHIVED`) | As create for a new link; null unlinks | Searchable picker, no marker | BR-CUS-016, AC-CUS-011, AC-CUS-012 |
+| `ownerMembershipId` | As companies | Optional; reassigns, needs `contacts.reassign` | Create only | BR-CUS-015, AC-CUS-016 |
 
 ## H. Cross-module contracts
 

@@ -1362,3 +1362,20 @@ Committed on `dev` in logical groups, at the owner's request. Left uncommitted:
 
 Next: M04-C03 (leads).
 
+### 2026-12-06 · Change proposal D60 · REVIEW
+
+**Summary.** Proposes D60: each module specification gets an **Input fields** table per write operation (required, optional, group and conditional rules, update behaviour, form marker, BR/AC IDs), later backed by a contract drift test, a form helper and an API checklist line. Requested by the owner after required fields were missed in implementation. Applied now: the Customers §G table only.
+
+**Classification.** The Customers table is a correction (change management §3): it restates BR-CUS-010 to 015, the `customers` YAML input schemas, `packages/contracts/src/customers.ts` and `apps/api/src/customers/contacts.ts` (update name rule) and changes no behaviour. The convention across modules, the test and the helper are a behaviour change to the standards and need D60's acceptance.
+
+**Impact trace.** No requirement, criterion, chore or test ID is added, changed or withdrawn, so the traceability matrix and `docs/prompt.md` are unchanged. The table cites existing AC-CUS-002, 003, 005, 008, 011, 012, 016 and 017. Dependants once accepted: the Leads, Sales, Engagement and Tenancy specifications (§G), `docs/openapi/README.md` (checklist), and a new chore for the test and helper, to be placed by the owner.
+
+**Files changed.** `docs/modules/customers/specification.md` (status line, §G "Input fields"), `docs/decisions.md` (status line, D60 row and record), `docs/governance/readiness-checklist.md` (§4 row 15), `docs/review-log.md` (this entry). No code, contract, migration or generated file.
+
+**Findings recorded, not changed.**
+- `UpdateCompanyInput` and `UpdateContactInput` use `minProperties: 2`, which allows `{expectedVersion, phoneRegion}`; Zod rejects that body. Runtime is stricter; fix the YAML in the next Customers contract change.
+- **[OPEN]** The contact form marks neither name field with `*`; D56 has no rule for a group requirement. The owner decides.
+
+**Checks.** `pnpm docs:check` exit 0: "Checked 63 documents, 93 requirements, 296 criteria, 76 test cases. No problems." (links, anchors and traceability). `pnpm api:check` not run: no YAML or generated file changed.
+
+**Status.** REVIEW. Next: the owner accepts or rejects D60 and answers the group-marker question (readiness checklist §4 row 15).
