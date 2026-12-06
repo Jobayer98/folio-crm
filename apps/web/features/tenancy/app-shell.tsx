@@ -9,6 +9,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -46,6 +47,7 @@ interface NavItem {
 const navigation: NavItem[] = [
   { href: "", label: "Home", icon: House },
   { href: "/companies", label: "Companies", icon: Building2, permission: "companies.read" },
+  { href: "/contacts", label: "Contacts", icon: UsersRound, permission: "contacts.read" },
   {
     href: "/settings",
     label: "Settings",

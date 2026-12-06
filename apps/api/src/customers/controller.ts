@@ -2,16 +2,35 @@ import { Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req } from "@ne
 import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import {
   archiveCompanyQuery,
+  archiveContactQuery,
   createCompanyInput,
+  createContactInput,
   listCompaniesQuery,
+  listContactsQuery,
   restoreCompanyInput,
+  restoreContactInput,
   updateCompanyInput,
+  updateContactInput,
 } from "@folio/contracts/customers";
 import type { Request } from "express";
 import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
 import { Companies } from "./companies.js";
-import { CompanyListResponse, CompanyResponse, CreateCompanyInput, RestoreCompanyInput, UpdateCompanyInput } from "./types.js";
+import { Contacts } from "./contacts.js";
+import {
+  CompanyListResponse,
+  CompanyResponse,
+  ContactListResponse,
+  ContactResponse,
+  CreateCompanyInput,
+  CreateContactInput,
+  RestoreCompanyInput,
+  RestoreContactInput,
+  UpdateCompanyInput,
+  UpdateContactInput,
+} from "./types.js";
+
+const ownerPattern = "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$";
 
 /**
  * Companies (Customers §G, M04-C01). Every route runs the workspace pipeline first (authentication, active
@@ -31,10 +50,7 @@ export class CompaniesController {
   @ApiQuery({
     name: "owner",
     required: false,
-    schema: {
-      type: "string",
-      pattern: "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
-    },
+    schema: { type: "string", pattern: ownerPattern },
   })
   @ApiQuery({ name: "direction", required: false, schema: { type: "string", enum: ["asc", "desc"], default: "asc" } })
   @ApiQuery({
@@ -136,5 +152,125 @@ export class CompaniesController {
     const input = restoreCompanyInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
     return this.companies.restore(actorOf(req), companyId, input.data.expectedVersion);
+  }
+}
+
+/**
+ * Contacts (Customers §G, M04-C02). Every route runs the workspace pipeline first (authentication, active
+ * membership, role permission); record visibility, owner, email and company-link rules are enforced by the service.
+ */
+@ApiTags("customers")
+@Controller("api/v1/workspaces/:workspaceId/contacts")
+export class ContactsController {
+  constructor(@Inject(Contacts) private readonly contacts: Contacts) {}
+
+  @Get()
+  @RequirePermission("contacts.read")
+  @readOperation()
+  @ApiQuery({ name: "page", required: false, schema: { type: "integer", minimum: 1, maximum: 10000 } })
+  @ApiQuery({ name: "companyId", required: false, schema: { type: "string", format: "uuid" } })
+  @ApiQuery({ name: "q", required: false, schema: { type: "string", minLength: 1, maxLength: 100 } })
+  @ApiQuery({ name: "status", required: false, schema: { type: "string", enum: ["active", "archived", "all"], default: "active" } })
+  @ApiQuery({ name: "owner", required: false, schema: { type: "string", pattern: ownerPattern } })
+  @ApiQuery({ name: "direction", required: false, schema: { type: "string", enum: ["asc", "desc"], default: "asc" } })
+  @ApiQuery({
+    name: "sort",
+    required: false,
+    schema: { type: "string", enum: ["name", "createdAt", "updatedAt"], default: "name" },
+  })
+  @ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } })
+  @ApiQuery({ name: "cursor", required: false, schema: { type: "string", maxLength: 512 } })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "listContacts", summary: "List visible contacts" })
+  @ApiOkResponse({ type: ContactListResponse })
+  @errors(400, 401, 404, 503)
+  list(@Req() req: Request) {
+    const query = listContactsQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return this.contacts.list(actorOf(req), query.data);
+  }
+
+  @Post()
+  @RequirePermission("contacts.create")
+  @commandOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "createContact", summary: "Create a contact" })
+  @ApiBody({ type: CreateContactInput })
+  @ApiCreatedResponse({ type: ContactResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  create(@Req() req: Request) {
+    noQuery(req);
+    const input = createContactInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.contacts.create(actorOf(req), input.data);
+  }
+
+  @Get(":contactId")
+  @RequirePermission("contacts.read")
+  @readOperation()
+  @uuidParam("contactId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getContact", summary: "Get a contact" })
+  @ApiOkResponse({ type: ContactResponse })
+  @errors(400, 401, 404, 503)
+  get(@Req() req: Request) {
+    const contactId = pathId(req, "contactId", "contact");
+    noQuery(req);
+    return this.contacts.get(actorOf(req), contactId);
+  }
+
+  @Patch(":contactId")
+  @RequirePermission("contacts.update")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("contactId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "updateContact", summary: "Edit or reassign a contact" })
+  @ApiBody({ type: UpdateContactInput })
+  @ApiOkResponse({ type: ContactResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  update(@Req() req: Request) {
+    const contactId = pathId(req, "contactId", "contact");
+    noQuery(req);
+    const input = updateContactInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.contacts.update(actorOf(req), contactId, input.data);
+  }
+
+  @Delete(":contactId")
+  @RequirePermission("contacts.archive")
+  @AcceptsCommandQuery("expectedVersion")
+  @HttpCode(204)
+  @commandOperation()
+  @ApiQuery({ name: "expectedVersion", required: true, schema: { type: "integer", minimum: 1, maximum: 2147483647 } })
+  @uuidParam("contactId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "archiveContact", summary: "Archive a contact" })
+  @ApiNoContentResponse()
+  @errors(400, 401, 403, 404, 409, 503)
+  async archive(@Req() req: Request) {
+    const contactId = pathId(req, "contactId", "contact");
+    const query = archiveContactQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    noBody(req);
+    await this.contacts.archive(actorOf(req), contactId, query.data.expectedVersion);
+  }
+
+  @Post(":contactId/restore")
+  @RequirePermission("contacts.archive")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("contactId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "restoreContact", summary: "Restore an archived contact" })
+  @ApiBody({ type: RestoreContactInput })
+  @ApiOkResponse({ type: ContactResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  restore(@Req() req: Request) {
+    const contactId = pathId(req, "contactId", "contact");
+    noQuery(req);
+    const input = restoreContactInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.contacts.restore(actorOf(req), contactId, input.data.expectedVersion);
   }
 }

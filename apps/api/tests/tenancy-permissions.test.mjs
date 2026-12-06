@@ -158,7 +158,7 @@ test("TC-TEN-008 cursors are bound to their workspace and filter", () => {
 });
 
 // AC-TEN-057 for Customers (M04-C01): every Customers route runs the workspace pipeline with a permission from the
-// table, so no company handler can run without authentication, membership and the role check.
+// table, so no company or contact handler can run without authentication, membership and the role check.
 test("TC-CUS-006 every Customers route declares permissions that exist in the table", async () => {
   const { CustomersModule } = await import("../dist/customers/module.js");
   const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, CustomersModule);
@@ -177,7 +177,8 @@ test("TC-CUS-006 every Customers route declares permissions that exist in the ta
     }
   }
   assert.deepEqual(declared.sort(), [
-    "archive:companies.archive?expectedVersion", "create:companies.create", "get:companies.read", "list:companies.read",
-    "restore:companies.archive", "update:companies.update",
+    "archive:companies.archive?expectedVersion", "archive:contacts.archive?expectedVersion", "create:companies.create",
+    "create:contacts.create", "get:companies.read", "get:contacts.read", "list:companies.read", "list:contacts.read",
+    "restore:companies.archive", "restore:contacts.archive", "update:companies.update", "update:contacts.update",
   ]);
 });

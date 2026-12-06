@@ -182,3 +182,199 @@ RestoreCompanyInput:
       type: integer
       minimum: 1
       maximum: 2147483647
+Contact:
+  type: object
+  description: >-
+    A person the workspace deals with (Customers §F). Optional text fields are null when not set; every value is
+    plain text and is rendered as text by clients (AC-CUS-026). At least one of firstName and lastName is set. The
+    company link is shown per BR-CUS-020: companyId and companyName are set only when the viewer can see the linked
+    company; companyRestricted is true when the contact is linked to a company the viewer cannot see.
+  required: [id, firstName, lastName, email, phone, jobTitle, companyId, companyName, companyArchived, companyRestricted, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    firstName:
+      type: string
+      nullable: true
+      maxLength: 200
+    lastName:
+      type: string
+      nullable: true
+      maxLength: 200
+    email:
+      type: string
+      nullable: true
+      maxLength: 254
+      description: The display address as entered, trimmed (BR-CUS-014). Unique among active contacts, case-insensitively.
+    phone:
+      type: string
+      nullable: true
+      pattern: "^\\+[1-9][0-9]{1,14}$"
+      description: E.164 (BR-CUS-013).
+    jobTitle:
+      type: string
+      nullable: true
+      maxLength: 200
+    companyId:
+      type: string
+      format: uuid
+      nullable: true
+      description: The linked company when the viewer can see it; null when unlinked or restricted.
+    companyName:
+      type: string
+      nullable: true
+      maxLength: 200
+      description: The linked company's name when the viewer can see it.
+    companyArchived:
+      type: boolean
+      description: True when the visible linked company is archived (BR-CUS-016). False when unlinked or restricted.
+    companyRestricted:
+      type: boolean
+      description: True when the contact is linked to a company the viewer cannot see; no name, ID or link is given.
+    ownerMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+      description: null when the contact is unassigned (visible to Owner and Admin only).
+    ownerName:
+      type: string
+      nullable: true
+      maxLength: 200
+      description: The owner's display name from Tenancy (describeMembers); null when unassigned.
+    archivedAt:
+      type: string
+      format: date-time
+      nullable: true
+    version:
+      type: integer
+      minimum: 1
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+ContactResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/Contact"
+ContactListResponse:
+  type: object
+  required: [data, nextCursor, total]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "./schemas.yaml#/Contact"
+    nextCursor:
+      type: string
+      nullable: true
+      description: Opaque; valid only with the same workspace, filters and sort. null on the last page.
+    total:
+      type: integer
+      minimum: 0
+      description: Contacts matching the filters inside the viewer's scope. Hidden contacts never count.
+CreateContactInput:
+  type: object
+  additionalProperties: false
+  description: >-
+    At least one of firstName and lastName (BR-CUS-011). Omitted optional fields are not set. Text is trimmed; an
+    empty optional value is stored as null. email keeps its display form; it is compared lowercase for uniqueness
+    (BR-CUS-014) and must be at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the
+    workspace's default phone region; without either, or when the number is not valid for that region, the request
+    fails with 400 (BR-CUS-013). phoneRegion is never stored. companyId must name an active company the caller can
+    see. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member
+    must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015).
+  properties:
+    firstName:
+      type: string
+      nullable: true
+      maxLength: 200
+      description: Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters.
+    lastName:
+      type: string
+      nullable: true
+      maxLength: 200
+    email:
+      type: string
+      nullable: true
+      maxLength: 254
+    phone:
+      type: string
+      nullable: true
+      maxLength: 32
+    phoneRegion:
+      type: string
+      pattern: "^[A-Z]{2}$"
+      description: ISO 3166-1 alpha-2 region for phone input without a leading +.
+    jobTitle:
+      type: string
+      nullable: true
+      maxLength: 200
+    companyId:
+      type: string
+      format: uuid
+      nullable: true
+    ownerMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+UpdateContactInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  description: >-
+    An omitted field is unchanged; null clears an optional field or unlinks the company. Same field rules as
+    CreateContactInput; at least one of firstName and lastName must remain. A new companyId must name an active
+    company the caller can see. ownerMembershipId reassigns the contact and needs contacts.reassign: a Manager moves
+    records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an
+    unassigned contact to themselves. Archived contacts stay editable (BR-CUS-021).
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    firstName:
+      type: string
+      nullable: true
+      maxLength: 200
+    lastName:
+      type: string
+      nullable: true
+      maxLength: 200
+    email:
+      type: string
+      nullable: true
+      maxLength: 254
+    phone:
+      type: string
+      nullable: true
+      maxLength: 32
+    phoneRegion:
+      type: string
+      pattern: "^[A-Z]{2}$"
+    jobTitle:
+      type: string
+      nullable: true
+      maxLength: 200
+    companyId:
+      type: string
+      format: uuid
+      nullable: true
+    ownerMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+RestoreContactInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647

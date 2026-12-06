@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, and companies. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, and companies and contacts. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -18,7 +18,7 @@ tags:
     description: "Workspaces, settings, memberships, invitations and teams."
   -
     name: "customers"
-    description: "Companies (and, from M04-C02, contacts) inside a workspace."
+    description: "Companies and contacts inside a workspace."
 security: []
 paths:
   "/api/v1/health/live":
@@ -75,6 +75,12 @@ paths:
     $ref: "./modules/customers/paths.yaml#/company"
   "/api/v1/workspaces/{workspaceId}/companies/{companyId}/restore":
     $ref: "./modules/customers/paths.yaml#/companyRestore"
+  "/api/v1/workspaces/{workspaceId}/contacts":
+    $ref: "./modules/customers/paths.yaml#/contacts"
+  "/api/v1/workspaces/{workspaceId}/contacts/{contactId}":
+    $ref: "./modules/customers/paths.yaml#/contact"
+  "/api/v1/workspaces/{workspaceId}/contacts/{contactId}/restore":
+    $ref: "./modules/customers/paths.yaml#/contactRestore"
 components:
   schemas:
     ErrorDetail:
@@ -154,6 +160,12 @@ components:
     CreateCompanyInput: {$ref: "./modules/customers/schemas.yaml#/CreateCompanyInput"}
     UpdateCompanyInput: {$ref: "./modules/customers/schemas.yaml#/UpdateCompanyInput"}
     RestoreCompanyInput: {$ref: "./modules/customers/schemas.yaml#/RestoreCompanyInput"}
+    Contact: {$ref: "./modules/customers/schemas.yaml#/Contact"}
+    ContactResponse: {$ref: "./modules/customers/schemas.yaml#/ContactResponse"}
+    ContactListResponse: {$ref: "./modules/customers/schemas.yaml#/ContactListResponse"}
+    CreateContactInput: {$ref: "./modules/customers/schemas.yaml#/CreateContactInput"}
+    UpdateContactInput: {$ref: "./modules/customers/schemas.yaml#/UpdateContactInput"}
+    RestoreContactInput: {$ref: "./modules/customers/schemas.yaml#/RestoreContactInput"}
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"
@@ -171,6 +183,8 @@ components:
       $ref: "./shared/parameters.yaml#/InvitationId"
     CompanyId:
       $ref: "./shared/parameters.yaml#/CompanyId"
+    ContactId:
+      $ref: "./shared/parameters.yaml#/ContactId"
   headers:
     RequestId:
       $ref: "./shared/headers.yaml#/RequestId"

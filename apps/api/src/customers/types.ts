@@ -61,3 +61,57 @@ export class UpdateCompanyInput {
 export class RestoreCompanyInput {
   @ApiProperty(version) expectedVersion!: number;
 }
+
+const personName = { type: String, nullable: true, maxLength: 200 } as const;
+const email = { type: String, nullable: true, maxLength: 254 } as const;
+
+export class Contact {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(personName) firstName!: string | null;
+  @ApiProperty(personName) lastName!: string | null;
+  @ApiProperty(email) email!: string | null;
+  @ApiProperty({ type: String, nullable: true, pattern: "^\\+[1-9][0-9]{1,14}$" }) phone!: string | null;
+  @ApiProperty(personName) jobTitle!: string | null;
+  @ApiProperty(nullableUuid) companyId!: string | null;
+  @ApiProperty({ type: String, nullable: true, maxLength: 200 }) companyName!: string | null;
+  @ApiProperty({ type: Boolean }) companyArchived!: boolean;
+  @ApiProperty({ type: Boolean }) companyRestricted!: boolean;
+  @ApiProperty(nullableUuid) ownerMembershipId!: string | null;
+  @ApiProperty({ type: String, nullable: true, maxLength: 200 }) ownerName!: string | null;
+  @ApiProperty({ type: String, format: "date-time", nullable: true }) archivedAt!: string | null;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty(instant) createdAt!: string;
+  @ApiProperty(instant) updatedAt!: string;
+}
+export class ContactResponse {
+  @ApiProperty({ type: Contact }) data!: Contact;
+}
+export class ContactListResponse {
+  @ApiProperty({ type: [Contact] }) data!: Contact[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ type: "integer", minimum: 0 }) total!: number;
+}
+export class CreateContactInput {
+  @ApiPropertyOptional(personName) firstName?: string | null;
+  @ApiPropertyOptional(personName) lastName?: string | null;
+  @ApiPropertyOptional(email) email?: string | null;
+  @ApiPropertyOptional(phoneInput) phone?: string | null;
+  @ApiPropertyOptional(phoneRegion) phoneRegion?: string;
+  @ApiPropertyOptional(personName) jobTitle?: string | null;
+  @ApiPropertyOptional(nullableUuid) companyId?: string | null;
+  @ApiPropertyOptional(nullableUuid) ownerMembershipId?: string | null;
+}
+export class UpdateContactInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiPropertyOptional(personName) firstName?: string | null;
+  @ApiPropertyOptional(personName) lastName?: string | null;
+  @ApiPropertyOptional(email) email?: string | null;
+  @ApiPropertyOptional(phoneInput) phone?: string | null;
+  @ApiPropertyOptional(phoneRegion) phoneRegion?: string;
+  @ApiPropertyOptional(personName) jobTitle?: string | null;
+  @ApiPropertyOptional(nullableUuid) companyId?: string | null;
+  @ApiPropertyOptional(nullableUuid) ownerMembershipId?: string | null;
+}
+export class RestoreContactInput {
+  @ApiProperty(version) expectedVersion!: number;
+}

@@ -202,16 +202,17 @@ export type CompanySort = (typeof companySorts)[number];
 export const companyStatuses = ["active", "archived", "all"] as const;
 export type CompanyStatus = (typeof companyStatuses)[number];
 
-/** `listCompanies` query string (REQ-CUS-007, D57). Values arrive as strings. `page` and `cursor` are exclusive. */
-export const listCompaniesQuery = z
-  .strictObject({
+const uuidText = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/** The list query both record lists share (REQ-CUS-007, D57). Values arrive as strings. */
+const listShape = {
   cursor: z.string().min(1).max(512).optional(),
   limit: limit.optional(),
   sort: z.enum(companySorts).optional(),
   direction: z.enum(["asc", "desc"]).optional(),
   owner: z
     .string()
-    .regex(/^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/, "Choose an owner.")
+    .refine((value) => value === "unassigned" || uuidText.test(value), "Choose an owner.")
     .transform((value) => value.toLowerCase())
     .optional(),
   status: z.enum(companyStatuses).optional(),
@@ -222,9 +223,116 @@ export const listCompaniesQuery = z
     .transform(Number)
     .refine((value) => value <= 10000, "Use a page number from 1 to 10,000.")
     .optional(),
-  })
-  .refine((query) => query.page === undefined || query.cursor === undefined, {
-    message: "Use either page or cursor, not both.",
-    path: ["page"],
-  });
+};
+/** `page` and `cursor` are exclusive. */
+const onePaging = <T extends { page?: number | undefined; cursor?: string | undefined }>(query: T) =>
+  query.page === undefined || query.cursor === undefined;
+const pagingMessage = { message: "Use either page or cursor, not both.", path: ["page"] };
+
+/** `listCompanies` query string (REQ-CUS-007, D57). */
+export const listCompaniesQuery = z.strictObject(listShape).refine(onePaging, pagingMessage);
 export type ListCompaniesQuery = z.infer<typeof listCompaniesQuery>;
+
+/** `listContacts` query string: the company list's filters plus `companyId` (Customers §G). */
+export const listContactsQuery = z
+  .strictObject({
+    ...listShape,
+    companyId: z
+      .string()
+      .regex(uuidText, "Choose a company.")
+      .transform((value) => value.toLowerCase())
+      .optional(),
+  })
+  .refine(onePaging, pagingMessage);
+export type ListContactsQuery = z.infer<typeof listContactsQuery>;
+export type ContactSort = CompanySort;
+
+/**
+ * BR-CUS-014, D03, validation standards: an email is trimmed and kept as typed for display; it must be at most 254
+ * bytes and pass the practical syntax check. The database derives the lowercase form used for uniqueness.
+ */
+const email = z
+  .string()
+  .trim()
+  .transform((value, ctx) => {
+    if (value === "") return null;
+    if (new TextEncoder().encode(value).length > 254) {
+      ctx.addIssue({ code: "custom", message: "Use an email address of up to 254 bytes." });
+      return z.NEVER;
+    }
+    if (!z.email().safeParse(value.toLowerCase()).success) {
+      ctx.addIssue({ code: "custom", message: "Enter a valid email address." });
+      return z.NEVER;
+    }
+    return value;
+  })
+  .nullable();
+
+const companyId = z
+  .string()
+  .regex(uuidText, "Choose a company.")
+  .transform((value) => value.toLowerCase())
+  .nullable();
+
+const contactFields = {
+  firstName: optionalText(200),
+  lastName: optionalText(200),
+  email,
+  phone,
+  phoneRegion,
+  jobTitle: optionalText(200),
+  companyId,
+  ownerMembershipId,
+};
+
+/** Single-field rules for inline validation in forms (the object schemas below use the same definitions). */
+export const contactFieldRules = {
+  firstName: contactFields.firstName,
+  lastName: contactFields.lastName,
+  email: contactFields.email,
+  jobTitle: contactFields.jobTitle,
+};
+
+export const contactNameMessage = "Enter a first or last name.";
+
+/** `createContact` (BR-CUS-011 to BR-CUS-015). Optional fields may be omitted; a first or last name is required. */
+export const createContactInput = z
+  .strictObject({
+    firstName: contactFields.firstName.optional(),
+    lastName: contactFields.lastName.optional(),
+    email: contactFields.email.optional(),
+    phone: contactFields.phone.optional(),
+    phoneRegion: contactFields.phoneRegion.optional(),
+    jobTitle: contactFields.jobTitle.optional(),
+    companyId: contactFields.companyId.optional(),
+    ownerMembershipId: contactFields.ownerMembershipId.optional(),
+  })
+  .refine((input) => Boolean(input.firstName || input.lastName), { message: contactNameMessage, path: ["firstName"] });
+export type CreateContactInput = z.infer<typeof createContactInput>;
+
+/** `updateContact`: expectedVersion plus at least one change. The name rule is checked against the stored contact. */
+export const updateContactInput = z
+  .strictObject({
+    expectedVersion: version,
+    firstName: contactFields.firstName.optional(),
+    lastName: contactFields.lastName.optional(),
+    email: contactFields.email.optional(),
+    phone: contactFields.phone.optional(),
+    phoneRegion: contactFields.phoneRegion.optional(),
+    jobTitle: contactFields.jobTitle.optional(),
+    companyId: contactFields.companyId.optional(),
+    ownerMembershipId: contactFields.ownerMembershipId.optional(),
+  })
+  .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion" && key !== "phoneRegion"), {
+    message: "Change at least one field.",
+    path: ["body"],
+  });
+export type UpdateContactInput = z.infer<typeof updateContactInput>;
+
+export const restoreContactInput = restoreCompanyInput;
+export const archiveContactQuery = archiveCompanyQuery;
+
+/** A contact's display name: first and last name, either of which may be absent (BR-CUS-011). */
+export function contactName(contact: { firstName: string | null; lastName: string | null }) {
+  return [contact.firstName, contact.lastName].filter(Boolean).join(" ");
+}

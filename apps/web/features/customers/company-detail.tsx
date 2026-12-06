@@ -18,11 +18,15 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
 import type { Company } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
+import { CompanyContacts } from "./company-contacts";
 import { useCompany } from "./queries";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-/** Company detail (Customers §J, wireframe C01). Values render as text; long values wrap (AC-CUS-026, AC-CUS-028). */
+/**
+ * Company detail (Customers §J, wireframes C01 and C02). Values render as text; long values wrap (AC-CUS-026,
+ * AC-CUS-028). The Contacts section lists only the contacts the viewer can see (AC-CUS-014).
+ */
 export function CompanyDetail() {
   const workspaceId = useWorkspaceId();
   const { companyId } = useParams<{ companyId: string }>();
@@ -171,6 +175,15 @@ export function CompanyDetail() {
           </dl>
         </section>
       </div>
+
+      {me.permissions.includes("contacts.read") && (
+        <CompanyContacts
+          workspaceId={workspaceId}
+          company={data}
+          canCreate={me.permissions.includes("contacts.create")}
+          onCreated={setToast}
+        />
+      )}
 
       <CompanyActionDialogs
         workspaceId={workspaceId}

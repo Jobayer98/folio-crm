@@ -71,6 +71,20 @@
       "when": 1796478265809,
       "tag": "0009_companies_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796569342178,
+      "tag": "0010_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796569343948,
+      "tag": "0011_contacts_rls",
+      "breakpoints": true
     }
   ]
 }

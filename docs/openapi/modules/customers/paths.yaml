@@ -298,3 +298,321 @@ companyRestore:
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+contacts:
+  get:
+    tags: [customers]
+    operationId: listContacts
+    summary: List visible contacts
+    description: >-
+      Workspace-scoped read for contacts.read. Returns only contacts inside the viewer's scope (Owner and Admin: all,
+      including unassigned; Manager: own plus their managed teams' members'; Rep: own). Pages of 25 by default, at
+      most 100, sorted by sort and direction with the ID as tie-breaker; name sorts by first then last name. Page
+      either by number (page, 1-based) or by cursor (valid only for the same workspace, filters and sort); both
+      together is 400. total counts the contacts matching the filters inside the viewer's scope only (as D57 for
+      companies). owner takes a membership ID, or unassigned (Owner and Admin only; for other roles it returns no
+      rows); an owner outside the viewer's scope returns no rows. companyId returns the contacts linked to that
+      company; a company the viewer cannot see returns no rows (AC-CUS-014). q matches first name, last name, full
+      name or email, case-insensitive, with %, _ and \ matched literally (AC-CUS-024). status defaults to active
+      (archived contacts hidden).
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, maxLength: 512}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [name, createdAt, updatedAt], default: name}
+      - name: direction
+        in: query
+        required: false
+        schema: {type: string, enum: [asc, desc], default: asc}
+      - name: owner
+        in: query
+        required: false
+        schema: {type: string, pattern: "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, enum: [active, archived, all], default: active}
+      - name: q
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 100}
+      - name: companyId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000}
+    responses:
+      "200":
+        description: One page of contacts.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ContactListResponse"}
+            example:
+              data:
+                - id: "7b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e"
+                  firstName: "Sam"
+                  lastName: "Okafor"
+                  email: "Sam@Example.test"
+                  phone: "+442079460018"
+                  jobTitle: "Head of Operations"
+                  companyId: "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+                  companyName: "Northwind Traders"
+                  companyArchived: false
+                  companyRestricted: false
+                  ownerMembershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b"
+                  ownerName: "Priya Nair"
+                  archivedAt: null
+                  version: 1
+                  createdAt: "2026-12-06T09:30:00.000Z"
+                  updatedAt: "2026-12-06T09:30:00.000Z"
+              nextCursor: null
+              total: 1
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [customers]
+    operationId: createContact
+    summary: Create a contact
+    description: >-
+      Workspace-scoped command for contacts.create (every role). At least one of firstName and lastName is required
+      (BR-CUS-011). companyId links one company the caller can see; a missing, foreign or invisible company is 404
+      (AC-CUS-011, AC-CUS-012) and an archived one is 409 COMPANY_ARCHIVED (AC-CUS-020). An email already used by an
+      active contact in the workspace, visible or not, is 409 EMAIL_IN_USE with no detail about that contact
+      (BR-CUS-001, AC-CUS-008). Owner rules as in CreateContactInput. Audited as contact.created. Requires the
+      configured Origin and CSRF proof. JSON only, no query parameters.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/CreateContactInput"}
+          example: {firstName: "Sam", lastName: "Okafor", email: " Sam@Example.TEST ", phone: "020 7946 0018", phoneRegion: "GB", companyId: "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"}
+    responses:
+      "201":
+        description: The new contact, version 1.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ContactResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+contact:
+  get:
+    tags: [customers]
+    operationId: getContact
+    summary: Get a contact
+    description: >-
+      Workspace-scoped read for contacts.read. Archived contacts stay readable by direct link within scope
+      (BR-CUS-019). The linked company's name is shown only when the viewer can see that company; otherwise
+      companyRestricted is true and companyId and companyName are null (BR-CUS-020, AC-CUS-013). A contact outside
+      the viewer's scope, of another workspace or missing returns 404. No query parameters.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ContactId"
+    responses:
+      "200":
+        description: The contact with its version, owner and company link.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ContactResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  patch:
+    tags: [customers]
+    operationId: updateContact
+    summary: Edit or reassign a contact
+    description: >-
+      Workspace-scoped command for contacts.update on a contact inside the caller's edit scope (Owner and Admin: all;
+      Manager: scope; Rep: own). Optimistic concurrency on expectedVersion: a stale version gets 409 VERSION_CONFLICT
+      and nothing changes (AC-CUS-007). The email and company rules of createContact apply to changed values; at least
+      one of firstName and lastName must remain. Changing ownerMembershipId needs contacts.reassign (403 otherwise). A
+      request whose values equal the stored ones returns the contact without a new version or audit entry. Audited as
+      contact.updated or contact.reassigned (or both). Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ContactId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/UpdateContactInput"}
+          example: {expectedVersion: 3, jobTitle: "Chief Operating Officer"}
+    responses:
+      "200":
+        description: The contact after the change.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ContactResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  delete:
+    tags: [customers]
+    operationId: archiveContact
+    summary: Archive a contact
+    description: >-
+      Workspace-scoped command for contacts.archive (Owner and Admin: all; Manager: scope). Never deletes: sets
+      archivedAt. The contact leaves default lists and pickers, and its email becomes free for another active contact
+      (BR-CUS-017). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an
+      archived contact returns 409 ALREADY_ARCHIVED. Audited as contact.archived. Requires the configured Origin and
+      CSRF proof; no body.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ContactId"
+      - name: expectedVersion
+        in: query
+        required: true
+        schema: {type: integer, minimum: 1, maximum: 2147483647}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "204":
+        description: Archived.
+        headers:
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+contactRestore:
+  post:
+    tags: [customers]
+    operationId: restoreContact
+    summary: Restore an archived contact
+    description: >-
+      Workspace-scoped command for contacts.archive, the same rights as archiving (BR-CUS-018). Clears archivedAt.
+      When an active contact now uses the same email, the restore fails with 409 EMAIL_IN_USE, reveals nothing about
+      that contact, and the contact stays archived (BR-CUS-017, AC-CUS-021). A stale expectedVersion gets 409
+      VERSION_CONFLICT; a contact that is not archived gets 409 NOT_ARCHIVED. Audited as contact.restored. Requires
+      the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ContactId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/RestoreContactInput"}
+          example: {expectedVersion: 4}
+    responses:
+      "200":
+        description: The restored contact.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ContactResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

@@ -580,6 +580,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List visible contacts
+         * @description Workspace-scoped read for contacts.read. Returns only contacts inside the viewer's scope (Owner and Admin: all, including unassigned; Manager: own plus their managed teams' members'; Rep: own). Pages of 25 by default, at most 100, sorted by sort and direction with the ID as tie-breaker; name sorts by first then last name. Page either by number (page, 1-based) or by cursor (valid only for the same workspace, filters and sort); both together is 400. total counts the contacts matching the filters inside the viewer's scope only (as D57 for companies). owner takes a membership ID, or unassigned (Owner and Admin only; for other roles it returns no rows); an owner outside the viewer's scope returns no rows. companyId returns the contacts linked to that company; a company the viewer cannot see returns no rows (AC-CUS-014). q matches first name, last name, full name or email, case-insensitive, with %, _ and \ matched literally (AC-CUS-024). status defaults to active (archived contacts hidden).
+         */
+        get: operations["listContacts"];
+        put?: never;
+        /**
+         * Create a contact
+         * @description Workspace-scoped command for contacts.create (every role). At least one of firstName and lastName is required (BR-CUS-011). companyId links one company the caller can see; a missing, foreign or invisible company is 404 (AC-CUS-011, AC-CUS-012) and an archived one is 409 COMPANY_ARCHIVED (AC-CUS-020). An email already used by an active contact in the workspace, visible or not, is 409 EMAIL_IN_USE with no detail about that contact (BR-CUS-001, AC-CUS-008). Owner rules as in CreateContactInput. Audited as contact.created. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["createContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/contacts/{contactId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a contact
+         * @description Workspace-scoped read for contacts.read. Archived contacts stay readable by direct link within scope (BR-CUS-019). The linked company's name is shown only when the viewer can see that company; otherwise companyRestricted is true and companyId and companyName are null (BR-CUS-020, AC-CUS-013). A contact outside the viewer's scope, of another workspace or missing returns 404. No query parameters.
+         */
+        get: operations["getContact"];
+        put?: never;
+        post?: never;
+        /**
+         * Archive a contact
+         * @description Workspace-scoped command for contacts.archive (Owner and Admin: all; Manager: scope). Never deletes: sets archivedAt. The contact leaves default lists and pickers, and its email becomes free for another active contact (BR-CUS-017). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived contact returns 409 ALREADY_ARCHIVED. Audited as contact.archived. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["archiveContact"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit or reassign a contact
+         * @description Workspace-scoped command for contacts.update on a contact inside the caller's edit scope (Owner and Admin: all; Manager: scope; Rep: own). Optimistic concurrency on expectedVersion: a stale version gets 409 VERSION_CONFLICT and nothing changes (AC-CUS-007). The email and company rules of createContact apply to changed values; at least one of firstName and lastName must remain. Changing ownerMembershipId needs contacts.reassign (403 otherwise). A request whose values equal the stored ones returns the contact without a new version or audit entry. Audited as contact.updated or contact.reassigned (or both). Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateContact"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/contacts/{contactId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived contact
+         * @description Workspace-scoped command for contacts.archive, the same rights as archiving (BR-CUS-018). Clears archivedAt. When an active contact now uses the same email, the restore fails with 409 EMAIL_IN_USE, reveals nothing about that contact, and the contact stays archived (BR-CUS-017, AC-CUS-021). A stale expectedVersion gets 409 VERSION_CONFLICT; a contact that is not archived gets 409 NOT_ARCHIVED. Audited as contact.restored. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["restoreContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -953,6 +1025,85 @@ export interface components {
         RestoreCompanyInput: {
             expectedVersion: number;
         };
+        /** @description A person the workspace deals with (Customers §F). Optional text fields are null when not set; every value is plain text and is rendered as text by clients (AC-CUS-026). At least one of firstName and lastName is set. The company link is shown per BR-CUS-020: companyId and companyName are set only when the viewer can see the linked company; companyRestricted is true when the contact is linked to a company the viewer cannot see. */
+        Contact: {
+            /** Format: uuid */
+            id: string;
+            firstName: string | null;
+            lastName: string | null;
+            /** @description The display address as entered, trimmed (BR-CUS-014). Unique among active contacts, case-insensitively. */
+            email: string | null;
+            /** @description E.164 (BR-CUS-013). */
+            phone: string | null;
+            jobTitle: string | null;
+            /**
+             * Format: uuid
+             * @description The linked company when the viewer can see it; null when unlinked or restricted.
+             */
+            companyId: string | null;
+            /** @description The linked company's name when the viewer can see it. */
+            companyName: string | null;
+            /** @description True when the visible linked company is archived (BR-CUS-016). False when unlinked or restricted. */
+            companyArchived: boolean;
+            /** @description True when the contact is linked to a company the viewer cannot see; no name, ID or link is given. */
+            companyRestricted: boolean;
+            /**
+             * Format: uuid
+             * @description null when the contact is unassigned (visible to Owner and Admin only).
+             */
+            ownerMembershipId: string | null;
+            /** @description The owner's display name from Tenancy (describeMembers); null when unassigned. */
+            ownerName: string | null;
+            /** Format: date-time */
+            archivedAt: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ContactResponse: {
+            data: components["schemas"]["Contact"];
+        };
+        ContactListResponse: {
+            data: components["schemas"]["Contact"][];
+            /** @description Opaque; valid only with the same workspace, filters and sort. null on the last page. */
+            nextCursor: string | null;
+            /** @description Contacts matching the filters inside the viewer's scope. Hidden contacts never count. */
+            total: number;
+        };
+        /** @description At least one of firstName and lastName (BR-CUS-011). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form; it is compared lowercase for uniqueness (BR-CUS-014) and must be at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. companyId must name an active company the caller can see. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015). */
+        CreateContactInput: {
+            /** @description Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters. */
+            firstName?: string | null;
+            lastName?: string | null;
+            email?: string | null;
+            phone?: string | null;
+            /** @description ISO 3166-1 alpha-2 region for phone input without a leading +. */
+            phoneRegion?: string;
+            jobTitle?: string | null;
+            /** Format: uuid */
+            companyId?: string | null;
+            /** Format: uuid */
+            ownerMembershipId?: string | null;
+        };
+        /** @description An omitted field is unchanged; null clears an optional field or unlinks the company. Same field rules as CreateContactInput; at least one of firstName and lastName must remain. A new companyId must name an active company the caller can see. ownerMembershipId reassigns the contact and needs contacts.reassign: a Manager moves records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned contact to themselves. Archived contacts stay editable (BR-CUS-021). */
+        UpdateContactInput: {
+            expectedVersion: number;
+            firstName?: string | null;
+            lastName?: string | null;
+            email?: string | null;
+            phone?: string | null;
+            phoneRegion?: string;
+            jobTitle?: string | null;
+            /** Format: uuid */
+            companyId?: string | null;
+            /** Format: uuid */
+            ownerMembershipId?: string | null;
+        };
+        RestoreContactInput: {
+            expectedVersion: number;
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -1180,7 +1331,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING or DUPLICATE_NAME. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE or COMPANY_ARCHIVED. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -1283,6 +1434,7 @@ export interface components {
         TeamId: string;
         InvitationId: string;
         CompanyId: string;
+        ContactId: string;
     };
     requestBodies: never;
     headers: {
@@ -2763,6 +2915,277 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listContacts: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: "name" | "createdAt" | "updatedAt";
+                direction?: "asc" | "desc";
+                owner?: string;
+                status?: "active" | "archived" | "all";
+                q?: string;
+                companyId?: string;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of contacts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "7b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
+                     *           "firstName": "Sam",
+                     *           "lastName": "Okafor",
+                     *           "email": "Sam@Example.test",
+                     *           "phone": "+442079460018",
+                     *           "jobTitle": "Head of Operations",
+                     *           "companyId": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                     *           "companyName": "Northwind Traders",
+                     *           "companyArchived": false,
+                     *           "companyRestricted": false,
+                     *           "ownerMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *           "ownerName": "Priya Nair",
+                     *           "archivedAt": null,
+                     *           "version": 1,
+                     *           "createdAt": "2026-12-06T09:30:00.000Z",
+                     *           "updatedAt": "2026-12-06T09:30:00.000Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null,
+                     *       "total": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ContactListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createContact: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "firstName": "Sam",
+                 *       "lastName": "Okafor",
+                 *       "email": " Sam@Example.TEST ",
+                 *       "phone": "020 7946 0018",
+                 *       "phoneRegion": "GB",
+                 *       "companyId": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateContactInput"];
+            };
+        };
+        responses: {
+            /** @description The new contact, version 1. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                contactId: components["parameters"]["ContactId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contact with its version, owner and company link. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archiveContact: {
+        parameters: {
+            query: {
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                contactId: components["parameters"]["ContactId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateContact: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                contactId: components["parameters"]["ContactId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 3,
+                 *       "jobTitle": "Chief Operating Officer"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateContactInput"];
+            };
+        };
+        responses: {
+            /** @description The contact after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    restoreContact: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                contactId: components["parameters"]["ContactId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 4
+                 *     }
+                 */
+                "application/json": components["schemas"]["RestoreContactInput"];
+            };
+        };
+        responses: {
+            /** @description The restored contact. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

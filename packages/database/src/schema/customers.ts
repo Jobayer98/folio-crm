@@ -1,9 +1,10 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Customers-owned tables (Customers specification §F). Row-level security and the app-role grants live in the
-// hand-written migration 0009_companies_rls.sql. Foreign keys to Tenancy grant integrity, never access (D14).
+// hand-written migrations 0009_companies_rls.sql and 0011_contacts_rls.sql. Foreign keys to Tenancy grant integrity,
+// never access (D14).
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
 /** Trimmed, 1–max code points, no control characters except where noted (validation standards). */
@@ -57,5 +58,61 @@ export const companies = pgTable(
       sql`char_length(${t.address}) between 1 and 500 and ${t.address} !~ '^[[:space:]]|[[:space:]]$' and ${t.address} !~ '[\\x01-\\x09\\x0b-\\x1f\\x7f]'`,
     ),
     check("companies_version", sql`${t.version} >= 1`),
+  ],
+);
+
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
+    email: text("email"),
+    // BR-CUS-014, D03: compared and matched lowercase; derived by the database, so it is set exactly when `email` is.
+    normalizedEmail: text("normalized_email").generatedAlwaysAs(sql`lower(email)`),
+    phone: text("phone"),
+    jobTitle: text("job_title"),
+    companyId: uuid("company_id"),
+    ownerMembershipId: uuid("owner_membership_id"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    version: integer("version").notNull().default(1),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("contacts_tenant_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "contacts_owner_fk",
+      columns: [t.workspaceId, t.ownerMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    // A contact links only to a company of its own workspace (AC-CUS-011); companies are never deleted while linked.
+    foreignKey({
+      name: "contacts_company_fk",
+      columns: [t.workspaceId, t.companyId],
+      foreignColumns: [companies.workspaceId, companies.id],
+    }).onDelete("restrict"),
+    // BR-CUS-001: two active contacts never share a normalized email in a workspace; archived ones free it (BR-CUS-017).
+    uniqueIndex("contacts_email_active")
+      .on(t.workspaceId, t.normalizedEmail)
+      .where(sql`${t.archivedAt} is null and ${t.normalizedEmail} is not null`),
+    index("contacts_owner").on(t.workspaceId, t.ownerMembershipId, t.createdAt, t.id),
+    index("contacts_company").on(t.workspaceId, t.companyId),
+    index("contacts_phone").on(t.workspaceId, t.phone).where(sql`${t.phone} is not null`),
+    check("contacts_first_name_bounds", textBounds(t.firstName, 200)),
+    check("contacts_last_name_bounds", textBounds(t.lastName, 200)),
+    // BR-CUS-011: at least one of first name and last name.
+    check("contacts_name_present", sql`${t.firstName} is not null or ${t.lastName} is not null`),
+    // Display form, trimmed, at most 254 bytes, one @ with text on both sides, no whitespace or control characters.
+    check(
+      "contacts_email_form",
+      sql`octet_length(${t.email}) <= 254 and ${t.email} ~ '^[^@[:space:][:cntrl:]]+@[^@[:space:][:cntrl:]]+$'`,
+    ),
+    check("contacts_phone_e164", sql`${t.phone} ~ '^\\+[1-9][0-9]{1,14}$'`),
+    check("contacts_job_title_bounds", textBounds(t.jobTitle, 200)),
+    check("contacts_version", sql`${t.version} >= 1`),
   ],
 );

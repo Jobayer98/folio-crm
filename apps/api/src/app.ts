@@ -54,7 +54,7 @@ export function openapi(app: INestApplication) {
     .addTag("health", "Public API liveness and readiness probes.")
     .addTag("auth", "Public account registration and email verification.")
     .addTag("tenancy", "Workspaces, settings, memberships, invitations and teams.")
-    .addTag("customers", "Companies (and, from M04-C02, contacts) inside a workspace.")
+    .addTag("customers", "Companies and contacts inside a workspace.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -68,15 +68,17 @@ export function openapi(app: INestApplication) {
     "RegisterInput", "VerifyInput", "LoginInput", "ForgotPasswordInput", "ResetPasswordInput", "SessionCommand",
     "CreateWorkspaceInput", "UpdateWorkspaceInput", "UpdateMembershipInput", "CreateInvitationInput",
     "InvitationTokenInput", "TeamNameInput", "TeamMemberInput", "CreateCompanyInput", "UpdateCompanyInput",
-    "RestoreCompanyInput",
+    "RestoreCompanyInput", "CreateContactInput", "UpdateContactInput", "RestoreContactInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;
   }
   const update = document.components?.schemas?.UpdateWorkspaceInput;
   if (update && !("$ref" in update)) update.minProperties = 2;
-  const companyUpdate = document.components?.schemas?.UpdateCompanyInput;
-  if (companyUpdate && !("$ref" in companyUpdate)) companyUpdate.minProperties = 2;
+  for (const name of ["UpdateCompanyInput", "UpdateContactInput"]) {
+    const recordUpdate = document.components?.schemas?.[name];
+    if (recordUpdate && !("$ref" in recordUpdate)) recordUpdate.minProperties = 2;
+  }
   const membership = document.components?.schemas?.UpdateMembershipInput;
   if (membership && !("$ref" in membership)) Object.assign(membership, { minProperties: 2, maxProperties: 2 });
   return { ...document, security: [] };

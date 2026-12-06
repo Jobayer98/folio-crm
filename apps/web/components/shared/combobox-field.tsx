@@ -17,6 +17,10 @@ export interface ComboboxOption {
  * page), so long lists such as 249 countries stay usable on a 320 px phone. Keyboard: Arrow keys move, Enter
  * chooses, Escape closes and returns focus to the button. Screen readers get combobox, listbox and option roles with
  * aria-activedescendant.
+ *
+ * With `onQueryChange` the options come from the caller (a server search such as the company picker): the field
+ * reports what is typed and shows the options as given, `loading` while they load, and `selectedLabel` for a chosen
+ * value that the current options do not include.
  */
 export function ComboboxField({
   id,
@@ -33,6 +37,9 @@ export function ComboboxField({
   required,
   hideLabel,
   className,
+  onQueryChange,
+  loading,
+  selectedLabel,
 }: {
   id: string;
   label: string;
@@ -49,20 +56,28 @@ export function ComboboxField({
   /** Keeps the label for screen readers only, for compact toolbars. */
   hideLabel?: boolean;
   className?: string;
+  /** Searches outside the field: called with the search text; `options` are then shown unfiltered. */
+  onQueryChange?: ((query: string) => void) | undefined;
+  /** The caller's options are loading. */
+  loading?: boolean | undefined;
+  /** Shown for a value that is not among the current options. */
+  selectedLabel?: string | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
-  const selected = options.find((option) => option.value === value);
+  const selected =
+    options.find((option) => option.value === value) ??
+    (value && selectedLabel ? { value, label: selectedLabel } : undefined);
   const matches = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
-    if (!needle) return options;
+    if (!needle || onQueryChange) return options;
     return options.filter((option) =>
       `${option.label} ${option.detail ?? ""}`.toLocaleLowerCase().includes(needle),
     );
-  }, [options, query]);
+  }, [options, query, onQueryChange]);
   const describedBy =
     [required && `${id}-required`, hint && !error && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") ||
     undefined;
@@ -70,6 +85,7 @@ export function ComboboxField({
   const show = (next: boolean) => {
     setOpen(next);
     setQuery("");
+    onQueryChange?.("");
     setActive(Math.max(0, options.findIndex((option) => option.value === value)));
   };
   const choose = (option: ComboboxOption) => {
@@ -140,6 +156,7 @@ export function ComboboxField({
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value);
+                  onQueryChange?.(event.target.value);
                   setActive(0);
                 }}
                 onKeyDown={onKey}
@@ -151,9 +168,12 @@ export function ComboboxField({
               id={listId}
               role="listbox"
               aria-label={label}
+              aria-busy={loading || undefined}
               className="max-h-[min(18rem,calc(var(--radix-popover-content-available-height,21.5rem)-3.5rem))] overflow-y-auto overscroll-contain"
             >
-              {matches.length === 0 && <p className="m-0 px-3 py-2 text-sm text-ink-muted">{emptyText}</p>}
+              {(matches.length === 0 || loading) && (
+                <p className="m-0 px-3 py-2 text-sm text-ink-muted">{loading ? "Searching…" : emptyText}</p>
+              )}
               {matches.map((option, index) => (
                 <div
                   key={option.value}

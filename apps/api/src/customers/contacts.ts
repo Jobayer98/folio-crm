@@ -1,0 +1,435 @@
+import { Inject, Injectable } from "@nestjs/common";
+import {
+  contactNameMessage,
+  type ContactSort,
+  type CreateContactInput,
+  type ListContactsQuery,
+  type UpdateContactInput,
+} from "@folio/contracts/customers";
+import { companies, contacts } from "@folio/database/schema/customers";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { append } from "../audit/public.js";
+import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
+import { MemberDirectory, can, visibilityScope, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
+import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
+import { chooseOwner, currentCaller, databaseError, forbidden, likePattern, member, storedPhone } from "./records.js";
+
+const DEFAULT_PAGE = 25;
+
+/** A contact as the API returns it (docs/openapi/modules/customers/schemas.yaml#/Contact). */
+export interface ContactView {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  jobTitle: string | null;
+  companyId: string | null;
+  companyName: string | null;
+  companyArchived: boolean;
+  companyRestricted: boolean;
+  ownerMembershipId: string | null;
+  ownerName: string | null;
+  archivedAt: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ContactRow {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  jobTitle: string | null;
+  companyId: string | null;
+  ownerMembershipId: string | null;
+  archivedAt: Date | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** The linked company as this viewer may see it (BR-CUS-020): absent from the map when it is outside their scope. */
+interface CompanyLink {
+  name: string;
+  archived: boolean;
+}
+
+const columns = {
+  id: contacts.id,
+  firstName: contacts.firstName,
+  lastName: contacts.lastName,
+  email: contacts.email,
+  phone: contacts.phone,
+  jobTitle: contacts.jobTitle,
+  companyId: contacts.companyId,
+  ownerMembershipId: contacts.ownerMembershipId,
+  archivedAt: contacts.archivedAt,
+  version: contacts.version,
+  createdAt: contacts.createdAt,
+  updatedAt: contacts.updatedAt,
+};
+
+/** Every editable field is structured, so the audit records old and new values (Customers §E). */
+const EDITABLE = ["firstName", "lastName", "email", "phone", "jobTitle", "companyId"] as const;
+type EditableField = (typeof EDITABLE)[number];
+
+const versionConflict = () =>
+  apiError(409, "VERSION_CONFLICT", "This contact changed since you loaded it. Reload and try again.");
+/** BR-CUS-017, AC-CUS-008: the conflict never names, links or identifies the other contact. */
+const emailInUse = () =>
+  apiError(409, "EMAIL_IN_USE", "Another active contact already uses this email address.", {
+    email: "Another active contact already uses this email address.",
+  });
+const companyMissing = () => apiError(404, "NOT_FOUND", "Not found.", { companyId: "Choose a company you can see." });
+const companyArchived = () =>
+  apiError(409, "COMPANY_ARCHIVED", "The company you chose is archived.", {
+    companyId: "This company is archived. Choose another company or leave it empty.",
+  });
+
+/** Rows the actor may see: Owner and Admin everything; others only owners in their scope (domain model §4). */
+const inScope = (scope: VisibilityScope): SQL | undefined =>
+  scope.all ? undefined : inArray(contacts.ownerMembershipId, scope.membershipIds);
+const companyInScope = (scope: VisibilityScope): SQL | undefined =>
+  scope.all ? undefined : inArray(companies.ownerMembershipId, scope.membershipIds);
+
+/** The display name as sorted and searched: first then last name, either of which may be absent. */
+const fullName = sql`concat_ws(' ', ${contacts.firstName}, ${contacts.lastName})`;
+const sortColumn: Record<ContactSort, SQL> = {
+  name: sql`lower(${fullName})`,
+  createdAt: sql`${contacts.createdAt}`,
+  updatedAt: sql`${contacts.updatedAt}`,
+};
+/** The sort value as text for the cursor: timestamps at microsecond precision, names as compared. */
+const sortValue: Record<ContactSort, SQL<string>> = {
+  name: sql<string>`lower(${fullName})`,
+  createdAt: sql<string>`to_char(${contacts.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+  updatedAt: sql<string>`to_char(${contacts.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+};
+
+/** Runs a write and turns a race on the active-email index into 409 EMAIL_IN_USE (AC-CUS-009). */
+async function guardEmail<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    const { code, constraint } = databaseError(error);
+    if (code === "23505" && constraint === "contacts_email_active") throw emailInUse();
+    throw error;
+  }
+}
+
+/**
+ * Contacts (Customers REQ-CUS-002 to 005, 007, 008). Every statement runs in the workspace's unit of work, so RLS
+ * confines it to that workspace; visibility follows the actor's scope, and a contact outside it looks missing (404).
+ * The linked company is named only when the viewer can see it (BR-CUS-020). Every change writes its audit entries in
+ * the same transaction (REQ-CUS-008).
+ */
+@Injectable()
+export class Contacts {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(MemberDirectory) private readonly members: MemberDirectory,
+  ) {}
+
+  async list(actor: ActorContext, query: ListContactsQuery) {
+    const limit = query.limit ?? DEFAULT_PAGE;
+    const sort = query.sort ?? "name";
+    const direction = query.direction ?? "asc";
+    const status = query.status ?? "active";
+    const filter = fingerprint({ sort, direction, status, owner: query.owner, q: query.q, companyId: query.companyId });
+    const position = query.cursor
+      ? decodeCursor(query.cursor, actor.workspaceId, filter, (value) =>
+          sort === "name" ? value.length <= 1000 : isInstant(value),
+        )
+      : undefined;
+    const { rows, total, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const none = { rows: [] as Array<ContactRow & { position: string }>, total: 0, links: new Map<string, CompanyLink>() };
+      const scope = await visibilityScope(tx, actor);
+      // Unassigned contacts are visible to Owner and Admin only (AC-CUS-015 rule); for others the filter matches nothing.
+      if (query.owner === "unassigned" && !scope.all) return none;
+      // Filtering by a company the viewer cannot see shows nothing, so the filter never confirms a hidden company.
+      if (query.companyId && !(await this.companyLinks(tx, actor.workspaceId, scope, [query.companyId])).size) return none;
+      const key = sortColumn[sort];
+      // The same conditions bound the page and the total, so the total counts only contacts the viewer may see.
+      const matching = and(
+        eq(contacts.workspaceId, actor.workspaceId),
+        inScope(scope),
+        query.owner === "unassigned"
+          ? isNull(contacts.ownerMembershipId)
+          : query.owner
+            ? eq(contacts.ownerMembershipId, query.owner)
+            : undefined,
+        status === "active" ? isNull(contacts.archivedAt) : status === "archived" ? isNotNull(contacts.archivedAt) : undefined,
+        query.companyId ? eq(contacts.companyId, query.companyId) : undefined,
+        query.q
+          ? or(
+              sql`${contacts.firstName} ilike ${likePattern(query.q)}`,
+              sql`${contacts.lastName} ilike ${likePattern(query.q)}`,
+              sql`${fullName} ilike ${likePattern(query.q)}`,
+              sql`${contacts.email} ilike ${likePattern(query.q)}`,
+            )
+          : undefined,
+      );
+      const after = position
+        ? sort === "name"
+          ? sql`(${key}, ${contacts.id}) ${sql.raw(direction === "asc" ? ">" : "<")} (${position.value}, ${position.id}::uuid)`
+          : sql`(${key}, ${contacts.id}) ${sql.raw(direction === "asc" ? ">" : "<")} (${position.value}::timestamptz, ${position.id}::uuid)`
+        : undefined;
+      const order = direction === "asc" ? asc : desc;
+      const rows = (await tx
+        .select({ ...columns, position: sortValue[sort] })
+        .from(contacts)
+        .where(and(matching, after))
+        .orderBy(order(key), order(contacts.id))
+        .limit(limit + 1)
+        .offset(query.page ? (query.page - 1) * limit : 0)) as Array<ContactRow & { position: string }>;
+      const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(contacts).where(matching);
+      const links = await this.companyLinks(tx, actor.workspaceId, scope, rows.slice(0, limit).map((row) => row.companyId));
+      return { rows, total: counted?.total ?? 0, links };
+    });
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      data: await this.views(actor, page, links),
+      nextCursor:
+        rows.length > limit && last ? encodeCursor(actor.workspaceId, filter, { value: last.position, id: last.id }) : null,
+      total,
+    };
+  }
+
+  async get(actor: ActorContext, contactId: string) {
+    const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      const [found] = (await tx
+        .select(columns)
+        .from(contacts)
+        .where(and(eq(contacts.workspaceId, actor.workspaceId), eq(contacts.id, contactId), inScope(scope)))) as ContactRow[];
+      if (!found) throw notFound();
+      return { row: found, links: await this.companyLinks(tx, actor.workspaceId, scope, [found.companyId]) };
+    });
+    return { data: (await this.views(actor, [row], links))[0] };
+  }
+
+  async create(actor: ActorContext, input: CreateContactInput) {
+    const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await currentCaller(tx, actor);
+      const scope = await visibilityScope(tx, caller);
+      const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
+      const owner = await chooseOwner(
+        tx,
+        caller,
+        input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
+        false,
+        "contact",
+      );
+      if (input.companyId) await this.lockLinkable(tx, caller.workspaceId, scope, input.companyId);
+      const [created] = (await guardEmail(() =>
+        tx
+          .insert(contacts)
+          .values({
+            workspaceId: actor.workspaceId,
+            firstName: input.firstName ?? null,
+            lastName: input.lastName ?? null,
+            email: input.email ?? null,
+            phone: phone === undefined ? null : phone,
+            jobTitle: input.jobTitle ?? null,
+            companyId: input.companyId ?? null,
+            ownerMembershipId: owner,
+          })
+          .returning(columns),
+      )) as ContactRow[];
+      if (!created) throw new Error("Insert returned no row.");
+      const changes: Record<string, unknown> = { ownerMembershipId: created.ownerMembershipId };
+      for (const field of EDITABLE) {
+        if (created[field] !== null) changes[field] = created[field];
+      }
+      await append(tx, member(caller), { action: "contact.created", entityType: "contact", entityId: created.id, changes });
+      return { row: created, links: await this.companyLinks(tx, actor.workspaceId, scope, [created.companyId]) };
+    });
+    return { data: (await this.views(actor, [row], links))[0] };
+  }
+
+  async update(actor: ActorContext, contactId: string, input: UpdateContactInput) {
+    const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await currentCaller(tx, actor);
+      const scope = await visibilityScope(tx, caller);
+      const current = await this.lockVisible(tx, caller, scope, contactId);
+      if (current.version !== input.expectedVersion) throw versionConflict();
+
+      const next: Partial<Pick<typeof contacts.$inferInsert, EditableField>> = {};
+      for (const field of ["firstName", "lastName", "email", "jobTitle"] as const) {
+        const value = input[field];
+        if (value !== undefined && value !== current[field]) next[field] = value;
+      }
+      if (input.phone !== undefined) {
+        const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
+        if (phone !== undefined && phone !== current.phone) next.phone = phone;
+      }
+      if (input.companyId !== undefined && input.companyId !== current.companyId) {
+        // A new link needs a visible, active company (AC-CUS-011, 012, 020); unlinking is always allowed.
+        if (input.companyId !== null) await this.lockLinkable(tx, caller.workspaceId, scope, input.companyId);
+        next.companyId = input.companyId;
+      }
+      // BR-CUS-011: at least one name remains after the change.
+      const firstName = next.firstName === undefined ? current.firstName : next.firstName;
+      const lastName = next.lastName === undefined ? current.lastName : next.lastName;
+      if (!firstName && !lastName) {
+        throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { firstName: contactNameMessage });
+      }
+      let owner: string | null | undefined;
+      if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {
+        if (!can(caller.role, "contacts.reassign")) throw forbidden();
+        owner = await chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null, "contact");
+      }
+      const fields = Object.keys(next) as EditableField[];
+      if (fields.length === 0 && owner === undefined) {
+        return { row: current, links: await this.companyLinks(tx, actor.workspaceId, scope, [current.companyId]) };
+      }
+
+      const [updated] = (await guardEmail(() =>
+        tx
+          .update(contacts)
+          .set({
+            ...next,
+            ...(owner !== undefined ? { ownerMembershipId: owner } : {}),
+            version: current.version + 1,
+            updatedAt: sql`statement_timestamp()`,
+          })
+          .where(eq(contacts.id, current.id))
+          .returning(columns),
+      )) as ContactRow[];
+      if (!updated) throw notFound();
+      if (fields.length) {
+        const changes: Record<string, unknown> = {};
+        for (const field of fields) changes[field] = { old: current[field], new: updated[field] };
+        await append(tx, member(caller), { action: "contact.updated", entityType: "contact", entityId: current.id, changes });
+      }
+      if (owner !== undefined) {
+        await append(tx, member(caller), {
+          action: "contact.reassigned",
+          entityType: "contact",
+          entityId: current.id,
+          changes: { ownerMembershipId: { old: current.ownerMembershipId, new: owner } },
+        });
+      }
+      return { row: updated, links: await this.companyLinks(tx, actor.workspaceId, scope, [updated.companyId]) };
+    });
+    return { data: (await this.views(actor, [row], links))[0] };
+  }
+
+  async archive(actor: ActorContext, contactId: string, expectedVersion: number) {
+    await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await currentCaller(tx, actor);
+      if (!can(caller.role, "contacts.archive")) throw forbidden();
+      const current = await this.lockVisible(tx, caller, await visibilityScope(tx, caller), contactId);
+      if (current.version !== expectedVersion) throw versionConflict();
+      if (current.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This contact is already archived.");
+      await tx
+        .update(contacts)
+        .set({ archivedAt: sql`statement_timestamp()`, version: current.version + 1, updatedAt: sql`statement_timestamp()` })
+        .where(eq(contacts.id, current.id));
+      await append(tx, member(caller), {
+        action: "contact.archived",
+        entityType: "contact",
+        entityId: current.id,
+        changes: { archived: { old: false, new: true } },
+      });
+    });
+  }
+
+  async restore(actor: ActorContext, contactId: string, expectedVersion: number) {
+    const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await currentCaller(tx, actor);
+      if (!can(caller.role, "contacts.archive")) throw forbidden();
+      const scope = await visibilityScope(tx, caller);
+      const current = await this.lockVisible(tx, caller, scope, contactId);
+      if (current.version !== expectedVersion) throw versionConflict();
+      if (!current.archivedAt) throw apiError(409, "NOT_ARCHIVED", "This contact is not archived.");
+      // BR-CUS-017, AC-CUS-021: an email taken by an active contact meanwhile fails on the index; it stays archived.
+      const [restored] = (await guardEmail(() =>
+        tx
+          .update(contacts)
+          .set({ archivedAt: null, version: current.version + 1, updatedAt: sql`statement_timestamp()` })
+          .where(eq(contacts.id, current.id))
+          .returning(columns),
+      )) as ContactRow[];
+      if (!restored) throw notFound();
+      await append(tx, member(caller), {
+        action: "contact.restored",
+        entityType: "contact",
+        entityId: current.id,
+        changes: { archived: { old: true, new: false } },
+      });
+      return { row: restored, links: await this.companyLinks(tx, actor.workspaceId, scope, [restored.companyId]) };
+    });
+    return { data: (await this.views(actor, [row], links))[0] };
+  }
+
+  /** Locks a contact the caller may see (and so edit, archive within role rights), or 404. */
+  private async lockVisible(tx: Transaction, caller: ActorContext, scope: VisibilityScope, contactId: string) {
+    const [row] = (await tx
+      .select(columns)
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, caller.workspaceId), eq(contacts.id, contactId), inScope(scope)))
+      .for("update")) as ContactRow[];
+    if (!row) throw notFound();
+    return row;
+  }
+
+  /**
+   * A company a contact may be linked to: in this workspace, visible to the caller (404 otherwise, AC-CUS-011 and
+   * 012) and active (409, AC-CUS-020). The share lock holds off a concurrent archive until this unit commits.
+   */
+  private async lockLinkable(tx: Transaction, workspaceId: string, scope: VisibilityScope, companyId: string) {
+    const [company] = await tx
+      .select({ archivedAt: companies.archivedAt })
+      .from(companies)
+      .where(and(eq(companies.workspaceId, workspaceId), eq(companies.id, companyId), companyInScope(scope)))
+      .for("share");
+    if (!company) throw companyMissing();
+    if (company.archivedAt) throw companyArchived();
+  }
+
+  /** Names and archive state of the linked companies the viewer can see; hidden ones are left out (BR-CUS-020). */
+  private async companyLinks(tx: Transaction, workspaceId: string, scope: VisibilityScope, ids: Array<string | null>) {
+    const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
+    const links = new Map<string, CompanyLink>();
+    if (!wanted.length) return links;
+    const rows = await tx
+      .select({ id: companies.id, name: companies.name, archivedAt: companies.archivedAt })
+      .from(companies)
+      .where(and(eq(companies.workspaceId, workspaceId), inArray(companies.id, wanted), companyInScope(scope)));
+    for (const row of rows) links.set(row.id, { name: row.name, archived: row.archivedAt !== null });
+    return links;
+  }
+
+  private async views(actor: ActorContext, rows: ContactRow[], links: Map<string, CompanyLink>): Promise<ContactView[]> {
+    const owners = await this.members.describeMembers(
+      actor,
+      rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])),
+    );
+    return rows.map((row) => {
+      const link = row.companyId ? links.get(row.companyId) : undefined;
+      return {
+        id: row.id,
+        firstName: row.firstName,
+        lastName: row.lastName,
+        email: row.email,
+        phone: row.phone,
+        jobTitle: row.jobTitle,
+        companyId: link ? row.companyId : null,
+        companyName: link ? link.name : null,
+        companyArchived: link ? link.archived : false,
+        companyRestricted: Boolean(row.companyId && !link),
+        ownerMembershipId: row.ownerMembershipId,
+        ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
+        archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+        version: row.version,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      };
+    });
+  }
+}

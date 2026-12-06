@@ -1,0 +1,359 @@
+"use client";
+import {
+  contactFieldRules,
+  contactNameMessage,
+  createContactInput,
+  updateContactInput,
+} from "@folio/contracts/customers";
+import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { ComboboxField } from "../../components/shared/combobox-field";
+import { ErrorState } from "../../components/shared/error-state";
+import { FormField } from "../../components/shared/form-field";
+import { Button } from "../../components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
+import { afterGesture } from "../../lib/after-gesture";
+import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
+import { contactsApi, type Contact, type CreateContactBody, type UpdateContactBody } from "./api";
+import { CompanyPicker } from "./company-picker";
+import { useOwnerOptions } from "./owners";
+import { PhoneFields, checkPhone } from "./phone-fields";
+import { useContactCommand } from "./queries";
+
+interface Values {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  phoneRegion: string;
+  jobTitle: string;
+  companyId: string;
+  owner: string;
+}
+const fields = ["firstName", "lastName", "email", "phone", "phoneRegion", "jobTitle", "companyId", "owner"] as const;
+type Field = (typeof fields)[number];
+type RuleField = keyof typeof contactFieldRules;
+const UNASSIGNED = "unassigned";
+const SELF = "";
+/** Stands for a linked company the viewer cannot see (BR-CUS-020): shown, never sent. */
+const RESTRICTED = "restricted";
+
+/** A company chosen up front, such as from the company's own page ("New contact" there pre-selects it). */
+export interface CompanyChoice {
+  id: string;
+  name: string;
+}
+
+const fromContact = (contact: Contact | undefined, region: string, company: CompanyChoice | undefined): Values => ({
+  firstName: contact?.firstName ?? "",
+  lastName: contact?.lastName ?? "",
+  email: contact?.email ?? "",
+  phone: contact?.phone ?? "",
+  phoneRegion: region,
+  jobTitle: contact?.jobTitle ?? "",
+  companyId: contact ? (contact.companyRestricted ? RESTRICTED : (contact.companyId ?? "")) : (company?.id ?? ""),
+  owner: SELF,
+});
+
+/** One field's rule from the shared contract, as a react-hook-form validator: true, or the first message. */
+const rule = (field: RuleField) => (value: string) => {
+  const result = contactFieldRules[field].safeParse(value);
+  return result.success || (result.error.issues[0]?.message ?? "Check this field.");
+};
+
+/** A server field name as a form field. */
+const formField = (name: string): Field | undefined =>
+  name === "ownerMembershipId" ? "owner" : fields.find((field) => field === name);
+
+/**
+ * Create and edit form for contacts (Customers §J, wireframe C02): a 40rem form dialog from 768 px, full page below
+ * it. A first or last name is required (BR-CUS-011, AC-CUS-003); every field is checked against the shared contract
+ * when the user leaves it and again on submit, and the server's field errors, such as an email already in use
+ * (AC-CUS-008) or an archived company (AC-CUS-020), land on the same fields. Input is kept on failure and success is
+ * reported only after the server confirms. Editing never changes the owner: that is Reassign.
+ */
+export function ContactFormDialog({
+  workspaceId,
+  contact,
+  company,
+  open,
+  onOpenChange,
+  onSaved,
+}: {
+  workspaceId: string;
+  contact?: Contact | undefined;
+  /** Pre-selected company for a new contact. */
+  company?: CompanyChoice | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSaved: (contact: Contact, created: boolean) => void;
+}) {
+  const settings = useWorkspaceSettings(workspaceId);
+  const owners = useOwnerOptions(workspaceId);
+  const defaultRegion = settings.data?.defaultPhoneRegion ?? "";
+  const editing = Boolean(contact);
+  const [failure, setFailure] = useState<unknown>(null);
+  const initialCompanyName = contact
+    ? contact.companyRestricted
+      ? "Restricted company"
+      : (contact.companyName ?? undefined)
+    : company?.name;
+  const [companyName, setCompanyName] = useState<string | undefined>(initialCompanyName);
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    setError,
+    clearErrors,
+    getValues,
+    trigger,
+    formState: { errors, dirtyFields },
+  } = useForm<Values>({ defaultValues: fromContact(contact, defaultRegion, company) });
+
+  useEffect(() => {
+    if (open) {
+      reset(fromContact(contact, defaultRegion, company));
+      setCompanyName(initialCompanyName);
+      setFailure(null);
+    }
+  }, [open, contact, defaultRegion, company, reset, initialCompanyName]);
+
+  const save = useContactCommand(
+    workspaceId,
+    (command: { kind: "create"; body: CreateContactBody } | { kind: "update"; id: string; body: UpdateContactBody }) =>
+      command.kind === "update"
+        ? contactsApi.update(workspaceId, command.id, command.body)
+        : contactsApi.create(workspaceId, command.body),
+  );
+
+  const fail = (field: Field, message: string, focus: boolean) => setError(field, { message }, { shouldFocus: focus });
+  // D55: a field is checked when the user leaves it, after the gesture that moved focus has finished; once shown, an
+  // error updates as the user types. The name rule (one of two) is checked on submit, so tabbing past an empty first
+  // name never flags it.
+  const checked = (field: Field, validate: (value: string) => true | string) =>
+    register(field, {
+      validate,
+      onBlur: () => afterGesture(() => void trigger(field)),
+      onChange: () => {
+        if (field === "lastName" && errors.firstName?.message === contactNameMessage) clearErrors("firstName");
+        if (errors[field]) void trigger(field);
+      },
+    });
+  const phoneRule = (value: string) => checkPhone(value, getValues("phoneRegion"), contact?.phone);
+
+  const submit = handleSubmit((values) => {
+    setFailure(null);
+    if (!values.firstName.trim() && !values.lastName.trim()) return fail("firstName", contactNameMessage, true);
+    const phone = values.phone.trim();
+    // The fields both bodies share; an emptied optional field is sent as null when editing, omitted when creating.
+    const changes: Omit<UpdateContactBody, "expectedVersion"> = {};
+    for (const field of ["firstName", "lastName", "email", "jobTitle"] as const) {
+      if (contact && !dirtyFields[field]) continue;
+      const value = values[field];
+      if (value.trim()) changes[field] = value;
+      else if (contact) changes[field] = null;
+    }
+    if (!contact || dirtyFields.phone || dirtyFields.phoneRegion) {
+      if (phone) changes.phone = phone;
+      else if (contact) changes.phone = null;
+      if (phone && !phone.startsWith("+") && values.phoneRegion) changes.phoneRegion = values.phoneRegion;
+    }
+    if ((!contact || dirtyFields.companyId) && values.companyId !== RESTRICTED) {
+      if (values.companyId) changes.companyId = values.companyId;
+      else if (contact) changes.companyId = null;
+    }
+    const command = contact
+      ? ({ kind: "update", id: contact.id, body: { ...changes, expectedVersion: contact.version } } as const)
+      : ({
+          kind: "create",
+          body: {
+            ...changes,
+            ...(owners.me?.role !== "REP" && values.owner !== SELF
+              ? { ownerMembershipId: values.owner === UNASSIGNED ? null : values.owner }
+              : {}),
+          },
+        } as const);
+    const parsed =
+      command.kind === "update" ? updateContactInput.safeParse(command.body) : createContactInput.safeParse(command.body);
+    if (!parsed.success) {
+      // Field rules already passed, so only the "nothing changed" rule can fail here: close without a request.
+      if (parsed.error.issues.every((issue) => issue.path[0] === "body")) return onOpenChange(false);
+      parsed.error.issues.forEach((issue, index) => {
+        const field = formField(String(issue.path[0]));
+        if (field) fail(field, issue.message, index === 0);
+      });
+      return;
+    }
+    // Send the raw values: the server applies the same normalization (trimming, E.164).
+    save.mutate(command, {
+      onSuccess: (saved) => {
+        if (!saved) return;
+        onOpenChange(false);
+        onSaved(saved, !contact);
+      },
+      onError: (error) => {
+        setFailure(error);
+        if (error instanceof ApiFailure) {
+          for (const [name, message] of Object.entries(error.details)) {
+            const field = formField(name);
+            if (field) fail(field, message, false);
+          }
+        }
+      },
+    });
+  });
+
+  const ownerChoices = [
+    { value: SELF, label: "Me" },
+    ...owners.options.filter((o) => o.value !== owners.me?.membershipId),
+    ...(owners.canUnassign ? [{ value: UNASSIGNED, label: "Unassigned" }] : []),
+  ];
+  const pending = save.isPending;
+  const conflict = failure instanceof ApiFailure && failure.code === "VERSION_CONFLICT";
+  return (
+    <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
+      <DialogContent
+        title={editing ? "Edit contact" : "New contact"}
+        description="Fields marked * are required."
+        className="w-[min(40rem,calc(100vw-2rem))] max-md:inset-0 max-md:h-svh max-md:max-h-none max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none"
+      >
+        <form noValidate onSubmit={submit} className="grid gap-5" aria-label={editing ? "Edit contact" : "New contact"}>
+          {failure !== null && (
+            <ErrorState
+              tone={failure instanceof ApiFailure && failure.status === 409 ? "warning" : "danger"}
+              message={
+                conflict
+                  ? "Someone else changed this contact. Your changes were not saved. Close this form to see the latest version."
+                  : failureMessage(failure)
+              }
+              requestId={failure instanceof ApiFailure ? failure.requestId : undefined}
+            />
+          )}
+          <fieldset disabled={pending} className="m-0 grid min-w-0 gap-5 border-0 p-0">
+            {/* BR-CUS-011: neither name is required alone, so the pair is marked as one required group (D56). */}
+            <fieldset aria-describedby="contact-name-hint" className="m-0 grid min-w-0 gap-2 border-0 p-0">
+              <legend className="label-required mb-2 p-0 text-sm font-semibold">Name</legend>
+              <div className="grid gap-5 md:grid-cols-2">
+              <FormField
+                id="contact-first-name"
+                label="First name"
+                autoComplete="off"
+                maxLength={400}
+                {...checked("firstName", rule("firstName"))}
+                error={errors.firstName?.message}
+              />
+              <FormField
+                id="contact-last-name"
+                label="Last name"
+                autoComplete="off"
+                maxLength={400}
+                {...checked("lastName", rule("lastName"))}
+                error={errors.lastName?.message}
+              />
+              </div>
+              <span id="contact-name-hint" className="text-sm text-ink-muted">
+                A first name, a last name or both.
+              </span>
+            </fieldset>
+            <FormField
+              id="contact-email"
+              label="Email"
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={320}
+              {...checked("email", rule("email"))}
+              error={errors.email?.message}
+            />
+            <Controller
+              control={control}
+              name="phoneRegion"
+              render={({ field }) => (
+                <PhoneFields
+                  idPrefix="contact"
+                  region={field.value}
+                  onRegionChange={(next) => {
+                    field.onChange(next);
+                    if (getValues("phone").trim()) void trigger("phone");
+                  }}
+                  regionError={errors.phoneRegion?.message}
+                  phone={checked("phone", phoneRule)}
+                  phoneError={errors.phone?.message}
+                />
+              )}
+            />
+            <FormField
+              id="contact-job-title"
+              label="Job title"
+              autoComplete="off"
+              maxLength={400}
+              {...checked("jobTitle", rule("jobTitle"))}
+              error={errors.jobTitle?.message}
+            />
+            <Controller
+              control={control}
+              name="companyId"
+              render={({ field }) => (
+                <CompanyPicker
+                  workspaceId={workspaceId}
+                  id="contact-company"
+                  label="Company"
+                  value={field.value}
+                  selectedLabel={companyName}
+                  onChange={(next, name) => {
+                    field.onChange(next);
+                    setCompanyName(name || undefined);
+                    if (errors.companyId) clearErrors("companyId");
+                  }}
+                  emptyLabel="No company"
+                  hint={
+                    field.value === RESTRICTED
+                      ? "This contact's company is outside your access. It stays linked unless you choose another."
+                      : "Only active companies you can see are listed."
+                  }
+                  error={errors.companyId?.message}
+                />
+              )}
+            />
+            {!editing &&
+              (owners.me?.role === "REP" ? (
+                <p className="m-0 text-sm text-ink-muted">You will own this contact.</p>
+              ) : (
+                <Controller
+                  control={control}
+                  name="owner"
+                  render={({ field }) => (
+                    <ComboboxField
+                      id="contact-owner"
+                      label="Owner"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={ownerChoices}
+                      searchPlaceholder="Search members"
+                      emptyText="No member matches."
+                      hint={
+                        owners.me?.role === "MANAGER"
+                          ? "You or a member of a team you manage."
+                          : "Any active member, or leave it unassigned."
+                      }
+                      error={errors.owner?.message}
+                    />
+                  )}
+                />
+              ))}
+          </fieldset>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button disabled={pending}>Cancel</Button>
+            </DialogClose>
+            <Button type="submit" variant="primary" disabled={pending}>
+              {pending ? (editing ? "Saving…" : "Creating…") : editing ? "Save changes" : "Create contact"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
