@@ -45,6 +45,7 @@ Full pre-review checklist: the "Verify the checkout" section of [README.md](READ
 - API contract: author YAML in `docs/openapi/modules/` first and keep operation IDs stable. See [docs/openapi/README.md](docs/openapi/README.md).
 - Errors and responses: `{data: ...}` envelope; structured error with code and request ID. See [docs/api-contracts.md](docs/api-contracts.md).
 - Validation: [docs/validation-standards.md](docs/validation-standards.md). Shared field shapes in `packages/contracts`; Nest owns runtime validation, authorization and business rules.
+- Required fields: each module specification's §G **Input fields** table is the source of what every write operation requires (D62; e.g. [Customers §G](docs/modules/customers/specification.md#input-fields), [Leads §G](docs/modules/leads/specification.md#input-fields)). Keep the YAML `required`, the Zod schemas and the form markers in step with it: a required field shows the red `*`; a group rule ("email or phone") is one fieldset whose legend carries the `*`. Never ship a create form that accepts an empty record; test every required and group rule with a 400 case.
 - Authorization: authenticate → active membership → role permission → tenant-scoped resource → ownership policy, enforced server-side. Tenant context is transaction-local and RLS-backed (from M03).
 - Tests: `node:test` `.mjs` files in `apps/api/tests/`, `packages/database/tests/`, `tests/` (workspace and architecture). They run against real disposable PostgreSQL/Redis/Mailpit (Compose) and Chromium.
 

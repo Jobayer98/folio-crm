@@ -6,13 +6,13 @@ Status: Living document. Last updated 2026-12-06.
 
 | | |
 |---|---|
-| **Current milestone** | M04 Customers & leads: M04-C01 and M04-C02 done; M04-C03 next |
+| **Current milestone** | M04 Customers & leads: M04-C01 to M04-C03 done; M04-C04 next |
 | **Waiting on the owner** | D05 before M05; open D50 items before M05-C01. The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M04-C03 (leads, assignment, transitions, archive, list and detail) |
-| **Overall** | 3 of 11 milestones complete. 14 of 45 chores DONE |
+| **Next chore** | M04-C04 (duplicate hints, basic filters, permission regression) |
+| **Overall** | 3 of 11 milestones complete. 15 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
-What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company.
+What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; and capture, assign, qualify, disqualify and archive leads.
 
 ## Milestones
 
@@ -52,7 +52,7 @@ What a user can do today, locally: register, verify their email, sign in and out
 | M03-C05 | Staging skeleton: images, Caddy, migration job, staging deploy and smoke tests | DONE | Owner approved 2026-12-05 on the local rehearsal (D49); first Azure deploy deferred. See the [review log](review-log.md) |
 | M04-C01 | Companies, archive and restore, list and detail | DONE | Owner approved 2026-12-05, with D54 and D55. See the [review log](review-log.md) |
 | M04-C02 | Contacts, email uniqueness, company link, phone input | DONE | Owner approved 2026-12-06, with D59. See the [review log](review-log.md) |
-| M04-C03 | Leads, assignment, transitions, archive, list and detail | NOT_STARTED | — |
+| M04-C03 | Leads, assignment, transitions, archive, list and detail | DONE | Owner approved 2026-12-06, with D61 and D62. See the [review log](review-log.md) |
 | M04-C04 | Duplicate hints, basic filters, permission regression | NOT_STARTED | — |
 | M05-C01 | Pipelines, stages, settings with the template | NOT_STARTED | — |
 | M05-C02 | Deals, deal contacts, first history entry, currency lock, detail and list | NOT_STARTED | — |

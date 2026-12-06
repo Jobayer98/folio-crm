@@ -1,6 +1,6 @@
 # MOD-CUS Customers: specification
 
-Status: Approved 2026-12-04 (D33); amended by TA-2 (D35), the Analytics contracts (D36) and list totals with numbered pages (D57). Readiness: **Ready** (section N, 2026-12-05). §E, §J and §M amended by D53 (M04 wireframes). §G input-field table added by D60 (proposed 2026-12-06; restates existing rules, no behaviour change).
+Status: Approved 2026-12-04 (D33); amended by TA-2 (D35), the Analytics contracts (D36) and list totals with numbered pages (D57). Readiness: **Ready** (section N, 2026-12-05). §E, §J and §M amended by D53 (M04 wireframes). §G input-field table added by D60 (proposed 2026-12-06). BR-CUS-011 and the contact rows amended by D62 (owner decision 2026-12-06: contacts need a last name and an email or phone).
 Purpose: exactly what companies and contacts are, who may do what with them, and how they are stored and served in M04.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (BR-CUS-*, §4 visibility), [WF-05, WF-10, WF-11](../../workflows/lead-lifecycle.md), [Tenancy](../tenancy/specification.md) (`visibilityScope`, `assertActiveMember`), [Audit](../audit/specification.md), [validation standards](../../validation-standards.md), [requirements](../../requirements.md) R04, R12, decisions D03, D29, D32.
 Authoritative for: `REQ-CUS-*`, `US-CUS-*`, `BR-CUS-*` beyond the domain model's, Customers tables and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -57,7 +57,7 @@ Shared rules: BR-CUS-001 to 003 ([domain model](../../architecture/domain-model.
 | ID | Rule |
 |---|---|
 | BR-CUS-010 | Company: name required (1–200 code points). Optional: domain, website, industry (free text, at most 100), phone, address (plain text, at most 500, line breaks kept) (*settled by this specification, D33*: industry is free text, not a list) |
-| BR-CUS-011 | Contact: at least one of first name and last name (each at most 200). Optional: email, phone, job title (at most 200), company (*settled by this specification, D33*) |
+| BR-CUS-011 | Contact: **last name required** (1–200), and **at least one of email and phone**. Optional: first name (at most 200), job title (at most 200), company (*owner decision, D62*; replaces "at least one of first name and last name", D33). Contacts created before D62 keep their data and must be completed when their fields are next edited |
 | BR-CUS-012 | Domain is a lowercase hostname without scheme or path, at most 253 characters; website is an absolute http or https URL, at most 2,048. Neither is ever fetched by the server |
 | BR-CUS-013 | Phone is stored in E.164. Input without a leading `+` is read using the region chosen in the input, which defaults to the workspace's default phone region (TA-1); ambiguous input is rejected |
 | BR-CUS-014 | Email: trimmed display value kept; normalized lowercase value used for uniqueness and matching (D03) |
@@ -97,6 +97,8 @@ erDiagram
   COMPANIES |o--o{ CONTACTS : "company_id"
 ```
 
+**Required fields in the database (D62).** The table checks the pre-D62 minimum (at least one name); D62's last-name and email-or-phone rule is enforced by the contract, the API and the forms. `[OPEN]` Add the database checks once records created before D62 are completed (two exist in the owner's local database); a `NOT VALID` check is not used because it would refuse archiving or reassigning those records.
+
 **Indexes.** Contacts: partial unique `(workspace_id, normalized_email) WHERE archived_at IS NULL AND normalized_email IS NOT NULL` (BR-CUS-001); `(workspace_id, owner_membership_id, created_at, id)`; `(workspace_id, company_id)`; `(workspace_id, phone) WHERE phone IS NOT NULL`. Companies: `(workspace_id, owner_membership_id, created_at, id)`; `(workspace_id, domain) WHERE domain IS NOT NULL`. Text search uses bounded `ILIKE` with escaped wildcards until M08 adds trigram indexes from measured plans.
 
 **Concurrency.** Optimistic `version` on every update, reassign, archive and restore; stale versions get 409 `VERSION_CONFLICT`. Email uniqueness races are resolved by the unique index (409 `EMAIL_IN_USE`).
@@ -117,7 +119,7 @@ Workspace-scoped (`/api/v1/workspaces/{workspaceId}`). Session, CSRF and Origin 
 | `restoreCompany` | POST `/companies/{companyId}/restore` | `companies.archive` | `{expectedVersion}` | 404, 409 |
 | `findDuplicateCompanies` | GET `/companies/duplicates` | `companies.read` | `name`, `domain`, `excludeId`; at most 5 visible active matches | 400, 429 |
 | `listContacts` | GET `/contacts` | `contacts.read` | As companies, plus `companyId` | 400 |
-| `createContact` | POST `/contacts` | `contacts.create` | Fields per BR-CUS-011 | 400, 403, 404 (company), 409 `EMAIL_IN_USE`, 409 `COMPANY_ARCHIVED` |
+| `createContact` | POST `/contacts` | `contacts.create` | Fields per BR-CUS-011 and the Input fields table (D62) | 400, 403, 404 (company), 409 `EMAIL_IN_USE`, 409 `COMPANY_ARCHIVED` |
 | `getContact` | GET `/contacts/{contactId}` | `contacts.read` | Company shown per BR-CUS-020 | 404 |
 | `updateContact` | PATCH `/contacts/{contactId}` | `contacts.update` | As companies; email and company rules apply | 400, 403, 404, 409 |
 | `archiveContact` | DELETE `/contacts/{contactId}` | `contacts.archive` | 204 | 404, 409 |
@@ -141,9 +143,11 @@ Common to every row: text is trimmed and control characters are rejected; on cre
 
 | Field | `createContact` | `updateContact` | Form | Rule |
 |---|---|---|---|---|
-| `firstName`, `lastName` | **At least one required** (group), each at most 200 | Optional each; at least one must remain after the change, checked against the stored contact | Dialog states "Enter at least a first or last name"; no `*` (`[OPEN]`, D60) | BR-CUS-011, AC-CUS-003 |
-| `email` | Optional; unique among active contacts, else 409 `EMAIL_IN_USE` | As create; null clears | No marker | BR-CUS-001, BR-CUS-014, AC-CUS-008 |
-| `phone` (+ `phoneRegion`) | As companies | As companies | No marker | BR-CUS-013 |
+| `lastName` | **Required**, 1–200 code points (400 under `lastName`) | Optional; may change, never null or empty (400) | `*` | BR-CUS-011, D62, AC-CUS-003 |
+| `firstName` | Optional, at most 200 | Optional; null clears | No marker | BR-CUS-011 |
+| `email`, `phone` (group) | **At least one required** (400 under `emailOrPhone`: "Enter an email address or a phone number.") | Each optional; at least one must remain after a field change, checked against the stored contact (reassigning alone does not check) | One fieldset "Email or phone" whose legend carries the `*`, with the hint "Enter an email address, a phone number or both."; the inputs carry no marker | BR-CUS-011, D62, AC-CUS-003 |
+| `email` | Unique among active contacts, else 409 `EMAIL_IN_USE`; display form kept, at most 254 bytes | As create; null clears (if the group rule still holds) | — | BR-CUS-001, BR-CUS-014, AC-CUS-008 |
+| `phone` (+ `phoneRegion`) | As companies | As companies; null clears (if the group rule still holds) | — | BR-CUS-013 |
 | `jobTitle` | Optional, at most 200 | Optional; null clears | No marker | BR-CUS-011 |
 | `companyId` | Optional; must be a visible company (else 404) that is active (else 409 `COMPANY_ARCHIVED`) | As create for a new link; null unlinks | Searchable picker, no marker | BR-CUS-016, AC-CUS-011, AC-CUS-012 |
 | `ownerMembershipId` | As companies | Optional; reassigns, needs `contacts.reassign` | Create only | BR-CUS-015, AC-CUS-016 |

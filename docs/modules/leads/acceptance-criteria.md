@@ -1,6 +1,6 @@
 # MOD-LEA Leads: acceptance criteria
 
-Status: Approved 2026-12-04 (D33); AC-LEA-034 added by D42 (V-38).
+Status: Approved 2026-12-04 (D33); AC-LEA-034 added by D42 (V-38); AC-LEA-001 and AC-LEA-002 amended by D62.
 Purpose: testable criteria for the Leads specification.
 Depends on: [specification](specification.md), [lead lifecycle workflows](../../workflows/lead-lifecycle.md).
 Authoritative for: `AC-LEA-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -13,8 +13,8 @@ These checks prove that every lead has a clear status and owner, that status can
 
 | ID | Criterion (Given / When / Then) | REQ | Workflow | Test | Cat. |
 |---|---|---|---|---|---|
-| AC-LEA-001 | Given a Rep, when they capture a lead with only a phone number, then it is New, owned by them, audited, and version 1 | 001 | WF-03.AC1 | TC-LEA-002 | S |
-| AC-LEA-002 | Given a lead with every identifying field empty, when captured, then 400 | 001 | — | TC-LEA-002 | V |
+| AC-LEA-001 | Given a Rep, when they capture a lead with only a last name and a phone number, then it is New, owned by them, audited, and version 1 (D62) | 001 | WF-03.AC1 | TC-LEA-002 | S |
+| AC-LEA-002 | Given a lead without a last name, or with neither email nor phone (company name alone does not count), when captured or edited into that state, then 400 with the error under `lastName` or `emailOrPhone`, and nothing is saved (D62) | 001 | — | TC-LEA-002 | V |
 | AC-LEA-003 | Given source `BILLBOARD`, when captured, then 400; given `WALK_IN`, then accepted | 001 | — | TC-LEA-002 | V |
 | AC-LEA-004 | Given a lead with the same email as another visible lead, when captured, then it is saved (lead emails are not unique) and the hint panel shows the other lead | 001, 006 | — | TC-LEA-005 | S |
 | AC-LEA-005 | Given a Rep, when they capture a lead with another member as owner, then 403 and nothing is saved | 001 | WF-03.AC2 | TC-LEA-003 | A |

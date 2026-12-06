@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03, D53 approves the M04 wireframes and D54 lets command routes opt in to query parameters and D55 sets the form-field rules (2026-12-05). D58 (sign-up inside the invitation) is proposed and not applied (2026-12-06). D59 (contact lists show a total and numbered pages) is accepted and applied in M04-C02 (2026-12-06). D60 (one input-field table per write operation) is proposed (2026-12-06); its Customers table is applied for review.
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03, D53 approves the M04 wireframes and D54 lets command routes opt in to query parameters and D55 sets the form-field rules (2026-12-05). D58 (sign-up inside the invitation) is proposed and not applied (2026-12-06). D59 (contact lists show a total and numbered pages) is accepted and applied in M04-C02 (2026-12-06). D60 (one input-field table per write operation) is proposed (2026-12-06); its Customers table is applied for review. D61 (lead lists show a total and numbered pages) is accepted and applied in M04-C03 (2026-12-06). D62 (required fields for contacts and leads) is accepted by the owner and applied (2026-12-06).
 
 ## How to read this
 
@@ -74,6 +74,8 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D58 | Sign-up inside the invitation | An invitee without an account sets their name and password on the invitation page; one transaction creates the verified user, accepts the invitation and starts a session. Existing users sign in and accept as today | The invitation link becomes proof of email ownership for that address: a forwarded or leaked link alone can now create the account and join (accepted risk, TM-07) | Proposed 2026-12-06 |
 | D59 | Contact lists show a total and numbered pages | `listContacts` returns `total` (visible matches only) and accepts `page`, as D57 does for companies; the contact list shows "Showing 21–40 of 342" and page numbers | One count query per page; deep pages use OFFSET | Accepted by the owner 2026-12-06 (with M04-C02) |
 | D60 | One input-field table per write operation | Each module specification lists, per write operation, which input fields are required, optional, group-required or conditionally required; contracts and forms are checked against it | One more table per specification; a drift test and a form helper to build in a later chore | Proposed 2026-12-06 (Customers table applied for review) |
+| D61 | Lead lists show a total and numbered pages | `listLeads` returns `total` (visible matches only) and accepts `page`, as D57 and D59 do; the lead list shows "Showing 21–40 of 342" and page numbers | One count query per page; deep pages use OFFSET | Accepted by the owner 2026-12-06 (with M04-C03) |
+| D62 | Required fields for contacts and leads | A contact or lead needs a last name and an email or phone; a lead's company name stays optional (B2C). Each module specification's §G "Input fields" table lists what every write operation requires | Fewer quick captures without contact details; records created earlier are completed on their next edit; the database check follows once they are | Accepted by the owner 2026-12-06 |
 
 ## Adding a decision
 
@@ -898,3 +900,39 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 **Found while writing the Customers table (not changed).** `UpdateCompanyInput` and `UpdateContactInput` in the YAML use `minProperties: 2`, which accepts `{expectedVersion, phoneRegion}`; the Zod schemas reject that body ("Change at least one field"). The runtime behaviour is the stricter one; the YAML should say the same in the next Customers contract change.
 
 **Status.** Proposed 2026-12-06. Customers §G table applied for the owner's review; nothing else applied.
+
+## D61 · Lead lists show a total and numbered pages · 2026-12-06
+
+**Context.** D57 (companies) and D59 (contacts, accepted 2026-12-06) gave Customers lists a visible total and numbered pages and left leads to M04-C03. The Leads specification §G and wireframe C03 predate D57: cursor paging with Previous and Next.
+
+**Choice.** `listLeads` takes `page` (1–10,000, not with `cursor`) and returns `total`: the leads matching the filters **inside the viewer's scope** only, so it reveals nothing a member cannot list (Leads §I). The lead list shows "Showing 21–40 of 342", rows per page (20, 30, 50) and page numbers. Cursor paging stays (AC-LEA-018).
+
+**Why.** One list behaviour across companies, contacts and leads, with the same page bar and URL rules.
+
+**Trade-offs.** One count query per page and OFFSET on deep pages, as D57.
+
+**Alternative.** Cursor paging with Previous and Next only, as specified before D57. Reversible: the contract only adds `page` and `total`.
+
+**Status.** Accepted by the owner 2026-12-06, with M04-C03. Applied in M04-C03 and in the Leads specification §G.
+
+## D62 · Required fields for contacts and leads · 2026-12-06
+
+**Context.** The owner found that records could be created with almost nothing: a contact needed only a first or a last name (BR-CUS-011), a lead only one of five fields (BR-LEA-010), so a lead could be a bare phone number and a contact a bare "Sam". The owner asked for a minimal set of required fields for every resource, written down so later agents know which fields are required.
+
+**Choice (owner decision).**
+- **Company:** name required (unchanged, BR-CUS-010).
+- **Contact:** **last name required**, and **at least one of email and phone**. First name, job title and company stay optional (BR-CUS-011 amended).
+- **Lead:** **last name required**, and **at least one of email and phone**. **Company name stays optional**, because B2C leads have no company (owner, 2026-12-06). First name and source stay optional (BR-LEA-010 amended).
+- **Where it is written:** each module specification's §G **Input fields** table, per write operation (the format proposed by D60): Customers §G and Leads §G. That table, the business rules, the OpenAPI input schemas, the `packages/contracts` Zod schemas and the forms must agree. CLAUDE.md points future agents to it.
+- **Errors:** a missing last name is 400 under `lastName` ("Enter a last name."); a missing email-and-phone is 400 under `emailOrPhone` ("Enter an email address or a phone number.").
+- **Forms:** a required field shows the red `*` (D56). A group rule ("email or phone") is one fieldset whose legend carries the `*` and a hint; its inputs carry no marker. This answers D60's open question on group markers.
+- **Edits:** the last name can change but never be cleared; the last remaining email or phone cannot be cleared. Records created before D62 keep their data; their fields must be completed at the next field edit, while archive, restore, reassign and status changes still work on them.
+
+**Trade-offs.** A walk-in or phone enquiry without a surname cannot be captured until one is asked; the API change is breaking for `createContact` and `updateContact` (`lastName` required and not nullable), acceptable because nothing is deployed (no clients).
+
+**Database.** The new rule is enforced by the contract, the API and the forms. The database keeps the earlier checks for now: two records in the owner's local database break the new rule, a validated check would stop the migration, and a `NOT VALID` check would refuse archiving or reassigning them. `[OPEN]` Add the database checks in a small migration once those records are completed (readiness checklist).
+
+**Affected.** Customers BR-CUS-011, §F note, §G table, AC-CUS-003; Leads BR-LEA-010, §F note, §G table (new), AC-LEA-001, AC-LEA-002; WF-03 happy path; OpenAPI `CreateContactInput`, `UpdateContactInput`, `CreateLeadInput`, `UpdateLeadInput`; `packages/contracts`; the contact and lead services and forms; their tests. The M04 wireframes (D53) predate this and still show the old minimum; the specification wins.
+
+**Status.** Accepted by the owner 2026-12-06 and applied the same day.
+

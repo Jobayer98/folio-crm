@@ -1,6 +1,6 @@
 # MOD-LEA Leads: specification
 
-Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05). §E and §J amended by D53 (M04 wireframes).
+Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05). §E and §J amended by D53 (M04 wireframes). BR-LEA-010 amended and the §G Input fields table added by D62 (owner decision 2026-12-06). `listLeads` numbered pages and visible total added by D61.
 Purpose: exactly what a lead is, how it moves from New to Converted or Disqualified, who may act on it, and how conversion is carried out.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (lead lifecycle, BR-LEA-*), [WF-03, WF-05, WF-06, WF-09, WF-10](../../workflows/lead-lifecycle.md), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md), [Platform](../platform/specification.md) (idempotency), [requirements](../../requirements.md) R05, R06, R12, decisions D03, D29.
 Authoritative for: `REQ-LEA-*`, `US-LEA-*`, `BR-LEA-*` beyond the domain model's, the `leads` table, lead source values and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -58,7 +58,7 @@ Shared: BR-LEA-001 to 004 ([domain model](../../architecture/domain-model.md#5-i
 
 | ID | Rule |
 |---|---|
-| BR-LEA-010 | Fields: first name, last name, company name (each at most 200), email, phone, source. At least one of first name, last name, company name, email or phone must be present (*settled by this specification, D33*) |
+| BR-LEA-010 | Fields: first name, last name, company name (each at most 200), email, phone, source. **Last name required**, and **at least one of email and phone**; company name is optional, because B2C leads have none (*owner decision, D62*; replaces "at least one of first name, last name, company name, email or phone", D33). Leads created before D62 keep their data and must be completed when their fields are next edited |
 | BR-LEA-011 | Email and phone follow BR-CUS-013 and BR-CUS-014. Lead emails are **not** unique: two leads may share an address, and duplicate hints flag it |
 | BR-LEA-012 | Source is optional, one of `WEBSITE`, `REFERRAL`, `PHONE`, `EMAIL`, `WALK_IN`, `EVENT`, `SOCIAL_MEDIA`, `ADVERTISING`, `PARTNER`, `OTHER` (*settled by this specification, D33*; a workspace-configurable list is Post-MVP) |
 | BR-LEA-013 | Allowed status changes: New → Contacted, New → Qualified, Contacted → Qualified; one step back for corrections, Contacted → New and Qualified → Contacted; New, Contacted or Qualified → Disqualified (reason required); Qualified → Converted only through conversion (*settled by this specification, D33*: the skip and the steps back) |
@@ -91,7 +91,7 @@ Audited actions: `lead.created`, `lead.updated`, `lead.reassigned`, `lead.status
 | `version` | integer | no | Default 1 |
 | `created_at`, `updated_at` | timestamptz | no | |
 
-Checks: at least one identifying field (BR-LEA-010). **Indexes:** `(workspace_id, status, created_at, id)`; `(workspace_id, owner_membership_id, created_at, id)`; `(workspace_id, normalized_email) WHERE normalized_email IS NOT NULL`; `(workspace_id, phone) WHERE phone IS NOT NULL`; `(workspace_id, converted_contact_id)` and `(workspace_id, converted_company_id)` for timelines (M06). **Concurrency:** optimistic `version` for edits, status changes, assignment and archive; conversion takes a row lock on the lead first ([architecture](../../architecture.md#cross-context-consistency)). **Migrations:** M04-C03 creates the table; M05-C03 adds the converted-record foreign keys.
+Checks: at least one identifying field (the pre-D62 minimum; D62's rule is enforced by the contract, the API and the forms until records created before D62 are completed, as in Customers §F). **Indexes:** `(workspace_id, status, created_at, id)`; `(workspace_id, owner_membership_id, created_at, id)`; `(workspace_id, normalized_email) WHERE normalized_email IS NOT NULL`; `(workspace_id, phone) WHERE phone IS NOT NULL`; `(workspace_id, converted_contact_id)` and `(workspace_id, converted_company_id)` for timelines (M06). **Concurrency:** optimistic `version` for edits, status changes, assignment and archive; conversion takes a row lock on the lead first ([architecture](../../architecture.md#cross-context-consistency)). **Migrations:** M04-C03 creates the table; M05-C03 adds the converted-record foreign keys.
 
 ## G. API design
 
@@ -99,8 +99,8 @@ Workspace-scoped; session, CSRF, Origin; hidden or missing returns 404.
 
 | Operation ID | Method and path | Permission | Request | Success | Errors |
 |---|---|---|---|---|---|
-| `listLeads` | GET `/leads` | `leads.read` | `cursor`, `limit`, `sort` (`createdAt`, `updatedAt`, `name`), `direction`, `status` (repeatable), `owner`, `source`, `q`, `archived` (`false` default, `true`, `all`) | 200 list | 400 |
-| `createLead` | POST `/leads` | `leads.create` | Fields per BR-LEA-010, optional `ownerMembershipId` | 201 | 400, 403 |
+| `listLeads` | GET `/leads` | `leads.read` | `cursor`, `limit`, `sort` (`createdAt`, `updatedAt`, `name`), `direction`, `status` (repeatable), `owner`, `source`, `q`, `archived` (`false` default, `true`, `all`), `page` (numbered pages, 1–10,000; not with `cursor`). Returns `total`: the leads matching the filters **that the viewer can see** (D61). Default sort newest first | 200 list | 400 |
+| `createLead` | POST `/leads` | `leads.create` | Fields per BR-LEA-010 and the Input fields table (D62), optional `ownerMembershipId` | 201 | 400, 403 |
 | `getLead` | GET `/leads/{leadId}` | `leads.read` | — | 200 with converted IDs | 404 |
 | `updateLead` | PATCH `/leads/{leadId}` | `leads.update` | `expectedVersion` plus fields | 200 | 400, 404, 409 `VERSION_CONFLICT`, 409 `LEAD_FINAL` |
 | `assignLead` | POST `/leads/{leadId}/assign` | `leads.assign` | `{expectedVersion, ownerMembershipId: uuid or null}` | 200 | 400, 403, 404, 409 |
@@ -111,6 +111,30 @@ Workspace-scoped; session, CSRF, Origin; hidden or missing returns 404.
 | `convertLead` | POST `/leads/{leadId}/convert` | `leads.convert` | `Idempotency-Key`; body as in [API contracts](../../api-contracts.md#lead-conversion-m05) with field values per BR-LEA-018 | 200 `{leadId, contactId, companyId, dealId}` | 400, 404, 409 (`LEAD_NOT_QUALIFIED`, `LEAD_FINAL`, `EMAIL_IN_USE`, `IDEMPOTENCY_CONFLICT`), 400 `OWNER_INACTIVE` |
 
 Duplicate hints share the Customers limit (60 per minute per member).
+
+### Input fields
+
+What a caller must send, may send and must not leave empty, per write operation (D62; the format of Customers §G, D60). **Required** means the request fails with 400 when the field is missing or empty. Common to every row: text is trimmed and control characters are rejected; on create an omitted or empty optional field is stored as null; on update an omitted field is unchanged and null (or empty) clears an optional field. `phoneRegion` only interprets `phone` and is never stored. Commands other than create also need `expectedVersion` (409 `VERSION_CONFLICT` when stale); `updateLead` needs at least one field besides `expectedVersion` and `phoneRegion`. Converted and Disqualified leads refuse `updateLead`, `assignLead` and `transitionLead` with 409 `LEAD_FINAL`.
+
+| Field | `createLead` | `updateLead` | Form | Rule |
+|---|---|---|---|---|
+| `lastName` | **Required**, 1–200 code points (400 under `lastName`) | Optional; may change, never null or empty (400) | `*` | BR-LEA-010, D62, AC-LEA-002 |
+| `firstName` | Optional, at most 200 | Optional; null clears | No marker | BR-LEA-010 |
+| `companyName` | Optional, at most 200 (B2C leads have none) | Optional; null clears | No marker; hint "Optional." | BR-LEA-010, D62 |
+| `email`, `phone` (group) | **At least one required** (400 under `emailOrPhone`) | Each optional; at least one must remain after the change, checked against the stored lead | One fieldset "Email or phone" whose legend carries the `*`, with a hint; the inputs carry no marker | BR-LEA-010, D62, AC-LEA-002 |
+| `email` | Display form kept, at most 254 bytes; not unique | As create | — | BR-LEA-011 |
+| `phone` (+ `phoneRegion`) | E.164; without a leading `+`, read in `phoneRegion`, else the workspace default region, else 400 | As create | — | BR-LEA-011 (BR-CUS-013) |
+| `source` | Optional, one of BR-LEA-012 | Optional; null clears | Select, "Not set" | BR-LEA-012, AC-LEA-003 |
+| `ownerMembershipId` | Optional; omitted = the creator; null = unassigned (Owner and Admin only) | Not accepted: use `assignLead` | Create only | BR-LEA-016, AC-LEA-005 |
+
+| Field | `assignLead` | `transitionLead` | `restoreLead` | Rule |
+|---|---|---|---|---|
+| `expectedVersion` | **Required** | **Required** | **Required** | Concurrency |
+| `ownerMembershipId` | **Required**; a membership ID or null (unassign, Owner and Admin only) | — | — | BR-LEA-016, AC-LEA-011 to 014 |
+| `toStatus` | — | **Required**; one of the statuses; the pair must be in BR-LEA-013 (else 409 `INVALID_TRANSITION`) | — | BR-LEA-013, AC-LEA-008, AC-LEA-010 |
+| `reason` | — | **Required if** `toStatus` is `DISQUALIFIED` (1–500 code points); refused otherwise (400) | — | BR-LEA-014, AC-LEA-009 |
+
+`archiveLead` takes only `expectedVersion`, as a query parameter, and no body.
 
 ## H. Cross-module contracts
 

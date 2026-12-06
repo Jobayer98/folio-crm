@@ -1,6 +1,6 @@
 # MOD-CUS Customers: acceptance criteria
 
-Status: Approved 2026-12-04 (D33); AC-CUS-031 added by D42 (V-38); AC-CUS-032 added by D57.
+Status: Approved 2026-12-04 (D33); AC-CUS-031 added by D42 (V-38); AC-CUS-032 added by D57; AC-CUS-003 amended by D62.
 Purpose: testable criteria for the Customers specification.
 Depends on: [specification](specification.md), [WF-05 and WF-11](../../workflows/lead-lifecycle.md).
 Authoritative for: `AC-CUS-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -15,7 +15,7 @@ These checks prove that customer records are stored cleanly, that people only se
 |---|---|---|---|---|---|
 | AC-CUS-001 | Given a Rep, when they create a company with a name only, then it exists, is owned by them, is audited, and is returned with version 1 | 001 | — | TC-CUS-001 | S |
 | AC-CUS-002 | Given a company name of 200 code points, creation succeeds; given 201, empty or whitespace only, it fails with 400 | 001 | — | TC-CUS-001 | B |
-| AC-CUS-003 | Given a contact with neither first nor last name, when created, then 400 | 002 | — | TC-CUS-001 | V |
+| AC-CUS-003 | Given a contact without a last name, or with neither email nor phone, when created or edited into that state, then 400 with the error under `lastName` or `emailOrPhone`, and nothing is saved (D62) | 002 | — | TC-CUS-001 | V |
 | AC-CUS-004 | Given email ` Sam@Example.TEST `, when a contact is created, then the display email is `Sam@Example.TEST` and the normalized email is `sam@example.test` | 002 | — | TC-CUS-001 | S |
 | AC-CUS-005 | Given phone `020 7946 0018` with region GB, when saved, then it is stored as `+442079460018`; given `12345` with no region, then 400 | 002 | — | TC-CUS-001 | V |
 | AC-CUS-006 | Given website `javascript:alert(1)` or `ftp://x.test`, when saved, then 400; given `https://example.test/a`, then it is stored and rendered as a link with `rel="noopener noreferrer"` | 001 | — | TC-CUS-001, TC-CUS-007 | V |

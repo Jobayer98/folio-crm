@@ -19,10 +19,10 @@ Each customer business gets its own private **workspace**. Inside it, four fixed
 | | |
 |---|---|
 | **Done** | M01 Foundation (approved 2026-12-01), M02 Authentication (approved 2026-12-05), M03 Tenancy & platform base (approved 2026-12-05): workspaces, members and roles, audit log, teams and invitations, staging stack rehearsed locally (D49) |
-| **Users can today (locally)** | Register, verify email, sign in and out, reset a password, create workspaces, switch between them and change workspace settings (M03-C01); invite members by email, accept invitations, change roles, deactivate members, and organize teams with managers (M03-C04); create, find, edit, reassign, archive and restore companies (M04-C01); the same for contacts, linked to a company (M04-C02) |
-| **Not yet** | Leads, deals, reports, deployment |
-| **Next** | M04-C03 leads. First Azure staging deploy when the owner chooses (D49) |
-| **Progress** | 14 of 45 chores done. [Details](progress.md) |
+| **Users can today (locally)** | Register, verify email, sign in and out, reset a password, create workspaces, switch between them and change workspace settings (M03-C01); invite members by email, accept invitations, change roles, deactivate members, and organize teams with managers (M03-C04); create, find, edit, reassign, archive and restore companies (M04-C01); the same for contacts, linked to a company (M04-C02); capture, assign, qualify, disqualify and archive leads (M04-C03) |
+| **Not yet** | Lead conversion, deals, reports, deployment |
+| **Next** | M04-C04 (duplicate hints, basic filters, permission regression); owner review of D60 (input-field tables). First Azure staging deploy when the owner chooses (D49) |
+| **Progress** | 15 of 45 chores done. [Details](progress.md) |
 | **Design program** | Full-product design started 2026-12-04. Complete (D42): every MVP module is specified, standards are set, the documents were checked against each other (D40, D42), the roadmap and traceability matrix match the specifications (D41), and design readiness is accepted. M03 is unblocked: D01, D02, D14 and D22 accepted and the workspace cap set to 10 (D44, D45). [Plan and tracker](planning/design-program.md) |
 
 ```mermaid
