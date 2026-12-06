@@ -208,6 +208,9 @@ test("TC-CUS-007 companies list and detail in Chromium", async (t) => {
   assert.ok(!page.url().includes("page="), "changing the page size starts at page 1");
   await page.getByText(`Showing 1–30 of ${total}`).waitFor();
   await page.goto(`${base}?limit=25&page=999`);
+  // Past the end, the list loads an empty page and then replaces the URL with the last page (3 of 45 at the 20
+  // fallback size): two requests and a navigation, so this step gets a longer wait than one action.
+  await page.waitForURL(/[?&]page=3(&|$)/, { timeout: 60_000 });
   await page.getByText(new RegExp(`^Showing [0-9]+–${total} of ${total}$`)).waitFor();
   assert.equal(await page.getByLabel("Rows per page").inputValue(), "20", "only 20, 30 or 50; others fall back to 20");
   // Companies cannot be deleted through the app role; the fixture removes its own rows with the migration role.

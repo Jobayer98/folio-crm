@@ -136,7 +136,8 @@ test("TC-TEN-009 members, invitations, teams and acceptance in Chromium", async 
   const table = page.getByRole("table");
   await table.getByText(`Mo ${xss}`, { exact: true }).waitFor();
   await table.getByText(adminUser.email).waitFor();
-  assert.ok((await table.textContent()).includes(`North ${xss}`), "teams column");
+  // The teams column fills from its own query, so wait for it rather than reading the table once.
+  await table.getByText(`North ${xss}`).first().waitFor();
   await repPage.goto(`${base}/members`);
   await repPage.getByRole("table").getByText("Ada Admin").waitFor();
   assert.equal(await repPage.getByRole("columnheader", { name: "Email" }).count(), 0);
