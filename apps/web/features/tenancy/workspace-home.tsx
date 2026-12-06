@@ -26,7 +26,8 @@ export function WorkspaceHome() {
   }
   if (!settings.data || !membership.data) {
     return (
-      <div className="grid max-w-content gap-4" role="status" aria-label="Loading workspace">
+      // grid-cols-1 (minmax(0, 1fr)) keeps the 20rem placeholder inside a 288 px column at 320 px.
+      <div className="grid max-w-content grid-cols-1 gap-4" role="status" aria-label="Loading workspace">
         <Skeleton className="h-7 w-64 max-w-full" />
         <Skeleton className="h-4 w-80 max-w-full" />
         <Skeleton className="mt-6 h-32" />

@@ -221,6 +221,7 @@ export function InviteDialog({
           <FormField
             id="invite-email"
             label="Email"
+            required
             type="email"
             autoComplete="off"
             value={email}
@@ -231,6 +232,7 @@ export function InviteDialog({
           <SelectField
             id="invite-role"
             label="Role"
+            required
             value={role}
             disabled={send.isPending}
             onChange={(event) => setRole(event.target.value as InvitationRole)}

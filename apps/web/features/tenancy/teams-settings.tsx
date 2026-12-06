@@ -2,6 +2,7 @@
 import { teamNameInput } from "@folio/contracts/tenancy";
 import { Ellipsis, Plus, Users, X } from "lucide-react";
 import { type RefObject, useCallback, useRef, useState } from "react";
+import { ComboboxField } from "../../components/shared/combobox-field";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
@@ -222,6 +223,7 @@ function TeamCard({
       )}
       {canManage && (
         <form
+          noValidate
           className="flex flex-wrap items-end gap-2 border-t border-border-subtle bg-surface-subtle px-4 py-3"
           onSubmit={(event) => {
             event.preventDefault();
@@ -237,25 +239,19 @@ function TeamCard({
             );
           }}
         >
-          <div className="grid min-w-0 flex-1 basis-56 gap-1">
-            <label htmlFor={`add-${team.teamId}`} className="text-xs font-semibold">
-              Add a member
-            </label>
-            <select
-              id={`add-${team.teamId}`}
-              value={pick}
-              disabled={busy || candidates.length === 0}
-              onChange={(event) => setPick(event.target.value)}
-              className="h-10 w-full min-w-0 cursor-pointer rounded-control border border-border bg-surface px-3 font-sans text-sm text-ink disabled:cursor-not-allowed disabled:bg-surface-muted"
-            >
-              <option value="">{candidates.length ? "Choose an active member" : "Every active member is in this team"}</option>
-              {candidates.map((m) => (
-                <option key={m.membershipId} value={m.membershipId}>
-                  {m.name} · {roleLabel[m.role]}
-                </option>
-              ))}
-            </select>
-          </div>
+          <ComboboxField
+            id={`add-${team.teamId}`}
+            label="Add a member"
+            required
+            className="flex-1 basis-56"
+            value={pick}
+            onChange={setPick}
+            disabled={busy || candidates.length === 0}
+            placeholder={candidates.length ? "Choose an active member" : "Every active member is in this team"}
+            searchPlaceholder="Search members"
+            emptyText="No member matches."
+            options={candidates.map((m) => ({ value: m.membershipId, label: m.name, detail: `· ${roleLabel[m.role]}` }))}
+          />
           <Button type="submit" disabled={!pick || busy}>
             {put.isPending && put.variables?.membershipId === pick ? "Adding…" : "Add"}
           </Button>
@@ -371,6 +367,7 @@ function TeamNameDialog({
           <FormField
             id="team-name"
             label="Team name"
+            required
             value={name}
             maxLength={400}
             disabled={save.isPending}

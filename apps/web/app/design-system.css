@@ -103,8 +103,11 @@ a:active { color: var(--action-active); }
 .secondary-action:hover:where(:enabled) { background: var(--surface-muted); }
 .secondary-action:active:where(:enabled) { background: var(--border-subtle); }
 .secondary-action:disabled { color: var(--ink-muted); cursor: wait; }
-.field { display: grid; gap: var(--space-2); min-width: 0; }
+.field { display: grid; gap: var(--space-2); min-width: 0; align-content: start; }
 .field label { font-size: var(--text-small); font-weight: var(--weight-label); }
+/* D55: every required field's label carries a red asterisk. CSS-generated with empty alternative text, so the
+   label's accessible name stays "Email", not "Email *"; the input's `required` state is announced instead. */
+.label-required::after { content: "*" / ""; color: var(--danger); margin-inline-start: 0.125rem; }
 .field-control { position: relative; display: grid; min-width: 0; }
 .field input {
   min-width: 0;

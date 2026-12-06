@@ -188,7 +188,7 @@ Only expose implemented and authorized functionality.
 
 ## 9. Forms and data presentation
 
-Forms must have persistent labels, helpful placeholders, meaningful validation messages and clear submission feedback.
+Forms must have persistent labels, helpful placeholders, meaningful validation messages and clear submission feedback. Every required field shows a red `*` after its label, in every form (D56); forms that also have optional fields state "Fields marked * are required." The marker never replaces the field's `required` state for assistive technology.
 
 Apply consistent validation for:
 

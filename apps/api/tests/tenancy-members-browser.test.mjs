@@ -1,3 +1,4 @@
+import { choose } from "./combobox.mjs";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -106,11 +107,11 @@ test("TC-TEN-009 members, invitations, teams and acceptance in Chromium", async 
   await createDialog.getByRole("button", { name: "Create team" }).click();
   await page.getByText(`Team “North ${xss}” created.`).waitFor();
   const team = page.getByRole("region", { name: `North ${xss}` });
-  await team.getByLabel("Add a member").selectOption({ label: `Mo ${xss} · Manager` });
-  await team.getByRole("button", { name: "Add" }).click();
+  await choose(page, team, "Add a member", "Mo", `Mo ${xss} · Manager`);
+  await team.getByRole("button", { name: "Add", exact: true }).click();
   await team.getByText(`Mo ${xss}`, { exact: true }).waitFor();
-  await team.getByLabel("Add a member").selectOption({ label: "Rae <b>Rep</b> · Rep" });
-  await team.getByRole("button", { name: "Add" }).click();
+  await choose(page, team, "Add a member", "Rae", "Rae <b>Rep</b> · Rep");
+  await team.getByRole("button", { name: "Add", exact: true }).click();
   await team.getByText("Rae <b>Rep</b>", { exact: true }).waitFor();
   // AC-TEN-044 in the UI: the manager toggle is offered for the Manager only.
   assert.equal(await team.getByRole("checkbox", { name: "Team manager" }).count(), 1);
@@ -128,7 +129,7 @@ test("TC-TEN-009 members, invitations, teams and acceptance in Chromium", async 
   await repPage.reload();
   await repPage.getByRole("heading", { name: `North ${xss}` }).waitFor();
   assert.equal(await repPage.getByRole("checkbox").count(), 0);
-  assert.equal(await repPage.getByLabel("Add a member").count(), 0);
+  assert.equal(await repPage.getByRole("button", { name: "Add a member", exact: true }).count(), 0);
 
   // Members: names as text, emails for the Owner only, teams column.
   await page.goto(`${base}/members`);

@@ -3,9 +3,9 @@ import { createWorkspaceInput } from "@folio/contracts/tenancy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { FormField } from "../../components/shared/form-field";
-import { SelectField } from "../../components/shared/select-field";
+import { ComboboxField } from "../../components/shared/combobox-field";
 import { AuthLayout } from "../auth/public";
 import { ApiFailure, failureMessage } from "./api";
 import { browserRegion, browserTimeZone, currencies, regions, timeZones } from "./options";
@@ -31,6 +31,7 @@ export function Onboarding() {
   const options = useMemo(() => ({ currencies: currencies(), zones: timeZones(), regions: regions() }), []);
   const {
     register,
+    control,
     handleSubmit,
     setError,
     setValue,
@@ -82,6 +83,7 @@ export function Onboarding() {
         Your team&apos;s customers, deals and activity stay private to this workspace. You will be its Owner.
       </p>
       <form noValidate onSubmit={submit}>
+        <p className="m-0 text-sm text-ink-muted">Fields marked * are required.</p>
         {failure && (
           <p role="alert" className="m-0">
             {failureMessage(failure)}
@@ -97,33 +99,59 @@ export function Onboarding() {
           {...register("name")}
           error={errors.name?.message}
         />
-        <SelectField
-          id="workspace-currency"
-          label="Currency"
-          emptyLabel="Choose a currency"
-          options={options.currencies}
-          hint="Used for deal amounts. It can change until the first deal is created."
-          required
-          {...register("currency")}
-          error={errors.currency?.message}
+        <Controller
+          control={control}
+          name="currency"
+          render={({ field }) => (
+            <ComboboxField
+              id="workspace-currency"
+              label="Currency"
+              required
+              value={field.value}
+              onChange={field.onChange}
+              options={options.currencies}
+              placeholder="Choose a currency"
+              searchPlaceholder="Search code or name"
+              emptyText="No currency matches."
+              hint="Used for deal amounts. It can change until the first deal is created."
+              error={errors.currency?.message}
+            />
+          )}
         />
-        <SelectField
-          id="workspace-timezone"
-          label="Time zone"
-          options={options.zones}
-          hint="Due dates and reports follow this time zone."
-          required
-          {...register("timezone")}
-          error={errors.timezone?.message}
+        <Controller
+          control={control}
+          name="timezone"
+          render={({ field }) => (
+            <ComboboxField
+              id="workspace-timezone"
+              label="Time zone"
+              required
+              value={field.value}
+              onChange={field.onChange}
+              options={options.zones}
+              searchPlaceholder="Search city or offset"
+              emptyText="No time zone matches."
+              hint="Due dates and reports follow this time zone."
+              error={errors.timezone?.message}
+            />
+          )}
         />
-        <SelectField
-          id="workspace-region"
-          label="Default phone country (optional)"
-          emptyLabel="No default"
-          options={options.regions}
-          hint="Suggested when someone enters a phone number without a country code."
-          {...register("defaultPhoneRegion")}
-          error={errors.defaultPhoneRegion?.message}
+        <Controller
+          control={control}
+          name="defaultPhoneRegion"
+          render={({ field }) => (
+            <ComboboxField
+              id="workspace-region"
+              label="Default phone country (optional)"
+              value={field.value}
+              onChange={field.onChange}
+              options={[{ value: "", label: "No default" }, ...options.regions]}
+              searchPlaceholder="Search countries"
+              emptyText="No country matches."
+              hint="Suggested when someone enters a phone number without a country code."
+              error={errors.defaultPhoneRegion?.message}
+            />
+          )}
         />
         <button className="primary-action" type="submit" disabled={create.isPending}>
           {create.isPending ? "Creating workspace…" : "Create workspace"}

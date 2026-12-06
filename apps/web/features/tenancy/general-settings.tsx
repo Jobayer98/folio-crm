@@ -2,11 +2,11 @@
 import { updateWorkspaceInput } from "@folio/contracts/tenancy";
 import { Info } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { PageHeader } from "../../components/shared/page-header";
-import { SelectField } from "../../components/shared/select-field";
+import { ComboboxField } from "../../components/shared/combobox-field";
 import { Toast } from "../../components/shared/toast";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
@@ -75,6 +75,7 @@ function SettingsForm({ workspace, canEdit, reload }: { workspace: Workspace; ca
   const options = useMemo(() => ({ currencies: currencies(), zones: timeZones(), regions: regions() }), []);
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
@@ -132,6 +133,7 @@ function SettingsForm({ workspace, canEdit, reload }: { workspace: Workspace; ca
       <h2 id="general-title" className="sr-only">
         General
       </h2>
+      {canEdit && <p className="m-0 text-sm text-ink-muted">Fields marked * are required.</p>}
       {!canEdit && (
         <p className="m-0 flex items-start gap-2 rounded-control border border-border-subtle bg-surface-subtle p-3 text-sm text-ink-muted">
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -149,40 +151,71 @@ function SettingsForm({ workspace, canEdit, reload }: { workspace: Workspace; ca
         <FormField
           id="settings-name"
           label="Workspace name"
+          required
           maxLength={400}
           hint={length > 180 ? `${length} of 200 characters` : undefined}
           {...register("name")}
           error={errors.name?.message}
         />
-        <SelectField
-          id="settings-currency"
-          label="Currency"
-          options={options.currencies}
-          disabled={locked || !canEdit || update.isPending}
-          hint={
-            locked
-              ? "Locked because deals already use this currency."
-              : "Used for deal amounts. It can change until the first deal is created."
-          }
-          {...register("currency")}
-          error={errors.currency?.message}
+        <Controller
+          control={control}
+          name="currency"
+          render={({ field }) => (
+            <ComboboxField
+              id="settings-currency"
+              label="Currency"
+              required
+              value={field.value}
+              onChange={field.onChange}
+              options={options.currencies}
+              searchPlaceholder="Search code or name"
+              emptyText="No currency matches."
+              disabled={locked || !canEdit || update.isPending}
+              hint={
+                locked
+                  ? "Locked because deals already use this currency."
+                  : "Used for deal amounts. It can change until the first deal is created."
+              }
+              error={errors.currency?.message}
+            />
+          )}
         />
-        <SelectField
-          id="settings-timezone"
-          label="Time zone"
-          options={options.zones}
-          hint="Due dates and reports follow this time zone."
-          {...register("timezone")}
-          error={errors.timezone?.message}
+        <Controller
+          control={control}
+          name="timezone"
+          render={({ field }) => (
+            <ComboboxField
+              id="settings-timezone"
+              label="Time zone"
+              required
+              value={field.value}
+              onChange={field.onChange}
+              options={options.zones}
+              searchPlaceholder="Search city or offset"
+              emptyText="No time zone matches."
+              disabled={!canEdit || update.isPending}
+              hint="Due dates and reports follow this time zone."
+              error={errors.timezone?.message}
+            />
+          )}
         />
-        <SelectField
-          id="settings-region"
-          label="Default phone country"
-          emptyLabel="No default"
-          options={options.regions}
-          hint="Suggested when someone enters a phone number without a country code."
-          {...register("defaultPhoneRegion")}
-          error={errors.defaultPhoneRegion?.message}
+        <Controller
+          control={control}
+          name="defaultPhoneRegion"
+          render={({ field }) => (
+            <ComboboxField
+              id="settings-region"
+              label="Default phone country"
+              value={field.value}
+              onChange={field.onChange}
+              options={[{ value: "", label: "No default" }, ...options.regions]}
+              searchPlaceholder="Search countries"
+              emptyText="No country matches."
+              disabled={!canEdit || update.isPending}
+              hint="Suggested when someone enters a phone number without a country code."
+              error={errors.defaultPhoneRegion?.message}
+            />
+          )}
         />
       </fieldset>
       {canEdit && (

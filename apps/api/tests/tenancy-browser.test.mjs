@@ -1,3 +1,4 @@
+import { choose, chosen } from "./combobox.mjs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -139,8 +140,8 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   await page.waitForURL(/\/onboarding$/);
   const createButton = page.getByRole("button", { name: "Create workspace" });
   await createButton.waitFor();
-  assert.equal(await page.getByLabel("Time zone").inputValue(), "Europe/Berlin");
-  assert.equal(await page.getByLabel("Default phone country (optional)").inputValue(), "GB");
+  assert.match(await chosen(page, "Time zone"), /^Europe\/Berlin \(UTC/);
+  assert.equal(await chosen(page, "Default phone country (optional)"), "United Kingdom");
   await snap("onboarding-1440");
   await createButton.click();
   await page.getByText("Enter a name.").waitFor();
@@ -150,7 +151,7 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   await snap("onboarding-375");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByLabel("Workspace name").fill("Northwind Studio");
-  await page.getByLabel("Currency").selectOption("EUR");
+  await choose(page, page, "Currency", "eur", /^EUR · Euro$/);
   await createButton.click();
   await page.waitForURL(/\/w\/[0-9a-f-]{36}$/);
   const alpha = page.url().split("/").at(-1);
@@ -193,7 +194,7 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   const name = page.getByLabel("Workspace name");
   await name.waitFor();
   await name.fill("Northwind Studio GmbH");
-  await page.getByLabel("Default phone country").selectOption("DE");
+  await choose(page, page, "Default phone country", "germ", "Germany");
   await page.getByRole("button", { name: "Save changes" }).click();
   await page.getByText("Settings saved.").waitFor();
   await snap("settings-saved-1440");

@@ -5,7 +5,7 @@ type Props = ComponentProps<"input"> & {
   id: string;
   label: string;
   error?: string | undefined;
-  /** Guidance shown under the field, before any error. */
+  /** Guidance shown under the field; an error replaces it while it shows. A `required` field shows a red `*` (D55). */
   hint?: string | undefined;
 };
 export function FormField({ id, label, error, hint, type, ...props }: Props) {
@@ -13,7 +13,9 @@ export function FormField({ id, label, error, hint, type, ...props }: Props) {
   const password = type === "password";
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={props.required ? "label-required" : undefined}>
+        {label}
+      </label>
       <div className="field-control">
         <input
           {...props}
@@ -21,7 +23,7 @@ export function FormField({ id, label, error, hint, type, ...props }: Props) {
           type={password && visible ? "text" : type}
           aria-invalid={Boolean(error)}
           aria-describedby={
-            [props["aria-describedby"], hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined
+            [props["aria-describedby"], hint && !error && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined
           }
         />
         {password && (
@@ -37,7 +39,7 @@ export function FormField({ id, label, error, hint, type, ...props }: Props) {
           </button>
         )}
       </div>
-      {hint && (
+      {hint && !error && (
         <span className="field-hint" id={`${id}-hint`}>
           {hint}
         </span>

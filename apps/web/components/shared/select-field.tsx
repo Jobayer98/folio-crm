@@ -17,10 +17,11 @@ type Props = Omit<ComponentProps<"select">, "children"> & {
  * screen-reader support without extra dependencies (DESIGN.md, Components).
  */
 export function SelectField({ id, label, options, emptyLabel, hint, error, className, ...props }: Props) {
-  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
+  // A `required` select shows the red `*` (D55) through the label's class.
+  const describedBy = [hint && !error && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
-    <div className="grid min-w-0 gap-2">
-      <label htmlFor={id} className="text-sm font-semibold">
+    <div className="grid min-w-0 content-start gap-2">
+      <label htmlFor={id} className={cn("text-sm font-semibold", props.required && "label-required")}>
         {label}
       </label>
       <select
@@ -40,7 +41,7 @@ export function SelectField({ id, label, options, emptyLabel, hint, error, class
           </option>
         ))}
       </select>
-      {hint && (
+      {hint && !error && (
         <span id={`${id}-hint`} className="text-sm text-ink-muted">
           {hint}
         </span>

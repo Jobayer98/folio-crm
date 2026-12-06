@@ -265,6 +265,7 @@ function RoleDialog({
         }}
       >
         <form
+          noValidate
           className="grid gap-5"
           onSubmit={(event) => {
             event.preventDefault();
@@ -279,6 +280,7 @@ function RoleDialog({
           <SelectField
             id={`role-${member.membershipId}`}
             label="Role"
+            required
             value={role}
             onChange={(event) => setRole(event.target.value as WorkspaceRole)}
             options={roles.map((value) => ({ value, label: roleLabel[value] }))}
