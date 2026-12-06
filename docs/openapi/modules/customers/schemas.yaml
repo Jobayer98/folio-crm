@@ -186,7 +186,7 @@ Contact:
   type: object
   description: >-
     A person the workspace deals with (Customers §F). Optional text fields are null when not set; every value is
-    plain text and is rendered as text by clients (AC-CUS-026). At least one of firstName and lastName is set. The
+    plain text and is rendered as text by clients (AC-CUS-026). New contacts have a lastName and an email or phone (D62); contacts created before D62 may lack them until edited. The
     company link is shown per BR-CUS-020: companyId and companyName are set only when the viewer can see the linked
     company; companyRestricted is true when the contact is linked to a company the viewer cannot see.
   required: [id, firstName, lastName, email, phone, jobTitle, companyId, companyName, companyArchived, companyRestricted, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
@@ -280,8 +280,10 @@ ContactListResponse:
 CreateContactInput:
   type: object
   additionalProperties: false
+  required: [lastName]
   description: >-
-    At least one of firstName and lastName (BR-CUS-011). Omitted optional fields are not set. Text is trimmed; an
+    lastName is required, and so is at least one of email and phone (BR-CUS-011, D62: 400 with the field error under
+    lastName or emailOrPhone). Omitted optional fields are not set. Text is trimmed; an
     empty optional value is stored as null. email keeps its display form; it is compared lowercase for uniqueness
     (BR-CUS-014) and must be at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the
     workspace's default phone region; without either, or when the number is not valid for that region, the request
@@ -296,8 +298,9 @@ CreateContactInput:
       description: Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters.
     lastName:
       type: string
-      nullable: true
+      minLength: 1
       maxLength: 200
+      description: Required (D62). Trimmed, at most 200 code points.
     email:
       type: string
       nullable: true
@@ -329,7 +332,7 @@ UpdateContactInput:
   minProperties: 2
   description: >-
     An omitted field is unchanged; null clears an optional field or unlinks the company. Same field rules as
-    CreateContactInput; at least one of firstName and lastName must remain. A new companyId must name an active
+    CreateContactInput; lastName can change but never be cleared, and an email or phone must remain (D62). A new companyId must name an active
     company the caller can see. ownerMembershipId reassigns the contact and needs contacts.reassign: a Manager moves
     records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an
     unassigned contact to themselves. Archived contacts stay editable (BR-CUS-021).
@@ -344,7 +347,7 @@ UpdateContactInput:
       maxLength: 200
     lastName:
       type: string
-      nullable: true
+      minLength: 1
       maxLength: 200
     email:
       type: string

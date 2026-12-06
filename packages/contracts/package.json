@@ -9,7 +9,8 @@
     },
     "./auth": "./dist/auth.js",
     "./tenancy": "./dist/tenancy.js",
-    "./customers": "./dist/customers.js"
+    "./customers": "./dist/customers.js",
+    "./leads": "./dist/leads.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

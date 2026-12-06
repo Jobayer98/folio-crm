@@ -10,11 +10,12 @@ import { AuthModule } from "./auth/module.js";
 import { PlatformModule } from "./platform/module.js";
 import { TenancyModule } from "./tenancy/module.js";
 import { CustomersModule } from "./customers/module.js";
+import { LeadsModule } from "./leads/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { assignRequestId, errorReference } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule],
 })
 class ApiModule {}
 
@@ -55,6 +56,7 @@ export function openapi(app: INestApplication) {
     .addTag("auth", "Public account registration and email verification.")
     .addTag("tenancy", "Workspaces, settings, memberships, invitations and teams.")
     .addTag("customers", "Companies and contacts inside a workspace.")
+    .addTag("leads", "Leads: capture, assignment and status changes inside a workspace.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -68,14 +70,15 @@ export function openapi(app: INestApplication) {
     "RegisterInput", "VerifyInput", "LoginInput", "ForgotPasswordInput", "ResetPasswordInput", "SessionCommand",
     "CreateWorkspaceInput", "UpdateWorkspaceInput", "UpdateMembershipInput", "CreateInvitationInput",
     "InvitationTokenInput", "TeamNameInput", "TeamMemberInput", "CreateCompanyInput", "UpdateCompanyInput",
-    "RestoreCompanyInput", "CreateContactInput", "UpdateContactInput", "RestoreContactInput",
+    "RestoreCompanyInput", "CreateContactInput", "UpdateContactInput", "RestoreContactInput", "CreateLeadInput",
+    "UpdateLeadInput", "AssignLeadInput", "TransitionLeadInput", "RestoreLeadInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;
   }
   const update = document.components?.schemas?.UpdateWorkspaceInput;
   if (update && !("$ref" in update)) update.minProperties = 2;
-  for (const name of ["UpdateCompanyInput", "UpdateContactInput"]) {
+  for (const name of ["UpdateCompanyInput", "UpdateContactInput", "UpdateLeadInput"]) {
     const recordUpdate = document.components?.schemas?.[name];
     if (recordUpdate && !("$ref" in recordUpdate)) recordUpdate.minProperties = 2;
   }

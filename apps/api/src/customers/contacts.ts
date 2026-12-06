@@ -1,6 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
-  contactNameMessage,
+  contactMethodField,
+  contactMethodMessage,
+  lastNameMessage,
   type ContactSort,
   type CreateContactInput,
   type ListContactsQuery,
@@ -272,11 +274,14 @@ export class Contacts {
         if (input.companyId !== null) await this.lockLinkable(tx, caller.workspaceId, scope, input.companyId);
         next.companyId = input.companyId;
       }
-      // BR-CUS-011: at least one name remains after the change.
-      const firstName = next.firstName === undefined ? current.firstName : next.firstName;
-      const lastName = next.lastName === undefined ? current.lastName : next.lastName;
-      if (!firstName && !lastName) {
-        throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { firstName: contactNameMessage });
+      // BR-CUS-011, D62: after a field change the contact still has a last name and an email or phone. A contact
+      // created before D62 must be completed when its fields are next edited; reassigning alone does not require it.
+      const after = <F extends EditableField>(field: F) => (next[field] === undefined ? current[field] : next[field]);
+      if (Object.keys(next).length > 0 && !after("lastName")) {
+        throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { lastName: lastNameMessage });
+      }
+      if (Object.keys(next).length > 0 && !after("email") && !after("phone")) {
+        throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { [contactMethodField]: contactMethodMessage });
       }
       let owner: string | null | undefined;
       if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {

@@ -398,8 +398,8 @@ contacts:
     operationId: createContact
     summary: Create a contact
     description: >-
-      Workspace-scoped command for contacts.create (every role). At least one of firstName and lastName is required
-      (BR-CUS-011). companyId links one company the caller can see; a missing, foreign or invisible company is 404
+      Workspace-scoped command for contacts.create (every role). lastName and at least one of email and phone are
+      required (BR-CUS-011, D62). companyId links one company the caller can see; a missing, foreign or invisible company is 404
       (AC-CUS-011, AC-CUS-012) and an archived one is 409 COMPANY_ARCHIVED (AC-CUS-020). An email already used by an
       active contact in the workspace, visible or not, is 409 EMAIL_IN_USE with no detail about that contact
       (BR-CUS-001, AC-CUS-008). Owner rules as in CreateContactInput. Audited as contact.created. Requires the

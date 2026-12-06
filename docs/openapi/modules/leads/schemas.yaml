@@ -1,0 +1,240 @@
+Lead:
+  type: object
+  description: >-
+    An enquiry that is not a customer yet (Leads §F). Optional text fields are null when not set; every value is plain
+    text and is rendered as text by clients (AC-LEA-031). New leads have a lastName and an email or phone (BR-LEA-010,
+    D62); leads created before D62 may lack them until edited. Its display name is the first and last name, else the company name, else the email,
+    else the phone (BR-LEA-020). disqualificationReason is set exactly when DISQUALIFIED; the converted fields exactly
+    when CONVERTED (set by conversion, M05).
+  required: [id, firstName, lastName, companyName, email, phone, source, status, disqualificationReason, ownerMembershipId, ownerName, convertedAt, convertedContactId, convertedCompanyId, convertedDealId, archivedAt, version, createdAt, updatedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    firstName:
+      type: string
+      nullable: true
+      maxLength: 200
+    lastName:
+      type: string
+      nullable: true
+      maxLength: 200
+    companyName:
+      type: string
+      nullable: true
+      maxLength: 200
+    email:
+      type: string
+      nullable: true
+      maxLength: 254
+      description: The display address as entered, trimmed. Lead emails are not unique (BR-LEA-011).
+    phone:
+      type: string
+      nullable: true
+      pattern: "^\\+[1-9][0-9]{1,14}$"
+      description: E.164 (BR-CUS-013).
+    source:
+      type: string
+      nullable: true
+      enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]
+    status:
+      type: string
+      enum: [NEW, CONTACTED, QUALIFIED, CONVERTED, DISQUALIFIED]
+    disqualificationReason:
+      type: string
+      nullable: true
+      maxLength: 500
+      description: Free text, line breaks kept; set exactly when status is DISQUALIFIED (BR-LEA-014).
+    ownerMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+      description: null when the lead is unassigned (visible to Owner and Admin only).
+    ownerName:
+      type: string
+      nullable: true
+      maxLength: 200
+      description: The owner's display name from Tenancy (describeMembers); null when unassigned.
+    convertedAt:
+      type: string
+      format: date-time
+      nullable: true
+    convertedContactId:
+      type: string
+      format: uuid
+      nullable: true
+    convertedCompanyId:
+      type: string
+      format: uuid
+      nullable: true
+    convertedDealId:
+      type: string
+      format: uuid
+      nullable: true
+    archivedAt:
+      type: string
+      format: date-time
+      nullable: true
+    version:
+      type: integer
+      minimum: 1
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+LeadResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/Lead"
+LeadListResponse:
+  type: object
+  required: [data, nextCursor, total]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "./schemas.yaml#/Lead"
+    nextCursor:
+      type: string
+      nullable: true
+      description: Opaque; valid only with the same workspace, filters and sort. null on the last page.
+    total:
+      type: integer
+      minimum: 0
+      description: Leads matching the filters inside the viewer's scope (D61). Hidden leads never count.
+CreateLeadInput:
+  type: object
+  additionalProperties: false
+  required: [lastName]
+  description: >-
+    lastName is required, and so is at least one of email and phone (BR-LEA-010, D62: 400 with the field error under
+    lastName or emailOrPhone). companyName is optional (B2C leads have none). Omitted optional fields are not
+    set. Text is trimmed; an empty optional value is stored as null. email keeps its display form, at most 254 bytes.
+    Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without
+    either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is
+    never stored. source is one of BR-LEA-012 or null (AC-LEA-003). ownerMembershipId omitted means the creator;
+    null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their
+    scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005).
+  properties:
+    firstName:
+      type: string
+      nullable: true
+      maxLength: 200
+      description: Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters.
+    lastName:
+      type: string
+      minLength: 1
+      maxLength: 200
+    companyName:
+      type: string
+      nullable: true
+      maxLength: 200
+      description: Free text; not linked to a company record.
+    email:
+      type: string
+      nullable: true
+      maxLength: 254
+    phone:
+      type: string
+      nullable: true
+      maxLength: 32
+    phoneRegion:
+      type: string
+      pattern: "^[A-Z]{2}$"
+      description: ISO 3166-1 alpha-2 region for phone input without a leading +.
+    source:
+      type: string
+      nullable: true
+      enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]
+    ownerMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+UpdateLeadInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  description: >-
+    An omitted field is unchanged; null clears it. Same field rules as CreateLeadInput; lastName can change but never be
+    cleared, and an email or phone must remain (D62). Status and owner are not editable here (transitionLead, assignLead).
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    firstName:
+      type: string
+      nullable: true
+      maxLength: 200
+      description: Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters.
+    lastName:
+      type: string
+      minLength: 1
+      maxLength: 200
+    companyName:
+      type: string
+      nullable: true
+      maxLength: 200
+      description: Free text; not linked to a company record.
+    email:
+      type: string
+      nullable: true
+      maxLength: 254
+    phone:
+      type: string
+      nullable: true
+      maxLength: 32
+    phoneRegion:
+      type: string
+      pattern: "^[A-Z]{2}$"
+      description: ISO 3166-1 alpha-2 region for phone input without a leading +.
+    source:
+      type: string
+      nullable: true
+      enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]
+AssignLeadInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, ownerMembershipId]
+  description: The new owner's membership ID, or null to unassign (Owner and Admin only).
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    ownerMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+TransitionLeadInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, toStatus]
+  description: >-
+    toStatus is checked against BR-LEA-013; CONVERTED is never accepted here (409 INVALID_TRANSITION). reason is
+    required for DISQUALIFIED (1–500 code points, line breaks kept) and refused with any other status.
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    toStatus:
+      type: string
+      enum: [NEW, CONTACTED, QUALIFIED, CONVERTED, DISQUALIFIED]
+    reason:
+      type: string
+      maxLength: 500
+RestoreLeadInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647

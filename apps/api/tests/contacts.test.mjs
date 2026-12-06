@@ -46,7 +46,17 @@ test("Contacts against PostgreSQL and Redis", async (t) => {
 
   const list = (as, query = "", workspaceId = ws.id) =>
     call("GET", T.contacts, { path: `${path(T.contacts, { workspaceId })}${query}`, as });
-  const create = (as, body, options = {}) => call("POST", T.contacts, { path: path(T.contacts, { workspaceId: ws.id }), as, body, ...options });
+  /**
+   * D62 minimum for fixtures: a last name, and a phone when the body gives neither email nor phone. Tests of the
+   * rule itself use `createRaw`, which sends the body exactly as written.
+   */
+  const complete = (body) => ({
+    lastName: "Person",
+    ...(body.email === undefined && body.phone === undefined ? { phone: "+4930901820" } : {}),
+    ...body,
+  });
+  const createRaw = (as, body, options = {}) => call("POST", T.contacts, { path: path(T.contacts, { workspaceId: ws.id }), as, body, ...options });
+  const create = (as, body, options = {}) => createRaw(as, complete(body), options);
   const get = (as, contactId, workspaceId = ws.id) => call("GET", T.contact, { path: path(T.contact, { workspaceId, contactId }), as });
   const update = (as, contactId, body, options = {}) =>
     call("PATCH", T.contact, { path: path(T.contact, { workspaceId: ws.id, contactId }), as, body, ...options });
@@ -81,15 +91,29 @@ test("Contacts against PostgreSQL and Redis", async (t) => {
     });
   });
 
-  await t.test("AC-CUS-003 and BR-CUS-011 name rules: one name is enough; neither, blanks or too long fail", async () => {
-    assert.equal((await create(owner, { lastName: "Okafor" })).body.data.firstName, null, "last name only");
-    assert.equal((await create(owner, { firstName: `${"é".repeat(199)}😀` })).status, 201, "200 code points");
-    for (const body of [{}, { firstName: "  ", lastName: "" }, { firstName: null, lastName: null }, { email: "only@example.test" }]) {
-      const res = await create(owner, body);
-      assert.deepEqual([res.status, res.body.error.code], [400, "INVALID_INPUT"], JSON.stringify(body));
-      assert.ok(res.body.error.details.firstName, JSON.stringify(body));
+  await t.test("AC-CUS-003, BR-CUS-011 and D62 required fields: a last name, and an email or phone", async () => {
+    // The minimum passes: last name plus email, plus phone, or plus both; the first name stays optional.
+    for (const body of [{ lastName: "Okafor", email: "min1@example.test" }, { lastName: "Okafor", phone: "+4930901821" }, { lastName: "Okafor", email: "min2@example.test", phone: "+4930901822" }]) {
+      const res = await createRaw(owner, body);
+      assert.deepEqual([res.status, res.body.data.firstName], [201, null], JSON.stringify(body));
     }
-    for (const body of [{ firstName: "x".repeat(201) }, { lastName: "bad\u0007" }, { firstName: "A", jobTitle: "x".repeat(201) }]) {
+    // Missing or blank last name: 400 under lastName, whatever else is given.
+    for (const body of [{}, { firstName: "Sam", email: "a@example.test" }, { lastName: "", email: "a@example.test" }, { lastName: "   ", phone: "+4930901823" }, { lastName: null, email: "a@example.test" }, { lastName: 42, email: "a@example.test" }]) {
+      const res = await createRaw(owner, body);
+      assert.deepEqual([res.status, res.body.error.code, typeof res.body.error.details.lastName], [400, "INVALID_INPUT", "string"], JSON.stringify(body));
+    }
+    // Neither email nor phone (missing, blank, whitespace or null): 400 under emailOrPhone, naming the group.
+    for (const body of [{ lastName: "Okafor" }, { lastName: "Okafor", email: " " }, { lastName: "Okafor", phone: "  " }, { lastName: "Okafor", email: null, phone: null }, { firstName: "Sam", lastName: "Okafor", jobTitle: "CEO" }]) {
+      const res = await createRaw(owner, body);
+      assert.deepEqual([res.status, res.body.error.details.emailOrPhone], [400, "Enter an email address or a phone number."], JSON.stringify(body));
+    }
+    // An invalid phone does not count as a contact method: the phone error is reported.
+    assert.equal(typeof (await createRaw(owner, { lastName: "Okafor", phone: "12345", phoneRegion: "GB" })).body.error.details.phone, "string");
+    assert.equal(await count("select count(*) from contacts where last_name = 'Okafor' and first_name is null and workspace_id = $1", [ws.id]), 3, "only the three valid ones");
+    // Bounds: 200 code points pass (astral characters count once), 201 fail; control characters fail.
+    assert.equal((await create(owner, { lastName: `${"é".repeat(199)}😀` })).status, 201, "200 code points");
+    assert.equal((await create(owner, { firstName: `${"é".repeat(199)}😀` })).status, 201, "first name 200 code points");
+    for (const body of [{ firstName: "x".repeat(201) }, { lastName: "x".repeat(201) }, { lastName: "bad\u0007" }, { firstName: "A", jobTitle: "x".repeat(201) }]) {
       assert.equal((await create(owner, body)).status, 400, JSON.stringify(body).slice(0, 40));
     }
     assert.equal((await create(owner, { firstName: "Extra", workspaceId: ws.id })).status, 400, "strict input");
@@ -98,11 +122,30 @@ test("Contacts against PostgreSQL and Redis", async (t) => {
       admin.query("insert into contacts (workspace_id, first_name, last_name) values ($1, null, null)", [ws.id]),
       (error) => error.code === "23514",
     );
-    // An edit may not remove the last name left (BR-CUS-011).
-    const solo = (await create(owner, { firstName: "Solo" })).body.data;
-    const emptied = await update(owner, solo.id, { expectedVersion: 1, firstName: null });
-    assert.deepEqual([emptied.status, typeof emptied.body.error.details.firstName], [400, "string"]);
-    assert.equal((await update(owner, solo.id, { expectedVersion: 1, firstName: null, lastName: "Solo" })).status, 200);
+    // Edits: the last name can change but never be cleared; the last remaining email or phone cannot be cleared.
+    const solo = (await createRaw(owner, { firstName: "Solo", lastName: "Contact", email: "solo@example.test" })).body.data;
+    for (const body of [{ lastName: null }, { lastName: "" }, { lastName: "  " }]) {
+      const res = await update(owner, solo.id, { expectedVersion: 1, ...body });
+      assert.deepEqual([res.status, typeof res.body.error.details.lastName], [400, "string"], JSON.stringify(body));
+    }
+    const noMethod = await update(owner, solo.id, { expectedVersion: 1, email: null });
+    assert.deepEqual([noMethod.status, typeof noMethod.body.error.details.emailOrPhone], [400, "string"]);
+    assert.equal((await update(owner, solo.id, { expectedVersion: 1, email: null, phone: null })).status, 400);
+    const swapped = await update(owner, solo.id, { expectedVersion: 1, email: null, phone: "+4930901824" });
+    assert.deepEqual([swapped.status, swapped.body.data.email, swapped.body.data.phone], [200, null, "+4930901824"]);
+    assert.equal((await update(owner, solo.id, { expectedVersion: 2, firstName: null, lastName: "Renamed" })).body.data.lastName, "Renamed");
+    assert.equal((await get(owner, solo.id)).body.data.version, 3, "refused edits changed nothing");
+    // A contact created before D62 (no last name, no email or phone) is completed on its next edit; archiving,
+    // reassigning and restoring it still work.
+    const { rows: [legacy] } = await admin.query("insert into contacts (workspace_id, first_name, owner_membership_id) values ($1, 'Legacy', $2) returning id", [ws.id, repId]);
+    const incomplete = await update(owner, legacy.id, { expectedVersion: 1, jobTitle: "Buyer" });
+    assert.deepEqual([incomplete.status, typeof incomplete.body.error.details.lastName], [400, "string"]);
+    assert.equal((await update(owner, legacy.id, { expectedVersion: 1, lastName: "Contact" })).body.error.details.emailOrPhone.length > 0, true);
+    assert.equal((await update(owner, legacy.id, { expectedVersion: 1, ownerMembershipId: otherRepId })).status, 200, "reassign needs no fields");
+    assert.equal((await archive(owner, legacy.id, 2)).status, 204);
+    assert.equal((await restore(owner, legacy.id, 3)).status, 200);
+    const completed = await update(owner, legacy.id, { expectedVersion: 4, lastName: "Contact", phone: "+4930901825" });
+    assert.deepEqual([completed.status, completed.body.data.lastName], [200, "Contact"]);
   });
 
   await t.test("AC-CUS-005 phone: national input with region GB stored as E.164; no region and invalid input fail", async () => {
@@ -270,10 +313,10 @@ test("Contacts against PostgreSQL and Redis", async (t) => {
     const same = await update(owner, contact.id, { expectedVersion: 2, lastName: stored.lastName });
     assert.deepEqual([same.status, same.body.data.version, (await audit(contact.id)).length], [200, 2, before]);
     assert.equal((await update(owner, contact.id, { expectedVersion: 2 })).status, 400, "at least one change");
-    const changed = await update(owner, contact.id, { expectedVersion: 2, email: "Race.Person@Example.test", phone: "+4930901820" });
+    const changed = await update(owner, contact.id, { expectedVersion: 2, email: "Race.Person@Example.test", phone: "+442079460018" });
     assert.deepEqual((await audit(contact.id)).at(-1).changes, {
       email: { old: null, new: "Race.Person@Example.test" },
-      phone: { old: null, new: "+4930901820" },
+      phone: { old: "+4930901820", new: "+442079460018" },
     });
     assert.equal(changed.body.data.version, 3);
   });

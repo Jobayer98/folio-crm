@@ -182,3 +182,26 @@ test("TC-CUS-006 every Customers route declares permissions that exist in the ta
     "restore:companies.archive", "restore:contacts.archive", "update:companies.update", "update:contacts.update",
   ]);
 });
+
+// AC-TEN-057 for Leads (M04-C03): every Leads route runs the workspace pipeline with a permission from the table;
+// only archive opts in to a command query (expectedVersion, D54).
+test("TC-LEA-007 every Leads route declares permissions that exist in the table", async () => {
+  const { LeadsModule } = await import("../dist/leads/module.js");
+  const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, LeadsModule);
+  const declared = [];
+  for (const controller of controllers) {
+    assert.match(Reflect.getMetadata(PATH_METADATA, controller), /:workspaceId/);
+    for (const name of Object.getOwnPropertyNames(controller.prototype)) {
+      const handler = controller.prototype[name];
+      if (name === "constructor" || typeof handler !== "function" || typeof Reflect.getMetadata(PATH_METADATA, handler) !== "string") continue;
+      const permissionsOfRoute = declaredPermissions(handler);
+      for (const permission of permissionsOfRoute) assert.ok(permissions.includes(permission), `${name}: ${permission}`);
+      const query = declaredCommandQuery(handler);
+      declared.push(`${name}:${permissionsOfRoute.join("|")}${query.length ? `?${query.join("&")}` : ""}`);
+    }
+  }
+  assert.deepEqual(declared.sort(), [
+    "archive:leads.archive?expectedVersion", "assign:leads.assign", "create:leads.create", "get:leads.read",
+    "list:leads.read", "restore:leads.archive", "transition:leads.update", "update:leads.update",
+  ]);
+});

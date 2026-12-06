@@ -1,0 +1,268 @@
+"use client";
+import { formatPhone } from "@folio/contracts/customers";
+import { isCorrection, isFinalLead, leadName, leadTransitions } from "@folio/contracts/leads";
+import { Archive, Check, ChevronLeft, Ellipsis } from "lucide-react";
+import Link from "next/link";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ErrorState } from "../../components/shared/error-state";
+import { Toast } from "../../components/shared/toast";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
+import { Skeleton } from "../../components/ui/skeleton";
+import { cn } from "../../lib/cn";
+import { ApiFailure, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { leadsApi, type Lead, type LeadStatus } from "./api";
+import { sourceLabel, statusLabel, statusTone } from "./labels";
+import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
+import { useLead, useLeadCommand } from "./queries";
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const progress: LeadStatus[] = ["NEW", "CONTACTED", "QUALIFIED"];
+
+/**
+ * Lead detail (Leads §J, wireframe C03). Open leads show a status control with only the allowed next steps
+ * (BR-LEA-013), labelling steps back as corrections; final leads show a read-only banner (BR-LEA-015) with the
+ * disqualification reason as text (AC-LEA-031). Convert arrives with M05-C03.
+ */
+export function LeadDetail() {
+  const workspaceId = useWorkspaceId();
+  const { leadId } = useParams<{ leadId: string }>();
+  const lead = useLead(workspaceId, leadId);
+  const membership = useMembership(workspaceId);
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [toast, setToast] = useState<string | null>(null);
+  const dismiss = useCallback(() => setToast(null), []);
+  const [action, setAction] = useState<LeadAction | null>(null);
+  const more = useRef<HTMLButtonElement | null>(null);
+  const move = useLeadCommand(workspaceId, ({ target, to }: { target: Lead; to: LeadStatus }) =>
+    leadsApi.transition(workspaceId, target, to),
+  );
+
+  useEffect(() => {
+    if (params.get("created") !== "1") return;
+    setToast("Lead created.");
+    router.replace(pathname);
+  }, [params, pathname, router]);
+
+  const back = (
+    <Link href={`/w/${workspaceId}/leads`} className="inline-flex items-center gap-1 text-sm font-medium no-underline">
+      <ChevronLeft className="size-4" aria-hidden="true" />
+      Leads
+    </Link>
+  );
+
+  if (lead.isError) {
+    const missing = lead.error instanceof ApiFailure && lead.error.status === 404;
+    return (
+      <div className="grid max-w-6xl gap-6">
+        {back}
+        {missing ? (
+          <div className="grid justify-items-center gap-2 rounded-control border border-dashed border-border-subtle px-6 py-10 text-center">
+            <h1 className="m-0 text-base font-semibold">Lead not found</h1>
+            <p className="m-0 text-sm text-ink-muted">It may have been removed, or you don't have access to it.</p>
+          </div>
+        ) : (
+          <ErrorState
+            message={failureMessage(lead.error)}
+            requestId={lead.error instanceof ApiFailure ? lead.error.requestId : undefined}
+            onRetry={() => void lead.refetch()}
+          />
+        )}
+      </div>
+    );
+  }
+  if (!lead.data || !membership.data) {
+    return (
+      <div className="grid max-w-6xl grid-cols-1 gap-6" role="status" aria-label="Loading lead">
+        {back}
+        <Skeleton className="h-7 w-72 max-w-full" />
+        <Skeleton className="h-48" />
+      </div>
+    );
+  }
+
+  const data = lead.data;
+  const me = membership.data;
+  const name = leadName(data);
+  const actions = leadActions(me.permissions, data);
+  const open = !isFinalLead(data.status);
+  const menuActions = actions.filter((a) => a === "archive");
+  const owner = data.ownerName ? `${data.ownerName}${data.ownerMembershipId === me.membershipId ? " (you)" : ""}` : "Unassigned";
+  const nextSteps = leadTransitions[data.status].filter((to) => to !== "DISQUALIFIED");
+  const moveFailure = move.error;
+  const stale = moveFailure instanceof ApiFailure && moveFailure.status === 409;
+
+  return (
+    <div className="grid max-w-6xl min-w-0 gap-6">
+      {back}
+      {data.archivedAt && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-subtle p-4 text-sm">
+          <p className="m-0 flex min-w-0 items-start gap-2">
+            <Archive className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden="true" />
+            <span>
+              <strong>This lead is archived.</strong> It is hidden from the lead list.
+            </span>
+          </p>
+          {actions.includes("restore") && <Button onClick={() => setAction("restore")}>Restore lead</Button>}
+        </div>
+      )}
+      {data.status === "DISQUALIFIED" && (
+        <div role="status" className="rounded-control border border-border-subtle bg-surface-subtle p-4 text-sm [overflow-wrap:anywhere]">
+          <strong>Disqualified:</strong> <span className="whitespace-pre-line">{data.disqualificationReason}</span>
+          <span className="mt-1 block text-ink-muted">This lead is read-only. It can still be archived.</span>
+        </div>
+      )}
+      {data.status === "CONVERTED" && (
+        <div role="status" className="rounded-control border border-transparent bg-success-tint p-4 text-sm text-success">
+          <strong>Converted{data.convertedAt ? ` on ${dateFormat.format(new Date(data.convertedAt))}` : ""}.</strong> This lead is
+          read-only. It can still be archived.
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border-subtle pb-5">
+        <div className="grid min-w-0 flex-[1_1_20rem] gap-2">
+          <h1 className="m-0 text-xl font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{name}</h1>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+            <Badge tone={statusTone[data.status]}>{statusLabel[data.status]}</Badge>
+            {data.companyName && (data.firstName || data.lastName) && <span className="[overflow-wrap:anywhere]">{data.companyName}</span>}
+            {data.source && <span>Source: {sourceLabel[data.source]}</span>}
+            <Badge className="max-w-full truncate">Owner: {owner}</Badge>
+            {data.archivedAt && <Badge tone="warning">Archived</Badge>}
+          </div>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          {actions.includes("edit") && <Button onClick={() => setAction("edit")}>Edit</Button>}
+          {actions.includes("assign") && (
+            <Button onClick={() => setAction("assign")}>{data.ownerMembershipId ? "Reassign…" : "Assign…"}</Button>
+          )}
+          {menuActions.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button ref={more} size="icon" aria-label={`More actions for ${name}`}>
+                  <Ellipsis aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem className="text-danger" onSelect={() => setAction("archive")}>
+                  Archive…
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+      </div>
+
+      {open && (
+        <section aria-labelledby="lead-status" className="grid gap-4 rounded-control border border-border-subtle p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 id="lead-status" className="m-0 text-base font-semibold">
+              Status
+            </h2>
+            <ol aria-label="Lead progress" className="m-0 flex list-none flex-wrap gap-5 p-0">
+              {progress.map((step, index) => {
+                const reached = progress.indexOf(data.status) >= index;
+                return (
+                  <li key={step} aria-current={data.status === step ? "step" : undefined} className="flex items-center gap-2 text-sm font-medium">
+                    <span
+                      className={cn(
+                        "inline-flex size-4 items-center justify-center rounded-full border-2 border-border",
+                        reached && "border-action bg-action text-on-brand",
+                      )}
+                      aria-hidden="true"
+                    >
+                      {reached && <Check className="size-3" />}
+                    </span>
+                    {statusLabel[step]}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          {moveFailure !== null && (
+            <ErrorState
+              tone={stale ? "warning" : "danger"}
+              message={
+                stale
+                  ? "This lead changed since you loaded it, so its status was not changed. The latest version is shown."
+                  : failureMessage(moveFailure)
+              }
+              requestId={moveFailure instanceof ApiFailure ? moveFailure.requestId : undefined}
+            />
+          )}
+          {actions.includes("edit") && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-ink-muted">Move to:</span>
+              {nextSteps.map((to) => (
+                <Button
+                  key={to}
+                  disabled={move.isPending}
+                  onClick={() =>
+                    move.mutate(
+                      { target: data, to },
+                      {
+                        onSuccess: () => setToast(`Status changed to ${statusLabel[to]}.`),
+                        onError: () => void lead.refetch(),
+                      },
+                    )
+                  }
+                >
+                  {isCorrection(data.status, to) ? `Back to ${statusLabel[to]} (correction)` : statusLabel[to]}
+                </Button>
+              ))}
+              {actions.includes("disqualify") && (
+                <Button variant="ghost" className="text-danger" disabled={move.isPending} onClick={() => setAction("disqualify")}>
+                  Disqualify…
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      <section aria-labelledby="lead-details" className="rounded-control border border-border-subtle p-5">
+        <h2 id="lead-details" className="m-0 mb-4 text-base font-semibold">
+          Details
+        </h2>
+        <dl className="m-0 grid gap-x-6 gap-y-4 md:grid-cols-2">
+          <Item label="First name">{data.firstName}</Item>
+          <Item label="Last name">{data.lastName}</Item>
+          <Item label="Company name">{data.companyName}</Item>
+          <Item label="Source">{data.source && sourceLabel[data.source]}</Item>
+          <Item label="Email">{data.email && <a href={`mailto:${data.email}`}>{data.email}</a>}</Item>
+          <Item label="Phone">{data.phone && <a href={`tel:${data.phone}`}>{formatPhone(data.phone)}</a>}</Item>
+          <Item label="Owner">{owner}</Item>
+          <Item label="Created">{dateFormat.format(new Date(data.createdAt))}</Item>
+          <Item label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Item>
+        </dl>
+      </section>
+
+      <LeadActionDialogs
+        workspaceId={workspaceId}
+        lead={data}
+        action={action}
+        onClose={() => setAction(null)}
+        returnFocusTo={more}
+        onDone={(message: string, saved?: Lead) => {
+          setAction(null);
+          setToast(message);
+          move.reset();
+          if (!saved) void lead.refetch();
+        }}
+      />
+      <Toast message={toast} onDismiss={dismiss} />
+    </div>
+  );
+}
+
+function Item({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-medium text-ink-muted">{label}</dt>
+      <dd className="m-0 mt-0.5 text-sm [overflow-wrap:anywhere]">{children || <span className="text-ink-subtle">—</span>}</dd>
+    </div>
+  );
+}

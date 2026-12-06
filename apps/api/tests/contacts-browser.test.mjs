@@ -20,7 +20,7 @@ const xss = "<img src=x onerror=alert(1)>";
 // (AC-CUS-013), a company's visible contacts without a count (AC-CUS-014), archive and the restore conflict
 // (AC-CUS-021), filters in the URL, markup rendered as text (the C02 side of AC-CUS-026) and no sideways scroll.
 test("TC-CUS-007 contacts list, detail and form in Chromium", async (t) => {
-  const { admin, user, workspace, cleanup } = await startStack(t, "folio_contacts_ui_test");
+  const { admin, user, workspace, count, cleanup } = await startStack(t, "folio_contacts_ui_test");
   const app = await createApp();
   await app.listen(0, "127.0.0.1");
   cleanup.push(() => app.close());
@@ -92,20 +92,30 @@ test("TC-CUS-007 contacts list, detail and form in Chromium", async (t) => {
   await page.getByRole("heading", { name: "No contacts yet" }).waitFor();
   await page.getByRole("button", { name: "New contact" }).first().click();
   const form = page.getByRole("dialog", { name: "New contact" });
-  // The name pair is one required group: "Name" carries the red * and the hint; neither input is marked alone.
+  // D62: Last name carries the red *; "Email or phone" is one required group with its own * and hint; First name
+  // and the email and phone inputs carry no marker of their own.
   await form.getByText("Fields marked * are required.").waitFor();
-  const legendMarker = await page.evaluate(() => getComputedStyle(document.querySelector("legend.label-required"), "::after").content);
-  assert.match(legendMarker, /\*/);
-  await form.getByText("A first name, a last name or both.").waitFor();
-  assert.equal(await form.getByLabel("First name").getAttribute("aria-required"), null);
-  // Tabbing past an empty first name does not flag it; submitting does (AC-CUS-003).
-  await form.getByLabel("First name").focus();
-  await form.getByLabel("Last name").focus();
-  assert.equal(await form.getByText("Enter a first or last name.").count(), 0);
+  const marker = (selector) => page.evaluate((sel) => getComputedStyle(document.querySelector(sel), "::after").content, selector);
+  assert.match(await marker('label[for="contact-last-name"]'), /\*/);
+  assert.equal(await marker('label[for="contact-first-name"]'), "none");
+  assert.equal(await marker('label[for="contact-email"]'), "none");
+  await form.getByRole("group", { name: "Email or phone" }).waitFor();
+  assert.match(await marker("legend.label-required"), /\*/);
+  await form.getByText("Enter an email address, a phone number or both.").waitFor();
+  // Tabbing past an empty email does not flag the group; submitting does, after the last name (AC-CUS-003).
+  await form.getByLabel("Email").focus();
+  await form.getByLabel("Job title").focus();
+  assert.equal(await form.getByText("Enter an email address or a phone number.").count(), 0);
   await form.getByRole("button", { name: "Create contact" }).click();
-  await form.getByText("Enter a first or last name.").waitFor();
+  await form.getByText("Enter a last name.").waitFor();
+  assert.equal(await form.getByLabel("Last name").getAttribute("aria-invalid"), "true");
   await form.getByLabel("Last name").fill("Okafor");
-  await form.getByText("Enter a first or last name.").waitFor({ state: "detached" });
+  await form.getByText("Enter a last name.").waitFor({ state: "detached" });
+  await form.getByRole("button", { name: "Create contact" }).click();
+  await form.getByText("Enter an email address or a phone number.").waitFor();
+  await form.getByLabel("Email").fill("x");
+  await form.getByText("Enter an email address or a phone number.").waitFor({ state: "detached" });
+  assert.equal(await count("select count(*) from contacts where workspace_id = $1", [ws.id]), 0, "nothing saved by refused submits");
   await form.getByLabel("Email").fill("not-an-email");
   await form.getByLabel("Job title").focus();
   await form.getByText("Enter a valid email address.").waitFor();
@@ -147,12 +157,13 @@ test("TC-CUS-007 contacts list, detail and form in Chromium", async (t) => {
   await page.getByRole("button", { name: "New contact" }).first().click();
   const second = page.getByRole("dialog", { name: "New contact" });
   await second.getByLabel("First name").fill("Copy");
+  await second.getByLabel("Last name").fill("Copy");
   await second.getByLabel("Email").fill("sam@example.test");
   await second.getByRole("button", { name: "Create contact" }).click();
   await second.getByText("Another active contact already uses this email address.").first().waitFor();
   assert.equal(await second.getByLabel("Email").getAttribute("aria-invalid"), "true");
   assert.ok(!(await second.textContent()).includes("Okafor"), "the conflict names nobody");
-  await second.getByLabel("Email").fill("");
+  await second.getByLabel("Email").fill("copy@example.test");
   await second.getByRole("button", { name: "Create contact" }).click();
   await page.getByText("Contact created.").waitFor();
 
@@ -207,6 +218,7 @@ test("TC-CUS-007 contacts list, detail and form in Chromium", async (t) => {
   assert.equal(await chosen(fromCompany, "Company"), "Northwind Traders");
   await fromCompany.getByLabel("First name").fill("Ana");
   await fromCompany.getByLabel("Last name").fill("Lima");
+  await fromCompany.getByLabel("Email").fill("ana@northwind.test");
   await fromCompany.getByRole("button", { name: "Create contact" }).click();
   await page.getByText("Contact created.").waitFor();
   await section.getByRole("link", { name: "Ana Lima" }).waitFor();

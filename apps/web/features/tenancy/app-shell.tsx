@@ -4,6 +4,7 @@ import {
   Building2,
   ChevronRight,
   House,
+  Inbox,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -48,6 +49,7 @@ const navigation: NavItem[] = [
   { href: "", label: "Home", icon: House },
   { href: "/companies", label: "Companies", icon: Building2, permission: "companies.read" },
   { href: "/contacts", label: "Contacts", icon: UsersRound, permission: "contacts.read" },
+  { href: "/leads", label: "Leads", icon: Inbox, permission: "leads.read" },
   {
     href: "/settings",
     label: "Settings",

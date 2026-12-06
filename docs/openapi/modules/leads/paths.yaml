@@ -1,0 +1,405 @@
+leads:
+  get:
+    tags: [leads]
+    operationId: listLeads
+    summary: List visible leads
+    description: >-
+      Workspace-scoped read for leads.read. Returns only leads inside the viewer's scope (Owner and Admin: all,
+      including unassigned; Manager: own plus their managed teams' members'; Rep: own). Pages of 25 by default, at
+      most 100, sorted by sort and direction with the ID as tie-breaker; the default is newest first. name sorts by
+      the display name (BR-LEA-020). Page either by number (page, 1-based) or by cursor (valid only for the same
+      workspace, filters and sort); both together is 400. total counts the leads matching the filters inside the
+      viewer's scope only (D61). status may repeat (any of the values); owner takes a membership ID, or unassigned
+      (Owner and Admin only; for other roles it returns no rows); source is one of BR-LEA-012. q matches first name,
+      last name, full name, company name or email, case-insensitive, with %, _ and \ matched literally. archived
+      defaults to false (archived leads hidden, AC-LEA-017); true lists only archived leads; all lists both.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, maxLength: 512}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [createdAt, updatedAt, name], default: createdAt}
+      - name: direction
+        in: query
+        required: false
+        schema: {type: string, enum: [asc, desc], default: desc}
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: array
+          maxItems: 5
+          items: {type: string, enum: [NEW, CONTACTED, QUALIFIED, CONVERTED, DISQUALIFIED]}
+      - name: owner
+        in: query
+        required: false
+        schema: {type: string, pattern: "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"}
+      - name: source
+        in: query
+        required: false
+        schema: {type: string, enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]}
+      - name: q
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 100}
+      - name: archived
+        in: query
+        required: false
+        schema: {type: string, enum: ["false", "true", all], default: "false"}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000}
+    responses:
+      "200":
+        description: One page of leads.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/LeadListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [leads]
+    operationId: createLead
+    summary: Capture a lead
+    description: >-
+      Workspace-scoped command for leads.create (every role). The lead starts as NEW (REQ-LEA-001). lastName and at
+      least one of email and phone are required; companyName is optional (BR-LEA-010, D62, AC-LEA-002). Email and phone follow
+      the contact rules (BR-LEA-011), but lead emails are not unique. Owner rules as in CreateLeadInput (403 for an
+      owner the caller may not choose, AC-LEA-005; 400 for an inactive member). Audited as lead.created. Requires the
+      configured Origin and CSRF proof. JSON only, no query parameters.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/CreateLeadInput"}
+          example: {firstName: "Jordan", lastName: "Price", companyName: "Brightside Bakery", phone: "07700 900123", phoneRegion: "GB", source: "PHONE"}
+    responses:
+      "201":
+        description: The new lead, NEW, version 1.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/LeadResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+lead:
+  get:
+    tags: [leads]
+    operationId: getLead
+    summary: Get a lead
+    description: >-
+      Workspace-scoped read for leads.read. Archived leads stay readable by direct link within scope. A converted lead
+      carries the IDs it produced (BR-LEA-019; set by conversion from M05). A lead outside the viewer's scope, of
+      another workspace or missing returns 404. No query parameters.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/LeadId"
+    responses:
+      "200":
+        description: The lead with its version, status and owner.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/LeadResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  patch:
+    tags: [leads]
+    operationId: updateLead
+    summary: Edit a lead
+    description: >-
+      Workspace-scoped command for leads.update on an open lead (NEW, CONTACTED or QUALIFIED) inside the caller's
+      edit scope (Owner and Admin: all; Manager: scope; Rep: own). A Converted or Disqualified lead returns 409
+      LEAD_FINAL (BR-LEA-015, AC-LEA-013). Optimistic concurrency on expectedVersion: a stale version gets 409
+      VERSION_CONFLICT and nothing changes (AC-LEA-007). lastName can change but not be cleared, and an email or phone must remain
+      (BR-LEA-010, D62).
+      Status and owner change only through transitionLead and assignLead. A request whose values equal the stored
+      ones returns the lead without a new version or audit entry. Audited as lead.updated. Requires the configured
+      Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/LeadId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/UpdateLeadInput"}
+          example: {expectedVersion: 2, email: "jordan@brightside.example"}
+    responses:
+      "200":
+        description: The lead after the change.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/LeadResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  delete:
+    tags: [leads]
+    operationId: archiveLead
+    summary: Archive a lead
+    description: >-
+      Workspace-scoped command for leads.archive (Owner and Admin: all; Manager: scope), for a lead in any status,
+      final ones included (REQ-LEA-005). Never deletes: sets archivedAt, and the lead leaves the default list
+      (AC-LEA-017). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an
+      archived lead returns 409 ALREADY_ARCHIVED. Audited as lead.archived. Requires the configured Origin and CSRF
+      proof; no body.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/LeadId"
+      - name: expectedVersion
+        in: query
+        required: true
+        schema: {type: integer, minimum: 1, maximum: 2147483647}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "204":
+        description: Archived.
+        headers:
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+leadAssign:
+  post:
+    tags: [leads]
+    operationId: assignLead
+    summary: Assign or reassign a lead
+    description: >-
+      Workspace-scoped command for leads.assign (Owner, Admin, Manager; a Rep gets 403, AC-LEA-012) on an open lead
+      inside the caller's scope. Managers assign to members in their scope (403 otherwise); Owner and Admin to any
+      active member or null (unassign). Nobody, including Owner and Admin, assigns an unassigned lead to themselves
+      (403, BR-LEA-016, AC-LEA-011); unassigned leads are outside every Manager's scope, so a Manager gets 404
+      (AC-LEA-033). A deactivated member is 400 (AC-LEA-014). A final lead is 409 LEAD_FINAL. Optimistic concurrency
+      on expectedVersion. Assigning the current owner returns the lead unchanged. Audited as lead.reassigned. Requires
+      the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/LeadId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/AssignLeadInput"}
+          example: {expectedVersion: 3, ownerMembershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b"}
+    responses:
+      "200":
+        description: The lead with its new owner.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/LeadResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+leadTransition:
+  post:
+    tags: [leads]
+    operationId: transitionLead
+    summary: Change a lead's status
+    description: >-
+      Workspace-scoped command for leads.update on a lead inside the caller's edit scope. Allowed changes (BR-LEA-013):
+      NEW to CONTACTED or QUALIFIED, CONTACTED to QUALIFIED, the corrections CONTACTED to NEW and QUALIFIED to
+      CONTACTED, and NEW, CONTACTED or QUALIFIED to DISQUALIFIED with a reason of 1–500 code points (BR-LEA-014,
+      400 without it; a reason with any other status is 400). Every other pair, and any request for CONVERTED,
+      returns 409 INVALID_TRANSITION (AC-LEA-008, AC-LEA-010). A Converted or Disqualified lead returns 409
+      LEAD_FINAL (AC-LEA-013). Optimistic concurrency on expectedVersion. Audited as lead.status-changed, or
+      lead.disqualified with the reason recorded as changed without its text (AC-LEA-032). Requires the configured
+      Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/LeadId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/TransitionLeadInput"}
+          example: {expectedVersion: 2, toStatus: "DISQUALIFIED", reason: "Budget frozen until Q3."}
+    responses:
+      "200":
+        description: The lead in its new status.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/LeadResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+leadRestore:
+  post:
+    tags: [leads]
+    operationId: restoreLead
+    summary: Restore an archived lead
+    description: >-
+      Workspace-scoped command for leads.archive, the same rights as archiving. Clears archivedAt; the status is
+      unchanged. A stale expectedVersion gets 409 VERSION_CONFLICT; a lead that is not archived gets 409 NOT_ARCHIVED.
+      Audited as lead.restored. Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/LeadId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/RestoreLeadInput"}
+          example: {expectedVersion: 4}
+    responses:
+      "200":
+        description: The restored lead.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/LeadResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

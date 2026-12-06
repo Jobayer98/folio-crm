@@ -62,3 +62,10 @@ ContactId:
   schema:
     type: "string"
     format: "uuid"
+LeadId:
+  name: "leadId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

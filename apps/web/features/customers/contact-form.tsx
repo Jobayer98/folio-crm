@@ -1,7 +1,9 @@
 "use client";
 import {
   contactFieldRules,
-  contactNameMessage,
+  contactMethodField,
+  contactMethodMessage,
+  lastNameMessage,
   createContactInput,
   updateContactInput,
 } from "@folio/contracts/customers";
@@ -16,6 +18,7 @@ import { afterGesture } from "../../lib/after-gesture";
 import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
 import { contactsApi, type Contact, type CreateContactBody, type UpdateContactBody } from "./api";
 import { CompanyPicker } from "./company-picker";
+import { ContactMethodGroup } from "./contact-method";
 import { useOwnerOptions } from "./owners";
 import { PhoneFields, checkPhone } from "./phone-fields";
 import { useContactCommand } from "./queries";
@@ -93,6 +96,8 @@ export function ContactFormDialog({
   const defaultRegion = settings.data?.defaultPhoneRegion ?? "";
   const editing = Boolean(contact);
   const [failure, setFailure] = useState<unknown>(null);
+  // D62: the email-or-phone group's error (it belongs to neither field alone).
+  const [methodError, setMethodError] = useState<string>();
   const initialCompanyName = contact
     ? contact.companyRestricted
       ? "Restricted company"
@@ -116,6 +121,7 @@ export function ContactFormDialog({
       reset(fromContact(contact, defaultRegion, company));
       setCompanyName(initialCompanyName);
       setFailure(null);
+      setMethodError(undefined);
     }
   }, [open, contact, defaultRegion, company, reset, initialCompanyName]);
 
@@ -129,14 +135,14 @@ export function ContactFormDialog({
 
   const fail = (field: Field, message: string, focus: boolean) => setError(field, { message }, { shouldFocus: focus });
   // D55: a field is checked when the user leaves it, after the gesture that moved focus has finished; once shown, an
-  // error updates as the user types. The name rule (one of two) is checked on submit, so tabbing past an empty first
-  // name never flags it.
+  // error updates as the user types. The email-or-phone rule (one of two) is checked on submit, so tabbing past an
+  // empty email never flags it.
   const checked = (field: Field, validate: (value: string) => true | string) =>
     register(field, {
       validate,
       onBlur: () => afterGesture(() => void trigger(field)),
       onChange: () => {
-        if (field === "lastName" && errors.firstName?.message === contactNameMessage) clearErrors("firstName");
+        if (field === "email" || field === "phone") setMethodError(undefined);
         if (errors[field]) void trigger(field);
       },
     });
@@ -144,11 +150,17 @@ export function ContactFormDialog({
 
   const submit = handleSubmit((values) => {
     setFailure(null);
-    if (!values.firstName.trim() && !values.lastName.trim()) return fail("firstName", contactNameMessage, true);
+    // D62: a last name, and an email or phone. Contacts created before D62 are completed when edited.
+    if (!values.lastName.trim()) return fail("lastName", lastNameMessage, true);
+    if (!values.email.trim() && !values.phone.trim()) {
+      setMethodError(contactMethodMessage);
+      return document.getElementById("contact-email")?.focus();
+    }
     const phone = values.phone.trim();
     // The fields both bodies share; an emptied optional field is sent as null when editing, omitted when creating.
     const changes: Omit<UpdateContactBody, "expectedVersion"> = {};
-    for (const field of ["firstName", "lastName", "email", "jobTitle"] as const) {
+    if (!contact || dirtyFields.lastName) changes.lastName = values.lastName;
+    for (const field of ["firstName", "email", "jobTitle"] as const) {
       if (contact && !dirtyFields[field]) continue;
       const value = values[field];
       if (value.trim()) changes[field] = value;
@@ -169,6 +181,7 @@ export function ContactFormDialog({
           kind: "create",
           body: {
             ...changes,
+            lastName: values.lastName,
             ...(owners.me?.role !== "REP" && values.owner !== SELF
               ? { ownerMembershipId: values.owner === UNASSIGNED ? null : values.owner }
               : {}),
@@ -180,6 +193,7 @@ export function ContactFormDialog({
       // Field rules already passed, so only the "nothing changed" rule can fail here: close without a request.
       if (parsed.error.issues.every((issue) => issue.path[0] === "body")) return onOpenChange(false);
       parsed.error.issues.forEach((issue, index) => {
+        if (issue.path[0] === contactMethodField) setMethodError(issue.message);
         const field = formField(String(issue.path[0]));
         if (field) fail(field, issue.message, index === 0);
       });
@@ -196,6 +210,7 @@ export function ContactFormDialog({
         setFailure(error);
         if (error instanceof ApiFailure) {
           for (const [name, message] of Object.entries(error.details)) {
+            if (name === contactMethodField) setMethodError(message);
             const field = formField(name);
             if (field) fail(field, message, false);
           }
@@ -231,10 +246,7 @@ export function ContactFormDialog({
             />
           )}
           <fieldset disabled={pending} className="m-0 grid min-w-0 gap-5 border-0 p-0">
-            {/* BR-CUS-011: neither name is required alone, so the pair is marked as one required group (D56). */}
-            <fieldset aria-describedby="contact-name-hint" className="m-0 grid min-w-0 gap-2 border-0 p-0">
-              <legend className="label-required mb-2 p-0 text-sm font-semibold">Name</legend>
-              <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid gap-5 md:grid-cols-2">
               <FormField
                 id="contact-first-name"
                 label="First name"
@@ -246,44 +258,43 @@ export function ContactFormDialog({
               <FormField
                 id="contact-last-name"
                 label="Last name"
+                required
                 autoComplete="off"
                 maxLength={400}
                 {...checked("lastName", rule("lastName"))}
                 error={errors.lastName?.message}
               />
-              </div>
-              <span id="contact-name-hint" className="text-sm text-ink-muted">
-                A first name, a last name or both.
-              </span>
-            </fieldset>
-            <FormField
-              id="contact-email"
-              label="Email"
-              type="email"
-              inputMode="email"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={320}
-              {...checked("email", rule("email"))}
-              error={errors.email?.message}
-            />
-            <Controller
-              control={control}
-              name="phoneRegion"
-              render={({ field }) => (
-                <PhoneFields
-                  idPrefix="contact"
-                  region={field.value}
-                  onRegionChange={(next) => {
-                    field.onChange(next);
-                    if (getValues("phone").trim()) void trigger("phone");
-                  }}
-                  regionError={errors.phoneRegion?.message}
-                  phone={checked("phone", phoneRule)}
-                  phoneError={errors.phone?.message}
-                />
-              )}
-            />
+            </div>
+            <ContactMethodGroup idPrefix="contact" error={methodError}>
+              <FormField
+                id="contact-email"
+                label="Email"
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={320}
+                {...checked("email", rule("email"))}
+                error={errors.email?.message}
+              />
+              <Controller
+                control={control}
+                name="phoneRegion"
+                render={({ field }) => (
+                  <PhoneFields
+                    idPrefix="contact"
+                    region={field.value}
+                    onRegionChange={(next) => {
+                      field.onChange(next);
+                      if (getValues("phone").trim()) void trigger("phone");
+                    }}
+                    regionError={errors.phoneRegion?.message}
+                    phone={checked("phone", phoneRule)}
+                    phoneError={errors.phone?.message}
+                  />
+                )}
+              />
+            </ContactMethodGroup>
             <FormField
               id="contact-job-title"
               label="Job title"

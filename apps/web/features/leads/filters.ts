@@ -1,0 +1,53 @@
+import { leadSources, leadStatuses } from "@folio/contracts/leads";
+import { pageSizes, type LeadFilters, type LeadSource, type LeadStatus, type PageSize } from "./api";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Newest enquiries first (Leads wireframe C03). */
+export const defaultFilters: LeadFilters = {
+  q: "",
+  status: [],
+  owner: "",
+  source: "",
+  archived: "false",
+  sort: "createdAt",
+  direction: "desc",
+  limit: 20,
+  page: 1,
+};
+
+/** Reads filters from the URL; anything unknown falls back to the default, so a pasted URL never breaks the page. */
+export function readFilters(params: URLSearchParams): LeadFilters {
+  const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>
+    allowed.includes(value as T) ? (value as T) : fallback;
+  const owner = params.get("owner") ?? "";
+  const q = (params.get("q") ?? "").slice(0, 100);
+  const status = [...new Set(params.getAll("status"))].filter((value): value is LeadStatus =>
+    (leadStatuses as readonly string[]).includes(value),
+  );
+  return {
+    q: q.trim() ? q : "",
+    status: leadStatuses.filter((value) => status.includes(value)),
+    owner: owner === "unassigned" || UUID.test(owner) ? owner.toLowerCase() : "",
+    source: pick<LeadSource | "">(params.get("source"), leadSources, ""),
+    archived: pick(params.get("archived"), ["false", "true", "all"] as const, "false"),
+    sort: pick(params.get("sort"), ["createdAt", "updatedAt", "name"] as const, "createdAt"),
+    direction: pick(params.get("direction"), ["asc", "desc"] as const, "desc"),
+    limit: (pageSizes as readonly number[]).includes(Number(params.get("limit"))) ? (Number(params.get("limit")) as PageSize) : 20,
+    page: /^[1-9][0-9]{0,4}$/.test(params.get("page") ?? "") ? Math.min(Number(params.get("page")), 10000) : 1,
+  };
+}
+
+/** Writes only non-default filters, so the plain list has a plain URL; statuses repeat (`status=NEW&status=CONTACTED`). */
+export function writeFilters(filters: LeadFilters): string {
+  const params = new URLSearchParams();
+  for (const status of filters.status) params.append("status", status);
+  for (const key of ["q", "owner", "source", "archived", "sort", "direction", "limit", "page"] as const) {
+    if (filters[key] && filters[key] !== defaultFilters[key]) params.set(key, String(filters[key]));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export const isFiltered = (filters: LeadFilters) =>
+  Boolean(filters.q || filters.owner || filters.source || filters.status.length);

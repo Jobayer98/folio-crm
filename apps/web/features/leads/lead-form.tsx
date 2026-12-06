@@ -1,0 +1,325 @@
+"use client";
+import {
+  contactMethodField,
+  contactMethodMessage,
+  createLeadInput,
+  lastNameMessage,
+  leadFieldRules,
+  updateLeadInput,
+} from "@folio/contracts/leads";
+import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { ComboboxField } from "../../components/shared/combobox-field";
+import { ErrorState } from "../../components/shared/error-state";
+import { FormField } from "../../components/shared/form-field";
+import { SelectField } from "../../components/shared/select-field";
+import { Button } from "../../components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
+import { afterGesture } from "../../lib/after-gesture";
+import { ContactMethodGroup, PhoneFields, checkPhone, useOwnerOptions } from "../customers/public";
+import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
+import { leadsApi, type CreateLeadBody, type Lead, type LeadSource, type UpdateLeadBody } from "./api";
+import { sourceOptions } from "./labels";
+import { useLeadCommand } from "./queries";
+
+interface Values {
+  firstName: string;
+  lastName: string;
+  companyName: string;
+  email: string;
+  phone: string;
+  phoneRegion: string;
+  source: string;
+  owner: string;
+}
+const fields = ["firstName", "lastName", "companyName", "email", "phone", "phoneRegion", "source", "owner"] as const;
+type Field = (typeof fields)[number];
+type RuleField = keyof typeof leadFieldRules;
+const UNASSIGNED = "unassigned";
+const SELF = "";
+
+const fromLead = (lead: Lead | undefined, region: string): Values => ({
+  firstName: lead?.firstName ?? "",
+  lastName: lead?.lastName ?? "",
+  companyName: lead?.companyName ?? "",
+  email: lead?.email ?? "",
+  phone: lead?.phone ?? "",
+  phoneRegion: region,
+  source: lead?.source ?? "",
+  owner: SELF,
+});
+
+const rule = (field: RuleField) => (value: string) => {
+  const result = leadFieldRules[field].safeParse(value);
+  return result.success || (result.error.issues[0]?.message ?? "Check this field.");
+};
+const formField = (name: string): Field | undefined =>
+  name === "ownerMembershipId" ? "owner" : fields.find((field) => field === name);
+
+/**
+ * Capture and edit form for leads (Leads §J, wireframe C03): a 40rem dialog from 768 px, full page below it. Required
+ * (BR-LEA-010, D62): the last name, marked `*`, and an email or phone, marked as one required group; the company name
+ * is optional (B2C leads have none). Fields are checked on leaving them against the shared contract; server field
+ * errors land on the same fields. Editing never changes status or owner.
+ */
+export function LeadFormDialog({
+  workspaceId,
+  lead,
+  open,
+  onOpenChange,
+  onSaved,
+}: {
+  workspaceId: string;
+  lead?: Lead | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSaved: (lead: Lead, created: boolean) => void;
+}) {
+  const settings = useWorkspaceSettings(workspaceId);
+  const owners = useOwnerOptions(workspaceId);
+  const defaultRegion = settings.data?.defaultPhoneRegion ?? "";
+  const editing = Boolean(lead);
+  const [failure, setFailure] = useState<unknown>(null);
+  // D62: the email-or-phone group's error (it belongs to neither field alone).
+  const [methodError, setMethodError] = useState<string>();
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    setError,
+    getValues,
+    trigger,
+    formState: { errors, dirtyFields },
+  } = useForm<Values>({ defaultValues: fromLead(lead, defaultRegion) });
+
+  useEffect(() => {
+    if (open) {
+      reset(fromLead(lead, defaultRegion));
+      setFailure(null);
+      setMethodError(undefined);
+    }
+  }, [open, lead, defaultRegion, reset]);
+
+  const save = useLeadCommand(
+    workspaceId,
+    (command: { kind: "create"; body: CreateLeadBody } | { kind: "update"; id: string; body: UpdateLeadBody }) =>
+      command.kind === "update" ? leadsApi.update(workspaceId, command.id, command.body) : leadsApi.create(workspaceId, command.body),
+  );
+
+  const fail = (field: Field, message: string, focus: boolean) => setError(field, { message }, { shouldFocus: focus });
+  // D55: checked on leaving a field, after the gesture that moved focus has finished.
+  const checked = (field: Field, validate: (value: string) => true | string) =>
+    register(field, {
+      validate,
+      onBlur: () => afterGesture(() => void trigger(field)),
+      onChange: () => {
+        if (field === "email" || field === "phone") setMethodError(undefined);
+        if (errors[field]) void trigger(field);
+      },
+    });
+  const phoneRule = (value: string) => checkPhone(value, getValues("phoneRegion"), lead?.phone);
+
+  const submit = handleSubmit((values) => {
+    setFailure(null);
+    // D62: a last name, and an email or phone. Leads created before D62 are completed when edited.
+    if (!values.lastName.trim()) return fail("lastName", lastNameMessage, true);
+    if (!values.email.trim() && !values.phone.trim()) {
+      setMethodError(contactMethodMessage);
+      return document.getElementById("lead-email")?.focus();
+    }
+    const phone = values.phone.trim();
+    const changes: Omit<UpdateLeadBody, "expectedVersion"> = {};
+    if (!lead || dirtyFields.lastName) changes.lastName = values.lastName;
+    for (const field of ["firstName", "companyName", "email"] as const) {
+      if (lead && !dirtyFields[field]) continue;
+      const value = values[field];
+      if (value.trim()) changes[field] = value;
+      else if (lead) changes[field] = null;
+    }
+    if (!lead || dirtyFields.phone || dirtyFields.phoneRegion) {
+      if (phone) changes.phone = phone;
+      else if (lead) changes.phone = null;
+      if (phone && !phone.startsWith("+") && values.phoneRegion) changes.phoneRegion = values.phoneRegion;
+    }
+    if (!lead || dirtyFields.source) {
+      if (values.source) changes.source = values.source as LeadSource;
+      else if (lead) changes.source = null;
+    }
+    const command = lead
+      ? ({ kind: "update", id: lead.id, body: { ...changes, expectedVersion: lead.version } } as const)
+      : ({
+          kind: "create",
+          body: {
+            ...changes,
+            lastName: values.lastName,
+            ...(owners.me?.role !== "REP" && values.owner !== SELF
+              ? { ownerMembershipId: values.owner === UNASSIGNED ? null : values.owner }
+              : {}),
+          },
+        } as const);
+    const parsed = command.kind === "update" ? updateLeadInput.safeParse(command.body) : createLeadInput.safeParse(command.body);
+    if (!parsed.success) {
+      // Field rules already passed, so only the "nothing changed" rule can fail here: close without a request.
+      if (parsed.error.issues.every((issue) => issue.path[0] === "body")) return onOpenChange(false);
+      parsed.error.issues.forEach((issue, index) => {
+        if (issue.path[0] === contactMethodField) setMethodError(issue.message);
+        const field = formField(String(issue.path[0]));
+        if (field) fail(field, issue.message, index === 0);
+      });
+      return;
+    }
+    save.mutate(command, {
+      onSuccess: (saved) => {
+        if (!saved) return;
+        onOpenChange(false);
+        onSaved(saved, !lead);
+      },
+      onError: (error) => {
+        setFailure(error);
+        if (error instanceof ApiFailure) {
+          for (const [name, message] of Object.entries(error.details)) {
+            const field = formField(name);
+            if (field) fail(field, message, false);
+            if (name === contactMethodField) setMethodError(message);
+          }
+        }
+      },
+    });
+  });
+
+  const ownerChoices = [
+    { value: SELF, label: "Me" },
+    ...owners.options.filter((o) => o.value !== owners.me?.membershipId),
+    ...(owners.canUnassign ? [{ value: UNASSIGNED, label: "Unassigned" }] : []),
+  ];
+  const pending = save.isPending;
+  const finalLead = failure instanceof ApiFailure && failure.code === "LEAD_FINAL";
+  return (
+    <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
+      <DialogContent
+        title={editing ? "Edit lead" : "New lead"}
+        description="Fields marked * are required."
+        className="w-[min(40rem,calc(100vw-2rem))] max-md:inset-0 max-md:h-svh max-md:max-h-none max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none"
+      >
+        <form noValidate onSubmit={submit} className="grid gap-5" aria-label={editing ? "Edit lead" : "New lead"}>
+          {failure !== null && (
+            <ErrorState
+              tone={failure instanceof ApiFailure && failure.status === 409 ? "warning" : "danger"}
+              message={
+                failure instanceof ApiFailure && failure.code === "VERSION_CONFLICT"
+                  ? "Someone else changed this lead. Your changes were not saved. Close this form to see the latest version."
+                  : finalLead
+                    ? "This lead was converted or disqualified meanwhile, so it can't be edited. Close this form to see it."
+                    : failureMessage(failure)
+              }
+              requestId={failure instanceof ApiFailure ? failure.requestId : undefined}
+            />
+          )}
+          <fieldset disabled={pending} className="m-0 grid min-w-0 gap-5 border-0 p-0">
+            <div className="grid gap-5 md:grid-cols-2">
+              <FormField
+                id="lead-first-name"
+                label="First name"
+                autoComplete="off"
+                maxLength={400}
+                {...checked("firstName", rule("firstName"))}
+                error={errors.firstName?.message}
+              />
+              <FormField
+                id="lead-last-name"
+                label="Last name"
+                required
+                autoComplete="off"
+                maxLength={400}
+                {...checked("lastName", rule("lastName"))}
+                error={errors.lastName?.message}
+              />
+            </div>
+            <FormField
+              id="lead-company-name"
+              label="Company name"
+              autoComplete="off"
+              maxLength={400}
+              hint="Optional. Free text, not linked to a company record."
+              {...checked("companyName", rule("companyName"))}
+              error={errors.companyName?.message}
+            />
+            <ContactMethodGroup idPrefix="lead" error={methodError}>
+              <FormField
+                id="lead-email"
+                label="Email"
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={320}
+                {...checked("email", rule("email"))}
+                error={errors.email?.message}
+              />
+              <Controller
+                control={control}
+                name="phoneRegion"
+                render={({ field }) => (
+                  <PhoneFields
+                    idPrefix="lead"
+                    region={field.value}
+                    onRegionChange={(next) => {
+                      field.onChange(next);
+                      if (getValues("phone").trim()) void trigger("phone");
+                    }}
+                    regionError={errors.phoneRegion?.message}
+                    phone={checked("phone", phoneRule)}
+                    phoneError={errors.phone?.message}
+                  />
+                )}
+              />
+            </ContactMethodGroup>
+            <SelectField
+              id="lead-source"
+              label="Source"
+              emptyLabel="Not set"
+              options={sourceOptions}
+              {...register("source")}
+              error={errors.source?.message}
+            />
+            {!editing &&
+              (owners.me?.role === "REP" ? (
+                <p className="m-0 text-sm text-ink-muted">You will own this lead.</p>
+              ) : (
+                <Controller
+                  control={control}
+                  name="owner"
+                  render={({ field }) => (
+                    <ComboboxField
+                      id="lead-owner"
+                      label="Owner"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={ownerChoices}
+                      searchPlaceholder="Search members"
+                      emptyText="No member matches."
+                      hint={
+                        owners.me?.role === "MANAGER"
+                          ? "You or a member of a team you manage."
+                          : "Any active member, or leave it unassigned."
+                      }
+                      error={errors.owner?.message}
+                    />
+                  )}
+                />
+              ))}
+          </fieldset>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button disabled={pending}>Cancel</Button>
+            </DialogClose>
+            <Button type="submit" variant="primary" disabled={pending}>
+              {pending ? (editing ? "Saving…" : "Creating…") : editing ? "Save changes" : "Create lead"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

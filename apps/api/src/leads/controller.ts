@@ -1,0 +1,189 @@
+import { Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req } from "@nestjs/common";
+import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
+import {
+  archiveLeadQuery,
+  assignLeadInput,
+  createLeadInput,
+  leadSources,
+  leadStatuses,
+  listLeadsQuery,
+  restoreLeadInput,
+  transitionLeadInput,
+  updateLeadInput,
+} from "@folio/contracts/leads";
+import type { Request } from "express";
+import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
+import { AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
+import { Leads } from "./leads.js";
+import {
+  AssignLeadInput,
+  CreateLeadInput,
+  LeadListResponse,
+  LeadResponse,
+  RestoreLeadInput,
+  TransitionLeadInput,
+  UpdateLeadInput,
+} from "./types.js";
+
+const ownerPattern = "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$";
+
+/**
+ * Leads (Leads §G, M04-C03). Every route runs the workspace pipeline first (authentication, active membership, role
+ * permission); record visibility, finality, transition and owner rules are enforced by the service.
+ */
+@ApiTags("leads")
+@Controller("api/v1/workspaces/:workspaceId/leads")
+export class LeadsController {
+  constructor(@Inject(Leads) private readonly leads: Leads) {}
+
+  @Get()
+  @RequirePermission("leads.read")
+  @readOperation()
+  @ApiQuery({ name: "page", required: false, schema: { type: "integer", minimum: 1, maximum: 10000 } })
+  @ApiQuery({ name: "archived", required: false, schema: { type: "string", enum: ["false", "true", "all"], default: "false" } })
+  @ApiQuery({ name: "q", required: false, schema: { type: "string", minLength: 1, maxLength: 100 } })
+  @ApiQuery({ name: "source", required: false, schema: { type: "string", enum: [...leadSources] } })
+  @ApiQuery({ name: "owner", required: false, schema: { type: "string", pattern: ownerPattern } })
+  @ApiQuery({
+    name: "status",
+    required: false,
+    schema: { type: "array", maxItems: 5, items: { type: "string", enum: [...leadStatuses] } },
+  })
+  @ApiQuery({ name: "direction", required: false, schema: { type: "string", enum: ["asc", "desc"], default: "desc" } })
+  @ApiQuery({
+    name: "sort",
+    required: false,
+    schema: { type: "string", enum: ["createdAt", "updatedAt", "name"], default: "createdAt" },
+  })
+  @ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } })
+  @ApiQuery({ name: "cursor", required: false, schema: { type: "string", maxLength: 512 } })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "listLeads", summary: "List visible leads" })
+  @ApiOkResponse({ type: LeadListResponse })
+  @errors(400, 401, 404, 503)
+  list(@Req() req: Request) {
+    const query = listLeadsQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return this.leads.list(actorOf(req), query.data);
+  }
+
+  @Post()
+  @RequirePermission("leads.create")
+  @commandOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "createLead", summary: "Capture a lead" })
+  @ApiBody({ type: CreateLeadInput })
+  @ApiCreatedResponse({ type: LeadResponse })
+  @errors(400, 401, 403, 404, 413, 503)
+  create(@Req() req: Request) {
+    noQuery(req);
+    const input = createLeadInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.leads.create(actorOf(req), input.data);
+  }
+
+  @Get(":leadId")
+  @RequirePermission("leads.read")
+  @readOperation()
+  @uuidParam("leadId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getLead", summary: "Get a lead" })
+  @ApiOkResponse({ type: LeadResponse })
+  @errors(400, 401, 404, 503)
+  get(@Req() req: Request) {
+    const leadId = pathId(req, "leadId", "lead");
+    noQuery(req);
+    return this.leads.get(actorOf(req), leadId);
+  }
+
+  @Patch(":leadId")
+  @RequirePermission("leads.update")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("leadId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "updateLead", summary: "Edit a lead" })
+  @ApiBody({ type: UpdateLeadInput })
+  @ApiOkResponse({ type: LeadResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  update(@Req() req: Request) {
+    const leadId = pathId(req, "leadId", "lead");
+    noQuery(req);
+    const input = updateLeadInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.leads.update(actorOf(req), leadId, input.data);
+  }
+
+  @Delete(":leadId")
+  @RequirePermission("leads.archive")
+  @AcceptsCommandQuery("expectedVersion")
+  @HttpCode(204)
+  @commandOperation()
+  @ApiQuery({ name: "expectedVersion", required: true, schema: { type: "integer", minimum: 1, maximum: 2147483647 } })
+  @uuidParam("leadId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "archiveLead", summary: "Archive a lead" })
+  @ApiNoContentResponse()
+  @errors(400, 401, 403, 404, 409, 503)
+  async archive(@Req() req: Request) {
+    const leadId = pathId(req, "leadId", "lead");
+    const query = archiveLeadQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    noBody(req);
+    await this.leads.archive(actorOf(req), leadId, query.data.expectedVersion);
+  }
+
+  @Post(":leadId/assign")
+  @RequirePermission("leads.assign")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("leadId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "assignLead", summary: "Assign or reassign a lead" })
+  @ApiBody({ type: AssignLeadInput })
+  @ApiOkResponse({ type: LeadResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  assign(@Req() req: Request) {
+    const leadId = pathId(req, "leadId", "lead");
+    noQuery(req);
+    const input = assignLeadInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.leads.assign(actorOf(req), leadId, input.data);
+  }
+
+  @Post(":leadId/transition")
+  @RequirePermission("leads.update")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("leadId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "transitionLead", summary: "Change a lead's status" })
+  @ApiBody({ type: TransitionLeadInput })
+  @ApiOkResponse({ type: LeadResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  transition(@Req() req: Request) {
+    const leadId = pathId(req, "leadId", "lead");
+    noQuery(req);
+    const input = transitionLeadInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.leads.transition(actorOf(req), leadId, input.data);
+  }
+
+  @Post(":leadId/restore")
+  @RequirePermission("leads.archive")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("leadId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "restoreLead", summary: "Restore an archived lead" })
+  @ApiBody({ type: RestoreLeadInput })
+  @ApiOkResponse({ type: LeadResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  restore(@Req() req: Request) {
+    const leadId = pathId(req, "leadId", "lead");
+    noQuery(req);
+    const input = restoreLeadInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.leads.restore(actorOf(req), leadId, input.data.expectedVersion);
+  }
+}

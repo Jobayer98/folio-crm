@@ -10,6 +10,8 @@ const badgeVariants = cva(
         neutral: "border-border-subtle bg-surface-subtle text-ink-muted",
         accent: "border-transparent bg-action-tint text-action",
         warning: "border-transparent bg-warning-tint text-warning",
+        success: "border-transparent bg-success-tint text-success",
+        danger: "border-transparent bg-danger-tint text-danger",
       },
     },
     defaultVariants: { tone: "neutral" },

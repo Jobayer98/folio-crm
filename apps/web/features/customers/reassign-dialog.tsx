@@ -31,9 +31,10 @@ export function ReassignDialog<T>({
   onClose,
   save,
   onDone,
+  verb = "Reassign",
 }: {
   workspaceId: string;
-  noun: "company" | "contact";
+  noun: "company" | "contact" | "lead";
   name: string;
   ownerMembershipId: string | null;
   ownerName: string | null;
@@ -41,6 +42,8 @@ export function ReassignDialog<T>({
   onClose: () => void;
   save: ReassignCommand<T>;
   onDone: (saved: T) => void;
+  /** "Assign" for a record that has no owner yet (Leads wireframe C03); "Reassign" otherwise. */
+  verb?: "Assign" | "Reassign";
 }) {
   const owners = useOwnerOptions(workspaceId);
   const [owner, setOwner] = useState("");
@@ -61,7 +64,7 @@ export function ReassignDialog<T>({
   ];
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !save.isPending && onClose()}>
-      <DialogContent title={`Reassign ${name}`} description={`Current owner: ${ownerName ?? "Unassigned"}`}>
+      <DialogContent title={`${verb} ${name}`} description={`Current owner: ${ownerName ?? "Unassigned"}`}>
         <form
           noValidate
           className="grid gap-5"
@@ -109,7 +112,7 @@ export function ReassignDialog<T>({
               <Button disabled={save.isPending}>Cancel</Button>
             </DialogClose>
             <Button type="submit" variant="primary" disabled={save.isPending}>
-              {save.isPending ? "Reassigning…" : "Reassign"}
+              {save.isPending ? `${verb === "Assign" ? "Assigning" : "Reassigning"}…` : verb}
             </Button>
           </DialogFooter>
         </form>

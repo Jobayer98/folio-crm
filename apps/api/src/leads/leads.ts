@@ -1,0 +1,492 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { normalizePhone } from "@folio/contracts/customers";
+import {
+  canTransition,
+  contactMethodField,
+  contactMethodMessage,
+  isFinalLead,
+  lastNameMessage,
+  type AssignLeadInput,
+  type CreateLeadInput,
+  type LeadSort,
+  type LeadSource,
+  type LeadStatus,
+  type ListLeadsQuery,
+  type TransitionLeadInput,
+  type UpdateLeadInput,
+} from "@folio/contracts/leads";
+import { leads } from "@folio/database/schema/leads";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { append } from "../audit/public.js";
+import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
+import {
+  MemberDirectory,
+  assertActiveMember,
+  can,
+  resolveActor,
+  visibilityScope,
+  workspaceSettings,
+  type ActorContext,
+  type VisibilityScope,
+} from "../tenancy/public.js";
+import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
+
+const DEFAULT_PAGE = 25;
+
+/** A lead as the API returns it (docs/openapi/modules/leads/schemas.yaml#/Lead). */
+export interface LeadView {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  companyName: string | null;
+  email: string | null;
+  phone: string | null;
+  source: string | null;
+  status: LeadStatus;
+  disqualificationReason: string | null;
+  ownerMembershipId: string | null;
+  ownerName: string | null;
+  convertedAt: string | null;
+  convertedContactId: string | null;
+  convertedCompanyId: string | null;
+  convertedDealId: string | null;
+  archivedAt: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface LeadRow {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  companyName: string | null;
+  email: string | null;
+  phone: string | null;
+  source: LeadSource | null;
+  status: LeadStatus;
+  disqualificationReason: string | null;
+  ownerMembershipId: string | null;
+  convertedAt: Date | null;
+  convertedContactId: string | null;
+  convertedCompanyId: string | null;
+  convertedDealId: string | null;
+  archivedAt: Date | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const columns = {
+  id: leads.id,
+  firstName: leads.firstName,
+  lastName: leads.lastName,
+  companyName: leads.companyName,
+  email: leads.email,
+  phone: leads.phone,
+  source: leads.source,
+  status: leads.status,
+  disqualificationReason: leads.disqualificationReason,
+  ownerMembershipId: leads.ownerMembershipId,
+  convertedAt: leads.convertedAt,
+  convertedContactId: leads.convertedContactId,
+  convertedCompanyId: leads.convertedCompanyId,
+  convertedDealId: leads.convertedDealId,
+  archivedAt: leads.archivedAt,
+  version: leads.version,
+  createdAt: leads.createdAt,
+  updatedAt: leads.updatedAt,
+};
+
+/** Editable fields; all are structured, so the audit records old and new values (Leads §E). */
+const EDITABLE = ["firstName", "lastName", "companyName", "email", "phone", "source"] as const;
+type EditableField = (typeof EDITABLE)[number];
+
+const forbidden = (message = "You do not have permission to do this.") => apiError(403, "FORBIDDEN", message);
+const versionConflict = () =>
+  apiError(409, "VERSION_CONFLICT", "This lead changed since you loaded it. Reload and try again.");
+const leadFinal = () =>
+  apiError(409, "LEAD_FINAL", "This lead is converted or disqualified, so it can't be changed. It can still be archived.");
+const invalidTransition = () =>
+  apiError(409, "INVALID_TRANSITION", "This lead can't move to that status from its current one.");
+const member = (caller: ActorContext) =>
+  ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
+
+/** Rows the actor may see: Owner and Admin everything; others only owners in their scope (domain model §4). */
+const inScope = (scope: VisibilityScope): SQL | undefined =>
+  scope.all ? undefined : inArray(leads.ownerMembershipId, scope.membershipIds);
+
+/** BR-LEA-020: the display name, as sorted. */
+const displayName = sql`coalesce(nullif(concat_ws(' ', ${leads.firstName}, ${leads.lastName}), ''), ${leads.companyName}, ${leads.email}, ${leads.phone})`;
+const sortColumn: Record<LeadSort, SQL> = {
+  name: sql`lower(${displayName})`,
+  createdAt: sql`${leads.createdAt}`,
+  updatedAt: sql`${leads.updatedAt}`,
+};
+/** The sort value as text for the cursor: timestamps at microsecond precision, names as compared. */
+const sortValue: Record<LeadSort, SQL<string>> = {
+  name: sql<string>`lower(${displayName})`,
+  createdAt: sql<string>`to_char(${leads.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+  updatedAt: sql<string>`to_char(${leads.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+};
+
+/** `%`, `_` and `\` match literally (BR-ANL-006). */
+const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+/**
+ * Leads (Leads REQ-LEA-001 to 005, 007, 009). Every statement runs in the workspace's unit of work, so RLS confines it
+ * to that workspace; visibility follows the actor's scope, and a lead outside it looks missing (404). Converted and
+ * Disqualified leads are final (BR-LEA-015): only archive and restore change them. Every change writes its audit
+ * entries in the same transaction (REQ-LEA-009).
+ */
+@Injectable()
+export class Leads {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(MemberDirectory) private readonly members: MemberDirectory,
+  ) {}
+
+  async list(actor: ActorContext, query: ListLeadsQuery) {
+    const limit = query.limit ?? DEFAULT_PAGE;
+    const sort = query.sort ?? "createdAt";
+    const direction = query.direction ?? "desc";
+    const archived = query.archived ?? "false";
+    const filter = fingerprint({
+      sort,
+      direction,
+      archived,
+      status: query.status?.join(","),
+      owner: query.owner,
+      source: query.source,
+      q: query.q,
+    });
+    const position = query.cursor
+      ? decodeCursor(query.cursor, actor.workspaceId, filter, (value) =>
+          sort === "name" ? value.length <= 1000 : isInstant(value),
+        )
+      : undefined;
+    const { rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      // Unassigned leads are visible to Owner and Admin only (AC-LEA-006); for others the filter matches nothing.
+      if (query.owner === "unassigned" && !scope.all) return { rows: [] as Array<LeadRow & { position: string }>, total: 0 };
+      const key = sortColumn[sort];
+      // The same conditions bound the page and the total, so the total counts only leads the viewer may see (D61).
+      const matching = and(
+        eq(leads.workspaceId, actor.workspaceId),
+        inScope(scope),
+        query.owner === "unassigned"
+          ? isNull(leads.ownerMembershipId)
+          : query.owner
+            ? eq(leads.ownerMembershipId, query.owner)
+            : undefined,
+        archived === "false" ? isNull(leads.archivedAt) : archived === "true" ? isNotNull(leads.archivedAt) : undefined,
+        query.status ? inArray(leads.status, query.status) : undefined,
+        query.source ? eq(leads.source, query.source) : undefined,
+        query.q
+          ? or(
+              sql`${leads.firstName} ilike ${likePattern(query.q)}`,
+              sql`${leads.lastName} ilike ${likePattern(query.q)}`,
+              sql`concat_ws(' ', ${leads.firstName}, ${leads.lastName}) ilike ${likePattern(query.q)}`,
+              sql`${leads.companyName} ilike ${likePattern(query.q)}`,
+              sql`${leads.email} ilike ${likePattern(query.q)}`,
+            )
+          : undefined,
+      );
+      const after = position
+        ? sort === "name"
+          ? sql`(${key}, ${leads.id}) ${sql.raw(direction === "asc" ? ">" : "<")} (${position.value}, ${position.id}::uuid)`
+          : sql`(${key}, ${leads.id}) ${sql.raw(direction === "asc" ? ">" : "<")} (${position.value}::timestamptz, ${position.id}::uuid)`
+        : undefined;
+      const order = direction === "asc" ? asc : desc;
+      const rows = (await tx
+        .select({ ...columns, position: sortValue[sort] })
+        .from(leads)
+        .where(and(matching, after))
+        .orderBy(order(key), order(leads.id))
+        .limit(limit + 1)
+        .offset(query.page ? (query.page - 1) * limit : 0)) as Array<LeadRow & { position: string }>;
+      const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(leads).where(matching);
+      return { rows, total: counted?.total ?? 0 };
+    });
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      data: await this.views(actor, page),
+      nextCursor:
+        rows.length > limit && last ? encodeCursor(actor.workspaceId, filter, { value: last.position, id: last.id }) : null,
+      total,
+    };
+  }
+
+  async get(actor: ActorContext, leadId: string) {
+    const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      const [found] = (await tx
+        .select(columns)
+        .from(leads)
+        .where(and(eq(leads.workspaceId, actor.workspaceId), eq(leads.id, leadId), inScope(scope)))) as LeadRow[];
+      if (!found) throw notFound();
+      return found;
+    });
+    return { data: (await this.views(actor, [row]))[0] };
+  }
+
+  async create(actor: ActorContext, input: CreateLeadInput) {
+    const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
+      const owner = await this.chooseOwner(
+        tx,
+        caller,
+        input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
+        false,
+      );
+      const [created] = (await tx
+        .insert(leads)
+        .values({
+          workspaceId: actor.workspaceId,
+          firstName: input.firstName ?? null,
+          lastName: input.lastName ?? null,
+          companyName: input.companyName ?? null,
+          email: input.email ?? null,
+          phone: phone ?? null,
+          source: input.source ?? null,
+          ownerMembershipId: owner,
+        })
+        .returning(columns)) as LeadRow[];
+      if (!created) throw new Error("Insert returned no row.");
+      const changes: Record<string, unknown> = { status: created.status, ownerMembershipId: created.ownerMembershipId };
+      for (const field of EDITABLE) {
+        if (created[field] !== null) changes[field] = created[field];
+      }
+      await append(tx, member(caller), { action: "lead.created", entityType: "lead", entityId: created.id, changes });
+      return created;
+    });
+    return { data: (await this.views(actor, [row]))[0] };
+  }
+
+  async update(actor: ActorContext, leadId: string, input: UpdateLeadInput) {
+    const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const current = await this.lockOpen(tx, caller, leadId, input.expectedVersion);
+      const next: Partial<Pick<typeof leads.$inferInsert, EditableField>> = {};
+      for (const field of ["firstName", "lastName", "companyName", "email"] as const) {
+        const value = input[field];
+        if (value !== undefined && value !== current[field]) next[field] = value;
+      }
+      if (input.source !== undefined && input.source !== current.source) next.source = input.source;
+      if (input.phone !== undefined) {
+        const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
+        if (phone !== undefined && phone !== current.phone) next.phone = phone;
+      }
+      // BR-LEA-010, D62: after the change the lead still has a last name and an email or phone. A lead created
+      // before D62 must be completed when it is next edited.
+      const after = <F extends EditableField>(field: F) => (next[field] === undefined ? current[field] : next[field]);
+      if (!after("lastName")) {
+        throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { lastName: lastNameMessage });
+      }
+      if (!after("email") && !after("phone")) {
+        throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { [contactMethodField]: contactMethodMessage });
+      }
+      const fields = Object.keys(next) as EditableField[];
+      if (fields.length === 0) return current;
+      const [updated] = (await tx
+        .update(leads)
+        .set({ ...next, version: current.version + 1, updatedAt: sql`statement_timestamp()` })
+        .where(eq(leads.id, current.id))
+        .returning(columns)) as LeadRow[];
+      if (!updated) throw notFound();
+      const changes: Record<string, unknown> = {};
+      for (const field of fields) changes[field] = { old: current[field], new: updated[field] };
+      await append(tx, member(caller), { action: "lead.updated", entityType: "lead", entityId: current.id, changes });
+      return updated;
+    });
+    return { data: (await this.views(actor, [row]))[0] };
+  }
+
+  async assign(actor: ActorContext, leadId: string, input: AssignLeadInput) {
+    const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      // The pipeline checked leads.assign with the role it read; recheck under this transaction (AC-LEA-012).
+      if (!can(caller.role, "leads.assign")) throw forbidden();
+      // A Manager never sees an unassigned lead, so assigning one is 404 like any lead outside scope (AC-LEA-033).
+      const current = await this.lockOpen(tx, caller, leadId, input.expectedVersion);
+      if (input.ownerMembershipId === current.ownerMembershipId) return current;
+      const owner = await this.chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null);
+      const [updated] = (await tx
+        .update(leads)
+        .set({ ownerMembershipId: owner, version: current.version + 1, updatedAt: sql`statement_timestamp()` })
+        .where(eq(leads.id, current.id))
+        .returning(columns)) as LeadRow[];
+      if (!updated) throw notFound();
+      await append(tx, member(caller), {
+        action: "lead.reassigned",
+        entityType: "lead",
+        entityId: current.id,
+        changes: { ownerMembershipId: { old: current.ownerMembershipId, new: owner } },
+      });
+      return updated;
+    });
+    return { data: (await this.views(actor, [row]))[0] };
+  }
+
+  async transition(actor: ActorContext, leadId: string, input: TransitionLeadInput) {
+    const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const current = await this.lockOpen(tx, caller, leadId, input.expectedVersion);
+      // BR-LEA-013, AC-LEA-008, AC-LEA-010: only the listed pairs; CONVERTED only through conversion (M05).
+      if (!canTransition(current.status, input.toStatus)) throw invalidTransition();
+      const disqualified = input.toStatus === "DISQUALIFIED";
+      const [updated] = (await tx
+        .update(leads)
+        .set({
+          status: input.toStatus,
+          disqualificationReason: disqualified ? (input.reason ?? null) : null,
+          version: current.version + 1,
+          updatedAt: sql`statement_timestamp()`,
+        })
+        .where(eq(leads.id, current.id))
+        .returning(columns)) as LeadRow[];
+      if (!updated) throw notFound();
+      const changes: Record<string, unknown> = { status: { old: current.status, new: updated.status } };
+      // AC-LEA-032: the reason is free text, recorded as changed without its value (BR-AUD-003).
+      if (disqualified) changes.disqualificationReason = { changed: true };
+      await append(tx, member(caller), {
+        action: disqualified ? "lead.disqualified" : "lead.status-changed",
+        entityType: "lead",
+        entityId: current.id,
+        changes,
+      });
+      return updated;
+    });
+    return { data: (await this.views(actor, [row]))[0] };
+  }
+
+  async archive(actor: ActorContext, leadId: string, expectedVersion: number) {
+    await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      if (!can(caller.role, "leads.archive")) throw forbidden();
+      const current = await this.lockVisible(tx, caller, leadId);
+      if (current.version !== expectedVersion) throw versionConflict();
+      if (current.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This lead is already archived.");
+      await tx
+        .update(leads)
+        .set({ archivedAt: sql`statement_timestamp()`, version: current.version + 1, updatedAt: sql`statement_timestamp()` })
+        .where(eq(leads.id, current.id));
+      await append(tx, member(caller), {
+        action: "lead.archived",
+        entityType: "lead",
+        entityId: current.id,
+        changes: { archived: { old: false, new: true } },
+      });
+    });
+  }
+
+  async restore(actor: ActorContext, leadId: string, expectedVersion: number) {
+    const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      if (!can(caller.role, "leads.archive")) throw forbidden();
+      const current = await this.lockVisible(tx, caller, leadId);
+      if (current.version !== expectedVersion) throw versionConflict();
+      if (!current.archivedAt) throw apiError(409, "NOT_ARCHIVED", "This lead is not archived.");
+      const [restored] = (await tx
+        .update(leads)
+        .set({ archivedAt: null, version: current.version + 1, updatedAt: sql`statement_timestamp()` })
+        .where(eq(leads.id, current.id))
+        .returning(columns)) as LeadRow[];
+      if (!restored) throw notFound();
+      await append(tx, member(caller), {
+        action: "lead.restored",
+        entityType: "lead",
+        entityId: current.id,
+        changes: { archived: { old: true, new: false } },
+      });
+      return restored;
+    });
+    return { data: (await this.views(actor, [row]))[0] };
+  }
+
+  /** Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. */
+  private async caller(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
+    const current = await resolveActor(tx, actor.userId, actor.workspaceId);
+    if (current.membershipId !== actor.membershipId) throw notFound();
+    return current;
+  }
+
+  /** Locks a lead the caller may see (and so edit within role rights), or 404. */
+  private async lockVisible(tx: Transaction, caller: ActorContext, leadId: string): Promise<LeadRow> {
+    const scope = await visibilityScope(tx, caller);
+    const [row] = (await tx
+      .select(columns)
+      .from(leads)
+      .where(and(eq(leads.workspaceId, caller.workspaceId), eq(leads.id, leadId), inScope(scope)))
+      .for("update")) as LeadRow[];
+    if (!row) throw notFound();
+    return row;
+  }
+
+  /** A visible lead that may still change: final leads are 409 LEAD_FINAL (AC-LEA-013), stale versions 409. */
+  private async lockOpen(tx: Transaction, caller: ActorContext, leadId: string, expectedVersion: number) {
+    const current = await this.lockVisible(tx, caller, leadId);
+    if (isFinalLead(current.status)) throw leadFinal();
+    if (current.version !== expectedVersion) throw versionConflict();
+    return current;
+  }
+
+  /**
+   * BR-LEA-016 (capture follows BR-CUS-015): `null` unassigns (Owner and Admin only); nobody, Owner and Admin
+   * included, assigns an unassigned lead to themselves (AC-LEA-011); a Rep only names themselves (AC-LEA-005); a
+   * Manager chooses members in scope (403 otherwise); every chosen member must be active (400, AC-LEA-014).
+   */
+  private async chooseOwner(tx: Transaction, caller: ActorContext, owner: string | null, wasUnassigned: boolean) {
+    const ownerAdmin = caller.role === "OWNER" || caller.role === "ADMIN";
+    if (owner === null) {
+      if (!ownerAdmin) throw forbidden("Only Owners and Admins can leave a lead unassigned.");
+      return null;
+    }
+    if (owner === caller.membershipId) {
+      if (wasUnassigned) throw forbidden("You can't assign an unassigned lead to yourself. Ask another Owner or Admin.");
+      return owner;
+    }
+    if (caller.role === "REP") throw forbidden("You can only capture leads that you own.");
+    await assertActiveMember(tx, caller, owner, caller.role === "MANAGER" ? { inScopeOf: caller } : {});
+    return owner;
+  }
+
+  /** BR-LEA-011 follows BR-CUS-013: E.164 or null; `undefined` when absent; local input needs a region (400). */
+  private async phone(tx: Transaction, workspaceId: string, input: string | null | undefined, region: string | undefined) {
+    if (input === undefined) return undefined;
+    const fallback = region ?? (input?.trim().startsWith("+") ? null : (await workspaceSettings(tx, workspaceId)).defaultPhoneRegion);
+    const result = normalizePhone(input, fallback);
+    if (!result.ok) throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { phone: result.message });
+    return result.e164;
+  }
+
+  private async views(actor: ActorContext, rows: LeadRow[]): Promise<LeadView[]> {
+    const owners = await this.members.describeMembers(
+      actor,
+      rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])),
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      firstName: row.firstName,
+      lastName: row.lastName,
+      companyName: row.companyName,
+      email: row.email,
+      phone: row.phone,
+      source: row.source,
+      status: row.status,
+      disqualificationReason: row.disqualificationReason,
+      ownerMembershipId: row.ownerMembershipId,
+      ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
+      convertedAt: row.convertedAt ? row.convertedAt.toISOString() : null,
+      convertedContactId: row.convertedContactId,
+      convertedCompanyId: row.convertedCompanyId,
+      convertedDealId: row.convertedDealId,
+      archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+      version: row.version,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+  }
+}

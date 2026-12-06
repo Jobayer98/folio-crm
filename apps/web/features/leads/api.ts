@@ -1,0 +1,70 @@
+import { request, type Schema } from "../tenancy/public";
+
+export type Lead = Schema["Lead"];
+export type LeadPage = Schema["LeadListResponse"];
+export type LeadStatus = Lead["status"];
+export type LeadSource = NonNullable<Lead["source"]>;
+export type CreateLeadBody = Schema["CreateLeadInput"];
+export type UpdateLeadBody = Schema["UpdateLeadInput"];
+
+export const pageSizes = [20, 30, 50] as const;
+export type PageSize = (typeof pageSizes)[number];
+
+/** Lead list filters as they appear in the URL (REQ-LEA-007: status, owner, source, text, archived). */
+export interface LeadFilters {
+  q: string;
+  /** Selected statuses; empty means every status. */
+  status: LeadStatus[];
+  owner: string;
+  source: LeadSource | "";
+  archived: "false" | "true" | "all";
+  sort: "createdAt" | "updatedAt" | "name";
+  direction: "asc" | "desc";
+  limit: PageSize;
+  /** 1-based page number (D61). */
+  page: number;
+}
+
+const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/leads`;
+const one = (workspaceId: string, leadId: string) => `${base(workspaceId)}/${leadId}`;
+
+/** Leads (Leads §G) through the shared workspace transport: CSRF, session restore, standard errors. */
+export const leadsApi = {
+  list: (workspaceId: string, filters: LeadFilters, signal?: AbortSignal) => {
+    const params = new URLSearchParams({
+      limit: String(filters.limit),
+      sort: filters.sort,
+      direction: filters.direction,
+      archived: filters.archived,
+    });
+    for (const status of filters.status) params.append("status", status);
+    if (filters.q) params.set("q", filters.q);
+    if (filters.owner) params.set("owner", filters.owner);
+    if (filters.source) params.set("source", filters.source);
+    if (filters.page > 1) params.set("page", String(filters.page));
+    return request<LeadPage>(`${base(workspaceId)}?${params}`, { signal });
+  },
+  get: (workspaceId: string, leadId: string, signal?: AbortSignal) =>
+    request<Schema["LeadResponse"]>(one(workspaceId, leadId), { signal }).then((r) => r.data),
+  create: (workspaceId: string, body: CreateLeadBody) =>
+    request<Schema["LeadResponse"]>(base(workspaceId), { method: "POST", body }).then((r) => r.data),
+  update: (workspaceId: string, leadId: string, body: UpdateLeadBody) =>
+    request<Schema["LeadResponse"]>(one(workspaceId, leadId), { method: "PATCH", body }).then((r) => r.data),
+  assign: (workspaceId: string, lead: Lead, ownerMembershipId: string | null) =>
+    request<Schema["LeadResponse"]>(`${one(workspaceId, lead.id)}/assign`, {
+      method: "POST",
+      body: { expectedVersion: lead.version, ownerMembershipId },
+    }).then((r) => r.data),
+  transition: (workspaceId: string, lead: Lead, toStatus: LeadStatus, reason?: string) =>
+    request<Schema["LeadResponse"]>(`${one(workspaceId, lead.id)}/transition`, {
+      method: "POST",
+      body: { expectedVersion: lead.version, toStatus, ...(reason === undefined ? {} : { reason }) },
+    }).then((r) => r.data),
+  archive: (workspaceId: string, lead: Lead) =>
+    request<void>(`${one(workspaceId, lead.id)}?expectedVersion=${lead.version}`, { method: "DELETE" }),
+  restore: (workspaceId: string, lead: Lead) =>
+    request<Schema["LeadResponse"]>(`${one(workspaceId, lead.id)}/restore`, {
+      method: "POST",
+      body: { expectedVersion: lead.version },
+    }).then((r) => r.data),
+};

@@ -595,7 +595,7 @@ export interface paths {
         put?: never;
         /**
          * Create a contact
-         * @description Workspace-scoped command for contacts.create (every role). At least one of firstName and lastName is required (BR-CUS-011). companyId links one company the caller can see; a missing, foreign or invisible company is 404 (AC-CUS-011, AC-CUS-012) and an archived one is 409 COMPANY_ARCHIVED (AC-CUS-020). An email already used by an active contact in the workspace, visible or not, is 409 EMAIL_IN_USE with no detail about that contact (BR-CUS-001, AC-CUS-008). Owner rules as in CreateContactInput. Audited as contact.created. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         * @description Workspace-scoped command for contacts.create (every role). lastName and at least one of email and phone are required (BR-CUS-011, D62). companyId links one company the caller can see; a missing, foreign or invisible company is 404 (AC-CUS-011, AC-CUS-012) and an archived one is 409 COMPANY_ARCHIVED (AC-CUS-020). An email already used by an active contact in the workspace, visible or not, is 409 EMAIL_IN_USE with no detail about that contact (BR-CUS-001, AC-CUS-008). Owner rules as in CreateContactInput. Audited as contact.created. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
          */
         post: operations["createContact"];
         delete?: never;
@@ -646,6 +646,118 @@ export interface paths {
          * @description Workspace-scoped command for contacts.archive, the same rights as archiving (BR-CUS-018). Clears archivedAt. When an active contact now uses the same email, the restore fails with 409 EMAIL_IN_USE, reveals nothing about that contact, and the contact stays archived (BR-CUS-017, AC-CUS-021). A stale expectedVersion gets 409 VERSION_CONFLICT; a contact that is not archived gets 409 NOT_ARCHIVED. Audited as contact.restored. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["restoreContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List visible leads
+         * @description Workspace-scoped read for leads.read. Returns only leads inside the viewer's scope (Owner and Admin: all, including unassigned; Manager: own plus their managed teams' members'; Rep: own). Pages of 25 by default, at most 100, sorted by sort and direction with the ID as tie-breaker; the default is newest first. name sorts by the display name (BR-LEA-020). Page either by number (page, 1-based) or by cursor (valid only for the same workspace, filters and sort); both together is 400. total counts the leads matching the filters inside the viewer's scope only (D61). status may repeat (any of the values); owner takes a membership ID, or unassigned (Owner and Admin only; for other roles it returns no rows); source is one of BR-LEA-012. q matches first name, last name, full name, company name or email, case-insensitive, with %, _ and \ matched literally. archived defaults to false (archived leads hidden, AC-LEA-017); true lists only archived leads; all lists both.
+         */
+        get: operations["listLeads"];
+        put?: never;
+        /**
+         * Capture a lead
+         * @description Workspace-scoped command for leads.create (every role). The lead starts as NEW (REQ-LEA-001). lastName and at least one of email and phone are required; companyName is optional (BR-LEA-010, D62, AC-LEA-002). Email and phone follow the contact rules (BR-LEA-011), but lead emails are not unique. Owner rules as in CreateLeadInput (403 for an owner the caller may not choose, AC-LEA-005; 400 for an inactive member). Audited as lead.created. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["createLead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a lead
+         * @description Workspace-scoped read for leads.read. Archived leads stay readable by direct link within scope. A converted lead carries the IDs it produced (BR-LEA-019; set by conversion from M05). A lead outside the viewer's scope, of another workspace or missing returns 404. No query parameters.
+         */
+        get: operations["getLead"];
+        put?: never;
+        post?: never;
+        /**
+         * Archive a lead
+         * @description Workspace-scoped command for leads.archive (Owner and Admin: all; Manager: scope), for a lead in any status, final ones included (REQ-LEA-005). Never deletes: sets archivedAt, and the lead leaves the default list (AC-LEA-017). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived lead returns 409 ALREADY_ARCHIVED. Audited as lead.archived. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["archiveLead"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a lead
+         * @description Workspace-scoped command for leads.update on an open lead (NEW, CONTACTED or QUALIFIED) inside the caller's edit scope (Owner and Admin: all; Manager: scope; Rep: own). A Converted or Disqualified lead returns 409 LEAD_FINAL (BR-LEA-015, AC-LEA-013). Optimistic concurrency on expectedVersion: a stale version gets 409 VERSION_CONFLICT and nothing changes (AC-LEA-007). lastName can change but not be cleared, and an email or phone must remain (BR-LEA-010, D62). Status and owner change only through transitionLead and assignLead. A request whose values equal the stored ones returns the lead without a new version or audit entry. Audited as lead.updated. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateLead"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign or reassign a lead
+         * @description Workspace-scoped command for leads.assign (Owner, Admin, Manager; a Rep gets 403, AC-LEA-012) on an open lead inside the caller's scope. Managers assign to members in their scope (403 otherwise); Owner and Admin to any active member or null (unassign). Nobody, including Owner and Admin, assigns an unassigned lead to themselves (403, BR-LEA-016, AC-LEA-011); unassigned leads are outside every Manager's scope, so a Manager gets 404 (AC-LEA-033). A deactivated member is 400 (AC-LEA-014). A final lead is 409 LEAD_FINAL. Optimistic concurrency on expectedVersion. Assigning the current owner returns the lead unchanged. Audited as lead.reassigned. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["assignLead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a lead's status
+         * @description Workspace-scoped command for leads.update on a lead inside the caller's edit scope. Allowed changes (BR-LEA-013): NEW to CONTACTED or QUALIFIED, CONTACTED to QUALIFIED, the corrections CONTACTED to NEW and QUALIFIED to CONTACTED, and NEW, CONTACTED or QUALIFIED to DISQUALIFIED with a reason of 1–500 code points (BR-LEA-014, 400 without it; a reason with any other status is 400). Every other pair, and any request for CONVERTED, returns 409 INVALID_TRANSITION (AC-LEA-008, AC-LEA-010). A Converted or Disqualified lead returns 409 LEAD_FINAL (AC-LEA-013). Optimistic concurrency on expectedVersion. Audited as lead.status-changed, or lead.disqualified with the reason recorded as changed without its text (AC-LEA-032). Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["transitionLead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived lead
+         * @description Workspace-scoped command for leads.archive, the same rights as archiving. Clears archivedAt; the status is unchanged. A stale expectedVersion gets 409 VERSION_CONFLICT; a lead that is not archived gets 409 NOT_ARCHIVED. Audited as lead.restored. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["restoreLead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1025,7 +1137,7 @@ export interface components {
         RestoreCompanyInput: {
             expectedVersion: number;
         };
-        /** @description A person the workspace deals with (Customers §F). Optional text fields are null when not set; every value is plain text and is rendered as text by clients (AC-CUS-026). At least one of firstName and lastName is set. The company link is shown per BR-CUS-020: companyId and companyName are set only when the viewer can see the linked company; companyRestricted is true when the contact is linked to a company the viewer cannot see. */
+        /** @description A person the workspace deals with (Customers §F). Optional text fields are null when not set; every value is plain text and is rendered as text by clients (AC-CUS-026). New contacts have a lastName and an email or phone (D62); contacts created before D62 may lack them until edited. The company link is shown per BR-CUS-020: companyId and companyName are set only when the viewer can see the linked company; companyRestricted is true when the contact is linked to a company the viewer cannot see. */
         Contact: {
             /** Format: uuid */
             id: string;
@@ -1072,11 +1184,12 @@ export interface components {
             /** @description Contacts matching the filters inside the viewer's scope. Hidden contacts never count. */
             total: number;
         };
-        /** @description At least one of firstName and lastName (BR-CUS-011). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form; it is compared lowercase for uniqueness (BR-CUS-014) and must be at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. companyId must name an active company the caller can see. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015). */
+        /** @description lastName is required, and so is at least one of email and phone (BR-CUS-011, D62: 400 with the field error under lastName or emailOrPhone). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form; it is compared lowercase for uniqueness (BR-CUS-014) and must be at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. companyId must name an active company the caller can see. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015). */
         CreateContactInput: {
             /** @description Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters. */
             firstName?: string | null;
-            lastName?: string | null;
+            /** @description Required (D62). Trimmed, at most 200 code points. */
+            lastName: string;
             email?: string | null;
             phone?: string | null;
             /** @description ISO 3166-1 alpha-2 region for phone input without a leading +. */
@@ -1087,11 +1200,11 @@ export interface components {
             /** Format: uuid */
             ownerMembershipId?: string | null;
         };
-        /** @description An omitted field is unchanged; null clears an optional field or unlinks the company. Same field rules as CreateContactInput; at least one of firstName and lastName must remain. A new companyId must name an active company the caller can see. ownerMembershipId reassigns the contact and needs contacts.reassign: a Manager moves records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned contact to themselves. Archived contacts stay editable (BR-CUS-021). */
+        /** @description An omitted field is unchanged; null clears an optional field or unlinks the company. Same field rules as CreateContactInput; lastName can change but never be cleared, and an email or phone must remain (D62). A new companyId must name an active company the caller can see. ownerMembershipId reassigns the contact and needs contacts.reassign: a Manager moves records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned contact to themselves. Archived contacts stay editable (BR-CUS-021). */
         UpdateContactInput: {
             expectedVersion: number;
             firstName?: string | null;
-            lastName?: string | null;
+            lastName?: string;
             email?: string | null;
             phone?: string | null;
             phoneRegion?: string;
@@ -1102,6 +1215,103 @@ export interface components {
             ownerMembershipId?: string | null;
         };
         RestoreContactInput: {
+            expectedVersion: number;
+        };
+        /** @description An enquiry that is not a customer yet (Leads §F). Optional text fields are null when not set; every value is plain text and is rendered as text by clients (AC-LEA-031). New leads have a lastName and an email or phone (BR-LEA-010, D62); leads created before D62 may lack them until edited. Its display name is the first and last name, else the company name, else the email, else the phone (BR-LEA-020). disqualificationReason is set exactly when DISQUALIFIED; the converted fields exactly when CONVERTED (set by conversion, M05). */
+        Lead: {
+            /** Format: uuid */
+            id: string;
+            firstName: string | null;
+            lastName: string | null;
+            companyName: string | null;
+            /** @description The display address as entered, trimmed. Lead emails are not unique (BR-LEA-011). */
+            email: string | null;
+            /** @description E.164 (BR-CUS-013). */
+            phone: string | null;
+            /** @enum {string|null} */
+            source: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER" | null;
+            /** @enum {string} */
+            status: "NEW" | "CONTACTED" | "QUALIFIED" | "CONVERTED" | "DISQUALIFIED";
+            /** @description Free text, line breaks kept; set exactly when status is DISQUALIFIED (BR-LEA-014). */
+            disqualificationReason: string | null;
+            /**
+             * Format: uuid
+             * @description null when the lead is unassigned (visible to Owner and Admin only).
+             */
+            ownerMembershipId: string | null;
+            /** @description The owner's display name from Tenancy (describeMembers); null when unassigned. */
+            ownerName: string | null;
+            /** Format: date-time */
+            convertedAt: string | null;
+            /** Format: uuid */
+            convertedContactId: string | null;
+            /** Format: uuid */
+            convertedCompanyId: string | null;
+            /** Format: uuid */
+            convertedDealId: string | null;
+            /** Format: date-time */
+            archivedAt: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        LeadResponse: {
+            data: components["schemas"]["Lead"];
+        };
+        LeadListResponse: {
+            data: components["schemas"]["Lead"][];
+            /** @description Opaque; valid only with the same workspace, filters and sort. null on the last page. */
+            nextCursor: string | null;
+            /** @description Leads matching the filters inside the viewer's scope (D61). Hidden leads never count. */
+            total: number;
+        };
+        /** @description lastName is required, and so is at least one of email and phone (BR-LEA-010, D62: 400 with the field error under lastName or emailOrPhone). companyName is optional (B2C leads have none). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form, at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. source is one of BR-LEA-012 or null (AC-LEA-003). ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005). */
+        CreateLeadInput: {
+            /** @description Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters. */
+            firstName?: string | null;
+            lastName: string;
+            /** @description Free text; not linked to a company record. */
+            companyName?: string | null;
+            email?: string | null;
+            phone?: string | null;
+            /** @description ISO 3166-1 alpha-2 region for phone input without a leading +. */
+            phoneRegion?: string;
+            /** @enum {string|null} */
+            source?: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER" | null;
+            /** Format: uuid */
+            ownerMembershipId?: string | null;
+        };
+        /** @description An omitted field is unchanged; null clears it. Same field rules as CreateLeadInput; lastName can change but never be cleared, and an email or phone must remain (D62). Status and owner are not editable here (transitionLead, assignLead). */
+        UpdateLeadInput: {
+            expectedVersion: number;
+            /** @description Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters. */
+            firstName?: string | null;
+            lastName?: string;
+            /** @description Free text; not linked to a company record. */
+            companyName?: string | null;
+            email?: string | null;
+            phone?: string | null;
+            /** @description ISO 3166-1 alpha-2 region for phone input without a leading +. */
+            phoneRegion?: string;
+            /** @enum {string|null} */
+            source?: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER" | null;
+        };
+        /** @description The new owner's membership ID, or null to unassign (Owner and Admin only). */
+        AssignLeadInput: {
+            expectedVersion: number;
+            /** Format: uuid */
+            ownerMembershipId: string | null;
+        };
+        /** @description toStatus is checked against BR-LEA-013; CONVERTED is never accepted here (409 INVALID_TRANSITION). reason is required for DISQUALIFIED (1–500 code points, line breaks kept) and refused with any other status. */
+        TransitionLeadInput: {
+            expectedVersion: number;
+            /** @enum {string} */
+            toStatus: "NEW" | "CONTACTED" | "QUALIFIED" | "CONVERTED" | "DISQUALIFIED";
+            reason?: string;
+        };
+        RestoreLeadInput: {
             expectedVersion: number;
         };
     };
@@ -1331,7 +1541,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE or COMPANY_ARCHIVED. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL or INVALID_TRANSITION. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -1435,6 +1645,7 @@ export interface components {
         InvitationId: string;
         CompanyId: string;
         ContactId: string;
+        LeadId: string;
     };
     requestBodies: never;
     headers: {
@@ -3186,6 +3397,346 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContactResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listLeads: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: "createdAt" | "updatedAt" | "name";
+                direction?: "asc" | "desc";
+                status?: ("NEW" | "CONTACTED" | "QUALIFIED" | "CONVERTED" | "DISQUALIFIED")[];
+                owner?: string;
+                source?: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER";
+                q?: string;
+                archived?: "false" | "true" | "all";
+                page?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of leads. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createLead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "firstName": "Jordan",
+                 *       "lastName": "Price",
+                 *       "companyName": "Brightside Bakery",
+                 *       "phone": "07700 900123",
+                 *       "phoneRegion": "GB",
+                 *       "source": "PHONE"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateLeadInput"];
+            };
+        };
+        responses: {
+            /** @description The new lead, NEW, version 1. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getLead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                leadId: components["parameters"]["LeadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lead with its version, status and owner. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archiveLead: {
+        parameters: {
+            query: {
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                leadId: components["parameters"]["LeadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateLead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                leadId: components["parameters"]["LeadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "email": "jordan@brightside.example"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateLeadInput"];
+            };
+        };
+        responses: {
+            /** @description The lead after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    assignLead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                leadId: components["parameters"]["LeadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 3,
+                 *       "ownerMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b"
+                 *     }
+                 */
+                "application/json": components["schemas"]["AssignLeadInput"];
+            };
+        };
+        responses: {
+            /** @description The lead with its new owner. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    transitionLead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                leadId: components["parameters"]["LeadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "toStatus": "DISQUALIFIED",
+                 *       "reason": "Budget frozen until Q3."
+                 *     }
+                 */
+                "application/json": components["schemas"]["TransitionLeadInput"];
+            };
+        };
+        responses: {
+            /** @description The lead in its new status. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    restoreLead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                leadId: components["parameters"]["LeadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 4
+                 *     }
+                 */
+                "application/json": components["schemas"]["RestoreLeadInput"];
+            };
+        };
+        responses: {
+            /** @description The restored lead. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

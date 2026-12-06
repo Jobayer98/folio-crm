@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, and companies and contacts. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -19,6 +19,9 @@ tags:
   -
     name: "customers"
     description: "Companies and contacts inside a workspace."
+  -
+    name: "leads"
+    description: "Leads: capture, assignment and status changes inside a workspace."
 security: []
 paths:
   "/api/v1/health/live":
@@ -81,6 +84,16 @@ paths:
     $ref: "./modules/customers/paths.yaml#/contact"
   "/api/v1/workspaces/{workspaceId}/contacts/{contactId}/restore":
     $ref: "./modules/customers/paths.yaml#/contactRestore"
+  "/api/v1/workspaces/{workspaceId}/leads":
+    $ref: "./modules/leads/paths.yaml#/leads"
+  "/api/v1/workspaces/{workspaceId}/leads/{leadId}":
+    $ref: "./modules/leads/paths.yaml#/lead"
+  "/api/v1/workspaces/{workspaceId}/leads/{leadId}/assign":
+    $ref: "./modules/leads/paths.yaml#/leadAssign"
+  "/api/v1/workspaces/{workspaceId}/leads/{leadId}/transition":
+    $ref: "./modules/leads/paths.yaml#/leadTransition"
+  "/api/v1/workspaces/{workspaceId}/leads/{leadId}/restore":
+    $ref: "./modules/leads/paths.yaml#/leadRestore"
 components:
   schemas:
     ErrorDetail:
@@ -166,6 +179,14 @@ components:
     CreateContactInput: {$ref: "./modules/customers/schemas.yaml#/CreateContactInput"}
     UpdateContactInput: {$ref: "./modules/customers/schemas.yaml#/UpdateContactInput"}
     RestoreContactInput: {$ref: "./modules/customers/schemas.yaml#/RestoreContactInput"}
+    Lead: {$ref: "./modules/leads/schemas.yaml#/Lead"}
+    LeadResponse: {$ref: "./modules/leads/schemas.yaml#/LeadResponse"}
+    LeadListResponse: {$ref: "./modules/leads/schemas.yaml#/LeadListResponse"}
+    CreateLeadInput: {$ref: "./modules/leads/schemas.yaml#/CreateLeadInput"}
+    UpdateLeadInput: {$ref: "./modules/leads/schemas.yaml#/UpdateLeadInput"}
+    AssignLeadInput: {$ref: "./modules/leads/schemas.yaml#/AssignLeadInput"}
+    TransitionLeadInput: {$ref: "./modules/leads/schemas.yaml#/TransitionLeadInput"}
+    RestoreLeadInput: {$ref: "./modules/leads/schemas.yaml#/RestoreLeadInput"}
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"
@@ -185,6 +206,8 @@ components:
       $ref: "./shared/parameters.yaml#/CompanyId"
     ContactId:
       $ref: "./shared/parameters.yaml#/ContactId"
+    LeadId:
+      $ref: "./shared/parameters.yaml#/LeadId"
   headers:
     RequestId:
       $ref: "./shared/headers.yaml#/RequestId"

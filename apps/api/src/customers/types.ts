@@ -91,9 +91,11 @@ export class ContactListResponse {
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
   @ApiProperty({ type: "integer", minimum: 0 }) total!: number;
 }
+const lastName = { type: String, minLength: 1, maxLength: 200 } as const;
+
 export class CreateContactInput {
   @ApiPropertyOptional(personName) firstName?: string | null;
-  @ApiPropertyOptional(personName) lastName?: string | null;
+  @ApiProperty(lastName) lastName!: string;
   @ApiPropertyOptional(email) email?: string | null;
   @ApiPropertyOptional(phoneInput) phone?: string | null;
   @ApiPropertyOptional(phoneRegion) phoneRegion?: string;
@@ -104,7 +106,7 @@ export class CreateContactInput {
 export class UpdateContactInput {
   @ApiProperty(version) expectedVersion!: number;
   @ApiPropertyOptional(personName) firstName?: string | null;
-  @ApiPropertyOptional(personName) lastName?: string | null;
+  @ApiPropertyOptional(lastName) lastName?: string;
   @ApiPropertyOptional(email) email?: string | null;
   @ApiPropertyOptional(phoneInput) phone?: string | null;
   @ApiPropertyOptional(phoneRegion) phoneRegion?: string;

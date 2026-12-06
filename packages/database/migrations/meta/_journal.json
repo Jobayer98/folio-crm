@@ -85,6 +85,20 @@
       "when": 1796569343948,
       "tag": "0011_contacts_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796572871939,
+      "tag": "0012_leads",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796572873616,
+      "tag": "0013_leads_rls",
+      "breakpoints": true
     }
   ]
 }

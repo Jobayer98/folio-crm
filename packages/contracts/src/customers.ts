@@ -276,7 +276,7 @@ const companyId = z
 
 const contactFields = {
   firstName: optionalText(200),
-  lastName: optionalText(200),
+  lastName: requiredText(200, "a last name"),
   email,
   phone,
   phoneRegion,
@@ -293,13 +293,23 @@ export const contactFieldRules = {
   jobTitle: contactFields.jobTitle,
 };
 
-export const contactNameMessage = "Enter a first or last name.";
+export const lastNameMessage = "Enter a last name.";
+/** BR-CUS-011, D62: the group rule "email or phone", reported under this key. */
+export const contactMethodField = "emailOrPhone";
+export const contactMethodMessage = "Enter an email address or a phone number.";
 
-/** `createContact` (BR-CUS-011 to BR-CUS-015). Optional fields may be omitted; a first or last name is required. */
+/** D62: an email or a phone number is given (phone counts as typed; the server normalizes it). */
+export const hasContactMethod = (input: { email?: string | null | undefined; phone?: string | null | undefined }) =>
+  Boolean(input.email || input.phone?.trim());
+
+/**
+ * `createContact` (BR-CUS-011 to BR-CUS-015, D62): a last name and an email or phone are required; every other field
+ * is optional and may be omitted.
+ */
 export const createContactInput = z
   .strictObject({
     firstName: contactFields.firstName.optional(),
-    lastName: contactFields.lastName.optional(),
+    lastName: contactFields.lastName,
     email: contactFields.email.optional(),
     phone: contactFields.phone.optional(),
     phoneRegion: contactFields.phoneRegion.optional(),
@@ -307,10 +317,13 @@ export const createContactInput = z
     companyId: contactFields.companyId.optional(),
     ownerMembershipId: contactFields.ownerMembershipId.optional(),
   })
-  .refine((input) => Boolean(input.firstName || input.lastName), { message: contactNameMessage, path: ["firstName"] });
+  .refine(hasContactMethod, { message: contactMethodMessage, path: [contactMethodField] });
 export type CreateContactInput = z.infer<typeof createContactInput>;
 
-/** `updateContact`: expectedVersion plus at least one change. The name rule is checked against the stored contact. */
+/**
+ * `updateContact`: expectedVersion plus at least one change. The last name can change but never be cleared; the
+ * email-or-phone rule is checked against the stored contact (D62).
+ */
 export const updateContactInput = z
   .strictObject({
     expectedVersion: version,
@@ -332,7 +345,25 @@ export type UpdateContactInput = z.infer<typeof updateContactInput>;
 export const restoreContactInput = restoreCompanyInput;
 export const archiveContactQuery = archiveCompanyQuery;
 
-/** A contact's display name: first and last name, either of which may be absent (BR-CUS-011). */
+/** A contact's display name: first and last name; the first name may be absent (BR-CUS-011). Contacts created before
+ * D62 may have no last name either. */
 export function contactName(contact: { firstName: string | null; lastName: string | null }) {
   return [contact.firstName, contact.lastName].filter(Boolean).join(" ");
 }
+
+/** Field rules other record contracts reuse (Leads: BR-LEA-010 and BR-LEA-011 follow the contact rules). */
+export const recordFields = {
+  optionalText,
+  requiredText,
+  email,
+  phone,
+  phoneRegion,
+  ownerMembershipId,
+  version,
+  cursor: listShape.cursor,
+  limit: listShape.limit,
+  direction: listShape.direction,
+  owner: listShape.owner,
+  q: listShape.q,
+  page: listShape.page,
+};
