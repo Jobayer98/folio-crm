@@ -88,3 +88,4 @@ From each specification's section N. A module is **Ready** when every box its ne
 | 11 | Target segments (D20); vision targets and business model | Post-MVP prioritization, billing | [vision](../product/vision.md#open-questions-for-the-owner) |
 | 12 | Accept or reject D51 (configurable lead statuses inside fixed categories) as a Post-MVP capability; if accepted, choose its transition model, limits and wave | Post-MVP only; the MVP keeps BR-LEA-013 | [decisions](../decisions.md) |
 | 13 | Accept or reject D58 (sign-up inside the invitation), including its forwarded-link risk; if accepted, place its chore | Nothing blocked; the invitation onboarding fix waits on it | [decisions](../decisions.md) |
+| 14 | Whether contact list search should also match phone numbers (D59 was accepted 2026-12-06) | Nothing; decide by M04-C04 (basic filters) | [review log](../review-log.md) |

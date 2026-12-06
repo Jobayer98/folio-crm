@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03, D53 approves the M04 wireframes and D54 lets command routes opt in to query parameters and D55 sets the form-field rules (2026-12-05). D58 (sign-up inside the invitation) is proposed and not applied (2026-12-06).
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03, D53 approves the M04 wireframes and D54 lets command routes opt in to query parameters and D55 sets the form-field rules (2026-12-05). D58 (sign-up inside the invitation) is proposed and not applied (2026-12-06). D59 (contact lists show a total and numbered pages) is accepted and applied in M04-C02 (2026-12-06).
 
 ## How to read this
 
@@ -72,6 +72,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D56 | Every required field shows a red asterisk | All forms mark required fields with a red `*` automatically; forms with optional fields explain the marker | Sign-in and registration labels now carry the marker too | Accepted by the owner 2026-12-05 |
 | D57 | Company lists show a total and numbered pages | `listCompanies` returns `total` (visible matches only) and accepts `page`; the list shows "Showing 21–40 of 342" and page numbers | One count query per page; deep pages use OFFSET, slower than cursors on very large lists | Accepted by the owner 2026-12-05 |
 | D58 | Sign-up inside the invitation | An invitee without an account sets their name and password on the invitation page; one transaction creates the verified user, accepts the invitation and starts a session. Existing users sign in and accept as today | The invitation link becomes proof of email ownership for that address: a forwarded or leaked link alone can now create the account and join (accepted risk, TM-07) | Proposed 2026-12-06 |
+| D59 | Contact lists show a total and numbered pages | `listContacts` returns `total` (visible matches only) and accepts `page`, as D57 does for companies; the contact list shows "Showing 21–40 of 342" and page numbers | One count query per page; deep pages use OFFSET | Accepted by the owner 2026-12-06 (with M04-C02) |
 
 ## Adding a decision
 
@@ -862,3 +863,17 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 - **Planning:** a new chore line in prompt.md, the traceability matrix, and the readiness checklist §4.
 
 **Status.** Proposed 2026-12-06. Not applied to any approved document or code. Blocks nothing in M04.
+
+## D59 · Contact lists show a total and numbered pages · 2026-12-06
+
+**Context.** D57 gave the company list a visible total and numbered pages and left "the same choice for contacts and leads" to their chores. M04-C02 builds the contact list with the shared list layout from M04-C01.
+
+**Choice.** `listContacts` takes the same `page` parameter (1–10,000, not with `cursor`) and returns `total`: the contacts matching the filters **inside the viewer's scope**. Hidden contacts never count, so the total reveals nothing a member cannot already list (Customers §I). The contact list shows "Showing 21–40 of 342", rows per page (20, 30, 50) and page numbers, as the company list does. Cursor paging stays (AC-CUS-025) and is what the company's Contacts section uses ("Show more", no count, AC-CUS-014).
+
+**Why.** One list behaviour across Customers; the company and contact screens share the toolbar, page bar and URL rules.
+
+**Trade-offs.** One extra count query per page, and OFFSET on deep pages, as D57.
+
+**Alternative.** Cursor paging with Previous and Next only, as the wireframe drew it before D57. Reversible: the UI can drop the page bar without a contract change, since `page` and `total` are additions.
+
+**Status.** Accepted by the owner 2026-12-06, with M04-C02. Applied in M04-C02. Leads decide their own list in M04-C03.
