@@ -162,7 +162,13 @@ test("TC-CUS-007 contacts list, detail and form in Chromium", async (t) => {
   await second.getByRole("button", { name: "Create contact" }).click();
   await second.getByText("Another active contact already uses this email address.").first().waitFor();
   assert.equal(await second.getByLabel("Email").getAttribute("aria-invalid"), "true");
-  assert.ok(!(await second.textContent()).includes("Okafor"), "the conflict names nobody");
+  // W8: the conflict itself names nobody. The duplicate-hint panel (M04-C04) may still name Sam, because this Owner
+  // can see him (REQ-CUS-006); a member who cannot see the other contact gets no name at all (duplicate-hints-browser).
+  for (const message of await second.getByText("Another active contact already uses this email address.").all()) {
+    assert.ok(!(await message.textContent()).includes("Okafor"), "the conflict names nobody");
+  }
+  assert.ok(!(await second.getByRole("alert").allTextContents()).join(" ").includes("Okafor"), "no alert names anyone");
+  await second.locator("#contact-duplicates").getByRole("link", { name: /Okafor/ }).waitFor();
   await second.getByLabel("Email").fill("copy@example.test");
   await second.getByRole("button", { name: "Create contact" }).click();
   await page.getByText("Contact created.").waitFor();

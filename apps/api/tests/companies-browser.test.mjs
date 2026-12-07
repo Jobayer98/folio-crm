@@ -67,6 +67,8 @@ test("TC-CUS-007 companies list and detail in Chromium", async (t) => {
   const repPage = await open(rep);
   await repPage.goto(base);
   await repPage.getByRole("heading", { name: "No companies yet" }).waitFor();
+  // Wait for the second button to render before counting: under full-suite load the count ran before it (M04-C04 run).
+  await repPage.getByRole("button", { name: "New company" }).nth(1).waitFor();
   assert.equal(await repPage.getByRole("button", { name: "New company" }).count(), 2, "header and empty state");
   assert.equal(await repPage.getByLabel("Owner").count(), 0, "Reps get no owner filter");
   await repPage.getByRole("button", { name: "Archived" }).click();
