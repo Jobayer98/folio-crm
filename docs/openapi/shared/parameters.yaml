@@ -69,3 +69,17 @@ LeadId:
   schema:
     type: "string"
     format: "uuid"
+PipelineId:
+  name: "pipelineId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
+StageId:
+  name: "stageId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

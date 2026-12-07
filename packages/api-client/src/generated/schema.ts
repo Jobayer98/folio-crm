@@ -824,6 +824,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/pipelines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace's pipelines with their stages
+         * @description Workspace-scoped read for pipelines.read (every role). Returns the workspace's active pipelines, oldest first, each with its active stages in board order (Sales §G). includeArchived=true adds archived pipelines and, for every pipeline, its archived stages after the active ones, most recently archived first. Every pipeline is listed: pipelines carry no owner, so there is no visibility scope.
+         */
+        get: operations["listPipelines"];
+        put?: never;
+        /**
+         * Create a pipeline with its stages
+         * @description Workspace-scoped command for pipelines.manage (Owner and Admin, REQ-SAL-001). Creates the pipeline and its stages, in the order given, in one transaction. The stages need at least one OPEN, one WON and one LOST stage (BR-SAL-001, 400 otherwise) and at most 30; WON stages have probability 100 and LOST 0 (400 otherwise, BR-SAL-010); stage names are unique ignoring case (400). A name already used by an active pipeline returns 409 DUPLICATE_NAME; a 21st active pipeline returns 409 LIMIT_REACHED (BR-SAL-012). Clients pre-fill the template New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0 (BR-SAL-022). Audited as pipeline.created with the stages. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["createPipeline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Archive a pipeline
+         * @description Workspace-scoped command for pipelines.manage (REQ-SAL-003). Never deletes (BR-SAL-026): sets archivedAt, and the pipeline leaves the default list; its stages keep their own state. From M05-C02 a pipeline with open, non-archived deals returns 409 PIPELINE_HAS_OPEN_DEALS (BR-SAL-013). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived pipeline returns 409 ALREADY_ARCHIVED. Audited as pipeline.archived. Requires the configured Origin and CSRF proof. No body.
+         */
+        delete: operations["archivePipeline"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a pipeline
+         * @description Workspace-scoped command for pipelines.manage (REQ-SAL-002). A name already used by another active pipeline returns 409 DUPLICATE_NAME; a stale expectedVersion returns 409 VERSION_CONFLICT and changes nothing (AC-SAL-009). An unchanged name returns the pipeline as it is. Audited as pipeline.updated. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updatePipeline"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived pipeline
+         * @description Workspace-scoped command for pipelines.manage (REQ-SAL-003). Clears archivedAt. Returns 409 DUPLICATE_NAME when an active pipeline now has its name, 409 LIMIT_REACHED when the workspace already has 20 active pipelines, 409 NOT_ARCHIVED when it is not archived and 409 VERSION_CONFLICT when expectedVersion is stale. Audited as pipeline.restored. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["restorePipeline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a stage to a pipeline
+         * @description Workspace-scoped command for pipelines.manage (REQ-SAL-002). Adds the stage at position (1-based among the active stages, at most one past the last, 400 otherwise; omitted means last), moving later stages one place down. WON stages have probability 100 and LOST 0 (400 otherwise). A name already used by an active stage of the pipeline returns 409 DUPLICATE_NAME; a 31st active stage returns 409 LIMIT_REACHED (BR-SAL-012). expectedVersion is the pipeline's version (409 VERSION_CONFLICT when stale). Audited as stage.created. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["createStage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/stages/{stageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Archive a stage
+         * @description Workspace-scoped command for pipelines.manage (BR-SAL-023, D50, D64). Never deletes (BR-SAL-026): sets archivedAt and closes the gap in the board order; deals and history keep their reference. The only active stage of its category returns 409 LAST_STAGE_OF_CATEGORY (BR-SAL-001). From M05-C02 a stage holding open, non-archived deals returns 409 STAGE_HAS_DEALS with their count. expectedVersion is the pipeline's version, required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived stage returns 409 ALREADY_ARCHIVED. Audited as stage.archived. Requires the configured Origin and CSRF proof. No body.
+         */
+        delete: operations["archiveStage"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename, re-weight or move a stage
+         * @description Workspace-scoped command for pipelines.manage (REQ-SAL-002). Changes the name, the probability or the position (1 to the number of active stages, 400 otherwise; the stages between move one place). There is no category field: a stage's category never changes (BR-SAL-010, AC-SAL-004). A WON stage's probability other than 100, or a LOST stage's other than 0, returns 400 and changes nothing (AC-SAL-045); an OPEN stage takes any whole number from 0 to 100, which affects current forecasts only (D64). An archived stage returns 409 ALREADY_ARCHIVED; restore it first. A name already used by another active stage of the pipeline returns 409 DUPLICATE_NAME. expectedVersion is the pipeline's version (409 VERSION_CONFLICT when stale). Audited as stage.updated. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateStage"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/stages/{stageId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived stage
+         * @description Workspace-scoped command for pipelines.manage (REQ-SAL-002). Clears archivedAt and places the stage last on the board. Returns 409 DUPLICATE_NAME when an active stage of the pipeline now has its name, 409 LIMIT_REACHED when the pipeline already has 30 active stages, 409 NOT_ARCHIVED when it is not archived and 409 VERSION_CONFLICT when the pipeline's expectedVersion is stale. Audited as stage.restored. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["restoreStage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1410,6 +1542,82 @@ export interface components {
         LeadDuplicatesResponse: {
             data: components["schemas"]["LeadDuplicate"][];
         };
+        /** @description A column of a pipeline's board (Sales §F). category never changes (BR-SAL-010). probability is fixed at 100 for WON and 0 for LOST; OPEN stages take 0–100 (BR-SAL-004, D64). position is the 1-based board order among the pipeline's active stages; archived stages keep their last position for reference only and have no column (BR-SAL-023). Plain text, rendered as text. */
+        Stage: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            category: "OPEN" | "WON" | "LOST";
+            probability: number;
+            position: number;
+            /** Format: date-time */
+            archivedAt: string | null;
+        };
+        /** @description A workspace's sales process (Sales §F) with its stages: active stages first in board order, then archived stages most recently archived first (in listPipelines only when includeArchived is true; always in the responses of the pipeline and stage commands). version covers the pipeline and all its stages; every pipeline or stage change increments it. */
+        Pipeline: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date-time */
+            archivedAt: string | null;
+            version: number;
+            stages: components["schemas"]["Stage"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PipelineResponse: {
+            data: components["schemas"]["Pipeline"];
+        };
+        PipelineListResponse: {
+            data: components["schemas"]["Pipeline"][];
+        };
+        StageInput: {
+            /** @description Trimmed; 1–100 code points without control characters (BR-SAL-011). */
+            name: string;
+            /** @enum {string} */
+            category: "OPEN" | "WON" | "LOST";
+            /** @description 100 for WON, 0 for LOST; 0–100 for OPEN (BR-SAL-004, BR-SAL-010). */
+            probability: number;
+        };
+        CreatePipelineInput: {
+            /** @description Unique (case-insensitive) among the workspace's active pipelines (BR-SAL-011). */
+            name: string;
+            /** @description In board order. At least one OPEN, one WON and one LOST stage (BR-SAL-001); names unique ignoring case. */
+            stages: components["schemas"]["StageInput"][];
+        };
+        UpdatePipelineInput: {
+            expectedVersion: number;
+            name: string;
+        };
+        RestorePipelineInput: {
+            expectedVersion: number;
+        };
+        CreateStageInput: {
+            /** @description The pipeline's version. */
+            expectedVersion: number;
+            name: string;
+            /** @enum {string} */
+            category: "OPEN" | "WON" | "LOST";
+            probability: number;
+            /** @description 1-based place among the active stages, at most one past the last; omitted means last. */
+            position?: number;
+        };
+        /** @description At least one of name, probability or position. There is no category field (BR-SAL-010). */
+        UpdateStageInput: {
+            /** @description The pipeline's version. */
+            expectedVersion: number;
+            name?: string;
+            probability?: number;
+            /** @description 1-based place among the active stages, at most their count. */
+            position?: number;
+        };
+        RestoreStageInput: {
+            /** @description The pipeline's version. */
+            expectedVersion: number;
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -1637,7 +1845,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL or INVALID_TRANSITION. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED or LAST_STAGE_OF_CATEGORY. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -1742,6 +1950,8 @@ export interface components {
         CompanyId: string;
         ContactId: string;
         LeadId: string;
+        PipelineId: string;
+        StageId: string;
     };
     requestBodies: never;
     headers: {
@@ -3982,6 +4192,409 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeadResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listPipelines: {
+        parameters: {
+            query?: {
+                includeArchived?: "true" | "false";
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pipelines and their stages. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createPipeline: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Sales",
+                 *       "stages": [
+                 *         {
+                 *           "name": "New",
+                 *           "category": "OPEN",
+                 *           "probability": 10
+                 *         },
+                 *         {
+                 *           "name": "Won",
+                 *           "category": "WON",
+                 *           "probability": 100
+                 *         },
+                 *         {
+                 *           "name": "Lost",
+                 *           "category": "LOST",
+                 *           "probability": 0
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreatePipelineInput"];
+            };
+        };
+        responses: {
+            /** @description The new pipeline with its stages. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archivePipeline: {
+        parameters: {
+            query: {
+                /** @description The pipeline's version. */
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                pipelineId: components["parameters"]["PipelineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updatePipeline: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                pipelineId: components["parameters"]["PipelineId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 4,
+                 *       "name": "New business"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdatePipelineInput"];
+            };
+        };
+        responses: {
+            /** @description The renamed pipeline. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    restorePipeline: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                pipelineId: components["parameters"]["PipelineId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 5
+                 *     }
+                 */
+                "application/json": components["schemas"]["RestorePipelineInput"];
+            };
+        };
+        responses: {
+            /** @description The restored pipeline. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createStage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                pipelineId: components["parameters"]["PipelineId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 4,
+                 *       "name": "Demo",
+                 *       "category": "OPEN",
+                 *       "probability": 40,
+                 *       "position": 3
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateStageInput"];
+            };
+        };
+        responses: {
+            /** @description The pipeline with the new stage. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archiveStage: {
+        parameters: {
+            query: {
+                /** @description The pipeline's version. */
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                pipelineId: components["parameters"]["PipelineId"];
+                stageId: components["parameters"]["StageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateStage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                pipelineId: components["parameters"]["PipelineId"];
+                stageId: components["parameters"]["StageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 5,
+                 *       "probability": 60
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateStageInput"];
+            };
+        };
+        responses: {
+            /** @description The pipeline with the changed stage. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    restoreStage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                pipelineId: components["parameters"]["PipelineId"];
+                stageId: components["parameters"]["StageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 6
+                 *     }
+                 */
+                "application/json": components["schemas"]["RestoreStageInput"];
+            };
+        };
+        responses: {
+            /** @description The pipeline with the restored stage. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

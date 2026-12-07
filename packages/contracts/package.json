@@ -10,7 +10,8 @@
     "./auth": "./dist/auth.js",
     "./tenancy": "./dist/tenancy.js",
     "./customers": "./dist/customers.js",
-    "./leads": "./dist/leads.js"
+    "./leads": "./dist/leads.js",
+    "./sales": "./dist/sales.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

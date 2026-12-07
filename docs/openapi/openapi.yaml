@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, and sales pipelines with their stages. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -22,6 +22,9 @@ tags:
   -
     name: "leads"
     description: "Leads: capture, assignment and status changes inside a workspace."
+  -
+    name: "sales"
+    description: "Sales: pipelines and their stages inside a workspace."
 security: []
 paths:
   "/api/v1/health/live":
@@ -100,6 +103,18 @@ paths:
     $ref: "./modules/leads/paths.yaml#/leadTransition"
   "/api/v1/workspaces/{workspaceId}/leads/{leadId}/restore":
     $ref: "./modules/leads/paths.yaml#/leadRestore"
+  "/api/v1/workspaces/{workspaceId}/pipelines":
+    $ref: "./modules/sales/paths.yaml#/pipelines"
+  "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}":
+    $ref: "./modules/sales/paths.yaml#/pipeline"
+  "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/restore":
+    $ref: "./modules/sales/paths.yaml#/pipelineRestore"
+  "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/stages":
+    $ref: "./modules/sales/paths.yaml#/stages"
+  "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/stages/{stageId}":
+    $ref: "./modules/sales/paths.yaml#/stage"
+  "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/stages/{stageId}/restore":
+    $ref: "./modules/sales/paths.yaml#/stageRestore"
 components:
   schemas:
     ErrorDetail:
@@ -199,6 +214,17 @@ components:
     RestoreLeadInput: {$ref: "./modules/leads/schemas.yaml#/RestoreLeadInput"}
     LeadDuplicate: {$ref: "./modules/leads/schemas.yaml#/LeadDuplicate"}
     LeadDuplicatesResponse: {$ref: "./modules/leads/schemas.yaml#/LeadDuplicatesResponse"}
+    Stage: {$ref: "./modules/sales/schemas.yaml#/Stage"}
+    Pipeline: {$ref: "./modules/sales/schemas.yaml#/Pipeline"}
+    PipelineResponse: {$ref: "./modules/sales/schemas.yaml#/PipelineResponse"}
+    PipelineListResponse: {$ref: "./modules/sales/schemas.yaml#/PipelineListResponse"}
+    StageInput: {$ref: "./modules/sales/schemas.yaml#/StageInput"}
+    CreatePipelineInput: {$ref: "./modules/sales/schemas.yaml#/CreatePipelineInput"}
+    UpdatePipelineInput: {$ref: "./modules/sales/schemas.yaml#/UpdatePipelineInput"}
+    RestorePipelineInput: {$ref: "./modules/sales/schemas.yaml#/RestorePipelineInput"}
+    CreateStageInput: {$ref: "./modules/sales/schemas.yaml#/CreateStageInput"}
+    UpdateStageInput: {$ref: "./modules/sales/schemas.yaml#/UpdateStageInput"}
+    RestoreStageInput: {$ref: "./modules/sales/schemas.yaml#/RestoreStageInput"}
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"
@@ -220,6 +246,10 @@ components:
       $ref: "./shared/parameters.yaml#/ContactId"
     LeadId:
       $ref: "./shared/parameters.yaml#/LeadId"
+    PipelineId:
+      $ref: "./shared/parameters.yaml#/PipelineId"
+    StageId:
+      $ref: "./shared/parameters.yaml#/StageId"
   headers:
     RequestId:
       $ref: "./shared/headers.yaml#/RequestId"

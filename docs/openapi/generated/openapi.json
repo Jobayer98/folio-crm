@@ -3,7 +3,7 @@
   "info": {
     "title": "Folio CRM API",
     "version": "1.0.0",
-    "description": "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+    "description": "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, and sales pipelines with their stages. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
   },
   "servers": [
     {
@@ -31,6 +31,10 @@
     {
       "name": "leads",
       "description": "Leads: capture, assignment and status changes inside a workspace."
+    },
+    {
+      "name": "sales",
+      "description": "Sales: pipelines and their stages inside a workspace."
     }
   ],
   "paths": {
@@ -4431,6 +4435,771 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/pipelines": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "listPipelines",
+        "summary": "List the workspace's pipelines with their stages",
+        "description": "Workspace-scoped read for pipelines.read (every role). Returns the workspace's active pipelines, oldest first, each with its active stages in board order (Sales §G). includeArchived=true adds archived pipelines and, for every pipeline, its archived stages after the active ones, most recently archived first. Every pipeline is listed: pipelines carry no owner, so there is no visibility scope.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "default": "false"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pipelines and their stages.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "createPipeline",
+        "summary": "Create a pipeline with its stages",
+        "description": "Workspace-scoped command for pipelines.manage (Owner and Admin, REQ-SAL-001). Creates the pipeline and its stages, in the order given, in one transaction. The stages need at least one OPEN, one WON and one LOST stage (BR-SAL-001, 400 otherwise) and at most 30; WON stages have probability 100 and LOST 0 (400 otherwise, BR-SAL-010); stage names are unique ignoring case (400). A name already used by an active pipeline returns 409 DUPLICATE_NAME; a 21st active pipeline returns 409 LIMIT_REACHED (BR-SAL-012). Clients pre-fill the template New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0 (BR-SAL-022). Audited as pipeline.created with the stages. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePipelineInput"
+              },
+              "example": {
+                "name": "Sales",
+                "stages": [
+                  {
+                    "name": "New",
+                    "category": "OPEN",
+                    "probability": 10
+                  },
+                  {
+                    "name": "Won",
+                    "category": "WON",
+                    "probability": 100
+                  },
+                  {
+                    "name": "Lost",
+                    "category": "LOST",
+                    "probability": 0
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new pipeline with its stages.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}": {
+      "patch": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "updatePipeline",
+        "summary": "Rename a pipeline",
+        "description": "Workspace-scoped command for pipelines.manage (REQ-SAL-002). A name already used by another active pipeline returns 409 DUPLICATE_NAME; a stale expectedVersion returns 409 VERSION_CONFLICT and changes nothing (AC-SAL-009). An unchanged name returns the pipeline as it is. Audited as pipeline.updated. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePipelineInput"
+              },
+              "example": {
+                "expectedVersion": 4,
+                "name": "New business"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The renamed pipeline.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "archivePipeline",
+        "summary": "Archive a pipeline",
+        "description": "Workspace-scoped command for pipelines.manage (REQ-SAL-003). Never deletes (BR-SAL-026): sets archivedAt, and the pipeline leaves the default list; its stages keep their own state. From M05-C02 a pipeline with open, non-archived deals returns 409 PIPELINE_HAS_OPEN_DEALS (BR-SAL-013). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived pipeline returns 409 ALREADY_ARCHIVED. Audited as pipeline.archived. Requires the configured Origin and CSRF proof. No body.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineId"
+          },
+          {
+            "name": "expectedVersion",
+            "in": "query",
+            "required": true,
+            "description": "The pipeline's version.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/restore": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "restorePipeline",
+        "summary": "Restore an archived pipeline",
+        "description": "Workspace-scoped command for pipelines.manage (REQ-SAL-003). Clears archivedAt. Returns 409 DUPLICATE_NAME when an active pipeline now has its name, 409 LIMIT_REACHED when the workspace already has 20 active pipelines, 409 NOT_ARCHIVED when it is not archived and 409 VERSION_CONFLICT when expectedVersion is stale. Audited as pipeline.restored. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePipelineInput"
+              },
+              "example": {
+                "expectedVersion": 5
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The restored pipeline.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/stages": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "createStage",
+        "summary": "Add a stage to a pipeline",
+        "description": "Workspace-scoped command for pipelines.manage (REQ-SAL-002). Adds the stage at position (1-based among the active stages, at most one past the last, 400 otherwise; omitted means last), moving later stages one place down. WON stages have probability 100 and LOST 0 (400 otherwise). A name already used by an active stage of the pipeline returns 409 DUPLICATE_NAME; a 31st active stage returns 409 LIMIT_REACHED (BR-SAL-012). expectedVersion is the pipeline's version (409 VERSION_CONFLICT when stale). Audited as stage.created. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStageInput"
+              },
+              "example": {
+                "expectedVersion": 4,
+                "name": "Demo",
+                "category": "OPEN",
+                "probability": 40,
+                "position": 3
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The pipeline with the new stage.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/stages/{stageId}": {
+      "patch": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "updateStage",
+        "summary": "Rename, re-weight or move a stage",
+        "description": "Workspace-scoped command for pipelines.manage (REQ-SAL-002). Changes the name, the probability or the position (1 to the number of active stages, 400 otherwise; the stages between move one place). There is no category field: a stage's category never changes (BR-SAL-010, AC-SAL-004). A WON stage's probability other than 100, or a LOST stage's other than 0, returns 400 and changes nothing (AC-SAL-045); an OPEN stage takes any whole number from 0 to 100, which affects current forecasts only (D64). An archived stage returns 409 ALREADY_ARCHIVED; restore it first. A name already used by another active stage of the pipeline returns 409 DUPLICATE_NAME. expectedVersion is the pipeline's version (409 VERSION_CONFLICT when stale). Audited as stage.updated. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineId"
+          },
+          {
+            "$ref": "#/components/parameters/StageId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStageInput"
+              },
+              "example": {
+                "expectedVersion": 5,
+                "probability": 60
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The pipeline with the changed stage.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "archiveStage",
+        "summary": "Archive a stage",
+        "description": "Workspace-scoped command for pipelines.manage (BR-SAL-023, D50, D64). Never deletes (BR-SAL-026): sets archivedAt and closes the gap in the board order; deals and history keep their reference. The only active stage of its category returns 409 LAST_STAGE_OF_CATEGORY (BR-SAL-001). From M05-C02 a stage holding open, non-archived deals returns 409 STAGE_HAS_DEALS with their count. expectedVersion is the pipeline's version, required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived stage returns 409 ALREADY_ARCHIVED. Audited as stage.archived. Requires the configured Origin and CSRF proof. No body.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineId"
+          },
+          {
+            "$ref": "#/components/parameters/StageId"
+          },
+          {
+            "name": "expectedVersion",
+            "in": "query",
+            "required": true,
+            "description": "The pipeline's version.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/stages/{stageId}/restore": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "restoreStage",
+        "summary": "Restore an archived stage",
+        "description": "Workspace-scoped command for pipelines.manage (REQ-SAL-002). Clears archivedAt and places the stage last on the board. Returns 409 DUPLICATE_NAME when an active stage of the pipeline now has its name, 409 LIMIT_REACHED when the pipeline already has 30 active stages, 409 NOT_ARCHIVED when it is not archived and 409 VERSION_CONFLICT when the pipeline's expectedVersion is stale. Audited as stage.restored. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/PipelineId"
+          },
+          {
+            "$ref": "#/components/parameters/StageId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreStageInput"
+              },
+              "example": {
+                "expectedVersion": 6
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The pipeline with the restored stage.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6496,6 +7265,304 @@
             }
           }
         }
+      },
+      "Stage": {
+        "type": "object",
+        "description": "A column of a pipeline's board (Sales §F). category never changes (BR-SAL-010). probability is fixed at 100 for WON and 0 for LOST; OPEN stages take 0–100 (BR-SAL-004, D64). position is the 1-based board order among the pipeline's active stages; archived stages keep their last position for reference only and have no column (BR-SAL-023). Plain text, rendered as text.",
+        "required": [
+          "id",
+          "name",
+          "category",
+          "probability",
+          "position",
+          "archivedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "WON",
+              "LOST"
+            ]
+          },
+          "probability": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "Pipeline": {
+        "type": "object",
+        "description": "A workspace's sales process (Sales §F) with its stages: active stages first in board order, then archived stages most recently archived first (in listPipelines only when includeArchived is true; always in the responses of the pipeline and stage commands). version covers the pipeline and all its stages; every pipeline or stage change increments it.",
+        "required": [
+          "id",
+          "name",
+          "archivedAt",
+          "version",
+          "stages",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Stage"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PipelineResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Pipeline"
+          }
+        }
+      },
+      "PipelineListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/components/schemas/Pipeline"
+            }
+          }
+        }
+      },
+      "StageInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "category",
+          "probability"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Trimmed; 1–100 code points without control characters (BR-SAL-011)."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "WON",
+              "LOST"
+            ]
+          },
+          "probability": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "100 for WON, 0 for LOST; 0–100 for OPEN (BR-SAL-004, BR-SAL-010)."
+          }
+        }
+      },
+      "CreatePipelineInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "stages"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Unique (case-insensitive) among the workspace's active pipelines (BR-SAL-011)."
+          },
+          "stages": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 30,
+            "description": "In board order. At least one OPEN, one WON and one LOST stage (BR-SAL-001); names unique ignoring case.",
+            "items": {
+              "$ref": "#/components/schemas/StageInput"
+            }
+          }
+        }
+      },
+      "UpdatePipelineInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "name"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
+      "RestorePipelineInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "CreateStageInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "name",
+          "category",
+          "probability"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "The pipeline's version."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "WON",
+              "LOST"
+            ]
+          },
+          "probability": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "1-based place among the active stages, at most one past the last; omitted means last."
+          }
+        }
+      },
+      "UpdateStageInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "minProperties": 2,
+        "description": "At least one of name, probability or position. There is no category field (BR-SAL-010).",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "The pipeline's version."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "probability": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "1-based place among the active stages, at most their count."
+          }
+        }
+      },
+      "RestoreStageInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "The pipeline's version."
+          }
+        }
       }
     },
     "parameters": {
@@ -6583,6 +7650,24 @@
       },
       "LeadId": {
         "name": "leadId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "PipelineId": {
+        "name": "pipelineId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "StageId": {
+        "name": "stageId",
         "in": "path",
         "required": true,
         "schema": {
@@ -6836,7 +7921,7 @@
         }
       },
       "ApiConflict": {
-        "description": "IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL or INVALID_TRANSITION.",
+        "description": "IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED or LAST_STAGE_OF_CATEGORY.",
         "content": {
           "application/json": {
             "schema": {

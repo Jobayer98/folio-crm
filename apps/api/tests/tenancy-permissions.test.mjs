@@ -207,3 +207,29 @@ test("TC-LEA-007 every Leads route declares permissions that exist in the table"
     "list:leads.read", "restore:leads.archive", "transition:leads.update", "update:leads.update",
   ]);
 });
+
+// AC-TEN-057 for Sales (M05-C01): every pipeline route runs the workspace pipeline with a permission from the table;
+// only the archives opt in to a command query (expectedVersion, D54). No route deletes (BR-SAL-026): the DELETE
+// methods are the archives.
+test("TC-SAL-007 every Sales route declares permissions that exist in the table", async () => {
+  const { SalesModule } = await import("../dist/sales/module.js");
+  const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, SalesModule);
+  const declared = [];
+  for (const controller of controllers) {
+    assert.match(Reflect.getMetadata(PATH_METADATA, controller), /:workspaceId/);
+    for (const name of Object.getOwnPropertyNames(controller.prototype)) {
+      const handler = controller.prototype[name];
+      if (name === "constructor" || typeof handler !== "function" || typeof Reflect.getMetadata(PATH_METADATA, handler) !== "string") continue;
+      const permissionsOfRoute = declaredPermissions(handler);
+      assert.ok(permissionsOfRoute.length > 0, `${controller.name}.${name} runs the workspace pipeline`);
+      for (const permission of permissionsOfRoute) assert.ok(permissions.includes(permission), `${name}: ${permission}`);
+      const query = declaredCommandQuery(handler);
+      declared.push(`${name}:${permissionsOfRoute.join("|")}${query.length ? `?${query.join("&")}` : ""}`);
+    }
+  }
+  assert.deepEqual(declared.sort(), [
+    "archive:pipelines.manage?expectedVersion", "archiveStage:pipelines.manage?expectedVersion", "create:pipelines.manage",
+    "createStage:pipelines.manage", "list:pipelines.read", "restore:pipelines.manage", "restoreStage:pipelines.manage",
+    "update:pipelines.manage", "updateStage:pipelines.manage",
+  ]);
+});

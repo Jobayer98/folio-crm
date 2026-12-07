@@ -1,0 +1,193 @@
+Stage:
+  type: object
+  description: >-
+    A column of a pipeline's board (Sales §F). category never changes (BR-SAL-010). probability is fixed at 100 for WON
+    and 0 for LOST; OPEN stages take 0–100 (BR-SAL-004, D64). position is the 1-based board order among the pipeline's
+    active stages; archived stages keep their last position for reference only and have no column (BR-SAL-023). Plain
+    text, rendered as text.
+  required: [id, name, category, probability, position, archivedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+    category:
+      type: string
+      enum: [OPEN, WON, LOST]
+    probability:
+      type: integer
+      minimum: 0
+      maximum: 100
+    position:
+      type: integer
+      minimum: 1
+    archivedAt:
+      type: string
+      format: date-time
+      nullable: true
+Pipeline:
+  type: object
+  description: >-
+    A workspace's sales process (Sales §F) with its stages: active stages first in board order, then archived stages
+    most recently archived first (in listPipelines only when includeArchived is true; always in the responses of
+    the pipeline and stage commands). version covers the pipeline and all its stages;
+    every pipeline or stage change increments it.
+  required: [id, name, archivedAt, version, stages, createdAt, updatedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+    archivedAt:
+      type: string
+      format: date-time
+      nullable: true
+    version:
+      type: integer
+      minimum: 1
+    stages:
+      type: array
+      items: {$ref: "#/Stage"}
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+PipelineResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/Pipeline"}
+PipelineListResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      maxItems: 1000
+      items: {$ref: "#/Pipeline"}
+StageInput:
+  type: object
+  additionalProperties: false
+  required: [name, category, probability]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: Trimmed; 1–100 code points without control characters (BR-SAL-011).
+    category:
+      type: string
+      enum: [OPEN, WON, LOST]
+    probability:
+      type: integer
+      minimum: 0
+      maximum: 100
+      description: 100 for WON, 0 for LOST; 0–100 for OPEN (BR-SAL-004, BR-SAL-010).
+CreatePipelineInput:
+  type: object
+  additionalProperties: false
+  required: [name, stages]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: Unique (case-insensitive) among the workspace's active pipelines (BR-SAL-011).
+    stages:
+      type: array
+      minItems: 3
+      maxItems: 30
+      description: >-
+        In board order. At least one OPEN, one WON and one LOST stage (BR-SAL-001); names unique ignoring case.
+      items: {$ref: "#/StageInput"}
+UpdatePipelineInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, name]
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+RestorePipelineInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+CreateStageInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, name, category, probability]
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: The pipeline's version.
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+    category:
+      type: string
+      enum: [OPEN, WON, LOST]
+    probability:
+      type: integer
+      minimum: 0
+      maximum: 100
+    position:
+      type: integer
+      minimum: 1
+      maximum: 30
+      description: 1-based place among the active stages, at most one past the last; omitted means last.
+UpdateStageInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  description: At least one of name, probability or position. There is no category field (BR-SAL-010).
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: The pipeline's version.
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+    probability:
+      type: integer
+      minimum: 0
+      maximum: 100
+    position:
+      type: integer
+      minimum: 1
+      maximum: 30
+      description: 1-based place among the active stages, at most their count.
+RestoreStageInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+      description: The pipeline's version.
