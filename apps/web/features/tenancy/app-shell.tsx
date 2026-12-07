@@ -5,6 +5,7 @@ import {
   ChevronRight,
   House,
   Inbox,
+  KanbanSquare,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -50,6 +51,7 @@ const navigation: NavItem[] = [
   { href: "/companies", label: "Companies", icon: Building2, permission: "companies.read" },
   { href: "/contacts", label: "Contacts", icon: UsersRound, permission: "contacts.read" },
   { href: "/leads", label: "Leads", icon: Inbox, permission: "leads.read" },
+  { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read" },
   {
     href: "/settings",
     label: "Settings",
@@ -59,6 +61,7 @@ const navigation: NavItem[] = [
       { href: "", label: "General" },
       { href: "/members", label: "Members" },
       { href: "/teams", label: "Teams" },
+      { href: "/pipelines", label: "Pipelines" },
     ],
   },
 ];
