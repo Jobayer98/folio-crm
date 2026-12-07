@@ -10,6 +10,7 @@
     "./schema/customers": "./dist/schema/customers.js",
     "./schema/leads": "./dist/schema/leads.js",
     "./schema/platform": "./dist/schema/platform.js",
+    "./schema/sales": "./dist/schema/sales.js",
     "./schema/tenancy": "./dist/schema/tenancy.js"
   },
   "scripts": {
