@@ -63,7 +63,7 @@ Analytics answers "find me these records", "where is that person?" and "how are 
 | BR-ANL-008 | Report periods are workspace-local dates as half-open ranges converted to UTC; at most 366 days (*settled by this specification, D36*). Money is a decimal string, counts are integers, and a zero denominator gives `null` ([requirements](../../requirements.md#report-definitions)) |
 | BR-ANL-009 | Report scope is the deals and leads the viewer can see now. Optional `ownerMembershipId` narrows it further and must be inside the viewer's scope |
 | BR-ANL-010 | Archived deals and archived leads are excluded from every metric (confirms BR-SAL-020; *settled by this specification, D36* for leads) |
-| BR-ANL-011 | Metrics follow the [report definitions](../../requirements.md#report-definitions) exactly; reopened deals leave won and lost totals until closed again (D05) |
+| BR-ANL-011 | Metrics follow the [report definitions](../../requirements.md#report-definitions) exactly; reopened deals leave won and lost totals until closed again (D05, accepted by D64). Won and lost metrics group by stage category, including stages archived later. The MVP has no period snapshots, historical trends or learned probabilities; their limits are listed in the report definitions, and Sales keeps the history they would need (D64) |
 | BR-ANL-012 | Stage duration counts visits whose start falls in the period; an open visit ends at the report time; results per stage are count, average and median duration in hours |
 | BR-ANL-013 | Report endpoints allow 30 requests per minute per member, besides the general limit (*settled by this specification, D36*) |
 
@@ -101,7 +101,7 @@ Archived status is a top-level request parameter (`archived`: `false` default, `
 
 ## F. Database design
 
-No tables. Owners add search indexes in M08 only where `EXPLAIN (ANALYZE, BUFFERS)` on seeded data shows the need, typically trigram GIN indexes (`pg_trgm`) on names, emails and titles. The extension is created by the migration role. Report aggregates use the deal indexes already in the Sales specification; the stage-duration query uses `deal_stage_history (workspace_id, deal_id, sequence)` with a window function.
+No tables. Owners add search indexes in M08 only where `EXPLAIN (ANALYZE, BUFFERS)` on seeded data shows the need, typically trigram GIN indexes (`pg_trgm`) on names, emails and titles. The extension is created by the migration role. Report aggregates use the deal indexes already in the Sales specification; the stage-duration query uses `deal_history (workspace_id, deal_id, sequence)` with a window function over the entries that change the stage (D64).
 
 ## G. API design
 

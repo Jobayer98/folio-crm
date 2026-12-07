@@ -25,7 +25,7 @@ Status: Proposed. 4 of 26 tables built (Identity, M02). The rest are added in th
 | Leads | `leads` | Prospects before conversion | M04 | — |
 | Sales | `pipelines`, `pipeline_stages` | Configurable sales pipelines and their stages | M05 | — |
 | Sales | `deals`, `deal_contacts` | Opportunities and the contacts on them | M05 | — |
-| Sales | `deal_stage_history` | Every stage change, for history and reports | M05 | — |
+| Sales | `deal_history` | Append-only deal lifecycle history (create, amount, stage, close, reopen) with snapshots, for history, reports and future historical reporting (D64) | M05 | — |
 | Engagement | `activities` | Logged calls, emails, meetings and notes | M06 | — |
 | Engagement | `tasks`, `reminders` | Follow-up tasks and their scheduled reminders | M06 | — |
 | Reliability | `idempotency_keys` | Makes retried commands (workspace creation, conversion) safe | M03 (moved by W3) | — |
@@ -44,7 +44,7 @@ There are no custom-field tables or free-form JSON value columns in the MVP.
 | Tenancy | `workspaces`, `workspace_memberships`, `teams`, `team_members`, `invitations` |
 | Customers | `companies`, `contacts` |
 | Leads | `leads` |
-| Sales | `pipelines`, `pipeline_stages`, `deals`, `deal_contacts`, `deal_stage_history` |
+| Sales | `pipelines`, `pipeline_stages`, `deals`, `deal_contacts`, `deal_history` |
 | Engagement | `activities`, `tasks`, `reminders` |
 | Audit | `audit_logs` |
 | Reliability infrastructure | `idempotency_keys`, `outbox_events`, `processed_events`, `event_handler_failures`, `erasure_ledger`. The command owner defines key scope and result semantics. The producer owns the event contract; the consumer owns the effect |

@@ -72,7 +72,7 @@ Under D28 an event is emitted only when a consumer is approved. These are named 
 |---|---|---|---|
 | `leads.lead-created` | LEA | No MVP consumer | Routing rules (CAP-070), notifications (CAP-036) |
 | `leads.lead-converted` | LEA | Audit and timeline are synchronous | Automation (CAP-071) |
-| `sales.deal-stage-changed`, `sales.deal-lost`, `sales.deal-reopened` | SAL | Reports read stage history directly | Automation, notifications |
+| `sales.deal-stage-changed`, `sales.deal-lost`, `sales.deal-reopened` | SAL | Reports read deal history through Sales' public interface (D64), not through events | Automation, notifications |
 | `tenancy.membership-deactivated` | TEN | Reminders recheck the assignee before sending | Notifications, Conversations reassignment |
 | `engagement.task-assigned` | ENG | No in-app notifications in the MVP | Notifications (CAP-036) |
 

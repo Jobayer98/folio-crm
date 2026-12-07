@@ -18,7 +18,7 @@ The MVP has eight business modules and two technical ones. Each owns its own dat
 | MOD-AUD | Audit | `apps/api/src/audit` | MVP | Append-only, redacted audit trail and its authorized listing | `audit_logs` | M03 (list M09) |
 | MOD-CUS | Customers | `apps/api/src/customers` | MVP | Companies and contacts, normalization, duplicate suggestions | `companies`, `contacts` | M04 |
 | MOD-LEA | Leads | `apps/api/src/leads` | MVP | Lead capture, assignment, qualification; orchestrates conversion | `leads` | M04–M05 |
-| MOD-SAL | Sales | `apps/api/src/sales` | MVP | Pipelines, stages, deals, deal contacts, board order, stage history, currency lock trigger | `pipelines`, `pipeline_stages`, `deals`, `deal_contacts`, `deal_stage_history` | M05 |
+| MOD-SAL | Sales | `apps/api/src/sales` | MVP | Pipelines, stages, deals, deal contacts, board order, append-only deal lifecycle history, currency lock trigger | `pipelines`, `pipeline_stages`, `deals`, `deal_contacts`, `deal_history` | M05 |
 | MOD-ENG | Engagement | `apps/api/src/engagement` | MVP | Activities, tasks, reminders, timeline, onboarding-task rule | `activities`, `tasks`, `reminders` | M06–M07 |
 | MOD-ANL | Analytics | `apps/api/src/analytics` | MVP | Field registry, filter compiler, search, metrics, reports | None. Reads through owners' query capabilities or approved read projections | M08 |
 | MOD-PLT | Platform reliability | `packages/database`, shared API infrastructure, `apps/worker` | MVP-supporting | Pool and unit of work (D22), idempotency, outbox relay, jobs, delivery adapters (email) | `idempotency_keys`, `outbox_events`, `processed_events`. Key scope and event meaning stay with the command or event owner | M05–M07 |

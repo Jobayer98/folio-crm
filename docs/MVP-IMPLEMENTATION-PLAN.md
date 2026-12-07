@@ -106,7 +106,7 @@ Foundation also owns the OpenAPI tooling. D13 adds modular YAML contracts, bundl
 | Out of scope | Relay and consumers (M07), products and quotes, automation |
 | Depends on | M04 complete; D05 accepted for stage probabilities |
 | Requirements | REQ-SAL-001–013; REQ-LEA-008; REQ-CUS-009; REQ-TEN-004; REQ-PLT-010 (producer side) |
-| Database | `pipelines`, `pipeline_stages`, `deals`, `deal_contacts`, `deal_stage_history`, `outbox_events`; lead converted-record FKs |
+| Database | `pipelines`, `pipeline_stages`, `deals`, `deal_contacts`, `deal_history` (append-only, D64), `outbox_events`; lead converted-record FKs |
 | API | [Sales §G](modules/sales/specification.md#g-api-design); `convertLead` |
 | UI | Pipeline settings, deal detail, close dialog, board with list view, conversion dialog |
 | Security | Threat model §3b; lock order and version checks; idempotency scope |
@@ -229,7 +229,7 @@ Foundation also owns the OpenAPI tooling. D13 adds modular YAML contracts, bundl
 - [ ] Cross-tenant reads, writes and links are rejected
 - [ ] Own/team/workspace permissions apply to detail, list, search and analytics
 - [ ] Concurrent lead conversion produces one result; a failed conversion rolls back
-- [ ] Stale deal updates return conflicts; every stage change has history
+- [ ] Stale deal updates return conflicts; every creation, amount change, stage change, close and reopen has an append-only history entry (D64)
 - [ ] Reminder reschedule/cancel and duplicate jobs are tested
 - [ ] Critical business changes are audited
 - [ ] CI, smoke tests, backup restore and deployment documentation are complete

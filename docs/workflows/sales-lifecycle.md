@@ -27,7 +27,7 @@ Pipelines and stages are configured first by an Owner or Admin. That configurati
 | Audit | `deal.created` |
 | Retry | No idempotency key in the MVP; submit disabled while pending |
 
-**Behaviour.** The member enters title, amount (workspace currency), pipeline, an Open stage, an optional company, optional contacts with at most one primary, owner and an optional expected close date. Sales appends history entry 1 (from no stage to the chosen stage) and places the card at the end of its column.
+**Behaviour.** The member enters title, amount (workspace currency), pipeline, an Open stage, an optional company, optional contacts with at most one primary, owner and an optional expected close date. Sales appends history entry 1 (`CREATED`, from no stage to the chosen stage, with probability and amount snapshots; D64) and places the card at the end of its column.
 
 **Acceptance criteria**
 
@@ -89,14 +89,14 @@ sequenceDiagram
 | Release | MVP (M05-C04; onboarding task M07) |
 | Actors | Anyone who may edit the deal |
 | Modules | SAL, ENG (onboarding task via event), AUD |
-| Transactions | Close: stage, closed time, closing amount, loss reason, version, history snapshot, audit, and `EVT-sales.deal-won.v1` in the outbox when won. Reopen: Open stage, clear close fields, version, history, audit |
+| Transactions | Close: stage, closed time, closing amount, loss reason, version, `WON` or `LOST` history entry with snapshots, audit, and `EVT-sales.deal-won.v1` in the outbox when won. Reopen: Open stage, clear close fields, version, `REOPENED` history entry, audit |
 | Events | `EVT-sales.deal-won.v1` on every close as Won. The consumer creates the task only once per deal (D06, BR-ENG-003) |
 | Audit | `deal.won`, `deal.lost`, `deal.reopened` |
 
 **Behaviour.**
 
 1. Dropping a card on a Won or Lost stage, or choosing "Close", opens a dialog. Lost requires a loss reason. The closing amount defaults to the current amount and can be edited (BR-SAL-016).
-2. Sales records the close and appends a history entry with the category, closing amount and reason as a snapshot.
+2. Sales records the close and appends a `WON` or `LOST` history entry with the stage, category, probability, closing amount and reason as a snapshot.
 3. If won, Engagement later creates the onboarding task (assignee, title and due date in BR-ENG-020).
 4. A closed deal is changed only by reopening it into an Open stage. Reopening clears the current close fields; history keeps the earlier snapshot. Reports drop it from won or lost totals until it closes again (D05).
 

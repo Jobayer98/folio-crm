@@ -10,7 +10,7 @@ Authoritative for: aggregate boundaries, cross-entity relationships and cardinal
 - A **user** joins a **workspace** through a **membership** that carries one role. Everything a business stores lives inside its workspace and is invisible to every other workspace.
 - Each lead, contact, company and deal has at most one **record owner** (a membership). The owner and the role decide who sees and edits it.
 - A **lead** is kept apart from customers until it is qualified. **Conversion** turns it into a contact, plus optionally a company and a deal, in one step that either fully succeeds or does nothing.
-- A **deal** sits in one stage of one pipeline. Every stage change is kept in its history.
+- A **deal** sits in one stage of one pipeline. Its creation, amount changes, stage changes, closes and reopens are kept in an append-only history (D64).
 - **Activities** record what happened; **tasks** record what must happen. Each is attached to exactly one lead, contact, company or deal.
 - Nothing is hard-deleted except when a whole workspace is erased at its owner's request (G3, proposed as D25).
 
@@ -64,7 +64,7 @@ An aggregate is the unit changed in one transaction and protected by one concurr
 | Contact | — | Customers | Optimistic version (proposed) | BR-CUS-001, 002 |
 | Lead | Converted-record references | Leads | Row lock plus version | BR-LEA-001–004 |
 | Pipeline | Stages | Sales | Lock pipeline, then stages sorted by ID | BR-SAL-001, 007 |
-| Deal | Deal contacts, stage history | Sales | Optimistic version; lock order pipeline → stages → deal | BR-SAL-002–006 |
+| Deal | Deal contacts, lifecycle history | Sales | Optimistic version; lock order pipeline → stages → deal | BR-SAL-002–006 |
 | Activity | — | Engagement | Insert-mostly | BR-ENG-001 |
 | Task | Reminders | Engagement | Optimistic version (proposed); reminder generation counter | BR-ENG-001–003 |
 | Audit entry | — | Audit | Append only | BR-AUD-001 |
@@ -157,7 +157,7 @@ These rules restate [requirements](../requirements.md#business-rules) as one mod
 |---|---|
 | Activity | Its target record is visible (follows from R09's timeline rule) |
 | Task | Its assignee, or anyone who can see its target (BR-ENG-014, D35) |
-| Deal contact, stage history | The deal is visible |
+| Deal contact, lifecycle history | The deal is visible |
 | Pipelines and stages | Always, to every active member. Configuration, not customer data |
 | Audit entries | Owner and Admin only |
 | Related records shown on another record | Checked independently. A visible deal may show a company the member cannot open; it shows as restricted, with no name, count or link |
@@ -196,7 +196,7 @@ Global rules each module must enforce and test. IDs follow D18; the source colum
 | BR-SAL-003 | A deal has at most one primary contact; each contact appears at most once per deal | R08 | Partial unique + unique |
 | BR-SAL-004 | Won stages have probability 100, Lost 0, Open 0–100. Closing as Lost requires a loss reason | R07, R08 | Check + service |
 | BR-SAL-005 | A closed deal must be reopened before its stage or closing amount changes. Reopening clears current close fields | Requirements | State machine |
-| BR-SAL-006 | Deal creation and every stage change append one history entry with a strictly increasing sequence | R08 | Unique (deal, sequence) |
+| BR-SAL-006 | Deal creation, every amount change, stage change, close and reopen append one history entry with a strictly increasing sequence, in the same transaction; entries are never changed or removed (D64) | R08 | Unique (deal, sequence); insert-only grants and a refusing trigger |
 | BR-SAL-007 | A stage holding open, non-archived deals, or the last active stage of a category, cannot be archived. Closed and archived deals keep their stage when it is archived; an archived stage receives no deal (D50) | R07 | Transactional check |
 | BR-ENG-001 | An activity or task targets exactly one lead, contact, company or deal in the same workspace | R09, R10 | Check + composite FKs |
 | BR-ENG-002 | A task's assignee is active and allowed to see the target record | R10 | Service, rechecked before reminders |
@@ -231,7 +231,7 @@ Any other cross-aggregate change needs a decision record.
 |---|---|---|
 | Companies, contacts, leads, deals, pipelines, stages | Archive only | Kept while the workspace exists |
 | Activities, tasks, reminders | No delete in the MVP. Authors edit their activities; Owners and Admins archive them (BR-ENG-012, D35) | Kept while the workspace exists |
-| Stage history, audit entries | Append only | Kept while the workspace exists |
+| Deal lifecycle history, audit entries | Append only | Kept while the workspace exists |
 | Sessions, tokens, idempotency keys, processed events, published outbox rows | Expire; consumed or expired rows may be purged | Purge periods in Platform §9 (D35) |
 | A whole workspace | Erased on its owner's request (G3; D25, proposed). The only hard delete in Folio | Erased from the live database. Erased data remains in encrypted backups until they age out (30 days), and an erasure ledger is re-applied after any restore |
 | A user account | `[OPEN]`: user self-deletion is not in R01. Needs the same legal review as G3 | — |

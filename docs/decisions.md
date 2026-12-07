@@ -18,7 +18,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D02 | Fixed roles and membership ownership | Owner/Admin/Manager/Rep only; records belong to a member | No custom roles or per-record sharing | Accepted by the owner 2026-12-05 (D44) |
 | D03 | Unique active contact email; one currency | Two active contacts cannot share an email in a workspace; one currency per workspace | Shared addresses and multi-currency deferred | Accepted by the owner 2026-12-05 (D52) |
 | D04 | Same-origin cookie sign-in with rotating opaque refresh token | Sessions live in secure cookies, never readable by page scripts | Requires CSRF protection and serialized refresh | Proposed (implemented in M02) |
-| D05 | Current-state reports; explicit stage probabilities | Reports reflect deals as they are now; each open stage has a set win probability | Reopening a deal changes past period totals | Proposed — confirm before M08 |
+| D05 | Current-state reports; explicit stage probabilities | Reports reflect deals as they are now; each open stage has a set win probability | Reopening a deal changes past period totals | Accepted by the owner 2026-12-07 with constraints (D64); confirm the report definitions again before M08 |
 | D06 | Onboarding task created once per deal | Winning a deal creates one onboarding task | Re-winning does not create another | Proposed — confirm before M07 |
 | D07 | PostgreSQL outbox plus BullMQ with reconciliation | Background work survives crashes | At-least-once: an external email may occasionally be sent twice | Proposed |
 | D08 | Single server (VPS), no high availability | Affordable hosting | A single point of failure; downtime during outages | Accepted by the owner 2026-12-05 (D48): Azure `Standard_B2ats_v2`, Southeast Asia (Singapore), `staging-f.jocode.live`, on the owner's free credits; backup storage and alert channel open |
@@ -77,6 +77,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D61 | Lead lists show a total and numbered pages | `listLeads` returns `total` (visible matches only) and accepts `page`, as D57 and D59 do; the lead list shows "Showing 21–40 of 342" and page numbers | One count query per page; deep pages use OFFSET | Accepted by the owner 2026-12-06 (with M04-C03) |
 | D62 | Required fields for contacts and leads | A contact or lead needs a last name and an email or phone; a lead's company name stays optional (B2C). Each module specification's §G "Input fields" table lists what every write operation requires | Fewer quick captures without contact details; records created earlier are completed on their next edit; the database check follows once they are | Accepted by the owner 2026-12-06 |
 | D63 | How duplicate hints match | A company is suggested when its domain equals the typed one or its name starts with the typed name (case-insensitive); contacts and leads by equal normalized email or equal E.164 phone; hint queries accept `phoneRegion`; a value that cannot be read yet matches nothing instead of failing | "Northwind Traders Ltd" does not suggest "Northwind Traders", and "Traders" suggests nothing; contains-matching would be noisier | Accepted by the owner 2026-12-07 (with M04-C04) |
+| D64 | D05 and D50 accepted with architectural constraints | Current-state reports for the MVP with their limits written down; an append-only deal lifecycle history (create, amount, stage, close, reopen) with snapshots, written in the same transaction; fixed Won 100 and Lost 0 probabilities; stages and pipelines never deleted and categories never changed; nothing new in archived stages; closed deals grouped by category; `STAGE_HAS_DEALS` reports a count; Sales and Analytics stay loosely coupled | One more history row per amount change and a slightly wider history table; historical reports, snapshots and learned probabilities wait for a later decision but need no Sales redesign | Accepted by the owner 2026-12-07 |
 
 ## Adding a decision
 
@@ -959,3 +960,34 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 **Affected.** Customers §G (`findDuplicateCompanies`, `findDuplicateContacts`), Leads §G (`findDuplicateLeads`), OpenAPI `docs/openapi/modules/customers/*` and `leads/*`. No acceptance criterion changes.
 
 **Status.** Proposed 2026-12-07; accepted by the owner 2026-12-07 with M04-C04, as applied.
+
+## D64 · D05 and D50 accepted with architectural constraints · 2026-12-07
+
+**Context.** M05-C01 waited on D05 (current-state reports, explicit stage probabilities) and on two open D50 items (whether `STAGE_HAS_DEALS` reports a count; whether deals closed in an archived Won or Lost stage stay in the board's closed columns). The owner accepted both and set constraints so that later historical reporting needs no Sales redesign.
+
+**Choice (owner decision).**
+1. **Current-state reporting for the MVP (D05 accepted).** Reports reflect deals as they are now. Its limits are written in the [report definitions](requirements.md#report-definitions): earlier periods change after reopening, archiving or reassignment; open value and weighted forecast are current snapshots only; probabilities apply as they are now; no period snapshots, trends or learned probabilities.
+2. **Append-only deal lifecycle history.** The planned `deal_stage_history` becomes `deal_history` (no table existed yet). Entry kinds: `CREATED`, `AMOUNT_CHANGED`, `STAGE_CHANGED`, `WON`, `LOST`, `REOPENED`. Each entry carries the workspace, the acting member (null for system changes), the request ID, the commit-time clock, and snapshots of pipeline, stage, category, probability and amount, plus the previous amount, closing amount and loss reason where they apply (Sales BR-SAL-024, §F).
+3. **Transactional.** Each entry is written in the same transaction as the deal change it records; if either fails, neither commits (AC-SAL-049).
+4. **Immutable.** No operation edits or removes an entry; the application role has insert and read only, and a trigger refuses updates and deletes. Only the M11 erasure purger removes entries with their workspace (BR-SAL-025, AC-SAL-047).
+5. **Ready for future reporting without redesign.** Because every lifecycle point is snapshotted, historical reports, period snapshots and learned probabilities can later be built in Analytics through an added read in `sales/public.ts`. **Not built now.**
+6. **Probabilities.** Open stages take integers 0–100; Won is fixed at 100 and Lost at 0, and `updateStage` refuses other values (BR-SAL-010, AC-SAL-045). Changing an Open probability never alters earlier history snapshots.
+7. **Closed deals by category.** Board Won and Lost columns, `listDeals state=won|lost` and won and lost metrics group by category, including deals whose stage was later archived (BR-SAL-028, AC-SAL-050). This settles the D50 closed-column item.
+8. **No hard deletion, no category change.** Pipelines and stages are only archived: no delete operation, no delete grant for the application role, restricting foreign keys from deals and history; the category trigger stays (BR-SAL-026, AC-SAL-046).
+9. **No new assignments to archived stages.** Create, conversion, move and reopen into an archived stage or a stage of an archived pipeline return 400 `STAGE_ARCHIVED`; existing references stay (BR-SAL-027, AC-SAL-044, AC-SAL-051).
+10. **`STAGE_HAS_DEALS` reports `openDealCount`.** Only Owner and Admin manage stages and they see every deal, so the count discloses nothing (BR-SAL-023, AC-SAL-006). This settles the other D50 item.
+11. **Loose coupling.** Analytics reads Sales only through `sales/public.ts`; Sales never depends on Analytics; reports do not read Sales tables or rely on events (Sales §H, event catalog).
+
+**Trade-offs.** An amount edit writes one more row; history rows are wider. Past-period totals still move in the MVP, accepted and documented.
+
+**Alternatives.** Immutable period snapshots now; learned probabilities now; keep stage-only history. Not chosen: they add MVP scope, and the last would lose the data later features need.
+
+**Scope.** No advanced analytics or period snapshots in M05 or M08. OpenAPI and automated tests for these rules are delivered by the M05 chores that own the criteria (prompt.md, traceability matrix); the Sales YAML does not exist yet.
+
+**Corrections made with this package.** AC-SAL-006 (needs a deal) moves from M05-C01 to M05-C02, and AC-SAL-007 and AC-SAL-043 (need closed deals) to M05-C04, because the deals table arrives in C02 and closing in C04; M05-C01 keeps the parts it can test.
+
+**Affected.** Sales specification (status, §A, REQ-SAL-008, BR-SAL-010, 023, new BR-SAL-024 to 028, §F `deal_history`, §G, §H, §I, §J, §L TC-SAL-003 and new TC-SAL-009, §M, §N now Ready); Sales criteria (AC-SAL-006, 010, 026, 034, 044 amended; AC-SAL-045 to 051 added); requirements report definitions (limits); Analytics BR-ANL-011 and §F note; domain model; database design; module registry; event catalog; sales-lifecycle workflows; roadmap; prompt.md M05 lines; traceability matrix; readiness checklist rows 6 and 6a.
+
+**Still open.** How per-stage reports show archived stages (before M08-C04, Analytics §E).
+
+**Status.** Accepted by the owner 2026-12-07 and applied the same day.

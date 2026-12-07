@@ -1556,3 +1556,21 @@ Still open from the M04-C04 entry: the hint panel can move the form buttons whil
 Committed on `dev` in logical groups at the owner's request.
 
 Next: M05-C01 (pipelines, stages, settings), which waits on D05 and the open D50 items.
+
+### 2026-12-07 · D64 D05 and D50 accepted with architectural constraints · applied
+
+**Summary.** The owner accepted D05 (current-state reports, explicit stage probabilities) and D50's open items (`STAGE_HAS_DEALS` with a count; closed columns by category), with constraints: an append-only, transactional deal lifecycle history with snapshots; fixed Won 100 and Lost 0 probabilities; no hard deletion or category change of stages; no new assignments to archived stages; closed deals grouped by category; Sales and Analytics loosely coupled; MVP report limits written down; no advanced analytics or snapshots now. Recorded as D64 and applied across the owning documents. Design-only: no code, migrations or infrastructure.
+
+**Changed.** `docs/decisions.md` (D05 row, D64 row and entry); Sales specification (status Ready, §A, REQ-SAL-008, BR-SAL-010, 023, new BR-SAL-024 to 028, §F `deal_history` replacing the planned `deal_stage_history`, append-only grants and trigger, §G, §H, §I threat row, §J, §L, §M, §N); Sales criteria (AC-SAL-006, 010, 026, 034, 044 amended; AC-SAL-045 to 051 added); `docs/requirements.md` (historical reporting limitations); Analytics specification (BR-ANL-011, index note); domain model; database design; module registry; event catalog; sales-lifecycle workflows; roadmap; `docs/prompt.md` M05 chore lines; traceability matrix; readiness checklist rows 6 and 6a; `docs/progress.md`; `docs/README.md`.
+
+**Correction included.** AC-SAL-006 moves from M05-C01 to C02, and AC-SAL-007 and AC-SAL-043 to C04, because each needs deals (C02) or closed deals (C04); C01 keeps the parts it can test. The traceability rows for M05 were corrected in the same change.
+
+**OpenAPI and tests.** The Sales YAML and tests do not exist yet; the new criteria are assigned to the M05 chores that will write them (C01: AC-SAL-045 and parts of 046; C02: 006, 046, 047 and parts of 048, 049, 051; C03: 051; C04: 007, 043, 048, 049; C05: 050).
+
+**Checks.** `pnpm docs:check`: 63 documents, 93 requirements, 303 criteria, 77 test cases, no problems.
+
+**Open.** How per-stage reports show archived stages (before M08-C04).
+
+**Uncommitted.** Yes: the documents above.
+
+**Next proposed step.** M05-C01 (pipelines, stages, settings), now unblocked: Sales readiness is Ready.

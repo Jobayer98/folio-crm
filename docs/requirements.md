@@ -67,9 +67,17 @@ All dates use the workspace timezone, as half-open ranges [start, end) converted
 | Average deal size | Won value ÷ won count |
 | Sales cycle | Average time from deal creation to its current win |
 | Weighted forecast | Sum of open amount × stage probability. A current snapshot |
-| Stage duration | Time between consecutive stage-history entries. Repeated visits count separately. The current visit ends at the report time. Scope is the deals the user may see now |
+| Stage duration | Time between consecutive deal-history entries that change the stage (`CREATED`, `STAGE_CHANGED`, `WON`, `LOST`, `REOPENED`). Repeated visits count separately. The current visit ends at the report time. Scope is the deals the user may see now |
 
 Reports reflect current state: a reopened deal drops out of won/lost totals until it closes again, so past period totals can change. Immutable historical reporting would be a separate metric (decision D05).
+
+**Historical reporting limitations (MVP, D05 and D64).** These are known and accepted:
+- A report shows the period as it looks now, not as it looked when the period ended. Reopening, archiving or reassigning a deal, or a change of who the viewer may see, changes earlier periods' totals.
+- Open pipeline value and weighted forecast are current snapshots only; there is no "pipeline value on 1 March".
+- Weighted forecast uses each stage's probability now; a changed probability applies to every open deal at once.
+- There are no period snapshots, trend lines across closed periods or learned (historical) win probabilities.
+
+Sales keeps an append-only deal history with pipeline, stage, category, probability and amount snapshots at every lifecycle change, so these can be added later as separate metrics without redesigning Sales (D64).
 
 ## Non-functional targets
 
