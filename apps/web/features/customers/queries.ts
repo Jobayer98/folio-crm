@@ -1,5 +1,6 @@
 "use client";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { useSession } from "../tenancy/public";
 import {
   companiesApi,
@@ -121,4 +122,40 @@ export function useContactCommand<I>(workspaceId: string, run: (input: I) => Pro
     },
     onSettled: () => client.invalidateQueries({ queryKey: keys.contacts(identity.id, workspaceId) }),
   });
+}
+
+/** `value` once it has stopped changing for `delay` ms (duplicate hints are debounced 300 ms, Customers §G). */
+export function useDebounced<T>(value: T, delay = 300): T {
+  const text = JSON.stringify(value);
+  const [settled, setSettled] = useState(text);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(text), delay);
+    return () => window.clearTimeout(timer);
+  }, [text, delay]);
+  return useMemo(() => JSON.parse(settled) as T, [settled]);
+}
+
+/**
+ * Duplicate hints for a form (REQ-CUS-006, REQ-LEA-006, wireframe C04). `input` is null while there is nothing worth
+ * checking. Requests run 300 ms after typing stops; a newer input aborts the older request; the last result stays
+ * while the next loads. A failure (429, network, anything) yields no matches, so hints never block saving.
+ */
+export function useDuplicateHints<I, R>(
+  workspaceId: string,
+  kind: "companies" | "contacts" | "leads",
+  input: I | null,
+  load: (workspaceId: string, input: I, signal: AbortSignal) => Promise<R[]>,
+): R[] {
+  const { identity } = useSession();
+  const settled = useDebounced(input);
+  const query = useQuery({
+    queryKey: [...scope(identity.id, workspaceId), "hints", kind, settled] as const,
+    queryFn: ({ signal }) => load(workspaceId, settled as I, signal),
+    enabled: settled !== null && input !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: 30_000,
+  });
+  if (input === null || settled === null || query.isError) return [];
+  return query.data ?? [];
 }

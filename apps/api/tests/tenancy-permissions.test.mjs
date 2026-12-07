@@ -178,7 +178,8 @@ test("TC-CUS-006 every Customers route declares permissions that exist in the ta
   }
   assert.deepEqual(declared.sort(), [
     "archive:companies.archive?expectedVersion", "archive:contacts.archive?expectedVersion", "create:companies.create",
-    "create:contacts.create", "get:companies.read", "get:contacts.read", "list:companies.read", "list:contacts.read",
+    "create:contacts.create", "duplicates:companies.read", "duplicates:contacts.read", "get:companies.read",
+    "get:contacts.read", "list:companies.read", "list:contacts.read",
     "restore:companies.archive", "restore:contacts.archive", "update:companies.update", "update:contacts.update",
   ]);
 });
@@ -201,7 +202,8 @@ test("TC-LEA-007 every Leads route declares permissions that exist in the table"
     }
   }
   assert.deepEqual(declared.sort(), [
-    "archive:leads.archive?expectedVersion", "assign:leads.assign", "create:leads.create", "get:leads.read",
+    "archive:leads.archive?expectedVersion", "assign:leads.assign", "create:leads.create", "duplicates:leads.read",
+    "get:leads.read",
     "list:leads.read", "restore:leads.archive", "transition:leads.update", "update:leads.update",
   ]);
 });

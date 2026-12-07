@@ -77,3 +77,13 @@ export class TransitionLeadInput {
 export class RestoreLeadInput {
   @ApiProperty(version) expectedVersion!: number;
 }
+
+export class LeadDuplicate {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, maxLength: 401 }) name!: string;
+  @ApiProperty(status) status!: string;
+  @ApiProperty({ type: [String], enum: ["email", "phone"], minItems: 1, maxItems: 2 }) matchedOn!: Array<"email" | "phone">;
+}
+export class LeadDuplicatesResponse {
+  @ApiProperty({ type: [LeadDuplicate], maxItems: 5 }) data!: LeadDuplicate[];
+}

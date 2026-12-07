@@ -8,7 +8,7 @@ import {
   updateLeadInput,
 } from "@folio/contracts/leads";
 import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
@@ -16,10 +16,11 @@ import { SelectField } from "../../components/shared/select-field";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { afterGesture } from "../../lib/after-gesture";
-import { ContactMethodGroup, PhoneFields, checkPhone, useOwnerOptions } from "../customers/public";
+import { ContactMethodGroup, PhoneFields, checkPhone, personHintInput, useOwnerOptions } from "../customers/public";
 import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
 import { leadsApi, type CreateLeadBody, type Lead, type LeadSource, type UpdateLeadBody } from "./api";
 import { sourceOptions } from "./labels";
+import { LeadHints } from "./lead-hints";
 import { useLeadCommand } from "./queries";
 
 interface Values {
@@ -92,6 +93,9 @@ export function LeadFormDialog({
     trigger,
     formState: { errors, dirtyFields },
   } = useForm<Values>({ defaultValues: fromLead(lead, defaultRegion) });
+  // REQ-LEA-006: look-alike leads and contacts by email or phone while the dialog is open.
+  const [hintEmail, hintPhone, hintRegion] = useWatch({ control, name: ["email", "phone", "phoneRegion"] });
+  const hintInput = open ? personHintInput(hintEmail, hintPhone, hintRegion) : null;
 
   useEffect(() => {
     if (open) {
@@ -275,6 +279,7 @@ export function LeadFormDialog({
                 )}
               />
             </ContactMethodGroup>
+            <LeadHints workspaceId={workspaceId} input={hintInput} leadId={lead?.id} />
             <SelectField
               id="lead-source"
               label="Source"

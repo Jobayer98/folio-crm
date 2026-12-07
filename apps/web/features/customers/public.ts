@@ -8,3 +8,7 @@ export { useOwnerOptions, type OwnerOption } from "./owners";
 export { PhoneFields, checkPhone } from "./phone-fields";
 export { ContactMethodGroup } from "./contact-method";
 export { ReassignDialog, type ReassignCommand } from "./reassign-dialog";
+// Duplicate hints: Leads shows look-alike leads and contacts in one panel (Leads §J, wireframe C04).
+export { DuplicateHintPanel, matchReason, personHintInput, type DuplicateHint } from "./duplicate-hints";
+export { hintsApi, personHintParams, type PersonHintInput } from "./api";
+export { useDuplicateHints } from "./queries";

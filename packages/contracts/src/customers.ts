@@ -367,3 +367,59 @@ export const recordFields = {
   q: listShape.q,
   page: listShape.page,
 };
+
+/** The most duplicate hints any hint operation returns (Customers §G, Leads §G). */
+export const duplicateHintLimit = 5;
+
+const hintId = z
+  .string()
+  .regex(uuidText, "Use a valid ID.")
+  .transform((value) => value.toLowerCase())
+  .optional();
+/** Hint text: trimmed, 1–max code points, so a 200-code-point name with emoji is still accepted (BR-CUS-010). */
+const hintText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1, "Enter a value.")
+    .refine((value) => codePoints(value) <= max, `Use up to ${max} characters.`)
+    .optional();
+
+/**
+ * `findDuplicateContacts` and `findDuplicateLeads` query string (REQ-CUS-006, REQ-LEA-006): an email, a phone or both.
+ * Values are matched, not validated as fields: hints run while typing, so a value that is not yet a valid email or
+ * phone simply matches nothing.
+ */
+export const findDuplicatePeopleQuery = z
+  .strictObject({
+    email: hintText(254),
+    phone: hintText(32),
+    phoneRegion: phoneRegion.optional(),
+    excludeId: hintId,
+  })
+  .refine((query) => query.email !== undefined || query.phone !== undefined, {
+    message: "Send an email address, a phone number or both.",
+    path: ["query"],
+  });
+export type FindDuplicatePeopleQuery = z.infer<typeof findDuplicatePeopleQuery>;
+export const findDuplicateContactsQuery = findDuplicatePeopleQuery;
+export type FindDuplicateContactsQuery = FindDuplicatePeopleQuery;
+
+/** `findDuplicateCompanies` query string (REQ-CUS-006): a name, a domain or both. */
+export const findDuplicateCompaniesQuery = z
+  .strictObject({
+    name: hintText(200),
+    domain: hintText(253),
+    excludeId: hintId,
+  })
+  .refine((query) => query.name !== undefined || query.domain !== undefined, {
+    message: "Send a company name, a domain or both.",
+    path: ["query"],
+  });
+export type FindDuplicateCompaniesQuery = z.infer<typeof findDuplicateCompaniesQuery>;
+
+/** A typed domain as stored (BR-CUS-012), or null when it is not yet a valid hostname and so cannot match. */
+export function hintDomain(value: string): string | null {
+  const parsed = domain.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}

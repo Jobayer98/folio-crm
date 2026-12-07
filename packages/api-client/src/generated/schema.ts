@@ -532,6 +532,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/companies/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest possible duplicate companies
+         * @description Workspace-scoped read for companies.read (REQ-CUS-006). Called while a company form is filled in (debounced by the client). Returns at most 5 active companies inside the viewer's scope whose domain equals the given domain, or whose name starts with the given name (case-insensitive, after trimming; %, _ and \ match literally; D63). Exact name and domain matches come first, then the most recently updated. Archived companies (BR-CUS-019) and the company named by excludeId are never returned. The response is the same whether there are no matches or only matches the viewer cannot see, and carries no count (AC-CUS-023). Send name, domain or both; a domain that is not a valid hostname matches nothing. Rate-limited to 60 duplicate-hint calls per minute per member, shared by every duplicate-hint operation; 429 with Retry-After beyond that.
+         */
+        get: operations["findDuplicateCompanies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/companies/{companyId}": {
         parameters: {
             query?: never;
@@ -604,6 +624,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/contacts/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest possible duplicate contacts
+         * @description Workspace-scoped read for contacts.read (REQ-CUS-006). Called while a contact or lead form is filled in (debounced by the client). Returns at most 5 active contacts inside the viewer's scope whose email matches the given email (case-insensitive, D03) or whose phone matches the given phone after normalization to E.164. A phone without a leading + is read in phoneRegion, else in the workspace's default phone region (BR-CUS-013, AC-CUS-022); a phone that cannot be read matches nothing rather than failing, because hints run while typing. The most recently updated come first. Archived contacts and the contact named by excludeId are never returned. The company is named only when the viewer can see it (BR-CUS-020). The response is the same whether there are no matches or only matches the viewer cannot see, and carries no count (AC-CUS-023). Send email, phone or both. Rate-limited to 60 duplicate-hint calls per minute per member, shared by every duplicate-hint operation; 429 with Retry-After beyond that.
+         */
+        get: operations["findDuplicateContacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/contacts/{contactId}": {
         parameters: {
             query?: never;
@@ -670,6 +710,26 @@ export interface paths {
          * @description Workspace-scoped command for leads.create (every role). The lead starts as NEW (REQ-LEA-001). lastName and at least one of email and phone are required; companyName is optional (BR-LEA-010, D62, AC-LEA-002). Email and phone follow the contact rules (BR-LEA-011), but lead emails are not unique. Owner rules as in CreateLeadInput (403 for an owner the caller may not choose, AC-LEA-005; 400 for an inactive member). Audited as lead.created. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
          */
         post: operations["createLead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/leads/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest possible duplicate leads
+         * @description Workspace-scoped read for leads.read (REQ-LEA-006). Called while a lead form is filled in (debounced by the client, alongside findDuplicateContacts). Returns at most 5 active leads inside the viewer's scope whose email matches the given email (case-insensitive) or whose phone matches the given phone after normalization to E.164. A phone without a leading + is read in phoneRegion, else in the workspace's default phone region (BR-LEA-011); a phone that cannot be read matches nothing rather than failing. Lead emails are not unique, so a match never blocks saving (AC-LEA-004). The most recently updated come first. Archived leads and the lead named by excludeId are never returned. The response is the same whether there are no matches or only matches the viewer cannot see, and carries no count (AC-LEA-016). Send email, phone or both. Rate-limited to 60 duplicate-hint calls per minute per member, shared with the Customers duplicate-hint operations; 429 with Retry-After beyond that.
+         */
+        get: operations["findDuplicateLeads"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1217,6 +1277,29 @@ export interface components {
         RestoreContactInput: {
             expectedVersion: number;
         };
+        /** @description A visible, active company that may be the same business (REQ-CUS-006). Plain text, rendered as text. */
+        CompanyDuplicate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            domain: string | null;
+            matchedOn: ("name" | "domain")[];
+        };
+        CompanyDuplicatesResponse: {
+            data: components["schemas"]["CompanyDuplicate"][];
+        };
+        /** @description A visible, active contact that may be the same person (REQ-CUS-006). companyName is null when the contact has no company or the viewer cannot see it (BR-CUS-020). Plain text, rendered as text. */
+        ContactDuplicate: {
+            /** Format: uuid */
+            id: string;
+            /** @description First and last name (contacts created before D62 may have only a first name). */
+            name: string;
+            companyName: string | null;
+            matchedOn: ("email" | "phone")[];
+        };
+        ContactDuplicatesResponse: {
+            data: components["schemas"]["ContactDuplicate"][];
+        };
         /** @description An enquiry that is not a customer yet (Leads §F). Optional text fields are null when not set; every value is plain text and is rendered as text by clients (AC-LEA-031). New leads have a lastName and an email or phone (BR-LEA-010, D62); leads created before D62 may lack them until edited. Its display name is the first and last name, else the company name, else the email, else the phone (BR-LEA-020). disqualificationReason is set exactly when DISQUALIFIED; the converted fields exactly when CONVERTED (set by conversion, M05). */
         Lead: {
             /** Format: uuid */
@@ -1313,6 +1396,19 @@ export interface components {
         };
         RestoreLeadInput: {
             expectedVersion: number;
+        };
+        /** @description A visible, active lead that may be the same enquiry (REQ-LEA-006). Plain text, rendered as text. */
+        LeadDuplicate: {
+            /** Format: uuid */
+            id: string;
+            /** @description The display name (BR-LEA-020). */
+            name: string;
+            /** @enum {string} */
+            status: "NEW" | "CONTACTED" | "QUALIFIED" | "CONVERTED" | "DISQUALIFIED";
+            matchedOn: ("email" | "phone")[];
+        };
+        LeadDuplicatesResponse: {
+            data: components["schemas"]["LeadDuplicate"][];
         };
     };
     responses: {
@@ -2980,6 +3076,55 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    findDuplicateCompanies: {
+        parameters: {
+            query?: {
+                name?: string;
+                domain?: string;
+                /** @description The company being edited, so it never matches itself. */
+                excludeId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 5 visible, active companies that may be the same business. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                     *           "name": "Northwind Traders",
+                     *           "domain": "northwind.example",
+                     *           "matchedOn": [
+                     *             "name",
+                     *             "domain"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CompanyDuplicatesResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     getCompany: {
         parameters: {
             query?: never;
@@ -3251,6 +3396,56 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    findDuplicateContacts: {
+        parameters: {
+            query?: {
+                email?: string;
+                phone?: string;
+                /** @description ISO 3166-1 alpha-2 region used to read a phone without a leading +. */
+                phoneRegion?: string;
+                /** @description The contact being edited, so it never matches itself. */
+                excludeId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 5 visible, active contacts that may be the same person. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "8c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
+                     *           "name": "Sam Okafor",
+                     *           "companyName": "Northwind Traders",
+                     *           "matchedOn": [
+                     *             "email"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ContactDuplicatesResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     getContact: {
         parameters: {
             query?: never;
@@ -3493,6 +3688,56 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    findDuplicateLeads: {
+        parameters: {
+            query?: {
+                email?: string;
+                phone?: string;
+                /** @description ISO 3166-1 alpha-2 region used to read a phone without a leading +. */
+                phoneRegion?: string;
+                /** @description The lead being edited, so it never matches itself. */
+                excludeId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 5 visible, active leads that may be the same enquiry. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "9d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a",
+                     *           "name": "Jordan Price",
+                     *           "status": "NEW",
+                     *           "matchedOn": [
+                     *             "phone"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LeadDuplicatesResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };

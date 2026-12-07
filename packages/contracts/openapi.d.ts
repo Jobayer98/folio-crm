@@ -439,6 +439,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/companies/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggest possible duplicate companies */
+        get: operations["findDuplicateCompanies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/companies/{companyId}": {
         parameters: {
             query?: never;
@@ -493,6 +510,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/contacts/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggest possible duplicate contacts */
+        get: operations["findDuplicateContacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/contacts/{contactId}": {
         parameters: {
             query?: never;
@@ -541,6 +575,23 @@ export interface paths {
         put?: never;
         /** Capture a lead */
         post: operations["createLead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/leads/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggest possible duplicate leads */
+        get: operations["findDuplicateLeads"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -909,6 +960,16 @@ export interface components {
             nextCursor: string | null;
             total: number;
         };
+        CompanyDuplicate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            domain: string | null;
+            matchedOn: ("name" | "domain")[];
+        };
+        CompanyDuplicatesResponse: {
+            data: components["schemas"]["CompanyDuplicate"][];
+        };
         CreateCompanyInput: {
             name: string;
             domain?: string | null;
@@ -966,6 +1027,16 @@ export interface components {
             data: components["schemas"]["Contact"][];
             nextCursor: string | null;
             total: number;
+        };
+        ContactDuplicate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            companyName: string | null;
+            matchedOn: ("email" | "phone")[];
+        };
+        ContactDuplicatesResponse: {
+            data: components["schemas"]["ContactDuplicate"][];
         };
         CreateContactInput: {
             firstName?: string | null;
@@ -1034,6 +1105,17 @@ export interface components {
             data: components["schemas"]["Lead"][];
             nextCursor: string | null;
             total: number;
+        };
+        LeadDuplicate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "NEW" | "CONTACTED" | "QUALIFIED" | "CONVERTED" | "DISQUALIFIED";
+            matchedOn: ("email" | "phone")[];
+        };
+        LeadDuplicatesResponse: {
+            data: components["schemas"]["LeadDuplicate"][];
         };
         CreateLeadInput: {
             firstName?: string | null;
@@ -3275,6 +3357,71 @@ export interface operations {
             };
         };
     };
+    findDuplicateCompanies: {
+        parameters: {
+            query?: {
+                name?: string;
+                domain?: string;
+                excludeId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDuplicatesResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     getCompany: {
         parameters: {
             query?: never;
@@ -3727,6 +3874,72 @@ export interface operations {
             };
         };
     };
+    findDuplicateContacts: {
+        parameters: {
+            query?: {
+                email?: string;
+                phone?: string;
+                phoneRegion?: string;
+                excludeId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactDuplicatesResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     getContact: {
         parameters: {
             query?: never;
@@ -4155,6 +4368,72 @@ export interface operations {
                 };
             };
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    findDuplicateLeads: {
+        parameters: {
+            query?: {
+                email?: string;
+                phone?: string;
+                phoneRegion?: string;
+                excludeId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadDuplicatesResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

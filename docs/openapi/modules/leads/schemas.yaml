@@ -238,3 +238,34 @@ RestoreLeadInput:
       type: integer
       minimum: 1
       maximum: 2147483647
+LeadDuplicate:
+  type: object
+  description: A visible, active lead that may be the same enquiry (REQ-LEA-006). Plain text, rendered as text.
+  required: [id, name, status, matchedOn]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      maxLength: 401
+      description: The display name (BR-LEA-020).
+    status:
+      type: string
+      enum: [NEW, CONTACTED, QUALIFIED, CONVERTED, DISQUALIFIED]
+    matchedOn:
+      type: array
+      minItems: 1
+      maxItems: 2
+      items:
+        type: string
+        enum: [email, phone]
+LeadDuplicatesResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      maxItems: 5
+      items:
+        $ref: "./schemas.yaml#/LeadDuplicate"

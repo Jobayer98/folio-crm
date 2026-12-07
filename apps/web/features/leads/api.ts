@@ -1,3 +1,4 @@
+import { personHintParams, type PersonHintInput } from "../customers/public";
 import { request, type Schema } from "../tenancy/public";
 
 export type Lead = Schema["Lead"];
@@ -68,3 +69,11 @@ export const leadsApi = {
       body: { expectedVersion: lead.version },
     }).then((r) => r.data),
 };
+
+export type LeadDuplicate = Schema["LeadDuplicate"];
+
+/** Duplicate hints for leads (Leads §G `findDuplicateLeads`): at most five visible, active look-alike leads. */
+export const leadHints = (workspaceId: string, input: PersonHintInput, signal?: AbortSignal) =>
+  request<Schema["LeadDuplicatesResponse"]>(`${base(workspaceId)}/duplicates?${personHintParams(input)}`, { signal }).then(
+    (r) => r.data,
+  );

@@ -108,3 +108,48 @@ export const searchCompanies = (workspaceId: string, q: string, signal?: AbortSi
   if (q) params.set("q", q);
   return request<CompanyPage>(`${base(workspaceId)}?${params}`, { signal }).then((r) => r.data);
 };
+
+export type CompanyDuplicate = Schema["CompanyDuplicate"];
+export type ContactDuplicate = Schema["ContactDuplicate"];
+/** What a company form checks for look-alikes (REQ-CUS-006); empty values are not sent. */
+export interface CompanyHintInput {
+  name: string;
+  domain: string;
+  excludeId?: string | undefined;
+}
+/** What a contact or lead form checks for look-alikes (REQ-CUS-006, REQ-LEA-006); empty values are not sent. */
+export interface PersonHintInput {
+  email: string;
+  phone: string;
+  phoneRegion: string;
+  excludeId?: string | undefined;
+}
+
+/** The query string of a person hint: a phone without + carries its region (BR-CUS-013). */
+export function personHintParams(input: PersonHintInput) {
+  const params = new URLSearchParams();
+  if (input.email) params.set("email", input.email);
+  if (input.phone) {
+    params.set("phone", input.phone);
+    if (!input.phone.startsWith("+") && input.phoneRegion) params.set("phoneRegion", input.phoneRegion);
+  }
+  if (input.excludeId) params.set("excludeId", input.excludeId);
+  return params;
+}
+
+/** Duplicate hints (Customers §G): at most five visible, active look-alikes; never blocks saving. */
+export const hintsApi = {
+  companies: (workspaceId: string, input: CompanyHintInput, signal?: AbortSignal) => {
+    const params = new URLSearchParams();
+    if (input.name) params.set("name", input.name);
+    if (input.domain) params.set("domain", input.domain);
+    if (input.excludeId) params.set("excludeId", input.excludeId);
+    return request<Schema["CompanyDuplicatesResponse"]>(`${base(workspaceId)}/duplicates?${params}`, { signal }).then(
+      (r) => r.data,
+    );
+  },
+  contacts: (workspaceId: string, input: PersonHintInput, signal?: AbortSignal) =>
+    request<Schema["ContactDuplicatesResponse"]>(`${contactsBase(workspaceId)}/duplicates?${personHintParams(input)}`, {
+      signal,
+    }).then((r) => r.data),
+};

@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -74,18 +74,24 @@ paths:
     $ref: "./modules/tenancy/paths.yaml#/teamMember"
   "/api/v1/workspaces/{workspaceId}/companies":
     $ref: "./modules/customers/paths.yaml#/companies"
+  "/api/v1/workspaces/{workspaceId}/companies/duplicates":
+    $ref: "./modules/customers/paths.yaml#/companyDuplicates"
   "/api/v1/workspaces/{workspaceId}/companies/{companyId}":
     $ref: "./modules/customers/paths.yaml#/company"
   "/api/v1/workspaces/{workspaceId}/companies/{companyId}/restore":
     $ref: "./modules/customers/paths.yaml#/companyRestore"
   "/api/v1/workspaces/{workspaceId}/contacts":
     $ref: "./modules/customers/paths.yaml#/contacts"
+  "/api/v1/workspaces/{workspaceId}/contacts/duplicates":
+    $ref: "./modules/customers/paths.yaml#/contactDuplicates"
   "/api/v1/workspaces/{workspaceId}/contacts/{contactId}":
     $ref: "./modules/customers/paths.yaml#/contact"
   "/api/v1/workspaces/{workspaceId}/contacts/{contactId}/restore":
     $ref: "./modules/customers/paths.yaml#/contactRestore"
   "/api/v1/workspaces/{workspaceId}/leads":
     $ref: "./modules/leads/paths.yaml#/leads"
+  "/api/v1/workspaces/{workspaceId}/leads/duplicates":
+    $ref: "./modules/leads/paths.yaml#/leadDuplicates"
   "/api/v1/workspaces/{workspaceId}/leads/{leadId}":
     $ref: "./modules/leads/paths.yaml#/lead"
   "/api/v1/workspaces/{workspaceId}/leads/{leadId}/assign":
@@ -179,6 +185,10 @@ components:
     CreateContactInput: {$ref: "./modules/customers/schemas.yaml#/CreateContactInput"}
     UpdateContactInput: {$ref: "./modules/customers/schemas.yaml#/UpdateContactInput"}
     RestoreContactInput: {$ref: "./modules/customers/schemas.yaml#/RestoreContactInput"}
+    CompanyDuplicate: {$ref: "./modules/customers/schemas.yaml#/CompanyDuplicate"}
+    CompanyDuplicatesResponse: {$ref: "./modules/customers/schemas.yaml#/CompanyDuplicatesResponse"}
+    ContactDuplicate: {$ref: "./modules/customers/schemas.yaml#/ContactDuplicate"}
+    ContactDuplicatesResponse: {$ref: "./modules/customers/schemas.yaml#/ContactDuplicatesResponse"}
     Lead: {$ref: "./modules/leads/schemas.yaml#/Lead"}
     LeadResponse: {$ref: "./modules/leads/schemas.yaml#/LeadResponse"}
     LeadListResponse: {$ref: "./modules/leads/schemas.yaml#/LeadListResponse"}
@@ -187,6 +197,8 @@ components:
     AssignLeadInput: {$ref: "./modules/leads/schemas.yaml#/AssignLeadInput"}
     TransitionLeadInput: {$ref: "./modules/leads/schemas.yaml#/TransitionLeadInput"}
     RestoreLeadInput: {$ref: "./modules/leads/schemas.yaml#/RestoreLeadInput"}
+    LeadDuplicate: {$ref: "./modules/leads/schemas.yaml#/LeadDuplicate"}
+    LeadDuplicatesResponse: {$ref: "./modules/leads/schemas.yaml#/LeadDuplicatesResponse"}
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"

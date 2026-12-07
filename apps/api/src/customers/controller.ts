@@ -1,10 +1,12 @@
-import { Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req } from "@nestjs/common";
+import { Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req, Res } from "@nestjs/common";
 import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import {
   archiveCompanyQuery,
   archiveContactQuery,
   createCompanyInput,
   createContactInput,
+  findDuplicateCompaniesQuery,
+  findDuplicateContactsQuery,
   listCompaniesQuery,
   listContactsQuery,
   restoreCompanyInput,
@@ -12,14 +14,27 @@ import {
   updateCompanyInput,
   updateContactInput,
 } from "@folio/contracts/customers";
-import type { Request } from "express";
-import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
+import type { Request, Response } from "express";
+import {
+  RateLimiter,
+  commandOperation,
+  errors,
+  invalid,
+  noBody,
+  noQuery,
+  pathId,
+  readOperation,
+  uuidParam,
+} from "../platform/public.js";
 import { AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
 import { Companies } from "./companies.js";
 import { Contacts } from "./contacts.js";
+import { limitDuplicateHints } from "./records.js";
 import {
+  CompanyDuplicatesResponse,
   CompanyListResponse,
   CompanyResponse,
+  ContactDuplicatesResponse,
   ContactListResponse,
   ContactResponse,
   CreateCompanyInput,
@@ -39,7 +54,10 @@ const ownerPattern = "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-
 @ApiTags("customers")
 @Controller("api/v1/workspaces/:workspaceId/companies")
 export class CompaniesController {
-  constructor(@Inject(Companies) private readonly companies: Companies) {}
+  constructor(
+    @Inject(Companies) private readonly companies: Companies,
+    @Inject(RateLimiter) private readonly limiter: RateLimiter,
+  ) {}
 
   @Get()
   @RequirePermission("companies.read")
@@ -68,6 +86,25 @@ export class CompaniesController {
     const query = listCompaniesQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
     return this.companies.list(actorOf(req), query.data);
+  }
+
+  // Declared before ":companyId" so Express matches "duplicates" here, not as a company ID.
+  @Get("duplicates")
+  @RequirePermission("companies.read")
+  @readOperation()
+  @ApiQuery({ name: "excludeId", required: false, schema: { type: "string", format: "uuid" } })
+  @ApiQuery({ name: "domain", required: false, schema: { type: "string", minLength: 1, maxLength: 253 } })
+  @ApiQuery({ name: "name", required: false, schema: { type: "string", minLength: 1, maxLength: 200 } })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "findDuplicateCompanies", summary: "Suggest possible duplicate companies" })
+  @ApiOkResponse({ type: CompanyDuplicatesResponse })
+  @errors(400, 401, 404, 429, 503)
+  async duplicates(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const query = findDuplicateCompaniesQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    const actor = actorOf(req);
+    await limitDuplicateHints(this.limiter, res, actor);
+    return this.companies.duplicates(actor, query.data);
   }
 
   @Post()
@@ -162,7 +199,10 @@ export class CompaniesController {
 @ApiTags("customers")
 @Controller("api/v1/workspaces/:workspaceId/contacts")
 export class ContactsController {
-  constructor(@Inject(Contacts) private readonly contacts: Contacts) {}
+  constructor(
+    @Inject(Contacts) private readonly contacts: Contacts,
+    @Inject(RateLimiter) private readonly limiter: RateLimiter,
+  ) {}
 
   @Get()
   @RequirePermission("contacts.read")
@@ -188,6 +228,26 @@ export class ContactsController {
     const query = listContactsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
     return this.contacts.list(actorOf(req), query.data);
+  }
+
+  // Declared before ":contactId" so Express matches "duplicates" here, not as a contact ID.
+  @Get("duplicates")
+  @RequirePermission("contacts.read")
+  @readOperation()
+  @ApiQuery({ name: "excludeId", required: false, schema: { type: "string", format: "uuid" } })
+  @ApiQuery({ name: "phoneRegion", required: false, schema: { type: "string", pattern: "^[A-Z]{2}$" } })
+  @ApiQuery({ name: "phone", required: false, schema: { type: "string", minLength: 1, maxLength: 32 } })
+  @ApiQuery({ name: "email", required: false, schema: { type: "string", minLength: 1, maxLength: 254 } })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "findDuplicateContacts", summary: "Suggest possible duplicate contacts" })
+  @ApiOkResponse({ type: ContactDuplicatesResponse })
+  @errors(400, 401, 404, 429, 503)
+  async duplicates(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const query = findDuplicateContactsQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    const actor = actorOf(req);
+    await limitDuplicateHints(this.limiter, res, actor);
+    return this.contacts.duplicates(actor, query.data);
   }
 
   @Post()

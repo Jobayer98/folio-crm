@@ -117,3 +117,22 @@ export class UpdateContactInput {
 export class RestoreContactInput {
   @ApiProperty(version) expectedVersion!: number;
 }
+
+export class CompanyDuplicate {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(name) name!: string;
+  @ApiProperty(domain) domain!: string | null;
+  @ApiProperty({ type: [String], enum: ["name", "domain"], minItems: 1, maxItems: 2 }) matchedOn!: Array<"name" | "domain">;
+}
+export class CompanyDuplicatesResponse {
+  @ApiProperty({ type: [CompanyDuplicate], maxItems: 5 }) data!: CompanyDuplicate[];
+}
+export class ContactDuplicate {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, maxLength: 401 }) name!: string;
+  @ApiProperty({ type: String, nullable: true, maxLength: 200 }) companyName!: string | null;
+  @ApiProperty({ type: [String], enum: ["email", "phone"], minItems: 1, maxItems: 2 }) matchedOn!: Array<"email" | "phone">;
+}
+export class ContactDuplicatesResponse {
+  @ApiProperty({ type: [ContactDuplicate], maxItems: 5 }) data!: ContactDuplicate[];
+}

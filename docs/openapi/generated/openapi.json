@@ -3,7 +3,7 @@
   "info": {
     "title": "Folio CRM API",
     "version": "1.0.0",
-    "description": "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+    "description": "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
   },
   "servers": [
     {
@@ -2474,6 +2474,109 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/companies/duplicates": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "operationId": "findDuplicateCompanies",
+        "summary": "Suggest possible duplicate companies",
+        "description": "Workspace-scoped read for companies.read (REQ-CUS-006). Called while a company form is filled in (debounced by the client). Returns at most 5 active companies inside the viewer's scope whose domain equals the given domain, or whose name starts with the given name (case-insensitive, after trimming; %, _ and \\ match literally; D63). Exact name and domain matches come first, then the most recently updated. Archived companies (BR-CUS-019) and the company named by excludeId are never returned. The response is the same whether there are no matches or only matches the viewer cannot see, and carries no count (AC-CUS-023). Send name, domain or both; a domain that is not a valid hostname matches nothing. Rate-limited to 60 duplicate-hint calls per minute per member, shared by every duplicate-hint operation; 429 with Retry-After beyond that.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            }
+          },
+          {
+            "name": "excludeId",
+            "in": "query",
+            "required": false,
+            "description": "The company being edited, so it never matches itself.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 5 visible, active companies that may be the same business.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyDuplicatesResponse"
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                      "name": "Northwind Traders",
+                      "domain": "northwind.example",
+                      "matchedOn": [
+                        "name",
+                        "domain"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/companies/{companyId}": {
       "get": {
         "tags": [
@@ -3039,6 +3142,118 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/contacts/duplicates": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "operationId": "findDuplicateContacts",
+        "summary": "Suggest possible duplicate contacts",
+        "description": "Workspace-scoped read for contacts.read (REQ-CUS-006). Called while a contact or lead form is filled in (debounced by the client). Returns at most 5 active contacts inside the viewer's scope whose email matches the given email (case-insensitive, D03) or whose phone matches the given phone after normalization to E.164. A phone without a leading + is read in phoneRegion, else in the workspace's default phone region (BR-CUS-013, AC-CUS-022); a phone that cannot be read matches nothing rather than failing, because hints run while typing. The most recently updated come first. Archived contacts and the contact named by excludeId are never returned. The company is named only when the viewer can see it (BR-CUS-020). The response is the same whether there are no matches or only matches the viewer cannot see, and carries no count (AC-CUS-023). Send email, phone or both. Rate-limited to 60 duplicate-hint calls per minute per member, shared by every duplicate-hint operation; 429 with Retry-After beyond that.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 254
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            }
+          },
+          {
+            "name": "phoneRegion",
+            "in": "query",
+            "required": false,
+            "description": "ISO 3166-1 alpha-2 region used to read a phone without a leading +.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          {
+            "name": "excludeId",
+            "in": "query",
+            "required": false,
+            "description": "The contact being edited, so it never matches itself.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 5 visible, active contacts that may be the same person.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactDuplicatesResponse"
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "8c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
+                      "name": "Sam Okafor",
+                      "companyName": "Northwind Traders",
+                      "matchedOn": [
+                        "email"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -3614,6 +3829,118 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/leads/duplicates": {
+      "get": {
+        "tags": [
+          "leads"
+        ],
+        "operationId": "findDuplicateLeads",
+        "summary": "Suggest possible duplicate leads",
+        "description": "Workspace-scoped read for leads.read (REQ-LEA-006). Called while a lead form is filled in (debounced by the client, alongside findDuplicateContacts). Returns at most 5 active leads inside the viewer's scope whose email matches the given email (case-insensitive) or whose phone matches the given phone after normalization to E.164. A phone without a leading + is read in phoneRegion, else in the workspace's default phone region (BR-LEA-011); a phone that cannot be read matches nothing rather than failing. Lead emails are not unique, so a match never blocks saving (AC-LEA-004). The most recently updated come first. Archived leads and the lead named by excludeId are never returned. The response is the same whether there are no matches or only matches the viewer cannot see, and carries no count (AC-LEA-016). Send email, phone or both. Rate-limited to 60 duplicate-hint calls per minute per member, shared with the Customers duplicate-hint operations; 429 with Retry-After beyond that.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 254
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            }
+          },
+          {
+            "name": "phoneRegion",
+            "in": "query",
+            "required": false,
+            "description": "ISO 3166-1 alpha-2 region used to read a phone without a leading +.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          {
+            "name": "excludeId",
+            "in": "query",
+            "required": false,
+            "description": "The lead being edited, so it never matches itself.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 5 visible, active leads that may be the same enquiry.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadDuplicatesResponse"
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "9d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a",
+                      "name": "Jordan Price",
+                      "status": "NEW",
+                      "matchedOn": [
+                        "phone"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -5638,6 +5965,112 @@
           }
         }
       },
+      "CompanyDuplicate": {
+        "type": "object",
+        "description": "A visible, active company that may be the same business (REQ-CUS-006). Plain text, rendered as text.",
+        "required": [
+          "id",
+          "name",
+          "domain",
+          "matchedOn"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "domain": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 253
+          },
+          "matchedOn": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "domain"
+              ]
+            }
+          }
+        }
+      },
+      "CompanyDuplicatesResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/CompanyDuplicate"
+            }
+          }
+        }
+      },
+      "ContactDuplicate": {
+        "type": "object",
+        "description": "A visible, active contact that may be the same person (REQ-CUS-006). companyName is null when the contact has no company or the viewer cannot see it (BR-CUS-020). Plain text, rendered as text.",
+        "required": [
+          "id",
+          "name",
+          "companyName",
+          "matchedOn"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 401,
+            "description": "First and last name (contacts created before D62 may have only a first name)."
+          },
+          "companyName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "matchedOn": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "enum": [
+                "email",
+                "phone"
+              ]
+            }
+          }
+        }
+      },
+      "ContactDuplicatesResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/ContactDuplicate"
+            }
+          }
+        }
+      },
       "Lead": {
         "type": "object",
         "description": "An enquiry that is not a customer yet (Leads §F). Optional text fields are null when not set; every value is plain text and is rendered as text by clients (AC-LEA-031). New leads have a lastName and an email or phone (BR-LEA-010, D62); leads created before D62 may lack them until edited. Its display name is the first and last name, else the company name, else the email, else the phone (BR-LEA-020). disqualificationReason is set exactly when DISQUALIFIED; the converted fields exactly when CONVERTED (set by conversion, M05).",
@@ -6003,6 +6436,64 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
+          }
+        }
+      },
+      "LeadDuplicate": {
+        "type": "object",
+        "description": "A visible, active lead that may be the same enquiry (REQ-LEA-006). Plain text, rendered as text.",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "matchedOn"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 401,
+            "description": "The display name (BR-LEA-020)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "CONTACTED",
+              "QUALIFIED",
+              "CONVERTED",
+              "DISQUALIFIED"
+            ]
+          },
+          "matchedOn": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "enum": [
+                "email",
+                "phone"
+              ]
+            }
+          }
+        }
+      },
+      "LeadDuplicatesResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/LeadDuplicate"
+            }
           }
         }
       }

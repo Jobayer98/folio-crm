@@ -381,3 +381,69 @@ RestoreContactInput:
       type: integer
       minimum: 1
       maximum: 2147483647
+CompanyDuplicate:
+  type: object
+  description: A visible, active company that may be the same business (REQ-CUS-006). Plain text, rendered as text.
+  required: [id, name, domain, matchedOn]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    domain:
+      type: string
+      nullable: true
+      maxLength: 253
+    matchedOn:
+      type: array
+      minItems: 1
+      maxItems: 2
+      items:
+        type: string
+        enum: [name, domain]
+CompanyDuplicatesResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      maxItems: 5
+      items:
+        $ref: "./schemas.yaml#/CompanyDuplicate"
+ContactDuplicate:
+  type: object
+  description: >-
+    A visible, active contact that may be the same person (REQ-CUS-006). companyName is null when the contact has no
+    company or the viewer cannot see it (BR-CUS-020). Plain text, rendered as text.
+  required: [id, name, companyName, matchedOn]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      maxLength: 401
+      description: First and last name (contacts created before D62 may have only a first name).
+    companyName:
+      type: string
+      nullable: true
+      maxLength: 200
+    matchedOn:
+      type: array
+      minItems: 1
+      maxItems: 2
+      items:
+        type: string
+        enum: [email, phone]
+ContactDuplicatesResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      maxItems: 5
+      items:
+        $ref: "./schemas.yaml#/ContactDuplicate"

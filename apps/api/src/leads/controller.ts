@@ -1,9 +1,10 @@
-import { Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req } from "@nestjs/common";
+import { Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req, Res } from "@nestjs/common";
 import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import {
   archiveLeadQuery,
   assignLeadInput,
   createLeadInput,
+  findDuplicateLeadsQuery,
   leadSources,
   leadStatuses,
   listLeadsQuery,
@@ -11,13 +12,25 @@ import {
   transitionLeadInput,
   updateLeadInput,
 } from "@folio/contracts/leads";
-import type { Request } from "express";
-import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
+import type { Request, Response } from "express";
+import { limitDuplicateHints } from "../customers/public.js";
+import {
+  RateLimiter,
+  commandOperation,
+  errors,
+  invalid,
+  noBody,
+  noQuery,
+  pathId,
+  readOperation,
+  uuidParam,
+} from "../platform/public.js";
 import { AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
 import { Leads } from "./leads.js";
 import {
   AssignLeadInput,
   CreateLeadInput,
+  LeadDuplicatesResponse,
   LeadListResponse,
   LeadResponse,
   RestoreLeadInput,
@@ -34,7 +47,10 @@ const ownerPattern = "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-
 @ApiTags("leads")
 @Controller("api/v1/workspaces/:workspaceId/leads")
 export class LeadsController {
-  constructor(@Inject(Leads) private readonly leads: Leads) {}
+  constructor(
+    @Inject(Leads) private readonly leads: Leads,
+    @Inject(RateLimiter) private readonly limiter: RateLimiter,
+  ) {}
 
   @Get()
   @RequirePermission("leads.read")
@@ -65,6 +81,27 @@ export class LeadsController {
     const query = listLeadsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
     return this.leads.list(actorOf(req), query.data);
+  }
+
+  // Declared before ":leadId" so Express matches "duplicates" here, not as a lead ID.
+  @Get("duplicates")
+  @RequirePermission("leads.read")
+  @readOperation()
+  @ApiQuery({ name: "excludeId", required: false, schema: { type: "string", format: "uuid" } })
+  @ApiQuery({ name: "phoneRegion", required: false, schema: { type: "string", pattern: "^[A-Z]{2}$" } })
+  @ApiQuery({ name: "phone", required: false, schema: { type: "string", minLength: 1, maxLength: 32 } })
+  @ApiQuery({ name: "email", required: false, schema: { type: "string", minLength: 1, maxLength: 254 } })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "findDuplicateLeads", summary: "Suggest possible duplicate leads" })
+  @ApiOkResponse({ type: LeadDuplicatesResponse })
+  @errors(400, 401, 404, 429, 503)
+  async duplicates(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const query = findDuplicateLeadsQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    const actor = actorOf(req);
+    // One limit across Customers and Leads hints (Leads §G).
+    await limitDuplicateHints(this.limiter, res, actor);
+    return this.leads.duplicates(actor, query.data);
   }
 
   @Post()

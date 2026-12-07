@@ -2,19 +2,31 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   contactMethodField,
   contactMethodMessage,
+  contactName,
+  duplicateHintLimit,
   lastNameMessage,
   type ContactSort,
   type CreateContactInput,
+  type FindDuplicateContactsQuery,
   type ListContactsQuery,
   type UpdateContactInput,
 } from "@folio/contracts/customers";
 import { companies, contacts } from "@folio/database/schema/customers";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
-import { chooseOwner, currentCaller, databaseError, forbidden, likePattern, member, storedPhone } from "./records.js";
+import {
+  chooseOwner,
+  currentCaller,
+  databaseError,
+  forbidden,
+  hintPhone,
+  likePattern,
+  member,
+  storedPhone,
+} from "./records.js";
 
 const DEFAULT_PAGE = 25;
 
@@ -370,6 +382,53 @@ export class Contacts {
       return { row: restored, links: await this.companyLinks(tx, actor.workspaceId, scope, [restored.companyId]) };
     });
     return { data: (await this.views(actor, [row], links))[0] };
+  }
+
+  /**
+   * REQ-CUS-006: up to five visible, active contacts with the same normalized email (D03) or the same phone once
+   * read as E.164 (BR-CUS-013, AC-CUS-022). Hidden, archived and excluded contacts are filtered in the query itself,
+   * so the answer is the same whether there are no matches or only ones the viewer cannot see (AC-CUS-023). The
+   * company is named only when the viewer can see it (BR-CUS-020).
+   */
+  async duplicates(actor: ActorContext, query: FindDuplicateContactsQuery) {
+    const { rows, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      const phone = await hintPhone(tx, actor.workspaceId, query.phone, query.phoneRegion);
+      // Postgres lowercases the input exactly as it derived normalized_email, so both sides agree.
+      const emailMatch = query.email === undefined ? sql`false` : sql`${contacts.normalizedEmail} = lower(${query.email})`;
+      const phoneMatch = phone === null ? sql`false` : sql`${contacts.phone} = ${phone}`;
+      if (query.email === undefined && phone === null) return { rows: [], links: new Map<string, CompanyLink>() };
+      const rows = await tx
+        .select({
+          id: contacts.id,
+          firstName: contacts.firstName,
+          lastName: contacts.lastName,
+          companyId: contacts.companyId,
+          byEmail: sql<boolean>`${emailMatch}`,
+          byPhone: sql<boolean>`${phoneMatch}`,
+        })
+        .from(contacts)
+        .where(
+          and(
+            eq(contacts.workspaceId, actor.workspaceId),
+            isNull(contacts.archivedAt),
+            inScope(scope),
+            query.excludeId ? ne(contacts.id, query.excludeId) : undefined,
+            or(emailMatch, phoneMatch),
+          ),
+        )
+        .orderBy(desc(contacts.updatedAt), asc(contacts.id))
+        .limit(duplicateHintLimit);
+      return { rows, links: await this.companyLinks(tx, actor.workspaceId, scope, rows.map((row) => row.companyId)) };
+    });
+    return {
+      data: rows.map((row) => ({
+        id: row.id,
+        name: contactName(row),
+        companyName: row.companyId ? (links.get(row.companyId)?.name ?? null) : null,
+        matchedOn: [...(row.byEmail ? (["email"] as const) : []), ...(row.byPhone ? (["phone"] as const) : [])],
+      })),
+    };
   }
 
   /** Locks a contact the caller may see (and so edit, archive within role rights), or 404. */

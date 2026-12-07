@@ -8,7 +8,7 @@ import {
   updateContactInput,
 } from "@folio/contracts/customers";
 import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
@@ -19,6 +19,7 @@ import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/pub
 import { contactsApi, type Contact, type CreateContactBody, type UpdateContactBody } from "./api";
 import { CompanyPicker } from "./company-picker";
 import { ContactMethodGroup } from "./contact-method";
+import { ContactHints, personHintInput } from "./duplicate-hints";
 import { useOwnerOptions } from "./owners";
 import { PhoneFields, checkPhone } from "./phone-fields";
 import { useContactCommand } from "./queries";
@@ -115,6 +116,9 @@ export function ContactFormDialog({
     trigger,
     formState: { errors, dirtyFields },
   } = useForm<Values>({ defaultValues: fromContact(contact, defaultRegion, company) });
+  // REQ-CUS-006: possible duplicates by email or phone, checked while the dialog is open; the edited contact is excluded.
+  const [hintEmail, hintPhone, hintRegion] = useWatch({ control, name: ["email", "phone", "phoneRegion"] });
+  const hintInput = open ? personHintInput(hintEmail, hintPhone, hintRegion, contact?.id) : null;
 
   useEffect(() => {
     if (open) {
@@ -295,6 +299,7 @@ export function ContactFormDialog({
                 )}
               />
             </ContactMethodGroup>
+            <ContactHints workspaceId={workspaceId} input={hintInput} />
             <FormField
               id="contact-job-title"
               label="Job title"

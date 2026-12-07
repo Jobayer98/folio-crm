@@ -1,12 +1,20 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { CompanySort, CreateCompanyInput, ListCompaniesQuery, UpdateCompanyInput } from "@folio/contracts/customers";
+import {
+  duplicateHintLimit,
+  hintDomain,
+  type CompanySort,
+  type CreateCompanyInput,
+  type FindDuplicateCompaniesQuery,
+  type ListCompaniesQuery,
+  type UpdateCompanyInput,
+} from "@folio/contracts/customers";
 import { companies } from "@folio/database/schema/customers";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
-import { chooseOwner, currentCaller, forbidden, likePattern, member, storedPhone } from "./records.js";
+import { chooseOwner, currentCaller, forbidden, likePattern, member, prefixPattern, storedPhone } from "./records.js";
 
 const DEFAULT_PAGE = 25;
 
@@ -295,6 +303,57 @@ export class Companies {
       return restored;
     });
     return { data: (await this.views(actor, [row]))[0] };
+  }
+
+  /**
+   * REQ-CUS-006: up to five visible, active companies whose domain equals the typed one or whose name starts with the
+   * typed name (D63). Hidden, archived and excluded companies are filtered in the query itself, so the answer is the
+   * same whether there are no matches or only ones the viewer cannot see (AC-CUS-019, AC-CUS-023).
+   */
+  async duplicates(actor: ActorContext, query: FindDuplicateCompaniesQuery) {
+    const name = query.name;
+    const domain = query.domain === undefined ? null : hintDomain(query.domain);
+    if (name === undefined && domain === null) return { data: [] };
+    const nameMatch = name === undefined ? sql`false` : sql`${companies.name} ilike ${prefixPattern(name)}`;
+    // `is true`, not `=` alone: a company without a domain compares as null, which would sort first under DESC.
+    const domainMatch = domain === null ? sql`false` : sql`(${companies.domain} = ${domain}) is true`;
+    // Domain matches, then exact names, then the most recently updated. Only real conditions are sorted on, because
+    // PostgreSQL refuses a constant such as `false` in ORDER BY.
+    const ranking = [
+      ...(domain === null ? [] : [desc(domainMatch)]),
+      ...(name === undefined ? [] : [desc(sql`lower(${companies.name}) = lower(${name})`)]),
+    ];
+    const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      return tx
+        .select({
+          id: companies.id,
+          name: companies.name,
+          domain: companies.domain,
+          byName: sql<boolean>`${nameMatch}`,
+          byDomain: sql<boolean>`${domainMatch}`,
+        })
+        .from(companies)
+        .where(
+          and(
+            eq(companies.workspaceId, actor.workspaceId),
+            isNull(companies.archivedAt),
+            inScope(scope),
+            query.excludeId ? ne(companies.id, query.excludeId) : undefined,
+            or(nameMatch, domainMatch),
+          ),
+        )
+        .orderBy(...ranking, desc(companies.updatedAt), asc(companies.id))
+        .limit(duplicateHintLimit);
+    });
+    return {
+      data: rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        domain: row.domain,
+        matchedOn: [...(row.byName ? (["name"] as const) : []), ...(row.byDomain ? (["domain"] as const) : [])],
+      })),
+    };
   }
 
   /** Locks a company the caller may see (and so edit, archive within role rights), or 404. */

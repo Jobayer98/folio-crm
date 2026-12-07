@@ -616,3 +616,126 @@ contactRestore:
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+companyDuplicates:
+  get:
+    tags: [customers]
+    operationId: findDuplicateCompanies
+    summary: Suggest possible duplicate companies
+    description: >-
+      Workspace-scoped read for companies.read (REQ-CUS-006). Called while a company form is filled in (debounced by
+      the client). Returns at most 5 active companies inside the viewer's scope whose domain equals the given domain,
+      or whose name starts with the given name (case-insensitive, after trimming; %, _ and \ match literally; D63).
+      Exact name and domain matches come first, then the most recently updated. Archived companies (BR-CUS-019) and
+      the company named by excludeId are never returned. The response is the same whether there are no matches or
+      only matches the viewer cannot see, and carries no count (AC-CUS-023). Send name, domain or both; a domain that
+      is not a valid hostname matches nothing. Rate-limited to 60 duplicate-hint calls per minute per member, shared
+      by every duplicate-hint operation; 429 with Retry-After beyond that.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: name
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 200}
+      - name: domain
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 253}
+      - name: excludeId
+        in: query
+        required: false
+        description: The company being edited, so it never matches itself.
+        schema: {type: string, format: uuid}
+    responses:
+      "200":
+        description: Up to 5 visible, active companies that may be the same business.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/CompanyDuplicatesResponse"}
+            example:
+              data:
+                - id: "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+                  name: "Northwind Traders"
+                  domain: "northwind.example"
+                  matchedOn: [name, domain]
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+contactDuplicates:
+  get:
+    tags: [customers]
+    operationId: findDuplicateContacts
+    summary: Suggest possible duplicate contacts
+    description: >-
+      Workspace-scoped read for contacts.read (REQ-CUS-006). Called while a contact or lead form is filled in
+      (debounced by the client). Returns at most 5 active contacts inside the viewer's scope whose email matches the
+      given email (case-insensitive, D03) or whose phone matches the given phone after normalization to E.164. A phone
+      without a leading + is read in phoneRegion, else in the workspace's default phone region (BR-CUS-013, AC-CUS-022);
+      a phone that cannot be read matches nothing rather than failing, because hints run while typing. The most
+      recently updated come first. Archived contacts and the contact named by excludeId are never returned. The
+      company is named only when the viewer can see it (BR-CUS-020). The response is the same whether there are no
+      matches or only matches the viewer cannot see, and carries no count (AC-CUS-023). Send email, phone or both.
+      Rate-limited to 60 duplicate-hint calls per minute per member, shared by every duplicate-hint operation; 429
+      with Retry-After beyond that.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: email
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 254}
+      - name: phone
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 32}
+      - name: phoneRegion
+        in: query
+        required: false
+        description: ISO 3166-1 alpha-2 region used to read a phone without a leading +.
+        schema: {type: string, pattern: "^[A-Z]{2}$"}
+      - name: excludeId
+        in: query
+        required: false
+        description: The contact being edited, so it never matches itself.
+        schema: {type: string, format: uuid}
+    responses:
+      "200":
+        description: Up to 5 visible, active contacts that may be the same person.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ContactDuplicatesResponse"}
+            example:
+              data:
+                - id: "8c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
+                  name: "Sam Okafor"
+                  companyName: "Northwind Traders"
+                  matchedOn: [email]
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

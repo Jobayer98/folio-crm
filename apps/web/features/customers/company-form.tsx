@@ -10,6 +10,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
 import { companiesApi, type Company, type CreateCompanyBody, type UpdateCompanyBody } from "./api";
+import { CompanyHints, companyHintInput } from "./duplicate-hints";
 import { useOwnerOptions } from "./owners";
 import { PhoneFields, checkPhone } from "./phone-fields";
 import { useCompanyCommand } from "./queries";
@@ -100,6 +101,8 @@ export function CompanyFormDialog({
 
   const nameLength = Array.from(watch("name") ?? "").length;
   const addressLength = Array.from(watch("address") ?? "").length;
+  // REQ-CUS-006, D63: similar companies by name or domain while the dialog is open; the edited company is excluded.
+  const hintInput = open ? companyHintInput(watch("name") ?? "", watch("domain") ?? "", company?.id) : null;
   const fail = (field: Field, message: string, focus: boolean) => setError(field, { message }, { shouldFocus: focus });
   // D55: a field is checked when the user leaves it, but only after the tap or click that moved focus has finished,
   // so an error message never moves the control being pressed (afterGesture). Once shown, an error updates as the
@@ -232,6 +235,7 @@ export function CompanyFormDialog({
                 error={errors.website?.message}
               />
             </div>
+            <CompanyHints workspaceId={workspaceId} input={hintInput} />
             <FormField
               id="company-industry"
               label="Industry"

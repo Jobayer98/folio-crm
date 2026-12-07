@@ -1,5 +1,6 @@
 import { normalizePhone } from "@folio/contracts/customers";
-import { apiError, notFound, type Transaction } from "../platform/public.js";
+import type { Response } from "express";
+import { apiError, notFound, type RateLimiter, type Transaction } from "../platform/public.js";
 import { assertActiveMember, resolveActor, workspaceSettings, type ActorContext } from "../tenancy/public.js";
 
 // Rules that companies and contacts share (Customers BR-CUS-013, BR-CUS-015, REQ-CUS-004, REQ-CUS-007).
@@ -10,8 +11,36 @@ export const forbidden = (message = "You do not have permission to do this.") =>
 export const member = (caller: ActorContext) =>
   ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
 
+const escapeLike = (q: string) => q.replace(/[\\%_]/g, (c) => `\\${c}`);
 /** `%`, `_` and `\` match literally (AC-CUS-024, BR-ANL-006). */
-export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+export const likePattern = (q: string) => `%${escapeLike(q)}%`;
+/** Starts with `q`, with `%`, `_` and `\` matched literally (duplicate company names, D63). */
+export const prefixPattern = (q: string) => `${escapeLike(q)}%`;
+
+/**
+ * Customers §G and Leads §G: every duplicate-hint operation shares one limit of 60 calls per minute per member. It
+ * fails closed (503) without Redis, because unlimited hints would allow probing for records (TM-24).
+ */
+export async function limitDuplicateHints(limiter: RateLimiter, res: Response, actor: ActorContext) {
+  await limiter.limit(res, {
+    key: `duplicate-hints:${actor.workspaceId}:${actor.membershipId}`,
+    max: 60,
+    windowSeconds: 60,
+    failClosed: true,
+  });
+}
+
+/**
+ * A typed phone as it would be stored (BR-CUS-013), for matching only: null when it cannot be read yet, because
+ * duplicate hints run while typing and must not fail on partial input.
+ */
+export async function hintPhone(tx: Transaction, workspaceId: string, input: string | undefined, region: string | undefined) {
+  if (input === undefined) return null;
+  const fallback =
+    region ?? (input.trim().startsWith("+") ? null : (await workspaceSettings(tx, workspaceId)).defaultPhoneRegion);
+  const result = normalizePhone(input, fallback);
+  return result.ok ? result.e164 : null;
+}
 
 /** Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. */
 export async function currentCaller(tx: Transaction, actor: ActorContext): Promise<ActorContext> {

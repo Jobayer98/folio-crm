@@ -7,7 +7,10 @@ import {
   isFinalLead,
   lastNameMessage,
   type AssignLeadInput,
+  duplicateHintLimit,
+  leadName,
   type CreateLeadInput,
+  type FindDuplicateLeadsQuery,
   type LeadSort,
   type LeadSource,
   type LeadStatus,
@@ -16,8 +19,9 @@ import {
   type UpdateLeadInput,
 } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { hintPhone } from "../customers/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import {
   MemberDirectory,
@@ -407,6 +411,55 @@ export class Leads {
   }
 
   /** Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. */
+  /**
+   * REQ-LEA-006: up to five visible, active leads with the same normalized email or the same phone once read as E.164
+   * (BR-LEA-011). Lead emails are not unique, so this only informs (AC-LEA-004). Hidden, archived and excluded leads
+   * are filtered in the query itself, so the answer is the same whether there are no matches or only ones the viewer
+   * cannot see (AC-LEA-016).
+   */
+  async duplicates(actor: ActorContext, query: FindDuplicateLeadsQuery) {
+    const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      const phone = await hintPhone(tx, actor.workspaceId, query.phone, query.phoneRegion);
+      if (query.email === undefined && phone === null) return [];
+      // Postgres lowercases the input exactly as it derived normalized_email, so both sides agree.
+      const emailMatch = query.email === undefined ? sql`false` : sql`${leads.normalizedEmail} = lower(${query.email})`;
+      const phoneMatch = phone === null ? sql`false` : sql`${leads.phone} = ${phone}`;
+      return tx
+        .select({
+          id: leads.id,
+          firstName: leads.firstName,
+          lastName: leads.lastName,
+          companyName: leads.companyName,
+          email: leads.email,
+          phone: leads.phone,
+          status: leads.status,
+          byEmail: sql<boolean>`${emailMatch}`,
+          byPhone: sql<boolean>`${phoneMatch}`,
+        })
+        .from(leads)
+        .where(
+          and(
+            eq(leads.workspaceId, actor.workspaceId),
+            isNull(leads.archivedAt),
+            inScope(scope),
+            query.excludeId ? ne(leads.id, query.excludeId) : undefined,
+            or(emailMatch, phoneMatch),
+          ),
+        )
+        .orderBy(desc(leads.updatedAt), asc(leads.id))
+        .limit(duplicateHintLimit);
+    });
+    return {
+      data: rows.map((row) => ({
+        id: row.id,
+        name: leadName(row),
+        status: row.status as LeadStatus,
+        matchedOn: [...(row.byEmail ? (["email"] as const) : []), ...(row.byPhone ? (["phone"] as const) : [])],
+      })),
+    };
+  }
+
   private async caller(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
     const current = await resolveActor(tx, actor.userId, actor.workspaceId);
     if (current.membershipId !== actor.membershipId) throw notFound();

@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { contactMethodField, contactMethodMessage, formatPhone, hasContactMethod, lastNameMessage, recordFields } from "./customers.js";
+import {
+  contactMethodField,
+  contactMethodMessage,
+  duplicateHintLimit,
+  formatPhone,
+  hasContactMethod,
+  lastNameMessage,
+  recordFields,
+} from "./customers.js";
 
 // Browser-safe wire validation for Leads (Leads specification BR-LEA-010 to BR-LEA-016, BR-LEA-020). The API
 // re-validates with these same schemas; database constraints back the durable invariants.
@@ -42,7 +50,7 @@ export const canTransition = (from: LeadStatus, to: LeadStatus) => leadTransitio
 export const isCorrection = (from: LeadStatus, to: LeadStatus) =>
   (from === "CONTACTED" && to === "NEW") || (from === "QUALIFIED" && to === "CONTACTED");
 
-export { contactMethodField, contactMethodMessage, hasContactMethod, lastNameMessage };
+export { contactMethodField, contactMethodMessage, duplicateHintLimit, hasContactMethod, lastNameMessage };
 export const reasonMessage = "Enter a reason of up to 500 characters.";
 
 const { optionalText, requiredText, email, phone, phoneRegion, ownerMembershipId, version } = recordFields;
@@ -196,3 +204,6 @@ export function leadName(lead: {
   const person = [lead.firstName, lead.lastName].filter(Boolean).join(" ");
   return person || lead.companyName || lead.email || (lead.phone ? formatPhone(lead.phone) : "");
 }
+
+/** `findDuplicateLeads` query string (REQ-LEA-006): the same shape as `findDuplicateContacts`. */
+export { findDuplicatePeopleQuery as findDuplicateLeadsQuery, type FindDuplicatePeopleQuery as FindDuplicateLeadsQuery } from "./customers.js";
