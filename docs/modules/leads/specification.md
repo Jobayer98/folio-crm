@@ -1,6 +1,6 @@
 # MOD-LEA Leads: specification
 
-Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05). §E and §J amended by D53 (M04 wireframes). BR-LEA-010 amended and the §G Input fields table added by D62 (owner decision 2026-12-06). `listLeads` numbered pages and visible total added by D61.
+Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05). §E and §J amended by D53 (M04 wireframes). BR-LEA-010 amended and the §G Input fields table added by D62 (owner decision 2026-12-06). `listLeads` numbered pages and visible total added by D61. §G duplicate-hint matching and `phoneRegion` added by D63 (accepted 2026-12-07, M04-C04).
 Purpose: exactly what a lead is, how it moves from New to Converted or Disqualified, who may act on it, and how conversion is carried out.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (lead lifecycle, BR-LEA-*), [WF-03, WF-05, WF-06, WF-09, WF-10](../../workflows/lead-lifecycle.md), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md), [Platform](../platform/specification.md) (idempotency), [requirements](../../requirements.md) R05, R06, R12, decisions D03, D29.
 Authoritative for: `REQ-LEA-*`, `US-LEA-*`, `BR-LEA-*` beyond the domain model's, the `leads` table, lead source values and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -107,10 +107,10 @@ Workspace-scoped; session, CSRF, Origin; hidden or missing returns 404.
 | `transitionLead` | POST `/leads/{leadId}/transition` | `leads.update` | `{expectedVersion, toStatus, reason?}` (`toStatus` never `CONVERTED`) | 200 | 409 `INVALID_TRANSITION`, 404, 409 |
 | `archiveLead` | DELETE `/leads/{leadId}` | `leads.archive` | `expectedVersion` query | 204 | 404, 409 |
 | `restoreLead` | POST `/leads/{leadId}/restore` | `leads.archive` | `{expectedVersion}` | 200 | 404, 409 |
-| `findDuplicateLeads` | GET `/leads/duplicates` | `leads.read` | `email`, `phone`, `excludeId` | 200, at most 5 visible active leads | 400, 429 |
+| `findDuplicateLeads` | GET `/leads/duplicates` | `leads.read` | `email`, `phone`, `phoneRegion`, `excludeId`; equal normalized email or equal E.164 phone (D63) | 200, at most 5 visible active leads | 400, 429 |
 | `convertLead` | POST `/leads/{leadId}/convert` | `leads.convert` | `Idempotency-Key`; body as in [API contracts](../../api-contracts.md#lead-conversion-m05) with field values per BR-LEA-018 | 200 `{leadId, contactId, companyId, dealId}` | 400, 404, 409 (`LEAD_NOT_QUALIFIED`, `LEAD_FINAL`, `EMAIL_IN_USE`, `IDEMPOTENCY_CONFLICT`), 400 `OWNER_INACTIVE` |
 
-Duplicate hints share the Customers limit (60 per minute per member).
+Duplicate hints share the Customers limit (60 per minute per member, one window across all hint operations, D63). The lead form shows look-alike leads and contacts in one panel.
 
 ### Input fields
 

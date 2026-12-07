@@ -76,6 +76,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D60 | One input-field table per write operation | Each module specification lists, per write operation, which input fields are required, optional, group-required or conditionally required; contracts and forms are checked against it | One more table per specification; a drift test and a form helper to build in a later chore | Proposed 2026-12-06 (Customers table applied for review) |
 | D61 | Lead lists show a total and numbered pages | `listLeads` returns `total` (visible matches only) and accepts `page`, as D57 and D59 do; the lead list shows "Showing 21–40 of 342" and page numbers | One count query per page; deep pages use OFFSET | Accepted by the owner 2026-12-06 (with M04-C03) |
 | D62 | Required fields for contacts and leads | A contact or lead needs a last name and an email or phone; a lead's company name stays optional (B2C). Each module specification's §G "Input fields" table lists what every write operation requires | Fewer quick captures without contact details; records created earlier are completed on their next edit; the database check follows once they are | Accepted by the owner 2026-12-06 |
+| D63 | How duplicate hints match | A company is suggested when its domain equals the typed one or its name starts with the typed name (case-insensitive); contacts and leads by equal normalized email or equal E.164 phone; hint queries accept `phoneRegion`; a value that cannot be read yet matches nothing instead of failing | "Northwind Traders Ltd" does not suggest "Northwind Traders", and "Traders" suggests nothing; contains-matching would be noisier | Accepted by the owner 2026-12-07 (with M04-C04) |
 
 ## Adding a decision
 
@@ -936,3 +937,25 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 
 **Status.** Accepted by the owner 2026-12-06 and applied the same day.
 
+## D63 · How duplicate hints match · 2026-12-07
+
+**Context.** REQ-CUS-006 and REQ-LEA-006 ask for possible duplicates by email and phone (contacts, leads) and by domain and name (companies). D53 left open what counts as a company **name** match (exact, starts-with, contains) and asked M04-C04 to settle it. AC-CUS-022 needs a phone typed in national form with region GB to match the stored E.164 number, but the §G operations listed only `email`, `phone` and `excludeId`.
+
+**Choice (proposed by the implementing agent, reversible).**
+- **Company name:** the stored name **starts with** the typed name, case-insensitive, after trimming; `%`, `_` and `\` match literally. Exact name matches come first.
+- **Company domain:** equal to the typed domain after the stored normalization (BR-CUS-012: lowercase, trailing dot dropped). No partial or `www.` matching.
+- **Email:** equal after lowercasing (D03), the same rule the unique index uses.
+- **Phone:** equal after reading the typed value as E.164 by BR-CUS-013: with a leading `+` as international, otherwise in `phoneRegion`, else the workspace default region. The hint operations gain an optional `phoneRegion` query parameter for this (AC-CUS-022).
+- **Partial input:** a value that is not yet a valid domain or a readable phone **matches nothing** and returns 200, not 400, because hints run while typing. Missing both values, unknown parameters and over-long values are still 400.
+- **Order and size:** domain matches, then exact names, then the most recently updated; at most five (§G).
+- **Limit:** the 60 calls per minute per member (D33) is one shared window for all three hint operations and fails closed (503) without Redis, like the other abuse-sensitive limits (TM-24).
+
+**Why.** Starts-with catches the common case ("Northwind" while typing "Northwind Traders") without suggesting every company that contains a common word; it also keeps the query a simple prefix match that a future index can serve.
+
+**Trade-offs.** A longer typed name ("Northwind Traders Ltd") does not suggest a shorter stored one ("Northwind Traders"), and a word inside the name ("Traders") suggests nothing.
+
+**Alternatives.** Exact only (misses the main case); contains (noisier; needs a trigram index sooner, M08); similarity scoring (Post-MVP).
+
+**Affected.** Customers §G (`findDuplicateCompanies`, `findDuplicateContacts`), Leads §G (`findDuplicateLeads`), OpenAPI `docs/openapi/modules/customers/*` and `leads/*`. No acceptance criterion changes.
+
+**Status.** Proposed 2026-12-07; accepted by the owner 2026-12-07 with M04-C04, as applied.

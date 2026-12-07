@@ -1,6 +1,6 @@
 # MOD-CUS Customers: specification
 
-Status: Approved 2026-12-04 (D33); amended by TA-2 (D35), the Analytics contracts (D36) and list totals with numbered pages (D57). Readiness: **Ready** (section N, 2026-12-05). §E, §J and §M amended by D53 (M04 wireframes). §G input-field table added by D60 (proposed 2026-12-06). BR-CUS-011 and the contact rows amended by D62 (owner decision 2026-12-06: contacts need a last name and an email or phone).
+Status: Approved 2026-12-04 (D33); amended by TA-2 (D35), the Analytics contracts (D36) and list totals with numbered pages (D57). Readiness: **Ready** (section N, 2026-12-05). §E, §J and §M amended by D53 (M04 wireframes). §G input-field table added by D60 (proposed 2026-12-06). §G duplicate-hint matching and `phoneRegion` added by D63 (accepted 2026-12-07, M04-C04). BR-CUS-011 and the contact rows amended by D62 (owner decision 2026-12-06: contacts need a last name and an email or phone).
 Purpose: exactly what companies and contacts are, who may do what with them, and how they are stored and served in M04.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (BR-CUS-*, §4 visibility), [WF-05, WF-10, WF-11](../../workflows/lead-lifecycle.md), [Tenancy](../tenancy/specification.md) (`visibilityScope`, `assertActiveMember`), [Audit](../audit/specification.md), [validation standards](../../validation-standards.md), [requirements](../../requirements.md) R04, R12, decisions D03, D29, D32.
 Authoritative for: `REQ-CUS-*`, `US-CUS-*`, `BR-CUS-*` beyond the domain model's, Customers tables and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -117,16 +117,16 @@ Workspace-scoped (`/api/v1/workspaces/{workspaceId}`). Session, CSRF and Origin 
 | `updateCompany` | PATCH `/companies/{companyId}` | `companies.update` | `expectedVersion` plus changed fields; `ownerMembershipId` requires `companies.reassign` | 400, 403, 404, 409 |
 | `archiveCompany` | DELETE `/companies/{companyId}` | `companies.archive` | `expectedVersion` as query; 204 | 404, 409 |
 | `restoreCompany` | POST `/companies/{companyId}/restore` | `companies.archive` | `{expectedVersion}` | 404, 409 |
-| `findDuplicateCompanies` | GET `/companies/duplicates` | `companies.read` | `name`, `domain`, `excludeId`; at most 5 visible active matches | 400, 429 |
+| `findDuplicateCompanies` | GET `/companies/duplicates` | `companies.read` | `name`, `domain`, `excludeId`; at most 5 visible active matches: domain equal, or name starting with the typed name, case-insensitive (D63) | 400, 429 |
 | `listContacts` | GET `/contacts` | `contacts.read` | As companies, plus `companyId` | 400 |
 | `createContact` | POST `/contacts` | `contacts.create` | Fields per BR-CUS-011 and the Input fields table (D62) | 400, 403, 404 (company), 409 `EMAIL_IN_USE`, 409 `COMPANY_ARCHIVED` |
 | `getContact` | GET `/contacts/{contactId}` | `contacts.read` | Company shown per BR-CUS-020 | 404 |
 | `updateContact` | PATCH `/contacts/{contactId}` | `contacts.update` | As companies; email and company rules apply | 400, 403, 404, 409 |
 | `archiveContact` | DELETE `/contacts/{contactId}` | `contacts.archive` | 204 | 404, 409 |
 | `restoreContact` | POST `/contacts/{contactId}/restore` | `contacts.archive` | | 404, 409 `EMAIL_IN_USE` |
-| `findDuplicateContacts` | GET `/contacts/duplicates` | `contacts.read` | `email`, `phone`, `excludeId`; at most 5 | 400, 429 |
+| `findDuplicateContacts` | GET `/contacts/duplicates` | `contacts.read` | `email`, `phone`, `phoneRegion`, `excludeId`; at most 5; equal normalized email or equal E.164 phone, the phone read by BR-CUS-013 (D63, AC-CUS-022) | 400, 429 |
 
-Duplicate-hint endpoints share the general API limit plus 60 calls per minute per member (*settled by this specification, D33*), because they are called while typing (debounced 300 ms).
+Duplicate-hint endpoints share the general API limit plus 60 calls per minute per member (*settled by this specification, D33*), because they are called while typing (debounced 300 ms). The 60 calls are one window shared by the Customers and Leads hint operations, and the limit fails closed (503) when Redis is unavailable (D63). Input that is not yet a valid domain or a readable phone matches nothing rather than failing (D63).
 
 ### Input fields
 
