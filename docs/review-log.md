@@ -1574,3 +1574,55 @@ Next: M05-C01 (pipelines, stages, settings), which waits on D05 and the open D50
 **Uncommitted.** Yes: the documents above.
 
 **Next proposed step.** M05-C01 (pipelines, stages, settings), now unblocked: Sales readiness is Ready.
+
+### 2026-12-07 · M05-C01 · Pipelines, stages, settings with the template · REVIEW
+
+**Summary.** Sales context with pipelines and stages (REQ-SAL-001 to 003): create a pipeline with its stages (template pre-filled, BR-SAL-022), rename, archive and restore pipelines; add, rename, re-weight, reorder, archive and restore stages. Won is fixed at 100 % and Lost at 0 % (D64); a stage's category never changes (API has no field, database trigger refuses); pipelines and stages are never deleted (no operation, no DELETE/TRUNCATE grant, restricting foreign key). Limits 20 active pipelines and 30 active stages (BR-SAL-012). The pipeline's version guards the pipeline and all its stages. Web: Settings → Pipelines (Owner and Admin edit, everyone reads), and the Deals page with the AC-SAL-041 empty states and one column per active stage.
+
+**Criteria.** AC-SAL-001, 002, 003, 004, 005, 008, 009, 041, 045; the `LAST_STAGE_OF_CATEGORY` part of 006; the no-delete-operation, no-delete-grant and category parts of 046; the pipeline operations of 042. Deferred as planned: the open-deal guards of `archiveStage` and `archivePipeline` (C02).
+
+**Files.** API `apps/api/src/sales/` (module, controller, pipelines service, Swagger types), `app.ts` (module, tag, strict inputs); contracts `packages/contracts/src/sales.ts`; database `packages/database/src/schema/sales.ts`, migrations `0014_sales.sql` (generated) and `0015_sales_rls.sql` (RLS, revoked DELETE/TRUNCATE, fixed-category trigger, deferrable position exclusion); OpenAPI `docs/openapi/modules/sales/`, shared `PipelineId`/`StageId`, conflict codes; generated bundle and client types (by command); web `apps/web/features/sales/` (api, queries, labels, pipeline form, settings, board), routes `deals` and `settings/pipelines`, navigation (Deals, Settings → Pipelines); tests `pipelines.test.mjs`, `pipelines-browser.test.mjs`, the Sales route inventory in `tenancy-permissions.test.mjs`, migration count and tables in the database foundation test.
+
+**Migrations.** 0014 and 0015, additive. No backfill, no data change.
+
+**Interpretations for the owner (not new rules).**
+- `restorePipeline` takes `{expectedVersion}` like every other restore (§G leaves its request empty); stale versions get 409.
+- `createStage.position` is optional (omitted means last); positions are 1-based among active stages; a restored stage returns as the last column.
+- Editing an archived stage returns 409 `ALREADY_ARCHIVED` ("restore it first"); stages of an archived pipeline can still be configured, and restoring re-checks name and limit.
+- Reordering uses move up/down buttons (keyboard and touch) instead of drag (§J says drag): no new dependency. Each move is announced in the status region.
+- Audit: `pipeline.created` records the name and stage count, with one `stage.created` per stage (keeps each entry under the 8 KiB limit with 30 long names). Requests that change nothing write no entry and keep the version.
+- No ordering rule between categories (a Won stage may sit between Open stages); the spec states none.
+
+**Code review (self, `/engineering:code-review`).** Fixed: (1) commands did not write the returned pipeline into the cache, so a quick second move could send the old version and get a false 409; (2) moves were silent for screen readers; (3) confirmations of components that leave the list on success (restored pipeline, archived pipeline, archived stage) moved into the command, because a component's own mutate callbacks are dropped on unmount; (4) the board's `sr-only` labels escaped its scroll container (no containing block) and widened the page by 1,098 px at 320 px; (5) `sm:` breakpoints do not exist in this theme (md and lg only), so the stage editor used the stacked layout on desktop. Accepted, noted: `listPipelines?includeArchived=true` is unbounded in archived pipelines (the contract caps the array at 1,000); JS and PostgreSQL lowercase a few characters differently, so the name checks under lock are backed by the unique indexes, whose violations also map to 409 `DUPLICATE_NAME`.
+
+**Testing (`/testing-engineering`).** Added after review: concurrent renames to one name (one 409), concurrent stage inserts at one position (one 409, positions stay 1..n), empty update, unknown IDs, version 0, missing `expectedVersion`, no session (401), explicit `includeArchived=false`, no audit or version change for no-op requests, archive and restore audit content, and in the browser a quick second move. Mutation check: removing the fixed-probability guard failed AC-SAL-045, and removing the last-of-category guard failed AC-SAL-006; both restored.
+
+**Commands and results (2026-12-07).**
+- `pnpm api:lint` valid; `pnpm api:bundle`, `pnpm api:generate`, `pnpm openapi` regenerated; `pnpm api:check` passes; `pnpm api:diff 77655d6`: no breaking changes.
+- `pnpm build` 6 of 6; `pnpm typecheck` 9 of 9; `pnpm lint` (349 files) clean; `pnpm architecture:check` 2 of 2; `pnpm audit --audit-level high` passes (6 moderate, unchanged); `pnpm docs:check` no problems.
+- `pipelines.test.mjs` 20 of 20; `pipelines-browser.test.mjs` passes (twice); `tenancy-permissions.test.mjs` 8 of 8; database foundation 4 of 4.
+- `pnpm test` (before the review fixes): **159 of 160**. The failure is `tenancy-browser.test.mjs` AC-TEN-010: after switching workspace, Next.js sidebar prefetches still queued for the previous workspace (`/settings`, `/companies`, `/contacts`, `/leads`, `/deals` route shells, `_rsc`) were sent after the switch. Passes alone twice. The new Deals link lengthens that prefetch queue. These are page shells with no workspace data (data is fetched per workspace by React Query), but the assertion is right to flag requests for the previous workspace. **[OPEN]** Options: disable prefetch on workspace-scoped navigation links, or cancel pending prefetches on switch. Not loosened.
+
+**Browser checks.** Screenshots reviewed at 320 and 1440: create-pipeline dialog (one line per stage on desktop; name, then kind and %, then buttons on mobile), settings (long names wrap, markup shown as text), board columns scroll inside the board only, empty states for Owner and Rep. No page errors or browser dialogs.
+
+**Manual test steps.**
+1. As an Owner of a workspace without pipelines, open Deals → "Create your pipeline" → the dialog lists New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0 (Won and Lost read-only). Name it and create → the Deals page shows six columns.
+2. As a Rep, open Deals in a workspace without pipelines → "No pipeline yet. Ask an Owner or Admin to set one up.", no create button.
+3. Settings → Pipelines: move a stage up and down; Edit an Open stage to 37 % → saved; Edit Won → probability read-only 100 %.
+4. Archive the only Won stage → refused with "needs at least one Open, one Won and one Lost stage".
+5. Add a stage, archive it, open "Archived stages", Restore → it returns as the last column.
+6. Swagger: `updateStage` on a Won stage with `probability: 99` → 400; with `category` → 400; `DELETE /pipelines/{id}` archives (row remains); a 21st active pipeline → 409 `LIMIT_REACHED`.
+
+**Security and performance.** Every route runs authentication, active membership and `pipelines.read`/`pipelines.manage`; the service rechecks `pipelines.manage` under the transaction; RLS on both tables; parameterized queries; CSRF and Origin on every command (tested); cross-tenant IDs look missing. Locks: per-workspace advisory lock for name and count changes, then the pipeline row, then its stages in ID order; no path takes them in another order. Queries are per pipeline and bounded by the limits.
+
+**Deals page redesign (owner request, `/ui-design` and `/frontend-engineering`, by a subagent).** `apps/web/features/sales/deals-board.tsx` redesigned and `pipelines-browser.test.mjs` extended (assertions added only). Header with a "Manage pipelines" link for Owner and Admin; the current pipeline always named; columns show the stage, win probability, a count and a total in the workspace currency; one Won and one Lost column per pipeline, grouping stages of that category (BR-SAL-028), with a success or danger top border plus text; archived stages have no column; the board region scrolls by itself and is reachable by keyboard; the skeleton has the board's shape. Checks: `pnpm lint` clean, `pnpm typecheck` 9 of 9, web build, `pipelines-browser` passes (3 runs), `tenancy-browser` passes. Screenshots reviewed at 320, 768 and 1440. Decisions for the owner: (1) the count and total are fixed at 0 until deals exist; M05-C02/C05 must replace them with `getBoard` figures (or remove them now); (2) the Won and Lost columns follow the stage order, so an Open stage placed after Won appears to its right; whether to pin closed columns to the end is **[OPEN]**; (3) when several stages share a category, that column's header is taller than its neighbours (accepted).
+
+**Uncommitted.** Yes: all of the above. Nothing committed or pushed.
+
+**Next proposed step.** Owner review of M05-C01 and the interpretations above; then M05-C02 (deals, deal contacts, history, currency lock).
+
+### 2026-12-07 · M05-C01 · APPROVED
+
+The owner accepted M05-C01 with the Deals page redesign ("enough, move to next"). The two board questions were left unanswered, so the reversible defaults stand: the column count and total show 0 until M05-C02/C05 supply real figures, and the Won and Lost columns follow the stage order (pinning them to the end stays **[OPEN]**). The interpretations listed in the M05-C01 entry stand as implemented. Still open: the Tenancy prefetch-after-switch failure under load (`tenancy-browser.test.mjs`, AC-TEN-010). Not committed (no commit requested).
+
+Next: M05-C02.
