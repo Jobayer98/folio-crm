@@ -1626,3 +1626,57 @@ Next: M05-C01 (pipelines, stages, settings), which waits on D05 and the open D50
 The owner accepted M05-C01 with the Deals page redesign ("enough, move to next"). The two board questions were left unanswered, so the reversible defaults stand: the column count and total show 0 until M05-C02/C05 supply real figures, and the Won and Lost columns follow the stage order (pinning them to the end stays **[OPEN]**). The interpretations listed in the M05-C01 entry stand as implemented. Still open: the Tenancy prefetch-after-switch failure under load (`tenancy-browser.test.mjs`, AC-TEN-010). Not committed (no commit requested).
 
 Next: M05-C02.
+
+### 2026-12-08 · M05-C02 · REVIEW
+
+Summary: deals with contacts, the append-only deal history (`CREATED` and `AMOUNT_CHANGED` entries), the open-deal guards on archiving stages and pipelines, the currency lock on the first deal, and the deal list, form and detail UI. A previous session had written most of the chore without a review-log entry. This session checked that work against every cited criterion, wired the UI into routes, fixed a form bug, added the browser test, and ran every check.
+
+**Criteria.** AC-SAL-006, 010–019, 039, 046, 047; the open-deal part of AC-SAL-007; the `CREATED` and `AMOUNT_CHANGED` parts of AC-SAL-048 and 049; the `createDeal` part of AC-SAL-051; the read part of AC-SAL-035; the deal operations of AC-SAL-042; REQ-TEN-004 (AC-TEN-012, through `lockCurrency`). Each has a named test in `apps/api/tests/deals.test.mjs` (20 subtests, integration against PostgreSQL and Redis, every response validated against the bundled contract). AC-SAL-039 and the UI flows are in the new `apps/api/tests/deals-browser.test.mjs`.
+
+Files changed:
+- Created: `packages/database/migrations/0016_deals.sql`, `0017_deals_rls.sql` (+ snapshots); `apps/api/src/sales/deals.ts`, `deals-controller.ts`, `cursor.ts`; `apps/api/src/customers/references.ts`; `apps/web/features/sales/deal-detail.tsx`, `deal-form.tsx`, `deals-list.tsx`, `filters.ts`; `apps/web/features/customers/contact-picker.tsx`; `apps/web/app/w/[workspaceId]/deals/[dealId]/page.tsx`; `apps/api/tests/deals.test.mjs`, `deals-browser.test.mjs`.
+- Updated: `packages/database/src/schema/sales.ts`, migrations journal; `apps/api/src/sales/{module,pipelines,types}.ts`, `apps/api/src/customers/public.ts`, `apps/api/src/app.ts`; sales and shared OpenAPI YAML, with the regenerated bundle and types; `packages/contracts/src/sales.ts`; `apps/web/features/sales/{api,labels,queries,public}.ts`, `deals-board.tsx`; `apps/web/features/customers/{api,public,queries}.ts`, `reassign-dialog.tsx`; `apps/api/tests/tenancy-permissions.test.mjs`, `pipelines-browser.test.mjs`; `packages/database/tests/foundation.test.mjs`.
+
+Migrations: `0016_deals.sql` (deals, deal_contacts, deal_history with composite FKs, checks and §F indexes) and `0017_deals_rls.sql` (RLS that fails closed; no DELETE or TRUNCATE on deals for `folio_app`; INSERT and SELECT only on history; a trigger refusing UPDATE, DELETE and TRUNCATE on history for every role). Additive, no backfill. Applied locally with `pnpm db:migrate`.
+
+Checks (2026-12-08, run from the repo root):
+- `pnpm lint` → exit 0, 363 files, no warnings
+- `pnpm typecheck` → exit 0, 9 of 9 tasks
+- `pnpm architecture:check` → fail 0
+- `pnpm api:lint` → valid; `pnpm api:check` → bundle reproduced, inventory, wire schemas and security match the baseline
+- `pnpm api:diff e9d4974` → no breaking changes
+- `pnpm build` → exit 0
+- `node --test apps/api/tests/deals.test.mjs` → 20 of 20 pass
+- `node --test apps/api/tests/deals-browser.test.mjs` → pass. Before the form fix it failed on the stale-edit step, which shows the test catches the bug.
+- `pnpm test` → exit 0, 184 subtests pass, 0 fail, 0 skipped (all Chromium suites included; the AC-TEN-010 tenancy flake did not occur in this run)
+- Not run: a Swagger UI visual check (the contract is checked by `api:check` and by validating every response in the tests); a memory profile (board moves are M05-C05).
+
+**Fix made in this session.** In `deal-form.tsx`, the reset effect ran whenever its inputs changed. After a 409 the deal query is refetched, so the conflict message was wiped as soon as it appeared. A parent re-render could also clear the create form while someone typed, because `startable` was a new array on every render. Now the form resets fully only when the dialog opens, and a newer version of the deal reloads the fields but keeps the message. `startable` is memoized in `deals-board.tsx`. A regression test covers this: the stale edit shows the message, the field holds the latest title, and nothing is saved.
+
+**Interpretations (reversible, for the owner).**
+1. **The list is the default Deals view** (`/deals`), with a Board/List switch kept in the URL (`?view=board`). The board's cards, counts and totals come from `getBoard`, which is M05-C05. Until then the C01 board frame shows 0, which would contradict real deals. `pipelines-browser.test.mjs` now opens the board through the switch or `?view=board`, with no other change to its assertions. To keep the board as the default instead, change one constant in `deals-board.tsx` and those three test lines.
+2. "New deal" is shown to members with `deals.create` when some active pipeline has an active Open stage (BR-SAL-014, BR-SAL-027).
+3. Deal history shows the stage as it is named today, marked when archived, plus the probability and amount recorded at the time (BR-SAL-024).
+
+Manual test steps (local, `pnpm --filter @folio/web dev` with the API running):
+1. As an Owner with a pipeline, open Deals. Expected: the list view with "No deals yet" and "New deal"; List is marked current.
+2. New deal → submit empty. Expected: "Enter a title." and the amount message; nothing is saved. Enter amount `1.234`. Expected: the amount error.
+3. Fill in a title, amount `12500.5`, a date, and a contact, then create. Expected: the deal page shows €12,500.50, the contact is marked Primary, and the History tab has one "Created" entry.
+4. Edit the amount to 15000. Expected: History adds "Amount changed €12,500.50 → €15,000.00".
+5. Archive from the ⋯ menu. Expected: the deal leaves the default list; the Archived filter lists it; Restore brings it back.
+6. As a Rep, open the Owner's deal URL. Expected: "Deal not found".
+7. Try to archive a stage or pipeline that holds an open deal. Expected: 409, with the open-deal count for a stage.
+
+Security and performance notes: every query runs in the workspace unit of work under RLS and is also scoped to the workspace explicitly. Visibility comes from Tenancy's `visibilityScope`; hidden or cross-tenant IDs return 404; Customers is reached only through `customers/public.ts` (`assertVisible`, `summaries`). Owner rules are enforced on the server (AC-SAL-016, AC-SAL-017). CSRF and Origin are required on every command (AC-SAL-042). History is append-only at grant and trigger level (AC-SAL-047). Lock order: pipeline (shared) → stage (for update, on create) → deal (for update) → version check. Contacts, stages and customer summaries are loaded in batches, with no per-row queries. A list page runs one count query for the visible total (D61).
+
+Open items and blockers: the board's figures and the Won/Lost column placement remain **[OPEN]** from M05-C01 and are due in M05-C05. Not built here, by scope: stage moves, close and reopen, `STAGE_CHANGED`/`WON`/`LOST`/`REOPENED` entries (M05-C04); `createDealForConversion` (M05-C03).
+
+Uncommitted: yes, every file listed above. Nothing committed or pushed.
+
+Next proposed step: owner review of M05-C02 and interpretation 1; then M05-C03.
+
+### 2026-12-08 · M05-C02 · APPROVED
+
+The owner approved M05-C02, including interpretation 1: the deal list is the default Deals view and the board opens through the List/Board switch (`?view=board`) until M05-C05 supplies the board's figures. Interpretations 2 and 3 stand as implemented. Still open from M05-C01, due in M05-C05: the board figures and the Won and Lost column placement. Committed on request in purpose-grouped commits (tables; API and contract; web; docs). Not pushed.
+
+Next: M05-C03.
