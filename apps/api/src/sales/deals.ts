@@ -1,0 +1,756 @@
+import { Inject, Injectable } from "@nestjs/common";
+import {
+  dealContactLimit,
+  type CreateDealInput,
+  type DealSort,
+  type ListDealsQuery,
+  type PutDealContactInput,
+  type StageCategory,
+  type UpdateDealInput,
+} from "@folio/contracts/sales";
+import { dealContacts, dealHistory, deals, pipelineStages, pipelines } from "@folio/database/schema/sales";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
+import { append, type AuditActor } from "../audit/public.js";
+import { assertVisible, summaries, type CustomerSummary } from "../customers/public.js";
+import { Database, apiError, currentRequestId, notFound, type Transaction } from "../platform/public.js";
+import {
+  MemberDirectory,
+  assertActiveMember,
+  can,
+  lockCurrency,
+  resolveActor,
+  visibilityScope,
+  workspaceSettings,
+  type ActorContext,
+  type VisibilityScope,
+} from "../tenancy/public.js";
+import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
+
+const DEFAULT_PAGE = 25;
+/** BR-SAL-019: gaps between neighbours in a stage. */
+const SORT_GAP = 1024;
+
+interface DealRow {
+  id: string;
+  pipelineId: string;
+  stageId: string;
+  title: string;
+  amount: string;
+  closingAmount: string | null;
+  companyId: string | null;
+  ownerMembershipId: string | null;
+  expectedCloseDate: string | null;
+  closedAt: Date | null;
+  lostReason: string | null;
+  version: number;
+  archivedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const columns = {
+  id: deals.id,
+  pipelineId: deals.pipelineId,
+  stageId: deals.stageId,
+  title: deals.title,
+  amount: deals.amount,
+  closingAmount: deals.closingAmount,
+  companyId: deals.companyId,
+  ownerMembershipId: deals.ownerMembershipId,
+  expectedCloseDate: deals.expectedCloseDate,
+  closedAt: deals.closedAt,
+  lostReason: deals.lostReason,
+  version: deals.version,
+  archivedAt: deals.archivedAt,
+  createdAt: deals.createdAt,
+  updatedAt: deals.updatedAt,
+};
+
+interface StageRef {
+  id: string;
+  pipelineId: string;
+  name: string;
+  category: StageCategory;
+  probability: number;
+  archivedAt: Date | null;
+  pipelineName: string;
+  pipelineArchivedAt: Date | null;
+}
+
+interface ContactLink {
+  dealId: string;
+  contactId: string;
+  isPrimary: boolean;
+  relationshipLabel: string | null;
+}
+
+/** A deal as the API returns it (docs/openapi/modules/sales/schemas.yaml#/Deal). */
+export interface DealView {
+  id: string;
+  title: string;
+  amount: string;
+  closingAmount: string | null;
+  pipeline: { id: string; name: string; archived: boolean };
+  stage: { id: string; name: string; category: StageCategory; probability: number; archived: boolean };
+  company: { id: string; name: string | null; restricted: boolean; archived: boolean } | null;
+  contacts: Array<{
+    contactId: string;
+    name: string | null;
+    restricted: boolean;
+    archived: boolean;
+    isPrimary: boolean;
+    relationshipLabel: string | null;
+  }>;
+  ownerMembershipId: string | null;
+  ownerName: string | null;
+  expectedCloseDate: string | null;
+  closedAt: string | null;
+  lostReason: string | null;
+  archivedAt: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Everything a view needs that is read inside the unit of work; owner names are added after it. */
+interface Loaded {
+  rows: DealRow[];
+  stages: Map<string, StageRef>;
+  links: ContactLink[];
+  customers: Awaited<ReturnType<typeof summaries>>;
+}
+
+const forbidden = (message = "You do not have permission to do this.") => apiError(403, "FORBIDDEN", message);
+const versionConflict = () => apiError(409, "VERSION_CONFLICT", "This deal changed since you loaded it. Reload and try again.");
+const invalidInput = (field: string, message: string) =>
+  apiError(400, "INVALID_INPUT", "Check the details and try again.", { [field]: message });
+const member = (caller: ActorContext): AuditActor => ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId });
+const now = sql`statement_timestamp()`;
+/** `%`, `_` and `\` match literally (BR-ANL-006). */
+const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+/** An amount as PostgreSQL stores it (numeric(18,2)), so "1500" and "1500.00" compare equal. */
+const storedAmount = (value: string) => {
+  const [whole, fraction = ""] = value.split(".");
+  return `${whole}.${fraction.padEnd(2, "0")}`;
+};
+
+/** Owner and Admin see every deal, unassigned included; others the deals whose owner is in their scope. */
+const inScope = (scope: VisibilityScope): SQL | undefined =>
+  scope.all ? undefined : inArray(deals.ownerMembershipId, scope.membershipIds);
+
+const sortColumn: Record<DealSort, SQL> = {
+  title: sql`lower(${deals.title})`,
+  amount: sql`${deals.amount}`,
+  createdAt: sql`${deals.createdAt}`,
+  updatedAt: sql`${deals.updatedAt}`,
+};
+/** The sort value as text for the cursor: timestamps at microsecond precision, titles as compared, amounts exactly. */
+const sortValue: Record<DealSort, SQL<string>> = {
+  title: sql<string>`lower(${deals.title})`,
+  amount: sql<string>`${deals.amount}::text`,
+  createdAt: sql<string>`to_char(${deals.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+  updatedAt: sql<string>`to_char(${deals.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+};
+const sortCast: Record<DealSort, string> = { title: "text", amount: "numeric", createdAt: "timestamptz", updatedAt: "timestamptz" };
+const validSortValue: Record<DealSort, (value: string) => boolean> = {
+  title: (value) => value.length <= 1000,
+  amount: (value) => /^(0|[1-9][0-9]{0,15})\.[0-9]{2}$/.test(value),
+  createdAt: isInstant,
+  updatedAt: isInstant,
+};
+
+/**
+ * Deals (Sales REQ-SAL-004, 005, 008, 011; M05-C02). Every statement runs in the workspace's unit of work, so RLS
+ * confines it to that workspace; a deal outside the caller's scope looks missing (404). Lock order (Sales §F): the
+ * pipeline (shared, so pipeline configuration waits for deal changes and the other way round), then the stage when a
+ * deal is placed in it, then the deal. Every change writes its audit entry, and every lifecycle change its history
+ * entry (BR-SAL-024), in the same transaction.
+ */
+@Injectable()
+export class Deals {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(MemberDirectory) private readonly members: MemberDirectory,
+  ) {}
+
+  async list(actor: ActorContext, query: ListDealsQuery) {
+    const limit = query.limit ?? DEFAULT_PAGE;
+    const sort = query.sort ?? "createdAt";
+    const direction = query.direction ?? "desc";
+    const archived = query.archived ?? "false";
+    const filter = fingerprint({
+      sort,
+      direction,
+      archived,
+      pipelineId: query.pipelineId,
+      stageId: query.stageId,
+      state: query.state,
+      owner: query.owner,
+      companyId: query.companyId,
+      contactId: query.contactId,
+      q: query.q,
+    });
+    const position = query.cursor ? decodeCursor(query.cursor, actor.workspaceId, filter, validSortValue[sort]) : undefined;
+    const { loaded, total, more, last } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const scope = await visibilityScope(tx, caller);
+      if (query.owner === "unassigned" && !scope.all) {
+        return { loaded: await this.load(tx, caller, []), total: 0, more: false, last: undefined };
+      }
+      const closedIn = (category: StageCategory) =>
+        and(
+          isNotNull(deals.closedAt),
+          sql`exists (select 1 from ${pipelineStages} where ${pipelineStages.id} = ${deals.stageId} and ${pipelineStages.category} = ${category})`,
+        );
+      // The same conditions bound the page and the total, so the total counts only deals the viewer may see (D61).
+      const matching = and(
+        eq(deals.workspaceId, caller.workspaceId),
+        inScope(scope),
+        query.owner === "unassigned" ? isNull(deals.ownerMembershipId) : query.owner ? eq(deals.ownerMembershipId, query.owner) : undefined,
+        archived === "false" ? isNull(deals.archivedAt) : archived === "true" ? isNotNull(deals.archivedAt) : undefined,
+        query.pipelineId ? eq(deals.pipelineId, query.pipelineId) : undefined,
+        query.stageId ? eq(deals.stageId, query.stageId) : undefined,
+        query.state === "open" ? isNull(deals.closedAt) : query.state === "won" ? closedIn("WON") : query.state === "lost" ? closedIn("LOST") : undefined,
+        query.companyId ? eq(deals.companyId, query.companyId) : undefined,
+        query.contactId
+          ? sql`exists (select 1 from ${dealContacts} where ${dealContacts.dealId} = ${deals.id} and ${dealContacts.contactId} = ${query.contactId})`
+          : undefined,
+        query.q ? sql`${deals.title} ilike ${likePattern(query.q)}` : undefined,
+      );
+      const key = sortColumn[sort];
+      const after = position
+        ? sql`(${key}, ${deals.id}) ${sql.raw(direction === "asc" ? ">" : "<")} (${position.value}::${sql.raw(sortCast[sort])}, ${position.id}::uuid)`
+        : undefined;
+      const order = direction === "asc" ? asc : desc;
+      const rows = (await tx
+        .select({ ...columns, position: sortValue[sort] })
+        .from(deals)
+        .where(and(matching, after))
+        .orderBy(order(key), order(deals.id))
+        .limit(limit + 1)
+        .offset(query.page ? (query.page - 1) * limit : 0)) as Array<DealRow & { position: string }>;
+      const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(deals).where(matching);
+      const page = rows.slice(0, limit);
+      return { loaded: await this.load(tx, caller, page), total: counted?.total ?? 0, more: rows.length > limit, last: page.at(-1) };
+    });
+    return {
+      data: await this.views(actor, loaded),
+      nextCursor: more && last ? encodeCursor(actor.workspaceId, filter, { value: last.position, id: last.id }) : null,
+      total,
+    };
+  }
+
+  async get(actor: ActorContext, dealId: string) {
+    const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      return this.load(tx, caller, [await this.findVisible(tx, caller, dealId)]);
+    });
+    return { data: (await this.views(actor, loaded))[0] };
+  }
+
+  /** REQ-SAL-004, REQ-SAL-011, BR-SAL-014 to BR-SAL-017, BR-SAL-021, BR-SAL-024, BR-SAL-027. */
+  async create(actor: ActorContext, input: CreateDealInput) {
+    const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      if (!can(caller.role, "deals.create")) throw forbidden();
+      const stage = await this.lockTargetStage(tx, caller, input.pipelineId, input.stageId);
+      const owner = await this.chooseOwner(
+        tx,
+        caller,
+        input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
+        false,
+      );
+      const contacts = input.contacts ?? [];
+      await this.assertAttachable(tx, caller, input.companyId ?? null, contacts.map((c) => c.contactId));
+      const [{ next } = { next: SORT_GAP }] = await tx
+        .select({ next: sql<number>`(coalesce(max(${deals.sortOrder}), 0) + ${SORT_GAP})::bigint` })
+        .from(deals)
+        .where(and(eq(deals.stageId, stage.id), isNull(deals.archivedAt), isNull(deals.closedAt)));
+      const [created] = (await tx
+        .insert(deals)
+        .values({
+          workspaceId: caller.workspaceId,
+          pipelineId: stage.pipelineId,
+          stageId: stage.id,
+          title: input.title,
+          amount: input.amount,
+          companyId: input.companyId ?? null,
+          ownerMembershipId: owner,
+          expectedCloseDate: input.expectedCloseDate ?? null,
+          sortOrder: Number(next),
+        })
+        .returning(columns)) as DealRow[];
+      if (!created) throw new Error("Insert returned no row.");
+      if (contacts.length) {
+        await tx.insert(dealContacts).values(
+          contacts.map((c) => ({
+            workspaceId: caller.workspaceId,
+            dealId: created.id,
+            contactId: c.contactId,
+            isPrimary: c.isPrimary,
+            relationshipLabel: c.relationshipLabel ?? null,
+          })),
+        );
+      }
+      await this.record(tx, caller, created, stage, { kind: "CREATED" });
+      // REQ-SAL-011: the first deal locks the workspace currency. Idempotent; the row lock is only taken while unlocked.
+      if (!(await workspaceSettings(tx, caller.workspaceId)).currencyLocked) await lockCurrency(tx, caller.workspaceId);
+      await append(tx, member(caller), {
+        action: "deal.created",
+        entityType: "deal",
+        entityId: created.id,
+        changes: {
+          title: created.title,
+          amount: created.amount,
+          pipelineId: created.pipelineId,
+          stageId: created.stageId,
+          ownerMembershipId: created.ownerMembershipId,
+          ...(created.companyId ? { companyId: created.companyId } : {}),
+          ...(created.expectedCloseDate ? { expectedCloseDate: created.expectedCloseDate } : {}),
+          ...(contacts.length ? { contactIds: contacts.map((c) => c.contactId) } : {}),
+        },
+      });
+      return this.load(tx, caller, [created]);
+    });
+    return { data: (await this.views(actor, loaded))[0] };
+  }
+
+  /** REQ-SAL-005: edit and reassign; an amount change on an open deal appends AMOUNT_CHANGED (BR-SAL-024). */
+  async update(actor: ActorContext, dealId: string, input: UpdateDealInput) {
+    const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const current = await this.lockDeal(tx, caller, dealId, input.expectedVersion);
+      const next: Partial<Pick<DealRow, "title" | "amount" | "companyId" | "expectedCloseDate" | "ownerMembershipId">> = {};
+      if (input.title !== undefined && input.title !== current.title) next.title = input.title;
+      if (input.expectedCloseDate !== undefined && input.expectedCloseDate !== current.expectedCloseDate) {
+        next.expectedCloseDate = input.expectedCloseDate;
+      }
+      if (input.amount !== undefined && storedAmount(input.amount) !== current.amount) {
+        // BR-SAL-005, AC-SAL-018: a closed deal's amount changes only after reopening.
+        if (current.closedAt) throw apiError(409, "DEAL_CLOSED", "This deal is closed. Reopen it before changing its amount.");
+        next.amount = storedAmount(input.amount);
+      }
+      if (input.companyId !== undefined && input.companyId !== current.companyId) {
+        if (input.companyId) await this.assertAttachable(tx, caller, input.companyId, []);
+        next.companyId = input.companyId;
+      }
+      if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {
+        if (!can(caller.role, "deals.reassign")) throw forbidden("You can't reassign deals.");
+        next.ownerMembershipId = await this.chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null);
+      }
+      const fields = Object.keys(next) as Array<keyof typeof next>;
+      if (fields.length === 0) return this.load(tx, caller, [current]);
+      const [updated] = (await tx
+        .update(deals)
+        .set({ ...next, version: current.version + 1, updatedAt: now })
+        .where(eq(deals.id, current.id))
+        .returning(columns)) as DealRow[];
+      if (!updated) throw notFound();
+      if (next.amount !== undefined) {
+        await this.record(tx, caller, updated, await this.stageOf(tx, updated.stageId), { kind: "AMOUNT_CHANGED", previousAmount: current.amount });
+      }
+      const changes: Record<string, unknown> = {};
+      for (const field of fields) if (field !== "ownerMembershipId") changes[field] = { old: current[field], new: updated[field] };
+      if (Object.keys(changes).length) {
+        await append(tx, member(caller), { action: "deal.updated", entityType: "deal", entityId: current.id, changes });
+      }
+      if (next.ownerMembershipId !== undefined) {
+        await append(tx, member(caller), {
+          action: "deal.reassigned",
+          entityType: "deal",
+          entityId: current.id,
+          changes: { ownerMembershipId: { old: current.ownerMembershipId, new: updated.ownerMembershipId } },
+        });
+      }
+      return this.load(tx, caller, [updated]);
+    });
+    return { data: (await this.views(actor, loaded))[0] };
+  }
+
+  /** BR-SAL-003, BR-SAL-017: add a contact, or change its primary flag or label. */
+  async putContact(actor: ActorContext, dealId: string, contactId: string, input: PutDealContactInput) {
+    const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const current = await this.lockDeal(tx, caller, dealId, input.expectedVersion);
+      const found = await assertVisible(tx, caller, { contactIds: [contactId] });
+      const links = await this.linksOf(tx, [current.id]);
+      const existing = links.find((link) => link.contactId === contactId);
+      const label = input.relationshipLabel === undefined ? (existing?.relationshipLabel ?? null) : input.relationshipLabel;
+      if (existing && existing.isPrimary === input.isPrimary && existing.relationshipLabel === label) return this.load(tx, caller, [current]);
+      if (!existing) {
+        const summary = found.contacts.get(contactId);
+        if (summary && !summary.restricted && summary.archived) throw contactArchived();
+        if (links.length >= dealContactLimit) throw invalidInput("contacts", `A deal can have at most ${dealContactLimit} contacts.`);
+      }
+      if (input.isPrimary) {
+        await tx
+          .update(dealContacts)
+          .set({ isPrimary: false })
+          .where(and(eq(dealContacts.dealId, current.id), eq(dealContacts.isPrimary, true), ne(dealContacts.contactId, contactId)));
+      }
+      if (existing) {
+        await tx
+          .update(dealContacts)
+          .set({ isPrimary: input.isPrimary, relationshipLabel: label })
+          .where(and(eq(dealContacts.dealId, current.id), eq(dealContacts.contactId, contactId)));
+      } else {
+        await tx.insert(dealContacts).values({
+          workspaceId: caller.workspaceId,
+          dealId: current.id,
+          contactId,
+          isPrimary: input.isPrimary,
+          relationshipLabel: label,
+        });
+      }
+      const updated = await this.bump(tx, current);
+      await append(tx, member(caller), existing
+        ? {
+            action: "deal.updated",
+            entityType: "deal",
+            entityId: current.id,
+            changes: {
+              contactId,
+              ...(existing.isPrimary !== input.isPrimary ? { isPrimary: { old: existing.isPrimary, new: input.isPrimary } } : {}),
+              ...(existing.relationshipLabel !== label ? { relationshipLabel: { old: existing.relationshipLabel, new: label } } : {}),
+            },
+          }
+        : { action: "deal.contact-added", entityType: "deal", entityId: current.id, changes: { contactId, isPrimary: input.isPrimary, relationshipLabel: label } });
+      return this.load(tx, caller, [updated]);
+    });
+    return { data: (await this.views(actor, loaded))[0] };
+  }
+
+  async removeContact(actor: ActorContext, dealId: string, contactId: string, expectedVersion: number) {
+    await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const current = await this.lockDeal(tx, caller, dealId, expectedVersion);
+      await assertVisible(tx, caller, { contactIds: [contactId] });
+      const removed = await tx
+        .delete(dealContacts)
+        .where(and(eq(dealContacts.dealId, current.id), eq(dealContacts.contactId, contactId)))
+        .returning({ contactId: dealContacts.contactId });
+      if (removed.length === 0) throw notFound();
+      await this.bump(tx, current);
+      await append(tx, member(caller), { action: "deal.contact-removed", entityType: "deal", entityId: current.id, changes: { contactId } });
+    });
+  }
+
+  /** REQ-SAL-005, BR-SAL-020: archive never deletes; the deal leaves the board, default lists and reports. */
+  async archive(actor: ActorContext, dealId: string, expectedVersion: number) {
+    await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      if (!can(caller.role, "deals.archive")) throw forbidden();
+      const current = await this.lockDeal(tx, caller, dealId, expectedVersion);
+      if (current.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This deal is already archived.");
+      await tx.update(deals).set({ archivedAt: now, version: current.version + 1, updatedAt: now }).where(eq(deals.id, current.id));
+      await append(tx, member(caller), { action: "deal.archived", entityType: "deal", entityId: current.id, changes: { archived: { old: false, new: true } } });
+    });
+  }
+
+  async restore(actor: ActorContext, dealId: string, expectedVersion: number) {
+    const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      if (!can(caller.role, "deals.archive")) throw forbidden();
+      const current = await this.lockDeal(tx, caller, dealId, expectedVersion);
+      if (!current.archivedAt) throw apiError(409, "NOT_ARCHIVED", "This deal is not archived.");
+      const [restored] = (await tx
+        .update(deals)
+        .set({ archivedAt: null, version: current.version + 1, updatedAt: now })
+        .where(eq(deals.id, current.id))
+        .returning(columns)) as DealRow[];
+      if (!restored) throw notFound();
+      await append(tx, member(caller), { action: "deal.restored", entityType: "deal", entityId: current.id, changes: { archived: { old: true, new: false } } });
+      return this.load(tx, caller, [restored]);
+    });
+    return { data: (await this.views(actor, loaded))[0] };
+  }
+
+  /** BR-SAL-024: the visible deal's entries in sequence order, with the stage as it is named now and marked if archived. */
+  async history(actor: ActorContext, dealId: string, query: { cursor?: number | undefined; limit?: number | undefined }) {
+    const limit = query.limit ?? DEFAULT_PAGE;
+    const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const deal = await this.findVisible(tx, caller, dealId);
+      const entries = await tx
+        .select({
+          sequence: dealHistory.sequence,
+          kind: dealHistory.kind,
+          fromStageId: dealHistory.fromStageId,
+          toStageId: dealHistory.toStageId,
+          toCategory: dealHistory.toCategory,
+          toProbability: dealHistory.toProbability,
+          amount: dealHistory.amount,
+          previousAmount: dealHistory.previousAmount,
+          closingAmount: dealHistory.closingAmount,
+          lostReason: dealHistory.lostReason,
+          changedBy: dealHistory.changedByMembershipId,
+          changedAt: dealHistory.changedAt,
+        })
+        .from(dealHistory)
+        .where(and(eq(dealHistory.dealId, deal.id), query.cursor ? gt(dealHistory.sequence, query.cursor) : undefined))
+        .orderBy(asc(dealHistory.sequence))
+        .limit(limit + 1);
+      const stageIds = [...new Set(entries.flatMap((e) => (e.fromStageId ? [e.fromStageId, e.toStageId] : [e.toStageId])))];
+      const stages = stageIds.length
+        ? await tx
+            .select({ id: pipelineStages.id, name: pipelineStages.name, archivedAt: pipelineStages.archivedAt })
+            .from(pipelineStages)
+            .where(inArray(pipelineStages.id, stageIds))
+        : [];
+      return { entries, stages: new Map(stages.map((s) => [s.id, { id: s.id, name: s.name, archived: s.archivedAt !== null }])) };
+    });
+    const page = rows.entries.slice(0, limit);
+    const people = await this.members.describeMembers(actor, page.flatMap((e) => (e.changedBy ? [e.changedBy] : [])));
+    const stage = (id: string) => rows.stages.get(id) ?? { id, name: "", archived: true };
+    return {
+      data: page.map((e) => ({
+        sequence: e.sequence,
+        kind: e.kind,
+        fromStage: e.fromStageId ? stage(e.fromStageId) : null,
+        toStage: stage(e.toStageId),
+        toCategory: e.toCategory,
+        toProbability: e.toProbability,
+        amount: e.amount,
+        previousAmount: e.previousAmount,
+        closingAmount: e.closingAmount,
+        lostReason: e.lostReason,
+        changedBy: e.changedBy ? { membershipId: e.changedBy, name: people.get(e.changedBy)?.name ?? null } : null,
+        changedAt: e.changedAt.toISOString(),
+      })),
+      nextCursor: rows.entries.length > limit && page.length ? String(page[page.length - 1]?.sequence) : null,
+    };
+  }
+
+  /** Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. */
+  private async caller(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
+    const current = await resolveActor(tx, actor.userId, actor.workspaceId);
+    if (current.membershipId !== actor.membershipId) throw notFound();
+    return current;
+  }
+
+  private async findVisible(tx: Transaction, caller: ActorContext, dealId: string, lock = false) {
+    const scope = await visibilityScope(tx, caller);
+    const query = tx
+      .select(columns)
+      .from(deals)
+      .where(and(eq(deals.workspaceId, caller.workspaceId), eq(deals.id, dealId), inScope(scope)));
+    const [row] = (await (lock ? query.for("update") : query)) as DealRow[];
+    if (!row) throw notFound();
+    return row;
+  }
+
+  /**
+   * Lock order (Sales §F): the deal's pipeline, shared, so pipeline and stage configuration (which takes it exclusively)
+   * never interleaves with a deal change; then the deal; then the version check (409 when stale).
+   */
+  private async lockDeal(tx: Transaction, caller: ActorContext, dealId: string, expectedVersion: number) {
+    const seen = await this.findVisible(tx, caller, dealId);
+    await tx.select({ id: pipelines.id }).from(pipelines).where(eq(pipelines.id, seen.pipelineId)).for("share");
+    const current = await this.findVisible(tx, caller, dealId, true);
+    if (current.version !== expectedVersion) throw versionConflict();
+    return current;
+  }
+
+  /** BR-SAL-002, BR-SAL-014, BR-SAL-027: an active Open stage of the active pipeline, locked to place the deal last. */
+  private async lockTargetStage(tx: Transaction, caller: ActorContext, pipelineId: string, stageId: string): Promise<StageRef> {
+    const [pipeline] = await tx
+      .select({ id: pipelines.id, name: pipelines.name, archivedAt: pipelines.archivedAt })
+      .from(pipelines)
+      .where(and(eq(pipelines.workspaceId, caller.workspaceId), eq(pipelines.id, pipelineId)))
+      .for("share");
+    if (!pipeline) throw notFound();
+    const [stage] = await tx
+      .select({
+        id: pipelineStages.id,
+        pipelineId: pipelineStages.pipelineId,
+        name: pipelineStages.name,
+        category: pipelineStages.category,
+        probability: pipelineStages.probability,
+        archivedAt: pipelineStages.archivedAt,
+      })
+      .from(pipelineStages)
+      .where(and(eq(pipelineStages.workspaceId, caller.workspaceId), eq(pipelineStages.pipelineId, pipeline.id), eq(pipelineStages.id, stageId)))
+      .for("update");
+    if (!stage) throw apiError(400, "STAGE_NOT_IN_PIPELINE", "Choose a stage of this pipeline.", { stageId: "Choose a stage of this pipeline." });
+    if (stage.archivedAt || pipeline.archivedAt) {
+      throw apiError(400, "STAGE_ARCHIVED", "This stage or its pipeline is archived. Choose an active stage.", { stageId: "Choose an active stage." });
+    }
+    if (stage.category !== "OPEN") {
+      throw apiError(400, "STAGE_NOT_OPEN", "Deals start in an Open stage. Close them afterwards.", { stageId: "Choose an Open stage." });
+    }
+    return { ...stage, pipelineName: pipeline.name, pipelineArchivedAt: pipeline.archivedAt };
+  }
+
+  private async stageOf(tx: Transaction, stageId: string): Promise<StageRef> {
+    const stages = await this.stagesById(tx, [stageId]);
+    const stage = stages.get(stageId);
+    if (!stage) throw new Error("A deal's stage is missing.");
+    return stage;
+  }
+
+  private async stagesById(tx: Transaction, ids: string[]) {
+    if (ids.length === 0) return new Map<string, StageRef>();
+    const rows = await tx
+      .select({
+        id: pipelineStages.id,
+        pipelineId: pipelineStages.pipelineId,
+        name: pipelineStages.name,
+        category: pipelineStages.category,
+        probability: pipelineStages.probability,
+        archivedAt: pipelineStages.archivedAt,
+        pipelineName: pipelines.name,
+        pipelineArchivedAt: pipelines.archivedAt,
+      })
+      .from(pipelineStages)
+      .innerJoin(pipelines, eq(pipelines.id, pipelineStages.pipelineId))
+      .where(inArray(pipelineStages.id, [...new Set(ids)]));
+    return new Map(rows.map((row) => [row.id, row as StageRef]));
+  }
+
+  private async linksOf(tx: Transaction, dealIds: string[]): Promise<ContactLink[]> {
+    if (dealIds.length === 0) return [];
+    return tx
+      .select({
+        dealId: dealContacts.dealId,
+        contactId: dealContacts.contactId,
+        isPrimary: dealContacts.isPrimary,
+        relationshipLabel: dealContacts.relationshipLabel,
+      })
+      .from(dealContacts)
+      .where(inArray(dealContacts.dealId, dealIds))
+      .orderBy(desc(dealContacts.isPrimary), asc(dealContacts.createdAt), asc(dealContacts.contactId));
+  }
+
+  /** AC-SAL-014: the company and contacts must be visible (404) and active when attached (409). */
+  private async assertAttachable(tx: Transaction, caller: ActorContext, companyId: string | null, contactIds: string[]) {
+    if (!companyId && contactIds.length === 0) return;
+    const found = await assertVisible(tx, caller, { companyIds: companyId ? [companyId] : [], contactIds });
+    const company = companyId ? found.companies.get(companyId) : undefined;
+    if (company && !company.restricted && company.archived) {
+      throw apiError(409, "COMPANY_ARCHIVED", "The company you chose is archived.", { companyId: "Choose an active company." });
+    }
+    for (const contact of found.contacts.values()) if (!contact.restricted && contact.archived) throw contactArchived();
+  }
+
+  /** Every deal change moves the deal to its next version. */
+  private async bump(tx: Transaction, current: DealRow) {
+    const [updated] = (await tx
+      .update(deals)
+      .set({ version: current.version + 1, updatedAt: now })
+      .where(eq(deals.id, current.id))
+      .returning(columns)) as DealRow[];
+    if (!updated) throw notFound();
+    return updated;
+  }
+
+  /**
+   * BR-SAL-024 (D64): one append-only entry with the next sequence and snapshots of the stage as it is now. The deal is
+   * locked (or new), so sequences cannot race; a failed insert fails the whole change (AC-SAL-049).
+   */
+  private async record(
+    tx: Transaction,
+    caller: ActorContext,
+    deal: DealRow,
+    stage: StageRef,
+    entry: { kind: "CREATED" } | { kind: "AMOUNT_CHANGED"; previousAmount: string },
+  ) {
+    const [{ sequence } = { sequence: 1 }] = await tx
+      .select({ sequence: sql<number>`(coalesce(max(${dealHistory.sequence}), 0) + 1)::int` })
+      .from(dealHistory)
+      .where(eq(dealHistory.dealId, deal.id));
+    await tx.insert(dealHistory).values({
+      workspaceId: caller.workspaceId,
+      dealId: deal.id,
+      sequence,
+      kind: entry.kind,
+      pipelineId: deal.pipelineId,
+      fromStageId: null,
+      toStageId: stage.id,
+      toCategory: stage.category,
+      toProbability: stage.probability,
+      amount: deal.amount,
+      previousAmount: entry.kind === "AMOUNT_CHANGED" ? entry.previousAmount : null,
+      changedByMembershipId: caller.membershipId,
+      requestId: currentRequestId() ?? null,
+      changedAt: now,
+    });
+  }
+
+  /**
+   * BR-SAL-021 (follows BR-CUS-015): `null` unassigns (Owner and Admin only); nobody assigns an unassigned deal to
+   * themselves (AC-SAL-017); a Rep names only themselves (AC-SAL-016); a Manager chooses members in scope (403
+   * otherwise); every chosen member must be active (400).
+   */
+  private async chooseOwner(tx: Transaction, caller: ActorContext, owner: string | null, wasUnassigned: boolean) {
+    const ownerAdmin = caller.role === "OWNER" || caller.role === "ADMIN";
+    if (owner === null) {
+      if (!ownerAdmin) throw forbidden("Only Owners and Admins can leave a deal unassigned.");
+      return null;
+    }
+    if (owner === caller.membershipId) {
+      if (wasUnassigned) throw forbidden("You can't assign an unassigned deal to yourself. Ask another Owner or Admin.");
+      return owner;
+    }
+    if (caller.role === "REP") throw forbidden("You can only create deals that you own.");
+    await assertActiveMember(tx, caller, owner, caller.role === "MANAGER" ? { inScopeOf: caller } : {});
+    return owner;
+  }
+
+  /** Stages, contact links and customer summaries for these deals, read under the caller's unit of work. */
+  private async load(tx: Transaction, caller: ActorContext, rows: DealRow[]): Promise<Loaded> {
+    const links = await this.linksOf(tx, rows.map((row) => row.id));
+    return {
+      rows,
+      stages: await this.stagesById(tx, rows.map((row) => row.stageId)),
+      links,
+      customers: await summaries(tx, caller, {
+        companyIds: rows.flatMap((row) => (row.companyId ? [row.companyId] : [])),
+        contactIds: links.map((link) => link.contactId),
+      }),
+    };
+  }
+
+  private async views(actor: ActorContext, loaded: Loaded): Promise<DealView[]> {
+    const owners = await this.members.describeMembers(actor, loaded.rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])));
+    const shown = (summary: CustomerSummary | undefined, id: string) =>
+      summary && !summary.restricted
+        ? { name: summary.name, restricted: false, archived: summary.archived }
+        : { name: null, restricted: true, archived: false, id };
+    return loaded.rows.map((row) => {
+      const stage = loaded.stages.get(row.stageId);
+      if (!stage) throw new Error("A deal's stage is missing.");
+      return {
+        id: row.id,
+        title: row.title,
+        amount: row.amount,
+        closingAmount: row.closingAmount,
+        pipeline: { id: stage.pipelineId, name: stage.pipelineName, archived: stage.pipelineArchivedAt !== null },
+        stage: { id: stage.id, name: stage.name, category: stage.category, probability: stage.probability, archived: stage.archivedAt !== null },
+        company: row.companyId
+          ? (() => {
+              const { name, restricted, archived } = shown(loaded.customers.companies.get(row.companyId), row.companyId);
+              return { id: row.companyId, name, restricted, archived };
+            })()
+          : null,
+        contacts: loaded.links
+          .filter((link) => link.dealId === row.id)
+          .map((link) => {
+            const { name, restricted, archived } = shown(loaded.customers.contacts.get(link.contactId), link.contactId);
+            return { contactId: link.contactId, name, restricted, archived, isPrimary: link.isPrimary, relationshipLabel: link.relationshipLabel };
+          }),
+        ownerMembershipId: row.ownerMembershipId,
+        ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
+        expectedCloseDate: row.expectedCloseDate,
+        closedAt: row.closedAt?.toISOString() ?? null,
+        lostReason: row.lostReason,
+        archivedAt: row.archivedAt?.toISOString() ?? null,
+        version: row.version,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      };
+    });
+  }
+}
+
+const contactArchived = () =>
+  apiError(409, "CONTACT_ARCHIVED", "A contact you chose is archived.", { contacts: "Choose active contacts." });

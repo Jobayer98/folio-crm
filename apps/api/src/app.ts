@@ -58,7 +58,7 @@ export function openapi(app: INestApplication) {
     .addTag("tenancy", "Workspaces, settings, memberships, invitations and teams.")
     .addTag("customers", "Companies and contacts inside a workspace.")
     .addTag("leads", "Leads: capture, assignment and status changes inside a workspace.")
-    .addTag("sales", "Sales: pipelines and their stages inside a workspace.")
+    .addTag("sales", "Sales: pipelines, stages and deals inside a workspace.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -75,14 +75,14 @@ export function openapi(app: INestApplication) {
     "RestoreCompanyInput", "CreateContactInput", "UpdateContactInput", "RestoreContactInput", "CreateLeadInput",
     "UpdateLeadInput", "AssignLeadInput", "TransitionLeadInput", "RestoreLeadInput", "StageInput",
     "CreatePipelineInput", "UpdatePipelineInput", "RestorePipelineInput", "CreateStageInput", "UpdateStageInput",
-    "RestoreStageInput",
+    "RestoreStageInput", "DealContactInput", "CreateDealInput", "UpdateDealInput", "PutDealContactInput", "RestoreDealInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;
   }
   const update = document.components?.schemas?.UpdateWorkspaceInput;
   if (update && !("$ref" in update)) update.minProperties = 2;
-  for (const name of ["UpdateCompanyInput", "UpdateContactInput", "UpdateLeadInput", "UpdateStageInput"]) {
+  for (const name of ["UpdateCompanyInput", "UpdateContactInput", "UpdateLeadInput", "UpdateStageInput", "UpdateDealInput"]) {
     const recordUpdate = document.components?.schemas?.[name];
     if (recordUpdate && !("$ref" in recordUpdate)) recordUpdate.minProperties = 2;
   }

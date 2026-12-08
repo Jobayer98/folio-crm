@@ -67,3 +67,142 @@ export class UpdateStageInput {
 export class RestoreStageInput {
   @ApiProperty(version) expectedVersion!: number;
 }
+
+// Deals (M05-C02).
+const amountOut = { type: String, pattern: String.raw`^(0|[1-9][0-9]{0,15})\.[0-9]{2}$` };
+const amountIn = { type: String, pattern: String.raw`^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$` };
+const nullableUuid = { type: String, format: "uuid", nullable: true } as const;
+const nullableDate = { type: String, format: "date", nullable: true } as const;
+const label = { type: String, nullable: true, maxLength: 100 } as const;
+const title = { type: String, minLength: 1, maxLength: 200 } as const;
+
+export class DealStage {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(name) name!: string;
+  @ApiProperty(category) category!: string;
+  @ApiProperty(probability) probability!: number;
+  @ApiProperty({ type: Boolean }) archived!: boolean;
+}
+export class DealPipeline {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(name) name!: string;
+  @ApiProperty({ type: Boolean }) archived!: boolean;
+}
+/** A nullable object, declared inline: OpenAPI 3.0 ignores nullable beside a $ref or allOf. */
+const nullableObject = (required: string[], properties: Record<string, object>) =>
+  ({ type: "object", nullable: true, required, properties, selfRequired: true }) as const;
+const bool = { type: "boolean" } as const;
+const dealCompany = nullableObject(["id", "name", "restricted", "archived"], {
+  id: { type: "string", format: "uuid" },
+  name: { type: "string", nullable: true, maxLength: 200 },
+  restricted: bool,
+  archived: bool,
+});
+const fromStage = nullableObject(["id", "name", "archived"], {
+  id: { type: "string", format: "uuid" },
+  name: { type: "string", minLength: 1, maxLength: 100 },
+  archived: bool,
+});
+const historyActor = nullableObject(["membershipId", "name"], {
+  membershipId: { type: "string", format: "uuid" },
+  name: { type: "string", nullable: true, maxLength: 200 },
+});
+export interface DealCompany {
+  id: string;
+  name: string | null;
+  restricted: boolean;
+  archived: boolean;
+}
+export class DealContact {
+  @ApiProperty(uuid) contactId!: string;
+  @ApiProperty({ type: String, nullable: true, maxLength: 401 }) name!: string | null;
+  @ApiProperty({ type: Boolean }) restricted!: boolean;
+  @ApiProperty({ type: Boolean }) archived!: boolean;
+  @ApiProperty({ type: Boolean }) isPrimary!: boolean;
+  @ApiProperty(label) relationshipLabel!: string | null;
+}
+export class Deal {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(title) title!: string;
+  @ApiProperty(amountOut) amount!: string;
+  @ApiProperty({ ...amountOut, nullable: true }) closingAmount!: string | null;
+  @ApiProperty({ type: DealPipeline }) pipeline!: DealPipeline;
+  @ApiProperty({ type: DealStage }) stage!: DealStage;
+  @ApiProperty(dealCompany) company!: DealCompany | null;
+  @ApiProperty({ type: [DealContact], maxItems: 50 }) contacts!: DealContact[];
+  @ApiProperty(nullableUuid) ownerMembershipId!: string | null;
+  @ApiProperty({ type: String, nullable: true, maxLength: 200 }) ownerName!: string | null;
+  @ApiProperty(nullableDate) expectedCloseDate!: string | null;
+  @ApiProperty(nullableInstant) closedAt!: string | null;
+  @ApiProperty({ type: String, nullable: true, maxLength: 500 }) lostReason!: string | null;
+  @ApiProperty(nullableInstant) archivedAt!: string | null;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty(instant) createdAt!: string;
+  @ApiProperty(instant) updatedAt!: string;
+}
+export class DealResponse {
+  @ApiProperty({ type: Deal }) data!: Deal;
+}
+export class DealListResponse {
+  @ApiProperty({ type: [Deal], maxItems: 100 }) data!: Deal[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ type: "integer", minimum: 0 }) total!: number;
+}
+export class DealContactInput {
+  @ApiProperty(uuid) contactId!: string;
+  @ApiProperty({ type: Boolean }) isPrimary!: boolean;
+  @ApiPropertyOptional(label) relationshipLabel?: string | null;
+}
+export class CreateDealInput {
+  @ApiProperty(title) title!: string;
+  @ApiProperty(amountIn) amount!: string;
+  @ApiProperty(uuid) pipelineId!: string;
+  @ApiProperty(uuid) stageId!: string;
+  @ApiPropertyOptional(nullableUuid) companyId?: string | null;
+  @ApiPropertyOptional({ type: [DealContactInput], maxItems: 50 }) contacts?: DealContactInput[];
+  @ApiPropertyOptional(nullableUuid) ownerMembershipId?: string | null;
+  @ApiPropertyOptional(nullableDate) expectedCloseDate?: string | null;
+}
+export class UpdateDealInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiPropertyOptional(title) title?: string;
+  @ApiPropertyOptional(amountIn) amount?: string;
+  @ApiPropertyOptional(nullableUuid) companyId?: string | null;
+  @ApiPropertyOptional(nullableDate) expectedCloseDate?: string | null;
+  @ApiPropertyOptional(nullableUuid) ownerMembershipId?: string | null;
+}
+export class PutDealContactInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty({ type: Boolean }) isPrimary!: boolean;
+  @ApiPropertyOptional(label) relationshipLabel?: string | null;
+}
+export class RestoreDealInput {
+  @ApiProperty(version) expectedVersion!: number;
+}
+export class HistoryStage {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(name) name!: string;
+  @ApiProperty({ type: Boolean }) archived!: boolean;
+}
+export interface HistoryActor {
+  membershipId: string;
+  name: string | null;
+}
+export class DealHistoryEntry {
+  @ApiProperty({ type: "integer", minimum: 1 }) sequence!: number;
+  @ApiProperty({ type: String, enum: ["CREATED", "AMOUNT_CHANGED", "STAGE_CHANGED", "WON", "LOST", "REOPENED"] }) kind!: string;
+  @ApiProperty(fromStage) fromStage!: HistoryStage | null;
+  @ApiProperty({ type: HistoryStage }) toStage!: HistoryStage;
+  @ApiProperty(category) toCategory!: string;
+  @ApiProperty(probability) toProbability!: number;
+  @ApiProperty({ type: String }) amount!: string;
+  @ApiProperty({ type: String, nullable: true }) previousAmount!: string | null;
+  @ApiProperty({ type: String, nullable: true }) closingAmount!: string | null;
+  @ApiProperty({ type: String, nullable: true, maxLength: 500 }) lostReason!: string | null;
+  @ApiProperty(historyActor) changedBy!: HistoryActor | null;
+  @ApiProperty(instant) changedAt!: string;
+}
+export class DealHistoryResponse {
+  @ApiProperty({ type: [DealHistoryEntry], maxItems: 100 }) data!: DealHistoryEntry[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}

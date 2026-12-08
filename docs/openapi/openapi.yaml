@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, and sales pipelines with their stages. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, and sales pipelines, stages and deals. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -24,7 +24,7 @@ tags:
     description: "Leads: capture, assignment and status changes inside a workspace."
   -
     name: "sales"
-    description: "Sales: pipelines and their stages inside a workspace."
+    description: "Sales: pipelines, stages and deals inside a workspace."
 security: []
 paths:
   "/api/v1/health/live":
@@ -115,6 +115,16 @@ paths:
     $ref: "./modules/sales/paths.yaml#/stage"
   "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/stages/{stageId}/restore":
     $ref: "./modules/sales/paths.yaml#/stageRestore"
+  "/api/v1/workspaces/{workspaceId}/deals":
+    $ref: "./modules/sales/paths.yaml#/deals"
+  "/api/v1/workspaces/{workspaceId}/deals/{dealId}":
+    $ref: "./modules/sales/paths.yaml#/deal"
+  "/api/v1/workspaces/{workspaceId}/deals/{dealId}/restore":
+    $ref: "./modules/sales/paths.yaml#/dealRestore"
+  "/api/v1/workspaces/{workspaceId}/deals/{dealId}/contacts/{contactId}":
+    $ref: "./modules/sales/paths.yaml#/dealContact"
+  "/api/v1/workspaces/{workspaceId}/deals/{dealId}/history":
+    $ref: "./modules/sales/paths.yaml#/dealHistory"
 components:
   schemas:
     ErrorDetail:
@@ -225,6 +235,22 @@ components:
     CreateStageInput: {$ref: "./modules/sales/schemas.yaml#/CreateStageInput"}
     UpdateStageInput: {$ref: "./modules/sales/schemas.yaml#/UpdateStageInput"}
     RestoreStageInput: {$ref: "./modules/sales/schemas.yaml#/RestoreStageInput"}
+    DealStage: {$ref: "./modules/sales/schemas.yaml#/DealStage"}
+    DealPipeline: {$ref: "./modules/sales/schemas.yaml#/DealPipeline"}
+    DealCompany: {$ref: "./modules/sales/schemas.yaml#/DealCompany"}
+    DealContact: {$ref: "./modules/sales/schemas.yaml#/DealContact"}
+    Deal: {$ref: "./modules/sales/schemas.yaml#/Deal"}
+    DealResponse: {$ref: "./modules/sales/schemas.yaml#/DealResponse"}
+    DealListResponse: {$ref: "./modules/sales/schemas.yaml#/DealListResponse"}
+    DealContactInput: {$ref: "./modules/sales/schemas.yaml#/DealContactInput"}
+    CreateDealInput: {$ref: "./modules/sales/schemas.yaml#/CreateDealInput"}
+    UpdateDealInput: {$ref: "./modules/sales/schemas.yaml#/UpdateDealInput"}
+    PutDealContactInput: {$ref: "./modules/sales/schemas.yaml#/PutDealContactInput"}
+    RestoreDealInput: {$ref: "./modules/sales/schemas.yaml#/RestoreDealInput"}
+    HistoryStage: {$ref: "./modules/sales/schemas.yaml#/HistoryStage"}
+    HistoryActor: {$ref: "./modules/sales/schemas.yaml#/HistoryActor"}
+    DealHistoryEntry: {$ref: "./modules/sales/schemas.yaml#/DealHistoryEntry"}
+    DealHistoryResponse: {$ref: "./modules/sales/schemas.yaml#/DealHistoryResponse"}
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"
@@ -250,6 +276,8 @@ components:
       $ref: "./shared/parameters.yaml#/PipelineId"
     StageId:
       $ref: "./shared/parameters.yaml#/StageId"
+    DealId:
+      $ref: "./shared/parameters.yaml#/DealId"
   headers:
     RequestId:
       $ref: "./shared/headers.yaml#/RequestId"

@@ -9,7 +9,7 @@ import {
   type UpdatePipelineInput,
   type UpdateStageInput,
 } from "@folio/contracts/sales";
-import { pipelineStages, pipelines } from "@folio/database/schema/sales";
+import { deals, pipelineStages, pipelines } from "@folio/database/schema/sales";
 import { and, asc, count, eq, gt, gte, inArray, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
@@ -211,12 +211,17 @@ export class Pipelines {
     return { data };
   }
 
-  /** REQ-SAL-003, BR-SAL-013. The open-deal guard arrives with the deals table (M05-C02). */
+  /** REQ-SAL-003, BR-SAL-013. */
   async archive(actor: ActorContext, pipelineId: string, expectedVersion: number) {
     await this.run(actor, async (tx) => {
       const caller = await this.manager(tx, actor);
       const { pipeline } = await this.lock(tx, caller, pipelineId, expectedVersion);
       if (pipeline.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This pipeline is already archived.");
+      // BR-SAL-013 (AC-SAL-007): open, non-archived deals block it; closed deals stay readable. Deal changes hold the
+      // pipeline shared, so none can slip in between this count and the archive.
+      if ((await openDeals(tx, eq(deals.pipelineId, pipeline.id))) > 0) {
+        throw apiError(409, "PIPELINE_HAS_OPEN_DEALS", "This pipeline still has open deals. Close, move or archive them first.");
+      }
       await this.bump(tx, pipeline, { archivedAt: now });
       await append(tx, member(caller), {
         action: "pipeline.archived",
@@ -346,8 +351,8 @@ export class Pipelines {
   }
 
   /**
-   * BR-SAL-001, BR-SAL-007, BR-SAL-023 (D50, D64): archives, never deletes; the last active stage of a category stays
-   * (AC-SAL-006). The open-deal guard (STAGE_HAS_DEALS) arrives with the deals table (M05-C02).
+   * BR-SAL-001, BR-SAL-007, BR-SAL-023 (D50, D64): archives, never deletes; open deals and the last active stage of a
+   * category keep it (AC-SAL-006).
    */
   async archiveStage(actor: ActorContext, pipelineId: string, stageId: string, expectedVersion: number) {
     await this.run(actor, async (tx) => {
@@ -355,6 +360,17 @@ export class Pipelines {
       const { pipeline, stages } = await this.lock(tx, caller, pipelineId, expectedVersion);
       const stage = findStage(stages, stageId);
       if (stage.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This stage is already archived.");
+      // BR-SAL-023 (D50, D64, AC-SAL-006): only open, non-archived deals block it, and the refusal says how many. Only
+      // Owner and Admin get here, and they see every deal, so the count reveals nothing hidden.
+      const open = await openDeals(tx, eq(deals.stageId, stage.id));
+      if (open > 0) {
+        throw apiError(
+          409,
+          "STAGE_HAS_DEALS",
+          `${open === 1 ? "1 open deal is" : `${open} open deals are`} in this stage. Move them to another stage first.`,
+          { openDealCount: String(open) },
+        );
+      }
       const others = stages.filter((s) => !s.archivedAt && s.id !== stage.id && s.category === stage.category);
       if (others.length === 0) {
         throw apiError(
@@ -525,6 +541,15 @@ function uniqueNameViolation(error: unknown) {
     if (code === "23505") return constraint === "pipelines_active_name" || constraint === "pipeline_stages_active_name";
   }
   return false;
+}
+
+/** Open (not closed), non-archived deals matching the condition; the caller holds the pipeline exclusively. */
+async function openDeals(tx: Transaction, condition: SQL | undefined) {
+  const [row] = await tx
+    .select({ total: count() })
+    .from(deals)
+    .where(and(condition, isNull(deals.closedAt), isNull(deals.archivedAt)));
+  return row?.total ?? 0;
 }
 
 const activeStagesOf = (pipelineId: string) =>

@@ -30,7 +30,7 @@ export const fixedProbabilityMessage = (category: "WON" | "LOST") =>
   category === "WON" ? "Won stages always have a probability of 100%." : "Lost stages always have a probability of 0%.";
 export const duplicateStageMessage = "Give each stage a different name.";
 
-const { requiredText, version } = recordFields;
+const { requiredText, optionalText, version, ownerMembershipId } = recordFields;
 
 /** BR-SAL-011: 1–100 code points, trimmed, single line. */
 const name = (label: string) => requiredText(100, label);
@@ -128,4 +128,128 @@ export const listPipelinesQuery = z.strictObject({
     .enum(["true", "false"], { error: "Use true or false." })
     .optional()
     .transform((value) => value === "true"),
+});
+
+// Deals (Sales BR-SAL-015 to BR-SAL-017, BR-SAL-021; M05-C02).
+
+const uuid = (message: string) =>
+  z
+    .string({ error: message })
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, message)
+    .transform((value) => value.toLowerCase());
+
+/** The most contacts on one deal (BR-SAL-017). */
+export const dealContactLimit = 50;
+export const amountMessage = "Enter an amount from 0 to 9999999999999999.99 with at most 2 decimals, such as 1500 or 1500.50.";
+/**
+ * BR-SAL-015: a decimal string, never a JSON number, so no precision is lost: 0 to 9999999999999999.99 with at most 2
+ * decimals and no sign, exponent or leading zeros (AC-SAL-012).
+ */
+export const amountPattern = /^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$/;
+const amount = z.string({ error: amountMessage }).trim().regex(amountPattern, amountMessage);
+
+/** A calendar date, `YYYY-MM-DD` (BR-SAL-015). */
+export const isCalendarDate = (value: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+const closeDate = z
+  .string({ error: "Enter a date such as 2027-03-31." })
+  .refine(isCalendarDate, "Enter a date such as 2027-03-31.")
+  .nullable();
+
+const relationshipLabel = optionalText(100);
+const dealContact = z.strictObject({
+  contactId: uuid("Choose a contact."),
+  isPrimary: z.boolean({ error: "Say whether this is the primary contact." }),
+  relationshipLabel: relationshipLabel.optional(),
+});
+export const primaryContactMessage = "Choose at most one primary contact.";
+export const contactLimitMessage = `Add at most ${dealContactLimit} contacts.`;
+
+/** Single-field rules for inline validation in forms. */
+export const dealFieldRules = { title: requiredText(200, "a title"), amount, expectedCloseDate: closeDate, relationshipLabel };
+
+/**
+ * `createDeal` (REQ-SAL-004): a title, an amount and an Open stage of the pipeline; optionally a company, contacts (each
+ * once, at most one primary, at most 50), an owner and an expected close date.
+ */
+export const createDealInput = z
+  .strictObject({
+    title: requiredText(200, "a title"),
+    amount,
+    pipelineId: uuid("Choose a pipeline."),
+    stageId: uuid("Choose a stage."),
+    companyId: uuid("Choose a company.").nullable().optional(),
+    contacts: z.array(dealContact).max(dealContactLimit, contactLimitMessage).optional(),
+    ownerMembershipId: ownerMembershipId.optional(),
+    expectedCloseDate: closeDate.optional(),
+  })
+  .superRefine((input, ctx) => {
+    const contacts = input.contacts ?? [];
+    if (contacts.filter((c) => c.isPrimary).length > 1) ctx.addIssue({ code: "custom", path: ["contacts"], message: primaryContactMessage });
+    if (new Set(contacts.map((c) => c.contactId)).size !== contacts.length) {
+      ctx.addIssue({ code: "custom", path: ["contacts"], message: "Add each contact once." });
+    }
+  });
+export type CreateDealInput = z.infer<typeof createDealInput>;
+
+/** `updateDeal`: expectedVersion plus at least one change; the owner needs `deals.reassign` (REQ-SAL-005). */
+export const updateDealInput = z
+  .strictObject({
+    expectedVersion: version,
+    title: requiredText(200, "a title").optional(),
+    amount: amount.optional(),
+    companyId: uuid("Choose a company.").nullable().optional(),
+    expectedCloseDate: closeDate.optional(),
+    ownerMembershipId: ownerMembershipId.optional(),
+  })
+  .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion"), { message: "Change at least one field." });
+export type UpdateDealInput = z.infer<typeof updateDealInput>;
+
+/** `putDealContact`: add a contact to the deal, or change its primary flag or label. */
+export const putDealContactInput = z.strictObject({
+  expectedVersion: version,
+  isPrimary: z.boolean({ error: "Say whether this is the primary contact." }),
+  relationshipLabel: relationshipLabel.optional(),
+});
+export type PutDealContactInput = z.infer<typeof putDealContactInput>;
+
+/** `archiveDeal`, `removeDealContact` query string; `restoreDeal` body. */
+export const dealVersionQuery = archiveCompanyQuery;
+export const restoreDealInput = z.strictObject({ expectedVersion: version });
+
+export const dealSorts = ["createdAt", "updatedAt", "title", "amount"] as const;
+export type DealSort = (typeof dealSorts)[number];
+export const dealStates = ["open", "won", "lost"] as const;
+
+const queryId = (message: string) => uuid(message).optional();
+/** `listDeals` query string (Sales §G); `page` and `cursor` are exclusive, as for every list (D61). */
+export const listDealsQuery = z
+  .strictObject({
+    cursor: recordFields.cursor,
+    limit: recordFields.limit,
+    page: recordFields.page,
+    sort: z.enum(dealSorts).optional(),
+    direction: recordFields.direction,
+    pipelineId: queryId("Choose a pipeline."),
+    stageId: queryId("Choose a stage."),
+    state: z.enum(dealStates).optional(),
+    owner: recordFields.owner,
+    companyId: queryId("Choose a company."),
+    contactId: queryId("Choose a contact."),
+    q: recordFields.q,
+    archived: z.enum(["false", "true", "all"]).optional(),
+  })
+  .refine((query) => query.page === undefined || query.cursor === undefined, {
+    message: "Use either page or cursor, not both.",
+    path: ["page"],
+  });
+export type ListDealsQuery = z.infer<typeof listDealsQuery>;
+
+/** `getDealHistory` query string. */
+export const dealHistoryQuery = z.strictObject({
+  cursor: z.string().regex(/^[1-9][0-9]{0,9}$/, "Start again from the first page.").transform(Number).optional(),
+  limit: recordFields.limit,
 });

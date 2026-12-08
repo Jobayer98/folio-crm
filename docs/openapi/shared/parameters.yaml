@@ -83,3 +83,10 @@ StageId:
   schema:
     type: "string"
     format: "uuid"
+DealId:
+  name: "dealId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

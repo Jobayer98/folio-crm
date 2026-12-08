@@ -208,9 +208,9 @@ test("TC-LEA-007 every Leads route declares permissions that exist in the table"
   ]);
 });
 
-// AC-TEN-057 for Sales (M05-C01): every pipeline route runs the workspace pipeline with a permission from the table;
-// only the archives opt in to a command query (expectedVersion, D54). No route deletes (BR-SAL-026): the DELETE
-// methods are the archives.
+// AC-TEN-057 for Sales (M05-C01, M05-C02): every pipeline and deal route runs the workspace pipeline with a permission from the table;
+// only the archives and the contact removal opt in to a command query (expectedVersion, D54). No route deletes a
+// pipeline, stage or deal (BR-SAL-026): those DELETE methods archive.
 test("TC-SAL-007 every Sales route declares permissions that exist in the table", async () => {
   const { SalesModule } = await import("../dist/sales/module.js");
   const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, SalesModule);
@@ -228,8 +228,10 @@ test("TC-SAL-007 every Sales route declares permissions that exist in the table"
     }
   }
   assert.deepEqual(declared.sort(), [
-    "archive:pipelines.manage?expectedVersion", "archiveStage:pipelines.manage?expectedVersion", "create:pipelines.manage",
-    "createStage:pipelines.manage", "list:pipelines.read", "restore:pipelines.manage", "restoreStage:pipelines.manage",
+    "archive:deals.archive?expectedVersion", "archive:pipelines.manage?expectedVersion", "archiveStage:pipelines.manage?expectedVersion",
+    "create:deals.create", "create:pipelines.manage", "createStage:pipelines.manage", "get:deals.read", "history:deals.read",
+    "list:deals.read", "list:pipelines.read", "putContact:deals.update", "removeContact:deals.update?expectedVersion",
+    "restore:deals.archive", "restore:pipelines.manage", "restoreStage:pipelines.manage", "update:deals.update",
     "update:pipelines.manage", "updateStage:pipelines.manage",
   ]);
 });

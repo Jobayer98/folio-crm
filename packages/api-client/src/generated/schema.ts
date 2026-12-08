@@ -860,7 +860,7 @@ export interface paths {
         post?: never;
         /**
          * Archive a pipeline
-         * @description Workspace-scoped command for pipelines.manage (REQ-SAL-003). Never deletes (BR-SAL-026): sets archivedAt, and the pipeline leaves the default list; its stages keep their own state. From M05-C02 a pipeline with open, non-archived deals returns 409 PIPELINE_HAS_OPEN_DEALS (BR-SAL-013). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived pipeline returns 409 ALREADY_ARCHIVED. Audited as pipeline.archived. Requires the configured Origin and CSRF proof. No body.
+         * @description Workspace-scoped command for pipelines.manage (REQ-SAL-003). Never deletes (BR-SAL-026): sets archivedAt, and the pipeline leaves the default list; its stages keep their own state. A pipeline with open, non-archived deals returns 409 PIPELINE_HAS_OPEN_DEALS (BR-SAL-013). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived pipeline returns 409 ALREADY_ARCHIVED. Audited as pipeline.archived. Requires the configured Origin and CSRF proof. No body.
          */
         delete: operations["archivePipeline"];
         options?: never;
@@ -924,7 +924,7 @@ export interface paths {
         post?: never;
         /**
          * Archive a stage
-         * @description Workspace-scoped command for pipelines.manage (BR-SAL-023, D50, D64). Never deletes (BR-SAL-026): sets archivedAt and closes the gap in the board order; deals and history keep their reference. The only active stage of its category returns 409 LAST_STAGE_OF_CATEGORY (BR-SAL-001). From M05-C02 a stage holding open, non-archived deals returns 409 STAGE_HAS_DEALS with their count. expectedVersion is the pipeline's version, required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived stage returns 409 ALREADY_ARCHIVED. Audited as stage.archived. Requires the configured Origin and CSRF proof. No body.
+         * @description Workspace-scoped command for pipelines.manage (BR-SAL-023, D50, D64). Never deletes (BR-SAL-026): sets archivedAt and closes the gap in the board order; deals and history keep their reference. The only active stage of its category returns 409 LAST_STAGE_OF_CATEGORY (BR-SAL-001). A stage holding open, non-archived deals returns 409 STAGE_HAS_DEALS with their count in details.openDealCount (D64; only Owner and Admin manage stages, and they see every deal); closed and archived deals keep the stage and do not block it. expectedVersion is the pipeline's version, required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived stage returns 409 ALREADY_ARCHIVED. Audited as stage.archived. Requires the configured Origin and CSRF proof. No body.
          */
         delete: operations["archiveStage"];
         options?: never;
@@ -950,6 +950,122 @@ export interface paths {
          * @description Workspace-scoped command for pipelines.manage (REQ-SAL-002). Clears archivedAt and places the stage last on the board. Returns 409 DUPLICATE_NAME when an active stage of the pipeline now has its name, 409 LIMIT_REACHED when the pipeline already has 30 active stages, 409 NOT_ARCHIVED when it is not archived and 409 VERSION_CONFLICT when the pipeline's expectedVersion is stale. Audited as stage.restored. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["restoreStage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List visible deals
+         * @description Workspace-scoped read for deals.read. Visible deals follow the owner scope (Owner and Admin: all, including unassigned; Manager: own and their managed teams' members'; Rep: own); any other deal looks missing (404). Pages of 25 by default, at most 100, sorted by sort and direction with the ID as tie-breaker (newest first by default); page by number or by cursor, not both (D61). total counts the matching deals inside the viewer's scope. state open lists deals that are not closed; won and lost list deals closed in a stage of that category, including stages archived later (BR-SAL-028). owner takes a membership ID or unassigned (Owner and Admin only; other roles get no rows). q matches the title, case-insensitive, with %, _ and \ matched literally. archived defaults to false (archived deals are hidden, AC-SAL-019); true lists only archived deals; all lists both.
+         */
+        get: operations["listDeals"];
+        put?: never;
+        /**
+         * Create a deal
+         * @description Workspace-scoped command for deals.create (REQ-SAL-004). The stage must be an Open stage (400 STAGE_NOT_OPEN, BR-SAL-014) of the given pipeline (400 STAGE_NOT_IN_PIPELINE), and neither the stage nor the pipeline may be archived (400 STAGE_ARCHIVED, BR-SAL-027); an unknown pipeline is 404. amount is a decimal string from 0 to 9999999999999999.99 with at most 2 decimals (BR-SAL-015). The company and every contact must be visible to the caller (404 otherwise, AC-SAL-014); an archived company or contact is 409 COMPANY_ARCHIVED or CONTACT_ARCHIVED. Contacts: each once, at most one primary, at most 50 (400, AC-SAL-013). Owner rules follow BR-SAL-021: the owner defaults to the caller; Owner and Admin choose any active member or none; a Manager chooses members in scope; a Rep only themselves (403). The deal is placed last in its stage, gets history entry 1 (CREATED, BR-SAL-024) and, for the workspace's first deal, locks the workspace currency (REQ-SAL-011), all in one transaction. Audited as deal.created. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["createDeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a deal
+         * @description Workspace-scoped read for deals.read. Visible deals follow the owner scope (Owner and Admin: all, including unassigned; Manager: own and their managed teams' members'; Rep: own); any other deal looks missing (404). Returns the deal with its pipeline, stage (with an archived marker), company and contacts; a company or contact the viewer cannot see is shown as restricted, without its name.
+         */
+        get: operations["getDeal"];
+        put?: never;
+        post?: never;
+        /**
+         * Archive a deal
+         * @description Workspace-scoped command for deals.archive (Owner and Admin: all; Manager: scope; REQ-SAL-005). Never deletes: sets archivedAt, and the deal leaves the board, the default list and every report (BR-SAL-020, AC-SAL-019). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale); an archived deal returns 409 ALREADY_ARCHIVED. Audited as deal.archived. Requires the configured Origin and CSRF proof. No body.
+         */
+        delete: operations["archiveDeal"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a deal
+         * @description Workspace-scoped command for deals.update on a deal in the caller's scope (REQ-SAL-005). Changes the title, amount, company, expected close date or owner; changing the owner needs deals.reassign and follows BR-SAL-021 (nobody assigns an unassigned deal to themselves, AC-SAL-017). The amount of a closed deal cannot change (409 DEAL_CLOSED, AC-SAL-018); its title can. An amount change appends an AMOUNT_CHANGED history entry with the previous amount (BR-SAL-024); other changes write no history. Unchanged values are not a change. Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT). Audited as deal.updated, or deal.reassigned for the owner. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateDeal"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived deal
+         * @description Workspace-scoped command for deals.archive, the same rights as archiving. Clears archivedAt; the deal keeps its stage, even an archived one. A stale expectedVersion gets 409 VERSION_CONFLICT; a deal that is not archived gets 409 NOT_ARCHIVED. Audited as deal.restored. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["restoreDeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}/contacts/{contactId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add a contact to a deal or change it
+         * @description Workspace-scoped command for deals.update on a deal in the caller's scope (BR-SAL-017). Adds the contact, or changes its primary flag and relationship label (up to 100 characters). The contact must be visible to the caller (404) and, when added, active (409 CONTACT_ARCHIVED); a deal has at most 50 contacts (400). Marking a contact primary clears the previous primary contact. Optimistic concurrency on the deal's expectedVersion. Audited as deal.contact-added, or deal.updated for a change. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        put: operations["putDealContact"];
+        post?: never;
+        /**
+         * Remove a contact from a deal
+         * @description Workspace-scoped command for deals.update on a deal in the caller's scope. A contact that is not on the deal, or that the caller cannot see, is 404. expectedVersion is the deal's version, required as a query parameter (409 VERSION_CONFLICT when stale). Audited as deal.contact-removed. Requires the configured Origin and CSRF proof. No body.
+         */
+        delete: operations["removeDealContact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a deal's lifecycle history
+         * @description Workspace-scoped read for deals.read on a deal in the caller's scope. Entries in sequence order (BR-SAL-024, D64), each with its kind, the stage and category, probability and amounts as recorded at that moment (later probability changes never alter them), the acting member and the time. Archived stages are marked. Pages of 25 by default, at most 100; cursor continues after the last sequence returned. Entries are never edited or removed (BR-SAL-025).
+         */
+        get: operations["getDealHistory"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1618,6 +1734,157 @@ export interface components {
             /** @description The pipeline's version. */
             expectedVersion: number;
         };
+        /** @description The deal's current stage; archived stages keep their name and are marked (BR-SAL-023). */
+        DealStage: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            category: "OPEN" | "WON" | "LOST";
+            probability: number;
+            archived: boolean;
+        };
+        DealPipeline: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            archived: boolean;
+        };
+        /** @description The deal's company, or null when it has none. When the viewer cannot see it (another owner outside their scope), restricted is true and name is null (Customers §H summaries). */
+        DealCompany: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+            restricted: boolean;
+            archived: boolean;
+        } | null;
+        /** @description A contact on the deal (BR-SAL-017); restricted and without a name when the viewer cannot see the contact. */
+        DealContact: {
+            /** Format: uuid */
+            contactId: string;
+            name: string | null;
+            restricted: boolean;
+            archived: boolean;
+            isPrimary: boolean;
+            relationshipLabel: string | null;
+        };
+        /** @description A sales opportunity (Sales §F). amount and closingAmount are decimal strings in the workspace currency (BR-SAL-015). closedAt, closingAmount and lostReason are set by closing (M05-C04). Every value is plain text, rendered as text (AC-SAL-039). */
+        Deal: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            amount: string;
+            closingAmount: string | null;
+            pipeline: components["schemas"]["DealPipeline"];
+            stage: components["schemas"]["DealStage"];
+            company: components["schemas"]["DealCompany"];
+            contacts: components["schemas"]["DealContact"][];
+            /** Format: uuid */
+            ownerMembershipId: string | null;
+            ownerName: string | null;
+            /** Format: date */
+            expectedCloseDate: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            lostReason: string | null;
+            /** Format: date-time */
+            archivedAt: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DealResponse: {
+            data: components["schemas"]["Deal"];
+        };
+        DealListResponse: {
+            data: components["schemas"]["Deal"][];
+            nextCursor: string | null;
+            total: number;
+        };
+        DealContactInput: {
+            /** Format: uuid */
+            contactId: string;
+            isPrimary: boolean;
+            relationshipLabel?: string | null;
+        };
+        CreateDealInput: {
+            title: string;
+            /** @description A decimal string from 0 to 9999999999999999.99 with at most 2 decimals (BR-SAL-015). */
+            amount: string;
+            /** Format: uuid */
+            pipelineId: string;
+            /** Format: uuid */
+            stageId: string;
+            /** Format: uuid */
+            companyId?: string | null;
+            /** @description Each contact once, at most one primary (BR-SAL-017). */
+            contacts?: components["schemas"]["DealContactInput"][];
+            /** Format: uuid */
+            ownerMembershipId?: string | null;
+            /** Format: date */
+            expectedCloseDate?: string | null;
+        };
+        UpdateDealInput: {
+            expectedVersion: number;
+            title?: string;
+            amount?: string;
+            /** Format: uuid */
+            companyId?: string | null;
+            /** Format: date */
+            expectedCloseDate?: string | null;
+            /** Format: uuid */
+            ownerMembershipId?: string | null;
+        };
+        PutDealContactInput: {
+            expectedVersion: number;
+            isPrimary: boolean;
+            relationshipLabel?: string | null;
+        };
+        RestoreDealInput: {
+            expectedVersion: number;
+        };
+        HistoryStage: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            archived: boolean;
+        };
+        /** @description Who made the change; null for system changes. */
+        HistoryActor: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string | null;
+        } | null;
+        /** @description One lifecycle entry (BR-SAL-024, D64), with the stage, category, probability and amount as they were at that moment. previousAmount is set exactly for AMOUNT_CHANGED; closingAmount for WON and LOST; lostReason for LOST. changedBy is null for system changes. */
+        DealHistoryEntry: {
+            sequence: number;
+            /** @enum {string} */
+            kind: "CREATED" | "AMOUNT_CHANGED" | "STAGE_CHANGED" | "WON" | "LOST" | "REOPENED";
+            /** @description The stage before the change; null for CREATED. */
+            fromStage: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                archived: boolean;
+            } | null;
+            toStage: components["schemas"]["HistoryStage"];
+            /** @enum {string} */
+            toCategory: "OPEN" | "WON" | "LOST";
+            toProbability: number;
+            amount: string;
+            previousAmount: string | null;
+            closingAmount: string | null;
+            lostReason: string | null;
+            changedBy: components["schemas"]["HistoryActor"];
+            /** Format: date-time */
+            changedAt: string;
+        };
+        DealHistoryResponse: {
+            data: components["schemas"]["DealHistoryEntry"][];
+            nextCursor: string | null;
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -1769,7 +2036,7 @@ export interface components {
                 "application/json": components["schemas"]["AuthError"];
             };
         };
-        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE). */
+        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE). */
         ApiBadRequest: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -1845,7 +2112,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED or LAST_STAGE_OF_CATEGORY. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED or CONTACT_ARCHIVED. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -1952,6 +2219,7 @@ export interface components {
         LeadId: string;
         PipelineId: string;
         StageId: string;
+        DealId: string;
     };
     requestBodies: never;
     headers: {
@@ -4603,6 +4871,376 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listDeals: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                page?: number;
+                sort?: "createdAt" | "updatedAt" | "title" | "amount";
+                direction?: "asc" | "desc";
+                pipelineId?: string;
+                stageId?: string;
+                state?: "open" | "won" | "lost";
+                owner?: string;
+                companyId?: string;
+                contactId?: string;
+                q?: string;
+                archived?: "false" | "true" | "all";
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of visible deals. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createDeal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Website redesign",
+                 *       "amount": "12500.00",
+                 *       "pipelineId": "5b1d4f3e-2c1a-4b7e-9f0a-1c2d3e4f5a6b",
+                 *       "stageId": "6c2e5f4a-3d2b-4c8f-8a1b-2d3e4f5a6b7c",
+                 *       "contacts": [
+                 *         {
+                 *           "contactId": "7d3f6a5b-4e3c-4d9a-9b2c-3e4f5a6b7c8d",
+                 *           "isPrimary": true
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateDealInput"];
+            };
+        };
+        responses: {
+            /** @description The new deal. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getDeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deal. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archiveDeal: {
+        parameters: {
+            query: {
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateDeal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 3,
+                 *       "amount": "15000"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateDealInput"];
+            };
+        };
+        responses: {
+            /** @description The changed deal. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    restoreDeal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 4
+                 *     }
+                 */
+                "application/json": components["schemas"]["RestoreDealInput"];
+            };
+        };
+        responses: {
+            /** @description The restored deal. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    putDealContact: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+                contactId: components["parameters"]["ContactId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "isPrimary": true,
+                 *       "relationshipLabel": "Decision maker"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PutDealContactInput"];
+            };
+        };
+        responses: {
+            /** @description The deal with its contacts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    removeDealContact: {
+        parameters: {
+            query: {
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+                contactId: components["parameters"]["ContactId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getDealHistory: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries in sequence order. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealHistoryResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
             503: components["responses"]["ApiUnavailable"];
         };
     };

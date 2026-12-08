@@ -3,7 +3,7 @@
   "info": {
     "title": "Folio CRM API",
     "version": "1.0.0",
-    "description": "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, and sales pipelines with their stages. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+    "description": "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, and sales pipelines, stages and deals. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
   },
   "servers": [
     {
@@ -34,7 +34,7 @@
     },
     {
       "name": "sales",
-      "description": "Sales: pipelines and their stages inside a workspace."
+      "description": "Sales: pipelines, stages and deals inside a workspace."
     }
   ],
   "paths": {
@@ -4702,7 +4702,7 @@
         ],
         "operationId": "archivePipeline",
         "summary": "Archive a pipeline",
-        "description": "Workspace-scoped command for pipelines.manage (REQ-SAL-003). Never deletes (BR-SAL-026): sets archivedAt, and the pipeline leaves the default list; its stages keep their own state. From M05-C02 a pipeline with open, non-archived deals returns 409 PIPELINE_HAS_OPEN_DEALS (BR-SAL-013). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived pipeline returns 409 ALREADY_ARCHIVED. Audited as pipeline.archived. Requires the configured Origin and CSRF proof. No body.",
+        "description": "Workspace-scoped command for pipelines.manage (REQ-SAL-003). Never deletes (BR-SAL-026): sets archivedAt, and the pipeline leaves the default list; its stages keep their own state. A pipeline with open, non-archived deals returns 409 PIPELINE_HAS_OPEN_DEALS (BR-SAL-013). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived pipeline returns 409 ALREADY_ARCHIVED. Audited as pipeline.archived. Requires the configured Origin and CSRF proof. No body.",
         "security": [
           {
             "csrfCookie": [],
@@ -5044,7 +5044,7 @@
         ],
         "operationId": "archiveStage",
         "summary": "Archive a stage",
-        "description": "Workspace-scoped command for pipelines.manage (BR-SAL-023, D50, D64). Never deletes (BR-SAL-026): sets archivedAt and closes the gap in the board order; deals and history keep their reference. The only active stage of its category returns 409 LAST_STAGE_OF_CATEGORY (BR-SAL-001). From M05-C02 a stage holding open, non-archived deals returns 409 STAGE_HAS_DEALS with their count. expectedVersion is the pipeline's version, required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived stage returns 409 ALREADY_ARCHIVED. Audited as stage.archived. Requires the configured Origin and CSRF proof. No body.",
+        "description": "Workspace-scoped command for pipelines.manage (BR-SAL-023, D50, D64). Never deletes (BR-SAL-026): sets archivedAt and closes the gap in the board order; deals and history keep their reference. The only active stage of its category returns 409 LAST_STAGE_OF_CATEGORY (BR-SAL-001). A stage holding open, non-archived deals returns 409 STAGE_HAS_DEALS with their count in details.openDealCount (D64; only Owner and Admin manage stages, and they see every deal); closed and archived deals keep the stage and do not block it. expectedVersion is the pipeline's version, required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived stage returns 409 ALREADY_ARCHIVED. Audited as stage.archived. Requires the configured Origin and CSRF proof. No body.",
         "security": [
           {
             "csrfCookie": [],
@@ -5194,6 +5194,842 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/deals": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "listDeals",
+        "summary": "List visible deals",
+        "description": "Workspace-scoped read for deals.read. Visible deals follow the owner scope (Owner and Admin: all, including unassigned; Manager: own and their managed teams' members'; Rep: own); any other deal looks missing (404). Pages of 25 by default, at most 100, sorted by sort and direction with the ID as tie-breaker (newest first by default); page by number or by cursor, not both (D61). total counts the matching deals inside the viewer's scope. state open lists deals that are not closed; won and lost list deals closed in a stage of that category, including stages archived later (BR-SAL-028). owner takes a membership ID or unassigned (Owner and Admin only; other roles get no rows). q matches the title, case-insensitive, with %, _ and \\ matched literally. archived defaults to false (archived deals are hidden, AC-SAL-019); true lists only archived deals; all lists both.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "updatedAt",
+                "title",
+                "amount"
+              ],
+              "default": "createdAt"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          },
+          {
+            "name": "pipelineId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "stageId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "won",
+                "lost"
+              ]
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "companyId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "contactId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "false",
+                "true",
+                "all"
+              ],
+              "default": "false"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of visible deals.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "createDeal",
+        "summary": "Create a deal",
+        "description": "Workspace-scoped command for deals.create (REQ-SAL-004). The stage must be an Open stage (400 STAGE_NOT_OPEN, BR-SAL-014) of the given pipeline (400 STAGE_NOT_IN_PIPELINE), and neither the stage nor the pipeline may be archived (400 STAGE_ARCHIVED, BR-SAL-027); an unknown pipeline is 404. amount is a decimal string from 0 to 9999999999999999.99 with at most 2 decimals (BR-SAL-015). The company and every contact must be visible to the caller (404 otherwise, AC-SAL-014); an archived company or contact is 409 COMPANY_ARCHIVED or CONTACT_ARCHIVED. Contacts: each once, at most one primary, at most 50 (400, AC-SAL-013). Owner rules follow BR-SAL-021: the owner defaults to the caller; Owner and Admin choose any active member or none; a Manager chooses members in scope; a Rep only themselves (403). The deal is placed last in its stage, gets history entry 1 (CREATED, BR-SAL-024) and, for the workspace's first deal, locks the workspace currency (REQ-SAL-011), all in one transaction. Audited as deal.created. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDealInput"
+              },
+              "example": {
+                "title": "Website redesign",
+                "amount": "12500.00",
+                "pipelineId": "5b1d4f3e-2c1a-4b7e-9f0a-1c2d3e4f5a6b",
+                "stageId": "6c2e5f4a-3d2b-4c8f-8a1b-2d3e4f5a6b7c",
+                "contacts": [
+                  {
+                    "contactId": "7d3f6a5b-4e3c-4d9a-9b2c-3e4f5a6b7c8d",
+                    "isPrimary": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new deal.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "getDeal",
+        "summary": "Get a deal",
+        "description": "Workspace-scoped read for deals.read. Visible deals follow the owner scope (Owner and Admin: all, including unassigned; Manager: own and their managed teams' members'; Rep: own); any other deal looks missing (404). Returns the deal with its pipeline, stage (with an archived marker), company and contacts; a company or contact the viewer cannot see is shown as restricted, without its name.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/DealId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The deal.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "updateDeal",
+        "summary": "Edit a deal",
+        "description": "Workspace-scoped command for deals.update on a deal in the caller's scope (REQ-SAL-005). Changes the title, amount, company, expected close date or owner; changing the owner needs deals.reassign and follows BR-SAL-021 (nobody assigns an unassigned deal to themselves, AC-SAL-017). The amount of a closed deal cannot change (409 DEAL_CLOSED, AC-SAL-018); its title can. An amount change appends an AMOUNT_CHANGED history entry with the previous amount (BR-SAL-024); other changes write no history. Unchanged values are not a change. Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT). Audited as deal.updated, or deal.reassigned for the owner. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/DealId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDealInput"
+              },
+              "example": {
+                "expectedVersion": 3,
+                "amount": "15000"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed deal.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "archiveDeal",
+        "summary": "Archive a deal",
+        "description": "Workspace-scoped command for deals.archive (Owner and Admin: all; Manager: scope; REQ-SAL-005). Never deletes: sets archivedAt, and the deal leaves the board, the default list and every report (BR-SAL-020, AC-SAL-019). expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale); an archived deal returns 409 ALREADY_ARCHIVED. Audited as deal.archived. Requires the configured Origin and CSRF proof. No body.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/DealId"
+          },
+          {
+            "name": "expectedVersion",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}/restore": {
+      "post": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "restoreDeal",
+        "summary": "Restore an archived deal",
+        "description": "Workspace-scoped command for deals.archive, the same rights as archiving. Clears archivedAt; the deal keeps its stage, even an archived one. A stale expectedVersion gets 409 VERSION_CONFLICT; a deal that is not archived gets 409 NOT_ARCHIVED. Audited as deal.restored. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/DealId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreDealInput"
+              },
+              "example": {
+                "expectedVersion": 4
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The restored deal.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}/contacts/{contactId}": {
+      "put": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "putDealContact",
+        "summary": "Add a contact to a deal or change it",
+        "description": "Workspace-scoped command for deals.update on a deal in the caller's scope (BR-SAL-017). Adds the contact, or changes its primary flag and relationship label (up to 100 characters). The contact must be visible to the caller (404) and, when added, active (409 CONTACT_ARCHIVED); a deal has at most 50 contacts (400). Marking a contact primary clears the previous primary contact. Optimistic concurrency on the deal's expectedVersion. Audited as deal.contact-added, or deal.updated for a change. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/DealId"
+          },
+          {
+            "$ref": "#/components/parameters/ContactId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutDealContactInput"
+              },
+              "example": {
+                "expectedVersion": 2,
+                "isPrimary": true,
+                "relationshipLabel": "Decision maker"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The deal with its contacts.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "removeDealContact",
+        "summary": "Remove a contact from a deal",
+        "description": "Workspace-scoped command for deals.update on a deal in the caller's scope. A contact that is not on the deal, or that the caller cannot see, is 404. expectedVersion is the deal's version, required as a query parameter (409 VERSION_CONFLICT when stale). Audited as deal.contact-removed. Requires the configured Origin and CSRF proof. No body.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/DealId"
+          },
+          {
+            "$ref": "#/components/parameters/ContactId"
+          },
+          {
+            "name": "expectedVersion",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}/history": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "getDealHistory",
+        "summary": "Read a deal's lifecycle history",
+        "description": "Workspace-scoped read for deals.read on a deal in the caller's scope. Entries in sequence order (BR-SAL-024, D64), each with its kind, the stage and category, probability and amounts as recorded at that moment (later probability changes never alter them), the acting member and the time. Archived stages are marked. Pages of 25 by default, at most 100; cursor continues after the last sequence returned. Entries are never edited or removed (BR-SAL-025).",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/DealId"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,9}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entries in sequence order.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -7563,6 +8399,579 @@
             "description": "The pipeline's version."
           }
         }
+      },
+      "DealStage": {
+        "type": "object",
+        "description": "The deal's current stage; archived stages keep their name and are marked (BR-SAL-023).",
+        "required": [
+          "id",
+          "name",
+          "category",
+          "probability",
+          "archived"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "WON",
+              "LOST"
+            ]
+          },
+          "probability": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DealPipeline": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "archived"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DealCompany": {
+        "type": "object",
+        "nullable": true,
+        "description": "The deal's company, or null when it has none. When the viewer cannot see it (another owner outside their scope), restricted is true and name is null (Customers §H summaries).",
+        "required": [
+          "id",
+          "name",
+          "restricted",
+          "archived"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "restricted": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DealContact": {
+        "type": "object",
+        "description": "A contact on the deal (BR-SAL-017); restricted and without a name when the viewer cannot see the contact.",
+        "required": [
+          "contactId",
+          "name",
+          "restricted",
+          "archived",
+          "isPrimary",
+          "relationshipLabel"
+        ],
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 401
+          },
+          "restricted": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "relationshipLabel": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          }
+        }
+      },
+      "Deal": {
+        "type": "object",
+        "description": "A sales opportunity (Sales §F). amount and closingAmount are decimal strings in the workspace currency (BR-SAL-015). closedAt, closingAmount and lostReason are set by closing (M05-C04). Every value is plain text, rendered as text (AC-SAL-039).",
+        "required": [
+          "id",
+          "title",
+          "amount",
+          "closingAmount",
+          "pipeline",
+          "stage",
+          "company",
+          "contacts",
+          "ownerMembershipId",
+          "ownerName",
+          "expectedCloseDate",
+          "closedAt",
+          "lostReason",
+          "archivedAt",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+          },
+          "closingAmount": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"
+          },
+          "pipeline": {
+            "$ref": "#/components/schemas/DealPipeline"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/DealStage"
+          },
+          "company": {
+            "$ref": "#/components/schemas/DealCompany"
+          },
+          "contacts": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/DealContact"
+            }
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ownerName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "expectedCloseDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lostReason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DealResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Deal"
+          }
+        }
+      },
+      "DealListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor",
+          "total"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Deal"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "DealContactInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contactId",
+          "isPrimary"
+        ],
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "relationshipLabel": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          }
+        }
+      },
+      "CreateDealInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "amount",
+          "pipelineId",
+          "stageId"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$",
+            "description": "A decimal string from 0 to 9999999999999999.99 with at most 2 decimals (BR-SAL-015)."
+          },
+          "pipelineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "contacts": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "Each contact once, at most one primary (BR-SAL-017).",
+            "items": {
+              "$ref": "#/components/schemas/DealContactInput"
+            }
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "expectedCloseDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      },
+      "UpdateDealInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "minProperties": 2,
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "expectedCloseDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "PutDealContactInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "isPrimary"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "relationshipLabel": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          }
+        }
+      },
+      "RestoreDealInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "HistoryStage": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "archived"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HistoryActor": {
+        "type": "object",
+        "nullable": true,
+        "description": "Who made the change; null for system changes.",
+        "required": [
+          "membershipId",
+          "name"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          }
+        }
+      },
+      "DealHistoryEntry": {
+        "type": "object",
+        "description": "One lifecycle entry (BR-SAL-024, D64), with the stage, category, probability and amount as they were at that moment. previousAmount is set exactly for AMOUNT_CHANGED; closingAmount for WON and LOST; lostReason for LOST. changedBy is null for system changes.",
+        "required": [
+          "sequence",
+          "kind",
+          "fromStage",
+          "toStage",
+          "toCategory",
+          "toProbability",
+          "amount",
+          "previousAmount",
+          "closingAmount",
+          "lostReason",
+          "changedBy",
+          "changedAt"
+        ],
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "AMOUNT_CHANGED",
+              "STAGE_CHANGED",
+              "WON",
+              "LOST",
+              "REOPENED"
+            ]
+          },
+          "fromStage": {
+            "type": "object",
+            "nullable": true,
+            "description": "The stage before the change; null for CREATED.",
+            "required": [
+              "id",
+              "name",
+              "archived"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "archived": {
+                "type": "boolean"
+              }
+            }
+          },
+          "toStage": {
+            "$ref": "#/components/schemas/HistoryStage"
+          },
+          "toCategory": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "WON",
+              "LOST"
+            ]
+          },
+          "toProbability": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "amount": {
+            "type": "string"
+          },
+          "previousAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "closingAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "lostReason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "changedBy": {
+            "$ref": "#/components/schemas/HistoryActor"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DealHistoryResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/DealHistoryEntry"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
       }
     },
     "parameters": {
@@ -7668,6 +9077,15 @@
       },
       "StageId": {
         "name": "stageId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "DealId": {
+        "name": "dealId",
         "in": "path",
         "required": true,
         "schema": {
@@ -7833,7 +9251,7 @@
         }
       },
       "ApiBadRequest": {
-        "description": "Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE).",
+        "description": "Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE).",
         "content": {
           "application/json": {
             "schema": {
@@ -7921,7 +9339,7 @@
         }
       },
       "ApiConflict": {
-        "description": "IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED or LAST_STAGE_OF_CATEGORY.",
+        "description": "IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED or CONTACT_ARCHIVED.",
         "content": {
           "application/json": {
             "schema": {
