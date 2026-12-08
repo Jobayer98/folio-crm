@@ -79,6 +79,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D63 | How duplicate hints match | A company is suggested when its domain equals the typed one or its name starts with the typed name (case-insensitive); contacts and leads by equal normalized email or equal E.164 phone; hint queries accept `phoneRegion`; a value that cannot be read yet matches nothing instead of failing | "Northwind Traders Ltd" does not suggest "Northwind Traders", and "Traders" suggests nothing; contains-matching would be noisier | Accepted by the owner 2026-12-07 (with M04-C04) |
 | D64 | D05 and D50 accepted with architectural constraints | Current-state reports for the MVP with their limits written down; an append-only deal lifecycle history (create, amount, stage, close, reopen) with snapshots, written in the same transaction; fixed Won 100 and Lost 0 probabilities; stages and pipelines never deleted and categories never changed; nothing new in archived stages; closed deals grouped by category; `STAGE_HAS_DEALS` reports a count; Sales and Analytics stay loosely coupled | One more history row per amount change and a slightly wider history table; historical reports, snapshots and learned probabilities wait for a later decision but need no Sales redesign | Accepted by the owner 2026-12-07 |
 | D65 | Archived leads are not directly convertible | `convertLead` on an archived lead returns 409 `LEAD_ARCHIVED` and changes nothing; the user restores it first. Archival stays independent of status; a restored Converted lead stays final (409 `LEAD_FINAL`). Checked under the lead row lock, in the service and the UI (BR-LEA-021, AC-LEA-035) | One more restore step before converting an archived lead | Accepted by the owner 2026-12-08 (with M05-C03) |
+| D66 | Archived deals do not move, close or reopen | `moveDeal` and `reopenDeal` on an archived deal return 409 `DEAL_ARCHIVED` and change nothing; the user restores it first. Same gate as D65 for leads; keeps closes (and `deal-won` events) off deals hidden from the board and reports | One more restore step; the deal detail hides Move, Close and Reopen on archived deals | Accepted by the owner 2026-12-08 (with M05-C04) |
 
 ## Adding a decision
 
@@ -1013,3 +1014,21 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 **Affected.** Leads specification (status line, new BR-LEA-021, §G `convertLead` errors, §I threat row, §J Convert button, §L TC-LEA-006); Leads criteria (new AC-LEA-035); WF-10 failure table; prompt.md M05-C03 line; traceability matrix (REQ-LEA-008, M05-C03); Leads OpenAPI (`convertLead` description, shared 409 codes).
 
 **Status.** Accepted by the owner 2026-12-08 and applied the same day, delivered with M05-C03.
+
+## D66 · Archived deals do not move, close or reopen · 2026-12-08
+
+**Context.** The Sales specification (§G) lists the errors of `moveDeal` and `reopenDeal` but does not say what happens to an archived deal. Archived deals are hidden from the board, the default lists and every report (BR-SAL-020); closing one as Won would also write a `deal-won` event and later an onboarding task for a deal nobody sees. D65 settled the same question for leads by requiring a restore first.
+
+**Choice (proposed with M05-C04).**
+1. `moveDeal` and `reopenDeal` on an archived deal return 409 `DEAL_ARCHIVED` and write nothing (no deal change, history, audit or outbox row).
+2. The check runs under the deal's row lock, after the version check, so a stale request still reports `VERSION_CONFLICT`, and before the closed/open checks.
+3. The deal detail offers no Move, Close or Reopen on an archived deal; restoring it brings them back.
+4. Editing an archived deal's title or other fields (`updateDeal`) is unchanged; this decision covers stage changes only.
+
+**Trade-offs.** One extra restore step. No schema change.
+
+**Alternatives.** Allow stage changes on archived deals (nothing in the specification forbids it). Not proposed: an invisible deal could be won and produce an onboarding task.
+
+**Affected.** Sales OpenAPI (`moveDeal`, `reopenDeal` descriptions; shared 409 codes); on acceptance, Sales specification §G (errors of `moveDeal` and `reopenDeal`) and a criterion in the acceptance criteria.
+
+**Status.** Proposed 2026-12-08 with M05-C04; accepted by the owner with the chore's approval the same day. Applied to the Sales specification §G (status line, `moveDeal` and `reopenDeal` errors, the note below the table).

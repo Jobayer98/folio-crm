@@ -1773,3 +1773,79 @@ The owner approved M05-C03 and settled interpretation 3 the other way: archived 
 Uncommitted: yes. Nothing committed or pushed.
 
 Next proposed step: owner review of the D65 amendment; then M05-C04.
+
+### 2026-12-08 · M05-C03 · DONE
+
+The owner approved the D65 amendment ("update m05-c03 done", 2026-12-08). M05-C03 is DONE. No further changes to the chore.
+
+### 2026-12-08 · Repository-wide engineering review · REVIEW
+
+Reviewed the working tree based on f882e5c, including ongoing M05-C04 edits. Overall assessment 7.5/10 for the implemented commercial CRM MVP. Keep transaction-local tenant isolation, record visibility checks and atomic lead conversion. The clearest opportunities to simplify are retiring the parallel OpenAPI generation paths after migrating their consumers and keeping one current chore-status table.
+
+Release finding: infrastructure/staging/deploy.sh tags images with HEAD but builds the local tree. Its tracked-change guard excludes pnpm-workspace.yaml and misses untracked build inputs. Build both images and configuration from the reviewed revision before the first staging deployment. No deployment performed.
+
+Checks: pnpm.cmd lint initially exited 1 in the in-progress stage dialog, then exited 0 after the working tree changed independently. pnpm.cmd typecheck, pnpm.cmd build, pnpm.cmd architecture:check, pnpm.cmd api:check and pnpm.cmd docs:check each exited 0. pnpm.cmd test exited 1 in the foundation test at line 70, with 21 applied migrations against 19 expected. Its next table inventory also omits outbox_events. Compare the applied journal to the committed migration journal and verify the new table and its policies.
+
+This review changed docs/review-log.md only. No migration or chore status change. Existing M05-C04 changes were uncommitted. Follow up on the foundation test in the active chore and validate release inputs before staging. Manual release verification should build from a reviewed SHA and confirm a local untracked application file cannot enter the resulting image.
+
+Independent runtime verification: node --test apps/api/tests/*.test.mjs tests/workspace.test.mjs exited 1 with 219 of 225 passing (Node also counts failed parent tests). Chromium measured 88 px of horizontal overflow at 320 px on deal detail and with the move dialog open. The members browser test lost its local web connection. A duplicate-hints browser subtest also failed during the broad run. The separate command node --test apps/api/tests/duplicate-hints-browser.test.mjs exited 0 with 10 of 10 passing. The Sales route inventory failure reproduced with node --test --test-name-pattern='every Sales route' apps/api/tests/tenancy-permissions.test.mjs, exit 1. The new move and reopen routes both declare deals.update and the expected inventory omits them. The lead-conversion concurrency and rollback suite passed. Manual follow-up: open a deal at 320 px, then open Move. Both states should fit without horizontal page scroll.
+
+### 2026-12-08 · M05-C04 · REVIEW · Move, close, reopen, history snapshots, `deal-won` outbox write
+
+Baseline revision: `f882e5c`. Sources: Sales REQ-SAL-006, 007, 009 (§E BR-SAL-005, 016, 019, 024, 027; §F; §G `moveDeal`, `reopenDeal`; §J), WF-13, WF-14, Platform §7 (producer), event catalog `EVT-sales.deal-won.v1`.
+
+**API (contract first).** `moveDeal` POST `/deals/{dealId}/move` `{expectedVersion, targetStageId, closingAmount?, lostReason?}` and `reopenDeal` POST `/deals/{dealId}/reopen` `{expectedVersion, targetStageId}`, both `deals.update`, CSRF and Origin, 200 `DealResponse`. Shared codes added: 400 `LOST_REASON_REQUIRED`; 409 `DEAL_NOT_CLOSED`, `DEAL_ARCHIVED`. `pnpm api:diff f882e5c`: no breaking changes (additive).
+
+**Behaviour.**
+- Lock order (Sales §F): deal's pipeline (shared) → target stage (`FOR UPDATE`, only when it belongs to the pipeline) → deal (`FOR UPDATE`) → `expectedVersion`. Only one stage is locked, so moves cannot wait on stages in opposite order.
+- Check order after the lock: version (409 `VERSION_CONFLICT`) → archived deal (409 `DEAL_ARCHIVED`, proposed D66) → closed/open state (409 `DEAL_CLOSED` / `DEAL_NOT_CLOSED`) → stage in pipeline (400 `STAGE_NOT_IN_PIPELINE`; another workspace's stage is hidden by RLS and reports the same) → close fields → archived stage or pipeline (400 `STAGE_ARCHIVED`) → category.
+- Open target: moves, places the deal last among the stage's open deals, appends `STAGE_CHANGED`, audits `deal.moved`. Moving to the current stage changes nothing (version unchanged). `closingAmount`/`lostReason` with an Open target: 400.
+- Won/Lost target: closes; closing amount defaults to the amount (BR-SAL-016); Lost needs a 1–500 code point reason (line breaks kept, 400 `LOST_REASON_REQUIRED` when missing, 400 `INVALID_INPUT` when malformed); a reason with Won is 400. Appends `WON`/`LOST` with stage, category, probability, closing amount and reason snapshots; audits `deal.won`/`deal.lost` (reason recorded as `{changed: true}`, BR-AUD-003). Won also writes one `sales.deal-won` v1 outbox row `{dealId, stageHistorySequence}` in the same transaction, on every Won close (AC-SAL-030).
+- Reopen: active Open stage only; clears close time, closing amount and reason; appends `REOPENED`; audits `deal.reopened`. Earlier history entries never change.
+- Platform `outbox.add(tx, {type, version, payload, actorMembershipId})`: workspace from the transaction's tenant setting, correlation ID from the request ID, `PENDING`, `occurred_at`/`available_at` at statement time.
+
+**Migrations.** `0019_outbox_and_deal_close.sql` (additive): `outbox_events` per Platform §7 with checks (type format, version ≥ 1, status, published-at coherence, payload an object of at most 16 KiB) and index `(status, available_at)`; deals checks `deals_close_fields` (close time ⇔ closing amount) and `deals_lost_reason_closed` (reason only when closed). Existing rows satisfy both (no closed deals before this chore except test fixtures, which set both). `0020_outbox_rls.sql`: RLS (fail closed) for `folio_app`; `UPDATE`, `DELETE`, `TRUNCATE` revoked from `folio_app`. The relay role, processed events and failures are M07-C01.
+
+**UI.** Deal detail: Move…, Close… (open deals), Reopen… (closed deals); none on archived deals (D66). One `StageDialog` (move, close, reopen) with native radios, the closing amount pre-filled, the loss reason (required marker, counter) only for Lost; client validation with the shared contract rules before anything is sent; server field errors on fields; never optimistic. After a conflict the latest deal is shown and, if it no longer fits the dialog (e.g. reopened elsewhere), only the explanation and "Back to deal" remain. History shows "closed at …" and the reason. Header actions now wrap (no overflow at 320 px).
+
+**Files.** API: `apps/api/src/platform/outbox.ts` (new), `platform/public.ts`, `sales/deals.ts`, `sales/deals-controller.ts`, `sales/types.ts`, `sales/public.ts` (`dealWonEvent`, `DealWonPayloadV1`), `app.ts` (strict DTO list). Contracts: `packages/contracts/src/sales.ts` (`moveDealInput`, `reopenDealInput`, `lostReason`, `closeFieldRules`). Database: `schema/platform.ts`, `schema/sales.ts`, migrations 0019, 0020 and snapshots, journal. Web: `features/sales/stage-dialog.tsx` (new), `deal-detail.tsx`, `api.ts`, `labels.ts`. OpenAPI: `modules/sales/paths.yaml`, `schemas.yaml`, `openapi.yaml`, `shared/responses.yaml`, regenerated `generated/openapi.json`, `docs/openapi.json`, `packages/api-client/src/generated/schema.ts`, `packages/contracts/openapi.d.ts`. Tests: `apps/api/tests/deal-moves.test.mjs` (new, 19 subtests), `deal-moves-browser.test.mjs` (new); `packages/database/tests/foundation.test.mjs` and `apps/api/tests/tenancy-permissions.test.mjs` inventories updated for the two migrations, the new table and the two routes (the assertions stay exact). Docs: `decisions.md` (D66 proposed), `progress.md`, `README.md`, this log.
+
+**Tests (criteria).** `deal-moves.test.mjs`: AC-SAL-048 full sequence with snapshots, request IDs matching audit, probability change leaves snapshots; AC-SAL-025 reason bounds (empty, spaces, 501 code points incl. emoji, control characters; 500 accepted, CRLF normalized), audit hides the text, no outbox row for Lost; closing amount bounds and close fields refused for wrong targets; no-op same-stage move; placement last; AC-SAL-026/018 closed deal refuses move and amount, reopen clears fields and keeps earlier entries; AC-SAL-028; AC-SAL-021 other pipeline, other workspace, unknown stage, FK refusal for the app role; close-field DB checks; AC-SAL-044 archived stage (move, reopen, archived Won stage) and stage of an archived pipeline; AC-SAL-007/043 with API closes; AC-SAL-020 natural race (6 rounds) and deterministic race on the row lock (checked via `pg_locks`); AC-SAL-030 two outbox rows for win → reopen → lost → reopen → win, payloads, actors, correlation = `X-Request-Id` = history request ID; AC-SAL-049/031/AC-PLT-015 failures in history (move, won, lost, reopen) and a deferred commit-time failure after the outbox write leave deal, history, audit and outbox unchanged; outbox RLS (no context, other workspace), no update/delete, payload checks; AC-SAL-035 Rep/Manager scope and cross-tenant 404s; D66; AC-SAL-042 CSRF and Origin. Browser (TC-SAL-008, detail part): move by keyboard, close-as-lost validation (nothing sent until valid), reason with markup shown as text on detail and history, stale reopen, close as won (outbox row), reopen, archived deal without stage actions, Rep closes own deal, no overflow 320–1440 px with each dialog open.
+- Proved the tests can fail: skipping the outbox write and the `DEAL_CLOSED` guard made 6 subtests fail (7 with the parent); source restored and rebuilt.
+
+**Checks (2026-12-08).**
+- `pnpm lint` exit 0; `pnpm typecheck` exit 0; `pnpm build` exit 0; `pnpm architecture:check` 2/2.
+- `pnpm api:lint` valid; `pnpm api:check` exit 0 (bundle reproduced, inventory and schemas match the Nest document); `pnpm api:diff f882e5c` no breaking changes.
+- `pnpm docs:check`: 63 documents, 93 requirements, 304 criteria, 77 test cases, no problems.
+- `pnpm db:migrate` applied 0019 and 0020 locally; `drizzle-kit check` fine; `drizzle-kit generate` reports no schema drift.
+- `node --test apps/api/tests/deal-moves.test.mjs` 20/20 (19 subtests); `node --test apps/api/tests/deal-moves-browser.test.mjs` 1/1; `tenancy-permissions.test.mjs` 8/8; `@folio/database` tests 4/4.
+- `pnpm test` (final run): 225 API tests, 222 passed, 3 failed: `registration.test.mjs` (`docker pause` refused by the Docker daemon, "unable to freeze"; passes alone 4/4) and `duplicate-hints-browser.test.mjs` (a timing-dependent subtest; it failed again once alone in another subtest, then passed 10/10 twice). Neither file nor the code it covers changed in this chore; the previous full run (before the route-inventory fix) passed both. Recorded as pre-existing flakiness, not fixed here.
+- Visual: screenshots inspected at 320 and 1440 px: move, close (Lost with reason), reopen dialogs, conflict state, closed-lost detail, history with reason, Rep's closed-won detail.
+
+**Manual steps.**
+1. As an Owner, open an open deal. Expected: Move…, Close…, Edit, Reassign…; no Reopen….
+2. Move… → choose a stage → Move deal. Expected: "Deal moved to …"; History shows "Stage changed A → B · p %".
+3. Close… → Lost, clear the reason, Close deal. Expected: "Enter a reason of up to 500 characters."; nothing saved. Add a reason, change the amount → "Deal closed as lost."; detail shows Closed, Closing amount, Loss reason; only Reopen… is offered.
+4. Reopen… → choose an Open stage. Expected: "Deal reopened in …"; close fields gone; History keeps the Lost entry.
+5. Close… → Won. Expected: "Deal closed as won."; one `outbox_events` row with type `sales.deal-won` and `PENDING`.
+6. `POST …/deals/{id}/move` with a stale `expectedVersion`. Expected: 409 `VERSION_CONFLICT`, nothing written.
+7. Archive a deal and open it. Expected: no Move/Close/Reopen; the API returns 409 `DEAL_ARCHIVED`.
+
+**Security and performance.** Tenant: every statement in the workspace unit of work (RLS); visibility scope on the deal (404); target stage filtered by workspace and pipeline; composite FK backs it. Outbox: app role inserts only its workspace's rows and cannot change them; payload holds IDs only. CSRF/Origin tested. Each command is about 10 statements in one transaction; Won closes in one pipeline serialize briefly on the Won stage row (the placement lock); move p95 to be measured in M09 (target 300 ms). `nextSortOrder` filters by workspace, pipeline and stage to match the `deals_board` index.
+
+**Interpretations (for owner review).**
+1. D66 (proposed): archived deals do not move, close or reopen (409 `DEAL_ARCHIVED`). The Sales specification is amended only on acceptance.
+2. Neighbour placement (`beforeDealId`/`afterDealId`, 409 `STALE_NEIGHBOUR`) is deferred to M05-C05 with reorder and rebalance (AC-SAL-022–024); C04 places a moved or reopened deal last. Adding the fields later is additive.
+3. Moving an open deal to its own stage is a no-op (200, unchanged version), like unchanged values in `updateDeal`.
+4. `closingAmount` with an Open target and `lostReason` with an Open or Won target are 400, rather than ignored.
+5. The `deal-won` event contract lives in `sales/public.ts` (`dealWonEvent`, `DealWonPayloadV1`) until the worker consumes it in M07; `packages/events` stays empty.
+
+**Not verified.** Board drag, keyboard board moves and the 50-move memory profile (M05-C05). The relay and consumer (M07). Screen readers and non-Chromium browsers.
+
+Uncommitted: yes, every file above. Nothing committed or pushed.
+
+Next proposed step: owner review of M05-C04 and D66; then M05-C05 (board, reorder and rebalance, keyboard board, concurrency tests).
+
+### 2026-12-08 · M05-C04 · DONE
+
+The owner approved M05-C04 ("start c05 but first commit and update status 04", 2026-12-08). D66 is recorded as accepted with it and applied to the Sales specification §G. The owner noticed the Deals board showing no deals while the list showed one: the board is still the M05-C01 frame (columns only, no `getBoard`), which looks like a real empty state; M05-C05 replaces it. Committed on `dev` with the owner's permission.

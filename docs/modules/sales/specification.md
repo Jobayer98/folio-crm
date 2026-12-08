@@ -1,6 +1,6 @@
 # MOD-SAL Sales: specification
 
-Status: Approved 2026-12-04 (D34); amended by TA-2 (D35), the Analytics contracts (D36), stage archiving (D50) and the D05/D50 constraints (D64: append-only deal lifecycle history, stage probability and deletion rules, closed columns by category). Readiness: **Ready** (section N).
+Status: Approved 2026-12-04 (D34); amended by D66 (archived deals do not move, close or reopen) and by TA-2 (D35), the Analytics contracts (D36), stage archiving (D50) and the D05/D50 constraints (D64: append-only deal lifecycle history, stage probability and deletion rules, closed columns by category). Readiness: **Ready** (section N).
 Purpose: exactly how pipelines, stages and deals behave, including the board, closing, reopening, history and the Sales side of lead conversion.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (deal lifecycle, BR-SAL-*), [WF-12 to WF-15](../../workflows/sales-lifecycle.md), [WF-10](../../workflows/lead-lifecycle.md#wf-10--lead-conversion), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md) (`lockCurrency`), [Platform](../platform/specification.md) (§7 outbox), [event catalog](../../architecture/event-catalog.md#evt-salesdeal-wonv1), [requirements](../../requirements.md) R07, R08, R13, decisions D03, D05, D06, D27–D29.
 Authoritative for: `REQ-SAL-*`, `US-SAL-*`, `BR-SAL-*` beyond the domain model's, Sales tables, the stage template and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -165,14 +165,14 @@ Workspace-scoped; session, CSRF, Origin; hidden or missing returns 404.
 | `updateDeal` | PATCH `/deals/{dealId}` | `deals.update` | `{expectedVersion, title?, amount?, companyId?, expectedCloseDate?, ownerMembershipId?}`; owner needs `deals.reassign`; amount on a closed deal refused | 200 | 400, 403, 404, 409 `VERSION_CONFLICT`, 409 `DEAL_CLOSED` |
 | `putDealContact` | PUT `/deals/{dealId}/contacts/{contactId}` | `deals.update` | `{expectedVersion, isPrimary, relationshipLabel?}` | 200 | 400, 404, 409 |
 | `removeDealContact` | DELETE `/deals/{dealId}/contacts/{contactId}` | `deals.update` | `expectedVersion` | 204 | 404, 409 |
-| `moveDeal` | POST `/deals/{dealId}/move` | `deals.update` | `{expectedVersion, targetStageId, beforeDealId?, afterDealId?, closingAmount?, lostReason?}`; a Won or Lost target closes the deal | 200 new version and position | 400 `LOST_REASON_REQUIRED`, 400 `STAGE_NOT_IN_PIPELINE`, 404, 409 `VERSION_CONFLICT`, 409 `STALE_NEIGHBOUR`, 409 `DEAL_CLOSED` |
+| `moveDeal` | POST `/deals/{dealId}/move` | `deals.update` | `{expectedVersion, targetStageId, beforeDealId?, afterDealId?, closingAmount?, lostReason?}`; a Won or Lost target closes the deal | 200 new version and position | 400 `LOST_REASON_REQUIRED`, 400 `STAGE_NOT_IN_PIPELINE`, 404, 409 `VERSION_CONFLICT`, 409 `STALE_NEIGHBOUR`, 409 `DEAL_CLOSED`, 409 `DEAL_ARCHIVED` |
 | `reorderDeal` | POST `/deals/{dealId}/reorder` | `deals.update` | `{expectedVersion, beforeDealId?, afterDealId?}` | 200 | 404, 409 |
-| `reopenDeal` | POST `/deals/{dealId}/reopen` | `deals.update` | `{expectedVersion, targetStageId}` (Open stage) | 200 | 400 `STAGE_NOT_OPEN`, 404, 409 `DEAL_NOT_CLOSED` |
+| `reopenDeal` | POST `/deals/{dealId}/reopen` | `deals.update` | `{expectedVersion, targetStageId}` (Open stage) | 200 | 400 `STAGE_NOT_OPEN`, 404, 409 `DEAL_NOT_CLOSED`, 409 `DEAL_ARCHIVED` |
 | `archiveDeal` | DELETE `/deals/{dealId}` | `deals.archive` | `expectedVersion` | 204 | 404, 409 |
 | `restoreDeal` | POST `/deals/{dealId}/restore` | `deals.archive` | `{expectedVersion}` | 200 | 404, 409 |
 | `getDealHistory` | GET `/deals/{dealId}/history` | `deals.read` | `cursor`, `limit` | 200 entries in sequence order, each with `kind`, stage (with archived marker), category, probability, amount, previous amount, close fields, actor summary and time (BR-SAL-024) | 404 |
 
-Moving a closed deal to another stage returns 409 `DEAL_CLOSED`; reopen first (BR-SAL-005). A create, move, reopen or conversion into an archived stage or a stage of an archived pipeline returns 400 `STAGE_ARCHIVED` (BR-SAL-027). There is no operation that edits or deletes a history entry, a stage or a pipeline (BR-SAL-025, BR-SAL-026).
+Moving a closed deal to another stage returns 409 `DEAL_CLOSED`; reopen first (BR-SAL-005). An archived deal is neither moved, closed nor reopened: 409 `DEAL_ARCHIVED`, restore it first (D66). A create, move, reopen or conversion into an archived stage or a stage of an archived pipeline returns 400 `STAGE_ARCHIVED` (BR-SAL-027). There is no operation that edits or deletes a history entry, a stage or a pipeline (BR-SAL-025, BR-SAL-026).
 
 ## H. Cross-module contracts
 
