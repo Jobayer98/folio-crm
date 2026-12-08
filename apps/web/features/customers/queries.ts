@@ -6,6 +6,7 @@ import {
   companiesApi,
   contactsApi,
   searchCompanies,
+  searchContacts,
   type Company,
   type CompanyFilters,
   type Contact,
@@ -30,6 +31,8 @@ const keys = {
     [...scope(userId, workspaceId), "contacts", "company", companyId] as const,
   contact: (userId: string, workspaceId: string, contactId: string) =>
     [...scope(userId, workspaceId), "contacts", "one", contactId] as const,
+  contactSearch: (userId: string, workspaceId: string, q: string) =>
+    [...scope(userId, workspaceId), "contacts", "search", q] as const,
 };
 
 /** One numbered page with the visible total (D57). The previous page stays on screen while the next one loads. */
@@ -52,6 +55,17 @@ export function useCompany(workspaceId: string, companyId: string, enabled = tru
 }
 
 /** Active, visible companies matching `q`, for the company picker (Customers §J: `listCompanies?q=`). */
+/** The contact picker's server search (active, visible contacts), loaded only once the picker opens. */
+export function useContactSearch(workspaceId: string, q: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: keys.contactSearch(identity.id, workspaceId, q),
+    queryFn: ({ signal }) => searchContacts(workspaceId, q, signal),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
 export function useCompanySearch(workspaceId: string, q: string, enabled: boolean) {
   const { identity } = useSession();
   return useQuery({

@@ -52,3 +52,73 @@ export const pipelinesApi = {
       body: { expectedVersion: pipeline.version },
     }).then((r) => r.data),
 };
+
+export type Deal = Schema["Deal"];
+export type DealPage = Schema["DealListResponse"];
+export type DealContact = Schema["DealContact"];
+export type DealHistoryEntry = Schema["DealHistoryEntry"];
+export type DealHistoryPage = Schema["DealHistoryResponse"];
+export type CreateDealBody = Schema["CreateDealInput"];
+export type UpdateDealBody = Schema["UpdateDealInput"];
+
+export const pageSizes = [20, 30, 50] as const;
+export type PageSize = (typeof pageSizes)[number];
+
+/** Deal list filters as they appear in the URL (REQ-SAL-012: pipeline, stage, state, owner, text, archived). */
+export interface DealFilters {
+  q: string;
+  pipelineId: string;
+  stageId: string;
+  state: "" | "open" | "won" | "lost";
+  owner: string;
+  archived: "false" | "true" | "all";
+  sort: "createdAt" | "updatedAt" | "title" | "amount";
+  direction: "asc" | "desc";
+  limit: PageSize;
+  /** 1-based page number (D61). */
+  page: number;
+}
+
+const deals = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/deals`;
+const deal = (workspaceId: string, dealId: string) => `${deals(workspaceId)}/${dealId}`;
+
+/** Deals (Sales §G) through the shared workspace transport. Every command sends the deal's version. */
+export const dealsApi = {
+  list: (workspaceId: string, filters: DealFilters, signal?: AbortSignal) => {
+    const params = new URLSearchParams({
+      limit: String(filters.limit),
+      sort: filters.sort,
+      direction: filters.direction,
+      archived: filters.archived,
+    });
+    for (const key of ["q", "pipelineId", "stageId", "state", "owner"] as const) {
+      if (filters[key]) params.set(key, filters[key]);
+    }
+    if (filters.page > 1) params.set("page", String(filters.page));
+    return request<DealPage>(`${deals(workspaceId)}?${params}`, { signal });
+  },
+  get: (workspaceId: string, dealId: string, signal?: AbortSignal) =>
+    request<Schema["DealResponse"]>(deal(workspaceId, dealId), { signal }).then((r) => r.data),
+  create: (workspaceId: string, body: CreateDealBody) =>
+    request<Schema["DealResponse"]>(deals(workspaceId), { method: "POST", body }).then((r) => r.data),
+  update: (workspaceId: string, dealId: string, body: UpdateDealBody) =>
+    request<Schema["DealResponse"]>(deal(workspaceId, dealId), { method: "PATCH", body }).then((r) => r.data),
+  archive: (workspaceId: string, target: Deal) =>
+    request<void>(`${deal(workspaceId, target.id)}?expectedVersion=${target.version}`, { method: "DELETE" }),
+  restore: (workspaceId: string, target: Deal) =>
+    request<Schema["DealResponse"]>(`${deal(workspaceId, target.id)}/restore`, {
+      method: "POST",
+      body: { expectedVersion: target.version },
+    }).then((r) => r.data),
+  putContact: (workspaceId: string, target: Deal, contactId: string, isPrimary: boolean, relationshipLabel: string | null) =>
+    request<Schema["DealResponse"]>(`${deal(workspaceId, target.id)}/contacts/${contactId}`, {
+      method: "PUT",
+      body: { expectedVersion: target.version, isPrimary, relationshipLabel },
+    }).then((r) => r.data),
+  removeContact: (workspaceId: string, target: Deal, contactId: string) =>
+    request<void>(`${deal(workspaceId, target.id)}/contacts/${contactId}?expectedVersion=${target.version}`, { method: "DELETE" }),
+  history: (workspaceId: string, dealId: string, cursor: string | null, signal?: AbortSignal) =>
+    request<DealHistoryPage>(`${deal(workspaceId, dealId)}/history?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, {
+      signal,
+    }),
+};

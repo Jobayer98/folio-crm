@@ -18,8 +18,8 @@ export interface ReassignCommand<T> {
 }
 
 /**
- * Reassign a company or contact (REQ-CUS-004). Offers only owners the caller may choose; never the caller for an
- * unassigned record. Failures, such as a member who left the caller's scope (AC-CUS-016), show in place.
+ * Reassign a company, contact, lead or deal (REQ-CUS-004, BR-SAL-021). Offers only owners the caller may choose; never
+ * the caller for an unassigned record. Failures, such as a member who left the caller's scope (AC-CUS-016), show in place.
  */
 export function ReassignDialog<T>({
   workspaceId,
@@ -34,7 +34,7 @@ export function ReassignDialog<T>({
   verb = "Reassign",
 }: {
   workspaceId: string;
-  noun: "company" | "contact" | "lead";
+  noun: "company" | "contact" | "lead" | "deal";
   name: string;
   ownerMembershipId: string | null;
   ownerName: string | null;

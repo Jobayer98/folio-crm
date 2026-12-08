@@ -1,5 +1,5 @@
 "use client";
-import { Settings2 } from "lucide-react";
+import { Columns3, List, Plus, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -13,16 +13,20 @@ import { cn } from "../../lib/cn";
 import { useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import type { Stage, StageCategory } from "./api";
 import { categoryLabel, salesFailure } from "./labels";
+import { DealFormDialog } from "./deal-form";
+import { DealsList } from "./deals-list";
 import { CreatePipelineDialog } from "./pipeline-form";
 import { NoPipeline } from "./pipeline-settings";
 import { usePipelines } from "./queries";
 
+type View = "list" | "board";
+
 /**
- * Deals (Sales §J). M05-C01 delivers the board's frame: the pipeline selector and one column per active Open stage, plus
- * one Won and one Lost column grouped by category (BR-SAL-028). Deals, their cards and per-stage counts and totals from
- * `getBoard` arrive with M05-C02 and M05-C05; until then no deal exists, so every column shows 0 deals and a zero total.
- * A workspace without a pipeline offers Owners and Admins "Create your pipeline" and tells everyone else whom to ask
- * (AC-SAL-041, D40).
+ * Deals (Sales §J): the list view (M05-C02) and the board (frame from M05-C01), switched in the URL (`?view=board`).
+ * The list is the default view until the board's cards, counts and totals from `getBoard` arrive with M05-C05; until then
+ * the board shows its columns with 0 deals and a zero total. "New deal" opens the deal form for members who may create
+ * deals and goes to the new deal. A workspace without a pipeline offers Owners and Admins "Create your pipeline" and
+ * tells everyone else whom to ask (AC-SAL-041, D40).
  */
 export function DealsBoard() {
   const workspaceId = useWorkspaceId();
@@ -33,7 +37,9 @@ export function DealsBoard() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const view: View = params.get("view") === "board" ? "board" : "list";
   const [creating, setCreating] = useState(false);
+  const [creatingDeal, setCreatingDeal] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const dismiss = useCallback(() => setToast(null), []);
   const failure = salesFailure(pipelines.error);
@@ -42,31 +48,60 @@ export function DealsBoard() {
   const columns = useMemo(() => boardColumns(selected?.stages ?? []), [selected]);
   const currency = settings.data?.currency;
   const zero = useMemo(() => (currency ? formatMoney(0, currency) : null), [currency]);
+  // BR-SAL-014, BR-SAL-027: a deal starts in an active Open stage, so "New deal" needs one.
+  const startable = useMemo(
+    () => (pipelines.data ?? []).filter((p) => p.stages.some((s) => s.category === "OPEN" && s.archivedAt === null)),
+    [pipelines.data],
+  );
+  const canCreateDeal = Boolean(membership.data?.permissions.includes("deals.create")) && startable.length > 0;
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6">
       <PageHeader
         title="Deals"
-        description="Open deals by stage, and deals closed in the last 30 days."
+        description={view === "board" ? "Open deals by stage, and deals closed in the last 30 days." : "Every deal you can see."}
         actions={
-          canManage && selected ? (
-            <Button asChild>
-              <Link href={`/w/${workspaceId}/settings/pipelines`}>
-                <Settings2 aria-hidden="true" />
-                Manage pipelines
-              </Link>
-            </Button>
+          selected && (canManage || canCreateDeal) ? (
+            <>
+              {canManage && (
+                <Button asChild>
+                  <Link href={`/w/${workspaceId}/settings/pipelines`}>
+                    <Settings2 aria-hidden="true" />
+                    Manage pipelines
+                  </Link>
+                </Button>
+              )}
+              {canCreateDeal && (
+                <Button variant="primary" onClick={() => setCreatingDeal(true)}>
+                  <Plus aria-hidden="true" />
+                  New deal
+                </Button>
+              )}
+            </>
           ) : undefined
         }
       />
       {failure ? (
         <ErrorState message={failure.message} requestId={failure.requestId} onRetry={() => void pipelines.refetch()} />
-      ) : !pipelines.data || !membership.data ? (
+      ) : !pipelines.data || !membership.data || !settings.data ? (
         <BoardSkeleton />
       ) : !selected ? (
         <NoPipeline canManage={canManage} onCreate={() => setCreating(true)} />
+      ) : view === "list" ? (
+        <div className="grid min-w-0 grid-cols-1 gap-4">
+          <ViewSwitch view={view} pathname={pathname} />
+          <DealsList
+            workspaceId={workspaceId}
+            me={membership.data}
+            currency={settings.data.currency}
+            pipelines={list}
+            canCreate={canCreateDeal}
+            onCreate={() => setCreatingDeal(true)}
+          />
+        </div>
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-4">
+          <ViewSwitch view={view} pathname={pathname} />
           {list.length > 1 ? (
             <SelectField
               id="board-pipeline"
@@ -104,8 +139,42 @@ export function DealsBoard() {
           onCreated={(pipeline) => setToast(`Pipeline “${pipeline.name}” created.`)}
         />
       )}
+      {canCreateDeal && (
+        <DealFormDialog
+          workspaceId={workspaceId}
+          pipelines={startable}
+          defaultPipelineId={view === "board" ? selected?.id : undefined}
+          open={creatingDeal}
+          onOpenChange={setCreatingDeal}
+          onSaved={(deal) => router.push(`/w/${workspaceId}/deals/${deal.id}?created=1`)}
+        />
+      )}
       <Toast message={toast} onDismiss={dismiss} />
     </div>
+  );
+}
+
+/** List or board, as links so each view has its own URL; the current one is marked for assistive technology. */
+function ViewSwitch({ view, pathname }: { view: View; pathname: string }) {
+  const item = (target: View, label: string, Icon: typeof List) => (
+    <Link
+      href={target === "board" ? `${pathname}?view=board` : pathname}
+      aria-current={view === target ? "page" : undefined}
+      className={cn(
+        "inline-flex h-(--control-height) items-center gap-1.5 bg-surface px-3.5 text-sm font-medium text-ink-muted no-underline hover:text-ink",
+        target === "board" && "border-l border-border-subtle",
+        view === target && "bg-action-tint text-action hover:text-action",
+      )}
+    >
+      <Icon className="size-4" aria-hidden="true" />
+      {label}
+    </Link>
+  );
+  return (
+    <nav aria-label="Deal views" className="inline-flex w-fit overflow-hidden rounded-control border border-border">
+      {item("list", "List", List)}
+      {item("board", "Board", Columns3)}
+    </nav>
   );
 }
 

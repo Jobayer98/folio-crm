@@ -12,3 +12,6 @@ export { ReassignDialog, type ReassignCommand } from "./reassign-dialog";
 export { DuplicateHintPanel, matchReason, personHintInput, type DuplicateHint } from "./duplicate-hints";
 export { hintsApi, personHintParams, type PersonHintInput } from "./api";
 export { useDuplicateHints } from "./queries";
+// Pickers for records that link to companies and contacts (Sales: a deal's company and contacts).
+export { CompanyPicker } from "./company-picker";
+export { ContactPicker } from "./contact-picker";

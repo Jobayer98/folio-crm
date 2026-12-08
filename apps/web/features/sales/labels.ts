@@ -23,3 +23,44 @@ export function salesFailure(error: unknown): { message: string; requestId?: str
   }
   return { message: failureMessage(error) };
 }
+
+const formatters = new Map<string, Intl.NumberFormat>();
+/**
+ * An amount in the workspace currency with locale formatting (Sales §J). Decimal strings are formatted as strings, so
+ * 9999999999999999.99 keeps every digit (a JavaScript number would round it).
+ */
+export function formatMoney(amount: string | number, currency: string): string {
+  try {
+    let format = formatters.get(currency);
+    if (!format) {
+      format = new Intl.NumberFormat(undefined, { style: "currency", currency });
+      formatters.set(currency, format);
+    }
+    return (format.format as (value: string | number) => string)(amount);
+  } catch {
+    return `${amount} ${currency}`;
+  }
+}
+
+const dealMessages: Record<string, string> = {
+  VERSION_CONFLICT: "Someone else changed this deal. Your changes were not saved. The latest version is shown.",
+  DEAL_CLOSED: "This deal is closed, so its amount can't change. Reopen it first.",
+  STAGE_NOT_OPEN: "Deals start in an Open stage. Choose another stage.",
+  STAGE_ARCHIVED: "This stage or its pipeline was archived meanwhile. Choose another stage.",
+  STAGE_NOT_IN_PIPELINE: "This stage is not in the chosen pipeline. Choose the stage again.",
+  COMPANY_ARCHIVED: "This company is archived. Restore it or choose another one.",
+  CONTACT_ARCHIVED: "This contact is archived. Restore it or choose another one.",
+  ALREADY_ARCHIVED: "This deal was already archived. The latest version is shown.",
+  NOT_ARCHIVED: "This deal is not archived any more. The latest version is shown.",
+};
+
+/** A deal failure in words: a Sales explanation where the rule needs one, otherwise the server's or shared message. */
+export function dealFailure(error: unknown): { message: string; requestId?: string | undefined; stale: boolean } | null {
+  if (!error) return null;
+  if (error instanceof ApiFailure) {
+    return { message: dealMessages[error.code] ?? error.message, requestId: error.requestId, stale: error.status === 409 };
+  }
+  return { message: failureMessage(error), stale: false };
+}
+
+export const dealStateLabel = { open: "Open", won: "Won", lost: "Lost" } as const;

@@ -109,6 +109,13 @@ export const searchCompanies = (workspaceId: string, q: string, signal?: AbortSi
   return request<CompanyPage>(`${base(workspaceId)}?${params}`, { signal }).then((r) => r.data);
 };
 
+/** Active contacts the caller can see whose name, email or phone matches, for the contact picker (Sales §J). */
+export const searchContacts = (workspaceId: string, q: string, signal?: AbortSignal) => {
+  const params = new URLSearchParams({ limit: "20", sort: "name", status: "active" });
+  if (q) params.set("q", q);
+  return request<ContactPage>(`${contactsBase(workspaceId)}?${params}`, { signal }).then((r) => r.data);
+};
+
 export type CompanyDuplicate = Schema["CompanyDuplicate"];
 export type ContactDuplicate = Schema["ContactDuplicate"];
 /** What a company form checks for look-alikes (REQ-CUS-006); empty values are not sent. */

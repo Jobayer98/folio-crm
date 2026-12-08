@@ -112,6 +112,9 @@ test("TC-SAL-008 pipelines settings and the empty board in Chromium", async (t) 
   await dialog.getByRole("button", { name: "Create pipeline" }).click();
   await dialog.waitFor({ state: "detached" });
   await page.getByRole("status").filter({ hasText: "Pipeline “New business” created." }).waitFor();
+  // M05-C02 made the deal list the default view; the board is one link away (?view=board).
+  await page.getByRole("navigation", { name: "Deal views" }).getByRole("link", { name: "Board" }).click();
+  await page.waitForURL(/view=board/);
   const board = page.getByRole("region", { name: "New business board" });
   await board.waitFor();
   assert.deepEqual(await board.getByRole("heading", { level: 2 }).allTextContents(), template);
@@ -248,7 +251,7 @@ test("TC-SAL-008 pipelines settings and the empty board in Chromium", async (t) 
   assert.equal(await repPage.getByRole("button", { name: /^Actions for|^Move |Create pipeline|Add stage/ }).count(), 0);
   await noOverflow(repPage, "pipeline settings for a Rep", "pipeline-settings-rep");
   // The Rep's board now has columns, and the pipeline selector because there are two.
-  await repPage.goto(`${web.origin}/w/${ws.id}/deals`);
+  await repPage.goto(`${web.origin}/w/${ws.id}/deals?view=board`);
   await repPage.getByLabel("Pipeline").selectOption({ label: xss });
   await repPage.waitForURL(/pipeline=/);
   const xssBoard = repPage.getByRole("region", { name: `${xss} board` });
@@ -267,7 +270,7 @@ test("TC-SAL-008 pipelines settings and the empty board in Chromium", async (t) 
      select $1, $2, 'Renewal won', 'WON', 100, max(position) + 1 from pipeline_stages where pipeline_id = $2 and archived_at is null`,
     [ws.id, business.id],
   );
-  await repPage.goto(`${web.origin}/w/${ws.id}/deals?pipeline=${business.id}`);
+  await repPage.goto(`${web.origin}/w/${ws.id}/deals?view=board&pipeline=${business.id}`);
   const businessBoard = repPage.getByRole("region", { name: "New business board" });
   await businessBoard.waitFor();
   assert.deepEqual(await businessBoard.getByRole("heading", { level: 2 }).allTextContents(), [
