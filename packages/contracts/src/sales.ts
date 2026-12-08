@@ -220,6 +220,40 @@ export type PutDealContactInput = z.infer<typeof putDealContactInput>;
 export const dealVersionQuery = archiveCompanyQuery;
 export const restoreDealInput = z.strictObject({ expectedVersion: version });
 
+// Moves, closes and reopens (Sales REQ-SAL-006, REQ-SAL-007, BR-SAL-016; M05-C04). Whether the target stage is Open,
+// Won or Lost is known only to the API, which holds the stage: it requires the loss reason for a Lost target (400
+// LOST_REASON_REQUIRED) and refuses close fields for an Open one.
+
+export const lostReasonMessage = "Enter a reason of up to 500 characters.";
+/** Control characters other than a line break, or unpaired surrogates (as for the lead disqualification reason). */
+const controlExceptNewline = (value: string) =>
+  /\p{Cs}/u.test(value) ||
+  Array.from(value).some((char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return (code < 0x20 && code !== 0x0a) || (code >= 0x7f && code <= 0x9f);
+  });
+/** BR-SAL-016: free text, 1–500 code points, line breaks kept. */
+export const lostReason = z
+  .string({ error: lostReasonMessage })
+  .transform((value) => value.replace(/\r\n?/g, "\n").trim())
+  .refine((value) => value.length > 0 && Array.from(value).length <= 500 && !controlExceptNewline(value), lostReasonMessage);
+
+/** `moveDeal`: the target stage; closingAmount and lostReason apply to a Won or Lost target only. */
+export const moveDealInput = z.strictObject({
+  expectedVersion: version,
+  targetStageId: uuid("Choose a stage."),
+  closingAmount: amount.optional(),
+  lostReason: lostReason.optional(),
+});
+export type MoveDealInput = z.infer<typeof moveDealInput>;
+
+/** `reopenDeal`: the Open stage the closed deal returns to. */
+export const reopenDealInput = z.strictObject({ expectedVersion: version, targetStageId: uuid("Choose a stage.") });
+export type ReopenDealInput = z.infer<typeof reopenDealInput>;
+
+/** Single-field rules for the close dialog. */
+export const closeFieldRules = { closingAmount: amount, lostReason };
+
 export const dealSorts = ["createdAt", "updatedAt", "title", "amount"] as const;
 export type DealSort = (typeof dealSorts)[number];
 export const dealStates = ["open", "won", "lost"] as const;

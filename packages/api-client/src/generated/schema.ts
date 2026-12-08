@@ -1048,6 +1048,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a deal to another stage, or close it
+         * @description Workspace-scoped command for deals.update on an open deal in the caller's scope (REQ-SAL-006, REQ-SAL-007). targetStageId must be an active stage of the deal's own pipeline (400 STAGE_NOT_IN_PIPELINE, 400 STAGE_ARCHIVED, BR-SAL-002, BR-SAL-027). An Open target moves the deal, places it last in that stage and appends a STAGE_CHANGED history entry (audited as deal.moved). A Won or Lost target closes the deal: closingAmount defaults to the current amount (BR-SAL-016), a Lost target requires lostReason (1–500 code points, line breaks kept; 400 LOST_REASON_REQUIRED without it), and a WON or LOST history entry snapshots the stage, category, probability, closing amount and reason (BR-SAL-024; audited as deal.won or deal.lost, the reason recorded as changed without its text). Every close as Won also writes one EVT-sales.deal-won.v1 outbox row in the same transaction (REQ-SAL-009). closingAmount and lostReason are refused for targets they do not apply to (400). A closed deal is changed only by reopening it (409 DEAL_CLOSED); an archived deal must be restored first (409 DEAL_ARCHIVED). Moving an open deal to its current stage changes nothing. Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT; exactly one of two concurrent moves succeeds). Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["moveDeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a closed deal
+         * @description Workspace-scoped command for deals.update on a closed deal in the caller's scope (REQ-SAL-007, BR-SAL-005). targetStageId must be an active Open stage of the deal's pipeline (400 STAGE_NOT_OPEN, 400 STAGE_ARCHIVED, 400 STAGE_NOT_IN_PIPELINE). Clears the close time, closing amount and loss reason, places the deal last in the stage and appends a REOPENED history entry; earlier entries are unchanged (BR-SAL-024, BR-SAL-025). An open deal returns 409 DEAL_NOT_CLOSED; an archived deal must be restored first (409 DEAL_ARCHIVED). Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT). Audited as deal.reopened. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["reopenDeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/deals/{dealId}/contacts/{contactId}": {
         parameters: {
             query?: never;
@@ -1959,6 +1999,19 @@ export interface components {
             data: components["schemas"]["DealHistoryEntry"][];
             nextCursor: string | null;
         };
+        /** @description closingAmount is accepted only for a Won or Lost target and defaults to the deal's amount. lostReason is required for a Lost target (1–500 code points, line breaks kept) and refused for any other target. */
+        MoveDealInput: {
+            expectedVersion: number;
+            /** Format: uuid */
+            targetStageId: string;
+            closingAmount?: string;
+            lostReason?: string;
+        };
+        ReopenDealInput: {
+            expectedVersion: number;
+            /** Format: uuid */
+            targetStageId: string;
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -2110,7 +2163,7 @@ export interface components {
                 "application/json": components["schemas"]["AuthError"];
             };
         };
-        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE). */
+        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a close as Lost without a loss reason (LOST_REASON_REQUIRED); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE). */
         ApiBadRequest: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -2186,7 +2239,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED or LEAD_ARCHIVED. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED or LEAD_ARCHIVED. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -5249,6 +5302,94 @@ export interface operations {
         };
         responses: {
             /** @description The restored deal. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    moveDeal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveDealInput"];
+            };
+        };
+        responses: {
+            /** @description The moved or closed deal. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    reopenDeal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 5,
+                 *       "targetStageId": "4d1b2f8e-7a0c-4b8e-9f51-1c2d3e4f5a6b"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ReopenDealInput"];
+            };
+        };
+        responses: {
+            /** @description The reopened deal. */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";

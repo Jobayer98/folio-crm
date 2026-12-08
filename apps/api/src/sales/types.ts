@@ -179,6 +179,18 @@ export class PutDealContactInput {
 export class RestoreDealInput {
   @ApiProperty(version) expectedVersion!: number;
 }
+/** `moveDeal` (M05-C04): closingAmount for a Won or Lost target only; lostReason required for a Lost target. */
+export class MoveDealInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty(uuid) targetStageId!: string;
+  @ApiPropertyOptional(amountIn) closingAmount?: string;
+  @ApiPropertyOptional({ type: String, minLength: 1, maxLength: 500 }) lostReason?: string;
+}
+/** `reopenDeal` (M05-C04): an active Open stage of the deal's pipeline. */
+export class ReopenDealInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty(uuid) targetStageId!: string;
+}
 export class HistoryStage {
   @ApiProperty(uuid) id!: string;
   @ApiProperty(name) name!: string;

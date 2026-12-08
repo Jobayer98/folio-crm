@@ -1,7 +1,17 @@
 // Sales' public interface (Sales specification §H). Other contexts import only from here (D14).
 import type { Transaction } from "../platform/public.js";
 import type { ActorContext } from "../tenancy/public.js";
-import { createDealIn } from "./deals.js";
+import { createDealIn, dealWonEvent } from "./deals.js";
+
+/**
+ * `EVT-sales.deal-won.v1` (event catalog, REQ-SAL-009): written to the Platform outbox in every transaction that closes
+ * a deal as Won. Payload `{dealId, stageHistorySequence}`. Consumed by Engagement in M07.
+ */
+export { dealWonEvent };
+export interface DealWonPayloadV1 {
+  dealId: string;
+  stageHistorySequence: number;
+}
 
 /**
  * Sales §H `createDealForConversion` (REQ-SAL-010, M05-C03): the same rules as `createDeal` inside the caller's unit of

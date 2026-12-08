@@ -6,4 +6,5 @@ export { MailFailed, MailSender, type MailMessage } from "./mail.js";
 export { idempotent, idempotencyKeyRequired, type IdempotencyScope, type IdempotentResult } from "./idempotency.js";
 export { RateLimiter, type LimitRule } from "./rate-limit.js";
 export { RedisConnection } from "./redis.js";
+export { outbox, type OutboxEvent } from "./outbox.js";
 export { assignRequestId, currentRequestId, errorReference } from "./request-context.js";

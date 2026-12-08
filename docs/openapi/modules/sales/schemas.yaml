@@ -328,6 +328,25 @@ RestoreDealInput:
   required: [expectedVersion]
   properties:
     expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+MoveDealInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, targetStageId]
+  description: >-
+    closingAmount is accepted only for a Won or Lost target and defaults to the deal's amount. lostReason is required
+    for a Lost target (1–500 code points, line breaks kept) and refused for any other target.
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    targetStageId: {type: string, format: uuid}
+    closingAmount: {type: string, pattern: "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$"}
+    lostReason: {type: string, minLength: 1, maxLength: 500}
+ReopenDealInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, targetStageId]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    targetStageId: {type: string, format: uuid}
 HistoryStage:
   type: object
   required: [id, name, archived]

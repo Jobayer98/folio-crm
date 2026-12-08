@@ -123,6 +123,10 @@ paths:
     $ref: "./modules/sales/paths.yaml#/deal"
   "/api/v1/workspaces/{workspaceId}/deals/{dealId}/restore":
     $ref: "./modules/sales/paths.yaml#/dealRestore"
+  "/api/v1/workspaces/{workspaceId}/deals/{dealId}/move":
+    $ref: "./modules/sales/paths.yaml#/dealMove"
+  "/api/v1/workspaces/{workspaceId}/deals/{dealId}/reopen":
+    $ref: "./modules/sales/paths.yaml#/dealReopen"
   "/api/v1/workspaces/{workspaceId}/deals/{dealId}/contacts/{contactId}":
     $ref: "./modules/sales/paths.yaml#/dealContact"
   "/api/v1/workspaces/{workspaceId}/deals/{dealId}/history":

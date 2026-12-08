@@ -7,7 +7,9 @@ import {
   dealStates,
   dealVersionQuery,
   listDealsQuery,
+  moveDealInput,
   putDealContactInput,
+  reopenDealInput,
   restoreDealInput,
   updateDealInput,
 } from "@folio/contracts/sales";
@@ -15,7 +17,17 @@ import type { Request } from "express";
 import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
 import { Deals } from "./deals.js";
-import { CreateDealInput, DealHistoryResponse, DealListResponse, DealResponse, PutDealContactInput, RestoreDealInput, UpdateDealInput } from "./types.js";
+import {
+  CreateDealInput,
+  DealHistoryResponse,
+  DealListResponse,
+  DealResponse,
+  MoveDealInput,
+  PutDealContactInput,
+  ReopenDealInput,
+  RestoreDealInput,
+  UpdateDealInput,
+} from "./types.js";
 
 const ownerPattern = "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$";
 const uuidQuery = { type: "string", format: "uuid" } as const;
@@ -24,7 +36,7 @@ const expectedVersionQuery = { name: "expectedVersion", required: true, schema: 
 /**
  * Deals (Sales §G, M05-C02). Every route runs the workspace pipeline first (authentication, active membership, role
  * permission); the service rechecks rights under its transaction and enforces visibility, stage, owner and contact
- * rules. Moves, closes and reopens arrive in M05-C04; the board in M05-C05.
+ * rules. Moves, closes and reopens since M05-C04; the board arrives in M05-C05.
  */
 @ApiTags("sales")
 @Controller("api/v1/workspaces/:workspaceId/deals")
@@ -139,6 +151,42 @@ export class DealsController {
     const input = restoreDealInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
     return this.deals.restore(actorOf(req), dealId, input.data.expectedVersion);
+  }
+
+  @Post(":dealId/move")
+  @RequirePermission("deals.update")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("dealId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "moveDeal", summary: "Move a deal to another stage, or close it" })
+  @ApiBody({ type: MoveDealInput })
+  @ApiOkResponse({ type: DealResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  move(@Req() req: Request) {
+    const dealId = pathId(req, "dealId", "deal");
+    noQuery(req);
+    const input = moveDealInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.deals.move(actorOf(req), dealId, input.data);
+  }
+
+  @Post(":dealId/reopen")
+  @RequirePermission("deals.update")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("dealId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "reopenDeal", summary: "Reopen a closed deal" })
+  @ApiBody({ type: ReopenDealInput })
+  @ApiOkResponse({ type: DealResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  reopen(@Req() req: Request) {
+    const dealId = pathId(req, "dealId", "deal");
+    noQuery(req);
+    const input = reopenDealInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.deals.reopen(actorOf(req), dealId, input.data);
   }
 
   @Put(":dealId/contacts/:contactId")

@@ -76,6 +76,7 @@ export function openapi(app: INestApplication) {
     "UpdateLeadInput", "AssignLeadInput", "TransitionLeadInput", "RestoreLeadInput", "StageInput",
     "CreatePipelineInput", "UpdatePipelineInput", "RestorePipelineInput", "CreateStageInput", "UpdateStageInput",
     "RestoreStageInput", "DealContactInput", "CreateDealInput", "UpdateDealInput", "PutDealContactInput", "RestoreDealInput",
+    "MoveDealInput", "ReopenDealInput",
     "ConvertContactFields", "ConvertCompanyFields", "ConvertContactChoice", "ConvertCompanyChoice", "ConvertDealInput",
     "ConvertLeadInput",
   ]) {

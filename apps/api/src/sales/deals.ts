@@ -4,7 +4,9 @@ import {
   type CreateDealInput,
   type DealSort,
   type ListDealsQuery,
+  type MoveDealInput,
   type PutDealContactInput,
+  type ReopenDealInput,
   type StageCategory,
   type UpdateDealInput,
 } from "@folio/contracts/sales";
@@ -12,7 +14,7 @@ import { dealContacts, dealHistory, deals, pipelineStages, pipelines } from "@fo
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
 import { assertVisible, summaries, type CustomerSummary } from "../customers/public.js";
-import { Database, apiError, currentRequestId, notFound, type Transaction } from "../platform/public.js";
+import { Database, apiError, currentRequestId, notFound, outbox, type Transaction } from "../platform/public.js";
 import {
   MemberDirectory,
   assertActiveMember,
@@ -381,6 +383,104 @@ export class Deals {
     });
   }
 
+  /**
+   * REQ-SAL-006, REQ-SAL-007, REQ-SAL-009 (M05-C04, WF-13, WF-14). An Open target moves the deal and appends
+   * STAGE_CHANGED; a Won or Lost target closes it, appends WON or LOST with the closing amount (and reason), and a Won
+   * close writes `EVT-sales.deal-won.v1` to the outbox. Deal, history, audit and outbox commit together or not at all
+   * (AC-SAL-031, AC-SAL-049). The deal is placed last in the target stage; neighbours arrive with the board (M05-C05).
+   */
+  async move(actor: ActorContext, dealId: string, input: MoveDealInput) {
+    const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const { current, target } = await this.lockForStageChange(tx, caller, dealId, input.targetStageId, input.expectedVersion);
+      // BR-SAL-005, AC-SAL-026: a closed deal changes stage only by reopening.
+      if (current.closedAt) throw apiError(409, "DEAL_CLOSED", "This deal is closed. Reopen it before moving it.");
+      if (!target) throw stageNotInPipeline();
+      if (target.category === "OPEN") {
+        if (input.closingAmount !== undefined) throw invalidInput("closingAmount", "A closing amount is only given when closing a deal.");
+        if (input.lostReason !== undefined) throw invalidInput("lostReason", "A reason is only given when closing a deal as lost.");
+        if (target.id === current.stageId) return this.load(tx, caller, [current]);
+      }
+      if (target.archivedAt || target.pipelineArchivedAt) throw stageArchived();
+      if (target.category === "OPEN") {
+        const moved = await this.placeIn(tx, caller, current, target, {});
+        await record(tx, caller, moved, target, { kind: "STAGE_CHANGED", fromStageId: current.stageId });
+        await append(tx, member(caller), {
+          action: "deal.moved",
+          entityType: "deal",
+          entityId: current.id,
+          changes: { stageId: { old: current.stageId, new: target.id } },
+        });
+        return this.load(tx, caller, [moved]);
+      }
+      // A close (BR-SAL-016): the closing amount defaults to the current amount; Lost needs a reason, Won takes none.
+      if (target.category === "WON" && input.lostReason !== undefined) {
+        throw invalidInput("lostReason", "A reason is only given when closing a deal as lost.");
+      }
+      if (target.category === "LOST" && input.lostReason === undefined) {
+        throw apiError(400, "LOST_REASON_REQUIRED", "Say why this deal was lost.", { lostReason: "Enter a reason of up to 500 characters." });
+      }
+      const closingAmount = input.closingAmount === undefined ? current.amount : storedAmount(input.closingAmount);
+      const lostReason = target.category === "LOST" ? (input.lostReason ?? null) : null;
+      const closed = await this.placeIn(tx, caller, current, target, { closedAt: now, closingAmount, lostReason });
+      const kind = target.category === "WON" ? "WON" : "LOST";
+      const sequence = await record(tx, caller, closed, target, { kind, fromStageId: current.stageId, closingAmount, lostReason });
+      await append(tx, member(caller), {
+        action: kind === "WON" ? "deal.won" : "deal.lost",
+        entityType: "deal",
+        entityId: current.id,
+        changes: {
+          stageId: { old: current.stageId, new: target.id },
+          closingAmount: { old: null, new: closingAmount },
+          // BR-AUD-003: the loss reason is free text, recorded as changed without its value.
+          ...(kind === "LOST" ? { lostReason: { changed: true } } : {}),
+        },
+      });
+      // REQ-SAL-009: every close as Won, including a re-win after a reopen (AC-SAL-030); the consumer deduplicates.
+      if (kind === "WON") {
+        await outbox.add(tx, {
+          type: dealWonEvent.type,
+          version: dealWonEvent.version,
+          payload: { dealId: current.id, stageHistorySequence: sequence },
+          actorMembershipId: caller.membershipId,
+        });
+      }
+      return this.load(tx, caller, [closed]);
+    });
+    return { data: (await this.views(actor, loaded))[0] };
+  }
+
+  /**
+   * REQ-SAL-007, BR-SAL-005 (WF-14): a closed deal returns to an active Open stage of its pipeline. The close fields
+   * are cleared and REOPENED is appended; earlier history entries keep their snapshots (AC-SAL-026).
+   */
+  async reopen(actor: ActorContext, dealId: string, input: ReopenDealInput) {
+    const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const { current, target } = await this.lockForStageChange(tx, caller, dealId, input.targetStageId, input.expectedVersion);
+      if (!current.closedAt) throw apiError(409, "DEAL_NOT_CLOSED", "This deal is already open.");
+      if (!target) throw stageNotInPipeline();
+      if (target.archivedAt || target.pipelineArchivedAt) throw stageArchived();
+      if (target.category !== "OPEN") {
+        throw apiError(400, "STAGE_NOT_OPEN", "Reopen the deal into an Open stage.", { targetStageId: "Choose an Open stage." });
+      }
+      const reopened = await this.placeIn(tx, caller, current, target, { closedAt: null, closingAmount: null, lostReason: null });
+      await record(tx, caller, reopened, target, { kind: "REOPENED", fromStageId: current.stageId });
+      await append(tx, member(caller), {
+        action: "deal.reopened",
+        entityType: "deal",
+        entityId: current.id,
+        changes: {
+          stageId: { old: current.stageId, new: target.id },
+          closingAmount: { old: current.closingAmount, new: null },
+          ...(current.lostReason !== null ? { lostReason: { changed: true } } : {}),
+        },
+      });
+      return this.load(tx, caller, [reopened]);
+    });
+    return { data: (await this.views(actor, loaded))[0] };
+  }
+
   /** REQ-SAL-005, BR-SAL-020: archive never deletes; the deal leaves the board, default lists and reports. */
   async archive(actor: ActorContext, dealId: string, expectedVersion: number) {
     await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
@@ -495,6 +595,57 @@ export class Deals {
     const current = await this.findVisible(tx, caller, dealId, true);
     if (current.version !== expectedVersion) throw versionConflict();
     return current;
+  }
+
+  /**
+   * Lock order for a stage change (Sales §F): the deal's pipeline (shared), the target stage when it belongs to that
+   * pipeline (so placing the deal last cannot race another placement), then the deal and its version. Only the target
+   * stage is locked, so two changes never wait on each other's stages in opposite order. An archived deal is refused
+   * before anything else about the change (D66). `target` is undefined when the stage is not in the deal's pipeline
+   * (including another workspace's stage, which RLS hides); callers report that after their own state checks.
+   */
+  private async lockForStageChange(tx: Transaction, caller: ActorContext, dealId: string, targetStageId: string, expectedVersion: number) {
+    const seen = await this.findVisible(tx, caller, dealId);
+    const [pipeline] = await tx
+      .select({ id: pipelines.id, name: pipelines.name, archivedAt: pipelines.archivedAt })
+      .from(pipelines)
+      .where(eq(pipelines.id, seen.pipelineId))
+      .for("share");
+    if (!pipeline) throw notFound();
+    const [stage] = await tx
+      .select({
+        id: pipelineStages.id,
+        pipelineId: pipelineStages.pipelineId,
+        name: pipelineStages.name,
+        category: pipelineStages.category,
+        probability: pipelineStages.probability,
+        archivedAt: pipelineStages.archivedAt,
+      })
+      .from(pipelineStages)
+      .where(and(eq(pipelineStages.workspaceId, caller.workspaceId), eq(pipelineStages.pipelineId, pipeline.id), eq(pipelineStages.id, targetStageId)))
+      .for("update");
+    const current = await this.findVisible(tx, caller, dealId, true);
+    if (current.version !== expectedVersion) throw versionConflict();
+    if (current.archivedAt) throw apiError(409, "DEAL_ARCHIVED", "This deal is archived. Restore it first.");
+    const target: StageRef | undefined = stage ? { ...stage, pipelineName: pipeline.name, pipelineArchivedAt: pipeline.archivedAt } : undefined;
+    return { current, target };
+  }
+
+  /** Puts the locked deal last among the open deals of `target`, with any close-field changes, at its next version. */
+  private async placeIn(
+    tx: Transaction,
+    caller: ActorContext,
+    current: DealRow,
+    target: StageRef,
+    close: { closedAt?: SQL | null; closingAmount?: string | null; lostReason?: string | null },
+  ) {
+    const [updated] = (await tx
+      .update(deals)
+      .set({ ...close, stageId: target.id, sortOrder: await nextSortOrder(tx, target, caller.workspaceId), version: current.version + 1, updatedAt: now })
+      .where(eq(deals.id, current.id))
+      .returning(columns)) as DealRow[];
+    if (!updated) throw notFound();
+    return updated;
   }
 
   private async stageOf(tx: Transaction, stageId: string): Promise<StageRef> {
@@ -624,6 +775,34 @@ export class Deals {
   }
 }
 
+const stageNotInPipeline = () =>
+  apiError(400, "STAGE_NOT_IN_PIPELINE", "Choose a stage of this deal's pipeline.", { targetStageId: "Choose a stage of this deal's pipeline." });
+const stageArchived = () =>
+  apiError(400, "STAGE_ARCHIVED", "This stage or its pipeline is archived. Choose an active stage.", { targetStageId: "Choose an active stage." });
+
+/** `EVT-sales.deal-won.v1` (event catalog): payload `dealId` and `stageHistorySequence`, the WON entry's sequence. */
+export const dealWonEvent = { type: "sales.deal-won", version: 1 } as const;
+
+/**
+ * BR-SAL-019: the next gapped position after the stage's last open, non-archived deal. Filtered like the `deals_board`
+ * index (workspace, pipeline, stage, sort order), so the maximum is read from the index.
+ */
+async function nextSortOrder(tx: Transaction, stage: { id: string; pipelineId: string }, workspaceId: string): Promise<number> {
+  const [{ next } = { next: SORT_GAP }] = await tx
+    .select({ next: sql<number>`(coalesce(max(${deals.sortOrder}), 0) + ${SORT_GAP})::bigint` })
+    .from(deals)
+    .where(
+      and(
+        eq(deals.workspaceId, workspaceId),
+        eq(deals.pipelineId, stage.pipelineId),
+        eq(deals.stageId, stage.id),
+        isNull(deals.archivedAt),
+        isNull(deals.closedAt),
+      ),
+    );
+  return Number(next);
+}
+
 const contactArchived = () =>
   apiError(409, "CONTACT_ARCHIVED", "A contact you chose is archived.", { contacts: "Choose active contacts." });
 
@@ -677,8 +856,12 @@ async function record(
   caller: ActorContext,
   deal: DealRow,
   stage: StageRef,
-  entry: { kind: "CREATED" } | { kind: "AMOUNT_CHANGED"; previousAmount: string },
-) {
+  entry:
+    | { kind: "CREATED" }
+    | { kind: "AMOUNT_CHANGED"; previousAmount: string }
+    | { kind: "STAGE_CHANGED" | "REOPENED"; fromStageId: string }
+    | { kind: "WON" | "LOST"; fromStageId: string; closingAmount: string; lostReason: string | null },
+): Promise<number> {
   const [{ sequence } = { sequence: 1 }] = await tx
     .select({ sequence: sql<number>`(coalesce(max(${dealHistory.sequence}), 0) + 1)::int` })
     .from(dealHistory)
@@ -689,16 +872,19 @@ async function record(
     sequence,
     kind: entry.kind,
     pipelineId: deal.pipelineId,
-    fromStageId: null,
+    fromStageId: "fromStageId" in entry ? entry.fromStageId : null,
     toStageId: stage.id,
     toCategory: stage.category,
     toProbability: stage.probability,
     amount: deal.amount,
     previousAmount: entry.kind === "AMOUNT_CHANGED" ? entry.previousAmount : null,
+    closingAmount: entry.kind === "WON" || entry.kind === "LOST" ? entry.closingAmount : null,
+    lostReason: entry.kind === "LOST" ? entry.lostReason : null,
     changedByMembershipId: caller.membershipId,
     requestId: currentRequestId() ?? null,
     changedAt: now,
   });
+  return sequence;
 }
 
 /** What a new deal needs; `createDeal` and `createDealForConversion` share it (Sales §G, §H). */
@@ -730,10 +916,7 @@ export async function createDealIn(
   const owner = await resolveOwner();
   const contacts = input.contacts ?? [];
   await assertAttachable(tx, caller, input.companyId ?? null, contacts.map((c) => c.contactId));
-  const [{ next } = { next: SORT_GAP }] = await tx
-    .select({ next: sql<number>`(coalesce(max(${deals.sortOrder}), 0) + ${SORT_GAP})::bigint` })
-    .from(deals)
-    .where(and(eq(deals.stageId, stage.id), isNull(deals.archivedAt), isNull(deals.closedAt)));
+  const next = await nextSortOrder(tx, stage, caller.workspaceId);
   const [created] = (await tx
     .insert(deals)
     .values({
@@ -745,7 +928,7 @@ export async function createDealIn(
       companyId: input.companyId ?? null,
       ownerMembershipId: owner,
       expectedCloseDate: input.expectedCloseDate ?? null,
-      sortOrder: Number(next),
+      sortOrder: next,
     })
     .returning(columns)) as DealRow[];
   if (!created) throw new Error("Insert returned no row.");
