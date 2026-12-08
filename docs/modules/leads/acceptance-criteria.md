@@ -1,6 +1,6 @@
 # MOD-LEA Leads: acceptance criteria
 
-Status: Approved 2026-12-04 (D33); AC-LEA-034 added by D42 (V-38); AC-LEA-001 and AC-LEA-002 amended by D62.
+Status: Approved 2026-12-04 (D33); AC-LEA-034 added by D42 (V-38); AC-LEA-001 and AC-LEA-002 amended by D62; AC-LEA-035 added by D65.
 Purpose: testable criteria for the Leads specification.
 Depends on: [specification](specification.md), [lead lifecycle workflows](../../workflows/lead-lifecycle.md).
 Authoritative for: `AC-LEA-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -72,6 +72,7 @@ These checks prove that every lead has a clear status and owner, that status can
 | AC-LEA-032 | Given a disqualification, when audited, then the entry records the status change and marks the reason as changed without storing its text | 009 | — | TC-LEA-002 | S |
 | AC-LEA-033 | Given an unassigned lead, when a Manager assigns it to themselves, then 404, because unassigned leads are outside every Manager's scope (D40) | 003 | WF-06.AC3 | TC-LEA-003 | A |
 | AC-LEA-034 | Given each unsafe Leads operation, when it is sent without the CSRF token, with a wrong token, or with a foreign `Origin`, then the response is 403 and nothing changes (V-38, D42) | 001–005, 008 | — | TC-LEA-007 | A |
+| AC-LEA-035 | Given an archived Qualified lead, when it is converted, then 409 `LEAD_ARCHIVED` and no contact, company, deal, audit entry or lead change is made; after `restoreLead` the conversion succeeds. Given a Converted lead that is archived and restored, when it is converted with a new key, then 409 `LEAD_FINAL` and its produced-record IDs are unchanged. Given an archive and a conversion of one Qualified lead at the same time, then exactly one of the two outcomes is committed and audited (BR-LEA-021, D65) | 008 | WF-10 | TC-LEA-006 | X |
 
 ## Coverage provided elsewhere (D40)
 

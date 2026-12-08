@@ -1,6 +1,6 @@
 # MOD-LEA Leads: specification
 
-Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05). §E and §J amended by D53 (M04 wireframes). BR-LEA-010 amended and the §G Input fields table added by D62 (owner decision 2026-12-06). `listLeads` numbered pages and visible total added by D61. §G duplicate-hint matching and `phoneRegion` added by D63 (accepted 2026-12-07, M04-C04).
+Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05). §E and §J amended by D53 (M04 wireframes). BR-LEA-010 amended and the §G Input fields table added by D62 (owner decision 2026-12-06). `listLeads` numbered pages and visible total added by D61. §G duplicate-hint matching and `phoneRegion` added by D63 (accepted 2026-12-07, M04-C04). BR-LEA-021 (archived leads are not convertible) and 409 `LEAD_ARCHIVED` on `convertLead` added by D65 (owner decision 2026-12-08).
 Purpose: exactly what a lead is, how it moves from New to Converted or Disqualified, who may act on it, and how conversion is carried out.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (lead lifecycle, BR-LEA-*), [WF-03, WF-05, WF-06, WF-09, WF-10](../../workflows/lead-lifecycle.md), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md), [Platform](../platform/specification.md) (idempotency), [requirements](../../requirements.md) R05, R06, R12, decisions D03, D29.
 Authoritative for: `REQ-LEA-*`, `US-LEA-*`, `BR-LEA-*` beyond the domain model's, the `leads` table, lead source values and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -69,6 +69,7 @@ Shared: BR-LEA-001 to 004 ([domain model](../../architecture/domain-model.md#5-i
 | BR-LEA-018 | Conversion field mapping as in [WF-10](../../workflows/lead-lifecycle.md#wf-10--lead-conversion); values can be edited in the dialog; reused records are never changed |
 | BR-LEA-019 | A converted lead stores the IDs it produced; they never change, even if those records are later archived or reassigned |
 | BR-LEA-020 | A lead's display name is its first and last name; if both are empty, its company name; then its email; then its phone. Lists, detail, hints and the `name` sort use this value (*owner decision, D53*) |
+| BR-LEA-021 | An archived lead cannot be converted: `convertLead` returns 409 `LEAD_ARCHIVED` and changes nothing; the user restores it first (`restoreLead`, `leads.archive`). Archival is independent of status: archiving and restoring keep the status, owner, produced-record IDs, activities and conversion history. A restored Converted lead stays final, so converting it again returns 409 `LEAD_FINAL`. The check runs under the lead's row lock, so a concurrent archive and conversion end in exactly one of the two outcomes (*owner decision, D65*) |
 
 Audited actions: `lead.created`, `lead.updated`, `lead.reassigned`, `lead.status-changed`, `lead.disqualified`, `lead.archived`, `lead.restored`, `lead.converted`. Change sets may contain every lead field except the disqualification reason, which is recorded as changed without its value (BR-AUD-003, free text).
 
@@ -108,7 +109,7 @@ Workspace-scoped; session, CSRF, Origin; hidden or missing returns 404.
 | `archiveLead` | DELETE `/leads/{leadId}` | `leads.archive` | `expectedVersion` query | 204 | 404, 409 |
 | `restoreLead` | POST `/leads/{leadId}/restore` | `leads.archive` | `{expectedVersion}` | 200 | 404, 409 |
 | `findDuplicateLeads` | GET `/leads/duplicates` | `leads.read` | `email`, `phone`, `phoneRegion`, `excludeId`; equal normalized email or equal E.164 phone (D63) | 200, at most 5 visible active leads | 400, 429 |
-| `convertLead` | POST `/leads/{leadId}/convert` | `leads.convert` | `Idempotency-Key`; body as in [API contracts](../../api-contracts.md#lead-conversion-m05) with field values per BR-LEA-018 | 200 `{leadId, contactId, companyId, dealId}` | 400, 404, 409 (`LEAD_NOT_QUALIFIED`, `LEAD_FINAL`, `EMAIL_IN_USE`, `IDEMPOTENCY_CONFLICT`), 400 `OWNER_INACTIVE` |
+| `convertLead` | POST `/leads/{leadId}/convert` | `leads.convert` | `Idempotency-Key`; body as in [API contracts](../../api-contracts.md#lead-conversion-m05) with field values per BR-LEA-018 | 200 `{leadId, contactId, companyId, dealId}` | 400, 404, 409 (`LEAD_ARCHIVED`, `LEAD_NOT_QUALIFIED`, `LEAD_FINAL`, `EMAIL_IN_USE`, `IDEMPOTENCY_CONFLICT`), 400 `OWNER_INACTIVE` |
 
 Duplicate hints share the Customers limit (60 per minute per member, one window across all hint operations, D63). The lead form shows look-alike leads and contacts in one panel.
 
@@ -170,6 +171,7 @@ Transaction ownership: Leads owns the conversion unit of work and its lock order
 |---|---|---|
 | Converting someone else's lead, or reusing an invisible contact | Edit right on the lead; `assertReusable` | AC-LEA-021, AC-LEA-022 |
 | Double conversion by double-click or race | Row lock, status check, idempotency key | AC-LEA-019, AC-LEA-020 |
+| Converting an archived lead, or re-converting a restored one | Archived check and final-status check under the row lock (BR-LEA-021) | AC-LEA-035 |
 | Self-claiming unassigned leads | BR-LEA-016 | AC-LEA-011 |
 | Duplicate hints leaking invisible leads | Scope filter | AC-LEA-016 |
 | Tampering with a finished lead | BR-LEA-015 | AC-LEA-013 |
@@ -183,7 +185,7 @@ Transaction ownership: Leads owns the conversion unit of work and its lock order
 | New lead | Dialog on desktop, page on mobile | Fields with duplicate-hint panel (leads and contacts) |
 | Convert dialog | From lead detail | Contact: create (pre-filled) or reuse (search visible contacts); company: none, create (pre-filled) or reuse; optional deal (title, amount, pipeline, Open stage). Never optimistic; the dialog stays open until the server answers ([UI design](../../ui-ux.md#interaction-rules)) |
 
-States as in Customers. The status chips are built from the status list in the generated API types, not hard-coded labels (D51 note). The status control offers only the allowed next steps (BR-LEA-013), labelling steps back as corrections. The Convert button appears only with M05-C03. Approved wireframes (D53): https://claude.ai/artifact/1WW4Z7T9cDEKhhNDs951fg (pages C03, C04). Final leads show a read-only banner ("Converted on …" with links, or "Disqualified: reason"). Status badges pair colour with text.
+States as in Customers. The status chips are built from the status list in the generated API types, not hard-coded labels (D51 note). The status control offers only the allowed next steps (BR-LEA-013), labelling steps back as corrections. The Convert button appears only with M05-C03, only on Qualified leads that are not archived; an archived Qualified lead's banner says it must be restored first ("Restore it to convert it" for members who may restore it) (BR-LEA-021). Approved wireframes (D53): https://claude.ai/artifact/1WW4Z7T9cDEKhhNDs951fg (pages C03, C04). Final leads show a read-only banner ("Converted on …" with links, or "Disqualified: reason"). Status badges pair colour with text.
 
 ## K. Non-functional
 
@@ -198,7 +200,7 @@ Proposed targets: lists p95 under 300 ms with 100,000 leads per workspace; conve
 | TC-LEA-003 | Integration | Assignment rules per role, self-claim, inactive owner |
 | TC-LEA-004 | Integration | Visibility and cross-tenant IDs; RLS with app credentials |
 | TC-LEA-005 | Integration | Duplicate hints filtered by scope |
-| TC-LEA-006 | Integration, separate connections | Conversion: atomicity with injected failures, concurrency, idempotency, reuse rules, currency lock |
+| TC-LEA-006 | Integration, separate connections | Conversion: atomicity with injected failures, concurrency, idempotency, reuse rules, currency lock, archived leads (BR-LEA-021) |
 | TC-LEA-007 | Contract | Every operation and error |
 | TC-LEA-008 | Browser | List, filters, status control, disqualify and convert dialogs, text rendering, 320 px |
 

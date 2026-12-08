@@ -181,6 +181,7 @@ The deal's title, amount, pipeline and stage are entered in the dialog; the stag
 | Stage not Open or not in the pipeline | 400 | Field error |
 | Any failure after some inserts | Full rollback, including audit and idempotency | Error; lead still Qualified |
 | Lead owner Deactivated | 400 | "Reassign the lead first" |
+| Lead archived (BR-LEA-021, D65) | 409 `LEAD_ARCHIVED`; nothing changes | "Restore the lead to convert it"; dialog closes |
 
 **Acceptance criteria**
 

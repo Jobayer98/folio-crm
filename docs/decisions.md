@@ -78,6 +78,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D62 | Required fields for contacts and leads | A contact or lead needs a last name and an email or phone; a lead's company name stays optional (B2C). Each module specification's §G "Input fields" table lists what every write operation requires | Fewer quick captures without contact details; records created earlier are completed on their next edit; the database check follows once they are | Accepted by the owner 2026-12-06 |
 | D63 | How duplicate hints match | A company is suggested when its domain equals the typed one or its name starts with the typed name (case-insensitive); contacts and leads by equal normalized email or equal E.164 phone; hint queries accept `phoneRegion`; a value that cannot be read yet matches nothing instead of failing | "Northwind Traders Ltd" does not suggest "Northwind Traders", and "Traders" suggests nothing; contains-matching would be noisier | Accepted by the owner 2026-12-07 (with M04-C04) |
 | D64 | D05 and D50 accepted with architectural constraints | Current-state reports for the MVP with their limits written down; an append-only deal lifecycle history (create, amount, stage, close, reopen) with snapshots, written in the same transaction; fixed Won 100 and Lost 0 probabilities; stages and pipelines never deleted and categories never changed; nothing new in archived stages; closed deals grouped by category; `STAGE_HAS_DEALS` reports a count; Sales and Analytics stay loosely coupled | One more history row per amount change and a slightly wider history table; historical reports, snapshots and learned probabilities wait for a later decision but need no Sales redesign | Accepted by the owner 2026-12-07 |
+| D65 | Archived leads are not directly convertible | `convertLead` on an archived lead returns 409 `LEAD_ARCHIVED` and changes nothing; the user restores it first. Archival stays independent of status; a restored Converted lead stays final (409 `LEAD_FINAL`). Checked under the lead row lock, in the service and the UI (BR-LEA-021, AC-LEA-035) | One more restore step before converting an archived lead | Accepted by the owner 2026-12-08 (with M05-C03) |
 
 ## Adding a decision
 
@@ -991,3 +992,24 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 **Still open.** How per-stage reports show archived stages (before M08-C04, Analytics §E).
 
 **Status.** Accepted by the owner 2026-12-07 and applied the same day.
+
+## D65 · Archived leads are not directly convertible · 2026-12-08
+
+**Context.** M05-C03 recorded an open interpretation: the Leads specification did not say whether an archived Qualified lead could be converted, and the implementation allowed it. On approving M05-C03 the owner settled it.
+
+**Choice (owner decision).**
+1. An archived lead cannot be converted. `convertLead` returns 409 `LEAD_ARCHIVED` and creates or changes nothing (no contact, company, deal, audit entry, idempotency record or lead change).
+2. The user restores the lead explicitly first (`restoreLead`, permission `leads.archive`, audited `lead.restored`), then converts it.
+3. Archival is independent of the lifecycle status. Archiving and restoring keep the status, owner, produced-record IDs, activities and conversion history.
+4. Restoring a Converted lead does not reopen it: converting it again returns 409 `LEAD_FINAL` (BR-LEA-015), so no duplicate conversion is possible.
+5. Enforced in the Leads service under the lead's row lock, so a concurrent archive and conversion commit exactly one outcome; archive and restore already use the row lock and `expectedVersion`. The archived check runs before the status checks, so an archived lead always reports `LEAD_ARCHIVED`.
+6. The UI hides Convert on archived leads; an archived Qualified lead's banner says to restore it first; a `LEAD_ARCHIVED` refusal closes the conversion dialog with that explanation.
+7. An idempotent replay (same key and body) of a conversion that completed before the lead was archived still returns the stored result, as for every idempotent command; it creates nothing.
+
+**Trade-offs.** One extra step for a user who archived a Qualified lead by mistake. No data or schema change.
+
+**Alternatives.** Allow conversion of archived leads (the M05-C03 behaviour), optionally restoring them automatically. Not chosen: the owner wants archival to be an explicit gate.
+
+**Affected.** Leads specification (status line, new BR-LEA-021, §G `convertLead` errors, §I threat row, §J Convert button, §L TC-LEA-006); Leads criteria (new AC-LEA-035); WF-10 failure table; prompt.md M05-C03 line; traceability matrix (REQ-LEA-008, M05-C03); Leads OpenAPI (`convertLead` description, shared 409 codes).
+
+**Status.** Accepted by the owner 2026-12-08 and applied the same day, delivered with M05-C03.

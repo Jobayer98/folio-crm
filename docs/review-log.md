@@ -1680,3 +1680,96 @@ Next proposed step: owner review of M05-C02 and interpretation 1; then M05-C03.
 The owner approved M05-C02, including interpretation 1: the deal list is the default Deals view and the board opens through the List/Board switch (`?view=board`) until M05-C05 supplies the board's figures. Interpretations 2 and 3 stand as implemented. Still open from M05-C01, due in M05-C05: the board figures and the Won and Lost column placement. Committed on request in purpose-grouped commits (tables; API and contract; web; docs). Not pushed.
 
 Next: M05-C03.
+
+### 2026-12-08 · M05-C03 · REVIEW
+
+Summary: lead conversion (Leads REQ-LEA-008, WF-10). In one unit of work owned by Leads, a Qualified lead becomes a contact (new or reused), an optional company (new or reused) and an optional deal in an Open stage. The lead becomes Converted with the produced IDs. The command needs an Idempotency-Key and is safe against double submits and races. Customers offers `createForConversion` and `assertReusable` (REQ-CUS-009), and Sales offers `createDealForConversion` (REQ-SAL-010). The lead page gains the Convert dialog, and the converted banner links to the records.
+
+**Criteria.** AC-LEA-015 (conversion part), 019–030, 034 (conversion part); AC-SAL-032, 033, 051 (conversion part). They are covered by `apps/api/tests/lead-conversion.test.mjs` (14 subtests, contract-validated) and `apps/api/tests/lead-conversion-browser.test.mjs`. `tenancy-permissions.test.mjs` lists the new route under `leads.convert`.
+
+Files changed:
+- Created: `packages/database/migrations/0018_lead_conversion.sql` (+ snapshot); `apps/api/src/customers/conversion.ts`, `apps/api/src/sales/public.ts`; `apps/web/features/leads/convert-dialog.tsx`, `apps/web/components/shared/radio-group-field.tsx`; `apps/api/tests/lead-conversion.test.mjs`, `lead-conversion-browser.test.mjs`.
+- Updated: `packages/database/src/schema/leads.ts`, migrations journal; `packages/contracts/src/leads.ts` (`convertLeadInput`); Leads YAML (`convertLead` path; `ConvertLeadInput`, `LeadConversionResponse` and parts), root `openapi.yaml`, shared 400/409 descriptions, with the regenerated bundle, `docs/openapi.json` and both type files; `apps/api/src/leads/{leads,controller,types}.ts`, `apps/api/src/sales/deals.ts` (create core extracted to `createDealIn`, shared by `createDeal` and `createDealForConversion`), `apps/api/src/customers/public.ts`, `apps/api/src/tenancy/{directory,public}.ts` (`isActiveMember`), `apps/api/src/app.ts`; `apps/web/features/leads/{api.ts,lead-actions.tsx,lead-detail.tsx,leads-list.tsx}`, `apps/web/features/sales/public.ts`; tests `tenancy-permissions.test.mjs`, `leads.test.mjs` (a CONVERTED seed now points at a real contact, as the new foreign key requires), `packages/database/tests/foundation.test.mjs` (migration count 18 → 19).
+
+Migrations: `0018_lead_conversion.sql` adds composite foreign keys from `leads.converted_contact_id`, `converted_company_id` and `converted_deal_id` to contacts, companies and deals (restrict). It is additive and needs no backfill, because no converted leads with real records existed before.
+
+Checks (2026-12-08, repo root):
+- `pnpm lint` → exit 0, 370 files
+- `pnpm typecheck` → exit 0
+- `pnpm architecture:check` → fail 0
+- `pnpm api:lint` → valid; `pnpm api:check` → bundle reproduced, matches the Nest document
+- `pnpm api:diff 6de8dba` → no breaking changes
+- `pnpm build` → exit 0
+- `node --test apps/api/tests/lead-conversion.test.mjs` → 14 of 14 pass
+- `node --test apps/api/tests/lead-conversion-browser.test.mjs` → pass
+- `pnpm test` → exit 0, 200 of 200 pass
+- Earlier full runs in this session: (1) the foundation migration count, updated; (2) the `leads.test.mjs` seed, fixed as above; (3) `tenancy-browser` AC-TEN-010 once, the known prefetch-after-switch issue under load. It passed twice when run alone and in the final full run.
+- Not run: a Swagger UI visual check (the contract is checked by `api:check` and by response validation in every test).
+
+**Fixes found by the browser test.** The dialog's reset effect depended on `lead`. After a successful conversion the refetched lead re-ran that effect, which reset the mutation in flight and dropped its `onSuccess`, so the dialog stayed open. Now the dialog resets only when it opens, and invalidation is not awaited by the mutation. The browser test covered the successful conversion and failed before the fix.
+
+**Interpretations (reversible, for the owner).**
+1. A new contact is linked to the conversion's company, whether new or reused (WF-10 does not say; a reused contact is never changed).
+2. The deal gets the conversion's company, and the converted contact as its primary contact (Sales §H says "the converted contact as primary").
+3. **[OPEN]** An archived Qualified lead can be converted: no rule forbids it, so the server allows it.
+4. Convert is offered on the lead page only, not in the list's row menu (Leads §J places the dialog on the detail).
+5. The deal title is not pre-filled (WF-10: "entered in the dialog").
+6. `EMAIL_IN_USE` from conversion carries no `details` at all (AC-LEA-026). The dialog explains it on the email field and suggests reusing the existing contact.
+7. Tenancy gained `isActiveMember` (a read that `assertActiveMember` now uses), so Leads can report `OWNER_INACTIVE` instead of the generic `INACTIVE_MEMBER`. The rules are unchanged.
+8. The new shared component `RadioGroupField` (native radios in a fieldset, ui-ux §5) is used twice in the dialog.
+
+Manual test steps:
+1. As a Rep with a Qualified lead that has a company name, open the lead. Expected: "Convert…" shows; a New lead has none.
+2. Open the dialog. Expected: the contact fields come from the lead, "Create a company" is selected with the lead's company name, and the records will belong to the lead owner.
+3. Clear the last name, tick "Also create a deal", enter amount `1.234`, then Convert. Expected: field errors on the last name, title and amount; focus goes to the last name; nothing is created.
+4. Fix the fields and convert. Expected: "Lead converted."; a banner with Open contact, Open company and Open deal; the deal shows the contact as Primary and the company.
+5. Convert a lead whose email an active contact already uses. Expected: an error on the email field and nothing created.
+6. Choose "Use an existing contact" and pick one. Expected: the conversion succeeds and the contact is unchanged.
+
+Security and performance notes: `leads.convert` is rechecked under the transaction. The lead must be visible (404 otherwise, including on a replay). Lock order: idempotency advisory lock → lead row → reused contact and company (share) → pipeline (shared) → stage → currency. Records are owned by the lead's active owner. Reused records must be visible and are never written. CSRF and Origin are required (tested). The command does about 10–15 statements in one transaction; p95 is to be measured in M09.
+
+Open items and blockers: interpretation 3 ([OPEN]); AC-TEN-010 under load (existing).
+
+Uncommitted: yes, every file above. Nothing committed or pushed.
+
+Next proposed step: owner review of M05-C03; then M05-C04 (move, close, reopen, which needs Platform §7 outbox).
+
+### 2026-12-08 · M05-C03 · APPROVED, with amendment D65 in REVIEW
+
+The owner approved M05-C03 and settled interpretation 3 the other way: archived leads must not be directly convertible (D65). The amendment below is delivered with M05-C03 and awaits owner review.
+
+**Change management.** D65 recorded (register row and record). Leads specification: status line, new BR-LEA-021, §G `convertLead` adds 409 `LEAD_ARCHIVED`, §I threat row, §J Convert button and archived banner, §L TC-LEA-006. Leads criteria: new AC-LEA-035. WF-10 failure table row. prompt.md M05-C03 line and traceability matrix (REQ-LEA-008, M05-C03 now 18 criteria). OpenAPI: `convertLead` description and the shared 409 code list (description only; no schema change).
+
+**Behaviour.**
+- `Leads.convert` checks `archivedAt` right after taking the lead's row lock, before the final and Qualified checks: 409 `LEAD_ARCHIVED`, and nothing is written (no records, audit entry, idempotency key or lead change).
+- Archive and restore are unchanged: `leads.archive` permission, tenant-scoped visible lookup, row lock with `expectedVersion`, audited `lead.archived` and `lead.restored`; they keep status, owner, produced-record IDs and history.
+- A restored Converted lead stays final: converting again gives 409 `LEAD_FINAL`.
+- An idempotent replay of a conversion completed before the archive still returns the stored result and creates nothing (D65 point 7).
+- UI: Convert is offered only on Qualified, non-archived leads. An archived Qualified lead's banner says "Restore it to convert it." for members who can restore, otherwise "It must be restored before it can be converted.". A `LEAD_ARCHIVED` refusal closes the dialog with "This lead was archived, so it was not converted. Restore it to convert it."
+
+**Files.** `apps/api/src/leads/leads.ts`; `apps/web/features/leads/lead-actions.tsx`, `convert-dialog.tsx`, `lead-detail.tsx`; `apps/api/tests/lead-conversion.test.mjs`, `lead-conversion-browser.test.mjs`; `docs/openapi/modules/leads/paths.yaml`, `docs/openapi/shared/responses.yaml` and the regenerated `docs/openapi/generated/openapi.json`, `docs/openapi.json`, `packages/api-client/src/generated/schema.ts`, `packages/contracts/openapi.d.ts`; `docs/decisions.md`, `docs/modules/leads/specification.md`, `acceptance-criteria.md`, `docs/workflows/lead-lifecycle.md`, `docs/prompt.md`, `docs/planning/traceability-matrix.md`, `docs/progress.md`, `docs/README.md`. No migration.
+
+**Tests added.**
+- `lead-conversion.test.mjs` (now 19 subtests), AC-LEA-035: archived Qualified lead is 409 for Rep, Manager and Owner with totals and the lead row unchanged; a Rep cannot archive (403); after restore it converts and the audit trail reads archived → restored → converted. A converted lead archived: new key 409 `LEAD_ARCHIVED`, same key replays; restored: 409 `LEAD_FINAL`, IDs unchanged, no duplicate records, only `lead.restored` audited. Natural race of archive and convert (6 rounds, alternating send order): exactly one outcome committed and audited each time (only "archive wins" occurred). Deterministic race: a separate connection holds the row lock, the conversion queues first (checked through `pg_locks`), the archive second; the conversion wins and the archive gets 409 `VERSION_CONFLICT`.
+- `lead-conversion-browser.test.mjs`: archived Qualified lead shows no Convert and the restore advice; archived while the dialog is open → dialog closes with the explanation and nothing is created; the Owner restores and Convert reappears with the status still Qualified.
+- Proved the tests can fail: with the archived check commented out, 3 of the new subtests failed (the deterministic race passes either way, as the conversion wins it).
+
+**Checks (2026-12-08).**
+- `pnpm lint` exit 0; `pnpm typecheck` exit 0; `pnpm architecture:check` exit 0.
+- `pnpm api:lint` valid; `pnpm api:check` bundle reproduced, inventory matches; `pnpm api:diff 6de8dba` no breaking changes.
+- `pnpm docs:check`: 63 documents, 93 requirements, 304 criteria, 77 test cases, no problems.
+- `node --test apps/api/tests/lead-conversion.test.mjs` 19/19; `node --test apps/api/tests/lead-conversion-browser.test.mjs` 1/1.
+- `pnpm test`: 204/204, exit 0.
+- Visual: screenshot of the archived Qualified lead at 1440 px inspected (banner, Archived badge, no Convert).
+
+**Manual steps.**
+1. As an Owner, archive a Qualified lead and open it. Expected: no "Convert…"; banner "This lead is archived. … Restore it to convert it."
+2. `POST …/leads/{id}/convert` with a new `Idempotency-Key`. Expected: 409 `LEAD_ARCHIVED`; nothing created.
+3. Restore it, then Convert. Expected: success.
+4. Archive and restore the converted lead, then convert again. Expected: 409 `LEAD_FINAL`; the banner links are unchanged.
+
+**Not verified.** The archived banner was inspected at 1440 px only; the existing no-overflow checks cover the dialog and converted page, not the archived banner at 320 px.
+
+Uncommitted: yes. Nothing committed or pushed.
+
+Next proposed step: owner review of the D65 amendment; then M05-C04.
