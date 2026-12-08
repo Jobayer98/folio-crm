@@ -403,6 +403,71 @@ leadRestore:
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+leadConvert:
+  post:
+    tags: [leads]
+    operationId: convertLead
+    summary: Convert a qualified lead
+    description: >-
+      Workspace-scoped command for leads.convert on a lead inside the caller's scope (Leads REQ-LEA-008, WF-10). In
+      one transaction it creates or reuses a contact, optionally creates or reuses a company, optionally creates a deal
+      in an Open stage (Sales createDealForConversion, with its first history entry and the workspace currency lock
+      when it is the first deal), marks the lead CONVERTED with the produced IDs, and writes lead.converted plus
+      contact.created, company.created and deal.created as applicable. Any failure rolls everything back, including the
+      idempotency record (AC-LEA-024). Created records are owned by the lead's owner, who must be an active member (400
+      OWNER_INACTIVE, also for an unassigned lead; BR-LEA-017). A created contact is linked to the chosen company. A
+      reused contact or company must be visible (404) and active (409 CONTACT_ARCHIVED, COMPANY_ARCHIVED) and is never
+      changed (BR-LEA-018). A new contact whose email an active contact already uses gets 409 EMAIL_IN_USE with no
+      details (AC-LEA-026). An archived lead gets 409 LEAD_ARCHIVED and nothing changes: restore it first with
+      restoreLead (BR-LEA-021, AC-LEA-035); this check runs first. A New or Contacted lead gets 409 LEAD_NOT_QUALIFIED;
+      a Converted or Disqualified one 409 LEAD_FINAL, also after it was archived and restored. The deal stage follows createDeal (400 STAGE_NOT_OPEN, STAGE_ARCHIVED, STAGE_NOT_IN_PIPELINE). The
+      Idempotency-Key header is required (400 IDEMPOTENCY_KEY_REQUIRED): the same member, key and body return the
+      stored result for 24 hours after the lead is checked to be still visible; the same key with another body gets 409
+      IDEMPOTENCY_CONFLICT (AC-LEA-020). Concurrent conversions of one lead serialize on the lead row: one succeeds
+      and the other gets 409 (AC-LEA-019). Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/LeadId"
+      - $ref: "../../shared/parameters.yaml#/IdempotencyKey"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ConvertLeadInput"}
+          example:
+            contact: {mode: "create", fields: {firstName: "Priya", lastName: "Shah", email: "priya@example.test"}}
+            company: {mode: "create", fields: {name: "Shah Interiors"}}
+            deal: {title: "Showroom fit-out", amount: "12500", pipelineId: "00000000-0000-4000-8000-000000000020", stageId: "00000000-0000-4000-8000-000000000021"}
+    responses:
+      "200":
+        description: The lead and the records it produced.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/LeadConversionResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
 leadDuplicates:
   get:
     tags: [leads]

@@ -253,63 +253,9 @@ export class Deals {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       if (!can(caller.role, "deals.create")) throw forbidden();
-      const stage = await this.lockTargetStage(tx, caller, input.pipelineId, input.stageId);
-      const owner = await this.chooseOwner(
-        tx,
-        caller,
-        input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
-        false,
+      const created = await createDealIn(tx, caller, input, () =>
+        this.chooseOwner(tx, caller, input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId, false),
       );
-      const contacts = input.contacts ?? [];
-      await this.assertAttachable(tx, caller, input.companyId ?? null, contacts.map((c) => c.contactId));
-      const [{ next } = { next: SORT_GAP }] = await tx
-        .select({ next: sql<number>`(coalesce(max(${deals.sortOrder}), 0) + ${SORT_GAP})::bigint` })
-        .from(deals)
-        .where(and(eq(deals.stageId, stage.id), isNull(deals.archivedAt), isNull(deals.closedAt)));
-      const [created] = (await tx
-        .insert(deals)
-        .values({
-          workspaceId: caller.workspaceId,
-          pipelineId: stage.pipelineId,
-          stageId: stage.id,
-          title: input.title,
-          amount: input.amount,
-          companyId: input.companyId ?? null,
-          ownerMembershipId: owner,
-          expectedCloseDate: input.expectedCloseDate ?? null,
-          sortOrder: Number(next),
-        })
-        .returning(columns)) as DealRow[];
-      if (!created) throw new Error("Insert returned no row.");
-      if (contacts.length) {
-        await tx.insert(dealContacts).values(
-          contacts.map((c) => ({
-            workspaceId: caller.workspaceId,
-            dealId: created.id,
-            contactId: c.contactId,
-            isPrimary: c.isPrimary,
-            relationshipLabel: c.relationshipLabel ?? null,
-          })),
-        );
-      }
-      await this.record(tx, caller, created, stage, { kind: "CREATED" });
-      // REQ-SAL-011: the first deal locks the workspace currency. Idempotent; the row lock is only taken while unlocked.
-      if (!(await workspaceSettings(tx, caller.workspaceId)).currencyLocked) await lockCurrency(tx, caller.workspaceId);
-      await append(tx, member(caller), {
-        action: "deal.created",
-        entityType: "deal",
-        entityId: created.id,
-        changes: {
-          title: created.title,
-          amount: created.amount,
-          pipelineId: created.pipelineId,
-          stageId: created.stageId,
-          ownerMembershipId: created.ownerMembershipId,
-          ...(created.companyId ? { companyId: created.companyId } : {}),
-          ...(created.expectedCloseDate ? { expectedCloseDate: created.expectedCloseDate } : {}),
-          ...(contacts.length ? { contactIds: contacts.map((c) => c.contactId) } : {}),
-        },
-      });
       return this.load(tx, caller, [created]);
     });
     return { data: (await this.views(actor, loaded))[0] };
@@ -331,7 +277,7 @@ export class Deals {
         next.amount = storedAmount(input.amount);
       }
       if (input.companyId !== undefined && input.companyId !== current.companyId) {
-        if (input.companyId) await this.assertAttachable(tx, caller, input.companyId, []);
+        if (input.companyId) await assertAttachable(tx, caller, input.companyId, []);
         next.companyId = input.companyId;
       }
       if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {
@@ -347,7 +293,7 @@ export class Deals {
         .returning(columns)) as DealRow[];
       if (!updated) throw notFound();
       if (next.amount !== undefined) {
-        await this.record(tx, caller, updated, await this.stageOf(tx, updated.stageId), { kind: "AMOUNT_CHANGED", previousAmount: current.amount });
+        await record(tx, caller, updated, await this.stageOf(tx, updated.stageId), { kind: "AMOUNT_CHANGED", previousAmount: current.amount });
       }
       const changes: Record<string, unknown> = {};
       for (const field of fields) if (field !== "ownerMembershipId") changes[field] = { old: current[field], new: updated[field] };
@@ -551,36 +497,6 @@ export class Deals {
     return current;
   }
 
-  /** BR-SAL-002, BR-SAL-014, BR-SAL-027: an active Open stage of the active pipeline, locked to place the deal last. */
-  private async lockTargetStage(tx: Transaction, caller: ActorContext, pipelineId: string, stageId: string): Promise<StageRef> {
-    const [pipeline] = await tx
-      .select({ id: pipelines.id, name: pipelines.name, archivedAt: pipelines.archivedAt })
-      .from(pipelines)
-      .where(and(eq(pipelines.workspaceId, caller.workspaceId), eq(pipelines.id, pipelineId)))
-      .for("share");
-    if (!pipeline) throw notFound();
-    const [stage] = await tx
-      .select({
-        id: pipelineStages.id,
-        pipelineId: pipelineStages.pipelineId,
-        name: pipelineStages.name,
-        category: pipelineStages.category,
-        probability: pipelineStages.probability,
-        archivedAt: pipelineStages.archivedAt,
-      })
-      .from(pipelineStages)
-      .where(and(eq(pipelineStages.workspaceId, caller.workspaceId), eq(pipelineStages.pipelineId, pipeline.id), eq(pipelineStages.id, stageId)))
-      .for("update");
-    if (!stage) throw apiError(400, "STAGE_NOT_IN_PIPELINE", "Choose a stage of this pipeline.", { stageId: "Choose a stage of this pipeline." });
-    if (stage.archivedAt || pipeline.archivedAt) {
-      throw apiError(400, "STAGE_ARCHIVED", "This stage or its pipeline is archived. Choose an active stage.", { stageId: "Choose an active stage." });
-    }
-    if (stage.category !== "OPEN") {
-      throw apiError(400, "STAGE_NOT_OPEN", "Deals start in an Open stage. Close them afterwards.", { stageId: "Choose an Open stage." });
-    }
-    return { ...stage, pipelineName: pipeline.name, pipelineArchivedAt: pipeline.archivedAt };
-  }
-
   private async stageOf(tx: Transaction, stageId: string): Promise<StageRef> {
     const stages = await this.stagesById(tx, [stageId]);
     const stage = stages.get(stageId);
@@ -621,17 +537,6 @@ export class Deals {
       .orderBy(desc(dealContacts.isPrimary), asc(dealContacts.createdAt), asc(dealContacts.contactId));
   }
 
-  /** AC-SAL-014: the company and contacts must be visible (404) and active when attached (409). */
-  private async assertAttachable(tx: Transaction, caller: ActorContext, companyId: string | null, contactIds: string[]) {
-    if (!companyId && contactIds.length === 0) return;
-    const found = await assertVisible(tx, caller, { companyIds: companyId ? [companyId] : [], contactIds });
-    const company = companyId ? found.companies.get(companyId) : undefined;
-    if (company && !company.restricted && company.archived) {
-      throw apiError(409, "COMPANY_ARCHIVED", "The company you chose is archived.", { companyId: "Choose an active company." });
-    }
-    for (const contact of found.contacts.values()) if (!contact.restricted && contact.archived) throw contactArchived();
-  }
-
   /** Every deal change moves the deal to its next version. */
   private async bump(tx: Transaction, current: DealRow) {
     const [updated] = (await tx
@@ -641,39 +546,6 @@ export class Deals {
       .returning(columns)) as DealRow[];
     if (!updated) throw notFound();
     return updated;
-  }
-
-  /**
-   * BR-SAL-024 (D64): one append-only entry with the next sequence and snapshots of the stage as it is now. The deal is
-   * locked (or new), so sequences cannot race; a failed insert fails the whole change (AC-SAL-049).
-   */
-  private async record(
-    tx: Transaction,
-    caller: ActorContext,
-    deal: DealRow,
-    stage: StageRef,
-    entry: { kind: "CREATED" } | { kind: "AMOUNT_CHANGED"; previousAmount: string },
-  ) {
-    const [{ sequence } = { sequence: 1 }] = await tx
-      .select({ sequence: sql<number>`(coalesce(max(${dealHistory.sequence}), 0) + 1)::int` })
-      .from(dealHistory)
-      .where(eq(dealHistory.dealId, deal.id));
-    await tx.insert(dealHistory).values({
-      workspaceId: caller.workspaceId,
-      dealId: deal.id,
-      sequence,
-      kind: entry.kind,
-      pipelineId: deal.pipelineId,
-      fromStageId: null,
-      toStageId: stage.id,
-      toCategory: stage.category,
-      toProbability: stage.probability,
-      amount: deal.amount,
-      previousAmount: entry.kind === "AMOUNT_CHANGED" ? entry.previousAmount : null,
-      changedByMembershipId: caller.membershipId,
-      requestId: currentRequestId() ?? null,
-      changedAt: now,
-    });
   }
 
   /**
@@ -754,3 +626,157 @@ export class Deals {
 
 const contactArchived = () =>
   apiError(409, "CONTACT_ARCHIVED", "A contact you chose is archived.", { contacts: "Choose active contacts." });
+
+/** BR-SAL-002, BR-SAL-014, BR-SAL-027: an active Open stage of the active pipeline, locked to place the deal last. */
+async function lockTargetStage(tx: Transaction, caller: ActorContext, pipelineId: string, stageId: string): Promise<StageRef> {
+  const [pipeline] = await tx
+    .select({ id: pipelines.id, name: pipelines.name, archivedAt: pipelines.archivedAt })
+    .from(pipelines)
+    .where(and(eq(pipelines.workspaceId, caller.workspaceId), eq(pipelines.id, pipelineId)))
+    .for("share");
+  if (!pipeline) throw notFound();
+  const [stage] = await tx
+    .select({
+      id: pipelineStages.id,
+      pipelineId: pipelineStages.pipelineId,
+      name: pipelineStages.name,
+      category: pipelineStages.category,
+      probability: pipelineStages.probability,
+      archivedAt: pipelineStages.archivedAt,
+    })
+    .from(pipelineStages)
+    .where(and(eq(pipelineStages.workspaceId, caller.workspaceId), eq(pipelineStages.pipelineId, pipeline.id), eq(pipelineStages.id, stageId)))
+    .for("update");
+  if (!stage) throw apiError(400, "STAGE_NOT_IN_PIPELINE", "Choose a stage of this pipeline.", { stageId: "Choose a stage of this pipeline." });
+  if (stage.archivedAt || pipeline.archivedAt) {
+    throw apiError(400, "STAGE_ARCHIVED", "This stage or its pipeline is archived. Choose an active stage.", { stageId: "Choose an active stage." });
+  }
+  if (stage.category !== "OPEN") {
+    throw apiError(400, "STAGE_NOT_OPEN", "Deals start in an Open stage. Close them afterwards.", { stageId: "Choose an Open stage." });
+  }
+  return { ...stage, pipelineName: pipeline.name, pipelineArchivedAt: pipeline.archivedAt };
+}
+
+/** AC-SAL-014: the company and contacts must be visible (404) and active when attached (409). */
+async function assertAttachable(tx: Transaction, caller: ActorContext, companyId: string | null, contactIds: string[]) {
+  if (!companyId && contactIds.length === 0) return;
+  const found = await assertVisible(tx, caller, { companyIds: companyId ? [companyId] : [], contactIds });
+  const company = companyId ? found.companies.get(companyId) : undefined;
+  if (company && !company.restricted && company.archived) {
+    throw apiError(409, "COMPANY_ARCHIVED", "The company you chose is archived.", { companyId: "Choose an active company." });
+  }
+  for (const contact of found.contacts.values()) if (!contact.restricted && contact.archived) throw contactArchived();
+}
+
+/**
+ * BR-SAL-024 (D64): one append-only entry with the next sequence and snapshots of the stage as it is now. The deal is
+ * locked (or new), so sequences cannot race; a failed insert fails the whole change (AC-SAL-049).
+ */
+async function record(
+  tx: Transaction,
+  caller: ActorContext,
+  deal: DealRow,
+  stage: StageRef,
+  entry: { kind: "CREATED" } | { kind: "AMOUNT_CHANGED"; previousAmount: string },
+) {
+  const [{ sequence } = { sequence: 1 }] = await tx
+    .select({ sequence: sql<number>`(coalesce(max(${dealHistory.sequence}), 0) + 1)::int` })
+    .from(dealHistory)
+    .where(eq(dealHistory.dealId, deal.id));
+  await tx.insert(dealHistory).values({
+    workspaceId: caller.workspaceId,
+    dealId: deal.id,
+    sequence,
+    kind: entry.kind,
+    pipelineId: deal.pipelineId,
+    fromStageId: null,
+    toStageId: stage.id,
+    toCategory: stage.category,
+    toProbability: stage.probability,
+    amount: deal.amount,
+    previousAmount: entry.kind === "AMOUNT_CHANGED" ? entry.previousAmount : null,
+    changedByMembershipId: caller.membershipId,
+    requestId: currentRequestId() ?? null,
+    changedAt: now,
+  });
+}
+
+/** What a new deal needs; `createDeal` and `createDealForConversion` share it (Sales §G, §H). */
+export interface NewDeal {
+  title: string;
+  amount: string;
+  pipelineId: string;
+  stageId: string;
+  companyId?: string | null | undefined;
+  contacts?: Array<{ contactId: string; isPrimary: boolean; relationshipLabel?: string | null | undefined }> | undefined;
+  expectedCloseDate?: string | null | undefined;
+}
+
+/**
+ * Creates a deal inside the caller's unit of work (REQ-SAL-004, REQ-SAL-010, REQ-SAL-011): locks the pipeline (shared)
+ * and an active Open stage of it (BR-SAL-014, BR-SAL-027), then asks `resolveOwner` for the owner (lock order, Sales
+ * §F: pipeline and stage before anything else), checks the company and
+ * contacts are visible and active, places the deal last in its stage, appends the CREATED history entry (BR-SAL-024),
+ * locks the workspace currency if it is the first deal, and audits `deal.created`. Every write is in the caller's
+ * transaction, so a later failure removes all of it, currency lock included (AC-SAL-032).
+ */
+export async function createDealIn(
+  tx: Transaction,
+  caller: ActorContext,
+  input: NewDeal,
+  resolveOwner: () => Promise<string | null>,
+): Promise<DealRow> {
+  const stage = await lockTargetStage(tx, caller, input.pipelineId, input.stageId);
+  const owner = await resolveOwner();
+  const contacts = input.contacts ?? [];
+  await assertAttachable(tx, caller, input.companyId ?? null, contacts.map((c) => c.contactId));
+  const [{ next } = { next: SORT_GAP }] = await tx
+    .select({ next: sql<number>`(coalesce(max(${deals.sortOrder}), 0) + ${SORT_GAP})::bigint` })
+    .from(deals)
+    .where(and(eq(deals.stageId, stage.id), isNull(deals.archivedAt), isNull(deals.closedAt)));
+  const [created] = (await tx
+    .insert(deals)
+    .values({
+      workspaceId: caller.workspaceId,
+      pipelineId: stage.pipelineId,
+      stageId: stage.id,
+      title: input.title,
+      amount: input.amount,
+      companyId: input.companyId ?? null,
+      ownerMembershipId: owner,
+      expectedCloseDate: input.expectedCloseDate ?? null,
+      sortOrder: Number(next),
+    })
+    .returning(columns)) as DealRow[];
+  if (!created) throw new Error("Insert returned no row.");
+  if (contacts.length) {
+    await tx.insert(dealContacts).values(
+      contacts.map((c) => ({
+        workspaceId: caller.workspaceId,
+        dealId: created.id,
+        contactId: c.contactId,
+        isPrimary: c.isPrimary,
+        relationshipLabel: c.relationshipLabel ?? null,
+      })),
+    );
+  }
+  await record(tx, caller, created, stage, { kind: "CREATED" });
+  // REQ-SAL-011: the first deal locks the workspace currency. Idempotent; the row lock is only taken while unlocked.
+  if (!(await workspaceSettings(tx, caller.workspaceId)).currencyLocked) await lockCurrency(tx, caller.workspaceId);
+  await append(tx, member(caller), {
+    action: "deal.created",
+    entityType: "deal",
+    entityId: created.id,
+    changes: {
+      title: created.title,
+      amount: created.amount,
+      pipelineId: created.pipelineId,
+      stageId: created.stageId,
+      ownerMembershipId: created.ownerMembershipId,
+      ...(created.companyId ? { companyId: created.companyId } : {}),
+      ...(created.expectedCloseDate ? { expectedCloseDate: created.expectedCloseDate } : {}),
+      ...(contacts.length ? { contactIds: contacts.map((c) => c.contactId) } : {}),
+    },
+  });
+  return created;
+}

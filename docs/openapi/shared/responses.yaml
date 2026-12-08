@@ -99,7 +99,7 @@ AuthUnauthorized:
     application/json:
       schema: {$ref: "./schemas.yaml#/AuthError"}
 ApiBadRequest:
-  description: "Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE)."
+  description: "Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE)."
   content:
     application/json:
       schema:
@@ -155,7 +155,7 @@ ApiNotFound:
     X-Request-Id:
       $ref: "./headers.yaml#/RequestId"
 ApiConflict:
-  description: "IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED or CONTACT_ARCHIVED."
+  description: "IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED or LEAD_ARCHIVED."
   content:
     application/json:
       schema:

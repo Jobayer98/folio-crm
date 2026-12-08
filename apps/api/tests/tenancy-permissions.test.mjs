@@ -202,7 +202,7 @@ test("TC-LEA-007 every Leads route declares permissions that exist in the table"
     }
   }
   assert.deepEqual(declared.sort(), [
-    "archive:leads.archive?expectedVersion", "assign:leads.assign", "create:leads.create", "duplicates:leads.read",
+    "archive:leads.archive?expectedVersion", "assign:leads.assign", "convert:leads.convert", "create:leads.create", "duplicates:leads.read",
     "get:leads.read",
     "list:leads.read", "restore:leads.archive", "transition:leads.update", "update:leads.update",
   ]);

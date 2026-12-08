@@ -21,7 +21,7 @@ tags:
     description: "Companies and contacts inside a workspace."
   -
     name: "leads"
-    description: "Leads: capture, assignment and status changes inside a workspace."
+    description: "Leads: capture, assignment, status changes and conversion inside a workspace."
   -
     name: "sales"
     description: "Sales: pipelines, stages and deals inside a workspace."
@@ -103,6 +103,8 @@ paths:
     $ref: "./modules/leads/paths.yaml#/leadTransition"
   "/api/v1/workspaces/{workspaceId}/leads/{leadId}/restore":
     $ref: "./modules/leads/paths.yaml#/leadRestore"
+  "/api/v1/workspaces/{workspaceId}/leads/{leadId}/convert":
+    $ref: "./modules/leads/paths.yaml#/leadConvert"
   "/api/v1/workspaces/{workspaceId}/pipelines":
     $ref: "./modules/sales/paths.yaml#/pipelines"
   "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}":
@@ -222,6 +224,14 @@ components:
     AssignLeadInput: {$ref: "./modules/leads/schemas.yaml#/AssignLeadInput"}
     TransitionLeadInput: {$ref: "./modules/leads/schemas.yaml#/TransitionLeadInput"}
     RestoreLeadInput: {$ref: "./modules/leads/schemas.yaml#/RestoreLeadInput"}
+    ConvertContactFields: {$ref: "./modules/leads/schemas.yaml#/ConvertContactFields"}
+    ConvertCompanyFields: {$ref: "./modules/leads/schemas.yaml#/ConvertCompanyFields"}
+    ConvertContactChoice: {$ref: "./modules/leads/schemas.yaml#/ConvertContactChoice"}
+    ConvertCompanyChoice: {$ref: "./modules/leads/schemas.yaml#/ConvertCompanyChoice"}
+    ConvertDealInput: {$ref: "./modules/leads/schemas.yaml#/ConvertDealInput"}
+    ConvertLeadInput: {$ref: "./modules/leads/schemas.yaml#/ConvertLeadInput"}
+    LeadConversion: {$ref: "./modules/leads/schemas.yaml#/LeadConversion"}
+    LeadConversionResponse: {$ref: "./modules/leads/schemas.yaml#/LeadConversionResponse"}
     LeadDuplicate: {$ref: "./modules/leads/schemas.yaml#/LeadDuplicate"}
     LeadDuplicatesResponse: {$ref: "./modules/leads/schemas.yaml#/LeadDuplicatesResponse"}
     Stage: {$ref: "./modules/sales/schemas.yaml#/Stage"}

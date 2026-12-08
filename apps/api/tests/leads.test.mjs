@@ -69,13 +69,20 @@ test("Leads against PostgreSQL and Redis", async (t) => {
   const restore = (as, leadId, expectedVersion, options = {}) =>
     call("POST", T.restore, { path: at(T.restore, leadId), as, body: { expectedVersion }, ...options });
   const ids = (res) => res.body.data.map((lead) => lead.id);
-  /** A lead in a given status, written directly (the conversion that produces CONVERTED is M05). */
+  /**
+   * A lead in a given status, written directly. A CONVERTED seed points at a real contact, as the converted-record
+   * foreign keys require (M05-C03); conversion itself is tested in lead-conversion.test.mjs.
+   */
   const seed = async (status, ownerMembershipId = ownerId, extra = {}) => {
+    const contactId =
+      status === "CONVERTED"
+        ? (await admin.query("insert into contacts (workspace_id, last_name, owner_membership_id) values ($1, 'Seeded', $2) returning id", [ws.id, ownerMembershipId])).rows[0].id
+        : null;
     const { rows: [row] } = await admin.query(
       `insert into leads (workspace_id, first_name, status, owner_membership_id, disqualification_reason, converted_at, converted_contact_id)
        values ($1, $2, $3, $4, $5, $6, $7) returning id`,
       [ws.id, extra.name ?? `Seed ${status}`, status, ownerMembershipId, status === "DISQUALIFIED" ? "No budget" : null,
-        status === "CONVERTED" ? new Date() : null, status === "CONVERTED" ? randomUUID() : null],
+        status === "CONVERTED" ? new Date() : null, contactId],
     );
     return row.id;
   };

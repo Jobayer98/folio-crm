@@ -7,6 +7,7 @@ import {
   isFinalLead,
   lastNameMessage,
   type AssignLeadInput,
+  type ConvertLeadInput,
   duplicateHintLimit,
   leadName,
   type CreateLeadInput,
@@ -21,12 +22,14 @@ import {
 import { leads } from "@folio/database/schema/leads";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { hintPhone } from "../customers/public.js";
-import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
+import { assertReusable, createForConversion, hintPhone } from "../customers/public.js";
+import { Database, apiError, idempotent, notFound, type Transaction } from "../platform/public.js";
+import { createDealForConversion } from "../sales/public.js";
 import {
   MemberDirectory,
   assertActiveMember,
   can,
+  isActiveMember,
   resolveActor,
   visibilityScope,
   workspaceSettings,
@@ -113,6 +116,12 @@ const leadFinal = () =>
   apiError(409, "LEAD_FINAL", "This lead is converted or disqualified, so it can't be changed. It can still be archived.");
 const invalidTransition = () =>
   apiError(409, "INVALID_TRANSITION", "This lead can't move to that status from its current one.");
+const notQualified = () =>
+  apiError(409, "LEAD_NOT_QUALIFIED", "Only a qualified lead can be converted. Mark it as qualified first.");
+const leadArchived = () =>
+  apiError(409, "LEAD_ARCHIVED", "This lead is archived. Restore it before converting it.");
+const ownerInactive = () =>
+  apiError(400, "OWNER_INACTIVE", "This lead needs an active owner before it can be converted. Reassign the lead first.");
 const member = (caller: ActorContext) =>
   ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
 
@@ -410,7 +419,75 @@ export class Leads {
     return { data: (await this.views(actor, [row]))[0] };
   }
 
-  /** Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. */
+  /**
+   * REQ-LEA-008, WF-10: converts a Qualified lead in one unit of work that Leads owns (lock order: idempotency key, the
+   * lead, then Customers, then Sales). The lead must be visible (404), which is also the access re-check before a
+   * stored result is replayed (Platform §4). Records are created for the lead's owner, who must be active
+   * (BR-LEA-017); reused ones must be visible and active and are never changed (BR-LEA-018). Any failure rolls back
+   * every record, audit entry, history entry, the currency lock and the idempotency row (AC-LEA-024, AC-SAL-032).
+   */
+  async convert(actor: ActorContext, leadId: string, key: string, input: ConvertLeadInput) {
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      if (!can(caller.role, "leads.convert")) throw forbidden();
+      await this.findVisible(tx, caller, leadId);
+      const scope = { kind: "MEMBERSHIP", id: caller.membershipId, workspaceId: caller.workspaceId } as const;
+      const result = await idempotent(tx, { scope, operation: "convertLead", key, input: { leadId, ...input } }, async () => {
+        // AC-LEA-019: concurrent conversions wait here; the later one finds the lead Converted (409 LEAD_FINAL).
+        const lead = await this.lockVisible(tx, caller, leadId);
+        // BR-LEA-021 (D65): archival is a gate of its own, checked first and under the same row lock as archive and
+        // restore, so a concurrent archive and conversion commit exactly one outcome.
+        if (lead.archivedAt) throw leadArchived();
+        if (isFinalLead(lead.status)) throw leadFinal();
+        if (lead.status !== "QUALIFIED") throw notQualified();
+        const owner = lead.ownerMembershipId;
+        if (!owner || !(await isActiveMember(tx, caller, owner))) throw ownerInactive();
+        await assertReusable(tx, caller, {
+          contactId: input.contact.mode === "reuse" ? input.contact.id : undefined,
+          companyId: input.company.mode === "reuse" ? input.company.id : undefined,
+        });
+        const made = await createForConversion(tx, caller, owner, {
+          contact: input.contact.mode === "create" ? input.contact.fields : undefined,
+          company: input.company.mode === "create" ? input.company.fields : undefined,
+          linkCompanyId: input.company.mode === "reuse" ? input.company.id : null,
+        });
+        const contactId = input.contact.mode === "reuse" ? input.contact.id : made.contactId;
+        if (!contactId) throw new Error("Conversion produced no contact.");
+        const companyId = made.companyId;
+        const dealId = input.deal ? await createDealForConversion(tx, caller, owner, { ...input.deal, companyId, contactId }) : null;
+        const [converted] = await tx
+          .update(leads)
+          .set({
+            status: "CONVERTED",
+            convertedAt: sql`statement_timestamp()`,
+            convertedContactId: contactId,
+            convertedCompanyId: companyId,
+            convertedDealId: dealId,
+            version: lead.version + 1,
+            updatedAt: sql`statement_timestamp()`,
+          })
+          .where(eq(leads.id, lead.id))
+          .returning({ id: leads.id });
+        if (!converted) throw notFound();
+        await append(tx, member(caller), {
+          action: "lead.converted",
+          entityType: "lead",
+          entityId: lead.id,
+          changes: {
+            status: { old: lead.status, new: "CONVERTED" },
+            contactId,
+            contactMode: input.contact.mode,
+            companyId,
+            companyMode: input.company.mode,
+            dealId,
+          },
+        });
+        return { status: 200, body: { data: { leadId: lead.id, contactId, companyId, dealId } } };
+      });
+      return result.body;
+    });
+  }
+
   /**
    * REQ-LEA-006: up to five visible, active leads with the same normalized email or the same phone once read as E.164
    * (BR-LEA-011). Lead emails are not unique, so this only informs (AC-LEA-004). Hidden, archived and excluded leads
@@ -460,10 +537,21 @@ export class Leads {
     };
   }
 
+  /** Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. */
   private async caller(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
     const current = await resolveActor(tx, actor.userId, actor.workspaceId);
     if (current.membershipId !== actor.membershipId) throw notFound();
     return current;
+  }
+
+  /** A lead the caller may see, or 404; no lock. */
+  private async findVisible(tx: Transaction, caller: ActorContext, leadId: string) {
+    const scope = await visibilityScope(tx, caller);
+    const [row] = await tx
+      .select({ id: leads.id })
+      .from(leads)
+      .where(and(eq(leads.workspaceId, caller.workspaceId), eq(leads.id, leadId), inScope(scope)));
+    if (!row) throw notFound();
   }
 
   /** Locks a lead the caller may see (and so edit within role rights), or 404. */

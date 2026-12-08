@@ -8,6 +8,7 @@ import {
   lastNameMessage,
   recordFields,
 } from "./customers.js";
+import { dealFieldRules } from "./sales.js";
 
 // Browser-safe wire validation for Leads (Leads specification BR-LEA-010 to BR-LEA-016, BR-LEA-020). The API
 // re-validates with these same schemas; database constraints back the durable invariants.
@@ -207,3 +208,67 @@ export function leadName(lead: {
 
 /** `findDuplicateLeads` query string (REQ-LEA-006): the same shape as `findDuplicateContacts`. */
 export { findDuplicatePeopleQuery as findDuplicateLeadsQuery, type FindDuplicatePeopleQuery as FindDuplicateLeadsQuery } from "./customers.js";
+
+// Lead conversion (Leads REQ-LEA-008, BR-LEA-017, BR-LEA-018; WF-10; API contracts "Lead conversion"; M05-C03).
+
+const conversionId = (message: string) =>
+  z
+    .string({ error: message })
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, message)
+    .transform((value) => value.toLowerCase());
+
+/** The new contact's fields (WF-10 mapping: first and last name, email, phone), with the contact create rules (D62). */
+export const convertContactFields = z
+  .strictObject({
+    firstName: optionalText(200).optional(),
+    lastName: requiredText(200, "a last name"),
+    email: email.optional(),
+    phone: phone.optional(),
+    phoneRegion: phoneRegion.optional(),
+  })
+  .refine(hasContactMethod, { message: contactMethodMessage, path: [contactMethodField] });
+
+/** The new company's fields (WF-10 mapping: the lead's company name). */
+export const convertCompanyFields = z.strictObject({ name: requiredText(200, "a company name") });
+
+/** The optional deal: title, amount, pipeline and an Open stage (REQ-SAL-010, BR-SAL-014, BR-SAL-015). */
+export const convertDealFields = z.strictObject({
+  title: dealFieldRules.title,
+  amount: dealFieldRules.amount,
+  pipelineId: conversionId("Choose a pipeline."),
+  stageId: conversionId("Choose a stage."),
+});
+
+export const contactModes = ["create", "reuse"] as const;
+export const companyModes = ["none", "create", "reuse"] as const;
+export const reuseMessage = { contact: "Choose a contact.", company: "Choose a company." } as const;
+
+/**
+ * `convertLead` body: the contact is created from `fields` or reused by `id`; the company is none, created from
+ * `fields` or reused by `id`; the deal is optional. Each mode takes exactly its own member (400 otherwise).
+ */
+export const convertLeadInput = z
+  .strictObject({
+    contact: z.strictObject({
+      mode: z.enum(contactModes, { error: "Choose whether to create or reuse a contact." }),
+      id: conversionId(reuseMessage.contact).optional(),
+      fields: convertContactFields.optional(),
+    }),
+    company: z.strictObject({
+      mode: z.enum(companyModes, { error: "Choose no company, a new one or an existing one." }),
+      id: conversionId(reuseMessage.company).optional(),
+      fields: convertCompanyFields.optional(),
+    }),
+    deal: convertDealFields.optional(),
+  })
+  .superRefine((input, ctx) => {
+    const check = (part: "contact" | "company", mode: string, id: unknown, fields: unknown) => {
+      if (mode === "reuse" && id === undefined) ctx.addIssue({ code: "custom", path: [part, "id"], message: reuseMessage[part] });
+      if (mode !== "reuse" && id !== undefined) ctx.addIssue({ code: "custom", path: [part, "id"], message: "Send an ID only to reuse a record." });
+      if (mode === "create" && fields === undefined) ctx.addIssue({ code: "custom", path: [part, "fields"], message: "Enter the new record's details." });
+      if (mode !== "create" && fields !== undefined) ctx.addIssue({ code: "custom", path: [part, "fields"], message: "Send fields only to create a record." });
+    };
+    check("contact", input.contact.mode, input.contact.id, input.contact.fields);
+    check("company", input.company.mode, input.company.id, input.company.fields);
+  });
+export type ConvertLeadInput = z.infer<typeof convertLeadInput>;

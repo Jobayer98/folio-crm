@@ -1,8 +1,9 @@
 import { Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req, Res } from "@nestjs/common";
-import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
+import { ApiBody, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import {
   archiveLeadQuery,
   assignLeadInput,
+  convertLeadInput,
   createLeadInput,
   findDuplicateLeadsQuery,
   leadSources,
@@ -12,12 +13,15 @@ import {
   transitionLeadInput,
   updateLeadInput,
 } from "@folio/contracts/leads";
+import { idempotencyKey } from "@folio/contracts/tenancy";
 import type { Request, Response } from "express";
 import { limitDuplicateHints } from "../customers/public.js";
 import {
   RateLimiter,
+  apiError,
   commandOperation,
   errors,
+  idempotencyKeyRequired,
   invalid,
   noBody,
   noQuery,
@@ -29,7 +33,9 @@ import { AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/publ
 import { Leads } from "./leads.js";
 import {
   AssignLeadInput,
+  ConvertLeadInput,
   CreateLeadInput,
+  LeadConversionResponse,
   LeadDuplicatesResponse,
   LeadListResponse,
   LeadResponse,
@@ -223,4 +229,38 @@ export class LeadsController {
     if (!input.success) throw invalid(input.error);
     return this.leads.restore(actorOf(req), leadId, input.data.expectedVersion);
   }
+
+  @Post(":leadId/convert")
+  @RequirePermission("leads.convert")
+  @HttpCode(200)
+  @commandOperation()
+  @ApiHeader({ name: "Idempotency-Key", required: true, schema: { type: "string", pattern: "^[A-Za-z0-9_-]{1,64}$" } })
+  @uuidParam("leadId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "convertLead", summary: "Convert a qualified lead" })
+  @ApiBody({ type: ConvertLeadInput })
+  @ApiOkResponse({ type: LeadConversionResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  convert(@Req() req: Request) {
+    const leadId = pathId(req, "leadId", "lead");
+    noQuery(req);
+    // AC-LEA-030: the key is required; then its form; then the body.
+    const key = req.get("idempotency-key");
+    if (key === undefined) throw idempotencyKeyRequired();
+    if (!idempotencyKey.safeParse(key).success) throw apiError(400, "INVALID_INPUT", "Invalid Idempotency-Key header.");
+    const input = convertLeadInput.safeParse(req.body);
+    if (!input.success) throw conversionInvalid(input.error);
+    return this.leads.convert(actorOf(req), leadId, key, input.data);
+  }
+}
+
+/** The conversion body nests its fields, so each message is keyed by its full path (`contact.fields.lastName`). */
+function conversionInvalid(error: { issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; code: string; message: string }> }) {
+  const details = Object.fromEntries(
+    error.issues.map((issue) => [
+      issue.path.length ? issue.path.map(String).join(".") : "body",
+      issue.code === "unrecognized_keys" ? "Unexpected fields." : issue.message,
+    ]),
+  );
+  return apiError(400, "INVALID_INPUT", "Check the details and try again.", details);
 }

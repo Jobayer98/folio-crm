@@ -3,6 +3,7 @@ export { lockCurrency } from "./currency.js";
 export {
   MemberDirectory,
   assertActiveMember,
+  isActiveMember,
   workspaceSettings,
   type MemberSummary,
   type WorkspaceSettings,

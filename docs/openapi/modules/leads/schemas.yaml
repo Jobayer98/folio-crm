@@ -238,6 +238,128 @@ RestoreLeadInput:
       type: integer
       minimum: 1
       maximum: 2147483647
+ConvertContactFields:
+  type: object
+  additionalProperties: false
+  required: [lastName]
+  description: >-
+    The new contact, pre-filled from the lead (WF-10). The contact create rules apply: lastName is required and at least
+    one of email and phone (D62, 400). Phone input without a leading + is read in phoneRegion, else in the workspace's
+    default phone region (BR-CUS-013).
+  properties:
+    firstName:
+      type: string
+      nullable: true
+      maxLength: 200
+    lastName:
+      type: string
+      minLength: 1
+      maxLength: 200
+    email:
+      type: string
+      nullable: true
+      maxLength: 254
+    phone:
+      type: string
+      nullable: true
+      maxLength: 32
+    phoneRegion:
+      type: string
+      pattern: "^[A-Z]{2}$"
+ConvertCompanyFields:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+ConvertContactChoice:
+  type: object
+  additionalProperties: false
+  required: [mode]
+  description: "create needs fields and no id; reuse needs id and no fields (400 otherwise)."
+  properties:
+    mode:
+      type: string
+      enum: [create, reuse]
+    id:
+      type: string
+      format: uuid
+    fields:
+      $ref: "./schemas.yaml#/ConvertContactFields"
+ConvertCompanyChoice:
+  type: object
+  additionalProperties: false
+  required: [mode]
+  description: "none takes neither id nor fields; create needs fields; reuse needs id (400 otherwise)."
+  properties:
+    mode:
+      type: string
+      enum: [none, create, reuse]
+    id:
+      type: string
+      format: uuid
+    fields:
+      $ref: "./schemas.yaml#/ConvertCompanyFields"
+ConvertDealInput:
+  type: object
+  additionalProperties: false
+  required: [title, amount, pipelineId, stageId]
+  description: >-
+    As createDeal (BR-SAL-014, BR-SAL-015): the amount is a decimal string from 0 to 9999999999999999.99 with at most 2
+    decimals, and the stage an active Open stage of the pipeline. The deal's primary contact is the conversion's
+    contact and its company the conversion's company, if any.
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 200
+    amount:
+      type: string
+      pattern: "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$"
+    pipelineId:
+      type: string
+      format: uuid
+    stageId:
+      type: string
+      format: uuid
+ConvertLeadInput:
+  type: object
+  additionalProperties: false
+  required: [contact, company]
+  properties:
+    contact:
+      $ref: "./schemas.yaml#/ConvertContactChoice"
+    company:
+      $ref: "./schemas.yaml#/ConvertCompanyChoice"
+    deal:
+      $ref: "./schemas.yaml#/ConvertDealInput"
+LeadConversion:
+  type: object
+  required: [leadId, contactId, companyId, dealId]
+  properties:
+    leadId:
+      type: string
+      format: uuid
+    contactId:
+      type: string
+      format: uuid
+    companyId:
+      type: string
+      format: uuid
+      nullable: true
+    dealId:
+      type: string
+      format: uuid
+      nullable: true
+LeadConversionResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/LeadConversion"
 LeadDuplicate:
   type: object
   description: A visible, active lead that may be the same enquiry (REQ-LEA-006). Plain text, rendered as text.

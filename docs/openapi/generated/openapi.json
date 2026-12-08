@@ -30,7 +30,7 @@
     },
     {
       "name": "leads",
-      "description": "Leads: capture, assignment and status changes inside a workspace."
+      "description": "Leads: capture, assignment, status changes and conversion inside a workspace."
     },
     {
       "name": "sales",
@@ -4436,6 +4436,117 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}/convert": {
+      "post": {
+        "tags": [
+          "leads"
+        ],
+        "operationId": "convertLead",
+        "summary": "Convert a qualified lead",
+        "description": "Workspace-scoped command for leads.convert on a lead inside the caller's scope (Leads REQ-LEA-008, WF-10). In one transaction it creates or reuses a contact, optionally creates or reuses a company, optionally creates a deal in an Open stage (Sales createDealForConversion, with its first history entry and the workspace currency lock when it is the first deal), marks the lead CONVERTED with the produced IDs, and writes lead.converted plus contact.created, company.created and deal.created as applicable. Any failure rolls everything back, including the idempotency record (AC-LEA-024). Created records are owned by the lead's owner, who must be an active member (400 OWNER_INACTIVE, also for an unassigned lead; BR-LEA-017). A created contact is linked to the chosen company. A reused contact or company must be visible (404) and active (409 CONTACT_ARCHIVED, COMPANY_ARCHIVED) and is never changed (BR-LEA-018). A new contact whose email an active contact already uses gets 409 EMAIL_IN_USE with no details (AC-LEA-026). An archived lead gets 409 LEAD_ARCHIVED and nothing changes: restore it first with restoreLead (BR-LEA-021, AC-LEA-035); this check runs first. A New or Contacted lead gets 409 LEAD_NOT_QUALIFIED; a Converted or Disqualified one 409 LEAD_FINAL, also after it was archived and restored. The deal stage follows createDeal (400 STAGE_NOT_OPEN, STAGE_ARCHIVED, STAGE_NOT_IN_PIPELINE). The Idempotency-Key header is required (400 IDEMPOTENCY_KEY_REQUIRED): the same member, key and body return the stored result for 24 hours after the lead is checked to be still visible; the same key with another body gets 409 IDEMPOTENCY_CONFLICT (AC-LEA-020). Concurrent conversions of one lead serialize on the lead row: one succeeds and the other gets 409 (AC-LEA-019). Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/LeadId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertLeadInput"
+              },
+              "example": {
+                "contact": {
+                  "mode": "create",
+                  "fields": {
+                    "firstName": "Priya",
+                    "lastName": "Shah",
+                    "email": "priya@example.test"
+                  }
+                },
+                "company": {
+                  "mode": "create",
+                  "fields": {
+                    "name": "Shah Interiors"
+                  }
+                },
+                "deal": {
+                  "title": "Showroom fit-out",
+                  "amount": "12500",
+                  "pipelineId": "00000000-0000-4000-8000-000000000020",
+                  "stageId": "00000000-0000-4000-8000-000000000021"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The lead and the records it produced.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadConversionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/pipelines": {
       "get": {
         "tags": [
@@ -8044,6 +8155,192 @@
           }
         }
       },
+      "ConvertContactFields": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lastName"
+        ],
+        "description": "The new contact, pre-filled from the lead (WF-10). The contact create rules apply: lastName is required and at least one of email and phone (D62, 400). Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region (BR-CUS-013).",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32
+          },
+          "phoneRegion": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          }
+        }
+      },
+      "ConvertCompanyFields": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "ConvertContactChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode"
+        ],
+        "description": "create needs fields and no id; reuse needs id and no fields (400 otherwise).",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "create",
+              "reuse"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/ConvertContactFields"
+          }
+        }
+      },
+      "ConvertCompanyChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode"
+        ],
+        "description": "none takes neither id nor fields; create needs fields; reuse needs id (400 otherwise).",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "none",
+              "create",
+              "reuse"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/ConvertCompanyFields"
+          }
+        }
+      },
+      "ConvertDealInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "amount",
+          "pipelineId",
+          "stageId"
+        ],
+        "description": "As createDeal (BR-SAL-014, BR-SAL-015): the amount is a decimal string from 0 to 9999999999999999.99 with at most 2 decimals, and the stage an active Open stage of the pipeline. The deal's primary contact is the conversion's contact and its company the conversion's company, if any.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$"
+          },
+          "pipelineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stageId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ConvertLeadInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contact",
+          "company"
+        ],
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/ConvertContactChoice"
+          },
+          "company": {
+            "$ref": "#/components/schemas/ConvertCompanyChoice"
+          },
+          "deal": {
+            "$ref": "#/components/schemas/ConvertDealInput"
+          }
+        }
+      },
+      "LeadConversion": {
+        "type": "object",
+        "required": [
+          "leadId",
+          "contactId",
+          "companyId",
+          "dealId"
+        ],
+        "properties": {
+          "leadId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "dealId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "LeadConversionResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/LeadConversion"
+          }
+        }
+      },
       "LeadDuplicate": {
         "type": "object",
         "description": "A visible, active lead that may be the same enquiry (REQ-LEA-006). Plain text, rendered as text.",
@@ -9251,7 +9548,7 @@
         }
       },
       "ApiBadRequest": {
-        "description": "Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE).",
+        "description": "Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE).",
         "content": {
           "application/json": {
             "schema": {
@@ -9339,7 +9636,7 @@
         }
       },
       "ApiConflict": {
-        "description": "IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED or CONTACT_ARCHIVED.",
+        "description": "IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED or LEAD_ARCHIVED.",
         "content": {
           "application/json": {
             "schema": {

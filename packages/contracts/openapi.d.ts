@@ -668,6 +668,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert a qualified lead */
+        post: operations["convertLead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/pipelines": {
         parameters: {
             query?: never;
@@ -1350,6 +1367,56 @@ export interface components {
         };
         RestoreLeadInput: {
             expectedVersion: number;
+        };
+        ConvertContactFields: {
+            firstName?: string | null;
+            lastName: string;
+            email?: string | null;
+            phone?: string | null;
+            phoneRegion?: string;
+        };
+        ConvertContactChoice: {
+            /** @enum {string} */
+            mode: "create" | "reuse";
+            /** Format: uuid */
+            id?: string;
+            fields?: components["schemas"]["ConvertContactFields"];
+        };
+        ConvertCompanyFields: {
+            name: string;
+        };
+        ConvertCompanyChoice: {
+            /** @enum {string} */
+            mode: "none" | "create" | "reuse";
+            /** Format: uuid */
+            id?: string;
+            fields?: components["schemas"]["ConvertCompanyFields"];
+        };
+        ConvertDealInput: {
+            title: string;
+            amount: string;
+            /** Format: uuid */
+            pipelineId: string;
+            /** Format: uuid */
+            stageId: string;
+        };
+        ConvertLeadInput: {
+            contact: components["schemas"]["ConvertContactChoice"];
+            company: components["schemas"]["ConvertCompanyChoice"];
+            deal?: components["schemas"]["ConvertDealInput"];
+        };
+        LeadConversion: {
+            /** Format: uuid */
+            leadId: string;
+            /** Format: uuid */
+            contactId: string;
+            /** Format: uuid */
+            companyId: string | null;
+            /** Format: uuid */
+            dealId: string | null;
+        };
+        LeadConversionResponse: {
+            data: components["schemas"]["LeadConversion"];
         };
         Stage: {
             /** Format: uuid */
@@ -5266,6 +5333,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeadResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    convertLead: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                leadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConvertLeadInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadConversionResponse"];
                 };
             };
             400: {

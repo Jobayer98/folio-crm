@@ -28,6 +28,26 @@ export interface WorkspaceSettings {
 }
 
 /**
+ * Whether the membership is an active member of the actor's workspace. The row is share-locked, so it cannot be
+ * deactivated before the caller's transaction commits. Used where a caller reports its own error (Leads conversion:
+ * OWNER_INACTIVE, BR-LEA-017).
+ */
+export async function isActiveMember(tx: Transaction, actor: ActorContext, membershipId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: memberships.id })
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.workspaceId, actor.workspaceId),
+        eq(memberships.id, membershipId),
+        eq(memberships.status, "ACTIVE"),
+      ),
+    )
+    .for("share");
+  return Boolean(row);
+}
+
+/**
  * Tenancy §H `assertActiveMember`: the membership must be Active in the actor's workspace (400 INACTIVE_MEMBER
  * otherwise, also for an unknown or foreign ID, so a caller learns nothing about other workspaces) and, with
  * `inScopeOf`, inside that actor's visibility scope (403 FORBIDDEN). Runs in the caller's unit of work and takes a
@@ -40,18 +60,9 @@ export async function assertActiveMember(
   membershipId: string,
   options: { inScopeOf?: ActorContext } = {},
 ): Promise<void> {
-  const [row] = await tx
-    .select({ id: memberships.id })
-    .from(memberships)
-    .where(
-      and(
-        eq(memberships.workspaceId, actor.workspaceId),
-        eq(memberships.id, membershipId),
-        eq(memberships.status, "ACTIVE"),
-      ),
-    )
-    .for("share");
-  if (!row) throw apiError(400, "INACTIVE_MEMBER", "Choose an active member of this workspace.");
+  if (!(await isActiveMember(tx, actor, membershipId))) {
+    throw apiError(400, "INACTIVE_MEMBER", "Choose an active member of this workspace.");
+  }
   if (options.inScopeOf) {
     const scope = await visibilityScope(tx, options.inScopeOf);
     if (!scope.all && !scope.membershipIds.includes(membershipId)) {

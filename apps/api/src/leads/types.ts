@@ -87,3 +87,45 @@ export class LeadDuplicate {
 export class LeadDuplicatesResponse {
   @ApiProperty({ type: [LeadDuplicate], maxItems: 5 }) data!: LeadDuplicate[];
 }
+
+// Lead conversion (M05-C03).
+export class ConvertContactFields {
+  @ApiPropertyOptional(shortText) firstName?: string | null;
+  @ApiProperty(lastName) lastName!: string;
+  @ApiPropertyOptional(email) email?: string | null;
+  @ApiPropertyOptional(phoneInput) phone?: string | null;
+  @ApiPropertyOptional(phoneRegion) phoneRegion?: string;
+}
+export class ConvertCompanyFields {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 200 }) name!: string;
+}
+export class ConvertContactChoice {
+  @ApiProperty({ type: String, enum: ["create", "reuse"] }) mode!: string;
+  @ApiPropertyOptional(uuid) id?: string;
+  @ApiPropertyOptional({ type: ConvertContactFields }) fields?: ConvertContactFields;
+}
+export class ConvertCompanyChoice {
+  @ApiProperty({ type: String, enum: ["none", "create", "reuse"] }) mode!: string;
+  @ApiPropertyOptional(uuid) id?: string;
+  @ApiPropertyOptional({ type: ConvertCompanyFields }) fields?: ConvertCompanyFields;
+}
+export class ConvertDealInput {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 200 }) title!: string;
+  @ApiProperty({ type: String, pattern: String.raw`^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$` }) amount!: string;
+  @ApiProperty(uuid) pipelineId!: string;
+  @ApiProperty(uuid) stageId!: string;
+}
+export class ConvertLeadInput {
+  @ApiProperty({ type: ConvertContactChoice }) contact!: ConvertContactChoice;
+  @ApiProperty({ type: ConvertCompanyChoice }) company!: ConvertCompanyChoice;
+  @ApiPropertyOptional({ type: ConvertDealInput }) deal?: ConvertDealInput;
+}
+export class LeadConversion {
+  @ApiProperty(uuid) leadId!: string;
+  @ApiProperty(uuid) contactId!: string;
+  @ApiProperty(nullableUuid) companyId!: string | null;
+  @ApiProperty(nullableUuid) dealId!: string | null;
+}
+export class LeadConversionResponse {
+  @ApiProperty({ type: LeadConversion }) data!: LeadConversion;
+}

@@ -57,7 +57,7 @@ export function openapi(app: INestApplication) {
     .addTag("auth", "Public account registration and email verification.")
     .addTag("tenancy", "Workspaces, settings, memberships, invitations and teams.")
     .addTag("customers", "Companies and contacts inside a workspace.")
-    .addTag("leads", "Leads: capture, assignment and status changes inside a workspace.")
+    .addTag("leads", "Leads: capture, assignment, status changes and conversion inside a workspace.")
     .addTag("sales", "Sales: pipelines, stages and deals inside a workspace.")
     .addCookieAuth(
       "folio_csrf",
@@ -76,6 +76,8 @@ export function openapi(app: INestApplication) {
     "UpdateLeadInput", "AssignLeadInput", "TransitionLeadInput", "RestoreLeadInput", "StageInput",
     "CreatePipelineInput", "UpdatePipelineInput", "RestorePipelineInput", "CreateStageInput", "UpdateStageInput",
     "RestoreStageInput", "DealContactInput", "CreateDealInput", "UpdateDealInput", "PutDealContactInput", "RestoreDealInput",
+    "ConvertContactFields", "ConvertCompanyFields", "ConvertContactChoice", "ConvertCompanyChoice", "ConvertDealInput",
+    "ConvertLeadInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;
