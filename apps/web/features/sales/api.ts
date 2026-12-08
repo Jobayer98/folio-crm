@@ -61,6 +61,13 @@ export type DealHistoryPage = Schema["DealHistoryResponse"];
 export type CreateDealBody = Schema["CreateDealInput"];
 export type UpdateDealBody = Schema["UpdateDealInput"];
 export type MoveDealBody = Omit<Schema["MoveDealInput"], "expectedVersion">;
+export type Board = Schema["Board"];
+export type BoardColumn = Schema["BoardColumn"];
+export type BoardDeal = Schema["BoardDeal"];
+/** The cards above (afterDealId) and below (beforeDealId) a new place in a column. */
+export type Neighbours = { afterDealId?: string; beforeDealId?: string };
+/** What a command on a deal needs: its ID and the version the client last saw. */
+export type DealRef = Pick<Deal, "id" | "version">;
 
 export const pageSizes = [20, 30, 50] as const;
 export type PageSize = (typeof pageSizes)[number];
@@ -117,12 +124,18 @@ export const dealsApi = {
       body: { expectedVersion: target.version, isPrimary, relationshipLabel },
     }).then((r) => r.data),
   /** `moveDeal`: an Open target moves the deal; a Won or Lost target closes it (M05-C04). */
-  move: (workspaceId: string, target: Deal, body: MoveDealBody) =>
+  move: (workspaceId: string, target: DealRef, body: MoveDealBody) =>
     request<Schema["DealResponse"]>(`${deal(workspaceId, target.id)}/move`, {
       method: "POST",
       body: { expectedVersion: target.version, ...body },
     }).then((r) => r.data),
-  reopen: (workspaceId: string, target: Deal, targetStageId: string) =>
+  /** `reorderDeal`: a new place within the deal's own stage (M05-C05). */
+  reorder: (workspaceId: string, target: DealRef, neighbours: Neighbours) =>
+    request<Schema["DealResponse"]>(`${deal(workspaceId, target.id)}/reorder`, {
+      method: "POST",
+      body: { expectedVersion: target.version, ...neighbours },
+    }).then((r) => r.data),
+  reopen: (workspaceId: string, target: DealRef, targetStageId: string) =>
     request<Schema["DealResponse"]>(`${deal(workspaceId, target.id)}/reopen`, {
       method: "POST",
       body: { expectedVersion: target.version, targetStageId },
@@ -133,4 +146,22 @@ export const dealsApi = {
     request<DealHistoryPage>(`${deal(workspaceId, dealId)}/history?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, {
       signal,
     }),
+};
+
+/** The board (Sales §G `getBoard`, M05-C05): every column, or one column's next page. */
+export const boardApi = {
+  get: (
+    workspaceId: string,
+    pipelineId: string,
+    options: { owner?: string; stageId?: string; state?: "won" | "lost"; cursor?: string },
+    signal?: AbortSignal,
+  ) => {
+    const params = new URLSearchParams();
+    for (const key of ["owner", "stageId", "state", "cursor"] as const) {
+      const value = options[key];
+      if (value) params.set(key, value);
+    }
+    const query = params.size ? `?${params}` : "";
+    return request<Schema["BoardResponse"]>(`${base(workspaceId)}/${pipelineId}/board${query}`, { signal }).then((r) => r.data);
+  },
 };

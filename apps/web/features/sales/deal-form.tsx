@@ -65,6 +65,7 @@ export function DealFormDialog({
   deal,
   pipelines,
   defaultPipelineId,
+  defaultStageId,
   open,
   onOpenChange,
   onSaved,
@@ -74,6 +75,8 @@ export function DealFormDialog({
   /** Active pipelines with their stages, for a new deal. */
   pipelines: readonly Pipeline[];
   defaultPipelineId?: string | undefined;
+  /** An Open stage of the default pipeline to start in, such as the board column "New deal" was chosen from. */
+  defaultStageId?: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (deal: Deal, created: boolean) => void;
@@ -93,12 +96,12 @@ export function DealFormDialog({
       title: deal?.title ?? "",
       amount: deal?.amount ?? "",
       pipelineId: deal?.pipeline.id ?? pipeline?.id ?? "",
-      stageId: deal?.stage.id ?? openStages(pipeline)[0]?.id ?? "",
+      stageId: deal?.stage.id ?? openStages(pipeline).find((s) => s.id === defaultStageId)?.id ?? openStages(pipeline)[0]?.id ?? "",
       companyId: deal?.company?.id ?? "",
       owner: SELF,
       expectedCloseDate: deal?.expectedCloseDate ?? "",
     };
-  }, [deal, pipelines, defaultPipelineId]);
+  }, [deal, pipelines, defaultPipelineId, defaultStageId]);
   const {
     register,
     control,

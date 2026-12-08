@@ -8,6 +8,12 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { ApiFailure } from "../tenancy/public";
 import { dealsApi, type Deal, type MoveDealBody, type Pipeline } from "./api";
+
+/** What the dialog needs of a deal: the detail's deal or a board card. */
+export type StageDeal = Pick<Deal, "id" | "title" | "amount" | "version" | "closedAt"> & {
+  archivedAt?: string | null;
+  stage: { id: string; name: string };
+};
 import { dealFailure, formatMoney } from "./labels";
 import { useDealCommand } from "./queries";
 
@@ -40,16 +46,19 @@ export function StageDialog({
   currency,
   workspaceId,
   mode,
+  initialStageId,
   onClose,
   onDone,
 }: {
-  deal: Deal;
+  deal: StageDeal;
   pipeline: Pipeline | undefined;
   /** Set when the pipelines could not be loaded: a retry. */
   stagesFailed: (() => void) | null;
   currency: string;
   workspaceId: string;
   mode: StageMode | null;
+  /** A stage to start with, such as the Won or Lost stage a card was dropped on. */
+  initialStageId?: string | undefined;
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
@@ -72,6 +81,7 @@ export function StageDialog({
             pipeline={pipeline}
             stagesFailed={stagesFailed}
             currency={currency}
+            initialStageId={initialStageId}
             pending={save.isPending}
             error={save.error}
             onSubmit={(request, message) => save.mutate(request, { onSuccess: () => {
@@ -85,7 +95,7 @@ export function StageDialog({
   );
 }
 
-function describe(mode: StageMode, deal: Deal) {
+function describe(mode: StageMode, deal: StageDeal) {
   if (mode === "close") return `${deal.title}: record the outcome and the amount it closed at.`;
   if (mode === "reopen") return `${deal.title} returns to the pipeline. Its closing amount and loss reason are cleared; its history keeps them.`;
   return `${deal.title} is in ${deal.stage.name}.`;
@@ -97,15 +107,17 @@ function StageForm({
   pipeline,
   stagesFailed,
   currency,
+  initialStageId,
   pending,
   error,
   onSubmit,
 }: {
   mode: StageMode;
-  deal: Deal;
+  deal: StageDeal;
   pipeline: Pipeline | undefined;
   stagesFailed: (() => void) | null;
   currency: string;
+  initialStageId: string | undefined;
   pending: boolean;
   error: unknown;
   onSubmit: (request: Request, message: string) => void;
@@ -113,13 +125,15 @@ function StageForm({
   const active = (pipeline?.stages ?? []).filter((stage) => stage.archivedAt === null);
   // After a conflict the deal is refetched; if it is no longer in a state this dialog applies to, only the explanation
   // stays, so a second click cannot repeat a refused command.
-  const fits = deal.archivedAt === null && (mode === "reopen" ? deal.closedAt !== null : deal.closedAt === null);
+  const fits = !deal.archivedAt && (mode === "reopen" ? deal.closedAt !== null : deal.closedAt === null);
   const options = !fits
     ? []
     : mode === "close"
       ? active.filter((stage) => stage.category !== "OPEN")
       : active.filter((stage) => stage.category === "OPEN" && stage.id !== deal.stage.id);
-  const [targetStageId, setTarget] = useState(() => (options.length === 1 ? (options[0]?.id ?? "") : ""));
+  const [targetStageId, setTarget] = useState(() =>
+    options.some((stage) => stage.id === initialStageId) ? (initialStageId ?? "") : options.length === 1 ? (options[0]?.id ?? "") : "",
+  );
   const [closingAmount, setClosingAmount] = useState(deal.amount);
   const [lostReason, setLostReason] = useState("");
   const [errors, setErrors] = useState<Errors>({});
