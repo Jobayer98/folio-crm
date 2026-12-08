@@ -6,13 +6,13 @@ Status: Living document. Last updated 2026-12-08.
 
 | | |
 |---|---|
-| **Current milestone** | M05 Sales in progress: M05-C01 to M05-C04 approved; M05-C05 (board) in progress |
+| **Current milestone** | M05 Sales in progress: M05-C01 to M05-C04 approved; M05-C05 (board) in REVIEW |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M05-C05 (board with deal cards, reorder and rebalance, keyboard board, concurrency tests) |
+| **Next chore** | Owner review of M05-C05 (last M05 chore); then M06-C01 (activities and quick log) |
 | **Overall** | 4 of 11 milestones complete. 20 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
-What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page. The Deals board shows stage columns only until M05-C05. Contact, company and lead forms suggest possible duplicates while typing.
+What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page; and work the Deals board: deal cards per stage with counts and totals, drag or arrow keys to reorder and move them, drop on Won or Lost to close, and see deals closed in the last 30 days. Contact, company and lead forms suggest possible duplicates while typing.
 
 ## Milestones
 
@@ -58,7 +58,7 @@ What a user can do today, locally: register, verify their email, sign in and out
 | M05-C02 | Deals, deal contacts, first history entry, currency lock, detail and list | DONE | Owner approved 2026-12-08, with the deal list as the default Deals view. See the [review log](review-log.md) |
 | M05-C03 | Lead conversion, idempotency, conversion dialog | DONE | Owner approved 2026-12-08, with D65 and its amendment (archived leads are not convertible). See the [review log](review-log.md) |
 | M05-C04 | Move, close, reopen, history snapshots, `deal-won` outbox write | DONE | Owner approved 2026-12-08, with D66. See the [review log](review-log.md) |
-| M05-C05 | Board, reorder and rebalance, keyboard board, concurrency tests | NOT_STARTED | — |
+| M05-C05 | Board, reorder and rebalance, keyboard board, concurrency tests | REVIEW | Awaiting owner review. See the [review log](review-log.md) |
 | M06-C01 | Activities and quick log | NOT_STARTED | — |
 | M06-C02 | Timelines with converted-lead history | NOT_STARTED | — |
 | M06-C03 | Tasks, assignee policy, My Tasks | NOT_STARTED | — |
