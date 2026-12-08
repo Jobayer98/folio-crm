@@ -18,20 +18,21 @@ import { ApiFailure, useMembership, useWorkspaceId, useWorkspaceSettings } from 
 import { dealsApi, type Deal, type DealContact, type DealHistoryEntry } from "./api";
 import { DealFormDialog } from "./deal-form";
 import { categoryLabel, categoryTone, dealFailure, formatMoney } from "./labels";
-import { useDeal, useDealCommand, useDealHistory } from "./queries";
+import { useDeal, useDealCommand, useDealHistory, usePipelines } from "./queries";
+import { StageDialog, type StageMode } from "./stage-dialog";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const timeFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 /** A calendar date (YYYY-MM-DD) shown as that day everywhere, whatever the viewer's time zone. */
 const formatDay = (day: string) => dateFormat.format(new Date(`${day}T12:00:00Z`));
 
-type Action = "edit" | "reassign" | "archive" | "restore";
+type Action = "edit" | "reassign" | "archive" | "restore" | StageMode;
 type Tab = "overview" | "history";
 
 /**
  * Deal detail (Sales §J): summary and edit, owner, company and contacts with the primary marker, archive and restore,
- * and the history tab. Every value is plain text (AC-SAL-039). Stage control and close or reopen arrive with M05-C03
- * and M05-C04; the timeline with M06.
+ * the stage control (move, close, reopen; M05-C04) and the history tab. Every value is plain text (AC-SAL-039). An
+ * archived deal is restored before its stage changes (D66). The timeline arrives with M06.
  */
 export function DealDetail() {
   const workspaceId = useWorkspaceId();
@@ -39,6 +40,7 @@ export function DealDetail() {
   const deal = useDeal(workspaceId, dealId);
   const membership = useMembership(workspaceId);
   const settings = useWorkspaceSettings(workspaceId);
+  const pipelines = usePipelines(workspaceId);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -103,6 +105,12 @@ export function DealDetail() {
   const can = (permission: string) => me.permissions.includes(permission);
   const owner = data.ownerName ? `${data.ownerName}${data.ownerMembershipId === me.membershipId ? " (you)" : ""}` : "Unassigned";
   const archived = data.archivedAt !== null;
+  const closed = data.closedAt !== null;
+  const changesStage = can("deals.update") && !archived;
+  const pipeline = pipelines.data?.find((p) => p.id === data.pipeline.id);
+  // The stage buttons wait for the stages; if they fail to load, the dialog says so and offers a retry.
+  const stagesPending = pipelines.isPending;
+  const stageMode = action === "move" || action === "close" || action === "reopen" ? action : null;
   const showTab = (next: Tab) => router.replace(next === "history" ? `${pathname}?tab=history` : pathname, { scroll: false });
   const done = (message: string) => {
     setAction(null);
@@ -138,7 +146,22 @@ export function DealDetail() {
             {archived && <Badge tone="warning">Archived</Badge>}
           </div>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex max-w-full min-w-0 flex-wrap gap-2">
+          {changesStage && !closed && (
+            <>
+              <Button disabled={stagesPending} onClick={() => setAction("move")}>
+                Move…
+              </Button>
+              <Button variant="primary" disabled={stagesPending} onClick={() => setAction("close")}>
+                Close…
+              </Button>
+            </>
+          )}
+          {changesStage && closed && (
+            <Button variant="primary" disabled={stagesPending} onClick={() => setAction("reopen")}>
+              Reopen…
+            </Button>
+          )}
           {can("deals.update") && <Button onClick={() => setAction("edit")}>Edit</Button>}
           {can("deals.reassign") && (
             <Button onClick={() => setAction("reassign")}>{data.ownerMembershipId ? "Reassign…" : "Assign…"}</Button>
@@ -205,6 +228,16 @@ export function DealDetail() {
         </div>
       )}
 
+      <StageDialog
+        workspaceId={workspaceId}
+        deal={data}
+        pipeline={pipeline}
+        stagesFailed={pipelines.isError ? () => void pipelines.refetch() : null}
+        currency={currency}
+        mode={stageMode}
+        onClose={() => setAction(null)}
+        onDone={done}
+      />
       <DealFormDialog
         workspaceId={workspaceId}
         deal={data}
@@ -594,7 +627,14 @@ function DealHistory({ workspaceId, dealId, currency }: { workspaceId: string; d
               {entry.previousAmount !== null
                 ? `${formatMoney(entry.previousAmount, currency)} → ${formatMoney(entry.amount, currency)}`
                 : formatMoney(entry.amount, currency)}
+              {entry.closingAmount !== null && ` · closed at ${formatMoney(entry.closingAmount, currency)}`}
             </p>
+            {entry.lostReason !== null && (
+              <p className="m-0 text-sm whitespace-pre-line [overflow-wrap:anywhere]">
+                <span className="text-ink-muted">Reason: </span>
+                {entry.lostReason}
+              </p>
+            )}
             <p className="m-0 text-xs text-ink-muted [overflow-wrap:anywhere]">
               {entry.changedBy ? (entry.changedBy.name ?? "A former member") : "System"} · <time dateTime={entry.changedAt}>{timeFormat.format(new Date(entry.changedAt))}</time>
             </p>

@@ -44,8 +44,10 @@ export function formatMoney(amount: string | number, currency: string): string {
 
 const dealMessages: Record<string, string> = {
   VERSION_CONFLICT: "Someone else changed this deal. Your changes were not saved. The latest version is shown.",
-  DEAL_CLOSED: "This deal is closed, so its amount can't change. Reopen it first.",
-  STAGE_NOT_OPEN: "Deals start in an Open stage. Choose another stage.",
+  DEAL_CLOSED: "This deal is closed. Reopen it first. The latest version is shown.",
+  DEAL_NOT_CLOSED: "This deal is already open. The latest version is shown.",
+  DEAL_ARCHIVED: "This deal is archived. Restore it first.",
+  STAGE_NOT_OPEN: "Choose an Open stage.",
   STAGE_ARCHIVED: "This stage or its pipeline was archived meanwhile. Choose another stage.",
   STAGE_NOT_IN_PIPELINE: "This stage is not in the chosen pipeline. Choose the stage again.",
   COMPANY_ARCHIVED: "This company is archived. Restore it or choose another one.",

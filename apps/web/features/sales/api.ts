@@ -60,6 +60,7 @@ export type DealHistoryEntry = Schema["DealHistoryEntry"];
 export type DealHistoryPage = Schema["DealHistoryResponse"];
 export type CreateDealBody = Schema["CreateDealInput"];
 export type UpdateDealBody = Schema["UpdateDealInput"];
+export type MoveDealBody = Omit<Schema["MoveDealInput"], "expectedVersion">;
 
 export const pageSizes = [20, 30, 50] as const;
 export type PageSize = (typeof pageSizes)[number];
@@ -114,6 +115,17 @@ export const dealsApi = {
     request<Schema["DealResponse"]>(`${deal(workspaceId, target.id)}/contacts/${contactId}`, {
       method: "PUT",
       body: { expectedVersion: target.version, isPrimary, relationshipLabel },
+    }).then((r) => r.data),
+  /** `moveDeal`: an Open target moves the deal; a Won or Lost target closes it (M05-C04). */
+  move: (workspaceId: string, target: Deal, body: MoveDealBody) =>
+    request<Schema["DealResponse"]>(`${deal(workspaceId, target.id)}/move`, {
+      method: "POST",
+      body: { expectedVersion: target.version, ...body },
+    }).then((r) => r.data),
+  reopen: (workspaceId: string, target: Deal, targetStageId: string) =>
+    request<Schema["DealResponse"]>(`${deal(workspaceId, target.id)}/reopen`, {
+      method: "POST",
+      body: { expectedVersion: target.version, targetStageId },
     }).then((r) => r.data),
   removeContact: (workspaceId: string, target: Deal, contactId: string) =>
     request<void>(`${deal(workspaceId, target.id)}/contacts/${contactId}?expectedVersion=${target.version}`, { method: "DELETE" }),
