@@ -3,61 +3,77 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import type { components } from "@folio/contracts";
 import { forgotInput } from "@folio/contracts/auth";
-import { AuthLayout } from "../../features/auth/auth-layout";
-import { useAccountMutation } from "../../features/auth/mutation";
-import { authMessage } from "../../features/auth/transport";
+import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
+import { SubmitButton } from "../../components/shared/submit-button";
+import { AuthFooter, AuthLayout } from "../../features/auth/auth-layout";
+import { AuthStatusView } from "../../features/auth/auth-status-view";
+import { fieldChecker, rules } from "../../features/auth/field-check";
+import { useAccountMutation } from "../../features/auth/mutation";
+import { authMessage, authReference } from "../../features/auth/transport";
 
 export default function ForgotPassword() {
   const mutation = useAccountMutation();
+  const form = useForm<components["schemas"]["ForgotPasswordInput"]>({ defaultValues: { email: "" } });
   const {
-    register,
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<components["schemas"]["ForgotPasswordInput"]>();
+  } = form;
+  const checked = fieldChecker(form);
+  if (mutation.isSuccess)
+    // The same answer for every address (verified, unverified or unknown), so this page never reveals an account.
+    return (
+      <AuthLayout mode="recovery">
+        <AuthStatusView
+          tone="info"
+          title="Check your inbox"
+          focusHeading
+          message="If this email belongs to a verified account, you’ll receive a reset link. It expires in 30 minutes."
+          actions={
+            <Link className="secondary-action" href="/login">
+              Back to sign in
+            </Link>
+          }
+        />
+      </AuthLayout>
+    );
   return (
-    <AuthLayout mode="recovery">
-      <h1>{mutation.isSuccess ? "Check your inbox" : "Forgot your password?"}</h1>
-      {mutation.isSuccess ? (
-        <div className="auth-actions">
-          <p role="status">
-            If this email belongs to a verified account, you’ll receive a reset link. It expires in 30
-            minutes.
-          </p>
-          <Link href="/login">Return to sign in</Link>
-        </div>
-      ) : (
-        <>
-          <p className="auth-intro">Enter the email address you use for Folio CRM.</p>
-          <form
-            noValidate
-            onSubmit={handleSubmit((values) => {
-              const result = forgotInput.safeParse(values);
-              if (!result.success) {
-                setError("email", { message: "Enter a valid email address." }, { shouldFocus: true });
-                return;
-              }
-              mutation.mutate({ route: "forgot-password", input: result.data });
-            })}
-          >
-            <FormField
-              id="email"
-              label="Email"
-              type="email"
-              autoComplete="email"
-              required
-              {...register("email")}
-              error={errors.email?.message}
-            />
-            {mutation.isError && <p role="alert">{authMessage(mutation.error)}</p>}
-            <button className="primary-action" disabled={mutation.isPending} type="submit">
-              {mutation.isPending ? "Sending…" : "Send reset link"}
-            </button>
-            <Link href="/login">Return to sign in</Link>
-          </form>
-        </>
-      )}
+    <AuthLayout
+      mode="recovery"
+      title="Forgot your password?"
+      description="Enter the email address you use for Folio CRM and we’ll send you a link to reset your password."
+    >
+      <form
+        noValidate
+        onSubmit={handleSubmit((values) => {
+          const result = forgotInput.safeParse(values);
+          if (!result.success) {
+            setError("email", { message: "Enter a valid email address." }, { shouldFocus: true });
+            return;
+          }
+          mutation.mutate({ route: "forgot-password", input: result.data });
+        })}
+      >
+        {mutation.isError && <ErrorState message={authMessage(mutation.error)} requestId={authReference(mutation.error)} />}
+        <FormField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+          {...checked("email", rules.email)}
+          error={errors.email?.message}
+        />
+        <SubmitButton pending={mutation.isPending} pendingLabel="Sending…">
+          Send reset link
+        </SubmitButton>
+      </form>
+      <AuthFooter>
+        Remembered it? <Link href="/login">Back to sign in</Link>
+      </AuthFooter>
     </AuthLayout>
   );
 }

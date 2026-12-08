@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { verification } from "@folio/contracts/auth";
-import { useAccountMutation } from "../../features/auth/mutation";
+import { ErrorState } from "../../components/shared/error-state";
 import { AuthLayout } from "../../features/auth/auth-layout";
-import { authMessage, AuthFailure } from "../../features/auth/transport";
+import { AuthStatusView } from "../../features/auth/auth-status-view";
+import { useAccountMutation } from "../../features/auth/mutation";
+import { authMessage, authReference, AuthFailure } from "../../features/auth/transport";
 
 export default function Verify() {
   const [token, setToken] = useState<string | null>(null);
@@ -21,63 +23,97 @@ export default function Verify() {
   }, []);
   return (
     <AuthLayout mode="verify">
-      <h1>{verified ? "Verification complete" : "Verify your email"}</h1>
-      <div className="auth-actions">
-        {token === null ? (
-          <p role="status">Reading verification link…</p>
-        ) : verified ? (
-          <>
-            <p role="status">Your email is verified.</p>
+      {token === null ? (
+        <>
+          <h1>Verify your email</h1>
+          <p role="status" className="auth-intro">
+            Reading verification link…
+          </p>
+        </>
+      ) : verified ? (
+        <AuthStatusView
+          tone="success"
+          title="Email verified"
+          focusHeading
+          message="Your email is verified."
+          actions={
             <Link className="primary-action" href="/login">
               Sign in
             </Link>
-          </>
-        ) : !token ? (
-          <>
-            <p role="alert">Open the complete verification link from your email.</p>
-            <Link href="/register">Go to registration</Link>
-          </>
-        ) : (
-          <ConfirmEmail
-            key={token}
-            token={token}
-            onVerified={() => {
-              window.history.replaceState(null, "", "/verify");
-              setToken("");
-              setVerified(true);
-            }}
-          />
-        )}
-      </div>
+          }
+        />
+      ) : !token ? (
+        <AuthStatusView
+          tone="error"
+          title="This verification link is incomplete"
+          message="Open the complete verification link from your email."
+          actions={
+            <Link className="secondary-action" href="/register">
+              Go to registration
+            </Link>
+          }
+        />
+      ) : (
+        <ConfirmEmail
+          key={token}
+          token={token}
+          onVerified={() => {
+            window.history.replaceState(null, "", "/verify");
+            setToken("");
+            setVerified(true);
+          }}
+        />
+      )}
     </AuthLayout>
   );
 }
 
 function ConfirmEmail({ token, onVerified }: { token: string; onVerified: () => void }) {
   const mutation = useAccountMutation();
-  const invalid = mutation.error instanceof AuthFailure && mutation.error.code === "INVALID_VERIFICATION";
+  if (mutation.error instanceof AuthFailure && mutation.error.code === "INVALID_VERIFICATION")
+    // Invalid, expired and already used look the same. An account verified earlier can sign in; otherwise the person
+    // registers again, which sends a fresh link.
+    return (
+      <AuthStatusView
+        tone="error"
+        title="This verification link can’t be used"
+        focusHeading
+        message={authMessage(mutation.error)}
+        actions={
+          <>
+            <Link className="primary-action" href="/login">
+              Sign in
+            </Link>
+            <Link className="secondary-action" href="/register">
+              Return to registration
+            </Link>
+          </>
+        }
+      />
+    );
   return (
     <>
-      {!invalid && <p>Confirm that you created this Folio CRM account.</p>}
-      {mutation.isError && <p role="alert">{authMessage(mutation.error)}</p>}
-      {invalid ? (
-        <>
-          <Link className="primary-action" href="/login">
-            Sign in
-          </Link>
-          <Link href="/register">Return to registration</Link>
-        </>
-      ) : (
+      <header className="auth-header">
+        <h1>Verify your email</h1>
+        <p className="auth-intro">Confirm that you created this Folio CRM account.</p>
+      </header>
+      <div className="auth-actions">
+        {mutation.isError && <ErrorState message={authMessage(mutation.error)} requestId={authReference(mutation.error)} />}
         <button
           className="primary-action"
           type="button"
           disabled={mutation.isPending}
           onClick={() => mutation.mutate({ route: "verify", input: { token } }, { onSuccess: onVerified })}
         >
+          {mutation.isPending && <span className="button-spinner" aria-hidden="true" />}
           {mutation.isPending ? "Verifying…" : mutation.isError ? "Try again" : "Verify email"}
         </button>
-      )}
-      {mutation.isPending && <span role="status">Checking link…</span>}
+        {mutation.isPending && (
+          <span role="status" className="sr-only">
+            Checking link…
+          </span>
+        )}
+      </div>
     </>
   );
 }

@@ -1,44 +1,42 @@
 "use client";
-import { useState, type ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { PasswordInput } from "./password-input";
 
 type Props = ComponentProps<"input"> & {
   id: string;
   label: string;
   error?: string | undefined;
   /** Guidance shown under the field; an error replaces it while it shows. A `required` field shows a red `*` (D55). */
-  hint?: string | undefined;
+  hint?: ReactNode;
+  /** A link or button on the label's row, end-aligned (such as "Forgot password?"). It follows the label in tab order. */
+  labelAction?: ReactNode;
 };
-export function FormField({ id, label, error, hint, type, ...props }: Props) {
-  const [visible, setVisible] = useState(false);
-  const password = type === "password";
+export function FormField({ id, label, error, hint, labelAction, type, ...props }: Props) {
+  const describedBy =
+    [props["aria-describedby"], hint && !error && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") ||
+    undefined;
+  const labelElement = (
+    <label htmlFor={id} className={props.required ? "label-required" : undefined}>
+      {label}
+    </label>
+  );
   return (
     <div className="field">
-      <label htmlFor={id} className={props.required ? "label-required" : undefined}>
-        {label}
-      </label>
-      <div className="field-control">
-        <input
-          {...props}
-          id={id}
-          type={password && visible ? "text" : type}
-          aria-invalid={Boolean(error)}
-          aria-describedby={
-            [props["aria-describedby"], hint && !error && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined
-          }
-        />
-        {password && (
-          <button
-            className="password-toggle"
-            type="button"
-            aria-controls={id}
-            aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`}
-            disabled={props.disabled}
-            onClick={() => setVisible(!visible)}
-          >
-            {visible ? "Hide" : "Show"}
-          </button>
-        )}
-      </div>
+      {labelAction ? (
+        <div className="field-label-row">
+          {labelElement}
+          {labelAction}
+        </div>
+      ) : (
+        labelElement
+      )}
+      {type === "password" ? (
+        <PasswordInput {...props} id={id} label={label} aria-invalid={Boolean(error)} aria-describedby={describedBy} />
+      ) : (
+        <div className="field-control">
+          <input {...props} id={id} type={type} aria-invalid={Boolean(error)} aria-describedby={describedBy} />
+        </div>
+      )}
       {hint && !error && (
         <span className="field-hint" id={`${id}-hint`}>
           {hint}

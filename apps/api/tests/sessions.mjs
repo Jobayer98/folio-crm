@@ -84,11 +84,11 @@ export async function checkSessions({ page, password, api, web, post, headers, s
   await checkAuthLayout(page, "login");
   await page.setViewportSize({ width: 1828, height: 860 });
   const brand = await page.locator(".auth-brand").boundingBox();
-  assert.ok(brand && Math.abs(brand.width / 1828 - 0.436) < 0.01);
+  assert.ok(brand && Math.abs(brand.width / 1828 - 0.4) < 0.01);
   await page.setViewportSize({ width: 320, height: 680 });
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(randomUUID());
-  await page.getByRole("button", { name: "Login" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByRole("alert").getByText("Unable to authenticate with these credentials.").waitFor();
   await page.getByLabel("Password", { exact: true }).fill(password);
   let releaseLogin;
@@ -110,7 +110,7 @@ export async function checkSessions({ page, password, api, web, post, headers, s
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await tab.getByRole("button", { name: "Sign out" }).click();
     await Promise.all(
-      [page, tab].map((p) => p.getByRole("button", { name: "Login", exact: true }).waitFor()),
+      [page, tab].map((p) => p.getByRole("button", { name: "Sign in", exact: true }).waitFor()),
     );
   } finally {
     await tab.close();

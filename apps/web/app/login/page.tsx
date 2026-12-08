@@ -4,16 +4,20 @@ import type { components } from "@folio/contracts";
 import { loginInput } from "@folio/contracts/auth";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useForm } from "react-hook-form";
+import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
+import { SubmitButton } from "../../components/shared/submit-button";
+import { AuthFooter, AuthLayout } from "../../features/auth/auth-layout";
+import { fieldChecker, rules } from "../../features/auth/field-check";
 import { loadSession, type SessionAction } from "../../features/auth/session";
-import { AuthLayout } from "../../features/auth/auth-layout";
-import { authMessage } from "../../features/auth/transport";
+import { authMessage, authReference } from "../../features/auth/transport";
 
 type Identity = components["schemas"]["IdentityData"];
 export default function Login() {
   const [identity, setIdentity] = useState<Identity | null>();
   const [pending, setPending] = useState(true);
   const [error, setErrorMessage] = useState("");
+  const [reference, setReference] = useState<string | undefined>();
   // An invitee sent here from /invitations/accept carries the link secret in the fragment, never in the query.
   const [invitation, setInvitation] = useState<string | null>(null);
   useEffect(() => {
@@ -21,21 +25,27 @@ export default function Login() {
     setInvitation(value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : null);
   }, []);
   const task = useRef<AbortController | null>(null);
+  // The kind of the request in flight: a second sign in or sign out while one is pending is ignored, not restarted.
+  const taskKind = useRef<SessionAction["kind"] | null>(null);
   const channel = useRef<BroadcastChannel | null>(null);
+  const form = useForm<components["schemas"]["LoginInput"]>();
   const {
-    register,
     handleSubmit,
     reset,
     setError,
     formState: { errors },
-  } = useForm<components["schemas"]["LoginInput"]>();
+  } = form;
+  const checked = fieldChecker(form);
   const run = useCallback(
     async (action: SessionAction) => {
+      if (action.kind !== "restore" && task.current && taskKind.current === action.kind) return;
       task.current?.abort();
       const controller = new AbortController();
       task.current = controller;
+      taskKind.current = action.kind;
       setPending(true);
       setErrorMessage("");
+      setReference(undefined);
       if (action.kind === "restore") setIdentity(undefined);
       try {
         const user = await loadSession(action, controller.signal);
@@ -46,12 +56,15 @@ export default function Login() {
           channel.current?.postMessage("identity-changed");
         }
       } catch (cause) {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
           setErrorMessage(authMessage(cause));
+          setReference(authReference(cause));
+        }
       } finally {
         if (!controller.signal.aborted) {
           setPending(false);
           task.current = null;
+          taskKind.current = null;
         }
       }
     },
@@ -87,9 +100,21 @@ export default function Login() {
     return () => clearTimeout(timer);
   }, [identity, run]);
   return (
-    <AuthLayout mode="login">
-      <h1>{identity ? "Your account" : "Sign in to CRM"}</h1>
-      {error && <p role="alert">{error}</p>}
+    <AuthLayout
+      mode="login"
+      title={identity ? "You’re signed in" : "Sign in"}
+      description={
+        identity ? (
+          <span role="status">
+            Signed in as {identity.name} ({identity.email}).
+          </span>
+        ) : invitation ? (
+          "Sign in to continue to your invitation."
+        ) : (
+          "Welcome back. Enter your details to continue to your workspace."
+        )
+      }
+    >
       {identity === undefined ? (
         pending ? (
           <div className="auth-actions">
@@ -97,62 +122,70 @@ export default function Login() {
             <div className="auth-loading" aria-hidden="true"><span /><span /></div>
           </div>
         ) : (
-          <button className="primary-action" type="button" onClick={() => void run({ kind: "restore" })}>
-            Retry session check
-          </button>
+          <div className="auth-actions">
+            {error && <ErrorState message={error} requestId={reference} />}
+            <button className="primary-action" type="button" onClick={() => void run({ kind: "restore" })}>
+              Retry session check
+            </button>
+          </div>
         )
       ) : identity ? (
-        <>
-          <p role="status">
-            Signed in as {identity.name} ({identity.email}).
-          </p>
+        <div className="auth-actions">
+          {error && <ErrorState message={error} requestId={reference} />}
           <Link className="primary-action" href={invitation ? `/invitations/accept#token=${invitation}` : "/workspaces"}>
             {invitation ? "Continue to your invitation" : "Continue to your workspace"}
           </Link>
           <button className="secondary-action" type="button" disabled={pending} onClick={() => void run({ kind: "logout" })}>
             {pending ? "Signing out…" : "Sign out"}
           </button>
-        </>
+        </div>
       ) : (
-        <form
-          noValidate
-          onSubmit={handleSubmit((values) => {
-            const result = loginInput.safeParse(values);
-            if (!result.success) {
-              result.error.issues.forEach((issue, i) => {
-                const key = issue.path[0];
-                if (key === "email" || key === "password")
-                  setError(key, { message: issue.message }, { shouldFocus: i === 0 });
-              });
-              return;
-            }
-            void run({ kind: "login", input: result.data });
-          })}
-        >
-          <FormField
-            id="email"
-            label="Email"
-            type="email"
-            autoComplete="username"
-            required
-            {...register("email")}
-            error={errors.email?.message}
-          />
-          <FormField
-            id="password"
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            required
-            {...register("password")}
-            error={errors.password?.message}
-          />
-          <button className="primary-action" type="submit" disabled={pending}>
-            {pending ? "Signing in…" : "Login"}
-          </button>
-          <Link href="/register">Create an account</Link>
-          <Link href="/forgot-password">Forgot password?</Link>
-        </form>
+        <>
+          <form
+            noValidate
+            onSubmit={handleSubmit((values) => {
+              const result = loginInput.safeParse(values);
+              if (!result.success) {
+                result.error.issues.forEach((issue, i) => {
+                  const key = issue.path[0];
+                  if (key === "email" || key === "password")
+                    setError(key, { message: issue.message }, { shouldFocus: i === 0 });
+                });
+                return;
+              }
+              void run({ kind: "login", input: result.data });
+            })}
+          >
+            {error && <ErrorState message={error} requestId={reference} />}
+            <FormField
+              id="email"
+              label="Email"
+              type="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              {...checked("email", rules.email)}
+              error={errors.email?.message}
+            />
+            <FormField
+              id="password"
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              required
+              labelAction={<Link href="/forgot-password">Forgot password?</Link>}
+              {...checked("password", rules.currentPassword)}
+              error={errors.password?.message}
+            />
+            <SubmitButton pending={pending} pendingLabel="Signing in…">
+              Sign in
+            </SubmitButton>
+          </form>
+          <AuthFooter>
+            New to Folio CRM? <Link href="/register">Create account</Link>
+          </AuthFooter>
+        </>
       )}
     </AuthLayout>
   );

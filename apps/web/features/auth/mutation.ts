@@ -13,6 +13,9 @@ type Action =
 export function useAccountMutation() {
   const [client] = useState(() => new QueryClient());
   const pending = useRef<AbortController | null>(null);
+  // Set synchronously on submit, so a second submit in the same render (double click, Enter twice) is ignored
+  // instead of aborting and replacing the first request after the server may already have acted on it.
+  const inFlight = useRef(false);
   useEffect(
     () => () => {
       pending.current?.abort();
@@ -20,8 +23,11 @@ export function useAccountMutation() {
     },
     [client],
   );
-  return useMutation(
+  const mutation = useMutation(
     {
+      onSettled: () => {
+        inFlight.current = false;
+      },
       retry: false,
       networkMode: "always",
       gcTime: 0,
@@ -43,4 +49,10 @@ export function useAccountMutation() {
     },
     client,
   );
+  const mutate: typeof mutation.mutate = (action, options) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    mutation.mutate(action, options);
+  };
+  return { ...mutation, mutate };
 }

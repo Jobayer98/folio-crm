@@ -8,6 +8,13 @@ export async function checkAuthLayout(page, route) {
     const main = page.getByRole("main");
     await main.waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    // The brand panel shows from 768 px; below it, the logo sits above the form instead.
+    assert.equal(await page.locator(".auth-brand").isVisible(), width >= 768, `${route} brand panel at ${width}`);
+    assert.equal(await page.locator(".auth-logo--compact").isVisible(), width < 768, `${route} compact logo at ${width}`);
+    // Form column at most 26rem (416 px); page heading 28 to 32 px.
+    assert.ok((await page.locator(".auth-content").boundingBox()).width <= 416.5, `${route} form width at ${width}`);
+    const heading = await page.locator("h1").evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+    assert.ok(heading >= 28 && heading <= 32, `${route} heading ${heading}px at ${width}`);
     if (route === "login" || route === "register") {
       const email = page.getByLabel("Email", { exact: true });
       await email.waitFor();

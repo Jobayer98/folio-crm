@@ -36,7 +36,7 @@ test("web serves the Folio home page", async (t) => {
   const origin = await startServer(t, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"], "apps/web", /Ready in/i);
   const response = await fetch(origin);
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /<h1>Folio CRM<\/h1>/);
+  assert.match(await response.text(), /<h1>Welcome to Folio CRM<\/h1>/);
 });
 
 test("API starts and rejects an unknown route", async (t) => {

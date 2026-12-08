@@ -12,16 +12,45 @@ const messages = new Map([
   ["INVALID_INPUT", "Check your details and try again."],
 ]);
 
+// Codes the user can act on from the message alone; other failures also show the request reference for support.
+const selfExplanatory = new Set([
+  "INVALID_RESET",
+  "INVALID_VERIFICATION",
+  "REGISTRATION_CONFLICT",
+  "UNAUTHORIZED",
+  "RATE_LIMITED",
+  "INVALID_INPUT",
+]);
+
 export class AuthFailure extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly requestId?: string,
+    /** Seconds from the server's Retry-After header on a 429. */
+    readonly retryAfter?: number,
+  ) {
     super(messages.get(code) ?? "Could not complete the request. Please try again.");
   }
 }
 
+function waitText(seconds: number) {
+  const minutes = Math.ceil(seconds / 60);
+  return minutes <= 1 ? "about a minute" : `about ${minutes} minutes`;
+}
+
 export function authMessage(error: unknown) {
-  if (error instanceof AuthFailure) return error.message;
+  if (error instanceof AuthFailure) {
+    if (error.code === "RATE_LIMITED" && error.retryAfter)
+      return `Too many attempts. Try again in ${waitText(error.retryAfter)}.`;
+    return error.message;
+  }
   if (error instanceof TypeError) return "Check your connection and try again.";
   return "Could not complete the request. Please try again.";
+}
+
+/** The request reference to show with an error, for failures the user cannot fix by changing their input. */
+export function authReference(error: unknown) {
+  return error instanceof AuthFailure && !selfExplanatory.has(error.code) ? error.requestId : undefined;
 }
 export async function submitAuth(
   route: "login" | "refresh" | "logout" | "register" | "verify" | "forgot-password" | "reset-password",
@@ -50,5 +79,10 @@ export async function submitAuth(
 export async function checkResponse(response: Response) {
   if (response.ok) return;
   const body: Schema["AuthError"] | null = await response.json().catch(() => null);
-  throw new AuthFailure(body?.error?.code ?? "UNKNOWN");
+  const retryAfter = Number(response.headers.get("Retry-After"));
+  throw new AuthFailure(
+    body?.error?.code ?? "UNKNOWN",
+    typeof body?.error?.requestId === "string" ? body.error.requestId : undefined,
+    Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+  );
 }

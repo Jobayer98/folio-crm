@@ -1,0 +1,34 @@
+"use client";
+import { Eye, EyeOff } from "lucide-react";
+import { useState, type ComponentProps } from "react";
+
+type Props = Omit<ComponentProps<"input">, "type"> & {
+  id: string;
+  /** The field's visible label, used to name the visibility button ("Show password", "Show new password"). */
+  label: string;
+};
+
+/**
+ * A password input with its own visibility button. The button is a native button outside the input's value, so it
+ * works by keyboard (Space and Enter), names its effect, and never submits the form. Each field toggles on its own.
+ */
+export function PasswordInput({ id, label, disabled, ...props }: Props) {
+  const [visible, setVisible] = useState(false);
+  const name = `${visible ? "Hide" : "Show"} ${label.toLowerCase()}`;
+  return (
+    <div className="field-control">
+      <input {...props} id={id} disabled={disabled} type={visible ? "text" : "password"} />
+      <button
+        className="password-toggle"
+        type="button"
+        aria-controls={id}
+        aria-label={name}
+        title={name}
+        disabled={disabled}
+        onClick={() => setVisible(!visible)}
+      >
+        {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}

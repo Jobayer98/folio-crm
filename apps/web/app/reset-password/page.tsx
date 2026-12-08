@@ -3,10 +3,21 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { resetInput, verification } from "@folio/contracts/auth";
-import { AuthLayout } from "../../features/auth/auth-layout";
-import { useAccountMutation } from "../../features/auth/mutation";
-import { AuthFailure, authMessage } from "../../features/auth/transport";
+import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
+import { SubmitButton } from "../../components/shared/submit-button";
+import { AuthFooter, AuthLayout } from "../../features/auth/auth-layout";
+import { AuthStatusView } from "../../features/auth/auth-status-view";
+import { fieldChecker, rules } from "../../features/auth/field-check";
+import { useAccountMutation } from "../../features/auth/mutation";
+import { PasswordRequirements } from "../../features/auth/password-requirements";
+import { AuthFailure, authMessage, authReference } from "../../features/auth/transport";
+
+const requestLink = (
+  <Link className="primary-action" href="/forgot-password">
+    Request a new link
+  </Link>
+);
 
 export default function ResetPassword() {
   const [token, setToken] = useState<string | null>(null);
@@ -25,21 +36,32 @@ export default function ResetPassword() {
   }, []);
   return (
     <AuthLayout mode="recovery">
-      <h1>{complete ? "Password updated" : "Reset your password"}</h1>
       {complete ? (
-        <div className="auth-actions">
-          <p role="status">Sign in again with your new password.</p>
-          <Link href="/login" className="primary-action">
-            Sign in
-          </Link>
-        </div>
+        <AuthStatusView
+          tone="success"
+          title="Password updated"
+          focusHeading
+          message="You’ve been signed out on all devices. Sign in again with your new password."
+          actions={
+            <Link href="/login" className="primary-action">
+              Sign in
+            </Link>
+          }
+        />
       ) : token === null ? (
-        <p role="status">Reading reset link…</p>
+        <>
+          <h1>Reset your password</h1>
+          <p role="status" className="auth-intro">
+            Reading reset link…
+          </p>
+        </>
       ) : !token ? (
-        <div className="auth-actions">
-          <p role="alert">Open the complete reset link from your email.</p>
-          <Link href="/forgot-password">Request a new link</Link>
-        </div>
+        <AuthStatusView
+          tone="error"
+          title="This reset link is incomplete"
+          message="Open the complete reset link from your email."
+          actions={requestLink}
+        />
       ) : (
         <ResetForm
           key={token}
@@ -60,24 +82,33 @@ export default function ResetPassword() {
 
 function ResetForm({ token, onComplete }: { token: string; onComplete: () => void }) {
   const mutation = useAccountMutation();
+  const form = useForm<{ password: string; confirmation: string }>({
+    defaultValues: { password: "", confirmation: "" },
+  });
   const {
-    register,
     handleSubmit,
     setError,
+    getValues,
+    watch,
     formState: { errors },
-  } = useForm<{ password: string; confirmation: string }>();
+  } = form;
+  const checked = fieldChecker(form);
   if (mutation.error instanceof AuthFailure && mutation.error.code === "INVALID_RESET")
     return (
-      <div className="auth-actions">
-        <p role="alert">{authMessage(mutation.error)}</p>
-        <Link href="/forgot-password">Request a new link</Link>
-      </div>
+      <AuthStatusView
+        tone="error"
+        title="This reset link can’t be used"
+        focusHeading
+        message={authMessage(mutation.error)}
+        actions={requestLink}
+      />
     );
   return (
     <>
-      <p className="auth-intro">
-        Choose a password of 12 to 128 characters. Updating it signs you out on all devices.
-      </p>
+      <header className="auth-header">
+        <h1>Reset your password</h1>
+        <p className="auth-intro">Choose a new password. Updating it signs you out on all devices.</p>
+      </header>
       <form
         noValidate
         onSubmit={handleSubmit(({ password, confirmation }) => {
@@ -93,13 +124,15 @@ function ResetForm({ token, onComplete }: { token: string; onComplete: () => voi
           mutation.mutate({ route: "reset-password", input: result.data }, { onSuccess: onComplete });
         })}
       >
+        {mutation.isError && <ErrorState message={authMessage(mutation.error)} requestId={authReference(mutation.error)} />}
         <FormField
           id="password"
           label="New password"
           type="password"
           autoComplete="new-password"
           required
-          {...register("password")}
+          hint={<PasswordRequirements value={watch("password")} />}
+          {...checked("password", rules.newPassword)}
           error={errors.password?.message}
         />
         <FormField
@@ -108,14 +141,19 @@ function ResetForm({ token, onComplete }: { token: string; onComplete: () => voi
           type="password"
           autoComplete="new-password"
           required
-          {...register("confirmation")}
+          {...checked(
+            "confirmation",
+            rules.matches(() => getValues("password")),
+          )}
           error={errors.confirmation?.message}
         />
-        {mutation.isError && <p role="alert">{authMessage(mutation.error)}</p>}
-        <button className="primary-action" type="submit" disabled={mutation.isPending}>
-          {mutation.isPending ? "Updating…" : "Update password"}
-        </button>
+        <SubmitButton pending={mutation.isPending} pendingLabel="Updating…">
+          Update password
+        </SubmitButton>
       </form>
+      <AuthFooter>
+        <Link href="/login">Back to sign in</Link>
+      </AuthFooter>
     </>
   );
 }
