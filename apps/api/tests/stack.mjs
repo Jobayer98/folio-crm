@@ -121,6 +121,8 @@ export async function startStack(t, database, { mail: withMail = false } = {}) {
     exec("docker", ["exec", redis.getId(), "redis-cli", "--no-auth-warning", "-a", credentials.REDIS_PASSWORD, ...args]);
   return {
     admin,
+    /** A second migrator connection, for a test that holds a transaction open on one while it watches from the other. */
+    adminSession: () => connect("folio_migrator", credentials.MIGRATION_PASSWORD),
     appRole,
     user,
     workspace,

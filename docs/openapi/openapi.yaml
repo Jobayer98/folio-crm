@@ -117,6 +117,8 @@ paths:
     $ref: "./modules/sales/paths.yaml#/stage"
   "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/stages/{stageId}/restore":
     $ref: "./modules/sales/paths.yaml#/stageRestore"
+  "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/board":
+    $ref: "./modules/sales/paths.yaml#/pipelineBoard"
   "/api/v1/workspaces/{workspaceId}/deals":
     $ref: "./modules/sales/paths.yaml#/deals"
   "/api/v1/workspaces/{workspaceId}/deals/{dealId}":
@@ -127,6 +129,8 @@ paths:
     $ref: "./modules/sales/paths.yaml#/dealMove"
   "/api/v1/workspaces/{workspaceId}/deals/{dealId}/reopen":
     $ref: "./modules/sales/paths.yaml#/dealReopen"
+  "/api/v1/workspaces/{workspaceId}/deals/{dealId}/reorder":
+    $ref: "./modules/sales/paths.yaml#/dealReorder"
   "/api/v1/workspaces/{workspaceId}/deals/{dealId}/contacts/{contactId}":
     $ref: "./modules/sales/paths.yaml#/dealContact"
   "/api/v1/workspaces/{workspaceId}/deals/{dealId}/history":

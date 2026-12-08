@@ -238,18 +238,58 @@ export const lostReason = z
   .transform((value) => value.replace(/\r\n?/g, "\n").trim())
   .refine((value) => value.length > 0 && Array.from(value).length <= 500 && !controlExceptNewline(value), lostReasonMessage);
 
-/** `moveDeal`: the target stage; closingAmount and lostReason apply to a Won or Lost target only. */
-export const moveDealInput = z.strictObject({
-  expectedVersion: version,
-  targetStageId: uuid("Choose a stage."),
-  closingAmount: amount.optional(),
-  lostReason: lostReason.optional(),
-});
+const neighbour = uuid("Choose a deal.").optional();
+const distinctNeighbours = (input: { afterDealId?: string | undefined; beforeDealId?: string | undefined }) =>
+  input.afterDealId === undefined || input.afterDealId !== input.beforeDealId;
+const neighbourMessage = { message: "A deal can't be both above and below.", path: ["beforeDealId"] };
+
+/**
+ * `moveDeal`: the target stage; closingAmount and lostReason apply to a Won or Lost target only; afterDealId (the card
+ * above) and beforeDealId (the card below) place the deal in an Open target (M05-C05).
+ */
+export const moveDealInput = z
+  .strictObject({
+    expectedVersion: version,
+    targetStageId: uuid("Choose a stage."),
+    closingAmount: amount.optional(),
+    lostReason: lostReason.optional(),
+    afterDealId: neighbour,
+    beforeDealId: neighbour,
+  })
+  .refine(distinctNeighbours, neighbourMessage);
 export type MoveDealInput = z.infer<typeof moveDealInput>;
 
 /** `reopenDeal`: the Open stage the closed deal returns to. */
 export const reopenDealInput = z.strictObject({ expectedVersion: version, targetStageId: uuid("Choose a stage.") });
 export type ReopenDealInput = z.infer<typeof reopenDealInput>;
+
+/** `reorderDeal`: the cards above and below the new place within the stage; at least one (BR-SAL-019). */
+export const reorderDealInput = z
+  .strictObject({ expectedVersion: version, afterDealId: neighbour, beforeDealId: neighbour })
+  .refine((input) => input.afterDealId !== undefined || input.beforeDealId !== undefined, {
+    message: "Say which card the deal goes above or below.",
+  })
+  .refine(distinctNeighbours, neighbourMessage);
+export type ReorderDealInput = z.infer<typeof reorderDealInput>;
+
+/** Cards per board column page (Sales §G: 50 by default, at most 100). */
+export const boardPage = { default: 50, max: 100 } as const;
+
+/** `getBoard` query string: one column (stageId or state) with cursor, or every column. */
+export const boardQuery = z
+  .strictObject({
+    stageId: uuid("Choose a stage.").optional(),
+    state: z.enum(["won", "lost"]).optional(),
+    cursor: recordFields.cursor,
+    limit: recordFields.limit,
+    owner: recordFields.owner,
+  })
+  .refine((query) => query.stageId === undefined || query.state === undefined, { message: "Use either stageId or state.", path: ["state"] })
+  .refine((query) => query.cursor === undefined || query.stageId !== undefined || query.state !== undefined, {
+    message: "A cursor continues one column: give its stageId or state.",
+    path: ["cursor"],
+  });
+export type BoardQuery = z.infer<typeof boardQuery>;
 
 /** Single-field rules for the close dialog. */
 export const closeFieldRules = { closingAmount: amount, lostReason };

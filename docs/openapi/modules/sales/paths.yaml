@@ -748,15 +748,17 @@ dealMove:
     description: >-
       Workspace-scoped command for deals.update on an open deal in the caller's scope (REQ-SAL-006, REQ-SAL-007).
       targetStageId must be an active stage of the deal's own pipeline (400 STAGE_NOT_IN_PIPELINE, 400 STAGE_ARCHIVED,
-      BR-SAL-002, BR-SAL-027). An Open target moves the deal, places it last in that stage and appends a
-      STAGE_CHANGED history entry (audited as deal.moved). A Won or Lost target closes the deal: closingAmount
+      BR-SAL-002, BR-SAL-027). An Open target moves the deal and appends a STAGE_CHANGED history entry (audited as
+      deal.moved); it is placed between afterDealId (the card above) and beforeDealId (the card below) when given,
+      otherwise last. Neighbours follow the reorderDeal rules (409 STALE_NEIGHBOUR); they are refused for a Won or
+      Lost target (400). Named neighbours with the deal's own stage reorder it instead (no history). A Won or Lost target closes the deal: closingAmount
       defaults to the current amount (BR-SAL-016), a Lost target requires lostReason (1–500 code points, line breaks
       kept; 400 LOST_REASON_REQUIRED without it), and a WON or LOST history entry snapshots the stage, category,
       probability, closing amount and reason (BR-SAL-024; audited as deal.won or deal.lost, the reason recorded as
       changed without its text). Every close as Won also writes one EVT-sales.deal-won.v1 outbox row in the same
       transaction (REQ-SAL-009). closingAmount and lostReason are refused for targets they do not apply to (400). A
       closed deal is changed only by reopening it (409 DEAL_CLOSED); an archived deal must be restored first (409
-      DEAL_ARCHIVED). Moving an open deal to its current stage changes nothing. Optimistic concurrency on
+      DEAL_ARCHIVED). Moving an open deal to its current stage without neighbours changes nothing. Optimistic concurrency on
       expectedVersion (409 VERSION_CONFLICT; exactly one of two concurrent moves succeeds). Requires the configured
       Origin and CSRF proof. JSON only.
     security:
@@ -830,6 +832,59 @@ dealReopen:
     responses:
       "200":
         description: The reopened deal.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/DealResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+dealReorder:
+  post:
+    tags: [sales]
+    operationId: reorderDeal
+    summary: Reorder a deal within its stage
+    description: >-
+      Workspace-scoped command for deals.update on an open, non-archived deal in the caller's scope (REQ-SAL-006).
+      afterDealId names the card directly above the new place and beforeDealId the card directly below; at least one
+      is required, neither may be the deal itself. Each named neighbour must be a visible, open, non-archived deal of
+      the same stage, and with both, afterDealId must come first; otherwise 409 STALE_NEIGHBOUR and the order is
+      unchanged (AC-SAL-022). The server computes the position from the gaps; when none remains it renumbers the
+      stage's open deals in the same transaction (BR-SAL-019). Writes no history and no audit entry (BR-SAL-018).
+      Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT); a closed deal is 409 DEAL_CLOSED and an
+      archived one 409 DEAL_ARCHIVED. Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/DealId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ReorderDealInput"}
+          example: {expectedVersion: 4, afterDealId: "4d1b2f8e-7a0c-4b8e-9f51-1c2d3e4f5a6b"}
+    responses:
+      "200":
+        description: The deal at its new place.
         headers:
           Cache-Control:
             schema: {type: string, enum: [no-store]}
@@ -979,6 +1034,65 @@ dealHistory:
         content:
           application/json:
             schema: {$ref: "./schemas.yaml#/DealHistoryResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+pipelineBoard:
+  get:
+    tags: [sales]
+    operationId: getBoard
+    summary: Read a pipeline's board
+    description: >-
+      Workspace-scoped read for deals.read (REQ-SAL-012). One column per active Open stage, in board order, with its
+      visible open, non-archived deals in board order (sort order, then ID); one Won and one Lost column grouping every
+      stage of that category, archived ones included, with the visible deals closed in the last 30 days, newest close
+      first (BR-SAL-028, D34). Each column carries count and total over every visible deal it holds, not only the page
+      returned (AC-SAL-027): the amount for Open columns, the closing amount for Won and Lost. Visibility follows the
+      owner scope; owner narrows to one member or unassigned (Owner and Admin only; other roles get empty columns).
+      limit applies per column (50 by default, at most 100). stageId (an Open stage of the pipeline) or state (won or
+      lost) returns that column only; cursor continues it and needs one of them. A pipeline that is missing or in
+      another workspace is 404; an archived pipeline returns its columns (closed deals stay readable).
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/PipelineId"
+      - name: stageId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: state
+        in: query
+        required: false
+        schema: {type: string, enum: [won, lost]}
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, maxLength: 512}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      - name: owner
+        in: query
+        required: false
+        schema: {type: string, pattern: "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"}
+    responses:
+      "200":
+        description: The board's columns.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/BoardResponse"}
       "400":
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":

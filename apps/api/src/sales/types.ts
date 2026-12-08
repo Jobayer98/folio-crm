@@ -185,6 +185,14 @@ export class MoveDealInput {
   @ApiProperty(uuid) targetStageId!: string;
   @ApiPropertyOptional(amountIn) closingAmount?: string;
   @ApiPropertyOptional({ type: String, minLength: 1, maxLength: 500 }) lostReason?: string;
+  @ApiPropertyOptional(uuid) afterDealId?: string;
+  @ApiPropertyOptional(uuid) beforeDealId?: string;
+}
+/** `reorderDeal` (M05-C05): the cards above and below the new place; at least one. */
+export class ReorderDealInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiPropertyOptional(uuid) afterDealId?: string;
+  @ApiPropertyOptional(uuid) beforeDealId?: string;
 }
 /** `reopenDeal` (M05-C04): an active Open stage of the deal's pipeline. */
 export class ReopenDealInput {
@@ -217,4 +225,34 @@ export class DealHistoryEntry {
 export class DealHistoryResponse {
   @ApiProperty({ type: [DealHistoryEntry], maxItems: 100 }) data!: DealHistoryEntry[];
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+
+// The board (M05-C05).
+export class BoardDeal {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(title) title!: string;
+  @ApiProperty(amountOut) amount!: string;
+  @ApiProperty({ ...amountOut, nullable: true }) closingAmount!: string | null;
+  @ApiProperty({ type: HistoryStage }) stage!: HistoryStage;
+  @ApiProperty(nullableUuid) ownerMembershipId!: string | null;
+  @ApiProperty({ type: String, nullable: true, maxLength: 200 }) ownerName!: string | null;
+  @ApiProperty(nullableDate) expectedCloseDate!: string | null;
+  @ApiProperty(nullableInstant) closedAt!: string | null;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+}
+export class BoardColumn {
+  @ApiProperty({ type: String, minLength: 3, maxLength: 36 }) key!: string;
+  @ApiProperty(category) category!: string;
+  @ApiProperty(nullableUuid) stageId!: string | null;
+  @ApiProperty({ type: "integer", minimum: 0 }) count!: number;
+  @ApiProperty({ type: String, pattern: String.raw`^(0|[1-9][0-9]*)\.[0-9]{2}$` }) total!: string;
+  @ApiProperty({ type: [BoardDeal], maxItems: 100 }) deals!: BoardDeal[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+export class Board {
+  @ApiProperty(uuid) pipelineId!: string;
+  @ApiProperty({ type: [BoardColumn], maxItems: 32 }) columns!: BoardColumn[];
+}
+export class BoardResponse {
+  @ApiProperty({ type: Board }) data!: Board;
 }

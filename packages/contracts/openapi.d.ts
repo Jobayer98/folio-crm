@@ -685,6 +685,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a pipeline's board */
+        get: operations["getBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/pipelines": {
         parameters: {
             query?: never;
@@ -855,6 +872,23 @@ export interface paths {
         put?: never;
         /** Move a deal to another stage, or close it */
         post: operations["moveDeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reorder a deal within its stage */
+        post: operations["reorderDeal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1452,6 +1486,47 @@ export interface components {
         LeadConversionResponse: {
             data: components["schemas"]["LeadConversion"];
         };
+        HistoryStage: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            archived: boolean;
+        };
+        BoardDeal: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            amount: string;
+            closingAmount: string | null;
+            stage: components["schemas"]["HistoryStage"];
+            /** Format: uuid */
+            ownerMembershipId: string | null;
+            ownerName: string | null;
+            /** Format: date */
+            expectedCloseDate: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            version: number;
+        };
+        BoardColumn: {
+            key: string;
+            /** @enum {string} */
+            category: "OPEN" | "WON" | "LOST";
+            /** Format: uuid */
+            stageId: string | null;
+            count: number;
+            total: string;
+            deals: components["schemas"]["BoardDeal"][];
+            nextCursor: string | null;
+        };
+        Board: {
+            /** Format: uuid */
+            pipelineId: string;
+            columns: components["schemas"]["BoardColumn"][];
+        };
+        BoardResponse: {
+            data: components["schemas"]["Board"];
+        };
         Stage: {
             /** Format: uuid */
             id: string;
@@ -1621,6 +1696,17 @@ export interface components {
             targetStageId: string;
             closingAmount?: string;
             lostReason?: string;
+            /** Format: uuid */
+            afterDealId?: string;
+            /** Format: uuid */
+            beforeDealId?: string;
+        };
+        ReorderDealInput: {
+            expectedVersion: number;
+            /** Format: uuid */
+            afterDealId?: string;
+            /** Format: uuid */
+            beforeDealId?: string;
         };
         ReopenDealInput: {
             expectedVersion: number;
@@ -1631,12 +1717,6 @@ export interface components {
             expectedVersion: number;
             isPrimary: boolean;
             relationshipLabel?: string | null;
-        };
-        HistoryStage: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            archived: boolean;
         };
         DealHistoryEntry: {
             sequence: number;
@@ -5527,6 +5607,66 @@ export interface operations {
             };
         };
     };
+    getBoard: {
+        parameters: {
+            query?: {
+                stageId?: string;
+                state?: "won" | "lost";
+                cursor?: string;
+                limit?: number;
+                owner?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                pipelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     listPipelines: {
         parameters: {
             query?: {
@@ -6730,6 +6870,93 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MoveDealInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    reorderDeal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                dealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderDealInput"];
             };
         };
         responses: {

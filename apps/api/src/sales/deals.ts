@@ -4,9 +4,12 @@ import {
   type CreateDealInput,
   type DealSort,
   type ListDealsQuery,
+  boardPage,
+  type BoardQuery,
   type MoveDealInput,
   type PutDealContactInput,
   type ReopenDealInput,
+  type ReorderDealInput,
   type StageCategory,
   type UpdateDealInput,
 } from "@folio/contracts/sales";
@@ -387,7 +390,8 @@ export class Deals {
    * REQ-SAL-006, REQ-SAL-007, REQ-SAL-009 (M05-C04, WF-13, WF-14). An Open target moves the deal and appends
    * STAGE_CHANGED; a Won or Lost target closes it, appends WON or LOST with the closing amount (and reason), and a Won
    * close writes `EVT-sales.deal-won.v1` to the outbox. Deal, history, audit and outbox commit together or not at all
-   * (AC-SAL-031, AC-SAL-049). The deal is placed last in the target stage; neighbours arrive with the board (M05-C05).
+   * (AC-SAL-031, AC-SAL-049). In an Open target the deal goes between the named neighbours (M05-C05) or last; named
+   * neighbours in its own stage reorder it instead (no history, BR-SAL-018). Retried on a deadlock (Platform §1).
    */
   async move(actor: ActorContext, dealId: string, input: MoveDealInput) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
@@ -396,14 +400,22 @@ export class Deals {
       // BR-SAL-005, AC-SAL-026: a closed deal changes stage only by reopening.
       if (current.closedAt) throw apiError(409, "DEAL_CLOSED", "This deal is closed. Reopen it before moving it.");
       if (!target) throw stageNotInPipeline();
+      const neighbours = { afterDealId: input.afterDealId, beforeDealId: input.beforeDealId };
+      const placed = neighbours.afterDealId !== undefined || neighbours.beforeDealId !== undefined;
       if (target.category === "OPEN") {
         if (input.closingAmount !== undefined) throw invalidInput("closingAmount", "A closing amount is only given when closing a deal.");
         if (input.lostReason !== undefined) throw invalidInput("lostReason", "A reason is only given when closing a deal as lost.");
-        if (target.id === current.stageId) return this.load(tx, caller, [current]);
+        if (target.id === current.stageId) {
+          if (!placed) return this.load(tx, caller, [current]);
+          return this.load(tx, caller, [await this.reposition(tx, caller, current, neighbours)]);
+        }
+      } else if (placed) {
+        throw invalidInput("afterDealId", "Closed deals have no place in a column. Leave out the neighbours.");
       }
       if (target.archivedAt || target.pipelineArchivedAt) throw stageArchived();
       if (target.category === "OPEN") {
-        const moved = await this.placeIn(tx, caller, current, target, {});
+        const sortOrder = placed ? await positionIn(tx, caller, target.id, current.id, neighbours) : undefined;
+        const moved = await this.placeIn(tx, caller, current, target, {}, sortOrder);
         await record(tx, caller, moved, target, { kind: "STAGE_CHANGED", fromStageId: current.stageId });
         await append(tx, member(caller), {
           action: "deal.moved",
@@ -446,7 +458,7 @@ export class Deals {
         });
       }
       return this.load(tx, caller, [closed]);
-    });
+    }, { retrySafe: true });
     return { data: (await this.views(actor, loaded))[0] };
   }
 
@@ -477,8 +489,167 @@ export class Deals {
         },
       });
       return this.load(tx, caller, [reopened]);
-    });
+    }, { retrySafe: true });
     return { data: (await this.views(actor, loaded))[0] };
+  }
+
+  /**
+   * REQ-SAL-006, BR-SAL-018, BR-SAL-019 (M05-C05): moves an open deal within its stage, between the named neighbours.
+   * Lock order (Sales §F): pipeline (shared) → the deal's stage → the deal; every placement in a stage takes that stage's
+   * lock, so positions stay distinct and a rebalance never races another placement. No history or audit entry.
+   */
+  async reorder(actor: ActorContext, dealId: string, input: ReorderDealInput) {
+    const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const seen = await this.findVisible(tx, caller, dealId);
+      await tx.select({ id: pipelines.id }).from(pipelines).where(eq(pipelines.id, seen.pipelineId)).for("share");
+      await tx.select({ id: pipelineStages.id }).from(pipelineStages).where(eq(pipelineStages.id, seen.stageId)).for("update");
+      const current = await this.findVisible(tx, caller, dealId, true);
+      if (current.version !== input.expectedVersion) throw versionConflict();
+      if (current.archivedAt) throw apiError(409, "DEAL_ARCHIVED", "This deal is archived. Restore it first.");
+      if (current.closedAt) throw apiError(409, "DEAL_CLOSED", "This deal is closed. Closed deals have no place in a column.");
+      // The stage locked above is the one the deal is in, unless it moved between the two reads: then the caller's
+      // version is newer than what we saw, and the request is retried by the client with fresh data.
+      if (current.stageId !== seen.stageId) throw versionConflict();
+      return this.load(tx, caller, [await this.reposition(tx, caller, current, input)]);
+    }, { retrySafe: true });
+    return { data: (await this.views(actor, loaded))[0] };
+  }
+
+  /**
+   * REQ-SAL-012 (M05-C05): one column per active Open stage in board order and one Won and one Lost column grouping
+   * every stage of that category, archived ones included (BR-SAL-028); closed columns hold deals closed in the last 30
+   * days (D34). Only visible, non-archived deals; count and total cover every visible deal of a column (AC-SAL-027).
+   */
+  async board(actor: ActorContext, pipelineId: string, query: BoardQuery) {
+    const limit = query.limit ?? boardPage.default;
+    const result = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const scope = await visibilityScope(tx, caller);
+      const [pipeline] = await tx
+        .select({ id: pipelines.id })
+        .from(pipelines)
+        .where(and(eq(pipelines.workspaceId, caller.workspaceId), eq(pipelines.id, pipelineId)));
+      if (!pipeline) throw notFound();
+      const stages = await tx
+        .select({ id: pipelineStages.id, name: pipelineStages.name, category: pipelineStages.category, archivedAt: pipelineStages.archivedAt })
+        .from(pipelineStages)
+        .where(eq(pipelineStages.pipelineId, pipeline.id))
+        .orderBy(asc(pipelineStages.position), asc(pipelineStages.id));
+      const stageView = new Map(stages.map((st) => [st.id, { id: st.id, name: st.name, archived: st.archivedAt !== null }]));
+      // Columns in board order; a closed column sits where the first active stage of its category does.
+      const columns: BoardColumnSpec[] = [];
+      for (const st of stages) {
+        if (st.archivedAt) continue;
+        if (st.category === "OPEN") columns.push({ key: st.id, category: "OPEN", stageIds: [st.id] });
+        else if (!columns.some((c) => c.key === st.category)) {
+          columns.push({ key: st.category, category: st.category, stageIds: stages.filter((x) => x.category === st.category).map((x) => x.id) });
+        }
+      }
+      const wanted = query.stageId
+        ? columns.filter((c) => c.category === "OPEN" && c.key === query.stageId)
+        : query.state
+          ? columns.filter((c) => c.key === query.state?.toUpperCase())
+          : columns;
+      if (query.stageId && wanted.length === 0) {
+        throw apiError(400, "STAGE_NOT_IN_PIPELINE", "Choose an active Open stage of this pipeline.", { stageId: "Choose an active Open stage of this pipeline." });
+      }
+      // Nothing is visible for a filter outside the caller's scope: unassigned deals are for Owners and Admins only.
+      const hidden = query.owner === "unassigned" && !scope.all;
+      const visible = and(
+        eq(deals.workspaceId, caller.workspaceId),
+        eq(deals.pipelineId, pipeline.id),
+        isNull(deals.archivedAt),
+        inScope(scope),
+        query.owner === "unassigned" ? isNull(deals.ownerMembershipId) : query.owner ? eq(deals.ownerMembershipId, query.owner) : undefined,
+      );
+      const recent = sql`${deals.closedAt} >= statement_timestamp() - interval '30 days'`;
+      const out = [];
+      for (const column of wanted) {
+        const open = column.category === "OPEN";
+        const inColumn = open
+          ? and(visible, eq(deals.stageId, column.key), isNull(deals.closedAt))
+          : and(visible, inArray(deals.stageId, column.stageIds), isNotNull(deals.closedAt), recent);
+        const filter = fingerprint({ pipelineId: pipeline.id, column: column.key, owner: query.owner });
+        const position = query.cursor
+          ? decodeCursor(query.cursor, caller.workspaceId, filter, open ? (v) => /^-?[0-9]{1,19}$/.test(v) : isInstant)
+          : undefined;
+        if (hidden) {
+          out.push({ key: column.key, category: column.category, stageId: open ? column.key : null, count: 0, total: "0.00", deals: [], nextCursor: null, rows: [] as BoardRow[] });
+          continue;
+        }
+        const after = position
+          ? open
+            ? sql`(${deals.sortOrder}, ${deals.id}) > (${position.value}::bigint, ${position.id}::uuid)`
+            : sql`(${deals.closedAt}, ${deals.id}) < (${position.value}::timestamptz, ${position.id}::uuid)`
+          : undefined;
+        const rows = (await tx
+          .select({
+            id: deals.id,
+            title: deals.title,
+            amount: deals.amount,
+            closingAmount: deals.closingAmount,
+            stageId: deals.stageId,
+            ownerMembershipId: deals.ownerMembershipId,
+            expectedCloseDate: deals.expectedCloseDate,
+            closedAt: deals.closedAt,
+            version: deals.version,
+            position: open
+              ? sql<string>`${deals.sortOrder}::text`
+              : sql<string>`to_char(${deals.closedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+          })
+          .from(deals)
+          .where(and(inColumn, after))
+          .orderBy(...(open ? [asc(deals.sortOrder), asc(deals.id)] : [desc(deals.closedAt), desc(deals.id)]))
+          .limit(limit + 1)) as BoardRow[];
+        const [totals] = await tx
+          .select({
+            count: sql<number>`count(*)::int`,
+            total: open
+              ? sql<string>`coalesce(sum(${deals.amount}), 0)::numeric(30, 2)::text`
+              : sql<string>`coalesce(sum(${deals.closingAmount}), 0)::numeric(30, 2)::text`,
+          })
+          .from(deals)
+          .where(inColumn);
+        const page = rows.slice(0, limit);
+        const last = page.at(-1);
+        out.push({
+          key: column.key,
+          category: column.category,
+          stageId: open ? column.key : null,
+          count: totals?.count ?? 0,
+          total: totals?.total ?? "0.00",
+          deals: [],
+          nextCursor: rows.length > limit && last ? encodeCursor(caller.workspaceId, filter, { value: last.position, id: last.id }) : null,
+          rows: page,
+        });
+      }
+      return { pipelineId: pipeline.id, columns: out, stageView };
+    });
+    const owners = await this.members.describeMembers(
+      actor,
+      result.columns.flatMap((c) => c.rows.flatMap((r) => (r.ownerMembershipId ? [r.ownerMembershipId] : []))),
+    );
+    return {
+      data: {
+        pipelineId: result.pipelineId,
+        columns: result.columns.map(({ rows, ...column }) => ({
+          ...column,
+          deals: rows.map((r) => ({
+            id: r.id,
+            title: r.title,
+            amount: r.amount,
+            closingAmount: r.closingAmount,
+            stage: result.stageView.get(r.stageId) ?? { id: r.stageId, name: "", archived: true },
+            ownerMembershipId: r.ownerMembershipId,
+            ownerName: r.ownerMembershipId ? (owners.get(r.ownerMembershipId)?.name ?? "Unknown member") : null,
+            expectedCloseDate: r.expectedCloseDate,
+            closedAt: r.closedAt?.toISOString() ?? null,
+            version: r.version,
+          })),
+        })),
+      },
+    };
   }
 
   /** REQ-SAL-005, BR-SAL-020: archive never deletes; the deal leaves the board, default lists and reports. */
@@ -497,11 +668,23 @@ export class Deals {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       if (!can(caller.role, "deals.archive")) throw forbidden();
-      const current = await this.lockDeal(tx, caller, dealId, expectedVersion);
+      // The deal's stage is locked too (pipeline → stage → deal), so an open deal returns at the end of its column
+      // without sharing a position with a deal placed meanwhile (BR-SAL-019, M05-C05).
+      const seen = await this.findVisible(tx, caller, dealId);
+      await tx.select({ id: pipelines.id }).from(pipelines).where(eq(pipelines.id, seen.pipelineId)).for("share");
+      const [stage] = await tx
+        .select({ id: pipelineStages.id, pipelineId: pipelineStages.pipelineId })
+        .from(pipelineStages)
+        .where(eq(pipelineStages.id, seen.stageId))
+        .for("update");
+      const current = await this.findVisible(tx, caller, dealId, true);
+      if (current.version !== expectedVersion) throw versionConflict();
+      if (current.stageId !== seen.stageId) throw versionConflict();
       if (!current.archivedAt) throw apiError(409, "NOT_ARCHIVED", "This deal is not archived.");
+      const sortOrder = !current.closedAt && stage ? { sortOrder: await nextSortOrder(tx, stage, caller.workspaceId) } : {};
       const [restored] = (await tx
         .update(deals)
-        .set({ archivedAt: null, version: current.version + 1, updatedAt: now })
+        .set({ archivedAt: null, ...sortOrder, version: current.version + 1, updatedAt: now })
         .where(eq(deals.id, current.id))
         .returning(columns)) as DealRow[];
       if (!restored) throw notFound();
@@ -631,6 +814,18 @@ export class Deals {
     return { current, target };
   }
 
+  /** Gives the locked open deal a new place in its own (locked) stage and its next version; no history (BR-SAL-018). */
+  private async reposition(tx: Transaction, caller: ActorContext, current: DealRow, neighbours: Neighbours) {
+    const sortOrder = await positionIn(tx, caller, current.stageId, current.id, neighbours);
+    const [updated] = (await tx
+      .update(deals)
+      .set({ sortOrder, version: current.version + 1, updatedAt: now })
+      .where(eq(deals.id, current.id))
+      .returning(columns)) as DealRow[];
+    if (!updated) throw notFound();
+    return updated;
+  }
+
   /** Puts the locked deal last among the open deals of `target`, with any close-field changes, at its next version. */
   private async placeIn(
     tx: Transaction,
@@ -638,10 +833,17 @@ export class Deals {
     current: DealRow,
     target: StageRef,
     close: { closedAt?: SQL | null; closingAmount?: string | null; lostReason?: string | null },
+    sortOrder?: number,
   ) {
     const [updated] = (await tx
       .update(deals)
-      .set({ ...close, stageId: target.id, sortOrder: await nextSortOrder(tx, target, caller.workspaceId), version: current.version + 1, updatedAt: now })
+      .set({
+        ...close,
+        stageId: target.id,
+        sortOrder: sortOrder ?? (await nextSortOrder(tx, target, caller.workspaceId)),
+        version: current.version + 1,
+        updatedAt: now,
+      })
       .where(eq(deals.id, current.id))
       .returning(columns)) as DealRow[];
     if (!updated) throw notFound();
@@ -779,6 +981,108 @@ const stageNotInPipeline = () =>
   apiError(400, "STAGE_NOT_IN_PIPELINE", "Choose a stage of this deal's pipeline.", { targetStageId: "Choose a stage of this deal's pipeline." });
 const stageArchived = () =>
   apiError(400, "STAGE_ARCHIVED", "This stage or its pipeline is archived. Choose an active stage.", { targetStageId: "Choose an active stage." });
+
+interface Neighbours {
+  afterDealId?: string | undefined;
+  beforeDealId?: string | undefined;
+}
+interface BoardColumnSpec {
+  key: string;
+  category: StageCategory;
+  stageIds: string[];
+}
+interface BoardRow {
+  id: string;
+  title: string;
+  amount: string;
+  closingAmount: string | null;
+  stageId: string;
+  ownerMembershipId: string | null;
+  expectedCloseDate: string | null;
+  closedAt: Date | null;
+  version: number;
+  position: string;
+}
+const staleNeighbour = () =>
+  apiError(409, "STALE_NEIGHBOUR", "The cards around this place changed. The board was refreshed; try again.");
+
+/**
+ * BR-SAL-019 (M05-C05): the position for `dealId` in `stageId` between the named neighbours (the card above and the card
+ * below). The caller holds the stage's lock. Each neighbour must be a visible, open, non-archived deal of the stage and
+ * not the deal itself, and the one above must come first; otherwise 409 STALE_NEIGHBOUR (AC-SAL-022). The midpoint of
+ * the gap is used; with no gap left, the stage's open deals are renumbered 1024 apart in the same transaction.
+ */
+async function positionIn(tx: Transaction, caller: ActorContext, stageId: string, dealId: string, neighbours: Neighbours): Promise<number> {
+  const named = [neighbours.afterDealId, neighbours.beforeDealId].filter((id): id is string => id !== undefined);
+  if (named.includes(dealId)) throw invalidInput("afterDealId", "Name the cards around the new place, not the deal itself.");
+  const scope = await visibilityScope(tx, caller);
+  const found = named.length
+    ? await tx
+        .select({ id: deals.id, sortOrder: deals.sortOrder, stageId: deals.stageId, closedAt: deals.closedAt, archivedAt: deals.archivedAt })
+        .from(deals)
+        .where(and(eq(deals.workspaceId, caller.workspaceId), inArray(deals.id, named), inScope(scope)))
+    : [];
+  const neighbour = (id: string | undefined) => {
+    if (id === undefined) return undefined;
+    const row = found.find((r) => r.id === id);
+    if (!row || row.stageId !== stageId || row.closedAt || row.archivedAt) throw staleNeighbour();
+    return { id: row.id, sortOrder: Number(row.sortOrder) };
+  };
+  const above = neighbour(neighbours.afterDealId);
+  const below = neighbour(neighbours.beforeDealId);
+  const before = (a: { id: string; sortOrder: number }, b: { id: string; sortOrder: number }) =>
+    a.sortOrder < b.sortOrder || (a.sortOrder === b.sortOrder && a.id < b.id);
+  if (above && below && !before(above, below)) throw staleNeighbour();
+  const others = and(
+    eq(deals.workspaceId, caller.workspaceId),
+    eq(deals.stageId, stageId),
+    isNull(deals.closedAt),
+    isNull(deals.archivedAt),
+    ne(deals.id, dealId),
+  );
+  // With one neighbour, the other side is the next deal in the stage's full order (visible or not).
+  let low = above?.sortOrder;
+  let high = below?.sortOrder;
+  if (above && !below) {
+    const [next] = await tx
+      .select({ sortOrder: deals.sortOrder })
+      .from(deals)
+      .where(and(others, sql`(${deals.sortOrder}, ${deals.id}) > (${above.sortOrder}, ${above.id}::uuid)`))
+      .orderBy(asc(deals.sortOrder), asc(deals.id))
+      .limit(1);
+    high = next ? Number(next.sortOrder) : undefined;
+  }
+  if (below && !above) {
+    const [previous] = await tx
+      .select({ sortOrder: deals.sortOrder })
+      .from(deals)
+      .where(and(others, sql`(${deals.sortOrder}, ${deals.id}) < (${below.sortOrder}, ${below.id}::uuid)`))
+      .orderBy(desc(deals.sortOrder), desc(deals.id))
+      .limit(1);
+    low = previous ? Number(previous.sortOrder) : 0;
+  }
+  if (high === undefined) return (low ?? 0) + SORT_GAP;
+  const from = low ?? 0;
+  if (high - from >= 2) return from + Math.floor((high - from) / 2);
+  // No gap: renumber the stage's open deals with the moving deal in its new place (BR-SAL-019).
+  const ordered = await tx
+    .select({ id: deals.id })
+    .from(deals)
+    .where(others)
+    .orderBy(asc(deals.sortOrder), asc(deals.id));
+  const ids = ordered.map((r) => r.id);
+  const at = above ? ids.indexOf(above.id) + 1 : below ? ids.indexOf(below.id) : ids.length;
+  ids.splice(at, 0, dealId);
+  const renumbered = ids.filter((id) => id !== dealId).map((id) => ({ id, sortOrder: (ids.indexOf(id) + 1) * SORT_GAP }));
+  if (renumbered.length) {
+    // Each row is renumbered only if it is still an open deal of this stage when its lock is granted.
+    await tx.execute(sql`
+      update ${deals} set sort_order = v.sort_order
+      from (values ${sql.join(renumbered.map((r) => sql`(${r.id}::uuid, ${r.sortOrder}::bigint)`), sql`, `)}) as v(id, sort_order)
+      where ${deals.id} = v.id and ${deals.stageId} = ${stageId}::uuid and ${deals.closedAt} is null and ${deals.archivedAt} is null`);
+  }
+  return (at + 1) * SORT_GAP;
+}
 
 /** `EVT-sales.deal-won.v1` (event catalog): payload `dealId` and `stageHistorySequence`, the WON entry's sequence. */
 export const dealWonEvent = { type: "sales.deal-won", version: 1 } as const;

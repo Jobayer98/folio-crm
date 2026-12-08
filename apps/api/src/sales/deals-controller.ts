@@ -10,6 +10,7 @@ import {
   moveDealInput,
   putDealContactInput,
   reopenDealInput,
+  reorderDealInput,
   restoreDealInput,
   updateDealInput,
 } from "@folio/contracts/sales";
@@ -25,6 +26,7 @@ import {
   MoveDealInput,
   PutDealContactInput,
   ReopenDealInput,
+  ReorderDealInput,
   RestoreDealInput,
   UpdateDealInput,
 } from "./types.js";
@@ -36,7 +38,7 @@ const expectedVersionQuery = { name: "expectedVersion", required: true, schema: 
 /**
  * Deals (Sales §G, M05-C02). Every route runs the workspace pipeline first (authentication, active membership, role
  * permission); the service rechecks rights under its transaction and enforces visibility, stage, owner and contact
- * rules. Moves, closes and reopens since M05-C04; the board arrives in M05-C05.
+ * rules. Moves, closes and reopens since M05-C04; reorders and the board (on the pipelines controller) since M05-C05.
  */
 @ApiTags("sales")
 @Controller("api/v1/workspaces/:workspaceId/deals")
@@ -169,6 +171,24 @@ export class DealsController {
     const input = moveDealInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
     return this.deals.move(actorOf(req), dealId, input.data);
+  }
+
+  @Post(":dealId/reorder")
+  @RequirePermission("deals.update")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("dealId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "reorderDeal", summary: "Reorder a deal within its stage" })
+  @ApiBody({ type: ReorderDealInput })
+  @ApiOkResponse({ type: DealResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  reorder(@Req() req: Request) {
+    const dealId = pathId(req, "dealId", "deal");
+    noQuery(req);
+    const input = reorderDealInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.deals.reorder(actorOf(req), dealId, input.data);
   }
 
   @Post(":dealId/reopen")

@@ -3,6 +3,7 @@ import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOp
 import {
   archivePipelineQuery,
   archiveStageQuery,
+  boardQuery,
   createPipelineInput,
   createStageInput,
   listPipelinesQuery,
@@ -14,8 +15,10 @@ import {
 import type { Request } from "express";
 import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
+import { Deals } from "./deals.js";
 import { Pipelines } from "./pipelines.js";
 import {
+  BoardResponse,
   CreatePipelineInput,
   CreateStageInput,
   PipelineListResponse,
@@ -36,7 +39,31 @@ const expectedVersionQuery = { name: "expectedVersion", required: true, schema: 
 @ApiTags("sales")
 @Controller("api/v1/workspaces/:workspaceId/pipelines")
 export class PipelinesController {
-  constructor(@Inject(Pipelines) private readonly pipelines: Pipelines) {}
+  constructor(
+    @Inject(Pipelines) private readonly pipelines: Pipelines,
+    @Inject(Deals) private readonly deals: Deals,
+  ) {}
+
+  /** The board (Sales §G `getBoard`, M05-C05): Deals owns the deals; the pipeline is only the path. */
+  @Get(":pipelineId/board")
+  @RequirePermission("deals.read")
+  @readOperation()
+  @ApiQuery({ name: "owner", required: false, schema: { type: "string", pattern: "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$" } })
+  @ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 100, default: 50 } })
+  @ApiQuery({ name: "cursor", required: false, schema: { type: "string", maxLength: 512 } })
+  @ApiQuery({ name: "state", required: false, schema: { type: "string", enum: ["won", "lost"] } })
+  @ApiQuery({ name: "stageId", required: false, schema: { type: "string", format: "uuid" } })
+  @uuidParam("pipelineId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getBoard", summary: "Read a pipeline's board" })
+  @ApiOkResponse({ type: BoardResponse })
+  @errors(400, 401, 404, 503)
+  board(@Req() req: Request) {
+    const pipelineId = pathId(req, "pipelineId", "pipeline");
+    const query = boardQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return this.deals.board(actorOf(req), pipelineId, query.data);
+  }
 
   @Get()
   @RequirePermission("pipelines.read")

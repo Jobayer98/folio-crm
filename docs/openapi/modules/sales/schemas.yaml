@@ -334,12 +334,71 @@ MoveDealInput:
   required: [expectedVersion, targetStageId]
   description: >-
     closingAmount is accepted only for a Won or Lost target and defaults to the deal's amount. lostReason is required
-    for a Lost target (1–500 code points, line breaks kept) and refused for any other target.
+    for a Lost target (1–500 code points, line breaks kept) and refused for any other target. afterDealId and
+    beforeDealId place the deal in an Open target (the cards above and below).
   properties:
     expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
     targetStageId: {type: string, format: uuid}
+    afterDealId: {type: string, format: uuid}
+    beforeDealId: {type: string, format: uuid}
     closingAmount: {type: string, pattern: "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$"}
     lostReason: {type: string, minLength: 1, maxLength: 500}
+ReorderDealInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  description: At least one of afterDealId (the card above) and beforeDealId (the card below).
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    afterDealId: {type: string, format: uuid}
+    beforeDealId: {type: string, format: uuid}
+BoardDeal:
+  type: object
+  description: A card on the board. Every value is plain text, rendered as text (AC-SAL-039).
+  required: [id, title, amount, closingAmount, stage, ownerMembershipId, ownerName, expectedCloseDate, closedAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    title: {type: string, minLength: 1, maxLength: 200}
+    amount: {type: string, pattern: "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"}
+    closingAmount: {type: string, nullable: true, pattern: "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"}
+    stage: {$ref: "#/HistoryStage"}
+    ownerMembershipId: {type: string, format: uuid, nullable: true}
+    ownerName: {type: string, nullable: true, maxLength: 200}
+    expectedCloseDate: {type: string, format: date, nullable: true}
+    closedAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 1}
+BoardColumn:
+  type: object
+  description: >-
+    key is the Open stage's ID, or WON or LOST for a closed column (every stage of that category; stageId is then
+    null). count and total cover every visible deal of the column, not only this page; total is a decimal string of
+    the amounts (Open) or closing amounts (Won, Lost).
+  required: [key, category, stageId, count, total, deals, nextCursor]
+  properties:
+    key: {type: string, minLength: 3, maxLength: 36}
+    category: {type: string, enum: [OPEN, WON, LOST]}
+    stageId: {type: string, format: uuid, nullable: true}
+    count: {type: integer, minimum: 0}
+    total: {type: string, pattern: "^(0|[1-9][0-9]*)\\.[0-9]{2}$"}
+    deals:
+      type: array
+      maxItems: 100
+      items: {$ref: "#/BoardDeal"}
+    nextCursor: {type: string, nullable: true}
+Board:
+  type: object
+  required: [pipelineId, columns]
+  properties:
+    pipelineId: {type: string, format: uuid}
+    columns:
+      type: array
+      maxItems: 32
+      items: {$ref: "#/BoardColumn"}
+BoardResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/Board"}
 ReopenDealInput:
   type: object
   additionalProperties: false

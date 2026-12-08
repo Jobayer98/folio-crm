@@ -976,6 +976,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/pipelines/{pipelineId}/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a pipeline's board
+         * @description Workspace-scoped read for deals.read (REQ-SAL-012). One column per active Open stage, in board order, with its visible open, non-archived deals in board order (sort order, then ID); one Won and one Lost column grouping every stage of that category, archived ones included, with the visible deals closed in the last 30 days, newest close first (BR-SAL-028, D34). Each column carries count and total over every visible deal it holds, not only the page returned (AC-SAL-027): the amount for Open columns, the closing amount for Won and Lost. Visibility follows the owner scope; owner narrows to one member or unassigned (Owner and Admin only; other roles get empty columns). limit applies per column (50 by default, at most 100). stageId (an Open stage of the pipeline) or state (won or lost) returns that column only; cursor continues it and needs one of them. A pipeline that is missing or in another workspace is 404; an archived pipeline returns its columns (closed deals stay readable).
+         */
+        get: operations["getBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/deals": {
         parameters: {
             query?: never;
@@ -1059,7 +1079,7 @@ export interface paths {
         put?: never;
         /**
          * Move a deal to another stage, or close it
-         * @description Workspace-scoped command for deals.update on an open deal in the caller's scope (REQ-SAL-006, REQ-SAL-007). targetStageId must be an active stage of the deal's own pipeline (400 STAGE_NOT_IN_PIPELINE, 400 STAGE_ARCHIVED, BR-SAL-002, BR-SAL-027). An Open target moves the deal, places it last in that stage and appends a STAGE_CHANGED history entry (audited as deal.moved). A Won or Lost target closes the deal: closingAmount defaults to the current amount (BR-SAL-016), a Lost target requires lostReason (1–500 code points, line breaks kept; 400 LOST_REASON_REQUIRED without it), and a WON or LOST history entry snapshots the stage, category, probability, closing amount and reason (BR-SAL-024; audited as deal.won or deal.lost, the reason recorded as changed without its text). Every close as Won also writes one EVT-sales.deal-won.v1 outbox row in the same transaction (REQ-SAL-009). closingAmount and lostReason are refused for targets they do not apply to (400). A closed deal is changed only by reopening it (409 DEAL_CLOSED); an archived deal must be restored first (409 DEAL_ARCHIVED). Moving an open deal to its current stage changes nothing. Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT; exactly one of two concurrent moves succeeds). Requires the configured Origin and CSRF proof. JSON only.
+         * @description Workspace-scoped command for deals.update on an open deal in the caller's scope (REQ-SAL-006, REQ-SAL-007). targetStageId must be an active stage of the deal's own pipeline (400 STAGE_NOT_IN_PIPELINE, 400 STAGE_ARCHIVED, BR-SAL-002, BR-SAL-027). An Open target moves the deal and appends a STAGE_CHANGED history entry (audited as deal.moved); it is placed between afterDealId (the card above) and beforeDealId (the card below) when given, otherwise last. Neighbours follow the reorderDeal rules (409 STALE_NEIGHBOUR); they are refused for a Won or Lost target (400). Named neighbours with the deal's own stage reorder it instead (no history). A Won or Lost target closes the deal: closingAmount defaults to the current amount (BR-SAL-016), a Lost target requires lostReason (1–500 code points, line breaks kept; 400 LOST_REASON_REQUIRED without it), and a WON or LOST history entry snapshots the stage, category, probability, closing amount and reason (BR-SAL-024; audited as deal.won or deal.lost, the reason recorded as changed without its text). Every close as Won also writes one EVT-sales.deal-won.v1 outbox row in the same transaction (REQ-SAL-009). closingAmount and lostReason are refused for targets they do not apply to (400). A closed deal is changed only by reopening it (409 DEAL_CLOSED); an archived deal must be restored first (409 DEAL_ARCHIVED). Moving an open deal to its current stage without neighbours changes nothing. Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT; exactly one of two concurrent moves succeeds). Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["moveDeal"];
         delete?: never;
@@ -1082,6 +1102,26 @@ export interface paths {
          * @description Workspace-scoped command for deals.update on a closed deal in the caller's scope (REQ-SAL-007, BR-SAL-005). targetStageId must be an active Open stage of the deal's pipeline (400 STAGE_NOT_OPEN, 400 STAGE_ARCHIVED, 400 STAGE_NOT_IN_PIPELINE). Clears the close time, closing amount and loss reason, places the deal last in the stage and appends a REOPENED history entry; earlier entries are unchanged (BR-SAL-024, BR-SAL-025). An open deal returns 409 DEAL_NOT_CLOSED; an archived deal must be restored first (409 DEAL_ARCHIVED). Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT). Audited as deal.reopened. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["reopenDeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reorder a deal within its stage
+         * @description Workspace-scoped command for deals.update on an open, non-archived deal in the caller's scope (REQ-SAL-006). afterDealId names the card directly above the new place and beforeDealId the card directly below; at least one is required, neither may be the deal itself. Each named neighbour must be a visible, open, non-archived deal of the same stage, and with both, afterDealId must come first; otherwise 409 STALE_NEIGHBOUR and the order is unchanged (AC-SAL-022). The server computes the position from the gaps; when none remains it renumbers the stage's open deals in the same transaction (BR-SAL-019). Writes no history and no audit entry (BR-SAL-018). Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT); a closed deal is 409 DEAL_CLOSED and an archived one 409 DEAL_ARCHIVED. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["reorderDeal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1999,11 +2039,52 @@ export interface components {
             data: components["schemas"]["DealHistoryEntry"][];
             nextCursor: string | null;
         };
-        /** @description closingAmount is accepted only for a Won or Lost target and defaults to the deal's amount. lostReason is required for a Lost target (1–500 code points, line breaks kept) and refused for any other target. */
+        /** @description A card on the board. Every value is plain text, rendered as text (AC-SAL-039). */
+        BoardDeal: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            amount: string;
+            closingAmount: string | null;
+            stage: components["schemas"]["HistoryStage"];
+            /** Format: uuid */
+            ownerMembershipId: string | null;
+            ownerName: string | null;
+            /** Format: date */
+            expectedCloseDate: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            version: number;
+        };
+        /** @description key is the Open stage's ID, or WON or LOST for a closed column (every stage of that category; stageId is then null). count and total cover every visible deal of the column, not only this page; total is a decimal string of the amounts (Open) or closing amounts (Won, Lost). */
+        BoardColumn: {
+            key: string;
+            /** @enum {string} */
+            category: "OPEN" | "WON" | "LOST";
+            /** Format: uuid */
+            stageId: string | null;
+            count: number;
+            total: string;
+            deals: components["schemas"]["BoardDeal"][];
+            nextCursor: string | null;
+        };
+        Board: {
+            /** Format: uuid */
+            pipelineId: string;
+            columns: components["schemas"]["BoardColumn"][];
+        };
+        BoardResponse: {
+            data: components["schemas"]["Board"];
+        };
+        /** @description closingAmount is accepted only for a Won or Lost target and defaults to the deal's amount. lostReason is required for a Lost target (1–500 code points, line breaks kept) and refused for any other target. afterDealId and beforeDealId place the deal in an Open target (the cards above and below). */
         MoveDealInput: {
             expectedVersion: number;
             /** Format: uuid */
             targetStageId: string;
+            /** Format: uuid */
+            afterDealId?: string;
+            /** Format: uuid */
+            beforeDealId?: string;
             closingAmount?: string;
             lostReason?: string;
         };
@@ -2011,6 +2092,14 @@ export interface components {
             expectedVersion: number;
             /** Format: uuid */
             targetStageId: string;
+        };
+        /** @description At least one of afterDealId (the card above) and beforeDealId (the card below). */
+        ReorderDealInput: {
+            expectedVersion: number;
+            /** Format: uuid */
+            afterDealId?: string;
+            /** Format: uuid */
+            beforeDealId?: string;
         };
     };
     responses: {
@@ -2239,7 +2328,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED or LEAD_ARCHIVED. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED or LEAD_ARCHIVED. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -5068,6 +5157,41 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    getBoard: {
+        parameters: {
+            query?: {
+                stageId?: string;
+                state?: "won" | "lost";
+                cursor?: string;
+                limit?: number;
+                owner?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                pipelineId: components["parameters"]["PipelineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The board's columns. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     listDeals: {
         parameters: {
             query?: {
@@ -5390,6 +5514,53 @@ export interface operations {
         };
         responses: {
             /** @description The reopened deal. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    reorderDeal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 4,
+                 *       "afterDealId": "4d1b2f8e-7a0c-4b8e-9f51-1c2d3e4f5a6b"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ReorderDealInput"];
+            };
+        };
+        responses: {
+            /** @description The deal at its new place. */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";

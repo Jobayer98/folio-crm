@@ -229,9 +229,9 @@ test("TC-SAL-007 every Sales route declares permissions that exist in the table"
   }
   assert.deepEqual(declared.sort(), [
     "archive:deals.archive?expectedVersion", "archive:pipelines.manage?expectedVersion", "archiveStage:pipelines.manage?expectedVersion",
-    "create:deals.create", "create:pipelines.manage", "createStage:pipelines.manage", "get:deals.read", "history:deals.read",
+    "board:deals.read", "create:deals.create", "create:pipelines.manage", "createStage:pipelines.manage", "get:deals.read", "history:deals.read",
     "list:deals.read", "list:pipelines.read", "move:deals.update", "putContact:deals.update", "removeContact:deals.update?expectedVersion",
-    "reopen:deals.update", "restore:deals.archive", "restore:pipelines.manage", "restoreStage:pipelines.manage", "update:deals.update",
+    "reopen:deals.update", "reorder:deals.update", "restore:deals.archive", "restore:pipelines.manage", "restoreStage:pipelines.manage", "update:deals.update",
     "update:pipelines.manage", "updateStage:pipelines.manage",
   ]);
 });
