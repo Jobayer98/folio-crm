@@ -157,6 +157,10 @@ export const deals = pgTable(
     check("deals_closing_amount_bounds", amountBounds(t.closingAmount)),
     check("deals_lost_reason_bounds", sql`char_length(${t.lostReason}) between 1 and 500`),
     check("deals_version_positive", sql`${t.version} >= 1`),
+    // Sales §F (M05-C04): a closed deal has a close time and a closing amount, an open one neither; a loss reason only
+    // on a closed deal. Whether the stage is Won or Lost is checked by the service, which locks the stage.
+    check("deals_close_fields", sql`(${t.closedAt} is null) = (${t.closingAmount} is null)`),
+    check("deals_lost_reason_closed", sql`${t.lostReason} is null or ${t.closedAt} is not null`),
   ],
 );
 

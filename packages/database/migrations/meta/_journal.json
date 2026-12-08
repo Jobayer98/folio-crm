@@ -134,6 +134,20 @@
       "when": 1796698335990,
       "tag": "0018_lead_conversion",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796734306566,
+      "tag": "0019_outbox_and_deal_close",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796734326558,
+      "tag": "0020_outbox_rls",
+      "breakpoints": true
     }
   ]
 }
