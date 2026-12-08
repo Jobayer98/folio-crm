@@ -1,7 +1,7 @@
 "use client";
 import { formatPhone } from "@folio/contracts/customers";
 import { isCorrection, isFinalLead, leadName, leadTransitions } from "@folio/contracts/leads";
-import { Archive, Check, ChevronLeft, Ellipsis } from "lucide-react";
+import { Archive, ArrowRightLeft, Check, ChevronLeft, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -15,6 +15,7 @@ import { cn } from "../../lib/cn";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
 import { leadsApi, type Lead, type LeadStatus } from "./api";
 import { sourceLabel, statusLabel, statusTone } from "./labels";
+import { ConvertLeadDialog } from "./convert-dialog";
 import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
 import { useLead, useLeadCommand } from "./queries";
 
@@ -24,7 +25,8 @@ const progress: LeadStatus[] = ["NEW", "CONTACTED", "QUALIFIED"];
 /**
  * Lead detail (Leads §J, wireframe C03). Open leads show a status control with only the allowed next steps
  * (BR-LEA-013), labelling steps back as corrections; final leads show a read-only banner (BR-LEA-015) with the
- * disqualification reason as text (AC-LEA-031). Convert arrives with M05-C03.
+ * disqualification reason as text (AC-LEA-031). A Qualified lead offers Convert (M05-C03, WF-10); a converted lead's
+ * banner links to the records it produced (BR-LEA-019).
  */
 export function LeadDetail() {
   const workspaceId = useWorkspaceId();
@@ -105,6 +107,10 @@ export function LeadDetail() {
             <Archive className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden="true" />
             <span>
               <strong>This lead is archived.</strong> It is hidden from the lead list.
+              {data.status === "QUALIFIED" &&
+                (actions.includes("restore")
+                  ? " Restore it to convert it."
+                  : " It must be restored before it can be converted.")}
             </span>
           </p>
           {actions.includes("restore") && <Button onClick={() => setAction("restore")}>Restore lead</Button>}
@@ -117,9 +123,16 @@ export function LeadDetail() {
         </div>
       )}
       {data.status === "CONVERTED" && (
-        <div role="status" className="rounded-control border border-transparent bg-success-tint p-4 text-sm text-success">
-          <strong>Converted{data.convertedAt ? ` on ${dateFormat.format(new Date(data.convertedAt))}` : ""}.</strong> This lead is
-          read-only. It can still be archived.
+        <div role="status" className="grid gap-2 rounded-control border border-transparent bg-success-tint p-4 text-sm text-success">
+          <p className="m-0">
+            <strong>Converted{data.convertedAt ? ` on ${dateFormat.format(new Date(data.convertedAt))}` : ""}.</strong> This lead
+            is read-only. It can still be archived.
+          </p>
+          <p className="m-0 flex flex-wrap gap-x-4 gap-y-1">
+            {data.convertedContactId && <Link href={`/w/${workspaceId}/contacts/${data.convertedContactId}`}>Open contact</Link>}
+            {data.convertedCompanyId && <Link href={`/w/${workspaceId}/companies/${data.convertedCompanyId}`}>Open company</Link>}
+            {data.convertedDealId && <Link href={`/w/${workspaceId}/deals/${data.convertedDealId}`}>Open deal</Link>}
+          </p>
         </div>
       )}
 
@@ -134,7 +147,13 @@ export function LeadDetail() {
             {data.archivedAt && <Badge tone="warning">Archived</Badge>}
           </div>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {actions.includes("convert") && (
+            <Button variant="primary" onClick={() => setAction("convert")}>
+              <ArrowRightLeft aria-hidden="true" />
+              Convert…
+            </Button>
+          )}
           {actions.includes("edit") && <Button onClick={() => setAction("edit")}>Edit</Button>}
           {actions.includes("assign") && (
             <Button onClick={() => setAction("assign")}>{data.ownerMembershipId ? "Reassign…" : "Assign…"}</Button>
@@ -251,6 +270,22 @@ export function LeadDetail() {
           setToast(message);
           move.reset();
           if (!saved) void lead.refetch();
+        }}
+      />
+      <ConvertLeadDialog
+        workspaceId={workspaceId}
+        lead={data}
+        open={action === "convert"}
+        onClose={() => setAction(null)}
+        onDone={() => {
+          setAction(null);
+          setToast("Lead converted.");
+          void lead.refetch();
+        }}
+        onRefused={(message) => {
+          setAction(null);
+          setToast(message);
+          void lead.refetch();
         }}
       />
       <Toast message={toast} onDismiss={dismiss} />

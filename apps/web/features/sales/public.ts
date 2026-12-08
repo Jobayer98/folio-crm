@@ -3,3 +3,5 @@
 export { DealDetail } from "./deal-detail";
 export { DealsBoard } from "./deals-board";
 export { PipelineSettings } from "./pipeline-settings";
+export { usePipelines } from "./queries";
+export { formatMoney } from "./labels";

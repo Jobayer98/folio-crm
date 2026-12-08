@@ -11,7 +11,7 @@ import { leadsApi, type Lead } from "./api";
 import { LeadFormDialog } from "./lead-form";
 import { useLeadCommand } from "./queries";
 
-export type LeadAction = "edit" | "assign" | "disqualify" | "archive" | "restore";
+export type LeadAction = "edit" | "assign" | "disqualify" | "convert" | "archive" | "restore";
 
 const failureOf = (error: unknown) =>
   error ? { message: failureMessage(error), requestId: error instanceof ApiFailure ? error.requestId : undefined } : null;
@@ -27,6 +27,8 @@ export function leadActions(permissions: readonly string[] | undefined, lead: Le
   if (open && permissions.includes("leads.update")) actions.push("edit");
   if (open && permissions.includes("leads.assign")) actions.push("assign");
   if (open && permissions.includes("leads.update")) actions.push("disqualify");
+  // REQ-LEA-008, BR-LEA-013: only a Qualified lead converts; BR-LEA-021: an archived one is restored first.
+  if (lead.status === "QUALIFIED" && !lead.archivedAt && permissions.includes("leads.convert")) actions.push("convert");
   if (permissions.includes("leads.archive")) actions.push(lead.archivedAt ? "restore" : "archive");
   return actions;
 }

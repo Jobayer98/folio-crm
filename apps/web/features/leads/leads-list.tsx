@@ -33,6 +33,7 @@ const actionLabel: Record<LeadAction, string> = {
   edit: "Edit",
   assign: "Assign…",
   disqualify: "Disqualify…",
+  convert: "Convert…",
   archive: "Archive…",
   restore: "Restore…",
 };
@@ -124,7 +125,8 @@ export function LeadsList() {
   };
 
   const rowMenu = (lead: Lead) => {
-    const actions = leadActions(me?.permissions, lead);
+    // Converting happens on the lead's page (Leads §J), where the whole lead is in view.
+    const actions = leadActions(me?.permissions, lead).filter((action) => action !== "convert");
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

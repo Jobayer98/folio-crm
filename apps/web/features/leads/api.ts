@@ -7,6 +7,8 @@ export type LeadStatus = Lead["status"];
 export type LeadSource = NonNullable<Lead["source"]>;
 export type CreateLeadBody = Schema["CreateLeadInput"];
 export type UpdateLeadBody = Schema["UpdateLeadInput"];
+export type ConvertLeadBody = Schema["ConvertLeadInput"];
+export type LeadConversion = Schema["LeadConversion"];
 
 export const pageSizes = [20, 30, 50] as const;
 export type PageSize = (typeof pageSizes)[number];
@@ -63,6 +65,11 @@ export const leadsApi = {
     }).then((r) => r.data),
   archive: (workspaceId: string, lead: Lead) =>
     request<void>(`${one(workspaceId, lead.id)}?expectedVersion=${lead.version}`, { method: "DELETE" }),
+  /** WF-10: one key per conversion attempt, so a repeat after a lost response returns the stored result. */
+  convert: (workspaceId: string, leadId: string, body: ConvertLeadBody, idempotencyKey: string) =>
+    request<Schema["LeadConversionResponse"]>(`${one(workspaceId, leadId)}/convert`, { method: "POST", body, idempotencyKey }).then(
+      (r) => r.data,
+    ),
   restore: (workspaceId: string, lead: Lead) =>
     request<Schema["LeadResponse"]>(`${one(workspaceId, lead.id)}/restore`, {
       method: "POST",
