@@ -1,10 +1,13 @@
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { companies, contacts } from "./customers.js";
+import { deals } from "./sales.js";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Leads-owned table (Leads specification §F). Row-level security and the app-role grants live in the hand-written
-// migration 0013_leads_rls.sql. The converted-record foreign keys arrive with conversion in M05-C03. Foreign keys to
-// Tenancy grant integrity, never access (D14).
+// migration 0013_leads_rls.sql. The converted-record foreign keys (M05-C03) are composite, so a lead can only point
+// at records of its own workspace, and restrict deletes (BR-LEA-019). Foreign keys to Tenancy, Customers and Sales
+// grant integrity, never access (D14).
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
 /** Trimmed, 1–max code points, no control characters (validation standards). */
@@ -59,6 +62,21 @@ export const leads = pgTable(
       name: "leads_owner_fk",
       columns: [t.workspaceId, t.ownerMembershipId],
       foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "leads_converted_contact_fk",
+      columns: [t.workspaceId, t.convertedContactId],
+      foreignColumns: [contacts.workspaceId, contacts.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "leads_converted_company_fk",
+      columns: [t.workspaceId, t.convertedCompanyId],
+      foreignColumns: [companies.workspaceId, companies.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "leads_converted_deal_fk",
+      columns: [t.workspaceId, t.convertedDealId],
+      foreignColumns: [deals.workspaceId, deals.id],
     }).onDelete("restrict"),
     index("leads_status").on(t.workspaceId, t.status, t.createdAt, t.id),
     index("leads_owner").on(t.workspaceId, t.ownerMembershipId, t.createdAt, t.id),
