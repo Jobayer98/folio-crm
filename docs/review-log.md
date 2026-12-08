@@ -1904,3 +1904,49 @@ Baseline revision: `5e6831e`. Sources: Sales REQ-SAL-006, 012 (§E BR-SAL-018, 0
 Uncommitted: yes, every file above. Nothing committed or pushed.
 
 Next proposed step: owner review of M05-C05; then M06-C01 (activities and quick log).
+
+### 2026-12-08 · M02 auth UI refinement (owner request, D67) · REVIEW
+
+Summary: the sign-in, registration, forgot-password, reset-password, verification and entry screens now share one layout (`AuthLayout` → `AuthBrandPanel` + `AuthFormContainer`) and shared form parts, with standard terms, the backend password rule on screen, blur validation, outcome views, rate-limit and reference messages, and a duplicate-submit guard. No API, OpenAPI, contract, schema, migration or security-behaviour change. Baseline `8e0c917`.
+
+Files changed.
+- Created: `apps/web/components/shared/password-input.tsx` (toggle moved out of FormField), `components/shared/submit-button.tsx`, `features/auth/auth-status-view.tsx`, `features/auth/field-check.ts`, `features/auth/password-requirements.tsx`, `apps/api/tests/auth-ui-browser.test.mjs`.
+- Updated: `apps/web/app/{page,login/page,register/page,forgot-password/page,reset-password/page,verify/page}.tsx`, `components/shared/form-field.tsx` (`labelAction`, hint as node), `features/auth/{auth-layout.tsx,split-screen.css,mutation.ts,transport.ts}`, `app/design-system.css` (`--form-width` 26rem, `--text-heading` 28–32 px, label row, icon toggle, spinner), `apps/web/DESIGN.md`, `docs/ui-ux.md`, `docs/decisions.md` (D67 proposed); tests `apps/api/tests/{auth-layout.mjs,sessions.mjs,registration.test.mjs}`, `tests/workspace.test.mjs`.
+- Test edits are copy and layout values only, same strength: "Login" → "Sign in", "Register" and "Create an account" → "Create account", "Confirm Password" → "Confirm password", entry heading "Folio CRM" → "Welcome to Folio CRM", brand panel 43.6 % / 41 % → 40 %. `checkAuthLayout` gained assertions (panel visible only from 768 px, compact logo below it, form ≤ 416 px, heading 28–32 px).
+
+Migrations: none.
+
+Checks (2026-12-08).
+- `pnpm lint` exit 0 (385 files); `pnpm typecheck` exit 0; `pnpm build` exit 0; `pnpm architecture:check` 2/2; `pnpm docs:check` no problems (63 documents).
+- `node --test apps/api/tests/auth-ui-browser.test.mjs` 7/7 subtests (sign-in label row, tab order, focus ring, autofill attributes; blur validation; password requirement counted in characters incl. 12 emoji and 129 characters; independent toggles; one request despite a resubmit while in flight, double click and Enter; focus on outcome heading; 429 with Retry-After 840 s / 12 s / none; 401 and 429 without reference; 503 with reference; enumeration-safe recovery copy; incomplete and unusable links; 320/375 px logo above form, no overflow).
+- `node --test apps/api/tests/registration.test.mjs` 4/4 (registration, verification, sessions, recovery journeys against the real API); `tenancy-browser.test.mjs` and `tenancy-members-browser.test.mjs` 2/2 (onboarding, workspaces and invitations on the shared layout); `node --test tests/workspace.test.mjs` 4/4.
+- `pnpm test`: 250 tests, 249 passed, 1 failed (`tests/workspace.test.mjs` home page heading, the copy change above); fixed and re-run 4/4. The full suite was not re-run after that fix.
+- Mutation check: removing the in-flight guard in `useAccountMutation` made the duplicate-submit subtest fail (2 requests instead of 1); restored byte-identical (`cmp`) and rebuilt. The first two versions of that subtest did not catch the mutation and were strengthened.
+- Defect found and fixed during testing: the sign-in password blur check (non-empty only) re-ran right after a submit click and cleared the stricter submit-time error; it now uses the contract's rule.
+- Visual: screenshots inspected at 1440 px (sign in, registration with met requirement, forgot-password service error, unusable reset link, onboarding), 768 px (registration) and 320/375 px (sign in, registration, forgot password, onboarding).
+
+Manual test steps.
+1. Open `/login` at 1440 px. Expected: navy panel on the left (40 %), "Sign in" heading, "Forgot password?" at the end of the Password label row, "New to Folio CRM? Create account" under a divider.
+2. Tab from Email. Expected: Forgot password? → Password → Show password → Sign in → Create account, each with a visible blue outline.
+3. Type "x" in Email and tab away. Expected: "Enter a valid email address." under the field; it clears as you fix it.
+4. On `/register`, type a password. Expected: "Use 12 to 128 characters." turns green with a tick at 12 characters.
+5. Narrow to 375 px. Expected: no navy panel, the logo above the heading, no sideways scroll.
+6. Request a reset for any address. Expected: "Check your inbox" with the same message whether or not the account exists; focus on the heading.
+7. Open a used reset link and submit. Expected: "This reset link can't be used" and "Request a new link".
+
+Security and performance notes: account-enumeration wording unchanged (credentials, registration conflict, recovery); request references are shown only for unavailable, forbidden and unknown errors; `Retry-After` is read from the existing 429 response. The duplicate-submit guard only blocks a client resubmit while a request is in flight. No new dependency.
+
+Identified weaknesses not fixed here (owner decision or a later chore):
+- W-A1: a background session check (tab becomes visible) on `/login` unmounts the form and loses typed input. Session logic, left unchanged.
+- W-A2: "Create account" from `/login#invitation=…` does not carry the invitation through registration; the invitee must reopen the email link after verifying.
+- W-A3: the pending submit button is `disabled`, so a mouse user's focus leaves it while pending (existing pattern; tests rely on `isDisabled`).
+- W-A4: the reset form has no hidden username field, so some password managers cannot link the new password to the account.
+- W-A5: the brief's colours (`#0D1D35`, `#1454DB`, `#E2E8F0`, `#64748B`) were not adopted; the approved tokens are kept for contrast (D67 §3).
+
+Not verified: screen readers, Safari and Firefox, real password-manager extensions (only the attributes are tested), touch devices, browser zoom beyond the default root size.
+
+Uncommitted: yes, every file above, plus the owner's earlier uncommitted edit to `docs/progress.md` (untouched). Nothing committed or pushed.
+
+Next proposed step: owner review of this refinement and D67; then M06-C01 as planned.
+
+Approval: owner approved the refinement and accepted D67 on 2026-12-08; committed at the owner's request.
