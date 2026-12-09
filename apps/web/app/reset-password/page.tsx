@@ -11,6 +11,7 @@ import { AuthStatusView } from "../../features/auth/auth-status-view";
 import { fieldChecker, rules } from "../../features/auth/field-check";
 import { useAccountMutation } from "../../features/auth/mutation";
 import { PasswordRequirements } from "../../features/auth/password-requirements";
+import { announceSessionChange } from "../../features/auth/session";
 import { AuthFailure, authMessage, authReference } from "../../features/auth/transport";
 
 const requestLink = (
@@ -70,9 +71,8 @@ export default function ResetPassword() {
             window.history.replaceState(null, "", "/reset-password");
             setToken("");
             setComplete(true);
-            const updates = new BroadcastChannel("folio-session");
-            updates.postMessage("identity-changed");
-            updates.close();
+            // A reset ends every session: other tabs re-check, and this tab forgets the identity it knew.
+            announceSessionChange({ here: true });
           }}
         />
       )}

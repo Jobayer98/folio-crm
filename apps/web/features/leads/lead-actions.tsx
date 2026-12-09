@@ -127,10 +127,11 @@ export function LeadActionDialogs({
             </DialogClose>
             <Button
               variant="primary"
-              disabled={restore.isPending}
+              pending={restore.isPending}
+              pendingLabel="Restoring…"
               onClick={() => restore.mutate(lead, { onSuccess: (saved) => onDone("Lead restored.", saved) })}
             >
-              {restore.isPending ? "Restoring…" : "Restore lead"}
+              Restore lead
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -226,8 +227,8 @@ function DisqualifyDialog({
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" variant="danger" disabled={save.isPending}>
-              {save.isPending ? "Disqualifying…" : "Disqualify lead"}
+            <Button type="submit" variant="danger" pending={save.isPending} pendingLabel="Disqualifying…">
+              Disqualify lead
             </Button>
           </DialogFooter>
         </form>

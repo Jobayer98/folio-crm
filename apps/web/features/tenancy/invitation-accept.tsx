@@ -14,6 +14,20 @@ type Preview = Schema["InvitationPreview"];
  * preview and accept. A signed-out invitee is sent to sign in with the token still in a fragment; nothing is written to
  * browser storage. The preview names the workspace before anyone joins.
  */
+function InvitationLoading() {
+  return (
+    <div className="auth-actions">
+      <p role="status" className="sr-only">
+        Loading the invitation…
+      </p>
+      <div className="auth-loading" aria-hidden="true">
+        <span />
+        <span />
+      </div>
+    </div>
+  );
+}
+
 export function InvitationAccept() {
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
@@ -46,7 +60,7 @@ export function InvitationAccept() {
   }, [checkSession]);
 
   if (token === null || (identity === undefined && !sessionFailed)) {
-    return <p role="status">Checking your invitation…</p>;
+    return <InvitationLoading />;
   }
   if (!token) {
     return (
@@ -149,7 +163,7 @@ function Invitation({ token, identity, onJoined }: { token: string; identity: Id
       </>
     );
   }
-  if (!preview) return <p role="status">Loading the invitation…</p>;
+  if (!preview) return <InvitationLoading />;
   return (
     <>
       <h1>Join {preview.workspaceName}</h1>

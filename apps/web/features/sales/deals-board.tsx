@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
+import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState } from "../../components/shared/error-state";
 import { PageHeader } from "../../components/shared/page-header";
 import { ComboboxField } from "../../components/shared/combobox-field";
@@ -218,7 +219,8 @@ function ViewSwitch({ view, pathname }: { view: View; pathname: string }) {
 /** Shaped like the board: the pipeline line, then columns with a header and an empty body. */
 function BoardSkeleton() {
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4" role="status" aria-label="Loading the board">
+    <div className="grid min-w-0 grid-cols-1 gap-4" aria-busy="true">
+      <LoadingStatus label="Loading the board" />
       <Skeleton className="h-5 w-48" />
       <div className="flex gap-3 overflow-hidden">
         {[0, 1, 2, 3, 4].map((i) => (

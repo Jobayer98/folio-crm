@@ -2,8 +2,9 @@
 import type { WorkspaceRole } from "@folio/contracts/tenancy";
 import { Ellipsis, UserPlus } from "lucide-react";
 import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
+import { LoadingStatus } from "../../components/shared/loading-status";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
-import { ErrorState } from "../../components/shared/error-state";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { PageHeader } from "../../components/shared/page-header";
 import { SelectField } from "../../components/shared/select-field";
 import { Toast } from "../../components/shared/toast";
@@ -17,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
-import { ApiFailure, failureMessage, tenancyApi, type Member } from "./api";
+import { ApiFailure, failureMessage, tenancyApi, type Member, failureReference, failureScope } from "./api";
 import { useWorkspaceId } from "./app-shell";
 import { InvitationsSection, InviteDialog } from "./invitations-section";
 import { roleLabel } from "./labels";
@@ -76,14 +77,18 @@ export function MembersSettings() {
           ) : undefined
         }
       />
-      {members.isError ? (
+      {failureScope(members) === "refresh" && (
+        <RefreshFailure requestId={failureReference(members.error)} onRetry={() => void members.refetch()} />
+      )}
+      {failureScope(members) === "load" ? (
         <ErrorState
           message={failureMessage(members.error)}
           requestId={members.error instanceof ApiFailure ? members.error.requestId : undefined}
           onRetry={() => void members.refetch()}
         />
       ) : !members.data || !me ? (
-        <div className="grid gap-2" role="status" aria-label="Loading members">
+        <div className="grid gap-2" aria-busy="true">
+          <LoadingStatus label="Loading members" />
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-12" />
           ))}
@@ -129,8 +134,8 @@ export function MembersSettings() {
           </section>
           {members.hasNextPage && (
             <div>
-              <Button size="sm" disabled={members.isFetchingNextPage} onClick={() => void members.fetchNextPage()}>
-                {members.isFetchingNextPage ? "Loading…" : "Show more members"}
+              <Button size="sm" pending={members.isFetchingNextPage} pendingLabel="Loading…" onClick={() => void members.fetchNextPage()}>
+                Show more members
               </Button>
             </div>
           )}
@@ -301,8 +306,8 @@ function RoleDialog({
             <DialogClose asChild>
               <Button disabled={change.isPending}>Cancel</Button>
             </DialogClose>
-            <Button type="submit" variant="primary" disabled={change.isPending || role === member.role}>
-              {change.isPending ? "Saving…" : "Change role"}
+            <Button type="submit" variant="primary" pending={change.isPending} pendingLabel="Saving…" disabled={role === member.role}>
+              Change role
             </Button>
           </DialogFooter>
         </form>

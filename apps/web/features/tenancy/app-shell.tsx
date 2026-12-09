@@ -15,9 +15,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { ErrorState } from "../../components/shared/error-state";
+import { useParams, usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { LoadingStatus } from "../../components/shared/loading-status";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Button } from "../../components/ui/button";
 import {
   DropdownMenu,
@@ -30,7 +31,8 @@ import {
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "../../components/ui/sheet";
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
-import { ApiFailure, failureMessage } from "./api";
+import { authReference } from "../auth/public";
+import { ApiFailure, failureMessage, failureReference, failureScope } from "./api";
 import { useMembership } from "./queries";
 import { useSession } from "./session";
 import { WorkspaceSwitcher } from "./workspace-switcher";
@@ -94,7 +96,7 @@ function Navigation({
   const pathname = usePathname();
   if (!permissions) {
     return (
-      <div className="grid gap-1 px-2" role="status" aria-label="Loading navigation">
+      <div className="grid gap-1 px-2" aria-busy="true">
         <Skeleton className="h-9" />
         <Skeleton className="h-9" />
       </div>
@@ -132,14 +134,25 @@ function Navigation({
 
 function UserMenu() {
   const { identity, signOut } = useSession();
-  const [error, setError] = useState("");
+  // A failed sign out leaves the user signed in and the page usable; it says so where sign out shows its progress.
+  const [failure, setFailure] = useState<{ cause: unknown } | null>(null);
   const initial = Array.from(identity.name.trim())[0]?.toUpperCase() ?? "?";
+  const leave = () => {
+    setFailure(null);
+    signOut().catch((cause: unknown) => setFailure({ cause }));
+  };
   return (
     <>
-      {error && (
-        <p role="alert" className="sr-only">
-          {error}
-        </p>
+      {failure && (
+        <div className="fixed right-4 bottom-4 left-4 z-toast flex justify-end">
+          <div className="rounded-control bg-surface shadow-overlay">
+            <ErrorState
+              message="Could not sign out. Try again."
+              requestId={authReference(failure.cause)}
+              onRetry={leave}
+            />
+          </div>
+        </div>
       )}
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -155,10 +168,7 @@ function UserMenu() {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            onSelect={() => {
-              setError("");
-              signOut().catch(() => setError("Could not sign out. Try again."));
-            }}
+            onSelect={leave}
           >
             <LogOut aria-hidden="true" />
             Sign out
@@ -203,6 +213,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const membership = useMembership(workspaceId);
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const router = useRouter();
+  // Pending from the click until the new workspace renders (or the navigation fails). Meanwhile the old workspace's
+  // links are inert: no click, and no hover prefetch, reaches a workspace the user is leaving.
+  const [switching, startSwitch] = useTransition();
+  const switchTo = (id: string) => startSwitch(() => router.push(`/w/${id}`));
 
   // Switching workspace cancels in-flight requests for the previous one and drops its data.
   useEffect(() => {
@@ -233,14 +248,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   const sidebar = (mobile: boolean) => (
     <>
       <div className={cn("px-2 pt-3 pb-2", collapsed && !mobile && "px-3")}>
-        <WorkspaceSwitcher workspaceId={workspaceId} collapsed={collapsed && !mobile} />
+        <WorkspaceSwitcher
+          workspaceId={workspaceId}
+          collapsed={collapsed && !mobile}
+          onSwitch={switchTo}
+          onCreate={() => router.push("/onboarding")}
+        />
       </div>
-      <Navigation
-        workspaceId={workspaceId}
-        permissions={permissions}
-        collapsed={collapsed && !mobile}
-        onNavigate={mobile ? () => setDrawer(false) : undefined}
-      />
+      <div inert={switching} aria-busy={switching || undefined}>
+        <Navigation
+          workspaceId={workspaceId}
+          permissions={permissions}
+          collapsed={collapsed && !mobile}
+          onNavigate={mobile ? () => setDrawer(false) : undefined}
+        />
+      </div>
     </>
   );
 
@@ -287,7 +309,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <UserMenu />
         </header>
         <main className="min-w-0 flex-1 px-4 py-6 md:px-6 lg:px-8 lg:py-8">
-          {membership.isError ? (
+          {failureScope(membership) === "refresh" && (
+            <RefreshFailure requestId={failureReference(membership.error)} onRetry={() => void membership.refetch()} />
+          )}
+          {failureScope(membership) === "load" ? (
             <ErrorState
               message={failureMessage(membership.error)}
               requestId={membership.error instanceof ApiFailure ? membership.error.requestId : undefined}
@@ -304,7 +329,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 export function ShellSkeleton() {
   return (
-    <div className="min-h-svh md:grid md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" role="status" aria-label="Loading">
+    <div className="min-h-svh md:grid md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" aria-busy="true">
+      <LoadingStatus label="Loading workspace" />
       <div className="hidden h-svh flex-col gap-3 border-r border-border-subtle bg-surface-subtle p-3 md:flex">
         <Skeleton className="h-12" />
         <Skeleton className="h-9" />

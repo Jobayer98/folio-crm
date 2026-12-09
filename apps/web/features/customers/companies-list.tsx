@@ -3,8 +3,9 @@ import { ArrowDown, ArrowUp, Building2, Ellipsis, Plus, Search } from "lucide-re
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
-import { ErrorState } from "../../components/shared/error-state";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Pagination } from "../../components/shared/pagination";
 import { PageHeader } from "../../components/shared/page-header";
 import { Toast } from "../../components/shared/toast";
@@ -19,7 +20,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
-import { ApiFailure, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
 import { pageSizes, type Company, type CompanyFilters, type PageSize } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
 import { CompanyFormDialog } from "./company-form";
@@ -227,14 +228,18 @@ export function CompaniesList() {
         )}
       </search>
 
-      {page.isError ? (
+      {failureScope(page) === "refresh" && (
+        <RefreshFailure requestId={failureReference(page.error)} onRetry={() => void page.refetch()} />
+      )}
+      {failureScope(page) === "load" ? (
         <ErrorState
           message={failureMessage(page.error)}
           requestId={page.error instanceof ApiFailure ? page.error.requestId : undefined}
           onRetry={() => void page.refetch()}
         />
       ) : page.isPending ? (
-        <div role="status" aria-label="Loading companies" className="overflow-hidden rounded-control border border-border-subtle">
+        <div className="overflow-hidden rounded-control border border-border-subtle" aria-busy="true">
+          <LoadingStatus label="Loading companies" />
           <div className="h-10 border-b border-border-subtle bg-surface-subtle" />
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="grid grid-cols-[3fr_2fr_2fr_1fr] gap-4 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
@@ -256,6 +261,7 @@ export function CompaniesList() {
       ) : (
         <>
           <section
+            aria-busy={page.isPlaceholderData || undefined}
             aria-label="Companies"
             // No own scroll box: the page scrolls, and the header cells stick below the app header. The table fits
             // from 768 px because Domain shows from 1024 px only (it stays on the detail page).
@@ -310,7 +316,7 @@ export function CompaniesList() {
               </tbody>
             </table>
           </section>
-          <ul aria-label="Companies" className={cn("m-0 grid list-none overflow-hidden rounded-control border border-border-subtle p-0 md:hidden", page.isPlaceholderData && "opacity-60")}>
+          <ul aria-busy={page.isPlaceholderData || undefined} aria-label="Companies" className={cn("m-0 grid list-none overflow-hidden rounded-control border border-border-subtle p-0 md:hidden", page.isPlaceholderData && "opacity-60")}>
             {companies.map((company) => (
               <li key={company.id} className="flex items-start gap-2 border-t border-border-subtle px-4 py-3 first:border-t-0">
                 <div className="grid min-w-0 flex-1 gap-0.5">

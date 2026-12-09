@@ -1,15 +1,16 @@
 "use client";
 import { createInvitationInput, type InvitationRole, type WorkspaceRole } from "@folio/contracts/tenancy";
 import { useState } from "react";
+import { LoadingStatus } from "../../components/shared/loading-status";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
-import { ErrorState } from "../../components/shared/error-state";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { SelectField } from "../../components/shared/select-field";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { Skeleton } from "../../components/ui/skeleton";
-import { ApiFailure, failureMessage, tenancyApi, type Invitation } from "./api";
+import { ApiFailure, failureMessage, tenancyApi, type Invitation, failureReference, failureScope } from "./api";
 import { roleLabel } from "./labels";
 import { useInvitations, useTenancyCommand } from "./queries";
 
@@ -35,14 +36,18 @@ export function InvitationsSection({
         </h2>
         <p className="m-0 text-sm text-ink-muted">Links expire after 7 days. Resending sends a new link and the old one stops working.</p>
       </div>
-      {invitations.isError ? (
+      {failureScope(invitations) === "refresh" && (
+        <RefreshFailure requestId={failureReference(invitations.error)} onRetry={() => void invitations.refetch()} />
+      )}
+      {failureScope(invitations) === "load" ? (
         <ErrorState
           message={failureMessage(invitations.error)}
           requestId={invitations.error instanceof ApiFailure ? invitations.error.requestId : undefined}
           onRetry={() => void invitations.refetch()}
         />
       ) : !invitations.data ? (
-        <div className="grid gap-2" role="status" aria-label="Loading invitations">
+        <div className="grid gap-2" aria-busy="true">
+          <LoadingStatus label="Loading invitations" />
           <Skeleton className="h-14" />
           <Skeleton className="h-14" />
         </div>
@@ -66,8 +71,8 @@ export function InvitationsSection({
       )}
       {invitations.hasNextPage && (
         <div>
-          <Button size="sm" disabled={invitations.isFetchingNextPage} onClick={() => void invitations.fetchNextPage()}>
-            {invitations.isFetchingNextPage ? "Loading…" : "Show more invitations"}
+          <Button size="sm" pending={invitations.isFetchingNextPage} pendingLabel="Loading…" onClick={() => void invitations.fetchNextPage()}>
+            Show more invitations
           </Button>
         </div>
       )}
@@ -113,11 +118,12 @@ function InvitationRow({
         {canResend && (
           <Button
             size="sm"
-            disabled={resend.isPending}
+            pending={resend.isPending}
+            pendingLabel="Sending…"
             aria-label={`Resend invitation to ${invitation.email}`}
             onClick={() => resend.mutate(undefined, { onSuccess: () => onDone(`A new link was sent to ${invitation.email}.`) })}
           >
-            {resend.isPending ? "Sending…" : "Resend"}
+            Resend
           </Button>
         )}
         <Button
@@ -249,8 +255,8 @@ export function InviteDialog({
             <DialogClose asChild>
               <Button disabled={send.isPending}>Cancel</Button>
             </DialogClose>
-            <Button type="submit" variant="primary" disabled={send.isPending}>
-              {send.isPending ? "Sending…" : "Send invitation"}
+            <Button type="submit" variant="primary" pending={send.isPending} pendingLabel="Sending…">
+              Send invitation
             </Button>
           </DialogFooter>
         </form>

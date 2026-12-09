@@ -4,8 +4,9 @@ import { ArrowDown, ArrowUp, Ellipsis, Plus, Search, UsersRound } from "lucide-r
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
-import { ErrorState } from "../../components/shared/error-state";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { PageHeader } from "../../components/shared/page-header";
 import { Pagination } from "../../components/shared/pagination";
 import { Toast } from "../../components/shared/toast";
@@ -20,7 +21,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
-import { ApiFailure, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
 import { pageSizes, type Contact, type ContactFilters, type PageSize } from "./api";
 import { CompanyPicker } from "./company-picker";
 import { ContactActionDialogs, contactActions, type ContactAction } from "./contact-actions";
@@ -167,9 +168,14 @@ export function ContactsList() {
   useEffect(() => {
     if (pastEnd) router.replace(`${pathname}${writeFilters({ ...filters, page: pageCount }, defaultContactFilters)}`);
   }, [pastEnd, pageCount, filters, pathname, router]);
+  // The name picked in the filter is shown at once; a pasted URL carries only the ID, so its name is fetched, with a
+  // skeleton in place of the control until then (it has no truthful value to show yet).
+  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
   const companyFilterLabel = filters.companyId
-    ? (filterCompany.data?.name ?? (filterCompany.isError ? "Unavailable company" : "Loading…"))
+    ? (filterCompany.data?.name ??
+      (picked?.id === filters.companyId ? picked.name : filterCompany.isError ? "Unavailable company" : undefined))
     : undefined;
+  const companyFilterLoading = Boolean(filters.companyId) && companyFilterLabel === undefined;
 
   return (
     <div className="grid min-w-0 gap-6">
@@ -214,17 +220,29 @@ export function ContactsList() {
             emptyText="No member matches."
           />
         )}
-        <CompanyPicker
-          workspaceId={workspaceId}
-          id="contacts-company"
-          label="Company"
-          hideLabel
-          className="w-full md:w-56"
-          value={filters.companyId}
-          selectedLabel={companyFilterLabel}
-          onChange={(companyId) => setFilters({ companyId })}
-          emptyLabel="Any company"
-        />
+        {companyFilterLoading ? (
+          <div className="w-full md:w-56">
+            <p role="status" className="sr-only">
+              Loading the company filter…
+            </p>
+            <Skeleton className="h-(--control-height)" />
+          </div>
+        ) : (
+          <CompanyPicker
+            workspaceId={workspaceId}
+            id="contacts-company"
+            label="Company"
+            hideLabel
+            className="w-full md:w-56"
+            value={filters.companyId}
+            selectedLabel={companyFilterLabel}
+            onChange={(companyId, name) => {
+              setPicked(companyId ? { id: companyId, name } : null);
+              setFilters({ companyId });
+            }}
+            emptyLabel="Any company"
+          />
+        )}
         <fieldset className="m-0 inline-flex min-w-0 overflow-hidden rounded-control border border-border p-0">
           <legend className="sr-only">Status</legend>
           {(["active", "archived", "all"] as const).map((status, index) => (
@@ -255,14 +273,18 @@ export function ContactsList() {
         )}
       </search>
 
-      {page.isError ? (
+      {failureScope(page) === "refresh" && (
+        <RefreshFailure requestId={failureReference(page.error)} onRetry={() => void page.refetch()} />
+      )}
+      {failureScope(page) === "load" ? (
         <ErrorState
           message={failureMessage(page.error)}
           requestId={page.error instanceof ApiFailure ? page.error.requestId : undefined}
           onRetry={() => void page.refetch()}
         />
       ) : page.isPending ? (
-        <div role="status" aria-label="Loading contacts" className="overflow-hidden rounded-control border border-border-subtle">
+        <div className="overflow-hidden rounded-control border border-border-subtle" aria-busy="true">
+          <LoadingStatus label="Loading contacts" />
           <div className="h-10 border-b border-border-subtle bg-surface-subtle" />
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="grid grid-cols-[3fr_2fr_2fr_1fr] gap-4 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
@@ -290,6 +312,7 @@ export function ContactsList() {
       ) : (
         <>
           <section
+            aria-busy={page.isPlaceholderData || undefined}
             aria-label="Contacts"
             // No own scroll box: the page scrolls, and the header cells stick below the app header. The table fits
             // from 768 px because Email shows from 1024 px and Phone from 1280 px (both stay on the detail page).
@@ -352,6 +375,7 @@ export function ContactsList() {
             </table>
           </section>
           <ul
+            aria-busy={page.isPlaceholderData || undefined}
             aria-label="Contacts"
             className={cn(
               "m-0 grid list-none overflow-hidden rounded-control border border-border-subtle p-0 md:hidden",

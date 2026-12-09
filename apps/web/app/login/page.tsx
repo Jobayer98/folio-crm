@@ -10,104 +10,106 @@ import { FormField } from "../../components/shared/form-field";
 import { SubmitButton } from "../../components/shared/submit-button";
 import { AuthFooter, AuthLayout } from "../../features/auth/auth-layout";
 import { fieldChecker, rules } from "../../features/auth/field-check";
-import { loadSession, type SessionAction } from "../../features/auth/session";
+import { announceSessionChange, knownIdentity, loadSession, subscribeSession } from "../../features/auth/session";
 import { authMessage, authReference } from "../../features/auth/transport";
 
-type Identity = components["schemas"]["IdentityData"];
+/**
+ * Sign in. The form shows at once: the session check runs behind it and only navigates (signed in) or reports a
+ * failure beside the form; it never replaces the form or clears what was typed. Signing in keeps one pending state
+ * on the button until the next page replaces this one.
+ */
 export default function Login() {
   const router = useRouter();
-  const [identity, setIdentity] = useState<Identity | null>();
-  const [pending, setPending] = useState(true);
-  const [error, setErrorMessage] = useState("");
-  const [reference, setReference] = useState<string | undefined>();
+  const [signedIn, setSignedIn] = useState(false);
+  // The failure of the session check (offers a retry) or of signing in; a 401 on the check is "signed out", not one.
+  const [failure, setFailure] = useState<{ cause: unknown; retry: boolean } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   // An invitee sent here from /invitations/accept carries the link secret in the fragment, never in the query.
-  const [invitation, setInvitation] = useState<string | null>(null);
+  // `undefined` until read, so a signed-in user is not sent on before the destination is known.
+  const [invitation, setInvitation] = useState<string | null>();
   useEffect(() => {
     const value = new URLSearchParams(window.location.hash.slice(1)).get("invitation");
     setInvitation(value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : null);
   }, []);
-  const task = useRef<AbortController | null>(null);
-  // The kind of the request in flight: a second sign in or sign out while one is pending is ignored, not restarted.
-  const taskKind = useRef<SessionAction["kind"] | null>(null);
-  const channel = useRef<BroadcastChannel | null>(null);
+  const check = useRef<AbortController | null>(null);
+  // Set from the first submit until this page is left or the attempt fails: a second submit is ignored.
+  const signingIn = useRef<AbortController | null>(null);
   const form = useForm<components["schemas"]["LoginInput"]>();
   const {
     handleSubmit,
-    reset,
     setError,
     formState: { errors },
   } = form;
   const checked = fieldChecker(form);
-  const run = useCallback(
-    async (action: SessionAction) => {
-      if (action.kind !== "restore" && task.current && taskKind.current === action.kind) return;
-      task.current?.abort();
-      const controller = new AbortController();
-      task.current = controller;
-      taskKind.current = action.kind;
-      setPending(true);
-      setErrorMessage("");
-      setReference(undefined);
-      if (action.kind === "restore") setIdentity(undefined);
-      try {
-        const user = await loadSession(action, controller.signal);
-        if (controller.signal.aborted) return;
-        setIdentity(user);
-        if (action.kind !== "restore") {
-          reset();
-          channel.current?.postMessage("identity-changed");
-        }
-      } catch (cause) {
-        if (!controller.signal.aborted) {
-          setErrorMessage(authMessage(cause));
-          setReference(authReference(cause));
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setPending(false);
-          task.current = null;
-          taskKind.current = null;
-        }
-      }
-    },
-    [reset],
-  );
+
+  // `quiet` checks (back in the tab, a change in another tab) report nothing when they fail: the form still works.
+  const revalidate = useCallback(async ({ quiet }: { quiet: boolean }) => {
+    if (signingIn.current || check.current) return;
+    const controller = new AbortController();
+    check.current = controller;
+    try {
+      const user = await loadSession({ kind: "restore" }, controller.signal);
+      if (controller.signal.aborted) return;
+      setFailure((previous) => (previous?.retry ? null : previous));
+      if (user) setSignedIn(true);
+    } catch (cause) {
+      if (!controller.signal.aborted && !quiet) setFailure({ cause, retry: true });
+    } finally {
+      if (check.current === controller) check.current = null;
+    }
+  }, []);
+
   useEffect(() => {
-    const updates = new BroadcastChannel("folio-session");
-    channel.current = updates;
-    const restore = () => {
-      void run({ kind: "restore" });
-    };
-    updates.onmessage = () => {
-      reset();
-      restore();
-    };
+    const known = knownIdentity();
+    // Just signed out in this tab: nothing to check. Just signed in: go on without asking again.
+    if (known) setSignedIn(true);
+    else if (known === undefined) void revalidate({ quiet: false });
+    const unsubscribe = subscribeSession(() => {
+      check.current?.abort();
+      check.current = null;
+      void revalidate({ quiet: true });
+    });
     const onVisible = () => {
-      if (!document.hidden && !task.current) restore();
+      if (!document.hidden) void revalidate({ quiet: true });
     };
     document.addEventListener("visibilitychange", onVisible);
-    restore();
     return () => {
-      task.current?.abort();
+      unsubscribe();
       document.removeEventListener("visibilitychange", onVisible);
-      updates.close();
-      channel.current = null;
+      check.current?.abort();
+      signingIn.current?.abort();
     };
-  }, [reset, run]);
-  useEffect(() => {
-    if (!identity) return;
-    const timer = window.setTimeout(() => {
-      if (!document.hidden) void run({ kind: "restore" });
-    }, 900_000);
-    return () => clearTimeout(timer);
-  }, [identity, run]);
+  }, [revalidate]);
+
+  const signIn = async (input: components["schemas"]["LoginInput"]) => {
+    if (signingIn.current) return;
+    check.current?.abort();
+    check.current = null;
+    const controller = new AbortController();
+    signingIn.current = controller;
+    setSubmitting(true);
+    setFailure(null);
+    try {
+      await loadSession({ kind: "login", input }, controller.signal);
+      if (controller.signal.aborted) return;
+      announceSessionChange();
+      // The button stays pending until navigation replaces this page.
+      setSignedIn(true);
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      signingIn.current = null;
+      setSubmitting(false);
+      setFailure({ cause, retry: false });
+    }
+  };
+
   // A signed-in user goes straight on: to the invitation they came for, otherwise to workspace entry, which opens the
   // only workspace, offers the choice among several, or starts onboarding when there is none. The API authorizes each
   // of those pages again; this is navigation only.
-  const destination = invitation ? `/invitations/accept#token=${invitation}` : "/workspaces";
   useEffect(() => {
-    if (identity) router.replace(destination);
-  }, [identity, destination, router]);
+    if (signedIn && invitation !== undefined)
+      router.replace(invitation ? `/invitations/accept#token=${invitation}` : "/workspaces");
+  }, [signedIn, invitation, router]);
   return (
     <AuthLayout
       mode="login"
@@ -120,76 +122,56 @@ export default function Login() {
         )
       }
     >
-      {identity === undefined ? (
-        pending ? (
-          <div className="auth-actions">
-            <p role="status">Checking session…</p>
-            <div className="auth-loading" aria-hidden="true"><span /><span /></div>
-          </div>
-        ) : (
-          <div className="auth-actions">
-            {error && <ErrorState message={error} requestId={reference} />}
-            <button className="primary-action" type="button" onClick={() => void run({ kind: "restore" })}>
-              Retry session check
-            </button>
-          </div>
-        )
-      ) : identity ? (
-        <div className="auth-actions">
-          <p role="status">
-            Signed in as {identity.email}. {invitation ? "Opening your invitation…" : "Opening your workspace…"}
-          </p>
-          <div className="auth-loading" aria-hidden="true"><span /></div>
-          <Link href={destination}>Continue if nothing happens</Link>
-        </div>
-      ) : (
-        <>
-          <form
-            noValidate
-            onSubmit={handleSubmit((values) => {
-              const result = loginInput.safeParse(values);
-              if (!result.success) {
-                result.error.issues.forEach((issue, i) => {
-                  const key = issue.path[0];
-                  if (key === "email" || key === "password")
-                    setError(key, { message: issue.message }, { shouldFocus: i === 0 });
-                });
-                return;
-              }
-              void run({ kind: "login", input: result.data });
-            })}
-          >
-            {error && <ErrorState message={error} requestId={reference} />}
-            <FormField
-              id="email"
-              label="Email"
-              type="email"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              {...checked("email", rules.email)}
-              error={errors.email?.message}
-            />
-            <FormField
-              id="password"
-              label="Password"
-              type="password"
-              autoComplete="current-password"
-              required
-              labelAction={<Link href="/forgot-password">Forgot password?</Link>}
-              {...checked("password", rules.currentPassword)}
-              error={errors.password?.message}
-            />
-            <SubmitButton pending={pending} pendingLabel="Signing in…">
-              Sign in
-            </SubmitButton>
-          </form>
-          <AuthFooter>
-            New to Folio CRM? <Link href="/register">Create account</Link>
-          </AuthFooter>
-        </>
-      )}
+      <form
+        noValidate
+        onSubmit={handleSubmit((values) => {
+          const result = loginInput.safeParse(values);
+          if (!result.success) {
+            result.error.issues.forEach((issue, i) => {
+              const key = issue.path[0];
+              if (key === "email" || key === "password")
+                setError(key, { message: issue.message }, { shouldFocus: i === 0 });
+            });
+            return;
+          }
+          void signIn(result.data);
+        })}
+      >
+        {failure && (
+          <ErrorState
+            message={authMessage(failure.cause)}
+            requestId={authReference(failure.cause)}
+            onRetry={failure.retry ? () => void revalidate({ quiet: false }) : undefined}
+          />
+        )}
+        <FormField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+          {...checked("email", rules.email)}
+          error={errors.email?.message}
+        />
+        <FormField
+          id="password"
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          required
+          labelAction={<Link href="/forgot-password">Forgot password?</Link>}
+          {...checked("password", rules.currentPassword)}
+          error={errors.password?.message}
+        />
+        <SubmitButton pending={submitting} pendingLabel="Signing in…">
+          Sign in
+        </SubmitButton>
+      </form>
+      <AuthFooter>
+        New to Folio CRM? <Link href="/register">Create account</Link>
+      </AuthFooter>
     </AuthLayout>
   );
 }

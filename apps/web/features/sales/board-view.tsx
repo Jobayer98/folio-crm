@@ -2,13 +2,14 @@
 import { Ellipsis, GripVertical, Plus } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useState, type DragEvent, type KeyboardEvent } from "react";
-import { ErrorState } from "../../components/shared/error-state";
+import { LoadingStatus } from "../../components/shared/loading-status";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
-import { ApiFailure } from "../tenancy/public";
+import { ApiFailure, failureReference, failureScope } from "../tenancy/public";
 import type { BoardColumn, BoardDeal, Pipeline, StageCategory } from "./api";
 import { categoryLabel, dealFailure, formatMoney } from "./labels";
 import { type BoardMove, useBoard, useBoardMore, useBoardMove } from "./queries";
@@ -81,7 +82,8 @@ export default function BoardView({
     [pipeline.stages, stages],
   );
 
-  if (board.isError) {
+  const scope = failureScope(board);
+  if (scope === "load") {
     const failure = dealFailure(board.error);
     return <ErrorState message={failure?.message ?? ""} requestId={failure?.requestId} onRetry={() => void board.refetch()} />;
   }
@@ -171,6 +173,7 @@ export default function BoardView({
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}
       </p>
+      {scope === "refresh" && <RefreshFailure requestId={failureReference(board.error)} onRetry={() => void board.refetch()} />}
       {problem && <ErrorState tone="warning" message={problem.message} requestId={problem.requestId} />}
       {/* Scrolls sideways inside itself only; `relative` keeps visually hidden text clipped to the region. */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard (WCAG 2.1.1). */}
@@ -282,10 +285,11 @@ export default function BoardView({
                       <Button
                         size="sm"
                         className="w-full"
-                        disabled={more.isPending && more.variables?.key === column.key}
+                        pending={more.isPending && more.variables?.key === column.key}
+                        pendingLabel="Loading…"
                         onClick={() => more.mutate(column)}
                       >
-                        {more.isPending && more.variables?.key === column.key ? "Loading…" : `Show more (${column.count - column.deals.length})`}
+                        {`Show more (${column.count - column.deals.length})`}
                       </Button>
                     </li>
                   )}
@@ -460,7 +464,8 @@ function Card({
 /** Shaped like the board: columns with a header and an empty body. */
 function BoardSkeleton() {
   return (
-    <div className="flex gap-3 overflow-hidden" role="status" aria-label="Loading the board">
+    <div className="flex gap-3 overflow-hidden" aria-busy="true">
+      <LoadingStatus label="Loading the board" />
       {[0, 1, 2, 3, 4].map((i) => (
         <div key={i} aria-hidden="true" className="grid w-64 shrink-0 content-start gap-3 rounded-control border border-border-subtle p-3">
           <Skeleton className="h-4 w-28" />

@@ -3,10 +3,10 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { ErrorState } from "../../components/shared/error-state";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Badge } from "../../components/ui/badge";
 import { AuthLayout } from "../auth/public";
-import { ApiFailure, failureMessage } from "./api";
+import { ApiFailure, failureMessage, failureReference, failureScope } from "./api";
 import { roleLabel } from "./labels";
 import { useWorkspaces } from "./queries";
 import { WorkspaceMark } from "./workspace-switcher";
@@ -19,6 +19,26 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
  * Otherwise the user chooses. The list comes from the API, which returns only the caller's active memberships, and each
  * workspace page authorizes again.
  */
+/**
+ * Workspace entry while it loads. Also the session gate's fallback on /workspaces, so checking the session and loading
+ * the list read as one state.
+ */
+export function WorkspacesLoading() {
+  return (
+    <AuthLayout mode="workspaces">
+      <div className="auth-actions">
+        <p role="status" className="sr-only">
+          Loading your workspaces…
+        </p>
+        <div className="auth-loading" aria-hidden="true">
+          <span />
+          <span />
+        </div>
+      </div>
+    </AuthLayout>
+  );
+}
+
 export function WorkspaceEntry() {
   const router = useRouter();
   const workspaces = useWorkspaces();
@@ -32,7 +52,8 @@ export function WorkspaceEntry() {
     else if (only) router.replace(`/w/${only.id}`);
   }, [list, only, router]);
 
-  if (workspaces.isError) {
+  const scope = failureScope(workspaces);
+  if (scope === "load") {
     return (
       <AuthLayout mode="workspaces">
         <h1>Your workspaces</h1>
@@ -46,23 +67,16 @@ export function WorkspaceEntry() {
       </AuthLayout>
     );
   }
-  if (!list || list.length === 0 || only) {
-    return (
-      <AuthLayout mode="workspaces">
-        <div className="auth-actions">
-          <p role="status">Loading your workspaces…</p>
-          <div className="auth-loading" aria-hidden="true">
-            <span />
-            <span />
-          </div>
-        </div>
-      </AuthLayout>
-    );
-  }
+  if (!list || list.length === 0 || only) return <WorkspacesLoading />;
   return (
     <AuthLayout mode="workspaces">
       <h1>Choose a workspace</h1>
       <p className="auth-intro">You are a member of {list.length} workspaces.</p>
+      {scope === "refresh" && (
+        <div className="mt-6">
+          <RefreshFailure requestId={failureReference(workspaces.error)} onRetry={() => void workspaces.refetch()} />
+        </div>
+      )}
       <ul className="mt-6 mb-0 flex list-none flex-col gap-2 p-0">
         {list.map((workspace) => (
           <li key={workspace.id} className="min-w-0">

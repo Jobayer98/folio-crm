@@ -5,14 +5,15 @@ import { Archive, ArrowRightLeft, Check, ChevronLeft, Ellipsis } from "lucide-re
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ErrorState } from "../../components/shared/error-state";
+import { LoadingStatus } from "../../components/shared/loading-status";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Toast } from "../../components/shared/toast";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
-import { ApiFailure, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
 import { leadsApi, type Lead, type LeadStatus } from "./api";
 import { sourceLabel, statusLabel, statusTone } from "./labels";
 import { ConvertLeadDialog } from "./convert-dialog";
@@ -56,7 +57,8 @@ export function LeadDetail() {
     </Link>
   );
 
-  if (lead.isError) {
+  const failure = failureScope(lead);
+  if (failure === "load") {
     const missing = lead.error instanceof ApiFailure && lead.error.status === 404;
     return (
       <div className="grid max-w-6xl gap-6">
@@ -78,7 +80,8 @@ export function LeadDetail() {
   }
   if (!lead.data || !membership.data) {
     return (
-      <div className="grid max-w-6xl grid-cols-1 gap-6" role="status" aria-label="Loading lead">
+      <div className="grid max-w-6xl grid-cols-1 gap-6" aria-busy="true">
+        <LoadingStatus label="Loading lead" />
         {back}
         <Skeleton className="h-7 w-72 max-w-full" />
         <Skeleton className="h-48" />
@@ -100,6 +103,7 @@ export function LeadDetail() {
   return (
     <div className="grid max-w-6xl min-w-0 gap-6">
       {back}
+      {failure === "refresh" && <RefreshFailure requestId={failureReference(lead.error)} onRetry={() => void lead.refetch()} />}
       {data.archivedAt && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-subtle p-4 text-sm">
           <p className="m-0 flex min-w-0 items-start gap-2">

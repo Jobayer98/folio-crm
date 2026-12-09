@@ -2,6 +2,7 @@
 import { fixedProbability, pipelineLimits, salesFieldRules, stageCategories, updatePipelineInput } from "@folio/contracts/sales";
 import { ArrowDown, ArrowUp, Ellipsis, KanbanSquare, Plus } from "lucide-react";
 import { type RefObject, useCallback, useId, useRef, useState } from "react";
+import { LoadingStatus } from "../../components/shared/loading-status";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
@@ -55,7 +56,8 @@ export function PipelineSettings() {
       {failure ? (
         <ErrorState message={failure.message} requestId={failure.requestId} onRetry={() => void pipelines.refetch()} />
       ) : !pipelines.data || !membership.data ? (
-        <div className="grid gap-4" role="status" aria-label="Loading pipelines">
+        <div className="grid gap-4" aria-busy="true">
+          <LoadingStatus label="Loading pipelines" />
           <Skeleton className="h-64" />
         </div>
       ) : (
@@ -201,9 +203,11 @@ function PipelineCard({ pipeline, canManage, onDone }: { pipeline: Pipeline; can
                   <Button
                     size="sm"
                     disabled={busy}
+                    pending={restoreStage.isPending && restoreStage.variables?.id === stage.id}
+                    pendingLabel="Restoring…"
                     onClick={() => restoreStage.mutate(stage, { onSuccess: () => onDone(`Stage “${stage.name}” restored as the last column.`) })}
                   >
-                    {restoreStage.isPending && restoreStage.variables?.id === stage.id ? "Restoring…" : "Restore"}
+                    Restore
                   </Button>
                 )}
               </li>
@@ -408,8 +412,8 @@ function AddStageForm({ pipeline, count, onDone }: { pipeline: Pipeline; count: 
           error={errors.probability}
         />
         </div>
-        <Button type="submit" disabled={add.isPending || full}>
-          {add.isPending ? "Adding…" : "Add stage"}
+        <Button type="submit" pending={add.isPending} pendingLabel="Adding…" disabled={full}>
+          Add stage
         </Button>
       </div>
       <p className="m-0 text-xs text-ink-muted">New stages are added as the last column. Won is always 100 % and Lost 0 %.</p>
@@ -433,8 +437,8 @@ function ArchivedPipeline({ pipeline, canManage, onDone }: { pipeline: Pipeline;
         <span className="min-w-0 flex-1 basis-40 font-medium [overflow-wrap:anywhere]">{pipeline.name}</span>
         <Badge>Archived</Badge>
         {canManage && (
-          <Button size="sm" disabled={restore.isPending} onClick={() => restore.mutate()}>
-            {restore.isPending ? "Restoring…" : "Restore"}
+          <Button size="sm" pending={restore.isPending} pendingLabel="Restoring…" onClick={() => restore.mutate()}>
+            Restore
           </Button>
         )}
       </div>
@@ -505,8 +509,8 @@ function PipelineNameDialog({
             <DialogClose asChild>
               <Button disabled={save.isPending}>Cancel</Button>
             </DialogClose>
-            <Button type="submit" variant="primary" disabled={save.isPending}>
-              {save.isPending ? "Saving…" : "Save name"}
+            <Button type="submit" variant="primary" pending={save.isPending} pendingLabel="Saving…">
+              Save name
             </Button>
           </DialogFooter>
         </form>
@@ -609,8 +613,8 @@ function StageDialog({
             <DialogClose asChild>
               <Button disabled={save.isPending}>Cancel</Button>
             </DialogClose>
-            <Button type="submit" variant="primary" disabled={save.isPending}>
-              {save.isPending ? "Saving…" : "Save stage"}
+            <Button type="submit" variant="primary" pending={save.isPending} pendingLabel="Saving…">
+              Save stage
             </Button>
           </DialogFooter>
         </form>

@@ -4,8 +4,9 @@ import { ArrowDown, ArrowUp, Ellipsis, Inbox, Plus, Search } from "lucide-react"
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
-import { ErrorState } from "../../components/shared/error-state";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { PageHeader } from "../../components/shared/page-header";
 import { Pagination } from "../../components/shared/pagination";
 import { Toast } from "../../components/shared/toast";
@@ -21,7 +22,7 @@ import {
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
 import { useOwnerOptions } from "../customers/public";
-import { ApiFailure, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
 import { pageSizes, type Lead, type LeadFilters, type PageSize } from "./api";
 import { defaultFilters, isFiltered, readFilters, writeFilters } from "./filters";
 import { sourceLabel, sourceOptions, statusLabel, statusTone, statuses } from "./labels";
@@ -273,14 +274,18 @@ export function LeadsList() {
         </search>
       </div>
 
-      {page.isError ? (
+      {failureScope(page) === "refresh" && (
+        <RefreshFailure requestId={failureReference(page.error)} onRetry={() => void page.refetch()} />
+      )}
+      {failureScope(page) === "load" ? (
         <ErrorState
           message={failureMessage(page.error)}
           requestId={page.error instanceof ApiFailure ? page.error.requestId : undefined}
           onRetry={() => void page.refetch()}
         />
       ) : page.isPending ? (
-        <div role="status" aria-label="Loading leads" className="overflow-hidden rounded-control border border-border-subtle">
+        <div className="overflow-hidden rounded-control border border-border-subtle" aria-busy="true">
+          <LoadingStatus label="Loading leads" />
           <div className="h-10 border-b border-border-subtle bg-surface-subtle" />
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="grid grid-cols-[3fr_1fr_2fr_1fr] gap-4 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
@@ -306,6 +311,7 @@ export function LeadsList() {
       ) : (
         <>
           <section
+            aria-busy={page.isPlaceholderData || undefined}
             aria-label="Leads"
             className={cn("relative hidden min-w-0 rounded-control border border-border-subtle md:block", page.isPlaceholderData && "opacity-60")}
           >
@@ -355,6 +361,7 @@ export function LeadsList() {
             </table>
           </section>
           <ul
+            aria-busy={page.isPlaceholderData || undefined}
             aria-label="Leads"
             className={cn("m-0 grid list-none overflow-hidden rounded-control border border-border-subtle p-0 md:hidden", page.isPlaceholderData && "opacity-60")}
           >

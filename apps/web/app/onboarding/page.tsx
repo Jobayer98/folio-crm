@@ -10,7 +10,16 @@ export default function OnboardingPage() {
     <SignedIn
       fallback={
         <AuthLayout mode="onboarding">
-          <p role="status">Checking session…</p>
+          <div className="auth-actions">
+            <p role="status" className="sr-only">
+              Loading…
+            </p>
+            <div className="auth-loading" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
+          </div>
         </AuthLayout>
       }
     >

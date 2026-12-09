@@ -111,8 +111,8 @@ export function ReassignDialog<T>({
             <DialogClose asChild>
               <Button disabled={save.isPending}>Cancel</Button>
             </DialogClose>
-            <Button type="submit" variant="primary" disabled={save.isPending}>
-              {save.isPending ? `${verb === "Assign" ? "Assigning" : "Reassigning"}…` : verb}
+            <Button type="submit" variant="primary" pending={save.isPending} pendingLabel={`${verb === "Assign" ? "Assigning" : "Reassigning"}…`}>
+              {verb}
             </Button>
           </DialogFooter>
         </form>

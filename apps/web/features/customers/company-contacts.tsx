@@ -3,10 +3,11 @@ import { contactName } from "@folio/contracts/customers";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ErrorState } from "../../components/shared/error-state";
+import { LoadingStatus } from "../../components/shared/loading-status";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
-import { ApiFailure, failureMessage } from "../tenancy/public";
+import { ApiFailure, failureMessage, failureReference, failureScope } from "../tenancy/public";
 import type { Company } from "./api";
 import { ContactFormDialog } from "./contact-form";
 import { useCompanyContacts } from "./queries";
@@ -45,14 +46,18 @@ export function CompanyContacts({
           </Button>
         )}
       </div>
-      {contacts.isError ? (
+      {failureScope(contacts) === "refresh" && (
+        <RefreshFailure requestId={failureReference(contacts.error)} onRetry={() => void contacts.refetch()} />
+      )}
+      {failureScope(contacts) === "load" ? (
         <ErrorState
           message={failureMessage(contacts.error)}
           requestId={contacts.error instanceof ApiFailure ? contacts.error.requestId : undefined}
           onRetry={() => void contacts.refetch()}
         />
       ) : contacts.isPending ? (
-        <div role="status" aria-label="Loading contacts" className="grid gap-3">
+        <div className="grid gap-3" aria-busy="true">
+          <LoadingStatus label="Loading contacts" />
           <Skeleton className="h-10" />
           <Skeleton className="h-10" />
         </div>
@@ -76,8 +81,8 @@ export function CompanyContacts({
           </ul>
           {contacts.hasNextPage && (
             <div>
-              <Button onClick={() => void contacts.fetchNextPage()} disabled={contacts.isFetchingNextPage}>
-                {contacts.isFetchingNextPage ? "Loading…" : "Show more"}
+              <Button onClick={() => void contacts.fetchNextPage()} pending={contacts.isFetchingNextPage} pendingLabel="Loading…">
+                Show more
               </Button>
             </div>
           )}

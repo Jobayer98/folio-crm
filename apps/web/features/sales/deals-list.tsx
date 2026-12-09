@@ -3,8 +3,9 @@ import { ArrowDown, ArrowUp, Handshake, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
-import { ErrorState } from "../../components/shared/error-state";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Pagination } from "../../components/shared/pagination";
 import { SelectField } from "../../components/shared/select-field";
 import { Badge } from "../../components/ui/badge";
@@ -12,7 +13,7 @@ import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
 import { useOwnerOptions } from "../customers/public";
-import type { Schema } from "../tenancy/public";
+import { failureReference, failureScope, type Schema } from "../tenancy/public";
 import { pageSizes, type Deal, type DealFilters, type PageSize, type Pipeline } from "./api";
 import { defaultFilters, isFiltered, readFilters, writeFilters } from "./filters";
 import { categoryLabel, categoryTone, dealFailure, dealStateLabel, formatMoney } from "./labels";
@@ -97,7 +98,8 @@ export function DealsList({
   useEffect(() => {
     if (pastEnd) router.replace(`${pathname}${writeFilters({ ...filters, page: pageCount })}`);
   }, [pastEnd, pageCount, filters, pathname, router]);
-  const problem = dealFailure(page.error);
+  const scope = failureScope(page);
+  const problem = scope === "load" ? dealFailure(page.error) : null;
   const href = (deal: Deal) => `/w/${workspaceId}/deals/${deal.id}`;
 
   return (
@@ -190,10 +192,12 @@ export function DealsList({
         )}
       </search>
 
+      {scope === "refresh" && <RefreshFailure requestId={failureReference(page.error)} onRetry={() => void page.refetch()} />}
       {problem ? (
         <ErrorState message={problem.message} requestId={problem.requestId} onRetry={() => void page.refetch()} />
       ) : page.isPending ? (
-        <div role="status" aria-label="Loading deals" className="overflow-hidden rounded-control border border-border-subtle">
+        <div className="overflow-hidden rounded-control border border-border-subtle" aria-busy="true">
+          <LoadingStatus label="Loading deals" />
           <div className="h-10 border-b border-border-subtle bg-surface-subtle" />
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="grid grid-cols-[3fr_1fr_2fr_1fr] gap-4 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
@@ -214,7 +218,7 @@ export function DealsList({
         />
       ) : (
         <>
-          <section aria-label="Deals" className={cn("relative hidden min-w-0 rounded-control border border-border-subtle md:block", page.isPlaceholderData && "opacity-60")}>
+          <section aria-busy={page.isPlaceholderData || undefined} aria-label="Deals" className={cn("relative hidden min-w-0 rounded-control border border-border-subtle md:block", page.isPlaceholderData && "opacity-60")}>
             <table className="w-full border-separate border-spacing-0 text-left text-sm">
               <thead className="text-xs font-medium text-ink-muted [&_th]:sticky [&_th]:top-(--header-height) [&_th]:z-[1] [&_th]:bg-surface-subtle [&_th]:shadow-[inset_0_-1px_0_var(--border-subtle)] [&_th:first-child]:rounded-tl-control [&_th:last-child]:rounded-tr-control">
                 <tr>
@@ -260,7 +264,7 @@ export function DealsList({
               </tbody>
             </table>
           </section>
-          <ul aria-label="Deals" className={cn("m-0 grid list-none overflow-hidden rounded-control border border-border-subtle p-0 md:hidden", page.isPlaceholderData && "opacity-60")}>
+          <ul aria-busy={page.isPlaceholderData || undefined} aria-label="Deals" className={cn("m-0 grid list-none overflow-hidden rounded-control border border-border-subtle p-0 md:hidden", page.isPlaceholderData && "opacity-60")}>
             {deals.map((deal) => (
               <li key={deal.id} className="grid min-w-0 gap-1 border-t border-border-subtle px-4 py-3 first:border-t-0">
                 <div className="flex min-w-0 items-start justify-between gap-3">

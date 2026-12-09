@@ -1,6 +1,5 @@
 "use client";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { Badge } from "../../components/ui/badge";
 import {
   DropdownMenu,
@@ -30,15 +29,27 @@ export function WorkspaceMark({ name, className }: { name: string; className?: s
   );
 }
 
-/** Lists the user's active memberships with role; switching changes the workspace in the URL (WF-01). */
-export function WorkspaceSwitcher({ workspaceId, collapsed = false }: { workspaceId: string; collapsed?: boolean }) {
-  const router = useRouter();
+/**
+ * Lists the user's active memberships with role. `onSwitch` changes the workspace in the URL; the shell owns it so it
+ * can hold the old workspace's navigation still until the new one renders.
+ */
+export function WorkspaceSwitcher({
+  workspaceId,
+  collapsed = false,
+  onSwitch,
+  onCreate,
+}: {
+  workspaceId: string;
+  collapsed?: boolean;
+  onSwitch: (workspaceId: string) => void;
+  onCreate: () => void;
+}) {
   const workspaces = useWorkspaces();
   const current = workspaces.data?.find((w) => w.id === workspaceId);
 
   if (workspaces.isPending) {
     return (
-      <div className="flex h-12 items-center gap-2 px-2" role="status" aria-label="Loading workspaces">
+      <div className="flex h-12 items-center gap-2 px-2" aria-busy="true">
         <Skeleton className="size-8 shrink-0" />
         {!collapsed && <Skeleton className="h-4 flex-1" />}
       </div>
@@ -77,7 +88,7 @@ export function WorkspaceSwitcher({ workspaceId, collapsed = false }: { workspac
               key={workspace.id}
               disabled={workspace.erasureRequested}
               onSelect={() => {
-                if (!selected) router.push(`/w/${workspace.id}`);
+                if (!selected) onSwitch(workspace.id);
               }}
             >
               <WorkspaceMark name={workspace.name} className="size-6 text-xs" />
@@ -101,7 +112,7 @@ export function WorkspaceSwitcher({ workspaceId, collapsed = false }: { workspac
           );
         })}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => router.push("/onboarding")}>
+        <DropdownMenuItem onSelect={onCreate}>
           <Plus aria-hidden="true" />
           Create workspace
         </DropdownMenuItem>

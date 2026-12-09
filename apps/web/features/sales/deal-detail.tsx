@@ -4,8 +4,9 @@ import { Archive, ChevronLeft, Ellipsis, Star, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { LoadingStatus } from "../../components/shared/loading-status";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
-import { ErrorState } from "../../components/shared/error-state";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Toast } from "../../components/shared/toast";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -14,7 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
 import { ContactPicker, ReassignDialog } from "../customers/public";
-import { ApiFailure, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
+import { ApiFailure, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { dealsApi, type Deal, type DealContact, type DealHistoryEntry } from "./api";
 import { DealFormDialog } from "./deal-form";
 import { categoryLabel, categoryTone, dealFailure, formatMoney } from "./labels";
@@ -72,7 +73,8 @@ export function DealDetail() {
     </Link>
   );
 
-  if (deal.isError) {
+  const failure = failureScope(deal);
+  if (failure === "load") {
     const missing = deal.error instanceof ApiFailure && deal.error.status === 404;
     const problem = dealFailure(deal.error);
     return (
@@ -91,7 +93,8 @@ export function DealDetail() {
   }
   if (!deal.data || !membership.data || !settings.data) {
     return (
-      <div className="grid max-w-6xl grid-cols-1 gap-6" role="status" aria-label="Loading deal">
+      <div className="grid max-w-6xl grid-cols-1 gap-6" aria-busy="true">
+        <LoadingStatus label="Loading deal" />
         {back}
         <Skeleton className="h-7 w-72 max-w-full" />
         <Skeleton className="h-48" />
@@ -120,6 +123,7 @@ export function DealDetail() {
   return (
     <div className="grid max-w-6xl min-w-0 gap-6">
       {back}
+      {failure === "refresh" && <RefreshFailure requestId={failureReference(deal.error)} onRetry={() => void deal.refetch()} />}
       {archived && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-subtle p-4 text-sm">
           <p className="m-0 flex min-w-0 items-start gap-2">
@@ -295,8 +299,8 @@ export function DealDetail() {
             <DialogClose asChild>
               <Button disabled={restore.isPending}>Cancel</Button>
             </DialogClose>
-            <Button variant="primary" disabled={restore.isPending} onClick={() => restore.mutate(data, { onSuccess: () => done("Deal restored.") })}>
-              {restore.isPending ? "Restoring…" : "Restore deal"}
+            <Button variant="primary" pending={restore.isPending} pendingLabel="Restoring…" onClick={() => restore.mutate(data, { onSuccess: () => done("Deal restored.") })}>
+              Restore deal
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -574,8 +578,8 @@ function AddContactDialog({
             <DialogClose asChild>
               <Button disabled={put.isPending}>Cancel</Button>
             </DialogClose>
-            <Button type="submit" variant="primary" disabled={put.isPending}>
-              {put.isPending ? "Adding…" : "Add contact"}
+            <Button type="submit" variant="primary" pending={put.isPending} pendingLabel="Adding…">
+              Add contact
             </Button>
           </DialogFooter>
         </form>
@@ -600,7 +604,8 @@ function DealHistory({ workspaceId, dealId, currency }: { workspaceId: string; d
   if (problem) return <ErrorState message={problem.message} requestId={problem.requestId} onRetry={() => void history.refetch()} />;
   if (!history.data) {
     return (
-      <div role="status" aria-label="Loading history" className="grid gap-3">
+      <div className="grid gap-3" aria-busy="true">
+        <LoadingStatus label="Loading history" />
         <Skeleton className="h-14" />
         <Skeleton className="h-14" />
       </div>
@@ -643,8 +648,8 @@ function DealHistory({ workspaceId, dealId, currency }: { workspaceId: string; d
       </ol>
       {history.hasNextPage && (
         <div>
-          <Button disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>
-            {history.isFetchingNextPage ? "Loading…" : "Show more"}
+          <Button pending={history.isFetchingNextPage} pendingLabel="Loading…" onClick={() => void history.fetchNextPage()}>
+            Show more
           </Button>
         </div>
       )}

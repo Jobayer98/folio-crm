@@ -2,7 +2,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { checkResponse, loadSession, submitAuth } from "../auth/public";
+import { ErrorState } from "../../components/shared/error-state";
+import { Spinner } from "../../components/ui/spinner";
+import {
+  announceSessionChange,
+  authMessage,
+  authReference,
+  knownIdentity,
+  loadSession,
+  subscribeSession,
+} from "../auth/public";
 import { ApiFailure, type Identity } from "./api";
 
 interface SessionValue {
@@ -25,6 +34,9 @@ function makeClient() {
         retry: (count, error) => !(error instanceof ApiFailure) && count < 1,
         refetchOnWindowFocus: false,
         staleTime: 30_000,
+        // Offline, a first load fails with "Check your connection" and a retry instead of pausing behind a skeleton
+        // with nothing said; a background refresh offline keeps its data.
+        networkMode: "always",
       },
       mutations: { retry: false, networkMode: "always" },
     },
@@ -39,74 +51,98 @@ function makeClient() {
 export function SignedIn({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
   const router = useRouter();
   const [client] = useState(makeClient);
-  const [identity, setIdentity] = useState<Identity | null | undefined>();
-  const [failed, setFailed] = useState(false);
+  const [identity, setIdentity] = useState<Identity | null | undefined>(() => knownIdentity() ?? undefined);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const leaving = useRef(false);
   const task = useRef<AbortController | null>(null);
-  const channel = useRef<BroadcastChannel | null>(null);
 
   const restore = useCallback(async () => {
     task.current?.abort();
     const controller = new AbortController();
     task.current = controller;
-    setFailed(false);
+    setFailure(null);
     try {
       const user = await loadSession({ kind: "restore" }, controller.signal);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || leaving.current) return;
       setIdentity((previous) => {
         if (previous && previous.id !== user?.id) client.clear();
         return user;
       });
       if (!user) router.replace("/login");
-    } catch {
-      if (!controller.signal.aborted) setFailed(true);
+    } catch (cause) {
+      // A failed check behind a page already shown is not reported: the page's own requests report their failures.
+      if (!controller.signal.aborted) setFailure(cause);
     }
   }, [client, router]);
 
   useEffect(() => {
-    const updates = new BroadcastChannel("folio-session");
-    channel.current = updates;
-    updates.onmessage = () => {
-      client.cancelQueries();
+    const unsubscribe = subscribeSession(() => {
+      if (leaving.current) return;
+      void client.cancelQueries();
       client.clear();
       void restore();
-    };
+    });
     void restore();
     return () => {
       task.current?.abort();
-      updates.close();
-      channel.current = null;
+      unsubscribe();
       client.clear();
     };
   }, [client, restore]);
 
   const signOut = useCallback(async () => {
-    const response = await submitAuth("logout", {}, new AbortController().signal);
-    // 401 means the session had already ended, which is the outcome the user asked for.
-    if (response.status !== 401) await checkResponse(response);
+    if (leaving.current) return;
+    leaving.current = true;
+    setSigningOut(true);
+    task.current?.abort();
+    try {
+      await loadSession({ kind: "logout" }, new AbortController().signal);
+    } catch (cause) {
+      leaving.current = false;
+      setSigningOut(false);
+      throw cause;
+    }
     await client.cancelQueries();
-    client.clear();
-    channel.current?.postMessage("identity-changed");
+    announceSessionChange();
+    // The page stays inert and "Signing out…" stays shown until /login replaces it; leaving clears the cache.
     router.replace("/login");
   }, [client, router]);
 
-  if (failed) {
+  if (!identity) {
+    if (!failure) return fallback;
     return (
-      <main className="grid min-h-svh place-items-center bg-surface-subtle p-6 text-center">
-        <div className="grid max-w-sm gap-4">
-          <p role="alert" className="m-0 text-ink">
-            We could not check your session. Check your connection and try again.
-          </p>
-          <button type="button" className="primary-action" onClick={() => void restore()}>
-            Try again
-          </button>
+      <main className="grid min-h-svh place-items-center bg-surface-subtle p-6">
+        <div className="w-full max-w-sm">
+          <ErrorState
+            message={
+              failure instanceof TypeError
+                ? "We could not check your session. Check your connection and try again."
+                : authMessage(failure)
+            }
+            requestId={authReference(failure)}
+            onRetry={() => void restore()}
+          />
         </div>
       </main>
     );
   }
-  if (!identity) return fallback;
   return (
     <QueryClientProvider client={client}>
-      <SessionContext.Provider value={{ identity, signOut }}>{children}</SessionContext.Provider>
+      <SessionContext.Provider value={{ identity, signOut }}>
+        {/* One wrapper always, so starting to sign out does not remount the page. */}
+        <div inert={signingOut} aria-busy={signingOut || undefined} className="contents">
+          {children}
+        </div>
+        <div role="status" className="pointer-events-none fixed right-4 bottom-4 left-4 z-toast flex justify-end">
+          {signingOut && (
+            <div className="flex max-w-sm items-center gap-3 rounded-control border border-border-subtle bg-surface px-4 py-3 text-sm text-ink shadow-overlay">
+              <Spinner className="text-action" />
+              Signing out…
+            </div>
+          )}
+        </div>
+      </SessionContext.Provider>
     </QueryClientProvider>
   );
 }

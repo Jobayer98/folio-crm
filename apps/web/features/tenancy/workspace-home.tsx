@@ -1,10 +1,11 @@
 "use client";
 import { ArrowRight, Building2 } from "lucide-react";
 import Link from "next/link";
-import { ErrorState } from "../../components/shared/error-state";
+import { LoadingStatus } from "../../components/shared/loading-status";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { PageHeader } from "../../components/shared/page-header";
 import { Skeleton } from "../../components/ui/skeleton";
-import { ApiFailure, failureMessage } from "./api";
+import { ApiFailure, failureMessage, failureReference, failureScope } from "./api";
 import { useWorkspaceId } from "./app-shell";
 import { roleLabel } from "./labels";
 import { useMembership, useWorkspaceSettings } from "./queries";
@@ -15,7 +16,8 @@ export function WorkspaceHome() {
   const settings = useWorkspaceSettings(workspaceId);
   const membership = useMembership(workspaceId);
 
-  if (settings.isError) {
+  const scope = failureScope(settings);
+  if (scope === "load") {
     return (
       <ErrorState
         message={failureMessage(settings.error)}
@@ -27,7 +29,8 @@ export function WorkspaceHome() {
   if (!settings.data || !membership.data) {
     return (
       // grid-cols-1 (minmax(0, 1fr)) keeps the 20rem placeholder inside a 288 px column at 320 px.
-      <div className="grid max-w-content grid-cols-1 gap-4" role="status" aria-label="Loading workspace">
+      <div className="grid max-w-content grid-cols-1 gap-4" aria-busy="true">
+        <LoadingStatus label="Loading workspace" />
         <Skeleton className="h-7 w-64 max-w-full" />
         <Skeleton className="h-4 w-80 max-w-full" />
         <Skeleton className="mt-6 h-32" />
@@ -41,6 +44,7 @@ export function WorkspaceHome() {
         title={settings.data.name}
         description={`You are ${/^[AEIOU]/.test(roleLabel[membership.data.role]) ? "an" : "a"} ${roleLabel[membership.data.role]} in this workspace.`}
       />
+      {scope === "refresh" && <RefreshFailure requestId={failureReference(settings.error)} onRetry={() => void settings.refetch()} />}
       <section aria-labelledby="ready-title" className="grid justify-items-start gap-3 rounded-control border border-dashed border-border-subtle px-6 py-8">
         <span className="inline-flex size-10 items-center justify-center rounded-full bg-action-tint text-action">
           <Building2 className="size-5" aria-hidden="true" />

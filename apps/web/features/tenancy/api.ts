@@ -1,5 +1,5 @@
 import type { components } from "@folio/contracts";
-import { loadSession } from "../auth/public";
+import { announceSessionChange, loadSession } from "../auth/public";
 
 export type Schema = components["schemas"];
 export type Workspace = Schema["Workspace"];
@@ -52,6 +52,25 @@ export function failureMessage(error: unknown) {
   return "Something went wrong. Try again.";
 }
 
+/**
+ * Which failure a read shows. `load`: nothing usable is shown, so the view shows its error state. `refresh`: a
+ * background refetch failed on the network, the server (5xx) or the rate limit while data is shown; the data stays and
+ * the view adds `RefreshFailure` above it. A refetch the server answers with any other status (403, 404, 409…) is
+ * authoritative: the record is gone or no longer readable, so the data is dropped and the view shows its error or
+ * not-found state. A session that ended is handled by the session gate.
+ */
+export function failureScope(query: { data: unknown; isError: boolean; error: unknown }): "none" | "load" | "refresh" {
+  if (!query.isError) return "none";
+  if (query.data === undefined) return "load";
+  const transient = !(query.error instanceof ApiFailure) || query.error.status >= 500 || query.error.status === 429;
+  return transient ? "refresh" : "load";
+}
+
+/** The request reference of a failure, when the server sent one. */
+export function failureReference(error: unknown) {
+  return error instanceof ApiFailure ? error.requestId : undefined;
+}
+
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
@@ -87,10 +106,13 @@ async function attempt(path: string, { method = "GET", body, idempotencyKey, sig
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   let response = await attempt(path, options);
   if (response.status === 401) {
+    // `undefined` when the check itself failed (network, server): that is not proof the session ended.
     const identity = await loadSession({ kind: "restore" }, options.signal ?? new AbortController().signal).catch(
-      () => null,
+      () => undefined,
     );
     if (identity) response = await attempt(path, options);
+    // The session expired: the gate in this tab (and every other tab) learns it and sends the user to sign in.
+    else if (identity === null) announceSessionChange({ here: true });
   }
   if (!response.ok) {
     const body: Schema["ApiError"] | null = await response.json().catch(() => null);

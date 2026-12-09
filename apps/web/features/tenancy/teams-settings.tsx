@@ -2,9 +2,10 @@
 import { teamNameInput } from "@folio/contracts/tenancy";
 import { Ellipsis, Plus, Users, X } from "lucide-react";
 import { type RefObject, useCallback, useRef, useState } from "react";
+import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
-import { ErrorState } from "../../components/shared/error-state";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { PageHeader } from "../../components/shared/page-header";
 import { Toast } from "../../components/shared/toast";
@@ -18,7 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
-import { ApiFailure, failureMessage, tenancyApi, type Member, type Team } from "./api";
+import { ApiFailure, failureMessage, tenancyApi, type Member, type Team, failureReference, failureScope } from "./api";
 import { useWorkspaceId } from "./app-shell";
 import { roleLabel } from "./labels";
 import { useMembers, useMembership, useTeams, useTenancyCommand } from "./queries";
@@ -53,14 +54,18 @@ export function TeamsSettings() {
           ) : undefined
         }
       />
-      {teams.isError ? (
+      {failureScope(teams) === "refresh" && (
+        <RefreshFailure requestId={failureReference(teams.error)} onRetry={() => void teams.refetch()} />
+      )}
+      {failureScope(teams) === "load" ? (
         <ErrorState
           message={failureMessage(teams.error)}
           requestId={teams.error instanceof ApiFailure ? teams.error.requestId : undefined}
           onRetry={() => void teams.refetch()}
         />
       ) : !teams.data || !membership.data ? (
-        <div className="grid gap-4" role="status" aria-label="Loading teams">
+        <div className="grid gap-4" aria-busy="true">
+          <LoadingStatus label="Loading teams" />
           <Skeleton className="h-40" />
           <Skeleton className="h-40" />
         </div>
@@ -252,8 +257,8 @@ function TeamCard({
             emptyText="No member matches."
             options={candidates.map((m) => ({ value: m.membershipId, label: m.name, detail: `· ${roleLabel[m.role]}` }))}
           />
-          <Button type="submit" disabled={!pick || busy}>
-            {put.isPending && put.variables?.membershipId === pick ? "Adding…" : "Add"}
+          <Button type="submit" disabled={!pick || busy} pending={put.isPending && put.variables?.membershipId === pick} pendingLabel="Adding…">
+            Add
           </Button>
         </form>
       )}
@@ -385,8 +390,8 @@ function TeamNameDialog({
             <DialogClose asChild>
               <Button disabled={save.isPending}>Cancel</Button>
             </DialogClose>
-            <Button type="submit" variant="primary" disabled={save.isPending}>
-              {save.isPending ? pendingLabel : submitLabel}
+            <Button type="submit" variant="primary" pending={save.isPending} pendingLabel={pendingLabel}>
+              {submitLabel}
             </Button>
           </DialogFooter>
         </form>

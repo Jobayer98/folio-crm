@@ -124,10 +124,11 @@ export function ContactActionDialogs({
             </DialogClose>
             <Button
               variant="primary"
-              disabled={restore.isPending}
+              pending={restore.isPending}
+              pendingLabel="Restoring…"
               onClick={() => restore.mutate(contact, { onSuccess: (saved) => onDone("Contact restored.", saved) })}
             >
-              {restore.isPending ? "Restoring…" : "Restore contact"}
+              Restore contact
             </Button>
           </DialogFooter>
         </DialogContent>

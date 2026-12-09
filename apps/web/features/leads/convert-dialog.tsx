@@ -9,9 +9,10 @@ import { RadioGroupField } from "../../components/shared/radio-group-field";
 import { SelectField } from "../../components/shared/select-field";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
+import { Skeleton } from "../../components/ui/skeleton";
 import { CompanyPicker, ContactPicker } from "../customers/public";
 import { usePipelines } from "../sales/public";
-import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
+import { ApiFailure, failureMessage, failureReference, failureScope, useWorkspaceSettings } from "../tenancy/public";
 import { leadsApi, type ConvertLeadBody, type Lead, type LeadConversion } from "./api";
 
 type ContactMode = "create" | "reuse";
@@ -351,9 +352,27 @@ export function ConvertLeadDialog({
                 Deal
               </h3>
               {startable.length === 0 ? (
-                <p className="m-0 text-sm text-ink-muted">
-                  {pipelines.isPending ? "Loading pipelines…" : "No pipeline has an open stage yet, so a deal can't be added here."}
-                </p>
+                pipelines.isPending ? (
+                  // The "Also create a deal" row, until the pipelines are known.
+                  <div className="flex items-center gap-2">
+                    <p role="status" className="sr-only">
+                      Loading pipelines…
+                    </p>
+                    <Skeleton className="size-4" />
+                    <Skeleton className="h-4 w-36" />
+                  </div>
+                ) : failureScope(pipelines) === "load" ? (
+                  // A failed load is not "no pipelines": say so, keep the rest of the conversion usable.
+                  <ErrorState
+                    message={failureMessage(pipelines.error)}
+                    requestId={failureReference(pipelines.error)}
+                    onRetry={() => void pipelines.refetch()}
+                  />
+                ) : (
+                  <p className="m-0 text-sm text-ink-muted">
+                    No pipeline has an open stage yet, so a deal can't be added here.
+                  </p>
+                )
               ) : (
                 <label className="flex items-center gap-2 text-sm">
                   <input

@@ -1,6 +1,6 @@
 // Tenancy's public interface for other web features (architecture rule: features import each other only through
 // public.ts). Transport, session, workspace context and member data that record screens need.
-export { ApiFailure, failureMessage, request, type Member, type Schema } from "./api";
+export { ApiFailure, failureMessage, failureReference, failureScope, request, type Member, type Schema } from "./api";
 export { useWorkspaceId } from "./app-shell";
 export { roleLabel } from "./labels";
 export { regions } from "./options";

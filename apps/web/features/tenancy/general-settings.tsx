@@ -3,14 +3,15 @@ import { updateWorkspaceInput } from "@folio/contracts/tenancy";
 import { Info } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { ErrorState } from "../../components/shared/error-state";
+import { LoadingStatus } from "../../components/shared/loading-status";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { PageHeader } from "../../components/shared/page-header";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { Toast } from "../../components/shared/toast";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
-import { ApiFailure, failureMessage, type Workspace } from "./api";
+import { ApiFailure, failureMessage, failureReference, failureScope, type Workspace } from "./api";
 import { useWorkspaceId } from "./app-shell";
 import { currencies, regions, timeZones } from "./options";
 import { useMembership, useUpdateWorkspace, useWorkspaceSettings } from "./queries";
@@ -35,7 +36,8 @@ export function GeneralSettings() {
   const settings = useWorkspaceSettings(workspaceId);
   const membership = useMembership(workspaceId);
 
-  if (settings.isError) {
+  const scope = failureScope(settings);
+  if (scope === "load") {
     return (
       <ErrorState
         message={failureMessage(settings.error)}
@@ -47,6 +49,7 @@ export function GeneralSettings() {
   return (
     <div className="grid max-w-content gap-8">
       <PageHeader title="General" description="Name, currency, time zone and phone defaults for this workspace." />
+      {scope === "refresh" && <RefreshFailure requestId={failureReference(settings.error)} onRetry={() => void settings.refetch()} />}
       {settings.data && membership.data ? (
         <SettingsForm
           workspace={settings.data}
@@ -54,7 +57,8 @@ export function GeneralSettings() {
           reload={() => void settings.refetch()}
         />
       ) : (
-        <div className="grid gap-6" role="status" aria-label="Loading settings">
+        <div className="grid gap-6" aria-busy="true">
+          <LoadingStatus label="Loading settings" />
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="grid gap-2">
               <Skeleton className="h-4 w-32" />
@@ -220,8 +224,8 @@ function SettingsForm({ workspace, canEdit, reload }: { workspace: Workspace; ca
       </fieldset>
       {canEdit && (
         <div className="flex flex-wrap items-center gap-3 border-t border-border-subtle pt-5">
-          <Button type="submit" variant="primary" disabled={!isDirty || update.isPending}>
-            {update.isPending ? "Saving…" : "Save changes"}
+          <Button type="submit" variant="primary" pending={update.isPending} pendingLabel="Saving…" disabled={!isDirty}>
+            Save changes
           </Button>
           {isDirty && !update.isPending && (
             <Button

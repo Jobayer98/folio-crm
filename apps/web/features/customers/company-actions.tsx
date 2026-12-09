@@ -112,10 +112,11 @@ export function CompanyActionDialogs({
             </DialogClose>
             <Button
               variant="primary"
-              disabled={restore.isPending}
+              pending={restore.isPending}
+              pendingLabel="Restoring…"
               onClick={() => restore.mutate(company, { onSuccess: (saved) => onDone("Company restored.", saved) })}
             >
-              {restore.isPending ? "Restoring…" : "Restore company"}
+              Restore company
             </Button>
           </DialogFooter>
         </DialogContent>

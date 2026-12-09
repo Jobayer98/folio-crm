@@ -4,7 +4,8 @@ import { Archive, ChevronLeft, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ErrorState } from "../../components/shared/error-state";
+import { LoadingStatus } from "../../components/shared/loading-status";
+import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Toast } from "../../components/shared/toast";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -15,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
-import { ApiFailure, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
 import type { Contact } from "./api";
 import { ContactActionDialogs, contactActions, type ContactAction } from "./contact-actions";
 import { ContactCompany } from "./contact-company";
@@ -53,7 +54,8 @@ export function ContactDetail() {
     </Link>
   );
 
-  if (contact.isError) {
+  const failure = failureScope(contact);
+  if (failure === "load") {
     const missing = contact.error instanceof ApiFailure && contact.error.status === 404;
     return (
       <div className="grid max-w-6xl gap-6">
@@ -75,7 +77,8 @@ export function ContactDetail() {
   }
   if (!contact.data || !membership.data) {
     return (
-      <div className="grid max-w-6xl grid-cols-1 gap-6" role="status" aria-label="Loading contact">
+      <div className="grid max-w-6xl grid-cols-1 gap-6" aria-busy="true">
+        <LoadingStatus label="Loading contact" />
         {back}
         <Skeleton className="h-7 w-72 max-w-full" />
         <Skeleton className="h-48" />
@@ -95,6 +98,7 @@ export function ContactDetail() {
   return (
     <div className="grid max-w-6xl min-w-0 gap-6">
       {back}
+      {failure === "refresh" && <RefreshFailure requestId={failureReference(contact.error)} onRetry={() => void contact.refetch()} />}
       {data.archivedAt && (
         <div
           role="status"

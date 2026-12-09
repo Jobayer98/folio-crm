@@ -51,8 +51,8 @@ export function ConfirmDialog({
               Cancel
             </Button>
           </DialogClose>
-          <Button variant="danger" disabled={pending} onClick={onConfirm}>
-            {pending ? pendingLabel : confirmLabel}
+          <Button variant="danger" pending={pending} pendingLabel={pendingLabel} onClick={onConfirm}>
+            {confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

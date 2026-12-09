@@ -1,7 +1,8 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { Spinner } from "./spinner";
 
 export const buttonVariants = cva(
   "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border font-sans text-sm font-semibold no-underline transition-colors duration-150 ease-out motion-reduce:transition-none disabled:cursor-not-allowed [&_svg]:size-4 [&_svg]:shrink-0",
@@ -27,14 +28,40 @@ export const buttonVariants = cva(
   },
 );
 
-type Props = ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean };
-export function Button({ className, variant, size, asChild = false, type, ...props }: Props) {
-  const Component = asChild ? Slot.Root : "button";
+type Props = ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean;
+    /**
+     * True while the action this button started is in flight: the button is
+     * disabled at once, so it cannot be sent twice, and shows a spinner with `pendingLabel`. Not for `asChild` links.
+     */
+    pending?: boolean;
+    /** The label while pending, a verb in progress ("Saving…"). Defaults to the normal label. */
+    pendingLabel?: ReactNode;
+  };
+export function Button({ className, variant, size, asChild = false, type, pending = false, pendingLabel, disabled, children, ...props }: Props) {
+  if (asChild) {
+    return (
+      <Slot.Root className={cn(buttonVariants({ variant, size }), className)} {...props}>
+        {children}
+      </Slot.Root>
+    );
+  }
   return (
-    <Component
+    <button
       className={cn(buttonVariants({ variant, size }), className)}
-      {...(asChild ? {} : { type: type ?? "button" })}
+      type={type ?? "button"}
+      disabled={pending || disabled}
       {...props}
-    />
+    >
+      {pending ? (
+        <>
+          <Spinner />
+          {pendingLabel ?? children}
+        </>
+      ) : (
+        children
+      )}
+    </button>
   );
 }

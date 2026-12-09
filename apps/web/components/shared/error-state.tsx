@@ -42,3 +42,18 @@ export function ErrorState({
     </div>
   );
 }
+
+/**
+ * A background refresh failed but the data already shown is still valid to keep: say so above the content, offer a
+ * retry, and never replace the content with an error.
+ */
+export function RefreshFailure({ requestId, onRetry }: { requestId?: string | undefined; onRetry: () => void }) {
+  return (
+    <ErrorState
+      tone="warning"
+      message="Could not refresh. Showing what was loaded earlier."
+      requestId={requestId}
+      onRetry={onRetry}
+    />
+  );
+}
