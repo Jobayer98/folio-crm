@@ -1950,3 +1950,46 @@ Uncommitted: yes, every file above, plus the owner's earlier uncommitted edit to
 Next proposed step: owner review of this refinement and D67; then M06-C01 as planned.
 
 Approval: owner approved the refinement and accepted D67 on 2026-12-08; committed at the owner's request.
+
+### 2026-12-08 · M02/M03 verification, post-login and onboarding refinement (owner request, D68) · REVIEW
+
+Summary: the registration outcome is now a "Check your email" view (recipient, resend behind a 60 s client pause, spam guidance, address correction); verification has distinct confirmation, success and unusable-link views; /login sends a signed-in user straight to the invitation or workspace entry; onboarding gains a step indicator, calling codes, an offered (not pre-filled) currency and shared pending/error/success states. Web only: no API, OpenAPI, contract, schema, migration or business-rule change. Four items that need an API or rule change are proposals P-1 to P-4 in D68. Baseline `17711d2`.
+
+Files changed.
+- Created: `apps/web/features/auth/verification-pending.tsx`.
+- Updated: `apps/web/app/{register,verify,login}/page.tsx`, `features/auth/{auth-status-view.tsx (help slot),split-screen.css}`, `features/tenancy/{onboarding.tsx,options.ts,workspace-entry.tsx}`, `docs/decisions.md` (D68 proposed), `docs/ui-ux.md` (§4 note).
+- Tests: `apps/api/tests/{auth-ui-browser.test.mjs,registration.test.mjs,sessions.mjs,tenancy-browser.test.mjs,tenancy-members-browser.test.mjs}`.
+- Test changes, same or greater strength: copy ("Check your inbox" → "Check your email" for registration only, "Verify email" → "Verify email address", "Return to registration" → "Get a new link"); the session test's refresh race and cross-tab sign-out now run on onboarding, where sign-in lands, instead of the removed "signed in" page; invitation and workspace tests assert the redirect instead of clicking the removed link. Added: the token is not consumed by opening the link (DB check); waiting page (long address, 60 s pause stepped with Playwright's clock, identical resend body, 429 Retry-After, 409, change address); confirmation, unusable and temporary-failure verify states; onboarding suggestions, step indicator and calling code.
+- Test race fixed: `tenancy-browser` AC-TEN-010 now waits for network idle before it starts counting requests. The page's own link prefetches, issued before the switch, were sometimes counted as "after switching". Baseline passed 3/3; this change failed 1/3 then 0/3 before the fix (timing only: no app-shell code changed); 4/4 after. The assertion itself is unchanged. **Owner to confirm this test change.**
+
+Migrations: none.
+
+Checks (2026-12-08).
+- `pnpm lint` exit 0 (386 files); `pnpm typecheck` 9/9 tasks; `pnpm build` 6/6; `pnpm architecture:check` 2/2; `pnpm docs:check` no problems (63 documents).
+- `node --test apps/api/tests/auth-ui-browser.test.mjs` 10/10 subtests; `registration.test.mjs` 4/4 (registration, verification, sessions, recovery against the real API); `tenancy-members-browser.test.mjs` pass; `tenancy-browser.test.mjs` pass 3/3 after the race fix, again after the last CSS change.
+- `pnpm test`: 252 tests, 248 passed, 4 failed: `board.test.mjs` AC-SAL-023 and AC-SAL-024 (503 under concurrent load) with their parent, and `contacts-browser.test.mjs` (duplicate-hint link timeout). None touch changed code; rerun alone: board 16/16, contacts 1/1. The full suite was not re-run green.
+- Visual: screenshots at 1440 px (check email with a 73-character address, verify confirmation, unusable link, onboarding) and 375 px (onboarding; a wrapped step connector was found and fixed).
+
+Manual test steps.
+1. Register at `/register`. Expected: "Check your email" with your address in bold, "Resend verification email" disabled with a countdown from 60 s, spam guidance, "Use a different email address", "Back to sign in".
+2. After 60 s press Resend. Expected: "We sent a new link…" and a second email in Mailpit.
+3. Press "Use a different email address". Expected: the form, name and password kept, Email empty and focused.
+4. Open the email link. Expected: "Verify your email address"; nothing verified until you press "Verify email address"; then "Email verified" and "Sign in".
+5. Open the same link again and verify. Expected: "This verification link can't be used" with "Sign in" and "Get a new link".
+6. Sign in with no workspace. Expected: straight to onboarding with "Account verified → Workspace setup"; phone country from your browser locale with its calling code; currency empty with "Use XXX" when a region is known.
+7. Create a workspace. Expected: "Creating workspace…", then "Workspace created. Opening …" and the workspace. With several workspaces, sign-in lands on "Choose a workspace".
+
+Security and performance notes: the verification token is still spent only by the explicit POST; invalid, expired and used links still share one response. Resend uses the existing endpoint and its server limit; the 60 s pause is client courtesy. The password stays in page memory while the waiting view is open. Redirects are navigation only; each target page and API call authorizes on the server. The phone-number library loads only with onboarding (calling codes are added there, not in `options.ts`, which tenancy's public interface re-exports).
+
+Open items and weaknesses.
+- D68 P-1 to P-4 (owner): unverified-login message (recommend no), email-only resend with a per-account limit, pending-invitations read, last-used workspace.
+- W-V1: resend does not survive a page reload (needs P-2); the restart is to register again with the same details.
+- W-V2: correcting the address leaves the earlier unverified account holding that address (SEC-02, open).
+- W-V3: locale suggestions use language settings, not location; a Dhaka user with "en-US" still gets United States and USD suggested (now visibly marked as a suggestion; currency never pre-filled).
+- W-V4: the waiting page's Resend is a secondary button, not primary as in the brief's mock: the main action happens in the inbox, and a disabled primary button for 60 s reads as broken. Design deviation for owner review.
+- W-V5: unverified sign-in still shows the generic credential error (AC-IDN-004).
+- Not verified: screen readers, Safari and Firefox, real mail clients' spam handling, touch devices.
+
+Uncommitted: yes, every file above, plus the owner's earlier uncommitted edit to `docs/progress.md` (untouched). Nothing committed or pushed.
+
+Next proposed step: owner review of this refinement, D68 and the AC-TEN-010 test-race fix; decide P-1 to P-4.
