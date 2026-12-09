@@ -13,11 +13,11 @@ export const SheetTitle = Dialog.Title;
 export function SheetContent({ className, children, ...props }: ComponentProps<typeof Dialog.Content>) {
   return (
     <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-overlay bg-ink/40" />
+      <Dialog.Overlay className="motion-backdrop fixed inset-0 z-overlay bg-ink/40" style={{ pointerEvents: undefined }} />
       <Dialog.Content
         aria-describedby={undefined}
         className={cn(
-          "fixed inset-y-0 left-0 z-overlay flex w-[min(18rem,85vw)] flex-col bg-surface shadow-overlay outline-none",
+          "motion-drawer fixed inset-y-0 left-0 z-overlay flex w-[min(18rem,85vw)] flex-col bg-surface shadow-overlay outline-none",
           className,
         )}
         {...props}

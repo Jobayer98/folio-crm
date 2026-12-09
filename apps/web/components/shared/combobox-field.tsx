@@ -140,7 +140,7 @@ export function ComboboxField({
               event.preventDefault();
               (event.currentTarget as HTMLElement).querySelector("input")?.focus();
             }}
-            className="z-popover grid w-[max(var(--radix-popover-trigger-width),min(20rem,calc(100vw-1rem)))] max-w-[calc(100vw-1rem)] gap-1 rounded-control border border-border-subtle bg-surface p-1 shadow-overlay"
+            className="motion-popover z-popover grid w-[max(var(--radix-popover-trigger-width),min(20rem,calc(100vw-1rem)))] max-w-[calc(100vw-1rem)] gap-1 rounded-control border border-border-subtle bg-surface p-1 shadow-overlay"
           >
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden="true" />
@@ -160,7 +160,7 @@ export function ComboboxField({
                   setActive(0);
                 }}
                 onKeyDown={onKey}
-                className="h-10 w-full min-w-0 rounded-[6px] border border-border-subtle bg-surface pr-3 pl-9 font-sans text-[length:inherit] text-ink outline-none focus:border-action"
+                className="h-10 w-full min-w-0 rounded-item border border-border-subtle bg-surface pr-3 pl-9 font-sans text-[length:inherit] text-ink outline-none focus:border-action"
               />
             </div>
             <div
@@ -190,7 +190,7 @@ export function ComboboxField({
                   }}
                   onMouseMove={() => setActive(index)}
                   className={cn(
-                    "flex min-h-10 cursor-pointer items-center gap-2 rounded-[6px] px-3 py-2 text-sm text-ink",
+                    "flex min-h-10 cursor-pointer items-center gap-2 rounded-item px-3 py-2 text-sm text-ink",
                     index === active && "bg-surface-muted",
                   )}
                 >

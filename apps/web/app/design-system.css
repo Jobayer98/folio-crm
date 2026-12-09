@@ -35,7 +35,7 @@
   --space-10: 2.5rem;
   /* Auth and onboarding form column: 26rem = 416 px at the default root size. */
   --form-width: 26rem;
-  --motion-control: 120ms;
+  --motion-control: var(--motion-fast);
   --elevation-flat: none;
   --layer-control: 1;
   /* Application shell. */
@@ -57,7 +57,20 @@
   --layer-overlay: 40;
   --layer-popover: 50;
   --layer-toast: 60;
-  --motion-surface: 180ms;
+  --layer-tooltip: 70;
+  --radius-item: 6px;
+  /*
+   * Motion scale. Small interactions (hover, tooltip) use fast; focus rings, menus and popovers quick; dialogs,
+   * backdrops and toasts normal; the sidebar and drawer slow. Entering surfaces decelerate, leaving ones accelerate.
+   */
+  --motion-fast: 120ms;
+  --motion-quick: 150ms;
+  --motion-normal: 200ms;
+  --motion-slow: 250ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-surface: var(--motion-normal);
 }
 
 *, ::before, ::after { box-sizing: border-box; }
@@ -165,3 +178,43 @@ a:active { color: var(--action-active); }
   .primary-action, .secondary-action { transition: none; }
   .button-spinner { animation: none; }
 }
+
+/*
+ * Overlay motion. Radix keeps a closing overlay mounted until an animation on `data-state="closed"` ends, so exits
+ * are keyframes, not transitions. Under reduced motion no animation is declared and overlays mount and unmount at
+ * once. Only opacity, `scale` and `translate` animate, which compose with Tailwind's own `translate` utilities.
+ */
+/*
+ * A closing overlay never takes clicks meant for the page behind it. The backdrop must opt back in while open,
+ * because a modal makes the body inert; its components clear Radix's inline `pointer-events` so this rule decides.
+ */
+.motion-backdrop { pointer-events: auto; }
+:is(.motion-backdrop, .motion-dialog, .motion-drawer, .motion-popover, .motion-toast, .motion-tooltip)[data-state="closed"] { pointer-events: none; }
+/* Tooltips only label; they never take the pointer. */
+.motion-tooltip { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .motion-backdrop[data-state="open"] { animation: motion-fade-in var(--motion-normal) var(--ease-enter); }
+  .motion-backdrop[data-state="closed"] { animation: motion-fade-out var(--motion-quick) var(--ease-exit) forwards; }
+  .motion-dialog[data-state="open"] { animation: motion-dialog-in var(--motion-normal) var(--ease-enter); }
+  .motion-dialog[data-state="closed"] { animation: motion-dialog-out var(--motion-quick) var(--ease-exit) forwards; }
+  .motion-drawer[data-state="open"] { animation: motion-drawer-in var(--motion-slow) var(--ease-enter); }
+  .motion-drawer[data-state="closed"] { animation: motion-drawer-out var(--motion-normal) var(--ease-exit) forwards; }
+  .motion-popover[data-state="open"] { animation: motion-popover-in var(--motion-quick) var(--ease-enter); }
+  .motion-popover[data-state="closed"] { animation: motion-fade-out var(--motion-fast) var(--ease-exit) forwards; }
+  .motion-popover[data-side="top"] { --motion-shift: 0 0.25rem; }
+  .motion-popover[data-side="left"] { --motion-shift: 0.25rem 0; }
+  .motion-popover[data-side="right"] { --motion-shift: -0.25rem 0; }
+  .motion-tooltip:is([data-state="delayed-open"], [data-state="instant-open"]) { animation: motion-fade-in var(--motion-fast) var(--ease-enter); }
+  .motion-tooltip[data-state="closed"] { animation: motion-fade-out var(--motion-fast) var(--ease-exit) forwards; }
+  .motion-toast[data-state="open"] { animation: motion-toast-in var(--motion-normal) var(--ease-enter); }
+  .motion-toast[data-state="closed"] { animation: motion-toast-out var(--motion-normal) var(--ease-exit) forwards; }
+}
+@keyframes motion-fade-in { from { opacity: 0; } }
+@keyframes motion-fade-out { to { opacity: 0; } }
+@keyframes motion-dialog-in { from { opacity: 0; scale: 0.96; } }
+@keyframes motion-dialog-out { to { opacity: 0; scale: 0.96; } }
+@keyframes motion-drawer-in { from { translate: -100% 0; } }
+@keyframes motion-drawer-out { to { translate: -100% 0; } }
+@keyframes motion-popover-in { from { opacity: 0; translate: var(--motion-shift, 0 -0.25rem); } }
+@keyframes motion-toast-in { from { opacity: 0; translate: 0 0.5rem; } }
+@keyframes motion-toast-out { to { opacity: 0; translate: 0 0.5rem; } }

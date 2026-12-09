@@ -8,7 +8,12 @@
 @source "../features";
 @source "../app";
 
-@theme inline {
+/*
+ * `reference`: these names equal the design-system tokens they map, so emitting them into :root would redefine each
+ * token as a reference to itself, a cycle that makes it invalid (square corners, no overlay animation). Utilities
+ * still resolve to the design-system values.
+ */
+@theme inline reference {
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
   --color-surface-subtle: var(--surface-subtle);
@@ -33,6 +38,10 @@
   --color-border-subtle: var(--border-subtle);
   --font-sans: var(--font-ui);
   --radius-control: var(--radius-control);
+  --radius-item: var(--radius-item);
+  --ease-standard: var(--ease-standard);
+  --ease-enter: var(--ease-enter);
+  --ease-exit: var(--ease-exit);
   --shadow-overlay: var(--elevation-overlay);
   --width-sidebar: var(--sidebar-width);
   --width-sidebar-collapsed: var(--sidebar-collapsed);
@@ -64,7 +73,7 @@
 }
 
 /*
- * Layer utilities (sticky 10, overlay 40, popover 50, toast 60). Tailwind v4 has no z-index theme
+ * Layer utilities (sticky 10, overlay 40, popover 50, toast 60, tooltip 70). Tailwind v4 has no z-index theme
  * namespace, so `--z-*` theme variables never produced these classes; they are declared explicitly here.
  */
 @utility z-sticky {
@@ -78,4 +87,7 @@
 }
 @utility z-toast {
   z-index: var(--layer-toast);
+}
+@utility z-tooltip {
+  z-index: var(--layer-tooltip);
 }
