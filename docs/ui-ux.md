@@ -80,9 +80,9 @@ Treat these values as a starting point and maintain consistency throughout the a
 
 The web root imports `apps/web/app/design-system.css`. Use its semantic color, type, spacing, focus, layer and motion tokens in feature styles. Apply `primary-action` to native primary buttons so submit, disabled and keyboard behavior remain native. Use the shared `FormField` for labeled text, email and password inputs. It associates field errors with their input and provides an independently operated visibility button for each password field. Callers still own validation and submission. From M03, new shared components are built on shadcn/ui and Radix primitives styled through Tailwind mapped to these tokens (D38); existing auth components move over only when touched.
 
-M03-C01 added the application shell foundations: `app/tailwind.css` maps the tokens to Tailwind utilities without Tailwind preflight (auth screens keep their rendering) and loads after the design system so utilities win over element selectors; every box uses `border-box`. Primitives live in `components/ui` (button, badge, skeleton, dropdown menu, sheet), shared compositions in `components/shared` (FormField with an optional hint, SelectField, ErrorState with request reference, Toast, PageHeader). Concrete values and layout rules are in [apps/web/DESIGN.md](../apps/web/DESIGN.md) (approved with M03-C01).
+M03-C01 added the application shell foundations: `app/tailwind.css` maps the tokens to Tailwind utilities without Tailwind preflight (auth screens keep their rendering) and loads after the design system so utilities win over element selectors; every box uses `border-box`. Primitives live in `components/ui` (button with a `pending` state, badge, skeleton, spinner, dropdown menu, sheet), shared compositions in `components/shared` (FormField with an optional hint, SelectField, ErrorState with request reference and RefreshFailure, LoadingStatus, PageSkeleton, Toast, PageHeader). How they combine for loading is in §10 "Loading state and async UI". Concrete values and layout rules are in [apps/web/DESIGN.md](../apps/web/DESIGN.md) (approved with M03-C01).
 
-Auth forms use a 26rem maximum content width (D67, was 28rem), 44px minimum controls and a visible outline for keyboard focus. The shared auth layout (`AuthLayout`) serves the entry, sign-in, registration, verification, recovery, workspace, onboarding and invitation pages. Below 48rem it shows the logo above the form; from 48rem it adds the navy brand panel. Shared parts: `FormField` (with `labelAction`), `PasswordInput`, `SubmitButton`, `ErrorState`, and in `features/auth` `AuthStatusView`, `AuthFooter` and `PasswordRequirements`. Reduced-motion settings turn off button transitions. Use a native link for navigation and a native button for submitting a command. Verification offers retry on a temporary failure and sign-in or registration when a link is unusable. After registering, `VerificationPending` shows the recipient, resend with a pause, spam guidance and address correction; signing in goes straight to workspace entry or the invitation, with no intermediate page (D68, proposed).
+Auth forms use a 26rem maximum content width (D67, was 28rem), 44px minimum controls and a visible outline for keyboard focus. The shared auth layout (`AuthLayout`) serves the entry, sign-in, registration, verification, recovery, workspace, onboarding and invitation pages. Below 48rem it shows the logo above the form; from 48rem it adds the navy brand panel. Shared parts: `FormField` (with `labelAction`), `PasswordInput`, `SubmitButton`, `ErrorState`, and in `features/auth` `AuthStatusView`, `AuthFooter` and `PasswordRequirements`. Reduced-motion settings turn off button transitions. Use a native link for navigation and a native button for submitting a command. Verification offers retry on a temporary failure and sign-in or registration when a link is unusable. After registering, `VerificationPending` shows the recipient, resend with a pause, spam guidance and address correction; signing in goes straight to workspace entry or the invitation, with no intermediate page (D68, proposed). Session checks never block the sign-in form: it renders at once, a check behind it only navigates or reports a failure beside the form, and it never clears typed input. Signing in and signing out each keep one progress state (the pending button; a "Signing out…" status with the page inert) until the next page replaces the current one. A signed-in page that loads cold shows its own loading layout, not a separate session screen (D68 R-1, proposed).
 
 ## 5. Reusable component architecture
 
@@ -227,7 +227,90 @@ Every applicable page must handle:
 
 Use skeletons that match the actual page layout. Provide actionable empty states and retry options where appropriate.
 
+### Loading indicator text standards
+
+- Do not display visible loading text for routine page navigation, initial data fetching, or background session revalidation.
+- Use layout-matching skeletons or subtle progress indicators for page and component loading.
+- Use contextual progress text for user-initiated actions and prolonged blocking operations.
+- Avoid technical messages that expose internal implementation details, such as "Checking session", "Fetching data", or "Validating token".
+- Provide screen-reader-accessible loading announcements even when visible loading text is omitted.
+- Never hide an existing usable interface solely to display a loading indicator.
+- Never render protected content before the required session and workspace context has been resolved.
+
+(Owner standard, 2026-12-09, D68 R-1.)
+
 Do not leave blank screens or expose raw backend errors to users.
+
+### Loading state and async UI
+
+Every asynchronous state has one owner and one place on screen. There is no global loading flag and no full-page overlay for ordinary work (D70, proposed). The text rules above still apply.
+
+**Five categories.**
+
+| Category | Owner | Trigger → done | What the user sees |
+|---|---|---|---|
+| Application start | `SignedIn` (session gate, `features/tenancy/session.tsx`) | cold load of a signed-in page → identity confirmed | The page's own skeleton (`ShellSkeleton` on `/w`, workspace entry's on `/workspaces`); never a "checking session" screen. Not on route changes or API calls |
+| Route navigation | Next.js `loading.tsx` per workspace section | link followed → next page rendered | The shell (sidebar, header, settings tabs) stays mounted; the page area shows `PageSkeleton` at once |
+| Initial data | The component that calls the query | query has no data → first answer | A skeleton shaped like the content, in that component only; other sections render as soon as their own data arrives |
+| Action (mutation) | The control that started it | click or submit → server answer | `Button pending` (or `SubmitButton` on auth pages): disabled at once, spinner, "Verb-ing…" label; the form or dialog stays open with its values |
+| Background refresh | The query | refetch with data already shown → answer | Nothing new: the data stays. Filter or page changes keep the previous rows dimmed (`opacity-60`, `aria-busy`) until the new ones arrive |
+
+**Which component.**
+
+| Situation | Use | Never |
+|---|---|---|
+| Page area between routes | `loading.tsx` → `PageSkeleton` | A blank area or the previous page left looking current |
+| A list, table, card or detail with no data yet | `Skeleton` blocks in the real layout, container `aria-busy="true"`, first child `LoadingStatus` | A spinner or "Loading…" text; the empty state |
+| A button's action in flight | `Button pending pendingLabel="Saving…"`; auth forms `SubmitButton` | Hiding the form; a second request on a second click |
+| "Show more" in flight | `Button pending pendingLabel="Loading…"` | Replacing the loaded rows |
+| Long blocking work the user started (sign out) | `Spinner` with a status message, page `inert` | A full-screen overlay |
+| Measurable long work (imports, exports) | A determinate progress bar, or background-job status for work that outlives the page | An endless spinner. None exists yet; add the component with the first such feature |
+| First load failed (nothing to show) | `ErrorState` with the reference and "Try again" | The empty state |
+| Refresh failed with data shown (network, 5xx, 429) | Keep the data; `RefreshFailure` above it | Replacing the data with an error |
+| Refresh answered 403, 404 or 409 | The view's not-found or error state: the answer is authoritative | Keeping data the server says is gone or no longer readable |
+
+`failureScope(query)` (tenancy's `public.ts`) gives `"load"`, `"refresh"` or `"none"`, so every view applies the last three rows the same way.
+
+**Timing and motion.** Feedback for a user action is immediate: the control disables in the same event. Skeletons show on the first frame with no delay, because a delay would leave the area blank; for the same reason there is no minimum display time. Nothing is ever delayed on purpose: not sign in, navigation or content that is ready. Motion uses the existing tokens (`--motion-control` 120 ms for controls, `--motion-surface` 180 ms for dialogs, drawers and menus). Skeletons do not shimmer. The spinner and every transition stop under `prefers-reduced-motion`. Skeletons reserve the space of the content they stand for, so nothing jumps when it arrives (cumulative layout shift under 0.1).
+
+**Session and workspace.** The sign-in form shows at once; sign in and sign out each keep one progress state until the next page replaces the current one; background session checks are silent and never clear typed input (§7, D68 R-1). While a workspace switch is in flight, the old workspace's navigation is inert, so it cannot be clicked or prefetched. Then the page area remounts, and the previous workspace's cached queries are dropped before the new one renders (AC-TEN-010). Cached data is keyed by identity and workspace, and it is cleared when the identity changes in any tab. A loading state never decides access: the server authorizes every request.
+
+**Errors, empty and offline.** The empty state shows only after a successful answer with no rows. Offline, a load inside a page fails at once with "Check your connection" and "Try again" rather than waiting silently; a background refresh offline keeps its data. A change of URL offline (navigation, list filters and pages) fails in the router, and the browser shows its offline page (known limitation W-L2). Error text never shows internal detail; the request reference is shown for support.
+
+**Accessibility.** One announcement per load: `LoadingStatus` inside the region that owns the load. Secondary regions that load with it, such as the shell's navigation and workspace switcher, are only `aria-busy`. Skeletons and spinners are `aria-hidden`. Pending buttons keep an accessible name (the pending label). Background refreshes announce nothing and never move focus. A failed refresh is an alert with a focusable retry.
+
+**Correct and incorrect.**
+
+```tsx
+// Correct: data first, then the failure scope, then the skeleton.
+const failure = failureScope(lead);
+if (failure === "load") return <ErrorState … onRetry={() => void lead.refetch()} />;
+if (!lead.data) return <div aria-busy="true"><LoadingStatus label="Loading lead" /><Skeleton … /></div>;
+return <>{failure === "refresh" && <RefreshFailure … />}<LeadView lead={lead.data} /></>;
+
+// Incorrect: a failed refetch hides valid data; the region is a live region with no text, so nothing is announced.
+if (lead.isError) return <ErrorState … />;
+if (lead.isPending) return <div role="status" aria-label="Loading lead"><Skeleton … /></div>;
+```
+
+```tsx
+// Correct
+<Button type="submit" variant="primary" pending={save.isPending} pendingLabel="Saving…">Save changes</Button>
+// Incorrect: no spinner and its own disabled logic, which drifts from the other buttons
+<Button type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save changes"}</Button>
+```
+
+**QA checklist for every async UI change.**
+
+- [ ] With DevTools "Slow 4G": the shell stays still between pages; the page area shows a skeleton at once.
+- [ ] A cold load shows a skeleton shaped like the content, never the empty state.
+- [ ] Stop the API (or block the request): the first load shows `ErrorState` with a reference and "Try again"; a refresh with data shown keeps the data and shows `RefreshFailure`.
+- [ ] Every action button disables at once, shows its "Verb-ing…" label, sends one request on a double click, keeps typed input and recovers on failure.
+- [ ] Back and forward show cached pages at once.
+- [ ] Offline: a new load says to check the connection.
+- [ ] Reduced motion: the spinner is still. 320 px: no sideways scroll.
+- [ ] Screen reader: one announcement per load, none for background refreshes.
+- [ ] Sign out, then sign in as someone else: nothing from the previous identity or workspace appears.
 
 ### Interaction rules
 

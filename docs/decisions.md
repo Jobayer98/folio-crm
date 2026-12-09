@@ -83,6 +83,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D67 | Auth screens refined on the shared layout | One `AuthLayout` (brand panel from 768 px at 40 %, logo above the form below), 26rem form column, 28–32 px headings, icon password toggles, the backend's 12–128 character rule shown as a live hint, blur validation, outcome views that take focus, Retry-After and request references in errors. No API, contract, schema or security change | Changes approved DESIGN.md values (28rem column, per-page panel widths, compact navy header on mobile) | Accepted by the owner 2026-12-08 (with the auth UI refinement) |
 | D68 | Verification, post-login and onboarding refinement | "Check your email" view with the address, resend (repeat of the same registration, server limit unchanged) behind a 60 s client pause, spam guidance and address correction; distinct confirmation, success and unusable-link views; /login sends a signed-in user straight on; one active workspace opens directly; onboarding step indicator, calling codes, a currency *offered* from the browser region, phone country only from an explicit locale region. No API, contract, schema or business-rule change; four API proposals listed for the owner | Changes ui-ux §4 note; amends nothing approved in Identity or Tenancy | Proposed 2026-12-08, awaiting the owner |
 | D69 | Code comments explain why | Comments state rules, constraints, races and trade-offs the code cannot show, in one to three lines; TSDoc where an export's contract is not in its signature. Production code cites at most the `BR-*` rule a check enforces; no chore, milestone, requirement, criterion, decision or section IDs, doc paths, history or plans. Tests keep `TC-*`/`AC-*` (testing.md traceability) | Code no longer links each line to its requirement; that link lives in the traceability matrix and tests | Proposed 2026-12-09 at the owner's request, applied for review |
+| D70 | Loading-state architecture | Five loading categories, each with one owner: session gate, route `loading.tsx` per workspace section, component skeletons, `Button pending` for actions, silent background refresh. A failed refresh keeps the data shown unless the server's answer is authoritative (403/404/409). Offline loads fail visibly. Shared presentation primitives; no global loading state, delays or new library | Adds ui-ux §10 "Loading state and async UI", an architecture.md section and an AGENTS.md rule; changes no approved specification, contract or business rule | Proposed 2026-12-09, awaiting the owner |
 
 ## Adding a decision
 
@@ -1077,6 +1078,25 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 
 **Affected.** Web only: `app/{register,verify,login}/page.tsx`, `features/auth/{verification-pending.tsx,auth-status-view.tsx,split-screen.css}`, `features/tenancy/{onboarding.tsx,options.ts,workspace-entry.tsx}`; browser tests in `apps/api/tests/` (auth UI, registration, sessions, tenancy, tenancy members); docs/ui-ux.md §4 note.
 
+### D68 R-1 · Session loading on sign in and sign out (review finding) · 2026-12-09
+
+**Context.** The owner reported (2026-12-09) that signing in and out showed a "Checking session…" message with skeleton bars before the real screen. Inspection found that every visit to /login started in a loading state and hid the form until `/auth/me` answered; a return to the tab or a change in another tab ran the check again, hid the form and cleared the typed input; after sign in, /workspaces ran a second check behind a second "Checking session…" screen; sign out gave no feedback; concurrent checks were not shared; and a session found expired by a data request did not reach the session gate. The owner chose a client-side fix within D68, with no change to authentication architecture, session contracts or cookies.
+
+**Choice (proposed).**
+1. `features/auth/session.ts` stays the one session layer. It now keeps what this tab last confirmed about the session in memory (never in storage), shares one request among concurrent checks, and keeps an epoch that goes up on every sign in, sign out and change announced by another tab. A check overtaken by such a change is repeated, never returned. Sign in, sign out and checks still run under the cross-tab Web Lock. A 401 on a check (or on sign out) means signed out; network and server failures throw and are reported as such.
+2. /login renders the form at once. The check behind it navigates a signed-in user on (invitation or workspace entry, as D68 item 3) or shows `ErrorState` with the request reference and a retry beside the form. Checks after a tab switch or a change in another tab are quiet and never clear typed input. Right after sign out, /login asks nothing.
+3. Sign in keeps the pending button from submit until the next page replaces /login; a second submit is ignored. No artificial delay.
+4. `SignedIn` renders at once when this tab already knows the identity and checks again behind the page; a cold load shows the page's own loading layout (workspace entry's loading view on /workspaces, the shell skeleton on /w). Sign out shows "Signing out…", makes the page inert until /login replaces it, and leaves the page usable with a visible `ErrorState` (reference, retry) when it fails.
+5. A data request that finds the session ended tells the gate in every tab, which clears cached data and sends the user to sign in.
+
+**Future improvement (not decided).** Resolve the session on the server (a server component or proxy reading the session cookie) so the right screen is the first paint. It would remove the one remaining flash, the sign-in form shown for one request to a signed-in user who opens /login in a new tab. It changes how pages are rendered and authenticated and needs an architecture decision.
+
+**Trade-offs.** The in-memory identity is navigation state only: every API call is still authorized, and it is cleared on sign out, on any announced change and on an expired session. The epoch guard is defence in depth: the shared Web Lock already orders a check started before sign out ahead of it, so the browser test cannot tell the guard apart (recorded in the review log).
+
+**Affected.** Web only: `features/auth/{session.ts,public.ts}`, `app/login/page.tsx`, `features/tenancy/{session.tsx,api.ts,app-shell.tsx,workspace-entry.tsx}`, `app/{workspaces,onboarding,reset-password}/page.tsx`; new browser test `apps/api/tests/session-loading-browser.test.mjs`; docs/ui-ux.md §4 note.
+
+**Loading text standard (owner, 2026-12-09).** The owner set the "Loading indicator text standards" now in docs/ui-ux.md (no visible loading text for navigation, initial fetching or background checks; skeletons; contextual text only for user actions and long blocking work; no technical wording; screen-reader announcements; never hide a usable interface; never render protected content before session and workspace context are resolved). Applied here to workspace entry ("Loading your workspaces…" is now announced, not shown) and the invitation page ("Checking your invitation…" and "Loading the invitation…" become a skeleton with an announcement), lead conversion ("Loading pipelines…" becomes a skeleton of the deal row) and the contacts company filter (the picked name shows at once; a pasted URL shows a skeleton, not "Loading…"). `SignedIn` renders at once only with an identity this tab received from the server (sign in or a check), epoch-guarded; workspace pages still resolve membership behind the shell skeleton.
+
 ## D69 · Code comments explain why · 2026-12-09
 
 **Context.** The owner asked (2026-12-09) for a review of every source comment and a production-grade commenting standard that future work follows. The review found comments that were mostly sound in substance (lock order, RLS, enumeration safety, race handling, accessibility rationale) but carried heavy provenance: chore and milestone IDs, requirement, criterion and workflow lists, decision IDs, specification section pointers, review finding IDs and schema paths, about 480 lines in production code. Some had gone stale ("conversion arrives in M05-C03" after conversion shipped).
@@ -1088,5 +1108,34 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 **Trade-offs.** A reader can no longer jump from a line to its requirement or chore; the traceability matrix, the tests' IDs and `git log -S` serve that purpose. Rule IDs stay where a check enforces a specified rule, so the full rule is still one search away.
 
 **Alternatives.** Keep every ID (precise but noisy, and IDs go stale as chores close); remove all IDs including `BR-*` (cleaner, but the specification's exact rule becomes hard to find from the code).
+
+**Status.** Proposed 2026-12-09; applied for owner review.
+
+## D70 · Loading-state architecture · 2026-12-09
+
+**Context.** The owner asked (2026-12-09) for one loading-state architecture across the web app, building on the session-loading work in D68 R-1. An audit of every page, then a real-browser probe against a production build, found:
+- The pattern was mostly consistent already: TanStack Query, layout-shaped skeletons and `keepPreviousData` for list parameters.
+- Following a link gave no feedback until the next page arrived: there was no `loading.tsx`, and with the route payload held for 1.5 s the old page stayed on screen with nothing busy.
+- Every list, detail and settings view checked `isError` before `data`, so a failed background refetch replaced valid data with an error. In the probe, a lead whose status change had succeeded vanished behind a 503 from the refetch that followed. By code reading (not reproduced), the workspace settings form had the same branch, so a failed refetch there would also have discarded unsaved input.
+- Loading regions were `role="status"` with only an `aria-label` and `aria-hidden` children, so screen readers had nothing to announce.
+- Action buttons built their pending state by hand, without the spinner the auth buttons have.
+- Offline, a first load paused silently behind its skeleton.
+
+**Choice (proposed).**
+1. Five categories, each with one owner (ui-ux §10 table). No global loading flag, overlay, store or new library.
+2. Routes: `loading.tsx` at the workspace root and in each section, rendering `PageSkeleton`. The shell and the settings tabs stay mounted.
+3. Reads: `failureScope(query)` in tenancy's transport. With data shown, a network, 5xx or 429 failure keeps the data and shows `RefreshFailure`; any other status is authoritative and drops the data. Queries use `networkMode: "always"`.
+4. Actions: `Button` gains `pending` and `pendingLabel` (disabled at once, spinner, label); every hand-written variant is migrated.
+4a. Lead conversion: a failed pipelines load shows `ErrorState` with retry in the Deal section instead of "No pipeline has an open stage yet" (review finding W-S3). The rest of the conversion stays usable.
+5. Accessibility: skeleton containers are `aria-busy` with one `LoadingStatus` announcement; secondary shell regions only `aria-busy`.
+6. Timing: no delayed or minimum-duration indicators, because the skeleton is the first paint; the existing motion tokens; reduced motion stops the spinner.
+
+**Workspace switch.** With route boundaries, the router prefetches on hover. When the switcher menu closed over the sidebar, the router prefetched the old workspace's route code before the switch committed, and the TC-TEN-009 check (no request for the previous workspace) failed. The request carried no workspace data, but the check is not loosened. Instead the switch runs as a React transition, and the old workspace's navigation is `inert` until the new workspace renders.
+
+**Alternatives.** A global top progress bar driven by link clicks: it needs a wrapper around every `Link` (Next.js has only per-link `useLinkStatus`) and leaves the stale page looking current. Keeping data on every refetch failure: it would show records the server says are gone or forbidden. A 150–200 ms delay before skeletons: it leaves the area blank or stale for that time.
+
+**Trade-offs.** The route skeleton and then the page's own data skeleton can appear one after the other (different shapes, both under 0.1 layout shift). A link clicked before Next.js has prefetched it waits one round trip for the skeleton (W-L1). Offline, anything that changes the URL fails in the router before any query runs. That covers list filters, sort and pages, which live in the URL, and the browser shows its own offline page (W-L2). Only loads inside a page get the in-app connection message. Each view applies the failure scope itself, guarded by the checklist and `loading-states-browser.test.mjs`.
+
+**Affected.** Web only. New: `components/ui/spinner.tsx`, `components/shared/{loading-status,page-skeleton}.tsx`, six `app/w/[workspaceId]/**/loading.tsx`. Changed: `components/ui/button.tsx`, `components/shared/{error-state,confirm-dialog}.tsx`, `features/tenancy/{api,public,session,app-shell,…}`, and the list, detail and settings views of customers, leads, sales and tenancy. New browser test `apps/api/tests/loading-states-browser.test.mjs`. No API, contract, schema, authorization or business-rule change.
 
 **Status.** Proposed 2026-12-09; applied for owner review.

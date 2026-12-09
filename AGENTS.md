@@ -24,6 +24,7 @@ Before implementing or modifying any frontend feature, read and strictly follow 
 - Maintain consistent visual hierarchy, responsive behavior, accessibility and complete interaction states.
 - Verify both functional behavior and visual quality. Whenever browser tooling is available, open the changed UI in an actual browser and visually inspect its layout and applicable interaction states at relevant viewport sizes.
 - Preserve existing business logic, security, authorization and tenant isolation throughout UI improvements.
+- Loading and async state follow [ui-ux.md §10 "Loading state and async UI"](docs/ui-ux.md#loading-state-and-async-ui); do not invent another pattern. The component that owns a request owns its loading state. Use layout-shaped skeletons (`Skeleton`, with `aria-busy` and `LoadingStatus`), never the empty state, before the first answer. Use `Button pending` for actions and `loading.tsx` with `PageSkeleton` for routes. Apply `failureScope()`: a failed background refresh keeps the data and shows `RefreshFailure`. No global loading flag or overlay, no artificial delay, no new data-fetching library.
 - Before marking the task ready for review, report what was verified in the browser, any unverified requirements, design deviations and unresolved decisions.
 
 ## Module boundaries

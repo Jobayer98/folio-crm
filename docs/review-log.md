@@ -1994,6 +1994,48 @@ Uncommitted: yes, every file above, plus the owner's earlier uncommitted edit to
 
 Next proposed step: owner review of this refinement, D68 and the AC-TEN-010 test-race fix; decide P-1 to P-4.
 
+### 2026-12-09 · D68 R-1 session loading on sign in and sign out (owner request, review finding) · REVIEW
+
+Summary: /login no longer shows "Checking session…" and skeleton bars. The form renders at once; the session check behind it only navigates a signed-in user on or shows `ErrorState` (reference, retry) beside the form; quiet re-checks (tab return, other tab) never clear typed input. Sign in keeps one pending button until the next page; sign out shows "Signing out…" with the page inert until /login, and a failed sign out is now visible (it was screen-reader only) with reference and retry. After sign in the workspace renders without a second check screen; after sign out /login asks nothing. Concurrent checks share one request; an epoch discards checks overtaken by sign in, sign out or a cross-tab change; a data request that finds the session ended sends every tab to sign in. Server-first session resolution is recorded as a future improvement (D68 R-1). Before this work the D68 refinement was committed at the owner's request (`f19f40b`, `bd25c83`).
+
+Files changed.
+- Created: `apps/api/tests/session-loading-browser.test.mjs`.
+- Updated: `apps/web/features/auth/{session.ts,public.ts}`, `apps/web/app/login/page.tsx`, `apps/web/features/tenancy/{session.tsx,api.ts,app-shell.tsx,workspace-entry.tsx,invitation-accept.tsx}`, `apps/web/features/customers/contacts-list.tsx`, `apps/web/features/leads/convert-dialog.tsx`, `apps/web/app/{workspaces,onboarding,reset-password}/page.tsx`, `docs/decisions.md` (D68 R-1), `docs/ui-ux.md` (§4 note and the owner's "Loading indicator text standards"), `docs/progress.md`, `docs/README.md`.
+- No existing test changed. Existing tests never asserted the removed "Checking session…", skeleton or "Opening your…" states.
+
+Migrations: none. API contract: unchanged (no YAML, bundle or generated client change).
+
+Checks (2026-12-09).
+- `pnpm lint` exit 0 (387 files, after replacing `innerText` with `textContent` in the new test); `pnpm typecheck` 9/9 tasks; `pnpm architecture:check` 2/2 pass; `pnpm build` 6/6 tasks.
+- `node --test apps/api/tests/session-loading-browser.test.mjs` 11/11 subtests (12 with the parent), real API, PostgreSQL, Redis and Chromium: signed-out visit with `/auth/me` held (form shown, typed input kept, no skeleton or "Checking session" observed); 503 check (ErrorState, "Reference: req-session-503", retry); network failure (connection message, no reference); slow sign in (pending disabled button, second Enter sends no second request, spinner not animated under reduced motion); failed sign out (visible alert with reference, page not inert, retry signs out); slow sign out ("Signing out…", page inert, no `/auth/me` on /login after); check in flight during sign out; back navigation after sign out; session ended on the server then a data request (lands on sign in); second user in the same tab (no previous workspace shown, previous workspace API not 200); cross-tab sign out keeps a typed draft, cross-tab sign in sends the other tab on.
+- Regression: `auth-ui-browser.test.mjs` 10/10; `registration.test.mjs` 4/4 (includes sessions and the cross-tab refresh race); `tenancy-browser.test.mjs` pass; `tenancy-members-browser.test.mjs` pass.
+- After applying the loading text standard: `pnpm lint` exit 0, `pnpm typecheck` 9/9, `pnpm docs:check` no problems, `pnpm build` 6/6; `session-loading-browser` 12/12, `tenancy-members-browser` (invitation acceptance) pass, `tenancy-browser` pass. `auth-ui-browser` and `registration` were not re-run after this last step (files they cover did not change).
+- Mutation check: removing the epoch guard (restore always stores and returns its answer) still passed 12/12. The shared Web Lock already runs a check started before sign out ahead of it, and sign out then stores "signed out", so the browser cannot observe the race. The guard is defence in depth for callers that keep waiting across a sign out; it is not proven by a failing test.
+- Visual (1440 px screenshots): sign-in form with a check pending, check failure ErrorState above the form, "Signing in…", "Signing out…" status over the shell, failed sign out alert (first version spanned the viewport; fixed to content width, not re-screenshotted).
+
+Manual test steps.
+1. Signed out, open `/login` (DevTools, Slow 4G). Expected: the form at once, no grey bars or "Checking session"; type an email, it stays.
+2. Sign in. Expected: "Signing in…" on the button until the workspace (or workspace choice, or onboarding) appears; no "Checking session" screen in between.
+3. Account menu, Sign out. Expected: "Signing out…" bottom right, page not clickable, then the sign-in form with no loading state.
+4. With the API stopped, open `/login`. Expected: the form plus "The service is temporarily unavailable" or "Check your connection" with Try again.
+5. Two tabs on `/login`; type in tab B; sign in in tab A. Expected: tab B goes to the workspace. Sign out in tab A while tab B is on `/login` with a draft: the draft stays.
+6. Signed in, block `/api/v1/auth/logout` in DevTools and sign out. Expected: "Could not sign out. Try again." with a reference and Try again; the page still works.
+
+Security and performance notes: no change to cookies, CSRF, session endpoints or authorization. The identity kept in memory is navigation state only; every API call is still authorized and it is cleared on sign out, on any announced change and on an expired session. Sign out no longer clears the query cache before navigation; it cancels queries, makes the page inert and clears the cache when the gate unmounts. Fewer `/auth/me` calls: none on /login after sign out, none blocking the workspace after sign in, shared among concurrent callers.
+
+Open items and weaknesses.
+- W-S1: a signed-in user opening `/login` in a new tab sees the form for one request before being sent on. Only server-first resolution removes it (future improvement, D68 R-1).
+- W-S2: the epoch guard is not proven by a failing test (see mutation check); request sharing is not asserted directly.
+- Owner loading text standard (added mid-chore): workspace entry and the invitation page no longer show routine loading text (announced only, skeleton shown).
+- Owner follow-up (same day): the last two routine loading texts are gone. Lead conversion shows a skeleton of the "Also create a deal" row while pipelines load (announced "Loading pipelines…"). The contacts company filter shows the picked name at once; only a pasted URL (ID only) shows a control-height skeleton until the name loads (announced), instead of a picker reading "Loading…". "Loading…" on "Show more" buttons is progress for a user action and conforms. Checks: `pnpm lint` exit 0, `pnpm typecheck` 9/9, `pnpm build` 6/6, `contacts-browser.test.mjs` pass (picks the filter, then reloads the pasted URL and waits for the name), `lead-conversion-browser.test.mjs` pass. Not visually inspected: neither skeleton was screenshotted.
+- W-S3: when pipelines fail to load, lead conversion still says "No pipeline has an open stage yet" (pre-existing; not a loading text). Proposed follow-up.
+- Not verified: mobile-width screenshots of the new states (the auth layout itself is checked at 320 px by the existing session test), screen readers, Safari and Firefox.
+
+Uncommitted: yes, every file above. Nothing committed or pushed. The owner's earlier edit to `docs/progress.md` (M05 rows) is untouched.
+
+Next proposed step: owner review of D68 together with R-1.
+
+
 ### 2026-12-09 · D69 code comment standard and cleanup (owner request) · REVIEW
 
 Comment-only cleanup of the codebase plus a commenting standard for future work. No code, contract, schema, test assertion or behaviour change.
@@ -2011,3 +2053,62 @@ Comment-only cleanup of the codebase plus a commenting standard for future work.
 **Manual check.** `git diff` on any file in the change shows only comment lines changed by this work; non-comment lines in `apps/web` belong to the concurrent session.
 
 **Next.** Owner review of D69.
+
+### 2026-12-09 · D70 loading-state architecture (owner request) · REVIEW
+
+Summary: one loading-state architecture across the web app, with five categories each owned by one place: the session gate, route `loading.tsx`, component skeletons, `Button pending` and silent background refresh. Real-browser probes before the change found that following a link gave no feedback, and that a failed background refetch replaced valid data with an error (a lead vanished after a successful status change). Both are fixed and covered by a new browser test, alongside these fixes: loading regions now announce to screen readers; every action button has the same pending state; offline loads fail visibly; the conversion dialog no longer shows "no pipelines" when pipelines failed to load (W-S3); and the old workspace's navigation is inert during a switch. Auth loading was already done in D68 R-1 and is unchanged.
+
+Files changed.
+- Created: `apps/web/components/ui/spinner.tsx`, `apps/web/components/shared/{loading-status,page-skeleton}.tsx`, `apps/web/app/w/[workspaceId]/loading.tsx` and `{companies,contacts,leads,deals,settings}/loading.tsx`, `apps/api/tests/loading-states-browser.test.mjs`.
+- Updated (web): `components/ui/button.tsx` (`pending`, `pendingLabel`), `components/shared/{error-state.tsx (RefreshFailure),confirm-dialog.tsx}`, `features/tenancy/{api.ts (failureScope, failureReference),public.ts,session.tsx (networkMode, Spinner),app-shell.tsx (inert switch, refresh notice),workspace-switcher.tsx,workspace-entry.tsx,workspace-home.tsx,general-settings.tsx,members-settings.tsx,invitations-section.tsx,teams-settings.tsx}`, `features/customers/{companies-list,contacts-list,company-detail,contact-detail,company-contacts,company-actions,contact-actions,reassign-dialog}.tsx`, `features/leads/{leads-list,lead-detail,lead-actions,convert-dialog}.tsx`, `features/sales/{deals-list,deal-detail,deals-board,board-view,pipeline-settings}.tsx`.
+- Updated (docs): `docs/ui-ux.md` (§10 "Loading state and async UI", §4 foundations list), `docs/architecture.md` ("Web client: loading and asynchronous state"), `AGENTS.md` (one frontend rule), `docs/decisions.md` (D70), `docs/progress.md`, `docs/README.md`.
+- Not registered as a `docs/prompt.md` chore line: like D67 and D68 it is a cross-cutting refinement with no specification criteria of its own; tracked as D70 under "Non-chore work also under review".
+
+Migrations: none. API contract: unchanged (no YAML, bundle or generated client change). No new dependency.
+
+Checks (2026-12-09, final build).
+- `pnpm lint` exit 0 (397 files); `pnpm typecheck` 9/9 tasks; `pnpm architecture:check` 2/2 pass; `pnpm docs:check` no problems; `pnpm build` 6/6 tasks.
+- `node --test apps/api/tests/loading-states-browser.test.mjs` 11/11, real API, PostgreSQL, Redis and Chromium, production build. It covers:
+  - a cold list load: busy skeleton, never the empty state, layout shift under 0.1;
+  - a first load failing with 503: reference shown, retry recovers;
+  - section-to-section and list-to-detail navigation with the route payload held: page skeleton at once, the old page replaced, sidebar and header the same DOM elements;
+  - back and forward: cached pages, no empty state;
+  - settings tabs: the same element across tab navigation;
+  - a pending action: disabled at once, one request for repeated submits, typed reason kept, recovery on 503, spinner still under reduced motion and turning without it;
+  - a background refresh failing with 503 on the detail and on the list: data kept, `RefreshFailure` with reference, retry; no sideways scroll at 320 px;
+  - a refresh answered 404: data dropped, "Lead not found";
+  - a pipelines load failing with 503: an error, not "no pipelines"; offline, retry shows "Check your connection"; online, it recovers;
+  - the drawer at 375 px: route skeleton, no sideways scroll.
+- Stability: loading-states passed 10/10 twice before the offline subtest was added, then 11/11 twice after it, and once in the final run.
+- Mutation checks:
+  - Restoring the old `isError`-first branch on lead detail made subtest 7 (refresh failure) fail.
+  - Setting queries back to `networkMode: "online"` made subtest 9 fail; subtest 10 then failed as a cascade because the dialog stayed open.
+  - Both were restored and the build re-run.
+- Regression on the final build: `session-loading-browser` 12/12, `auth-ui-browser` 10/10, `duplicate-hints-browser` 10/10, `registration` 4/4, and `leads`, `companies`, `contacts`, `deals`, `board`, `deal-moves`, `pipelines`, `lead-conversion`, `tenancy` and `tenancy-members` browser tests each pass.
+- AC-TEN-010 (`tenancy-browser`): with the route boundaries added, the test failed because a hover prefetch of the old workspace's route code fired as the switcher menu closed over the sidebar. Moving the `loading.tsx` files aside made it pass (2/2), which isolates the cause. The fix is in code, not the test: the old workspace's navigation is inert during the switch transition. After the fix it passed 2/2, then failed once in a full sequence with no details captured, then passed 6 consecutive runs plus the final run. The assertion was not changed.
+- Baseline probe, before the change (production build, route payload delayed 1.5 s): 400 ms after the "Deals" click the URL and the old page were unchanged with no busy state; navigation took 1.6 s. After a successful status change, a 503 on the refetch replaced the whole lead page with an error.
+- Visual (screenshots, Chromium): the route skeleton at 1440 and 375 px; the list skeleton; the pending "Disqualifying…" with the reason kept; the refresh warning over kept data at 320 and 1440 px. All match the shell and spacing.
+
+Manual test steps.
+1. DevTools "Slow 4G". From Leads, click Deals in the sidebar. Expected: the sidebar and header stay; the page area shows grey blocks at once, then the Deals page.
+2. Open a lead, block `GET …/leads/<id>` in DevTools (request blocking), click a status step. Expected: the status changes; a yellow "Could not refresh. Showing what was loaded earlier." with Try again above the lead; the lead stays. Unblock and press Try again: the notice goes.
+3. Settings → General: wait 30 s, block `GET /api/v1/workspaces/<id>`, then open Members and come back to General (the stale settings refetch on return). Expected: the form with the workspace shown and a "Could not refresh" notice, not an error in place of the form. Not run as a test; the same rule is browser-tested on lead detail and the leads list.
+4. Any dialog action (for example Reassign…): click Save twice quickly. Expected: one "Reassigning…" with a spinner, one request.
+5. Open a Qualified lead, block `…/pipelines`, reload, open Convert…. Expected: an error with Try again in the Deal section, not "No pipeline has an open stage yet".
+6. Switch workspace from the switcher. Expected: the old navigation cannot be clicked during the switch; no old-workspace content appears.
+7. OS reduced motion on: spinners do not turn.
+
+Security and performance notes: no change to authentication, cookies, CSRF, contracts, authorization or tenancy. Data from a refresh is kept only for transient failures (network, 5xx, 429). A 403 or 404 drops it, so data the server says is gone or forbidden is not kept on screen. The inert switch removes the one path by which a request for the previous workspace (route code only, no data) was made after a switch. Route boundaries add link prefetches of the loading state for visible links; these carry route code only. Their count was not measured against a budget.
+
+Open items and weaknesses.
+- W-L1: a link clicked before its prefetch arrives (for example in the mobile drawer, right after opening it) waits one round trip for the skeleton.
+- W-L2: offline, a URL change (navigation, list filters, sort, page) fails in the router and the browser shows its own offline page. Fixing it would mean in-page filter state or a router-level offline guard. Proposed follow-up; owner decision.
+- W-L3: the route skeleton and then the page's own skeleton can show one after the other (different shapes). Accepted in D70.
+- W-L4: one unexplained `tenancy-browser` failure in a full sequence (later runs pass).
+- Not done: a determinate progress bar (no measurable long operation exists yet).
+- Not verified: screen readers (announcements checked only as DOM `role="status"` text), Safari and Firefox, real slow mobile networks, 200% zoom.
+- Not visually inspected: the settings, board and conversion-dialog skeletons after the change.
+
+Uncommitted: yes, every file above, together with the uncommitted D68 R-1 work, the concurrent D69 comment changes and the owner's edit to `docs/progress.md` (M05 rows), all preserved. Nothing committed or pushed.
+
+Next proposed step: owner review of D70 (with D68 R-1 and D69); decide on W-L2.
