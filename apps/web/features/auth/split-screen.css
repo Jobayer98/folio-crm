@@ -121,9 +121,77 @@ body:has(.auth-screen) { margin: 0; }
 .auth-status-icon svg { width: 1.5rem; height: 1.5rem; }
 .auth-status--success .auth-status-icon { background: var(--success-tint); color: var(--success); }
 .auth-status--error .auth-status-icon { background: var(--danger-tint); color: var(--danger); }
-.auth-status--info .auth-status-icon { background: var(--action-tint); color: var(--action); }
+.auth-status--info .auth-status-icon, .auth-status-icon--info { background: var(--action-tint); color: var(--action); }
 .auth-status .auth-status-message { margin: var(--space-3) 0 0; color: var(--ink-muted); }
 .auth-status .auth-actions { width: 100%; }
+.auth-recipient { color: var(--ink); font-weight: var(--weight-label); overflow-wrap: anywhere; }
+.auth-note { margin: 0; color: var(--ink-muted); font-size: var(--text-small); }
+.auth-resend { display: grid; gap: var(--space-2); }
+.auth-resend .secondary-action:disabled { cursor: not-allowed; }
+.auth-status-help {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+  color: var(--ink-muted);
+  font-size: var(--text-small);
+}
+.auth-status-help p { margin: 0; }
+.auth-status-help a, .auth-link-button { font-weight: var(--weight-label); }
+/* A command that reads as a link inside text (it changes the page, it does not navigate). */
+.auth-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action);
+  font: inherit;
+  font-weight: var(--weight-label);
+  text-decoration: underline;
+  text-underline-offset: 0.125rem;
+  cursor: pointer;
+}
+.auth-link-button:hover { color: var(--action-hover); }
+
+/* Onboarding: two-step progress (account verified, workspace setup) and the currency suggestion */
+.onboarding-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: var(--text-small);
+}
+.onboarding-step { display: inline-flex; align-items: center; gap: var(--space-2); }
+.onboarding-step + .onboarding-step::before {
+  content: "";
+  width: 2rem;
+  height: 1px;
+  margin-right: var(--space-2);
+  background: var(--border);
+}
+/* On phones the steps may wrap; a connector would then start the second row, so it is left out. */
+@media (max-width: 29.99rem) {
+  .onboarding-step + .onboarding-step::before { display: none; }
+}
+.onboarding-step-mark {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-weight: var(--weight-label);
+  font-size: 0.75rem;
+}
+.onboarding-step-mark svg { width: 0.875rem; height: 0.875rem; }
+.onboarding-step--done .onboarding-step-mark { background: var(--success); color: var(--on-brand); }
+.onboarding-step--current { color: var(--action); font-weight: var(--weight-label); }
+.onboarding-step--current .onboarding-step-mark { background: var(--action); color: var(--on-brand); }
+.onboarding-suggestion { margin: calc(var(--space-3) * -1) 0 0; color: var(--ink-muted); font-size: var(--text-small); }
 
 /* Password requirement shown as a field hint */
 .password-rule { display: inline-flex; align-items: center; gap: var(--space-2); }

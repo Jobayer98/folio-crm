@@ -141,11 +141,25 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   const createButton = page.getByRole("button", { name: "Create workspace" });
   await createButton.waitFor();
   assert.match(await chosen(page, "Time zone"), /^Europe\/Berlin \(UTC/);
-  assert.equal(await chosen(page, "Default phone country (optional)"), "United Kingdom");
+  // Locale suggestions (en-GB): the phone country with its calling code is applied; the currency is only offered,
+  // because it locks with the first deal.
+  assert.equal(await chosen(page, "Default phone country (optional)"), "United Kingdom +44");
+  assert.equal(await chosen(page, "Currency"), "Choose a currency");
+  const useSuggested = page.getByRole("button", { name: "Use GBP" });
+  await page.getByText("Suggested from your browser settings: GBP · British Pound.").waitFor();
+  // First workspace: the progress shows the verified account and the current step.
+  const steps = page.getByRole("list", { name: "Setup progress" });
+  assert.equal(await steps.locator("[aria-current=step]").textContent(), "2Workspace setup");
+  assert.equal(await page.getByLabel("Workspace name").getAttribute("placeholder"), "e.g. Northwind Studio");
   await snap("onboarding-1440");
   await createButton.click();
   await page.getByText("Enter a name.").waitFor();
   await page.getByText("Choose a supported currency.").waitFor();
+  // Taking the suggestion fills the field and clears its error; it can still be changed below.
+  await useSuggested.click();
+  assert.equal(await chosen(page, "Currency"), "GBP · British Pound");
+  assert.equal(await page.getByText("Choose a supported currency.").count(), 0);
+  assert.equal(await useSuggested.count(), 0);
   await noOverflow("onboarding");
   await page.setViewportSize({ width: 375, height: 800 });
   await snap("onboarding-375");
@@ -174,6 +188,9 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   await snap("switcher-1440");
 
   // AC-TEN-010: after switching, nothing is requested for the previous workspace and its data is gone.
+  // Let the page's own link prefetches (issued before the switch) finish first: they were counted as "after
+  // switching" when one started a few milliseconds after the listener below.
+  await page.waitForLoadState("networkidle");
   const requests = [];
   page.on("request", (request) => requests.push(request.url()));
   await menu.getByRole("menuitem", { name: /Harbor & Pine Outfitters/ }).click();
@@ -232,9 +249,10 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   await page.getByRole("heading", { name: "This workspace is not available" }).waitFor();
 
   // The sign-in page offers the way in, and sign-out from the shell returns there.
+  // Signed in with several workspaces: /login goes straight to the choice, with no intermediate page.
   await page.goto(`${web.origin}/login`);
-  await page.getByRole("link", { name: "Continue to your workspace" }).click();
   await page.waitForURL(/\/workspaces$/);
+  await page.getByRole("heading", { name: "Choose a workspace" }).waitFor();
   await page.goto(`${web.origin}/w/${alpha}`);
   await page.getByRole("button", { name: "Account: Sam Lee" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();

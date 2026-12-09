@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { components } from "@folio/contracts";
 import { loginInput } from "@folio/contracts/auth";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { ErrorState } from "../../components/shared/error-state";
@@ -14,6 +15,7 @@ import { authMessage, authReference } from "../../features/auth/transport";
 
 type Identity = components["schemas"]["IdentityData"];
 export default function Login() {
+  const router = useRouter();
   const [identity, setIdentity] = useState<Identity | null>();
   const [pending, setPending] = useState(true);
   const [error, setErrorMessage] = useState("");
@@ -99,16 +101,19 @@ export default function Login() {
     }, 900_000);
     return () => clearTimeout(timer);
   }, [identity, run]);
+  // A signed-in user goes straight on: to the invitation they came for, otherwise to workspace entry, which opens the
+  // only workspace, offers the choice among several, or starts onboarding when there is none. The API authorizes each
+  // of those pages again; this is navigation only.
+  const destination = invitation ? `/invitations/accept#token=${invitation}` : "/workspaces";
+  useEffect(() => {
+    if (identity) router.replace(destination);
+  }, [identity, destination, router]);
   return (
     <AuthLayout
       mode="login"
-      title={identity ? "You’re signed in" : "Sign in"}
+      title="Sign in"
       description={
-        identity ? (
-          <span role="status">
-            Signed in as {identity.name} ({identity.email}).
-          </span>
-        ) : invitation ? (
+        invitation ? (
           "Sign in to continue to your invitation."
         ) : (
           "Welcome back. Enter your details to continue to your workspace."
@@ -131,13 +136,11 @@ export default function Login() {
         )
       ) : identity ? (
         <div className="auth-actions">
-          {error && <ErrorState message={error} requestId={reference} />}
-          <Link className="primary-action" href={invitation ? `/invitations/accept#token=${invitation}` : "/workspaces"}>
-            {invitation ? "Continue to your invitation" : "Continue to your workspace"}
-          </Link>
-          <button className="secondary-action" type="button" disabled={pending} onClick={() => void run({ kind: "logout" })}>
-            {pending ? "Signing out…" : "Sign out"}
-          </button>
+          <p role="status">
+            Signed in as {identity.email}. {invitation ? "Opening your invitation…" : "Opening your workspace…"}
+          </p>
+          <div className="auth-loading" aria-hidden="true"><span /></div>
+          <Link href={destination}>Continue if nothing happens</Link>
         </div>
       ) : (
         <>

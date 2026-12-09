@@ -185,12 +185,114 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     } finally {
       release();
     }
-    const heading = page.getByRole("heading", { level: 1, name: "Check your inbox" });
+    const heading = page.getByRole("heading", { level: 1, name: "Check your email" });
     await heading.waitFor();
     assert.equal(calls, 1);
     assert.ok(await heading.evaluate((el) => document.activeElement === el), "focus moves to the outcome heading");
     assert.equal(await page.getByRole("link", { name: "Back to sign in" }).getAttribute("href"), "/login");
     await page.unroute("**/api/v1/auth/register");
+  });
+
+  await t.test("check your email: address, resend with a pause, conflicts and a different address", async () => {
+    // A page of its own with a fake clock, so the 60-second pause is stepped through instead of waited for.
+    const tab = await context.newPage();
+    tab.on("pageerror", (error) => errors.push(error.message));
+    try {
+      await tab.clock.install();
+      const bodies = [];
+      let answer = () => json(201, { data: { status: "verification_required" } });
+      await tab.route("**/api/v1/auth/register", (route) => {
+        bodies.push(route.request().postDataJSON());
+        return route.fulfill(answer());
+      });
+      await tab.goto(`${web.origin}/register`);
+      const address = `a.very.long.address.${"x".repeat(40)}@example.test`; // 60-character local part
+      await tab.getByLabel("Name", { exact: true }).fill("Sam Lee");
+      await tab.getByLabel("Email", { exact: true }).fill(address);
+      await tab.locator("#password").fill("correct horse battery");
+      await tab.locator("#confirm-password").fill("correct horse battery");
+      await tab.getByRole("button", { name: "Create account", exact: true }).click();
+      await tab.getByRole("heading", { level: 1, name: "Check your email" }).waitFor();
+      await tab.locator(".auth-recipient").getByText(address, { exact: true }).waitFor();
+      await tab.getByText("Open the link within 24 hours to verify your account.").waitFor();
+      await tab.getByText("Can’t find it? Check your spam or junk folder.").waitFor();
+      assert.equal(await tab.getByRole("link", { name: "Back to sign in" }).getAttribute("href"), "/login");
+      for (const width of [320, 1440]) {
+        await tab.setViewportSize({ width, height: 800 });
+        assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `long address at ${width}`);
+      }
+      if (shots) await tab.screenshot({ path: join(shots, "register-check-email-1440.png"), fullPage: true });
+
+      // Resend waits 60 seconds after each send.
+      const resend = tab.getByRole("button", { name: "Resend verification email" });
+      assert.ok(await resend.isDisabled());
+      await tab.getByText("You can resend in 60 seconds.").waitFor();
+      await tab.clock.runFor(59_000);
+      await tab.getByText("You can resend in 1 second.").waitFor();
+      assert.ok(await resend.isDisabled());
+      await tab.clock.runFor(1_000);
+      await tab.getByText("You can resend now.").waitFor();
+      await resend.click();
+      await tab.getByRole("status").getByText("We sent a new link. Links sent earlier also work until they expire.").waitFor();
+      assert.equal(bodies.length, 2);
+      assert.deepEqual(bodies[1], bodies[0], "the resend repeats the same registration");
+      assert.ok(await resend.isDisabled());
+      await tab.getByText("You can resend in 60 seconds.").waitFor();
+
+      // The server's limit wins: a 429 extends the pause to its Retry-After.
+      await tab.clock.runFor(60_000);
+      answer = () => json(429, failure("RATE_LIMITED"), { "Retry-After": "300" });
+      await resend.click();
+      await tab.getByRole("alert").getByText("Too many attempts. Try again in about 5 minutes.").waitFor();
+      await tab.getByText("You can resend in 300 seconds.").waitFor();
+      assert.ok(await resend.isDisabled());
+
+      // A conflict for the same details means the address was verified meanwhile.
+      await tab.clock.runFor(300_000);
+      answer = () => json(409, failure("REGISTRATION_CONFLICT"));
+      await resend.click();
+      await tab.getByRole("alert").getByText("This email address may already be verified. Try signing in.").waitFor();
+      assert.equal(bodies.length, 4);
+
+      // A different address: back to the form, name and password kept, email empty and focused.
+      await tab.getByRole("button", { name: "Use a different email address" }).click();
+      const email = tab.getByLabel("Email", { exact: true });
+      await email.waitFor();
+      assert.equal(await email.inputValue(), "");
+      assert.ok(await email.evaluate((el) => document.activeElement === el));
+      assert.equal(await tab.getByLabel("Name", { exact: true }).inputValue(), "Sam Lee");
+      assert.equal(await tab.locator("#password").inputValue(), "correct horse battery");
+      assert.equal(await tab.locator("main").getByRole("alert").count(), 0, "the resend errors are gone");
+      answer = () => json(201, { data: { status: "verification_required" } });
+      await email.fill("sam@example.test");
+      await tab.getByRole("button", { name: "Create account", exact: true }).click();
+      await tab.locator(".auth-recipient").getByText("sam@example.test", { exact: true }).waitFor();
+      assert.equal(bodies.at(-1).email, "sam@example.test");
+    } finally {
+      await tab.close();
+    }
+  });
+
+  await t.test("verification: confirmation, unusable link and the ways forward", async () => {
+    await page.goto(`${web.origin}/verify#token=${"a".repeat(43)}`);
+    await page.getByRole("heading", { level: 1, name: "Verify your email address" }).waitFor();
+    await page.getByText("Confirm your email address to activate your Folio CRM account.").waitFor();
+    await snap("verify-confirm-1440");
+    await page.route("**/api/v1/auth/verify", (route) => route.fulfill(json(400, failure("INVALID_VERIFICATION"))), { times: 1 });
+    await page.getByRole("button", { name: "Verify email address" }).click();
+    const unusable = page.getByRole("heading", { level: 1, name: "This verification link can’t be used" });
+    await unusable.waitFor();
+    assert.ok(await unusable.evaluate((el) => document.activeElement === el));
+    await page.getByText("For a new link, register again with the same email address and password.").waitFor();
+    assert.equal(await page.getByRole("link", { name: "Get a new link" }).getAttribute("href"), "/register");
+    await snap("verify-unusable-1440");
+    // A temporary failure keeps the confirmation and offers a retry with a reference.
+    await page.goto(`${web.origin}/verify#token=${"b".repeat(43)}`);
+    const reference = randomUUID();
+    await page.route("**/api/v1/auth/verify", (route) => route.fulfill(json(503, failure("UNAVAILABLE", reference))), { times: 1 });
+    await page.getByRole("button", { name: "Verify email address" }).click();
+    await page.getByText(`Reference: ${reference}`).waitFor();
+    await page.getByRole("button", { name: "Try again" }).waitFor();
   });
 
   await t.test("rate limit says how long to wait; server failures show a reference", async () => {

@@ -3,6 +3,8 @@ import { isTimeZone, phoneRegions, workspaceCurrencies } from "@folio/contracts/
 export interface Option {
   value: string;
   label: string;
+  /** Muted text after the label, also searched: a calling code. */
+  detail?: string;
 }
 
 let currencyOptions: Option[] | undefined;
@@ -53,11 +55,48 @@ export function browserTimeZone() {
   return zone && isTimeZone(zone) ? zone : "UTC";
 }
 
-/** Suggested phone country from the browser locale (Tenancy §J), or none. */
+/**
+ * Suggested phone country from the browser locale (Tenancy §J), or none. Only a region the person's language settings
+ * name (such as "en-GB") counts: a bare language is not expanded to its most likely region ("en" would become the
+ * United States), which suggested the wrong country to people outside it.
+ */
 export function browserRegion(): string | null {
   for (const language of navigator.languages ?? [navigator.language]) {
-    const region = new Intl.Locale(language).maximize().region;
+    let region: string | undefined;
+    try {
+      region = new Intl.Locale(language).region;
+    } catch {
+      continue;
+    }
     if (region && (phoneRegions as readonly string[]).includes(region)) return region;
   }
   return null;
+}
+
+/**
+ * Regions whose usual currency code does not start with the region code. The rest follow ISO 4217, where a national
+ * currency's code is the region code plus a letter (BD → BDT, GB → GBP). Only a suggestion: the person confirms it.
+ */
+const sharedCurrencies: Record<string, string> = {
+  ...Object.fromEntries(
+    ["AD", "AT", "AX", "BE", "BG", "BL", "CY", "DE", "EE", "ES", "FI", "FR", "GF", "GP", "GR", "HR", "IE", "IT", "LT", "LU",
+      "LV", "MC", "ME", "MF", "MQ", "MT", "NL", "PM", "PT", "RE", "SI", "SK", "SM", "TF", "VA", "YT"].map((r) => [r, "EUR"]),
+  ),
+  ...Object.fromEntries(
+    ["AS", "BQ", "EC", "FM", "GU", "IO", "MH", "MP", "PA", "PR", "PW", "SV", "TC", "TL", "UM", "VG", "VI"].map((r) => [r, "USD"]),
+  ),
+  ...Object.fromEntries(["AG", "AI", "DM", "GD", "KN", "LC", "MS", "VC"].map((r) => [r, "XCD"])),
+  ...Object.fromEntries(["CC", "CX", "HM", "KI", "NF", "NR", "TV"].map((r) => [r, "AUD"])),
+  ...Object.fromEntries(["CK", "NU", "PN", "TK"].map((r) => [r, "NZD"])),
+  CW: "XCG", SX: "XCG", LI: "CHF", FO: "DKK", GL: "DKK", SJ: "NOK", BV: "NOK", GG: "GBP", JE: "GBP", IM: "GBP",
+  GS: "GBP", EH: "MAD", PS: "ILS", VE: "VES",
+};
+
+/** A supported currency to suggest for a region, or none when the region has no single obvious one. */
+export function suggestedCurrency(region: string | null): string | null {
+  if (!region) return null;
+  const shared = sharedCurrencies[region];
+  if (shared) return (workspaceCurrencies as readonly string[]).includes(shared) ? shared : null;
+  const national = workspaceCurrencies.filter((code) => code.startsWith(region));
+  return national.length === 1 ? (national[0] ?? null) : null;
 }

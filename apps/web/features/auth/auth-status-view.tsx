@@ -14,12 +14,15 @@ export function AuthStatusView({
   title,
   message,
   actions,
+  children,
   focusHeading = false,
 }: {
   tone: keyof typeof icons;
   title: string;
   message: ReactNode;
   actions?: ReactNode;
+  /** Secondary help under the actions, such as "check your spam folder" and alternative links. */
+  children?: ReactNode;
   focusHeading?: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -39,6 +42,7 @@ export function AuthStatusView({
         {message}
       </p>
       {actions && <div className="auth-actions">{actions}</div>}
+      {children && <div className="auth-status-help">{children}</div>}
     </section>
   );
 }

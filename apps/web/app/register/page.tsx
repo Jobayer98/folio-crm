@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { registration } from "@folio/contracts/auth";
 import type { components } from "@folio/contracts";
@@ -7,13 +8,14 @@ import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { SubmitButton } from "../../components/shared/submit-button";
 import { AuthFooter, AuthLayout } from "../../features/auth/auth-layout";
-import { AuthStatusView } from "../../features/auth/auth-status-view";
 import { fieldChecker, rules } from "../../features/auth/field-check";
 import { useAccountMutation } from "../../features/auth/mutation";
 import { PasswordRequirements } from "../../features/auth/password-requirements";
 import { authMessage, authReference } from "../../features/auth/transport";
+import { VerificationPending } from "../../features/auth/verification-pending";
 
-type Fields = components["schemas"]["RegisterInput"] & { confirmPassword: string };
+type RegisterInput = components["schemas"]["RegisterInput"];
+type Fields = RegisterInput & { confirmPassword: string };
 export default function Register() {
   const form = useForm<Fields>({ defaultValues: { name: "", email: "", password: "", confirmPassword: "" } });
   const {
@@ -26,19 +28,26 @@ export default function Register() {
   } = form;
   const checked = fieldChecker(form);
   const mutation = useAccountMutation();
-  if (mutation.isSuccess)
+  // The details just sent, kept in memory only for "Resend" and "Use a different email address".
+  const [sent, setSent] = useState<RegisterInput | null>(null);
+  const [changingEmail, setChangingEmail] = useState(false);
+  useEffect(() => {
+    if (!changingEmail) return;
+    form.setFocus("email");
+    setChangingEmail(false);
+  }, [changingEmail, form]);
+  if (sent)
     return (
-      <AuthLayout mode="register">
-        <AuthStatusView
-          tone="info"
-          title="Check your inbox"
-          focusHeading
-          message="We sent a verification link to your email address. Open it within 24 hours to finish creating your account."
-          actions={
-            <Link className="secondary-action" href="/login">
-              Back to sign in
-            </Link>
-          }
+      <AuthLayout mode="verify">
+        <VerificationPending
+          input={sent}
+          onChangeEmail={() => {
+            // Back to the form with the name and password kept; the earlier address is not reused.
+            reset({ name: sent.name, email: "", password: sent.password, confirmPassword: sent.password });
+            mutation.reset();
+            setSent(null);
+            setChangingEmail(true);
+          }}
         />
       </AuthLayout>
     );
@@ -64,7 +73,15 @@ export default function Register() {
             setError("confirmPassword", { message: "Passwords must match." }, { shouldFocus: true });
             return;
           }
-          mutation.mutate({ route: "register", input: result.data }, { onSuccess: () => reset() });
+          mutation.mutate(
+            { route: "register", input: result.data },
+            {
+              onSuccess: () => {
+                setSent(result.data);
+                reset();
+              },
+            },
+          );
         })}
       >
         {mutation.isError && <ErrorState message={authMessage(mutation.error)} requestId={authReference(mutation.error)} />}

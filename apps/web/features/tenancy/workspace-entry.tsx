@@ -14,15 +14,17 @@ import { WorkspaceMark } from "./workspace-switcher";
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 /**
- * Workspace selection (ui-ux §7). No memberships: onboarding (WF-01 step 2). Exactly one open workspace: go there.
- * Otherwise the user chooses.
+ * Workspace selection (ui-ux §7), the landing page after sign-in. No memberships: onboarding (WF-01 step 2). Exactly
+ * one workspace that can be opened: go there, even if others are awaiting erasure (they cannot be opened, and the
+ * switcher still lists them). Otherwise the user chooses. The list comes from the API, which returns only the caller's
+ * active memberships, and each workspace page authorizes again.
  */
 export function WorkspaceEntry() {
   const router = useRouter();
   const workspaces = useWorkspaces();
   const list = workspaces.data;
   const open = list?.filter((w) => !w.erasureRequested) ?? [];
-  const only = list && list.length === 1 && open.length === 1 ? open[0] : undefined;
+  const only = open.length === 1 ? open[0] : undefined;
 
   useEffect(() => {
     if (!list) return;

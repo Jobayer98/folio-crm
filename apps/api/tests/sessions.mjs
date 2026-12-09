@@ -100,12 +100,17 @@ export async function checkSessions({ page, password, api, web, post, headers, s
     await submitting.waitFor();
     assert.ok(await submitting.isDisabled());
   } finally { releaseLogin(); }
+  // No intermediate "signed in" page: sign-in goes on to workspace entry, which sends a user without a workspace
+  // to onboarding.
+  await page.waitForURL(/\/onboarding$/);
   await page.getByText(/Signed in as/).waitFor();
   const context = page.context();
   await context.clearCookies({ name: "folio_access" });
   const tab = await context.newPage();
   try {
+    // Both tabs restore from the refresh cookie at once; /login also sends a signed-in user on.
     await Promise.all([page.reload(), tab.goto(`${web.origin}/login`)]);
+    await tab.waitForURL(/\/onboarding$/);
     await Promise.all([page, tab].map((p) => p.getByText(/Signed in as/).waitFor()));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await tab.getByRole("button", { name: "Sign out" }).click();

@@ -233,7 +233,9 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
           } finally {
             release();
           }
-          await page.getByText(/Check your inbox/).waitFor();
+          await page.getByRole("heading", { level: 1, name: "Check your email" }).waitFor();
+          // The address just typed, normalized as sent; a long address wraps instead of widening the page.
+          await page.locator(".auth-recipient").getByText("sam+crm@example.test", { exact: true }).waitFor();
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
           const [user] = await users();
@@ -259,8 +261,16 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
           const link = await latestLink();
           await page.setViewportSize({ width: 1440, height: 900 });
           await page.goto(link);
+          // Opening the link only shows the confirmation: the token is spent by the button, not by the visit
+          // (mail scanners and link previews open links too).
+          await page.getByRole("heading", { level: 1, name: "Verify your email address" }).waitFor();
+          const unspent = await storage.db.execute(
+            sql`SELECT count(*)::int AS count FROM email_verification_tokens WHERE consumed_at IS NOT NULL`,
+          );
+          assert.deepEqual(unspent.rows, [{ count: 0 }]);
+          assert.equal((await users())[0].verified_at, null);
           await page.route("**/api/v1/auth/verify", route => route.abort("connectionreset"), { times: 1 });
-          await page.getByRole("button", { name: "Verify email" }).click();
+          await page.getByRole("button", { name: "Verify email address" }).click();
           await page.getByRole("alert").getByText("Check your connection and try again.").waitFor();
           assert.equal((await users())[0].verified_at, null);
           await page.getByRole("button", { name: "Try again" }).click();
@@ -268,10 +278,13 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
           assert.equal(new URL(page.url()).hash, "");
           await checkAuthLayout(page, "verified");
           await page.goto(link);
-          await page.getByRole("button", { name: "Verify email" }).click();
+          await page.getByRole("button", { name: "Verify email address" }).click();
+          await page.getByRole("heading", { level: 1, name: "This verification link can’t be used" }).waitFor();
           await page.getByText(/This verification link is invalid/).waitFor();
+          await page.getByText("Links work once and expire after 24 hours. If you already verified your email, sign in.").waitFor();
           assert.equal(await page.getByRole("button", { name: "Try again" }).count(), 0);
-          assert.equal(await page.getByRole("link", { name: "Return to registration" }).getAttribute("href"), "/register");
+          assert.equal(await page.getByRole("link", { name: "Sign in" }).getAttribute("href"), "/login");
+          assert.equal(await page.getByRole("link", { name: "Get a new link" }).getAttribute("href"), "/register");
           assert.ok((await users())[0].verified_at);
           const consumed = await storage.db.execute(
             sql`SELECT count(*)::int AS count FROM email_verification_tokens WHERE consumed_at IS NOT NULL`,

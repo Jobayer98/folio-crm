@@ -221,12 +221,10 @@ test("TC-TEN-009 members, invitations, teams and acceptance in Chromium", async 
   await ivy.keyboard.press("Escape");
   await ivy.goto(link);
   await ivy.getByRole("heading", { name: "This invitation is no longer valid" }).waitFor();
-  // The login page carries an invitee on to the invitation.
+  // The login page carries a signed-in invitee straight on to the invitation, secret still in the fragment.
   await ivy.goto(`${web.origin}/login#invitation=${secret}`);
-  assert.equal(
-    await ivy.getByRole("link", { name: "Continue to your invitation" }).getAttribute("href"),
-    `/invitations/accept#token=${secret}`,
-  );
+  await ivy.waitForURL(`${web.origin}/invitations/accept#token=${secret}`);
+  await ivy.getByRole("heading", { name: "This invitation is no longer valid" }).waitFor();
 
   assert.deepEqual(dialogs, [], "no script from a name ran");
   assert.deepEqual(errors, []);

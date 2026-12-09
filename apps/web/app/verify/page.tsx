@@ -1,4 +1,5 @@
 "use client";
+import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { verification } from "@folio/contracts/auth";
@@ -25,7 +26,7 @@ export default function Verify() {
     <AuthLayout mode="verify">
       {token === null ? (
         <>
-          <h1>Verify your email</h1>
+          <h1>Verify your email address</h1>
           <p role="status" className="auth-intro">
             Reading verification link…
           </p>
@@ -35,7 +36,7 @@ export default function Verify() {
           tone="success"
           title="Email verified"
           focusHeading
-          message="Your email is verified."
+          message="Your email is verified. Sign in to set up or open your workspace."
           actions={
             <Link className="primary-action" href="/login">
               Sign in
@@ -46,13 +47,17 @@ export default function Verify() {
         <AuthStatusView
           tone="error"
           title="This verification link is incomplete"
-          message="Open the complete verification link from your email."
+          message="Open the complete verification link from your email. If your email app split it across lines, copy the whole link into your browser."
           actions={
             <Link className="secondary-action" href="/register">
               Go to registration
             </Link>
           }
-        />
+        >
+          <p>
+            Already verified? <Link href="/login">Sign in</Link>
+          </p>
+        </AuthStatusView>
       ) : (
         <ConfirmEmail
           key={token}
@@ -71,8 +76,9 @@ export default function Verify() {
 function ConfirmEmail({ token, onVerified }: { token: string; onVerified: () => void }) {
   const mutation = useAccountMutation();
   if (mutation.error instanceof AuthFailure && mutation.error.code === "INVALID_VERIFICATION")
-    // Invalid, expired and already used look the same. An account verified earlier can sign in; otherwise the person
-    // registers again, which sends a fresh link.
+    // Invalid, expired and already used look the same on purpose (AC-IDN-003: one code, so the response says nothing
+    // about a link or an account). An account verified earlier can sign in; otherwise the person registers again with
+    // the same details, which sends a fresh link.
     return (
       <AuthStatusView
         tone="error"
@@ -85,17 +91,23 @@ function ConfirmEmail({ token, onVerified }: { token: string; onVerified: () => 
               Sign in
             </Link>
             <Link className="secondary-action" href="/register">
-              Return to registration
+              Get a new link
             </Link>
           </>
         }
-      />
+      >
+        <p>Links work once and expire after 24 hours. If you already verified your email, sign in.</p>
+        <p>For a new link, register again with the same email address and password.</p>
+      </AuthStatusView>
     );
   return (
     <>
+      <span className="auth-status-icon auth-status-icon--info" aria-hidden="true">
+        <ShieldCheck />
+      </span>
       <header className="auth-header">
-        <h1>Verify your email</h1>
-        <p className="auth-intro">Confirm that you created this Folio CRM account.</p>
+        <h1>Verify your email address</h1>
+        <p className="auth-intro">Confirm your email address to activate your Folio CRM account.</p>
       </header>
       <div className="auth-actions">
         {mutation.isError && <ErrorState message={authMessage(mutation.error)} requestId={authReference(mutation.error)} />}
@@ -106,13 +118,14 @@ function ConfirmEmail({ token, onVerified }: { token: string; onVerified: () => 
           onClick={() => mutation.mutate({ route: "verify", input: { token } }, { onSuccess: onVerified })}
         >
           {mutation.isPending && <span className="button-spinner" aria-hidden="true" />}
-          {mutation.isPending ? "Verifying…" : mutation.isError ? "Try again" : "Verify email"}
+          {mutation.isPending ? "Verifying…" : mutation.isError ? "Try again" : "Verify email address"}
         </button>
         {mutation.isPending && (
           <span role="status" className="sr-only">
             Checking link…
           </span>
         )}
+        <p className="auth-note">If you didn’t create this account, close this page. Nothing changes until you verify.</p>
       </div>
     </>
   );
