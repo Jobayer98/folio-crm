@@ -1993,3 +1993,21 @@ Open items and weaknesses.
 Uncommitted: yes, every file above, plus the owner's earlier uncommitted edit to `docs/progress.md` (untouched). Nothing committed or pushed.
 
 Next proposed step: owner review of this refinement, D68 and the AC-TEN-010 test-race fix; decide P-1 to P-4.
+
+### 2026-12-09 · D69 code comment standard and cleanup (owner request) · REVIEW
+
+Comment-only cleanup of the codebase plus a commenting standard for future work. No code, contract, schema, test assertion or behaviour change.
+
+**Standard.** `docs/engineering-standards.md` § Code comments (new), a summary bullet in `CLAUDE.md` Conventions, decision D69 (table row and section) in `docs/decisions.md`, D69 noted in `docs/progress.md`.
+
+**Cleanup.** About 480 production comment lines in `apps/api/src`, `apps/web`, `packages` and `scripts`, plus three CSS comments: removed chore and milestone IDs, requirement, criterion and workflow lists, decision and review finding IDs, specification section pointers and schema or document paths; rewrote stale notes ("conversion arrives in M05-C03", "Deals (M05) … arrive", "relay arrives in M07") in the present tense; replaced comments that were bare ID lists with a short statement of the rule; rewrapped touched paragraphs to 120 columns. `BR-*` IDs stay where a check enforces a specified rule. In `apps/api/tests`, 40 milestone references removed; `TC-*`, `AC-*`, `BR-*` and decision IDs kept (testing.md traceability).
+
+**Preserved on purpose.** Lock-order, RLS, tenancy and enumeration-safety explanations, race and retry notes, accessibility rationale, `biome-ignore` directives with reasons, the Swagger-mirror notes that point to the YAML source of truth.
+
+**Not edited.** Hand-written SQL migrations (applied history) and `infrastructure/staging/README.md` (documentation, not code). After owner approval, comments in `.github/workflows/ci.yml` and `infrastructure/` (Dockerfile, Caddyfile, Compose, cloud-init, shell scripts, smoke test, env example) were cleaned the same way; comment lines only. Untracked test files from concurrent work were not touched.
+
+**Commands.** `pnpm lint` exit 0 (397 files); `pnpm typecheck` exit 0 (9 tasks); `pnpm architecture:check` exit 0 (2 pass); `pnpm docs:check` exit 0 (63 documents, no problems); `pnpm build` exit 0; `pnpm api:check` exit 0 (bundle reproduced, baseline matches); `pnpm test` exit 1: 270 of 272 pass. Failing: `registration.test.mjs` (web server `ERR_CONNECTION_REFUSED`) and `tenancy-browser.test.mjs` (an RSC request for the previous workspace after a switch); both reproduce alone. Not investigated further at the owner's request: another session was changing the web app's code (loading states, `Button` pending state, session gate) during this run, and the comment changes do not alter compiled behaviour.
+
+**Manual check.** `git diff` on any file in the change shows only comment lines changed by this work; non-comment lines in `apps/web` belong to the concurrent session.
+
+**Next.** Owner review of D69.

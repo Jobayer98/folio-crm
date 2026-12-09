@@ -84,7 +84,7 @@ What a user can do today, locally: register, verify their email, sign in and out
 | M11-C02 | Erasure runner, ledger, module purgers, restore re-application | NOT_STARTED | — |
 | M11-C03 | Workspace export, only if legal review requires it | NOT_STARTED | — |
 
-Non-chore work also under review: D13 (contract-first OpenAPI) and D14 (module boundaries). See [decisions](decisions.md) and their [review log entries](review-log.md).
+Non-chore work also under review: D13 (contract-first OpenAPI), D14 (module boundaries), D69 (code comment standard and cleanup, REVIEW) and D70 (loading-state architecture across the web app, REVIEW). See [decisions](decisions.md) and their [review log entries](review-log.md).
 
 Design program: complete (D42). Phases 0–8 were approved on 2026-12-04 and 2026-12-05 (D15–D42); Phase 7 revised the chore list to the one below (D41). Implementation resumes with M03-C01 once the decisions in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) are made. Phase history is in the [design program tracker](planning/design-program.md#phase-tracker).
 

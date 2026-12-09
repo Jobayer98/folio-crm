@@ -8,6 +8,7 @@ Status: Approved design, mapped by the [standards index](standards/README.md) (D
 - **Modules stay separate.** Each module exposes a small public interface; CI rejects code that reaches into another module's internals or tables.
 - **UI is built from shared components**, so screens look and behave consistently.
 - **No speculative work.** No future-scope features, unneeded abstractions or unmeasured optimizations.
+- **Comments explain why.** Code that reads clearly needs none; rules, constraints and trade-offs that the code cannot show get a short comment ([Code comments](#code-comments)).
 
 ## API documentation
 - The wire contract lives in `docs/openapi/openapi.yaml` and its modules. Redocly CLI and openapi-typescript are pinned in the lockfile; the pinned oasdiff image is used for local and CI comparisons. Commit the bundled JSON and generated TypeScript with their YAML source. Review the source change, then reproduce both artifacts in CI. Never maintain a separate Swagger spec.
@@ -31,3 +32,16 @@ Status: Approved design, mapped by the [standards index](standards/README.md) (D
 - Migrations come with constraints and a forward-recovery plan.
 - Review for N+1 queries, pool usage, race conditions, accessibility and error states. Test with real PostgreSQL and Redis where relevant.
 - Each chore report includes the API spec diff, validation boundaries, reusable components, security checks and manual test steps. No future-scope implementation without approval.
+
+### Code comments
+Proposed in D69. Code says what happens; a comment says why, when the reason is not visible in the code.
+
+- **Default to none.** Prefer a clearer name, type or smaller function over a comment that restates the code. Delete commented-out code.
+- **Comment the non-obvious:** business rules, security and tenancy constraints, lock order and race handling, edge cases, performance trade-offs, deliberate omissions, and workarounds for a library or platform behaviour. Example: `// Share lock: a concurrent archive waits until this unit commits.`
+- **Keep it short.** Usually one to three lines, in full sentences, present tense, wrapped at 120 columns. Use `//` inside bodies and `/** */` on declarations.
+- **TSDoc where it adds a contract**: on exported functions, classes and types, `public.ts` exports above all, when the signature does not say it all: preconditions (runs inside the caller's unit of work), errors (404 vs 409), side effects (audit entry, outbox event) and concurrency. No TSDoc that only repeats the name, and no `@param` or `@returns` that only repeats the type.
+- **Identifiers.** In production code cite only the business rule a check enforces (`BR-SAL-019`) so the full rule can be found, and only where the rule is not obvious. Do not write chore or milestone IDs (`M05-C05`), requirement, criterion or workflow lists (`REQ-*`, `AC-*`, `WF-*`), decision IDs, review finding IDs, specification section pointers (`Sales §F`) or document paths: git history, the [traceability matrix](planning/traceability-matrix.md) and the specifications hold those links. Tests are the exception: they carry `TC-*` and `AC-*` IDs as [testing](testing.md#traceability) requires and may cite the `BR-*` or decision ID of the behaviour they pin.
+- **No history or plans.** No "added in", "since", "fixes", "arrives with M07" or "until the next chore". Planned work belongs in [progress](progress.md) or the [readiness checklist](governance/readiness-checklist.md); a current gap that affects callers is stated in the present tense (`No relay publishes events yet.`).
+- **Long explanations go to documents.** An architectural rationale belongs in the owning specification or a decision record; the comment keeps the one-line consequence for the reader of that code.
+- **Keep** license headers, generated-file notices, shebangs and tooling directives (`biome-ignore` and `@ts-expect-error`, each with its reason).
+- **Keep comments true.** A change that makes a comment wrong updates or deletes it in the same change; review checks this like code.
