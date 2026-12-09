@@ -46,8 +46,8 @@ const secondLine = (lead: Lead) => {
 };
 
 /**
- * Leads (Leads §J, wireframe C03): status chips, search, owner, source and archive filters in the URL; table with
- * status badges (colour and text), stacked rows below 768 px; numbered pages with the visible total (D61); every state.
+ * Leads: status chips, search, owner, source and archive filters in the URL; table with status badges (colour and
+ * text), stacked rows below 768 px; numbered pages with the visible total; every state.
  */
 export function LeadsList() {
   const workspaceId = useWorkspaceId();
@@ -125,7 +125,7 @@ export function LeadsList() {
   };
 
   const rowMenu = (lead: Lead) => {
-    // Converting happens on the lead's page (Leads §J), where the whole lead is in view.
+    // Converting happens on the lead's page, where the whole lead is in view.
     const actions = leadActions(me?.permissions, lead).filter((action) => action !== "convert");
     return (
       <DropdownMenu>

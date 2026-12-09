@@ -2,12 +2,11 @@ import { sql } from "drizzle-orm";
 import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
-// Customers-owned tables (Customers specification §F). Row-level security and the app-role grants live in the
-// hand-written migrations 0009_companies_rls.sql and 0011_contacts_rls.sql. Foreign keys to Tenancy grant integrity,
-// never access (D14).
+// Customers-owned tables. Row-level security and the app-role grants live in the hand-written migrations
+// 0009_companies_rls.sql and 0011_contacts_rls.sql. Foreign keys to Tenancy grant integrity, never access.
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
-/** Trimmed, 1–max code points, no control characters except where noted (validation standards). */
+/** Trimmed, 1–max code points, no control characters except where noted. */
 const textBounds = (column: unknown, max: number) =>
   sql`char_length(${column}) between 1 and ${sql.raw(String(max))} and ${column} !~ '^[[:space:]]|[[:space:]]$' and ${column} !~ '[[:cntrl:]]'`;
 
@@ -71,7 +70,7 @@ export const contacts = pgTable(
     firstName: text("first_name"),
     lastName: text("last_name"),
     email: text("email"),
-    // BR-CUS-014, D03: compared and matched lowercase; derived by the database, so it is set exactly when `email` is.
+    // BR-CUS-014: compared and matched lowercase; derived by the database, so it is set exactly when `email` is.
     normalizedEmail: text("normalized_email").generatedAlwaysAs(sql`lower(email)`),
     phone: text("phone"),
     jobTitle: text("job_title"),
@@ -89,7 +88,7 @@ export const contacts = pgTable(
       columns: [t.workspaceId, t.ownerMembershipId],
       foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
     }).onDelete("restrict"),
-    // A contact links only to a company of its own workspace (AC-CUS-011); companies are never deleted while linked.
+    // A contact links only to a company of its own workspace; companies are never deleted while linked.
     foreignKey({
       name: "contacts_company_fk",
       columns: [t.workspaceId, t.companyId],

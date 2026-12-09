@@ -4,9 +4,9 @@ import { ComboboxField } from "../../components/shared/combobox-field";
 import { useCompanySearch } from "./queries";
 
 /**
- * Searchable company choice (Customers §J): active companies the caller can see, searched on the server by name or
- * domain (`listCompanies?q=`, debounced 300 ms) and loaded only once the picker is opened. The first option clears
- * the choice ("No company" in forms, "Any company" in filters). The server checks every choice again.
+ * Searchable company choice: active companies the caller can see, searched on the server by name or domain
+ * (`listCompanies?q=`, debounced 300 ms) and loaded only once the picker is opened. The first option clears the choice
+ * ("No company" in forms, "Any company" in filters). The server checks every choice again.
  */
 export function CompanyPicker({
   workspaceId,

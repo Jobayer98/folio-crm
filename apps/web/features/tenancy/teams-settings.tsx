@@ -26,7 +26,7 @@ import { useMembers, useMembership, useTeams, useTenancyCommand } from "./querie
 const failureOf = (error: unknown) =>
   error ? { message: failureMessage(error), requestId: error instanceof ApiFailure ? error.requestId : undefined } : null;
 
-/** Settings → Teams (Tenancy §J): everyone reads; Owner and Admin create, rename, delete and staff teams. */
+/** Settings → Teams: everyone reads; Owner and Admin create, rename, delete and staff teams. */
 export function TeamsSettings() {
   const workspaceId = useWorkspaceId();
   const membership = useMembership(workspaceId);

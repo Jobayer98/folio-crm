@@ -18,7 +18,7 @@ type ContactMode = "create" | "reuse";
 type CompanyMode = "none" | "create" | "reuse";
 type Errors = Record<string, string>;
 
-/** Server refusals that end the conversion: the dialog closes and the page explains (WF-10 "dialog closes"). */
+/** Server refusals that end the conversion: the dialog closes and the page explains ("dialog closes"). */
 const closing: Record<string, string> = {
   LEAD_FINAL: "This lead was already converted or disqualified, so it was not converted again.",
   LEAD_ARCHIVED: "This lead was archived, so it was not converted. Restore it to convert it.",
@@ -40,10 +40,10 @@ const fieldMessages: Record<string, [string, string]> = {
 const newKey = () => crypto.randomUUID();
 
 /**
- * Convert a Qualified lead (Leads §J, WF-10): a contact (new, pre-filled from the lead, or an existing one), a company
- * (none, new with the lead's company name, or an existing one) and optionally a deal in an Open stage. The new records
- * belong to the lead's owner. Never optimistic: the dialog stays open until the server answers. One Idempotency-Key per
- * opening, so a repeat after a lost response returns the stored result instead of converting twice.
+ * Convert a Qualified lead: a contact (new, pre-filled from the lead, or an existing one), a company (none, new with
+ * the lead's company name, or an existing one) and optionally a deal in an Open stage. The new records belong to the
+ * lead's owner. Never optimistic: the dialog stays open until the server answers. One Idempotency-Key per opening, so a
+ * repeat after a lost response returns the stored result instead of converting twice.
  */
 export function ConvertLeadDialog({
   workspaceId,

@@ -1,7 +1,7 @@
 import { leadSources, leadStatuses } from "@folio/contracts/leads";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
-// Swagger mirrors of docs/openapi/modules/leads/schemas.yaml for the D13 migration bridge (pnpm api:check).
+// Swagger mirrors of docs/openapi/modules/leads/schemas.yaml for the migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/leads, not these classes.
 const uuid = { type: String, format: "uuid" } as const;
 const nullableUuid = { type: String, format: "uuid", nullable: true } as const;
@@ -88,7 +88,7 @@ export class LeadDuplicatesResponse {
   @ApiProperty({ type: [LeadDuplicate], maxItems: 5 }) data!: LeadDuplicate[];
 }
 
-// Lead conversion (M05-C03).
+// Lead conversion.
 export class ConvertContactFields {
   @ApiPropertyOptional(shortText) firstName?: string | null;
   @ApiProperty(lastName) lastName!: string;

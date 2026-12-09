@@ -7,7 +7,7 @@ import { RequirePermission, actorOf } from "./pipeline.js";
 import { Teams } from "./teams.js";
 import { TeamListResponse, TeamMemberInput, TeamMemberResponse, TeamNameInput, TeamResponse } from "./types.js";
 
-/** Teams and team members (REQ-TEN-010, REQ-TEN-011). Every route runs the workspace pipeline first. */
+/** Teams and team members. Every route runs the workspace pipeline first. */
 @ApiTags("tenancy")
 @Controller("api/v1/workspaces/:workspaceId/teams")
 export class TeamsController {

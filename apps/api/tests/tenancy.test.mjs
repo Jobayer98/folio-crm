@@ -153,7 +153,8 @@ test("Tenancy workspaces, idempotency, rate limits and bootstrap RLS against Pos
   const one = "/api/v1/workspaces/{workspaceId}";
   const at = (id, suffix = "") => ({ path: `/api/v1/workspaces/${id}${suffix}` });
 
-  // TC-TEN-003 Workspace creation atomicity and idempotency. AC-TEN-001 (audit part in M03-C03), AC-TEN-003, AC-TEN-004.
+  // TC-TEN-003 Workspace creation atomicity and idempotency. AC-TEN-001 (audit part in members.test.mjs), AC-TEN-003,
+  // AC-TEN-004.
   await t.test("TC-TEN-003 creates one workspace and Owner membership, and replays retries", async () => {
     const founder = await user("Founder");
     const key = randomUUID();
@@ -196,7 +197,7 @@ test("Tenancy workspaces, idempotency, rate limits and bootstrap RLS against Pos
     assert.notEqual(independent.body.data.id, workspace.id);
   });
 
-  // TC-TEN-003 AC-TEN-002 rollback after the workspace insert. Audit rows join this check in M03-C03.
+  // TC-TEN-003 AC-TEN-002 rollback after the workspace insert (audit rows: members.test.mjs).
   await t.test("TC-TEN-003 a failure after the workspace insert leaves no workspace, membership or key", async () => {
     const victim = await user("Victim");
     await admin.query(`create function fail_injection() returns trigger language plpgsql as $$
@@ -460,8 +461,8 @@ test("Tenancy workspaces, idempotency, rate limits and bootstrap RLS against Pos
     );
   });
 
-  // TC-TEN-004 AC-TEN-020, AC-TEN-021 (workspace routes; membership, team and invitation IDs join in M03-C03/C04)
-  // and the composite tenant foreign key that exists today (AC-TEN-024's team-member key arrives with M03-C04).
+  // TC-TEN-004 AC-TEN-020, AC-TEN-021 (workspace routes; membership, team and invitation IDs are covered in
+  // teams-invitations.test.mjs) and the composite erasure-requester foreign key.
   await t.test("TC-TEN-004 another workspace's ID behaves exactly like a missing one", async () => {
     const alice = await user("Alice");
     const bob = await user("Bob");

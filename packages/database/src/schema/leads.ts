@@ -4,13 +4,12 @@ import { companies, contacts } from "./customers.js";
 import { deals } from "./sales.js";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
-// Leads-owned table (Leads specification §F). Row-level security and the app-role grants live in the hand-written
-// migration 0013_leads_rls.sql. The converted-record foreign keys (M05-C03) are composite, so a lead can only point
-// at records of its own workspace, and restrict deletes (BR-LEA-019). Foreign keys to Tenancy, Customers and Sales
-// grant integrity, never access (D14).
+// Leads-owned table. Row-level security and the app-role grants live in the hand-written migration 0013_leads_rls.sql.
+// The converted-record foreign keys are composite, so a lead can only point at records of its own workspace, and
+// restrict deletes (BR-LEA-019). Foreign keys to Tenancy, Customers and Sales grant integrity, never access.
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
-/** Trimmed, 1–max code points, no control characters (validation standards). */
+/** Trimmed, 1–max code points, no control characters. */
 const textBounds = (column: unknown, max: number) =>
   sql`char_length(${column}) between 1 and ${sql.raw(String(max))} and ${column} !~ '^[[:space:]]|[[:space:]]$' and ${column} !~ '[[:cntrl:]]'`;
 

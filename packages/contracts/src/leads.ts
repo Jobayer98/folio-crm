@@ -10,8 +10,8 @@ import {
 } from "./customers.js";
 import { dealFieldRules } from "./sales.js";
 
-// Browser-safe wire validation for Leads (Leads specification BR-LEA-010 to BR-LEA-016, BR-LEA-020). The API
-// re-validates with these same schemas; database constraints back the durable invariants.
+// Browser-safe wire validation for Leads (BR-LEA-010 to BR-LEA-016, BR-LEA-020). The API re-validates with these same
+// schemas; database constraints back the durable invariants.
 
 export const leadStatuses = ["NEW", "CONTACTED", "QUALIFIED", "CONVERTED", "DISQUALIFIED"] as const;
 export type LeadStatus = (typeof leadStatuses)[number];
@@ -37,7 +37,7 @@ export const isFinalLead = (status: LeadStatus) => status === "CONVERTED" || sta
 /**
  * BR-LEA-013: the status changes `transitionLead` allows. Forward: New → Contacted, New → Qualified, Contacted →
  * Qualified. Corrections, one step back: Contacted → New, Qualified → Contacted. Any open status → Disqualified (with a
- * reason). Qualified → Converted happens only through conversion (M05), so it is not listed here.
+ * reason). Qualified → Converted happens only through conversion, so it is not listed here.
  */
 export const leadTransitions: Readonly<Record<LeadStatus, readonly LeadStatus[]>> = {
   NEW: ["CONTACTED", "QUALIFIED", "DISQUALIFIED"],
@@ -76,8 +76,8 @@ export const leadFieldRules = {
 };
 
 /**
- * `createLead` (BR-LEA-010 to BR-LEA-012, BR-LEA-016, D62): a last name and an email or phone are required; the
- * company name is optional (B2C leads have none); every other field may be omitted.
+ * `createLead` (BR-LEA-010 to BR-LEA-012, BR-LEA-016): a last name and an email or phone are required; the company name
+ * is optional (B2C leads have none); every other field may be omitted.
  */
 export const createLeadInput = z
   .strictObject({
@@ -95,7 +95,7 @@ export type CreateLeadInput = z.infer<typeof createLeadInput>;
 
 /**
  * `updateLead`: expectedVersion plus at least one change. The last name can change but never be cleared; the
- * email-or-phone rule is checked against the stored lead (D62).
+ * email-or-phone rule is checked against the stored lead.
  */
 export const updateLeadInput = z
   .strictObject({
@@ -168,7 +168,7 @@ export const leadSorts = ["createdAt", "updatedAt", "name"] as const;
 export type LeadSort = (typeof leadSorts)[number];
 export const leadArchivedFilters = ["false", "true", "all"] as const;
 
-/** `listLeads` query string (REQ-LEA-007, D61). `status` may repeat; `page` and `cursor` are exclusive. */
+/** `listLeads` query string. `status` may repeat; `page` and `cursor` are exclusive. */
 export const listLeadsQuery = z
   .strictObject({
     cursor: recordFields.cursor,
@@ -206,10 +206,10 @@ export function leadName(lead: {
   return person || lead.companyName || lead.email || (lead.phone ? formatPhone(lead.phone) : "");
 }
 
-/** `findDuplicateLeads` query string (REQ-LEA-006): the same shape as `findDuplicateContacts`. */
+/** `findDuplicateLeads` query string: the same shape as `findDuplicateContacts`. */
 export { findDuplicatePeopleQuery as findDuplicateLeadsQuery, type FindDuplicatePeopleQuery as FindDuplicateLeadsQuery } from "./customers.js";
 
-// Lead conversion (Leads REQ-LEA-008, BR-LEA-017, BR-LEA-018; WF-10; API contracts "Lead conversion"; M05-C03).
+// Lead conversion (BR-LEA-017, BR-LEA-018).
 
 const conversionId = (message: string) =>
   z
@@ -217,7 +217,7 @@ const conversionId = (message: string) =>
     .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, message)
     .transform((value) => value.toLowerCase());
 
-/** The new contact's fields (WF-10 mapping: first and last name, email, phone), with the contact create rules (D62). */
+/** The new contact's fields (mapping: first and last name, email, phone), with the contact create rules. */
 export const convertContactFields = z
   .strictObject({
     firstName: optionalText(200).optional(),
@@ -228,10 +228,10 @@ export const convertContactFields = z
   })
   .refine(hasContactMethod, { message: contactMethodMessage, path: [contactMethodField] });
 
-/** The new company's fields (WF-10 mapping: the lead's company name). */
+/** The new company's fields (mapping: the lead's company name). */
 export const convertCompanyFields = z.strictObject({ name: requiredText(200, "a company name") });
 
-/** The optional deal: title, amount, pipeline and an Open stage (REQ-SAL-010, BR-SAL-014, BR-SAL-015). */
+/** The optional deal: title, amount, pipeline and an Open stage (BR-SAL-014, BR-SAL-015). */
 export const convertDealFields = z.strictObject({
   title: dealFieldRules.title,
   amount: dealFieldRules.amount,

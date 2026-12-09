@@ -4,16 +4,16 @@ import { alias } from "drizzle-orm/pg-core";
 import type { Transaction } from "../platform/public.js";
 import type { ActorContext } from "./pipeline.js";
 
-/** Which records' owners an actor may see (Tenancy §H, BR-TEN-010). */
+/** Which records' owners an actor may see (BR-TEN-010). */
 export type VisibilityScope = { all: true } | { all: false; membershipIds: string[] };
 
 const managed = alias(teamMembers, "managed");
 
 /**
  * Owner and Admin: everything. Rep: their own records. Manager: their own plus every member, in any status, of the
- * teams where they hold the team-manager flag (AC-TEN-018, WF-16.AC3). Read inside the caller's unit of work, which
- * carries the workspace context, so a team change or a cleared flag applies on the next request (AC-TEN-030,
- * AC-TEN-045). Never cached across requests (§H). One query on the `team_members_scope` index.
+ * teams where they hold the team-manager flag. Read inside the caller's unit of work, which carries the workspace
+ * context, and never cached across requests, so a team change or a cleared flag applies on the next request. One query
+ * on the `team_members_scope` index.
  */
 export async function visibilityScope(tx: Transaction, actor: ActorContext): Promise<VisibilityScope> {
   if (actor.role === "OWNER" || actor.role === "ADMIN") return { all: true };

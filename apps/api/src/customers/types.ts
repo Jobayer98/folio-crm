@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
-// Swagger mirrors of docs/openapi/modules/customers/schemas.yaml for the D13 migration bridge (pnpm api:check).
+// Swagger mirrors of docs/openapi/modules/customers/schemas.yaml for the migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/customers, not these classes.
 const uuid = { type: String, format: "uuid" } as const;
 const nullableUuid = { type: String, format: "uuid", nullable: true } as const;

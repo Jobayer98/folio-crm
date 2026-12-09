@@ -3,9 +3,9 @@ import { cn } from "../../lib/cn";
 type Option<V extends string> = { value: V; label: string; description?: string | undefined; disabled?: boolean | undefined };
 
 /**
- * A labelled group of native radio buttons, shown as selectable rows (ui-ux §5: radio buttons). Native on purpose:
- * arrow keys move between options and screen readers announce the group, its choice and its position. The legend
- * carries the red `*` when a choice is required (D55).
+ * A labelled group of native radio buttons, shown as selectable rows. Native on purpose: arrow keys move between
+ * options and screen readers announce the group, its choice and its position. The legend carries the red `*` when a
+ * choice is required.
  */
 export function RadioGroupField<V extends string>({
   name,

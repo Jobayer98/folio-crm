@@ -33,11 +33,11 @@ const actions: Record<StageMode, [idle: string, pending: string]> = {
 const fieldCodes = new Set(["INVALID_INPUT", "LOST_REASON_REQUIRED"]);
 
 /**
- * Moving, closing and reopening a deal (Sales §J, WF-13, WF-14; M05-C04). Never optimistic: the deal changes only when
- * the server accepts it (ui-ux interaction rules). The stages offered are the active stages of the deal's pipeline: other
- * Open stages to move to, Won and Lost stages to close in (closing amount pre-filled, loss reason required for Lost,
- * BR-SAL-016), Open stages to reopen into. The server rechecks every rule; its field errors land on the fields, and a
- * conflict shows the latest deal (the command refetches it).
+ * Moving, closing and reopening a deal. Never optimistic: the deal changes only when the server accepts it. The stages
+ * offered are the active stages of the deal's pipeline: other Open stages to move to, Won and Lost stages to close in
+ * (closing amount pre-filled, loss reason required for Lost, BR-SAL-016), Open stages to reopen into. The server
+ * rechecks every rule; its field errors land on the fields, and a conflict shows the latest deal (the command refetches
+ * it).
  */
 export function StageDialog({
   deal,

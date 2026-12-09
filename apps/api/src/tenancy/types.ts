@@ -8,7 +8,7 @@ import {
   type WorkspaceRole,
 } from "@folio/contracts/tenancy";
 
-// Swagger mirrors of docs/openapi/modules/tenancy/schemas.yaml for the D13 migration bridge (pnpm api:check).
+// Swagger mirrors of docs/openapi/modules/tenancy/schemas.yaml for the migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/tenancy, not these classes.
 const name = { type: String, minLength: 1, maxLength: 200 } as const;
 const currency = { type: String, pattern: "^[A-Z]{3}$" } as const;

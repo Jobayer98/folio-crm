@@ -2,9 +2,9 @@
 import type { ReactNode } from "react";
 
 /**
- * D62: "email or phone" is required as a group, so the pair is one fieldset whose legend carries the red `*` (D56)
- * and a hint; neither input is marked required on its own. A missing pair shows one error for the group. Used by the
- * contact and lead forms.
+ * "email or phone" is required as a group, so the pair is one fieldset whose legend carries the red `*` and a hint;
+ * neither input is marked required on its own. A missing pair shows one error for the group. Used by the contact and
+ * lead forms.
  */
 export function ContactMethodGroup({
   idPrefix,

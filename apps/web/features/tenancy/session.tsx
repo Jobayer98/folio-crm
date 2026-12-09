@@ -32,8 +32,9 @@ function makeClient() {
 }
 
 /**
- * Gate for every signed-in page. Restores the session (refreshing through the auth feature's lock), sends signed-out
- * users to sign in, and clears all cached data when the identity changes in this or another tab (TM-14).
+ * Gate for every signed-in page. Renders at once when this tab already knows the identity (just signed in) and checks
+ * again behind the page; otherwise shows the page's own `fallback` until the check answers. Sends signed-out users to
+ * sign in, and clears all cached data when the identity changes in this or another tab.
  */
 export function SignedIn({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
   const router = useRouter();

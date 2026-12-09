@@ -28,7 +28,7 @@ export function personHintInput(
   };
 }
 
-/** What a company form sends for hints: the trimmed name and a domain that is already a valid hostname (D63). */
+/** What a company form sends for hints: the trimmed name and a domain that is already a valid hostname. */
 export function companyHintInput(name: string, domain: string, excludeId?: string | undefined): CompanyHintInput | null {
   // Code points, not UTF-16 units, so an emoji is never cut in half (BR-CUS-010 counts code points).
   const typedName = Array.from(name.trim()).slice(0, 200).join("");
@@ -57,10 +57,10 @@ export function matchReason(matchedOn: readonly string[]) {
 }
 
 /**
- * The duplicate-hint panel under the fields it checks (Customers §J, Leads §J, wireframe C04). It is a polite live
- * region that stays mounted, so screen readers hear when matches appear; with no visible matches it is empty, which
- * looks the same whether nothing matched or only records the viewer cannot see (AC-CUS-023, AC-LEA-016). Names are
- * rendered as text (AC-CUS-026). Links open in a new tab so the form keeps its input. Saving is never blocked.
+ * The duplicate-hint panel under the fields it checks. It is a polite live region that stays mounted, so screen readers
+ * hear when matches appear; with no visible matches it is empty, which looks the same whether nothing matched or only
+ * records the viewer cannot see. Names are rendered as text. Links open in a new tab so the form keeps its input.
+ * Saving is never blocked.
  */
 export function DuplicateHintPanel({
   id,
@@ -114,7 +114,7 @@ export function DuplicateHintPanel({
   );
 }
 
-/** Possible duplicate contacts for the contact form (REQ-CUS-006). */
+/** Possible duplicate contacts for the contact form. */
 export function ContactHints({ workspaceId, input }: { workspaceId: string; input: PersonHintInput | null }) {
   const matches = useDuplicateHints(workspaceId, "contacts", input, hintsApi.contacts);
   return (
@@ -133,7 +133,7 @@ export function ContactHints({ workspaceId, input }: { workspaceId: string; inpu
   );
 }
 
-/** Similar companies for the company form (REQ-CUS-006, D63). */
+/** Similar companies for the company form. */
 export function CompanyHints({ workspaceId, input }: { workspaceId: string; input: CompanyHintInput | null }) {
   const matches = useDuplicateHints(workspaceId, "companies", input, hintsApi.companies);
   return (

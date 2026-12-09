@@ -38,9 +38,9 @@ const fromTemplate = (): DraftStage[] =>
 const asNumber = (value: string) => (value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : value);
 
 /**
- * Create a pipeline (Sales §J, REQ-SAL-001): the name and the stages in board order, pre-filled with the template
- * (BR-SAL-022) and fully editable. Won and Lost probabilities are shown read-only at 100 % and 0 % (D64). Validation
- * runs with the API's own schema; the server's answer is final, and the dialog closes only after it confirms.
+ * Create a pipeline: the name and the stages in board order, pre-filled with the template (BR-SAL-022) and fully
+ * editable. Won and Lost probabilities are shown read-only at 100 % and 0 %. Validation runs with the API's own schema;
+ * the server's answer is final, and the dialog closes only after it confirms.
  */
 export function CreatePipelineDialog({
   open,

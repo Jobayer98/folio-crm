@@ -35,7 +35,7 @@ function realInstant(value: string) {
 
 /**
  * Anything but exactly our cursor shape, for this workspace and filter, is a 400, never a TypeError or a PostgreSQL
- * cast error (review CR-1).
+ * cast error.
  */
 export function decodeCursor(value: string, workspaceId: string, filter: string): Position {
   const invalid = () => apiError(400, "INVALID_INPUT", "Invalid cursor.", { cursor: "Start again from the first page." });

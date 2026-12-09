@@ -15,7 +15,7 @@ export type CompanyAction = "edit" | "reassign" | "archive" | "restore";
 const failureOf = (error: unknown) =>
   error ? { message: failureMessage(error), requestId: error instanceof ApiFailure ? error.requestId : undefined } : null;
 
-/** What the caller's role may attempt on a company it can see. The server decides regardless (DESIGN.md principle 3). */
+/** What the caller's role may attempt on a company it can see. The server decides regardless. */
 export function companyActions(permissions: readonly string[] | undefined, company: Company): CompanyAction[] {
   if (!permissions) return [];
   const actions: CompanyAction[] = [];

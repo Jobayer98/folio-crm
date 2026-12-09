@@ -3,8 +3,8 @@ import { readRuntimeEnv } from "@folio/config/env";
 import { Redis } from "ioredis";
 
 /**
- * The process's single Redis command client (D22, REQ-PLT-001). Commands time out after 2.5 s and are not queued
- * for long while disconnected, so callers can fail closed quickly. BullMQ gets its own connections in M07.
+ * The process's single Redis command client. Commands time out after 2.5 s and are not queued for long while
+ * disconnected, so callers can fail closed quickly. Not for BullMQ, which needs connections of its own.
  */
 @Injectable()
 export class RedisConnection implements OnApplicationShutdown {

@@ -12,10 +12,10 @@ export interface ComboboxOption {
 }
 
 /**
- * Searchable single choice (D53: hand-built ARIA combobox, no new dependency). A button shows the current choice;
- * opening it shows a search box and a filtered listbox in a popover that fits the viewport (scrolls inside, never the
- * page), so long lists such as 249 countries stay usable on a 320 px phone. Keyboard: Arrow keys move, Enter
- * chooses, Escape closes and returns focus to the button. Screen readers get combobox, listbox and option roles with
+ * Searchable single choice (hand-built ARIA combobox, no new dependency). A button shows the current choice; opening it
+ * shows a search box and a filtered listbox in a popover that fits the viewport (scrolls inside, never the page), so
+ * long lists such as 249 countries stay usable on a 320 px phone. Keyboard: Arrow keys move, Enter chooses, Escape
+ * closes and returns focus to the button. Screen readers get combobox, listbox and option roles with
  * aria-activedescendant.
  *
  * With `onQueryChange` the options come from the caller (a server search such as the company picker): the field

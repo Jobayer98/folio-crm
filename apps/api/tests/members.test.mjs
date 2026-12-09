@@ -159,8 +159,8 @@ test("Members, role changes, audit and request IDs against PostgreSQL and Redis"
     }
   });
 
-  // TC-TEN-010 AC-TEN-048 and TC-AUD-001 AC-AUD-001, AC-AUD-002, AC-AUD-003, AC-AUD-008; completes the audit clause
-  // of AC-TEN-001 and AC-TEN-002 deferred from M03-C01. TC-PLT-006 AC-PLT-013.
+  // TC-TEN-010 AC-TEN-048 and TC-AUD-001 AC-AUD-001, AC-AUD-002, AC-AUD-003, AC-AUD-008; also the audit clause
+  // of AC-TEN-001 and AC-TEN-002. TC-PLT-006 AC-PLT-013.
   await t.test("TC-TEN-010 TC-AUD-001 TC-PLT-006 every change writes one entry in its own transaction", async () => {
     const founder = await user("Founder");
     const created = await call("POST", "/api/v1/workspaces", {

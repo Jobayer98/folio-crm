@@ -5,8 +5,8 @@ import { Dialog, DialogClose, DialogContent, DialogFooter } from "../ui/dialog";
 import { ErrorState } from "./error-state";
 
 /**
- * Confirmation for destructive actions (ui-ux §9, Tenancy §J): names the effect, keeps Cancel as the safe default
- * focus, shows the server's error in place, and closes only after the server confirms.
+ * Confirmation for destructive actions: names the effect, keeps Cancel as the safe default focus, shows the server's
+ * error in place, and closes only after the server confirms.
  */
 export function ConfirmDialog({
   open,
@@ -29,7 +29,7 @@ export function ConfirmDialog({
   pending: boolean;
   error?: { message: string; requestId?: string | undefined } | null;
   onConfirm: () => void;
-  /** Where focus goes on close when the opener no longer exists, such as a menu item (ui-ux §9). */
+  /** Where focus goes on close when the opener no longer exists, such as a menu item. */
   returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
   return (

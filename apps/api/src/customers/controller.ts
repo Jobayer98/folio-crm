@@ -48,8 +48,8 @@ import {
 const ownerPattern = "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$";
 
 /**
- * Companies (Customers §G, M04-C01). Every route runs the workspace pipeline first (authentication, active
- * membership, role permission); record visibility and owner rules are enforced by the service.
+ * Companies. Every route runs the workspace pipeline first (authentication, active membership, role permission); record
+ * visibility and owner rules are enforced by the service.
  */
 @ApiTags("customers")
 @Controller("api/v1/workspaces/:workspaceId/companies")
@@ -193,8 +193,8 @@ export class CompaniesController {
 }
 
 /**
- * Contacts (Customers §G, M04-C02). Every route runs the workspace pipeline first (authentication, active
- * membership, role permission); record visibility, owner, email and company-link rules are enforced by the service.
+ * Contacts. Every route runs the workspace pipeline first (authentication, active membership, role permission); record
+ * visibility, owner, email and company-link rules are enforced by the service.
  */
 @ApiTags("customers")
 @Controller("api/v1/workspaces/:workspaceId/contacts")

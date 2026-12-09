@@ -14,10 +14,10 @@ import { AuthFailure, authMessage, authReference } from "./transport";
 const resendPause = 60;
 
 /**
- * "Check your email" after registering (REQ-IDN-001). Shows the address the person just typed, offers another link by
- * repeating the same registration (the API sends a new link for a pending account with matching credentials), and the
- * ways out: spam guidance, a different address, sign in. The submitted details live only in this page's memory, so a
- * reload ends the view and the person registers again with the same details for another link.
+ * "Check your email" after registering. Shows the address the person just typed, offers another link by repeating the
+ * same registration (the API sends a new link for a pending account with matching credentials), and the ways out: spam
+ * guidance, a different address, sign in. The submitted details live only in this page's memory, so a reload ends the
+ * view and the person registers again with the same details for another link.
  */
 export function VerificationPending({
   input,

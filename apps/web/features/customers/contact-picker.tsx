@@ -5,7 +5,7 @@ import { ComboboxField } from "../../components/shared/combobox-field";
 import { useContactSearch } from "./queries";
 
 /**
- * Searchable contact choice (Sales §J: a deal's contacts): active contacts the caller can see, searched on the server
+ * Searchable contact choice (a deal's contacts): active contacts the caller can see, searched on the server
  * (`listContacts?q=`, debounced 300 ms) and loaded only once the picker is opened. Contacts in `exclude` (already
  * chosen) are not offered. The server checks every choice again.
  */

@@ -3,7 +3,7 @@ import type { Request } from "express";
 import { assertBrowserCommand, sessionCookie } from "./http.js";
 import { Sessions } from "./sessions.js";
 
-/** Identity's `authenticate` capability for other contexts (Tenancy specification §H). */
+/** Identity's `authenticate` capability for other contexts. */
 @Injectable()
 export class RequestAuthentication {
   constructor(@Inject(Sessions) private readonly sessions: Sessions) {}

@@ -5,7 +5,7 @@ export type CompanyPage = Schema["CompanyListResponse"];
 export type CreateCompanyBody = Schema["CreateCompanyInput"];
 export type UpdateCompanyBody = Schema["UpdateCompanyInput"];
 
-/** List filters as they appear in the URL (REQ-CUS-007: filters live in the URL). */
+/** List filters as they appear in the URL (filters live in the URL). */
 export interface CompanyFilters {
   q: string;
   owner: string;
@@ -14,7 +14,7 @@ export interface CompanyFilters {
   direction: "asc" | "desc";
   /** Rows per page: only 20, 30 or 50 are offered (the API accepts 1–100). */
   limit: PageSize;
-  /** 1-based page number (D57). */
+  /** 1-based page number. */
   page: number;
 }
 export const pageSizes = [20, 30, 50] as const;
@@ -22,7 +22,7 @@ export type PageSize = (typeof pageSizes)[number];
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/companies`;
 
-/** Companies (Customers §G) through the shared workspace transport: CSRF, session restore, standard errors. */
+/** Companies through the shared workspace transport: CSRF, session restore, standard errors. */
 export const companiesApi = {
   list: (workspaceId: string, filters: CompanyFilters, signal?: AbortSignal) => {
     const params = new URLSearchParams({
@@ -56,7 +56,7 @@ export type ContactPage = Schema["ContactListResponse"];
 export type CreateContactBody = Schema["CreateContactInput"];
 export type UpdateContactBody = Schema["UpdateContactInput"];
 
-/** Contact list filters as they appear in the URL: the company list's plus the company (REQ-CUS-007). */
+/** Contact list filters as they appear in the URL: the company list's plus the company. */
 export interface ContactFilters extends CompanyFilters {
   /** A company ID, or empty for any company. */
   companyId: string;
@@ -64,7 +64,7 @@ export interface ContactFilters extends CompanyFilters {
 
 const contactsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/contacts`;
 
-/** Contacts (Customers §G) through the shared workspace transport: CSRF, session restore, standard errors. */
+/** Contacts through the shared workspace transport: CSRF, session restore, standard errors. */
 export const contactsApi = {
   list: (workspaceId: string, filters: ContactFilters, signal?: AbortSignal) => {
     const params = new URLSearchParams({
@@ -79,7 +79,7 @@ export const contactsApi = {
     if (filters.page > 1) params.set("page", String(filters.page));
     return request<ContactPage>(`${contactsBase(workspaceId)}?${params}`, { signal });
   },
-  /** Cursor pages of a company's active contacts, for its Contacts section (AC-CUS-014). */
+  /** Cursor pages of a company's active contacts, for its Contacts section. */
   forCompany: (workspaceId: string, companyId: string, cursor: string | null, signal?: AbortSignal) => {
     const params = new URLSearchParams({ companyId, limit: "20", sort: "name", status: "active" });
     if (cursor) params.set("cursor", cursor);
@@ -102,14 +102,14 @@ export const contactsApi = {
     }).then((r) => r.data),
 };
 
-/** Active companies the caller can see whose name or domain matches, for the company picker (Customers §J). */
+/** Active companies the caller can see whose name or domain matches, for the company picker. */
 export const searchCompanies = (workspaceId: string, q: string, signal?: AbortSignal) => {
   const params = new URLSearchParams({ limit: "20", sort: "name", status: "active" });
   if (q) params.set("q", q);
   return request<CompanyPage>(`${base(workspaceId)}?${params}`, { signal }).then((r) => r.data);
 };
 
-/** Active contacts the caller can see whose name, email or phone matches, for the contact picker (Sales §J). */
+/** Active contacts the caller can see whose name, email or phone matches, for the contact picker. */
 export const searchContacts = (workspaceId: string, q: string, signal?: AbortSignal) => {
   const params = new URLSearchParams({ limit: "20", sort: "name", status: "active" });
   if (q) params.set("q", q);
@@ -118,13 +118,13 @@ export const searchContacts = (workspaceId: string, q: string, signal?: AbortSig
 
 export type CompanyDuplicate = Schema["CompanyDuplicate"];
 export type ContactDuplicate = Schema["ContactDuplicate"];
-/** What a company form checks for look-alikes (REQ-CUS-006); empty values are not sent. */
+/** What a company form checks for look-alikes; empty values are not sent. */
 export interface CompanyHintInput {
   name: string;
   domain: string;
   excludeId?: string | undefined;
 }
-/** What a contact or lead form checks for look-alikes (REQ-CUS-006, REQ-LEA-006); empty values are not sent. */
+/** What a contact or lead form checks for look-alikes; empty values are not sent. */
 export interface PersonHintInput {
   email: string;
   phone: string;
@@ -144,7 +144,7 @@ export function personHintParams(input: PersonHintInput) {
   return params;
 }
 
-/** Duplicate hints (Customers §G): at most five visible, active look-alikes; never blocks saving. */
+/** Duplicate hints: at most five visible, active look-alikes; never blocks saving. */
 export const hintsApi = {
   companies: (workspaceId: string, input: CompanyHintInput, signal?: AbortSignal) => {
     const params = new URLSearchParams();

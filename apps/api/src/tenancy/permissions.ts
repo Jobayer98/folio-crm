@@ -5,13 +5,13 @@ const OWNER_ADMIN = ["OWNER", "ADMIN"] as const;
 const NOT_REP = ["OWNER", "ADMIN", "MANAGER"] as const;
 
 /**
- * The single role-to-permission table (Tenancy §I, V-08 and D40; BR-TEN-030): anything not listed is denied.
- * A role listed here may attempt the operation; record-level limits ("Scope", "Own", "Within scope") and
- * order-sensitive rules (Admins change only Managers and Reps; only Owners invite Admins) are enforced by the owning
- * operation. Sources: Tenancy §I, Customers §I, Leads §I, Sales §I. "—" in a source means the role is not listed.
+ * The single role-to-permission table (BR-TEN-030): anything not listed is denied. A role listed here may attempt the
+ * operation; record-level limits ("Scope", "Own", "Within scope") and order-sensitive rules (Admins change only
+ * Managers and Reps; only Owners invite Admins) are enforced by the owning operation. Each module specification's
+ * permission table is the source; a role it does not list is denied.
  */
 const matrix = {
-  // Tenancy §I
+  // Tenancy
   "workspace.settings.read": ALL,
   "workspace.settings.update": OWNER_ADMIN,
   "workspace.erase": ["OWNER"],
@@ -23,7 +23,7 @@ const matrix = {
   "teams.read": ALL,
   "teams.manage": OWNER_ADMIN,
   "audit.read": OWNER_ADMIN,
-  // Customers §I
+  // Customers
   "companies.read": ALL,
   "companies.create": ALL,
   "companies.update": ALL,
@@ -34,14 +34,14 @@ const matrix = {
   "contacts.update": ALL,
   "contacts.reassign": NOT_REP,
   "contacts.archive": NOT_REP,
-  // Leads §I
+  // Leads
   "leads.read": ALL,
   "leads.update": ALL,
   "leads.create": ALL,
   "leads.assign": NOT_REP,
   "leads.archive": NOT_REP,
   "leads.convert": ALL,
-  // Sales §I
+  // Sales
   "pipelines.read": ALL,
   "pipelines.manage": OWNER_ADMIN,
   "deals.read": ALL,
@@ -53,7 +53,7 @@ const matrix = {
 
 export type Permission = keyof typeof matrix;
 
-/** Every permission in the table, for the catalogue check (AC-TEN-057). */
+/** Every permission in the table, for the catalogue check. */
 export const permissions = Object.keys(matrix) as Permission[];
 
 /** Deny by default: an unknown permission or role is never granted (BR-TEN-030). */
@@ -62,7 +62,7 @@ export function can(role: WorkspaceRole, permission: Permission): boolean {
   return (matrix[permission] as readonly WorkspaceRole[]).includes(role);
 }
 
-/** The role's column of the matrix (AC-TEN-016). */
+/** The role's column of the matrix. */
 export function permissionsOf(role: WorkspaceRole): Permission[] {
   return permissions.filter((permission) => can(role, permission));
 }

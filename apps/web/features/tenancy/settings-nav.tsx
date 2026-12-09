@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "../../lib/cn";
 import { settingsPages, useWorkspaceId } from "./app-shell";
 
-/** Settings sub-navigation (ui-ux §11: workspace, members and teams). Scrolls sideways on narrow screens. */
+/** Settings sub-navigation. Scrolls sideways on narrow screens. */
 export function SettingsNav() {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();

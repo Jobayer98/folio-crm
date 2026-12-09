@@ -20,10 +20,10 @@ import { CreatePipelineDialog } from "./pipeline-form";
 import { usePipelineCommand, usePipelines } from "./queries";
 
 /**
- * Settings → Pipelines (Sales §J, REQ-SAL-001 to 003). Every member reads the pipelines; Owner and Admin
- * (`pipelines.manage`) create, rename, archive and restore pipelines and add, edit, reorder, archive and restore
- * stages. Nothing is deleted (BR-SAL-026): the stage editor offers "Archive", never "Delete" (D50). Reordering uses
- * move up and move down buttons, which work by keyboard and touch alike.
+ * Settings → Pipelines. Every member reads the pipelines; Owner and Admin (`pipelines.manage`) create, rename, archive
+ * and restore pipelines and add, edit, reorder, archive and restore stages. Nothing is deleted (BR-SAL-026): the stage
+ * editor offers "Archive", never "Delete". Reordering uses move up and move down buttons, which work by keyboard and
+ * touch alike.
  */
 export function PipelineSettings() {
   const workspaceId = useWorkspaceId();
@@ -100,7 +100,7 @@ export function PipelineSettings() {
   );
 }
 
-/** The empty state (Sales §J, V-11, D40): Owners and Admins create the pipeline; everyone else is told whom to ask. */
+/** The empty state: Owners and Admins create the pipeline; everyone else is told whom to ask. */
 export function NoPipeline({ canManage, onCreate }: { canManage: boolean; onCreate: () => void }) {
   return (
     <div className="grid justify-items-center gap-3 rounded-control border border-dashed border-border-subtle px-6 py-12 text-center">

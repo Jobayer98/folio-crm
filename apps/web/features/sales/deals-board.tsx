@@ -23,15 +23,14 @@ import { usePipelines } from "./queries";
 
 type View = "list" | "board";
 
-// The board is loaded only when it is shown (ui-ux: lazy-load the board); its skeleton stands in meanwhile.
+// The board is loaded only when it is shown; its skeleton stands in meanwhile.
 const BoardView = dynamic(() => import("./board-view"), { ssr: false, loading: () => <BoardSkeleton /> });
 
 /**
- * Deals (Sales §J): the list view (M05-C02) and the board (M05-C05), switched in the URL (`?view=board`, with
- * `pipeline` and `owner`). The board shows each column's visible deals, counts and totals and moves cards; it is loaded
- * only when shown. The list stays the default view. "New deal" opens the deal form for members who may create
- * deals and goes to the new deal. A workspace without a pipeline offers Owners and Admins "Create your pipeline" and
- * tells everyone else whom to ask (AC-SAL-041, D40).
+ * Deals: the list view and the board, switched in the URL (`?view=board`, with `pipeline` and `owner`). The board shows
+ * each column's visible deals, counts and totals and moves cards; it is loaded only when shown. The list stays the
+ * default view. "New deal" opens the deal form for members who may create deals and goes to the new deal. A workspace
+ * without a pipeline offers Owners and Admins "Create your pipeline" and tells everyone else whom to ask.
  */
 export function DealsBoard() {
   const workspaceId = useWorkspaceId();

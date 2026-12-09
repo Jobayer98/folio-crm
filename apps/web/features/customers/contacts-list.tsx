@@ -38,9 +38,9 @@ const actionLabel: Record<ContactAction, string> = {
 };
 
 /**
- * Contacts (Customers §J, wireframe C02): toolbar with search, owner, company and status filters in the URL; table
- * (stacked rows below 768 px); numbered pages with the visible total; every state. The company column follows
- * BR-CUS-020: a link when visible, marked when archived, "Restricted company" without a link otherwise.
+ * Contacts: toolbar with search, owner, company and status filters in the URL; table (stacked rows below 768 px);
+ * numbered pages with the visible total; every state. The company column follows BR-CUS-020: a link when visible,
+ * marked when archived, "Restricted company" without a link otherwise.
  */
 export function ContactsList() {
   const workspaceId = useWorkspaceId();
@@ -65,7 +65,7 @@ export function ContactsList() {
   const setFilters = (next: Partial<ContactFilters>, mode: "push" | "replace" = "push") =>
     router[mode](`${pathname}${writeFilters({ ...filters, page: 1, ...next }, defaultContactFilters)}`);
 
-  // Search is debounced 300 ms (ui-ux motion and performance); the query aborts when the key changes.
+  // Search is debounced 300 ms; the query aborts when the key changes.
   const [search, setSearch] = useState(filters.q);
   useEffect(() => setSearch(filters.q), [filters.q]);
   const applySearch = useRef<(q: string) => void>(() => {});
@@ -141,7 +141,7 @@ export function ContactsList() {
               <DropdownMenuItem
                 className={cn(action === "archive" && "text-danger")}
                 onSelect={() => {
-                  // Focus returns to this row's visible menu button when the dialog closes (DESIGN.md, Dialogs).
+                  // Focus returns to this row's visible menu button when the dialog closes.
                   menuButton.current =
                     [...document.querySelectorAll<HTMLButtonElement>(`[data-contact-menu="${contact.id}"]`)].find(
                       (button) => button.offsetParent !== null,

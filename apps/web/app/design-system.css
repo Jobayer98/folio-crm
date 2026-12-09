@@ -38,7 +38,7 @@
   --motion-control: 120ms;
   --elevation-flat: none;
   --layer-control: 1;
-  /* Application shell (M03-C01, ui-ux §4 and §6). */
+  /* Application shell. */
   --surface-subtle: #f7f9fc;
   --border-subtle: #dde3ec;
   --ink-subtle: #5f6e85;
@@ -114,7 +114,7 @@ a:active { color: var(--action-active); }
 /* A label with an end-aligned action on the same row ("Forgot password?"). */
 .field-label-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); }
 .field-label-row a { font-size: var(--text-small); font-weight: var(--weight-label); }
-/* D55: every required field's label carries a red asterisk. CSS-generated with empty alternative text, so the
+/* Every required field's label carries a red asterisk. CSS-generated with empty alternative text, so the
    label's accessible name stays "Email", not "Email *"; the input's `required` state is announced instead. */
 .label-required::after { content: "*" / ""; color: var(--danger); margin-inline-start: 0.125rem; }
 .field-control { position: relative; display: grid; min-width: 0; }

@@ -29,7 +29,7 @@ const toValues = (w: Workspace): Values => ({
   defaultPhoneRegion: w.defaultPhoneRegion ?? "",
 });
 
-/** Settings → General (Tenancy §J): all members read; Owner and Admin edit; currency fixed once locked. */
+/** Settings → General: all members read; Owner and Admin edit; currency fixed once locked. */
 export function GeneralSettings() {
   const workspaceId = useWorkspaceId();
   const settings = useWorkspaceSettings(workspaceId);

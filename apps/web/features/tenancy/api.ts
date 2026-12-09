@@ -34,7 +34,7 @@ const messages: Record<string, string> = {
   INACTIVE_MEMBER: "Only active members can join a team.",
 };
 
-/** A failed API call with the server's error code, field errors and request reference (Platform §J). */
+/** A failed API call with the server's error code, field errors and request reference. */
 export class ApiFailure extends Error {
   constructor(
     readonly status: number,

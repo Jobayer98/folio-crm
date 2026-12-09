@@ -157,7 +157,7 @@ test("TC-TEN-008 cursors are bound to their workspace and filter", () => {
   }
 });
 
-// AC-TEN-057 for Customers (M04-C01): every Customers route runs the workspace pipeline with a permission from the
+// AC-TEN-057 for Customers: every Customers route runs the workspace pipeline with a permission from the
 // table, so no company or contact handler can run without authentication, membership and the role check.
 test("TC-CUS-006 every Customers route declares permissions that exist in the table", async () => {
   const { CustomersModule } = await import("../dist/customers/module.js");
@@ -184,7 +184,7 @@ test("TC-CUS-006 every Customers route declares permissions that exist in the ta
   ]);
 });
 
-// AC-TEN-057 for Leads (M04-C03): every Leads route runs the workspace pipeline with a permission from the table;
+// AC-TEN-057 for Leads: every Leads route runs the workspace pipeline with a permission from the table;
 // only archive opts in to a command query (expectedVersion, D54).
 test("TC-LEA-007 every Leads route declares permissions that exist in the table", async () => {
   const { LeadsModule } = await import("../dist/leads/module.js");
@@ -208,7 +208,7 @@ test("TC-LEA-007 every Leads route declares permissions that exist in the table"
   ]);
 });
 
-// AC-TEN-057 for Sales (M05-C01, M05-C02): every pipeline and deal route runs the workspace pipeline with a permission from the table;
+// AC-TEN-057 for Sales: every pipeline and deal route runs the workspace pipeline with a permission from the table;
 // only the archives and the contact removal opt in to a command query (expectedVersion, D54). No route deletes a
 // pipeline, stage or deal (BR-SAL-026): those DELETE methods archive.
 test("TC-SAL-007 every Sales route declares permissions that exist in the table", async () => {

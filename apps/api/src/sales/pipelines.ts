@@ -15,7 +15,7 @@ import { append, type AuditActor } from "../audit/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { can, resolveActor, type ActorContext } from "../tenancy/public.js";
 
-/** A stage as the API returns it (docs/openapi/modules/sales/schemas.yaml#/Stage). */
+/** A stage as the API returns it. */
 export interface StageView {
   id: string;
   name: string;
@@ -25,7 +25,7 @@ export interface StageView {
   archivedAt: string | null;
 }
 
-/** A pipeline as the API returns it (docs/openapi/modules/sales/schemas.yaml#/Pipeline). */
+/** A pipeline as the API returns it. */
 export interface PipelineView {
   id: string;
   name: string;
@@ -85,7 +85,7 @@ const member = (caller: ActorContext): AuditActor => ({
 });
 const now = sql`statement_timestamp()`;
 
-/** Active stages first in board order, then archived stages, most recently archived first (Sales §G). */
+/** Active stages first in board order, then archived stages, most recently archived first. */
 function stageOrder(a: StageRow, b: StageRow) {
   if (!a.archivedAt !== !b.archivedAt) return a.archivedAt ? 1 : -1;
   if (a.archivedAt && b.archivedAt) return b.archivedAt.getTime() - a.archivedAt.getTime() || a.id.localeCompare(b.id);
@@ -112,11 +112,10 @@ function view(row: PipelineRow, stages: StageRow[]): PipelineView {
 }
 
 /**
- * Pipelines and stages (Sales REQ-SAL-001 to REQ-SAL-003, M05-C01). Pipelines carry no owner: every member reads them
- * and only Owner and Admin change them (`pipelines.manage`, rechecked under the transaction). The pipeline's version
- * guards the pipeline and all its stages. Locks follow Sales §F: the pipeline row, then its stages in ID order; changes
- * to active pipeline names or counts also take a per-workspace advisory lock first, so the limit and name checks
- * cannot race. Nothing is ever deleted (BR-SAL-026).
+ * Pipelines and stages. Pipelines carry no owner: every member reads them and only Owner and Admin change them
+ * (`pipelines.manage`, rechecked under the transaction). The pipeline's version guards the pipeline and all its stages.
+ * Lock order: the pipeline row, then its stages in ID order; changes to active pipeline names or counts also take a
+ * per-workspace advisory lock first, so the limit and name checks cannot race. Nothing is ever deleted (BR-SAL-026).
  */
 @Injectable()
 export class Pipelines {
@@ -154,7 +153,7 @@ export class Pipelines {
     return { data };
   }
 
-  /** REQ-SAL-001, BR-SAL-001, BR-SAL-011, BR-SAL-012 (AC-SAL-001, 002, 008). */
+  /** Stage categories, unique names and the active-pipeline limit: BR-SAL-001, BR-SAL-011, BR-SAL-012. */
   async create(actor: ActorContext, input: CreatePipelineInput) {
     const data = await this.run(actor, async (tx) => {
       const caller = await this.manager(tx, actor);
@@ -191,7 +190,7 @@ export class Pipelines {
     return { data };
   }
 
-  /** REQ-SAL-002: rename (AC-SAL-009 for concurrent edits). */
+  /** Rename (for concurrent edits). */
   async update(actor: ActorContext, pipelineId: string, input: UpdatePipelineInput) {
     const data = await this.run(actor, async (tx) => {
       const caller = await this.manager(tx, actor);
@@ -211,14 +210,14 @@ export class Pipelines {
     return { data };
   }
 
-  /** REQ-SAL-003, BR-SAL-013. */
+  /** Refused while the pipeline has open deals (BR-SAL-013). */
   async archive(actor: ActorContext, pipelineId: string, expectedVersion: number) {
     await this.run(actor, async (tx) => {
       const caller = await this.manager(tx, actor);
       const { pipeline } = await this.lock(tx, caller, pipelineId, expectedVersion);
       if (pipeline.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This pipeline is already archived.");
-      // BR-SAL-013 (AC-SAL-007): open, non-archived deals block it; closed deals stay readable. Deal changes hold the
-      // pipeline shared, so none can slip in between this count and the archive.
+      // BR-SAL-013: open, non-archived deals block it; closed deals stay readable. Deal changes hold the pipeline
+      // shared, so none can slip in between this count and the archive.
       if ((await openDeals(tx, eq(deals.pipelineId, pipeline.id))) > 0) {
         throw apiError(409, "PIPELINE_HAS_OPEN_DEALS", "This pipeline still has open deals. Close, move or archive them first.");
       }
@@ -232,7 +231,7 @@ export class Pipelines {
     });
   }
 
-  /** REQ-SAL-003: always allowed, within the name and count rules for active pipelines. */
+  /** Always allowed, within the name and count rules for active pipelines. */
   async restore(actor: ActorContext, pipelineId: string, expectedVersion: number) {
     const data = await this.run(actor, async (tx) => {
       const caller = await this.manager(tx, actor);
@@ -253,7 +252,7 @@ export class Pipelines {
     return { data };
   }
 
-  /** REQ-SAL-002, BR-SAL-010 to BR-SAL-012: a new stage at a board position (AC-SAL-003, AC-SAL-008). */
+  /** BR-SAL-010 to BR-SAL-012: a new stage at a board position. */
   async createStage(actor: ActorContext, pipelineId: string, input: CreateStageInput) {
     const data = await this.run(actor, async (tx) => {
       const caller = await this.manager(tx, actor);
@@ -288,7 +287,7 @@ export class Pipelines {
     return { data };
   }
 
-  /** REQ-SAL-002, BR-SAL-010: rename, re-weight or move; never a category change (AC-SAL-004, AC-SAL-045). */
+  /** BR-SAL-010: rename, re-weight or move; never a category change. */
   async updateStage(actor: ActorContext, pipelineId: string, stageId: string, input: UpdateStageInput) {
     const data = await this.run(actor, async (tx) => {
       const caller = await this.manager(tx, actor);
@@ -306,7 +305,7 @@ export class Pipelines {
         next.name = input.name;
       }
       if (input.probability !== undefined && input.probability !== stage.probability) {
-        // BR-SAL-010 (D64): Won and Lost probabilities are fixed; only Open stages are re-weighted.
+        // BR-SAL-010: Won and Lost probabilities are fixed; only Open stages are re-weighted.
         const fixed = fixedProbability(stage.category);
         if (fixed !== null) throw invalidInput("probability", fixedProbabilityMessage(stage.category as "WON" | "LOST"));
         next.probability = input.probability;
@@ -318,7 +317,7 @@ export class Pipelines {
       const fields = Object.keys(next) as Array<keyof typeof next>;
       if (fields.length === 0) return view(pipeline, stages);
       if (next.position !== undefined) {
-        // The stages between the old and new place move one step towards the gap (deferred uniqueness, Sales §F).
+        // The stages between the old and new place move one step towards the gap (deferred uniqueness).
         const from = stage.position;
         const to = next.position;
         await tx
@@ -351,8 +350,8 @@ export class Pipelines {
   }
 
   /**
-   * BR-SAL-001, BR-SAL-007, BR-SAL-023 (D50, D64): archives, never deletes; open deals and the last active stage of a
-   * category keep it (AC-SAL-006).
+   * BR-SAL-001, BR-SAL-007, BR-SAL-023: archives, never deletes; open deals and the last active stage of a category
+   * keep it.
    */
   async archiveStage(actor: ActorContext, pipelineId: string, stageId: string, expectedVersion: number) {
     await this.run(actor, async (tx) => {
@@ -360,8 +359,8 @@ export class Pipelines {
       const { pipeline, stages } = await this.lock(tx, caller, pipelineId, expectedVersion);
       const stage = findStage(stages, stageId);
       if (stage.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This stage is already archived.");
-      // BR-SAL-023 (D50, D64, AC-SAL-006): only open, non-archived deals block it, and the refusal says how many. Only
-      // Owner and Admin get here, and they see every deal, so the count reveals nothing hidden.
+      // BR-SAL-023: only open, non-archived deals block it, and the refusal says how many. Only Owner and Admin get
+      // here, and they see every deal, so the count reveals nothing hidden.
       const open = await openDeals(tx, eq(deals.stageId, stage.id));
       if (open > 0) {
         throw apiError(
@@ -397,7 +396,7 @@ export class Pipelines {
     });
   }
 
-  /** REQ-SAL-002: back as the last column, within the name and count rules for active stages. */
+  /** Back as the last column, within the name and count rules for active stages. */
   async restoreStage(actor: ActorContext, pipelineId: string, stageId: string, expectedVersion: number) {
     const data = await this.run(actor, async (tx) => {
       const caller = await this.manager(tx, actor);
@@ -445,7 +444,7 @@ export class Pipelines {
     return current;
   }
 
-  /** AC-SAL-005: only Owner and Admin configure pipelines, checked again with the role read in this transaction. */
+  /** Only Owner and Admin configure pipelines, checked again with the role read in this transaction. */
   private async manager(tx: Transaction, actor: ActorContext) {
     const caller = await this.caller(tx, actor);
     if (!can(caller.role, "pipelines.manage")) throw forbidden();
@@ -457,7 +456,7 @@ export class Pipelines {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`sales:pipelines:${workspaceId}`}, 0))`);
   }
 
-  /** Locks the pipeline, then its stages in ID order (Sales §F), and checks the version (409 when stale). */
+  /** Locks the pipeline, then its stages in ID order, and checks the version (409 when stale). */
   private async lock(tx: Transaction, caller: ActorContext, pipelineId: string, expectedVersion: number) {
     const [pipeline] = (await tx
       .select(pipelineColumns)

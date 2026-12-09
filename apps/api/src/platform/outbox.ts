@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import type { Transaction } from "./database.js";
 import { currentRequestId } from "./request-context.js";
 
-/** An event as its producer describes it (event catalog §1); the envelope fields come from the unit of work. */
+/** An event as its producer describes it; the envelope fields come from the unit of work. */
 export interface OutboxEvent {
   /** `<context>.<name>`, for example `sales.deal-won`. */
   type: string;
@@ -16,10 +16,9 @@ export interface OutboxEvent {
 }
 
 /**
- * Platform §7 (REQ-PLT-010, M05-C04): `outbox.add` inserts a PENDING event in the producer's unit of work. The
- * workspace comes from the transaction's tenant context (so RLS refuses a row for another workspace) and the
- * correlation ID from the current request. If the transaction rolls back, the event never existed (AC-PLT-015). The
- * relay that publishes it arrives in M07.
+ * `outbox.add` inserts a PENDING event in the producer's unit of work. The workspace comes from the transaction's
+ * tenant context (so RLS refuses a row for another workspace) and the correlation ID from the current request. If the
+ * transaction rolls back, the event never existed. No relay publishes events yet.
  */
 export const outbox = {
   async add(tx: Transaction, event: OutboxEvent): Promise<string> {

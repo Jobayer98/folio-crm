@@ -16,7 +16,7 @@ export type ContactAction = "edit" | "reassign" | "archive" | "restore";
 const failureOf = (error: unknown) =>
   error ? { message: failureMessage(error), requestId: error instanceof ApiFailure ? error.requestId : undefined } : null;
 
-/** What the caller's role may attempt on a contact it can see. The server decides regardless (DESIGN.md principle 3). */
+/** What the caller's role may attempt on a contact it can see. The server decides regardless. */
 export function contactActions(permissions: readonly string[] | undefined, contact: Contact): ContactAction[] {
   if (!permissions) return [];
   const actions: ContactAction[] = [];
@@ -105,7 +105,7 @@ export function ContactActionDialogs({
       <Dialog open={action === "restore"} onOpenChange={(open) => !open && !restore.isPending && onClose()}>
         <DialogContent title={`Restore ${name}?`} description="They will appear in lists and pickers again.">
           {restore.error !== null && (
-            // AC-CUS-021: the conflict says nothing about the other contact.
+            // The conflict says nothing about the other contact.
             <ErrorState
               tone={restoreConflict ? "warning" : "danger"}
               message={

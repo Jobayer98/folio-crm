@@ -4,7 +4,7 @@ import { MailSender } from "./mail.js";
 import { RateLimiter } from "./rate-limit.js";
 import { RedisConnection } from "./redis.js";
 
-/** Process-wide technical services (MOD-PLT). Global so every context injects the same pool and client (D22). */
+/** Process-wide technical services. Global so every context injects the same pool and client. */
 @Global()
 @Module({
   providers: [Database, RedisConnection, RateLimiter, MailSender],

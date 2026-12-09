@@ -1,4 +1,4 @@
-// Tenancy's public interface (Tenancy specification §H). Other contexts import only from here (D14).
+// Tenancy's public interface. Other contexts import only from here.
 export { lockCurrency } from "./currency.js";
 export {
   MemberDirectory,

@@ -12,7 +12,7 @@ const keys = {
     ["identity", userId, "workspace", workspaceId, "leads", "one", leadId] as const,
 };
 
-/** One numbered page with the visible total (D61). The previous page stays on screen while the next one loads. */
+/** One numbered page with the visible total. The previous page stays on screen while the next one loads. */
 export function useLeadPage(workspaceId: string, filters: LeadFilters) {
   const { identity } = useSession();
   return useQuery({
@@ -31,8 +31,8 @@ export function useLead(workspaceId: string, leadId: string) {
 }
 
 /**
- * Every lead command. Never optimistic (ui-ux interaction rules): after the server answers, the lead and the lists
- * are refetched; a success writes the returned lead straight into its detail entry.
+ * Every lead command. Never optimistic: after the server answers, the lead and the lists are refetched; a success
+ * writes the returned lead straight into its detail entry.
  */
 export function useLeadCommand<I>(workspaceId: string, run: (input: I) => Promise<Lead | undefined>) {
   const { identity } = useSession();

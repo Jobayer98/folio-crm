@@ -20,7 +20,7 @@ const template = [
   { name: "Lost", category: "LOST", probability: 0 },
 ];
 
-// TC-SAL-008 Browser, M05-C02 part: the deal list as the default Deals view with its empty state and the Board/List
+// TC-SAL-008 Browser: the deal list as the default Deals view with its empty state and the Board/List
 // switch; the deal form with required markers and field errors (nothing sent until fixed); creating a deal with a
 // primary contact; the detail with its history (CREATED, then AMOUNT_CHANGED after an edit); a stale edit refreshed;
 // archive and the Archived filter (AC-SAL-019); a Rep who cannot see the deal (404 page); markup in titles shown as text

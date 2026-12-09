@@ -29,12 +29,12 @@ const conflictMessage = "This deal changed. The board was refreshed.";
 type Dialog = { mode: StageMode; deal: BoardDeal; stageId?: string | undefined };
 
 /**
- * The working board (Sales §J, REQ-SAL-012; M05-C05): one column per active Open stage and one Won and one Lost column
- * (deals closed in the last 30 days, BR-SAL-028), each with the count and total of the visible deals. Cards move by
- * drag and drop or by keyboard: the grip button takes the arrow keys (up and down within the stage, left and right to
- * the next Open stage), and the card's menu offers "Move to" every Open stage. Moves between Open stages are optimistic
- * and roll back on a refusal with an explanation (AC-SAL-036); a drop on Won or Lost opens the close dialog first,
- * never optimistic (WF-14). Results are announced to screen readers (AC-SAL-037).
+ * The working board: one column per active Open stage and one Won and one Lost column (deals closed in the last 30
+ * days, BR-SAL-028), each with the count and total of the visible deals. Cards move by drag and drop or by keyboard:
+ * the grip button takes the arrow keys (up and down within the stage, left and right to the next Open stage), and the
+ * card's menu offers "Move to" every Open stage. Moves between Open stages are optimistic and roll back on a refusal
+ * with an explanation; a drop on Won or Lost opens the close dialog first, never optimistic. Results are announced to
+ * screen readers.
  */
 export default function BoardView({
   workspaceId,

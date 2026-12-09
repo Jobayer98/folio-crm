@@ -70,11 +70,11 @@ const formField = (name: string): Field | undefined =>
   name === "ownerMembershipId" ? "owner" : fields.find((field) => field === name);
 
 /**
- * Create and edit form for contacts (Customers §J, wireframe C02): a 40rem form dialog from 768 px, full page below
- * it. A first or last name is required (BR-CUS-011, AC-CUS-003); every field is checked against the shared contract
- * when the user leaves it and again on submit, and the server's field errors, such as an email already in use
- * (AC-CUS-008) or an archived company (AC-CUS-020), land on the same fields. Input is kept on failure and success is
- * reported only after the server confirms. Editing never changes the owner: that is Reassign.
+ * Create and edit form for contacts: a 40rem form dialog from 768 px, full page below it. A first or last name is
+ * required (BR-CUS-011); every field is checked against the shared contract when the user leaves it and again on
+ * submit, and the server's field errors, such as an email already in use or an archived company, land on the same
+ * fields. Input is kept on failure and success is reported only after the server confirms. Editing never changes the
+ * owner: that is Reassign.
  */
 export function ContactFormDialog({
   workspaceId,
@@ -97,7 +97,7 @@ export function ContactFormDialog({
   const defaultRegion = settings.data?.defaultPhoneRegion ?? "";
   const editing = Boolean(contact);
   const [failure, setFailure] = useState<unknown>(null);
-  // D62: the email-or-phone group's error (it belongs to neither field alone).
+  // The email-or-phone group's error (it belongs to neither field alone).
   const [methodError, setMethodError] = useState<string>();
   const initialCompanyName = contact
     ? contact.companyRestricted
@@ -116,7 +116,7 @@ export function ContactFormDialog({
     trigger,
     formState: { errors, dirtyFields },
   } = useForm<Values>({ defaultValues: fromContact(contact, defaultRegion, company) });
-  // REQ-CUS-006: possible duplicates by email or phone, checked while the dialog is open; the edited contact is excluded.
+  // Possible duplicates by email or phone, checked while the dialog is open; the edited contact is excluded.
   const [hintEmail, hintPhone, hintRegion] = useWatch({ control, name: ["email", "phone", "phoneRegion"] });
   const hintInput = open ? personHintInput(hintEmail, hintPhone, hintRegion, contact?.id) : null;
 
@@ -138,9 +138,9 @@ export function ContactFormDialog({
   );
 
   const fail = (field: Field, message: string, focus: boolean) => setError(field, { message }, { shouldFocus: focus });
-  // D55: a field is checked when the user leaves it, after the gesture that moved focus has finished; once shown, an
-  // error updates as the user types. The email-or-phone rule (one of two) is checked on submit, so tabbing past an
-  // empty email never flags it.
+  // A field is checked when the user leaves it, after the gesture that moved focus has finished; once shown, an error
+  // updates as the user types. The email-or-phone rule (one of two) is checked on submit, so tabbing past an empty
+  // email never flags it.
   const checked = (field: Field, validate: (value: string) => true | string) =>
     register(field, {
       validate,
@@ -154,7 +154,7 @@ export function ContactFormDialog({
 
   const submit = handleSubmit((values) => {
     setFailure(null);
-    // D62: a last name, and an email or phone. Contacts created before D62 are completed when edited.
+    // A last name, and an email or phone. Older contacts without them are completed when edited.
     if (!values.lastName.trim()) return fail("lastName", lastNameMessage, true);
     if (!values.email.trim() && !values.phone.trim()) {
       setMethodError(contactMethodMessage);

@@ -4,7 +4,7 @@ import { Database } from "../platform/public.js";
 import { createVerifiedAccount, OperatorInputError } from "./operator.js";
 
 /**
- * Operator commands, run on the server over SSH (deployment §3, D48):
+ * Operator commands, run on the server over SSH:
  *   node apps/api/dist/auth/operator-command.js create-smoke-account
  * reads SMOKE_NAME (default "Smoke Test"), SMOKE_EMAIL and SMOKE_PASSWORD from the environment, never from arguments,
  * so the password stays out of shell history and process listings. Prints no secret. Exit 0 when the account exists

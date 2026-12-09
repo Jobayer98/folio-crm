@@ -1,5 +1,5 @@
 /*
- * Tailwind utilities mapped to the semantic tokens in design-system.css (D38). Preflight is not imported, so the
+ * Tailwind utilities mapped to the semantic tokens in design-system.css. Preflight is not imported, so the
  * built authentication screens keep their current rendering. Utilities are unlayered and load after the design
  * system, so a utility class wins over the design system's element selectors.
  */
@@ -64,7 +64,7 @@
 }
 
 /*
- * Layer utilities (DESIGN.md Layers: sticky 10, overlay 40, popover 50, toast 60). Tailwind v4 has no z-index theme
+ * Layer utilities (sticky 10, overlay 40, popover 50, toast 60). Tailwind v4 has no z-index theme
  * namespace, so `--z-*` theme variables never produced these classes; they are declared explicitly here.
  */
 @utility z-sticky {

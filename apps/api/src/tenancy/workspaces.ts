@@ -9,9 +9,9 @@ import { Database, RateLimiter, apiError, idempotent, notFound, type IdempotentR
 import { can, permissionsOf } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
 
-/** BR-TEN-022 (W3, D45): a user may hold an Active Owner membership in at most this many workspaces. */
+/** BR-TEN-022: a user may hold an Active Owner membership in at most this many workspaces. */
 export const OWNED_WORKSPACE_CAP = 10;
-/** Initial creation limit accepted with the specification (D30): 5 per user per hour. */
+/** Initial creation limit, to be tuned from observed traffic. */
 const CREATION_LIMIT = { max: 5, windowSeconds: 3600 };
 
 export interface WorkspaceView {
@@ -59,7 +59,7 @@ function view(row: SettingsRow): WorkspaceView {
   };
 }
 
-/** Settings fields that may appear in audit change sets (BR-AUD-002, proposed with M03-C03). */
+/** Settings fields that may appear in audit change sets (BR-AUD-002). */
 const AUDITED_SETTINGS = ["name", "currency", "timezone", "defaultPhoneRegion"] as const;
 
 @Injectable()
@@ -70,8 +70,8 @@ export class Workspaces {
   ) {}
 
   /**
-   * REQ-TEN-001 and WF-01: one transaction for the workspace, the Owner membership, the `workspace.created` audit
-   * entry and the idempotency record (AC-TEN-001, AC-TEN-002).
+   * One transaction for the workspace, the Owner membership, the `workspace.created` audit entry and the idempotency
+   * record.
    */
   async create(
     res: Response,
@@ -128,7 +128,7 @@ export class Workspaces {
     );
   }
 
-  /** REQ-TEN-002 under the user's own context (D31). Erasure-requested workspaces only for their Owners (V-10). */
+  /** Read under the user's own context. Workspaces awaiting erasure are listed only for their Owners. */
   async listMine(userId: string) {
     const rows = await this.database.run({ userId }, (tx) =>
       tx
@@ -170,14 +170,14 @@ export class Workspaces {
   }
 
   /**
-   * REQ-TEN-003: optimistic concurrency on `version`; currency changes refused once locked (BR-TEN-005). Audited as
+   * Optimistic concurrency on `version`; currency changes refused once locked (BR-TEN-005). Audited as
    * `workspace.updated` with old and new values of the changed fields.
    */
   async update(actor: ActorContext, input: UpdateWorkspaceInput) {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const [current] = await tx.select(settings).from(workspaces).where(eq(workspaces.id, actor.workspaceId)).for("update");
       if (!current) throw notFound();
-      // CR-2: the pipeline read the role in an earlier transaction; re-check it under the row lock.
+      // The pipeline read the role in an earlier transaction; re-check it under the row lock.
       const caller = await reconfirmActor(tx, actor);
       if (!can(caller.role, "workspace.settings.update")) {
         throw apiError(403, "FORBIDDEN", "You do not have permission to change workspace settings.");

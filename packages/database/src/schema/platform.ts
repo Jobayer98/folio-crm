@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { char, check, index, integer, jsonb, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
-// Platform-owned idempotency records (Platform specification §4). Row-level security and grants are in
-// migration 0003_tenancy_rls.sql. No foreign key to workspaces: Platform holds no business references.
+// Platform-owned idempotency records. Row-level security and grants are in migration 0003_tenancy_rls.sql. No foreign
+// key to workspaces: Platform holds no business references.
 export const idempotencyKeys = pgTable(
   "idempotency_keys",
   {
@@ -29,10 +29,10 @@ export const idempotencyKeys = pgTable(
 );
 
 /**
- * Platform §7 (M05-C04): the transactional outbox. A producer inserts a PENDING row in its own unit of work
- * (`outbox.add`), so the event exists exactly when the change that caused it commits. The relay (M07) claims, publishes
- * and marks rows; it connects as its own role. Row-level security and grants are in migration 0020_outbox_rls.sql. No
- * foreign key to workspaces: Platform holds no business references.
+ * The transactional outbox. A producer inserts a PENDING row in its own unit of work (`outbox.add`), so the event
+ * exists exactly when the change that caused it commits. The relay claims, publishes and marks rows; it connects as its
+ * own role. Row-level security and grants are in migration 0020_outbox_rls.sql. No foreign key to workspaces: Platform
+ * holds no business references.
  */
 export const outboxEvents = pgTable(
   "outbox_events",
@@ -59,7 +59,7 @@ export const outboxEvents = pgTable(
     check("outbox_events_published", sql`(${t.status} = 'PUBLISHED') = (${t.publishedAt} is not null)`),
     check("outbox_events_attempts", sql`${t.publishAttempts} >= 0`),
     check("outbox_events_payload_object", sql`jsonb_typeof(${t.payload}) = 'object'`),
-    // Platform §7: IDs and minimal facts only, at most 16 KiB.
+    // IDs and minimal facts only, at most 16 KiB.
     check("outbox_events_payload_size", sql`octet_length(${t.payload}::text) <= 16384`),
   ],
 );

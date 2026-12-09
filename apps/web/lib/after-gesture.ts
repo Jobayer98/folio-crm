@@ -1,6 +1,6 @@
 "use client";
 
-// Runs work after the current pointer gesture has finished (D55 follow-up, found by the M04-C01 touch check).
+// Runs work after the current pointer gesture has finished.
 //
 // Checking a field when it loses focus can show an error message that pushes the rest of the form down. Focus moves on
 // mousedown, so if the check renders at once, the button the user pressed moves before mouseup and the click lands on

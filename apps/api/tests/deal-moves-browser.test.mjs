@@ -19,7 +19,7 @@ const template = [
   { name: "Lost", category: "LOST", probability: 0 },
 ];
 
-// TC-SAL-008 Browser, M05-C04 part (deal detail; the board's drag and keyboard moves arrive with M05-C05): the Move,
+// TC-SAL-008 Browser, deal detail (board moves are in board-browser.test.mjs): the Move,
 // Close and Reopen dialogs with required markers, client errors before anything is sent, keyboard choice of a stage,
 // the loss reason for Lost, the closing amount pre-filled; the detail and history after each change; a stale reopen
 // refused with the latest deal shown; an archived deal offers no stage change (D66); a Rep works on their own deal; the

@@ -10,10 +10,10 @@ export type OperatorAccountResult = { status: "created"; userId: string } | { st
 export class OperatorInputError extends Error {}
 
 /**
- * Operator-only account creation (D48): makes one verified account for environments where sign-up email is not
- * available yet (staging before D11/M07). Same validation and Argon2id hashing as registration (REQ-IDN-001). Never
- * changes an existing account: an address already registered returns `exists` and nothing is written. Reachable only
- * from the operator command run on the server, never from HTTP.
+ * Operator-only account creation: makes one verified account for environments where sign-up email is not available yet
+ * (staging without an email provider). Same validation and Argon2id hashing as registration. Never changes an existing
+ * account: an address already registered returns `exists` and nothing is written. Reachable only from the operator
+ * command run on the server, never from HTTP.
  */
 export async function createVerifiedAccount(
   database: Database,

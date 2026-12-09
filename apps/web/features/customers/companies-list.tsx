@@ -35,7 +35,7 @@ const actionLabel: Record<CompanyAction, string> = {
 };
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-/** Companies (Customers §J, wireframe C01): toolbar, table (stacked rows below 768 px), numbered pages, all states. */
+/** Companies: toolbar, table (stacked rows below 768 px), numbered pages, all states. */
 export function CompaniesList() {
   const workspaceId = useWorkspaceId();
   const router = useRouter();
@@ -58,7 +58,7 @@ export function CompaniesList() {
   const setFilters = (next: Partial<CompanyFilters>, mode: "push" | "replace" = "push") =>
     router[mode](`${pathname}${writeFilters({ ...filters, page: 1, ...next })}`);
 
-  // Search is debounced 300 ms (ui-ux motion and performance); the query aborts when the key changes.
+  // Search is debounced 300 ms; the query aborts when the key changes.
   const [search, setSearch] = useState(filters.q);
   useEffect(() => setSearch(filters.q), [filters.q]);
   const applySearch = useRef<(q: string) => void>(() => {});
@@ -132,7 +132,7 @@ export function CompaniesList() {
               <DropdownMenuItem
                 className={cn(action === "archive" && "text-danger")}
                 onSelect={() => {
-                  // Focus returns to this row's visible menu button when the dialog closes (DESIGN.md, Dialogs).
+                  // Focus returns to this row's visible menu button when the dialog closes.
                   menuButton.current =
                     [...document.querySelectorAll<HTMLButtonElement>(`[data-company-menu="${company.id}"]`)].find(
                       (button) => button.offsetParent !== null,
@@ -159,7 +159,7 @@ export function CompaniesList() {
     if (pastEnd) router.replace(`${pathname}${writeFilters({ ...filters, page: pageCount })}`);
   }, [pastEnd, pageCount, filters, pathname, router]);
   return (
-    // The whole page scrolls; the table's column headers stay pinned just below the app header (owner request).
+    // The whole page scrolls; the table's column headers stay pinned just below the app header.
     <div className="grid min-w-0 gap-6">
       <PageHeader
         title="Companies"

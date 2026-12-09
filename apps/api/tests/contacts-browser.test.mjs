@@ -14,7 +14,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 const widths = [320, 375, 768, 1024, 1440];
 const xss = "<img src=x onerror=alert(1)>";
 
-// TC-CUS-007 Browser, M04-C02: contacts list, detail and form, and the company's Contacts section, in Chromium at
+// TC-CUS-007 Browser: contacts list, detail and form, and the company's Contacts section, in Chromium at
 // 320–1440 px. Covers AC-CUS-027 (empty states), the form's name, email and company rules with server conflicts in
 // place (AC-CUS-003, AC-CUS-008, AC-CUS-020 in the UI), the company picker, "Restricted company" without a link
 // (AC-CUS-013), a company's visible contacts without a count (AC-CUS-014), archive and the restore conflict
@@ -162,7 +162,7 @@ test("TC-CUS-007 contacts list, detail and form in Chromium", async (t) => {
   await second.getByRole("button", { name: "Create contact" }).click();
   await second.getByText("Another active contact already uses this email address.").first().waitFor();
   assert.equal(await second.getByLabel("Email").getAttribute("aria-invalid"), "true");
-  // W8: the conflict itself names nobody. The duplicate-hint panel (M04-C04) may still name Sam, because this Owner
+  // W8: the conflict itself names nobody. The duplicate-hint panel may still name Sam, because this Owner
   // can see him (REQ-CUS-006); a member who cannot see the other contact gets no name at all (duplicate-hints-browser).
   for (const message of await second.getByText("Another active contact already uses this email address.").all()) {
     assert.ok(!(await message.textContent()).includes("Okafor"), "the conflict names nobody");

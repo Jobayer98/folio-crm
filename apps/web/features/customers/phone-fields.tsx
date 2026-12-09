@@ -17,8 +17,8 @@ export function checkPhone(value: string, region: string, stored: string | null 
 }
 
 /**
- * The shared phone input (Customers §J `PhoneInput`, D53): a searchable country picker with calling codes, which
- * defaults to the workspace's default phone region, and the number. Numbers starting with + need no country.
+ * The shared phone input (`PhoneInput`): a searchable country picker with calling codes, which defaults to the
+ * workspace's default phone region, and the number. Numbers starting with + need no country.
  */
 export function PhoneFields({
   idPrefix,

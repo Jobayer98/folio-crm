@@ -3,7 +3,7 @@ import { Injectable } from "@nestjs/common";
 export interface MailMessage {
   to: string;
   subject: string;
-  /** Plain text only until the provider adapter (M07); no markup, so no escaping is needed. */
+  /** Plain text only: no markup, so no escaping is needed. */
   text: string;
 }
 
@@ -11,9 +11,9 @@ export interface MailMessage {
 export class MailFailed extends Error {}
 
 /**
- * Local email adapter (Platform §8, REQ-PLT-011): sends through Mailpit's HTTP API on the loopback interface, with a
- * timeout and no redirects. Refuses to run in production; the provider adapter arrives in M07 (D11). Callers send
- * only after their transaction commits (BR-PLT-002), never inside one.
+ * Local email adapter: sends through Mailpit's HTTP API on the loopback interface, with a timeout and no redirects.
+ * Refuses to run in production, which has no provider adapter yet. Callers send only after their transaction commits
+ * (BR-PLT-002), never inside one.
  */
 @Injectable()
 export class MailSender {

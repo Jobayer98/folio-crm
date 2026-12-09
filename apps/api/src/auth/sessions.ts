@@ -28,7 +28,7 @@ async function databaseCall<T>(operation: () => Promise<T>) {
 export class Sessions {
   private dummyHash?: Promise<string>;
   constructor(@Inject(Database) private readonly database: Database) {}
-  // Identity's tables are global (no tenant context), so plain statements use the shared pool directly (D22).
+  // Identity's tables are global (no tenant context), so plain statements use the shared pool directly.
   private get db() {
     return this.database.db;
   }

@@ -17,9 +17,9 @@ import { can } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
 
 const DEFAULT_PAGE = 25;
-/** Invitation lifetime (BR-TEN-013, API contracts: token lifetimes). */
+/** Invitation lifetime (BR-TEN-013). */
 const LIFETIME = sql`statement_timestamp() + interval '7 days'`;
-/** Initial limits accepted with the specification (§G, D30; BR-TEN-024 from D32). Tunable from observed traffic. */
+/** Initial limits (BR-TEN-024), to be tuned from observed traffic. */
 const ISSUE_LIMIT = { max: 50, windowSeconds: 3600 };
 const LOOKUP_LIMIT = { max: 20, windowSeconds: 900 };
 
@@ -29,7 +29,7 @@ const invalidLink = () =>
   apiError(400, "INVITATION_INVALID", "This invitation is no longer valid. Ask for a new one.");
 const notPending = () => apiError(409, "INVITATION_NOT_PENDING", "This invitation was already accepted or revoked.");
 
-/** `s***@example.test`: enough for the invitee to recognize the address, not enough to learn it (§J). */
+/** `s***@example.test`: enough for the invitee to recognize the address, not enough to learn it. */
 export function maskEmail(email: string) {
   const at = email.lastIndexOf("@");
   return `${Array.from(email.slice(0, at))[0] ?? ""}***${email.slice(at)}`;
@@ -70,7 +70,7 @@ const columns = {
 const member = (caller: ActorContext) =>
   ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
 
-/** Re-reads the caller under the command's transaction (review CR-2): a demoted or deactivated caller is refused. */
+/** Re-reads the caller under the command's transaction: a demoted or deactivated caller is refused. */
 async function inviter(tx: Transaction, actor: ActorContext) {
   const caller = await reconfirmActor(tx, actor);
   if (!can(caller.role, "invitations.manage")) throw forbidden();
@@ -78,10 +78,10 @@ async function inviter(tx: Transaction, actor: ActorContext) {
 }
 
 /**
- * Invitations (REQ-TEN-005–007, WF-02). Issue, resend and revoke run in the workspace's unit of work with their audit
- * entry. The link secret is minted only by `deliver`, after commit, and only its SHA-256 hash is stored (D26): it never
- * reaches the audit log, the response, a queue or a log line (AC-TEN-040). Preview and accept find the invitation
- * through the hash-keyed lookup policy (D31), then act under that invitation's workspace context.
+ * Invitations. Issue, resend and revoke run in the workspace's unit of work with their audit entry. The link secret is
+ * minted only by `deliver`, after commit, and only its SHA-256 hash is stored: it never reaches the audit log, the
+ * response, a queue or a log line. Preview and accept find the invitation through the hash-keyed lookup policy, then
+ * act under that invitation's workspace context.
  */
 @Injectable()
 export class Invitations {
@@ -92,7 +92,7 @@ export class Invitations {
     @Inject(MailSender) private readonly mail: MailSender,
   ) {}
 
-  /** Pending invitations, including expired ones that can still be resent (§J). */
+  /** Pending invitations, including expired ones that can still be resent. */
   async list(actor: ActorContext, query: ListInvitationsQuery) {
     const limit = query.limit ?? DEFAULT_PAGE;
     const position = query.cursor ? decodeCursor(query.cursor, actor.workspaceId, "PENDING") : undefined;
@@ -125,8 +125,8 @@ export class Invitations {
   }
 
   /**
-   * REQ-TEN-005 under BR-TEN-012–015 and 024: one Pending invitation per address, replaced in place by a new one
-   * (new role and expiry, earlier link void). Rate limits count every attempt and fail closed (TM-12).
+   * One Pending invitation per address, replaced in place by a new one (new role and expiry, earlier link void);
+   * BR-TEN-012 to BR-TEN-015. Rate limits (BR-TEN-024) count every attempt and fail closed.
    */
   async create(actor: ActorContext, res: Response, input: CreateInvitationInput) {
     await this.limitIssue(actor, res);
@@ -178,7 +178,7 @@ export class Invitations {
     return { data: view(result.row, people.get(result.caller.userId)?.name) };
   }
 
-  /** REQ-TEN-006: restart the expiry and send a new link; the earlier one is void at once (BR-TEN-013, D26). */
+  /** Restart the expiry and send a new link; the earlier one is void at once (BR-TEN-013). */
   async resend(actor: ActorContext, res: Response, invitationId: string) {
     await this.limitIssue(actor, res);
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
@@ -210,7 +210,7 @@ export class Invitations {
     return { data: view(row, row.inviterUserId ? people.get(row.inviterUserId)?.name : undefined) };
   }
 
-  /** REQ-TEN-006 (W4): Pending becomes Revoked; the link stops working. */
+  /** Pending becomes Revoked; the link stops working. */
   async revoke(actor: ActorContext, invitationId: string) {
     await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await inviter(tx, actor);
@@ -226,7 +226,7 @@ export class Invitations {
     });
   }
 
-  /** REQ-TEN-007, US-TEN-005: which workspace is inviting, before joining. Only for the invited address. */
+  /** Which workspace is inviting, before joining. Only for the invited address. */
   async preview(res: Response, userId: string, token: string) {
     await this.limitLookup(userId, res);
     const hash = digest(token);
@@ -253,9 +253,9 @@ export class Invitations {
   }
 
   /**
-   * REQ-TEN-007 (W5, BR-TEN-003, 016): one transaction locks the invitation, creates the membership or reactivates the
-   * Deactivated one with the invited role (same ID, so owned records stay), consumes the invitation and audits it.
-   * A concurrent second accept waits on the lock, then finds it Accepted: 400 (AC-TEN-033).
+   * BR-TEN-003, BR-TEN-016: one transaction locks the invitation, creates the membership or reactivates the Deactivated
+   * one with the invited role (same ID, so owned records stay), consumes the invitation and audits it. A concurrent
+   * second accept waits on the lock, then finds it Accepted: 400.
    */
   async accept(res: Response, userId: string, token: string) {
     await this.limitLookup(userId, res);
@@ -323,10 +323,9 @@ export class Invitations {
   }
 
   /**
-   * D26 delivery, after the issuing transaction committed. Step 1: a short transaction mints the secret by storing
-   * its hash, which voids any earlier link. Step 2: the send, outside any transaction. A failure is reported by the
-   * unit of work without its details; the invitation stays Pending and can be resent (WF-02). From M07 this runs as
-   * the `invitation-issued` consumer instead.
+   * Delivery, after the issuing transaction committed. Step 1: a short transaction mints the secret by storing its
+   * hash, which voids any earlier link. Step 2: the send, outside any transaction. A failure is reported by the unit of
+   * work without its details; the invitation stays Pending and can be resent.
    */
   async deliver(workspaceId: string, invitationId: string) {
     const token = randomBytes(32).toString("base64url");
@@ -360,7 +359,7 @@ export class Invitations {
   }
 
   private async limitIssue(actor: ActorContext, res: Response) {
-    // BR-TEN-024: per workspace and per inviting user across workspaces; both fail closed (AC-TEN-049).
+    // BR-TEN-024: per workspace and per inviting user across workspaces; both fail closed.
     await this.limiter.limit(res, { key: `tenancy:invite:workspace:${actor.workspaceId}`, ...ISSUE_LIMIT, failClosed: true });
     await this.limiter.limit(res, { key: `tenancy:invite:user:${actor.userId}`, ...ISSUE_LIMIT, failClosed: true });
   }
@@ -369,7 +368,7 @@ export class Invitations {
     await this.limiter.limit(res, { key: `tenancy:invitation-lookup:${userId}`, ...LOOKUP_LIMIT, failClosed: true });
   }
 
-  /** Bootstrap lookup (D31): the only row visible under this hash, or the generic invalid-link error. */
+  /** Bootstrap lookup: the only row visible under this hash, or the generic invalid-link error. */
   private async find(hash: string): Promise<string> {
     const [row] = await this.database.run({ invitationTokenHash: hash }, (tx) =>
       tx.select({ workspaceId: invitations.workspaceId }).from(invitations).where(eq(invitations.tokenHash, hash)),
@@ -402,7 +401,7 @@ export class Invitations {
     return row;
   }
 
-  /** The signed-in user's normalized email. Sessions exist only for verified accounts (AC-IDN-004), so it is verified. */
+  /** The signed-in user's normalized email. Sessions exist only for verified accounts, so it is verified. */
   private async callerEmail(userId: string) {
     const person = (await this.identity.describeUsers([userId])).get(userId);
     if (!person) throw apiError(401, "UNAUTHORIZED", "Sign in to continue.");

@@ -49,10 +49,10 @@ const rule = (field: RuleField) => (value: string) => {
 };
 
 /**
- * Create and edit form (Customers §J, D53): a 40rem form dialog from 768 px, full page below it. Name is the only
- * required field (BR-CUS-010) and is marked; every field is checked against the shared contract rules when the user
- * leaves it and again on submit; the server's field errors land on the same fields. Input is kept on failure and
- * success is reported only after the server confirms. Editing never changes the owner: that is Reassign.
+ * Create and edit form: a 40rem form dialog from 768 px, full page below it. Name is the only required field
+ * (BR-CUS-010) and is marked; every field is checked against the shared contract rules when the user leaves it and
+ * again on submit; the server's field errors land on the same fields. Input is kept on failure and success is reported
+ * only after the server confirms. Editing never changes the owner: that is Reassign.
  */
 export function CompanyFormDialog({
   workspaceId,
@@ -101,12 +101,11 @@ export function CompanyFormDialog({
 
   const nameLength = Array.from(watch("name") ?? "").length;
   const addressLength = Array.from(watch("address") ?? "").length;
-  // REQ-CUS-006, D63: similar companies by name or domain while the dialog is open; the edited company is excluded.
+  // Similar companies by name or domain while the dialog is open; the edited company is excluded.
   const hintInput = open ? companyHintInput(watch("name") ?? "", watch("domain") ?? "", company?.id) : null;
   const fail = (field: Field, message: string, focus: boolean) => setError(field, { message }, { shouldFocus: focus });
-  // D55: a field is checked when the user leaves it, but only after the tap or click that moved focus has finished,
-  // so an error message never moves the control being pressed (afterGesture). Once shown, an error updates as the
-  // user types.
+  // A field is checked when the user leaves it, but only after the tap or click that moved focus has finished, so an
+  // error message never moves the control being pressed (afterGesture). Once shown, an error updates as the user types.
   const checked = (field: Field, validate: (value: string) => true | string) =>
     register(field, {
       validate,

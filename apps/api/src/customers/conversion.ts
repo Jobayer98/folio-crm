@@ -18,9 +18,9 @@ const owned = (column: typeof companies.ownerMembershipId | typeof contacts.owne
   scope.all ? undefined : inArray(column, scope.membershipIds);
 
 /**
- * Customers §H `assertReusable` (Leads conversion, registry row 6): each record exists, is visible to the actor (404
- * otherwise, the same as missing) and is active (409). The rows are share-locked, so they cannot be archived before the
- * caller's transaction commits. Reuse never changes the record (BR-LEA-018).
+ * `assertReusable` (Leads conversion): each record exists, is visible to the actor (404 otherwise, the same as missing)
+ * and is active (409). The rows are share-locked, so they cannot be archived before the caller's transaction commits.
+ * Reuse never changes the record (BR-LEA-018).
  */
 export async function assertReusable(tx: Transaction, actor: ActorContext, ids: { contactId?: string | undefined; companyId?: string | undefined }) {
   const scope = await visibilityScope(tx, actor);
@@ -45,11 +45,11 @@ export async function assertReusable(tx: Transaction, actor: ActorContext, ids: 
 }
 
 /**
- * Customers §H `createForConversion`: the same validation and audit as the public creates, inside the caller's unit of
- * work. `owner` is the lead's owner, already checked to be active by the caller (BR-LEA-017); the actor's own owner
- * rules for creating records (BR-CUS-015) do not apply, because the records are the lead's. The company is created
- * first so a new contact can be linked to it, or to `linkCompanyId` when an existing company is reused. A new contact
- * whose email an active contact uses fails with 409 EMAIL_IN_USE and no details (AC-LEA-026, WF-05 disclosure rule).
+ * `createForConversion`: the same validation and audit as the public creates, inside the caller's unit of work. `owner`
+ * is the lead's owner, already checked to be active by the caller (BR-LEA-017); the actor's own owner rules for
+ * creating records (BR-CUS-015) do not apply, because the records are the lead's. The company is created first so a new
+ * contact can be linked to it, or to `linkCompanyId` when an existing company is reused. A new contact whose email an
+ * active contact uses fails with 409 EMAIL_IN_USE and no details, so conversion never discloses another contact.
  */
 export async function createForConversion(
   tx: Transaction,

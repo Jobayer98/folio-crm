@@ -8,16 +8,16 @@ import { can } from "./permissions.js";
 import type { ActorContext } from "./pipeline.js";
 import { visibilityScope } from "./scope.js";
 
-/** A member as other contexts may show them (Tenancy §H `describeMembers`). */
+/** A member as other contexts may show them (`describeMembers`). */
 export interface MemberSummary {
   membershipId: string;
   name: string;
   role: WorkspaceRole;
-  /** Only for callers allowed to read member emails (Owner and Admin, TM-20). */
+  /** Only for callers allowed to read member emails (Owner and Admin). */
   email?: string;
 }
 
-/** Read-only workspace settings for other contexts (Tenancy §H `workspaceSettings`, V-05). */
+/** Read-only workspace settings for other contexts (`workspaceSettings`). */
 export interface WorkspaceSettings {
   name: string;
   currency: string;
@@ -48,11 +48,11 @@ export async function isActiveMember(tx: Transaction, actor: ActorContext, membe
 }
 
 /**
- * Tenancy §H `assertActiveMember`: the membership must be Active in the actor's workspace (400 INACTIVE_MEMBER
- * otherwise, also for an unknown or foreign ID, so a caller learns nothing about other workspaces) and, with
- * `inScopeOf`, inside that actor's visibility scope (403 FORBIDDEN). Runs in the caller's unit of work and takes a
- * share lock on the membership, so a concurrent deactivation (which locks it for update) waits for the caller's commit
- * or is seen by it: a record is never assigned to a member whose deactivation committed first.
+ * `assertActiveMember`: the membership must be Active in the actor's workspace (400 INACTIVE_MEMBER otherwise, also for
+ * an unknown or foreign ID, so a caller learns nothing about other workspaces) and, with `inScopeOf`, inside that
+ * actor's visibility scope (403 FORBIDDEN). Runs in the caller's unit of work and takes a share lock on the membership,
+ * so a concurrent deactivation (which locks it for update) waits for the caller's commit or is seen by it: a record is
+ * never assigned to a member whose deactivation committed first.
  */
 export async function assertActiveMember(
   tx: Transaction,
@@ -71,7 +71,7 @@ export async function assertActiveMember(
   }
 }
 
-/** Tenancy §H `workspaceSettings`, read in the caller's unit of work. */
+/** `workspaceSettings`, read in the caller's unit of work. */
 export async function workspaceSettings(tx: Transaction, workspaceId: string): Promise<WorkspaceSettings> {
   const [row] = await tx
     .select({
@@ -95,7 +95,7 @@ export async function workspaceSettings(tx: Transaction, workspaceId: string): P
   };
 }
 
-/** Tenancy §H `describeMembers`: names and roles of memberships (any status); emails only for Owner and Admin. */
+/** `describeMembers`: names and roles of memberships (any status); emails only for Owner and Admin. */
 @Injectable()
 export class MemberDirectory {
   constructor(

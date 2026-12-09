@@ -47,8 +47,8 @@ import {
 const ownerPattern = "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$";
 
 /**
- * Leads (Leads §G, M04-C03). Every route runs the workspace pipeline first (authentication, active membership, role
- * permission); record visibility, finality, transition and owner rules are enforced by the service.
+ * Leads. Every route runs the workspace pipeline first (authentication, active membership, role permission); record
+ * visibility, finality, transition and owner rules are enforced by the service.
  */
 @ApiTags("leads")
 @Controller("api/v1/workspaces/:workspaceId/leads")
@@ -105,7 +105,7 @@ export class LeadsController {
     const query = findDuplicateLeadsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
     const actor = actorOf(req);
-    // One limit across Customers and Leads hints (Leads §G).
+    // One limit across Customers and Leads hints.
     await limitDuplicateHints(this.limiter, res, actor);
     return this.leads.duplicates(actor, query.data);
   }
@@ -244,7 +244,7 @@ export class LeadsController {
   convert(@Req() req: Request) {
     const leadId = pathId(req, "leadId", "lead");
     noQuery(req);
-    // AC-LEA-030: the key is required; then its form; then the body.
+    // The key is required; then its form; then the body.
     const key = req.get("idempotency-key");
     if (key === undefined) throw idempotencyKeyRequired();
     if (!idempotencyKey.safeParse(key).success) throw apiError(400, "INVALID_INPUT", "Invalid Idempotency-Key header.");

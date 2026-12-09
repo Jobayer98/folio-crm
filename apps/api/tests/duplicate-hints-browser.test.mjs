@@ -12,7 +12,7 @@ const shots = process.env.FOLIO_SCREENSHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const xss = "<img src=x onerror=alert(1)>";
 
-// TC-CUS-007 and TC-LEA-008 Browser, M04-C04: the duplicate-hint panel in the contact, company and lead forms
+// TC-CUS-007 and TC-LEA-008 Browser: the duplicate-hint panel in the contact, company and lead forms
 // (wireframe C04) in Chromium. Covers AC-CUS-022 (national phone with region), AC-CUS-023 and AC-LEA-016 (no panel for
 // matches the viewer cannot see), AC-CUS-019 (archived records never hinted), AC-LEA-004 (the other lead is shown and
 // the lead still saves), the hint side of AC-CUS-026 (markup as text), links that open in a new tab, the debounce, a

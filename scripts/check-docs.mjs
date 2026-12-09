@@ -1,6 +1,5 @@
-// Documentation checks (V-31, D42): links and anchors, acceptance-criterion
-// coverage and ownership, and traceability-matrix agreement with the module
-// specifications. Exits non-zero when any check fails.
+// Documentation checks: links and anchors, acceptance-criterion coverage and ownership, and traceability-matrix
+// agreement with the module specifications. Exits non-zero when any check fails.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 

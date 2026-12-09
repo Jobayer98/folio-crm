@@ -36,7 +36,7 @@ export class Memberships {
     @Inject(IdentityDirectory) private readonly identity: IdentityDirectory,
   ) {}
 
-  /** REQ-TEN-011: everyone sees names, roles and statuses; only Owner and Admin see emails (TM-20). */
+  /** Everyone sees names, roles and statuses; only Owner and Admin see emails. */
   async list(actor: ActorContext, query: ListMembershipsQuery) {
     const limit = query.limit ?? DEFAULT_PAGE;
     const status = query.status ?? "";
@@ -69,9 +69,9 @@ export class Memberships {
   }
 
   /**
-   * REQ-TEN-008 and REQ-TEN-009 under BR-TEN-001 and BR-TEN-004. Locks the workspace row, then the Owner memberships
-   * in ID order, then the target (Tenancy §F concurrency), so concurrent demotions of the last Owners serialize and
-   * one of them fails with LAST_OWNER (AC-TEN-029). Audited in the same transaction (REQ-TEN-014).
+   * BR-TEN-001, BR-TEN-004. Locks the workspace row, then the Owner memberships in ID order, then the target, so
+   * concurrent demotions of the last Owners serialize and one of them fails with LAST_OWNER. Audited in the same
+   * transaction.
    */
   async update(actor: ActorContext, membershipId: string, input: UpdateMembershipInput) {
     const result = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
@@ -94,8 +94,8 @@ export class Memberships {
         .where(and(eq(memberships.workspaceId, actor.workspaceId), eq(memberships.id, membershipId)))
         .for("update")) as MembershipRow[];
       if (!target) throw notFound();
-      // BR-TEN-001 first: whoever tries to remove the last Active Owner gets LAST_OWNER (AC-TEN-028), including the
-      // loser of two concurrent demotions, whose own role the winner may just have changed (AC-TEN-029).
+      // BR-TEN-001 first: whoever tries to remove the last Active Owner gets LAST_OWNER, including the loser of two
+      // concurrent demotions, whose own role the winner may just have changed.
       const losesOwner =
         target.status === "ACTIVE" &&
         target.role === "OWNER" &&
@@ -123,8 +123,8 @@ export class Memberships {
         .where(eq(memberships.id, target.id))
         .returning(columns)) as MembershipRow[];
       if (!row) throw notFound();
-      // BR-TEN-017 (W6, AC-TEN-030): leaving the Manager role clears every team-manager flag in this transaction. The
-      // target row is locked above, and putTeamMember takes the same lock before setting a flag.
+      // BR-TEN-017: leaving the Manager role clears every team-manager flag in this transaction. The target row is
+      // locked above, and putTeamMember takes the same lock before setting a flag.
       const cleared =
         input.role !== undefined && target.role === "MANAGER" && input.role !== "MANAGER"
           ? await tx
@@ -165,7 +165,7 @@ export class Memberships {
     return { data: this.view(result.row, people.get(result.row.userId), can(result.caller, "members.email.read")) };
   }
 
-  /** BR-TEN-004 and the Admin-on-Admin rule (Tenancy §I note, D30). */
+  /** BR-TEN-004 and the Admin-on-Admin rule. */
   private authorize(role: WorkspaceRole, target: MembershipRow, input: UpdateMembershipInput) {
     if (input.status === "DEACTIVATED") {
       if (!can(role, "members.deactivate")) throw forbidden();

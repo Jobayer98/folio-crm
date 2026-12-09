@@ -22,7 +22,7 @@ class ApiModule {}
 
 export async function createApp() {
   const app = await NestFactory.create<NestExpressApplication>(ApiModule);
-  // D23: believe X-Forwarded-For only from the listed proxies; `req.ip` is then the client, else the socket peer.
+  // Believe X-Forwarded-For only from the listed proxies; `req.ip` is then the client, else the socket peer.
   // An empty list sets `trust proxy` to false, so forwarding headers are ignored entirely.
   const proxies = readTrustedProxies(process.env);
   app.set("trust proxy", proxies.length > 0 ? proxies : false);

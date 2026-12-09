@@ -19,7 +19,7 @@ test("TC-LEA-001 exactly the BR-LEA-013 status changes are allowed", () => {
       assert.equal(canTransition(from, to), allowed.has(`${from}>${to}`), `${from} -> ${to}`);
     }
   }
-  // CONVERTED is reached only through conversion (M05), never through the table.
+  // CONVERTED is reached only through conversion, never through the table.
   for (const from of leadStatuses) assert.equal(canTransition(from, "CONVERTED"), false);
   assert.deepEqual(leadStatuses.filter(isFinalLead), ["CONVERTED", "DISQUALIFIED"]);
   assert.ok(isCorrection("CONTACTED", "NEW") && isCorrection("QUALIFIED", "CONTACTED"));

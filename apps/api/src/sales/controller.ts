@@ -32,9 +32,9 @@ import {
 const expectedVersionQuery = { name: "expectedVersion", required: true, schema: { type: "integer", minimum: 1, maximum: 2147483647 } } as const;
 
 /**
- * Pipelines and stages (Sales §G, M05-C01). Every route runs the workspace pipeline first (authentication, active
- * membership, role permission); the service rechecks `pipelines.manage` under its transaction and enforces the
- * configuration rules. There is no delete operation for a pipeline or a stage (BR-SAL-026): DELETE archives.
+ * Pipelines and stages. Every route runs the workspace pipeline first (authentication, active membership, role
+ * permission); the service rechecks `pipelines.manage` under its transaction and enforces the configuration rules.
+ * There is no delete operation for a pipeline or a stage (BR-SAL-026): DELETE archives.
  */
 @ApiTags("sales")
 @Controller("api/v1/workspaces/:workspaceId/pipelines")
@@ -44,7 +44,7 @@ export class PipelinesController {
     @Inject(Deals) private readonly deals: Deals,
   ) {}
 
-  /** The board (Sales §G `getBoard`, M05-C05): Deals owns the deals; the pipeline is only the path. */
+  /** The board (`getBoard`): Deals owns the deals; the pipeline is only the path. */
   @Get(":pipelineId/board")
   @RequirePermission("deals.read")
   @readOperation()

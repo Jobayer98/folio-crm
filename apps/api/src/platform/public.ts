@@ -1,4 +1,4 @@
-// Platform's public interface (Platform specification §H). Contexts import only from here (D14).
+// Platform's public interface. Contexts import only from here.
 export { Database, type RunOptions, type Transaction, type TransactionContext } from "./database.js";
 export { ApiError, ApiErrorDetail, apiError, notFound, unavailable } from "./errors.js";
 export { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "./http.js";

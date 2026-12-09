@@ -22,7 +22,7 @@ export class Registration implements OnApplicationShutdown {
     @Inject(LocalMail) private readonly mail: LocalMail,
     @Inject(Database) private readonly database: Database,
   ) {}
-  // Global Identity tables: plain statements use the shared pool; transactions use the unit of work (D22).
+  // Global Identity tables: plain statements use the shared pool; transactions use the unit of work.
   private get db() {
     return this.database.db;
   }

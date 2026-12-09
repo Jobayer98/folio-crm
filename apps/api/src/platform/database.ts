@@ -9,23 +9,23 @@ type Connection = ReturnType<typeof createDatabase>;
 export type Transaction = Parameters<Parameters<Connection["db"]["transaction"]>[0]>[0];
 
 /**
- * Context applied to one unit of work (Platform §2). Values come only from verified sources: the authenticated user
- * and a workspace ID the server chose or took from the path before checking membership.
+ * Context applied to one unit of work. Values come only from verified sources: the authenticated user and a workspace
+ * ID the server chose or took from the path before checking membership.
  */
 export interface TransactionContext {
   workspaceId?: string;
   userId?: string;
   /**
-   * SHA-256 hex of an invitation secret, for the invitation lookup only (D31, AC-PLT-006). Never combined with a
-   * workspace or user context.
+   * SHA-256 hex of an invitation secret, for the invitation lookup only. Never combined with a workspace or user
+   * context.
    */
   invitationTokenHash?: string;
 }
 
 export interface RunOptions {
   /**
-   * The work may be repeated from the start: no side effects outside the database before it commits. Retried at most
-   * 3 attempts on serialization failures and deadlocks, with jittered backoff (Platform §1, D32).
+   * The work may be repeated from the start: no side effects outside the database before it commits. Retried at most 3
+   * attempts on serialization failures and deadlocks, with jittered backoff.
    */
   retrySafe?: boolean;
 }
@@ -50,11 +50,10 @@ function sqlState(error: unknown): string | undefined {
 }
 
 /**
- * The process's single PostgreSQL pool and unit of work (D22, REQ-PLT-001, REQ-PLT-002). `run` opens one READ
- * COMMITTED transaction, applies the context with transaction-local `set_config`, so a pooled connection never
- * carries context into the next transaction (TM-03), and commits or rolls back. A `run` inside a running unit joins
- * it and receives the same transaction; its context must match. No network calls belong inside the work: register
- * them with `afterCommit` (BR-PLT-002).
+ * The process's single PostgreSQL pool and unit of work. `run` opens one READ COMMITTED transaction, applies the
+ * context with transaction-local `set_config`, so a pooled connection never carries context into the next transaction,
+ * and commits or rolls back. A `run` inside a running unit joins it and receives the same transaction; its context must
+ * match. No network calls belong inside the work: register them with `afterCommit` (BR-PLT-002).
  */
 @Injectable()
 export class Database implements OnApplicationShutdown {

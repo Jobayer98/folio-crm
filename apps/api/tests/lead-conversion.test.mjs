@@ -29,7 +29,7 @@ const template = [
   { name: "Lost", category: "LOST", probability: 0 },
 ];
 
-// M05-C03 integration against PostgreSQL and Redis; every response is validated against the bundled contract
+// Integration against PostgreSQL and Redis; every response is validated against the bundled contract
 // (TC-LEA-007). Covers TC-LEA-006 (conversion: atomicity with injected failures, concurrency on separate connections,
 // idempotency, reuse rules, owner rules, currency lock: AC-LEA-019 to 030), the conversion parts of TC-LEA-004
 // (AC-LEA-015) and TC-LEA-007 (AC-LEA-034), and Sales createDealForConversion (AC-SAL-032, 033 and the conversion part

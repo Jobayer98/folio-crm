@@ -9,8 +9,8 @@ export const DialogTrigger = Primitive.Trigger;
 export const DialogClose = Primitive.Close;
 
 /**
- * Centred modal for short forms and confirmations (DESIGN.md, Components). Radix traps focus, closes on Escape and
- * returns focus to the trigger (ui-ux §9). Overlay layer, one overlay shadow, 8 px radius.
+ * Centred modal for short forms and confirmations. Radix traps focus, closes on Escape and returns focus to the
+ * trigger. Overlay layer, one overlay shadow, 8 px radius.
  */
 export function DialogContent({
   title,

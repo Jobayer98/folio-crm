@@ -10,18 +10,18 @@ export interface LimitRule {
   hashed?: string;
   max: number;
   windowSeconds: number;
-  /** Abuse-sensitive operations fail closed (503) when Redis is unavailable (Platform §5). */
+  /** Abuse-sensitive operations fail closed (503) when Redis is unavailable. */
   failClosed: boolean;
 }
 
-// Fixed window. Returns the count and the key's remaining time to live, so Retry-After is accurate (fixes I-4).
+// Fixed window. Returns the count and the key's remaining time to live, so Retry-After is accurate.
 const script = `local n = redis.call('INCR', KEYS[1])
 if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
 local ttl = redis.call('TTL', KEYS[1])
 if ttl < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]); ttl = tonumber(ARGV[1]) end
 return {n, ttl}`;
 
-/** Shared rate limiter (REQ-PLT-005) on the process Redis client (D22). */
+/** Shared rate limiter on the process Redis client. */
 @Injectable()
 export class RateLimiter {
   constructor(@Inject(RedisConnection) private readonly redis: RedisConnection) {}

@@ -30,7 +30,7 @@ import {
 
 const DEFAULT_PAGE = 25;
 
-/** A contact as the API returns it (docs/openapi/modules/customers/schemas.yaml#/Contact). */
+/** A contact as the API returns it. */
 export interface ContactView {
   id: string;
   firstName: string | null;
@@ -86,13 +86,13 @@ const columns = {
   updatedAt: contacts.updatedAt,
 };
 
-/** Every editable field is structured, so the audit records old and new values (Customers §E). */
+/** Every editable field is structured, so the audit records old and new values. */
 const EDITABLE = ["firstName", "lastName", "email", "phone", "jobTitle", "companyId"] as const;
 type EditableField = (typeof EDITABLE)[number];
 
 const versionConflict = () =>
   apiError(409, "VERSION_CONFLICT", "This contact changed since you loaded it. Reload and try again.");
-/** BR-CUS-017, AC-CUS-008: the conflict never names, links or identifies the other contact. */
+/** BR-CUS-017: the conflict never names, links or identifies the other contact. */
 const emailInUse = () =>
   apiError(409, "EMAIL_IN_USE", "Another active contact already uses this email address.", {
     email: "Another active contact already uses this email address.",
@@ -103,7 +103,7 @@ const companyArchived = () =>
     companyId: "This company is archived. Choose another company or leave it empty.",
   });
 
-/** Rows the actor may see: Owner and Admin everything; others only owners in their scope (domain model §4). */
+/** Rows the actor may see: Owner and Admin everything; others only owners in their scope. */
 const inScope = (scope: VisibilityScope): SQL | undefined =>
   scope.all ? undefined : inArray(contacts.ownerMembershipId, scope.membershipIds);
 const companyInScope = (scope: VisibilityScope): SQL | undefined =>
@@ -123,7 +123,7 @@ const sortValue: Record<ContactSort, SQL<string>> = {
   updatedAt: sql<string>`to_char(${contacts.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
 };
 
-/** Runs a write and turns a race on the active-email index into 409 EMAIL_IN_USE (AC-CUS-009). */
+/** Runs a write and turns a race on the active-email index into 409 EMAIL_IN_USE. */
 async function guardEmail<T>(write: () => Promise<T>): Promise<T> {
   try {
     return await write();
@@ -135,10 +135,9 @@ async function guardEmail<T>(write: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Contacts (Customers REQ-CUS-002 to 005, 007, 008). Every statement runs in the workspace's unit of work, so RLS
- * confines it to that workspace; visibility follows the actor's scope, and a contact outside it looks missing (404).
- * The linked company is named only when the viewer can see it (BR-CUS-020). Every change writes its audit entries in
- * the same transaction (REQ-CUS-008).
+ * Contacts. Every statement runs in the workspace's unit of work, so RLS confines it to that workspace; visibility
+ * follows the actor's scope, and a contact outside it looks missing (404). The linked company is named only when the
+ * viewer can see it (BR-CUS-020). Every change writes its audit entries in the same transaction.
  */
 @Injectable()
 export class Contacts {
@@ -161,7 +160,7 @@ export class Contacts {
     const { rows, total, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const none = { rows: [] as Array<ContactRow & { position: string }>, total: 0, links: new Map<string, CompanyLink>() };
       const scope = await visibilityScope(tx, actor);
-      // Unassigned contacts are visible to Owner and Admin only (AC-CUS-015 rule); for others the filter matches nothing.
+      // Unassigned contacts are visible to Owner and Admin only; for others the filter matches nothing.
       if (query.owner === "unassigned" && !scope.all) return none;
       // Filtering by a company the viewer cannot see shows nothing, so the filter never confirms a hidden company.
       if (query.companyId && !(await this.companyLinks(tx, actor.workspaceId, scope, [query.companyId])).size) return none;
@@ -282,12 +281,12 @@ export class Contacts {
         if (phone !== undefined && phone !== current.phone) next.phone = phone;
       }
       if (input.companyId !== undefined && input.companyId !== current.companyId) {
-        // A new link needs a visible, active company (AC-CUS-011, 012, 020); unlinking is always allowed.
+        // A new link needs a visible, active company; unlinking is always allowed.
         if (input.companyId !== null) await this.lockLinkable(tx, caller.workspaceId, scope, input.companyId);
         next.companyId = input.companyId;
       }
-      // BR-CUS-011, D62: after a field change the contact still has a last name and an email or phone. A contact
-      // created before D62 must be completed when its fields are next edited; reassigning alone does not require it.
+      // BR-CUS-011: after a field change the contact still has a last name and an email or phone. A contact created
+      // before that rule must be completed when its fields are next edited; reassigning alone does not require it.
       const after = <F extends EditableField>(field: F) => (next[field] === undefined ? current[field] : next[field]);
       if (Object.keys(next).length > 0 && !after("lastName")) {
         throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { lastName: lastNameMessage });
@@ -364,7 +363,7 @@ export class Contacts {
       const current = await this.lockVisible(tx, caller, scope, contactId);
       if (current.version !== expectedVersion) throw versionConflict();
       if (!current.archivedAt) throw apiError(409, "NOT_ARCHIVED", "This contact is not archived.");
-      // BR-CUS-017, AC-CUS-021: an email taken by an active contact meanwhile fails on the index; it stays archived.
+      // BR-CUS-017: an email taken by an active contact meanwhile fails on the index; it stays archived.
       const [restored] = (await guardEmail(() =>
         tx
           .update(contacts)
@@ -385,10 +384,10 @@ export class Contacts {
   }
 
   /**
-   * REQ-CUS-006: up to five visible, active contacts with the same normalized email (D03) or the same phone once
-   * read as E.164 (BR-CUS-013, AC-CUS-022). Hidden, archived and excluded contacts are filtered in the query itself,
-   * so the answer is the same whether there are no matches or only ones the viewer cannot see (AC-CUS-023). The
-   * company is named only when the viewer can see it (BR-CUS-020).
+   * Up to five visible, active contacts with the same normalized email or the same phone once read as E.164
+   * (BR-CUS-013). Hidden, archived and excluded contacts are filtered in the query itself, so the answer is the same
+   * whether there are no matches or only ones the viewer cannot see. The company is named only when the viewer can see
+   * it (BR-CUS-020).
    */
   async duplicates(actor: ActorContext, query: FindDuplicateContactsQuery) {
     const { rows, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
@@ -443,8 +442,8 @@ export class Contacts {
   }
 
   /**
-   * A company a contact may be linked to: in this workspace, visible to the caller (404 otherwise, AC-CUS-011 and
-   * 012) and active (409, AC-CUS-020). The share lock holds off a concurrent archive until this unit commits.
+   * A company a contact may be linked to: in this workspace, visible to the caller (404 otherwise) and active (409).
+   * The share lock holds off a concurrent archive until this unit commits.
    */
   private async lockLinkable(tx: Transaction, workspaceId: string, scope: VisibilityScope, companyId: string) {
     const [company] = await tx

@@ -18,7 +18,7 @@ import { chooseOwner, currentCaller, forbidden, likePattern, member, prefixPatte
 
 const DEFAULT_PAGE = 25;
 
-/** A company as the API returns it (docs/openapi/modules/customers/schemas.yaml#/Company). */
+/** A company as the API returns it. */
 export interface CompanyView {
   id: string;
   name: string;
@@ -72,7 +72,7 @@ type EditableField = (typeof STRUCTURED)[number] | "address";
 const versionConflict = () =>
   apiError(409, "VERSION_CONFLICT", "This company changed since you loaded it. Reload and try again.");
 
-/** Rows the actor may see: Owner and Admin everything; others only owners in their scope (domain model §4). */
+/** Rows the actor may see: Owner and Admin everything; others only owners in their scope. */
 const inScope = (scope: VisibilityScope): SQL | undefined =>
   scope.all ? undefined : inArray(companies.ownerMembershipId, scope.membershipIds);
 
@@ -89,9 +89,9 @@ const sortValue: Record<CompanySort, SQL<string>> = {
 };
 
 /**
- * Companies (Customers REQ-CUS-001, 004, 005, 007, 008). Every statement runs in the workspace's unit of work, so RLS
- * confines it to that workspace; visibility follows the actor's scope, and a company outside it looks missing (404).
- * Every change writes its audit entries in the same transaction (REQ-CUS-008).
+ * Companies. Every statement runs in the workspace's unit of work, so RLS confines it to that workspace; visibility
+ * follows the actor's scope, and a company outside it looks missing (404). Every change writes its audit entries in the
+ * same transaction.
  */
 @Injectable()
 export class Companies {
@@ -113,11 +113,10 @@ export class Companies {
       : undefined;
     const { rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const scope = await visibilityScope(tx, actor);
-      // Unassigned companies are visible to Owner and Admin only (AC-CUS-015); for others the filter matches nothing.
+      // Unassigned companies are visible to Owner and Admin only; for others the filter matches nothing.
       if (query.owner === "unassigned" && !scope.all) return { rows: [], total: 0 };
       const key = sortColumn[sort];
-      // The same conditions bound the page and the total, so the total counts only companies the viewer may see
-      // (D57, AC-CUS-032).
+      // The same conditions bound the page and the total, so the total counts only companies the viewer may see.
       const matching = and(
         eq(companies.workspaceId, actor.workspaceId),
         inScope(scope),
@@ -306,9 +305,9 @@ export class Companies {
   }
 
   /**
-   * REQ-CUS-006: up to five visible, active companies whose domain equals the typed one or whose name starts with the
-   * typed name (D63). Hidden, archived and excluded companies are filtered in the query itself, so the answer is the
-   * same whether there are no matches or only ones the viewer cannot see (AC-CUS-019, AC-CUS-023).
+   * Up to five visible, active companies whose domain equals the typed one or whose name starts with the typed name.
+   * Hidden, archived and excluded companies are filtered in the query itself, so the answer is the same whether there
+   * are no matches or only ones the viewer cannot see.
    */
   async duplicates(actor: ActorContext, query: FindDuplicateCompaniesQuery) {
     const name = query.name;

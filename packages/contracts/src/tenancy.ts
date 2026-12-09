@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { registration } from "./auth.js";
 
-// Browser-safe wire validation for Tenancy (Tenancy specification BR-TEN-020, BR-TEN-021, TA-1; Platform §4).
+// Browser-safe wire validation for Tenancy (BR-TEN-020, BR-TEN-021).
 // The server re-validates with these same schemas; database constraints back the durable invariants.
 
 /**
- * Active ISO 4217 currencies with exactly two minor units (W2, BR-TEN-020), as of 2026-12. Excluded on purpose:
- * zero- and three-decimal currencies (for example JPY, KRW, KWD, BHD), funds, metals and testing codes (X-codes
- * other than XCD and XCG), and withdrawn codes (for example ANG, BGN, HRK, SLL, ZWL).
+ * Active ISO 4217 currencies with exactly two minor units (BR-TEN-020), as of 2026-12. Excluded on purpose: zero- and
+ * three-decimal currencies (for example JPY, KRW, KWD, BHD), funds, metals and testing codes (X-codes other than XCD
+ * and XCG), and withdrawn codes (for example ANG, BGN, HRK, SLL, ZWL).
  */
 export const workspaceCurrencies = [
   "AED", "AFN", "ALL", "AMD", "AOA", "ARS", "AUD", "AWG", "AZN", "BAM", "BBD", "BDT", "BMD", "BND", "BOB", "BRL",
@@ -85,7 +85,7 @@ export const updateWorkspaceInput = z
   .refine((input) => Object.keys(input).length > 1, { message: "Change at least one setting.", path: ["body"] });
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceInput>;
 
-/** `Idempotency-Key` header (Platform §4): 1–64 characters from `[A-Za-z0-9_-]`. */
+/** `Idempotency-Key` header: 1–64 characters from `[A-Za-z0-9_-]`. */
 export const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 export const membershipStatuses = ["ACTIVE", "DEACTIVATED"] as const;
@@ -144,7 +144,7 @@ export type ListInvitationsQuery = z.infer<typeof listInvitationsQuery>;
 /** `previewInvitation` and `acceptInvitation`: the 256-bit link secret, base64url (43 characters). */
 export const invitationTokenInput = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
 
-/** `createTeam` and `renameTeam`: same name rule as workspaces (BR-TEN-021, §F). */
+/** `createTeam` and `renameTeam`: same name rule as workspaces (BR-TEN-021). */
 export const teamNameInput = z.strictObject({ name });
 export type TeamNameInput = z.infer<typeof teamNameInput>;
 

@@ -3,8 +3,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { tenancyApi, type Schema, type Workspace } from "./api";
 import { useSession } from "./session";
 
-// Query keys always start with the identity, and workspace data also carries the workspace ID, so switching
-// workspace or identity can cancel and drop exactly the right entries (ui-ux §12 API integration).
+// Query keys always start with the identity, and workspace data also carries the workspace ID, so switching workspace
+// or identity can cancel and drop exactly the right entries.
 export const keys = {
   workspaces: (userId: string) => ["identity", userId, "workspaces"] as const,
   workspace: (userId: string, id: string) => ["identity", userId, "workspace", id] as const,
@@ -63,7 +63,7 @@ export function useUpdateWorkspace(id: string) {
   });
 }
 
-/** Every member, page by page (cursor pages of 100; the MVP scale is under 50 members, §K). */
+/** Every member, page by page (cursor pages of 100; the MVP scale is under 50 members). */
 export function useMembers(id: string) {
   const { identity } = useSession();
   return useInfiniteQuery({
@@ -92,7 +92,7 @@ export function useTeams(id: string) {
 
 /**
  * One mutation hook for the Members, Invitations and Teams screens. After the server confirms (or refuses with a
- * conflict), the affected lists are refetched, so the screen always shows server state (ui-ux §12).
+ * conflict), the affected lists are refetched, so the screen always shows server state.
  */
 export function useTenancyCommand<I, O>(id: string, run: (input: I) => Promise<O>, refresh: ReadonlyArray<"members" | "invitations" | "teams" | "membership">) {
   const { identity } = useSession();

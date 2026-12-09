@@ -4,9 +4,8 @@ import { leadHints } from "./api";
 import { statusLabel } from "./labels";
 
 /**
- * Possible duplicates for the lead form (REQ-LEA-006, US-LEA-005, wireframe C04): look-alike leads and contacts by
- * email or phone in one panel. Lead emails and phones need not be unique, so the panel only informs (AC-LEA-004).
- * The edited lead is excluded from the lead matches.
+ * Possible duplicates for the lead form: look-alike leads and contacts by email or phone in one panel. Lead emails and
+ * phones need not be unique, so the panel only informs. The edited lead is excluded from the lead matches.
  */
 export function LeadHints({
   workspaceId,

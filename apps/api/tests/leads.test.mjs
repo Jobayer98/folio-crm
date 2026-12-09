@@ -14,7 +14,7 @@ const T = {
 const statuses = ["NEW", "CONTACTED", "QUALIFIED", "CONVERTED", "DISQUALIFIED"];
 const allowed = new Set(["NEW>CONTACTED", "NEW>QUALIFIED", "CONTACTED>QUALIFIED", "CONTACTED>NEW", "QUALIFIED>CONTACTED", "NEW>DISQUALIFIED", "CONTACTED>DISQUALIFIED", "QUALIFIED>DISQUALIFIED"]);
 
-// M04-C03 integration against PostgreSQL and Redis. Every response is validated against the bundled contract by the
+// Integration against PostgreSQL and Redis. Every response is validated against the bundled contract by the
 // client (TC-LEA-007). Covers TC-LEA-002 (capture, edit, finality, archive and restore, validation), TC-LEA-003
 // (assignment per role, self-claim, inactive owner), TC-LEA-004 (visibility, cross-tenant IDs, RLS with the app role)
 // and the HTTP side of TC-LEA-001 (every status pair).
@@ -71,7 +71,7 @@ test("Leads against PostgreSQL and Redis", async (t) => {
   const ids = (res) => res.body.data.map((lead) => lead.id);
   /**
    * A lead in a given status, written directly. A CONVERTED seed points at a real contact, as the converted-record
-   * foreign keys require (M05-C03); conversion itself is tested in lead-conversion.test.mjs.
+   * foreign keys require; conversion itself is tested in lead-conversion.test.mjs.
    */
   const seed = async (status, ownerMembershipId = ownerId, extra = {}) => {
     const contactId =

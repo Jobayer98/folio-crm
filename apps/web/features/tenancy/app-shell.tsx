@@ -41,7 +41,7 @@ interface NavItem {
   icon: LucideIcon;
   /** Sub-pages of a section, shown as tabs inside it and as the breadcrumb's last step. */
   pages?: ReadonlyArray<{ href: string; label: string }>;
-  /** Permission from the role matrix that the item needs; the server enforces it regardless (ui-ux §6). */
+  /** Permission from the role matrix that the item needs; the server enforces it regardless. */
   permission?: string;
 }
 
@@ -195,7 +195,7 @@ function Breadcrumb({ pathname, workspaceId }: { pathname: string; workspaceId: 
   );
 }
 
-/** Authenticated shell for one workspace: sidebar, header, user menu and mobile drawer (ui-ux §6). */
+/** Authenticated shell for one workspace: sidebar, header, user menu and mobile drawer. */
 export function AppShell({ children }: { children: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();
@@ -204,7 +204,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
 
-  // Switching workspace cancels in-flight requests for the previous one and drops its data (AC-TEN-010, TM-14).
+  // Switching workspace cancels in-flight requests for the previous one and drops its data.
   useEffect(() => {
     const other = (key: readonly unknown[]) => key[2] === "workspace" && key[3] !== workspaceId;
     void client.cancelQueries({ predicate: (query) => other(query.queryKey) });

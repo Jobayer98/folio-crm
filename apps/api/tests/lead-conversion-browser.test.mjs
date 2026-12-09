@@ -19,7 +19,7 @@ const template = [
   { name: "Lost", category: "LOST", probability: 0 },
 ];
 
-// TC-LEA-008 Browser, M05-C03 part (WF-10): Convert appears only for a Qualified lead; the dialog pre-fills the
+// TC-LEA-008 Browser, lead conversion (WF-10): Convert appears only for a Qualified lead; the dialog pre-fills the
 // contact and company from the lead, marks required fields and refuses bad input before sending; a conversion with a
 // deal shows the Converted banner with links to the records; an email already in use is explained on the field; a
 // lead converted elsewhere closes the dialog with an explanation; reusing an existing contact leaves it unchanged;

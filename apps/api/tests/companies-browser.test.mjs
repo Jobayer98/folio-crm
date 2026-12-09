@@ -13,7 +13,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 const widths = [320, 375, 768, 1024, 1440];
 const xss = "<img src=x onerror=alert(1)>";
 
-// TC-CUS-007 Browser, M04-C01: the companies list and detail in Chromium at 320–1440 px. Covers AC-CUS-006 (a website
+// TC-CUS-007 Browser: the companies list and detail in Chromium at 320–1440 px. Covers AC-CUS-006 (a website
 // renders as a link with rel="noopener noreferrer"), AC-CUS-028 (a 200-character name never scrolls the page
 // sideways and is reachable in full on the detail view), the empty states, filters in the URL, create, archive and
 // restore through their dialogs, and names with markup rendered as text (the C01 side of AC-CUS-026).
@@ -67,7 +67,7 @@ test("TC-CUS-007 companies list and detail in Chromium", async (t) => {
   const repPage = await open(rep);
   await repPage.goto(base);
   await repPage.getByRole("heading", { name: "No companies yet" }).waitFor();
-  // Wait for the second button to render before counting: under full-suite load the count ran before it (M04-C04 run).
+  // Wait for the second button to render before counting: under full-suite load the count ran before it.
   await repPage.getByRole("button", { name: "New company" }).nth(1).waitFor();
   assert.equal(await repPage.getByRole("button", { name: "New company" }).count(), 2, "header and empty state");
   assert.equal(await repPage.getByLabel("Owner").count(), 0, "Reps get no owner filter");

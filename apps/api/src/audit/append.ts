@@ -1,7 +1,7 @@
 import { auditLogs } from "@folio/database/schema/audit";
 import { currentRequestId, type Transaction } from "../platform/public.js";
 
-/** Who acted (Audit §H). Audit depends on no business module (D27), so the actor is a plain shape. */
+/** Who acted. Audit depends on no business module, so the actor is a plain shape. */
 export type AuditActor =
   | { type: "MEMBER"; workspaceId: string; membershipId: string }
   | { type: "SYSTEM"; workspaceId: string };
@@ -15,7 +15,7 @@ export interface AuditEntry {
   changes: Record<string, unknown>;
 }
 
-/** Thrown for an invalid entry; inside the caller's unit of work it rolls the caller's change back (AC-AUD-003). */
+/** Thrown for an invalid entry; inside the caller's unit of work it rolls the caller's change back. */
 export class AuditRejected extends Error {}
 
 const ACTION = /^[a-z]+(-[a-z]+)*\.[a-z]+(-[a-z]+)*$/;
@@ -55,9 +55,8 @@ export function validateEntry(entry: AuditEntry) {
 }
 
 /**
- * REQ-AUD-001: writes one entry in the caller's transaction, which must carry the workspace's context. A failed
- * validation or insert throws, so the caller's change rolls back with it. The request ID comes from the request
- * context (AC-PLT-013).
+ * Writes one entry in the caller's transaction, which must carry the workspace's context. A failed validation or insert
+ * throws, so the caller's change rolls back with it. The request ID comes from the request context.
  */
 export async function append(tx: Transaction, actor: AuditActor, entry: AuditEntry): Promise<void> {
   validateEntry(entry);

@@ -40,7 +40,7 @@ import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js"
 
 const DEFAULT_PAGE = 25;
 
-/** A lead as the API returns it (docs/openapi/modules/leads/schemas.yaml#/Lead). */
+/** A lead as the API returns it. */
 export interface LeadView {
   id: string;
   firstName: string | null;
@@ -105,7 +105,7 @@ const columns = {
   updatedAt: leads.updatedAt,
 };
 
-/** Editable fields; all are structured, so the audit records old and new values (Leads §E). */
+/** Editable fields; all are structured, so the audit records old and new values. */
 const EDITABLE = ["firstName", "lastName", "companyName", "email", "phone", "source"] as const;
 type EditableField = (typeof EDITABLE)[number];
 
@@ -125,7 +125,7 @@ const ownerInactive = () =>
 const member = (caller: ActorContext) =>
   ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
 
-/** Rows the actor may see: Owner and Admin everything; others only owners in their scope (domain model §4). */
+/** Rows the actor may see: Owner and Admin everything; others only owners in their scope. */
 const inScope = (scope: VisibilityScope): SQL | undefined =>
   scope.all ? undefined : inArray(leads.ownerMembershipId, scope.membershipIds);
 
@@ -147,10 +147,9 @@ const sortValue: Record<LeadSort, SQL<string>> = {
 const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 /**
- * Leads (Leads REQ-LEA-001 to 005, 007, 009). Every statement runs in the workspace's unit of work, so RLS confines it
- * to that workspace; visibility follows the actor's scope, and a lead outside it looks missing (404). Converted and
- * Disqualified leads are final (BR-LEA-015): only archive and restore change them. Every change writes its audit
- * entries in the same transaction (REQ-LEA-009).
+ * Leads. Every statement runs in the workspace's unit of work, so RLS confines it to that workspace; visibility follows
+ * the actor's scope, and a lead outside it looks missing (404). Converted and Disqualified leads are final
+ * (BR-LEA-015): only archive and restore change them. Every change writes its audit entries in the same transaction.
  */
 @Injectable()
 export class Leads {
@@ -180,10 +179,10 @@ export class Leads {
       : undefined;
     const { rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const scope = await visibilityScope(tx, actor);
-      // Unassigned leads are visible to Owner and Admin only (AC-LEA-006); for others the filter matches nothing.
+      // Unassigned leads are visible to Owner and Admin only; for others the filter matches nothing.
       if (query.owner === "unassigned" && !scope.all) return { rows: [] as Array<LeadRow & { position: string }>, total: 0 };
       const key = sortColumn[sort];
-      // The same conditions bound the page and the total, so the total counts only leads the viewer may see (D61).
+      // The same conditions bound the page and the total, so the total counts only leads the viewer may see.
       const matching = and(
         eq(leads.workspaceId, actor.workspaceId),
         inScope(scope),
@@ -292,8 +291,8 @@ export class Leads {
         const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
         if (phone !== undefined && phone !== current.phone) next.phone = phone;
       }
-      // BR-LEA-010, D62: after the change the lead still has a last name and an email or phone. A lead created
-      // before D62 must be completed when it is next edited.
+      // BR-LEA-010: after the change the lead still has a last name and an email or phone. A lead created before that
+      // rule must be completed when it is next edited.
       const after = <F extends EditableField>(field: F) => (next[field] === undefined ? current[field] : next[field]);
       if (!after("lastName")) {
         throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { lastName: lastNameMessage });
@@ -320,9 +319,9 @@ export class Leads {
   async assign(actor: ActorContext, leadId: string, input: AssignLeadInput) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      // The pipeline checked leads.assign with the role it read; recheck under this transaction (AC-LEA-012).
+      // The pipeline checked leads.assign with the role it read; recheck under this transaction.
       if (!can(caller.role, "leads.assign")) throw forbidden();
-      // A Manager never sees an unassigned lead, so assigning one is 404 like any lead outside scope (AC-LEA-033).
+      // A Manager never sees an unassigned lead, so assigning one is 404 like any lead outside scope.
       const current = await this.lockOpen(tx, caller, leadId, input.expectedVersion);
       if (input.ownerMembershipId === current.ownerMembershipId) return current;
       const owner = await this.chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null);
@@ -347,7 +346,7 @@ export class Leads {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       const current = await this.lockOpen(tx, caller, leadId, input.expectedVersion);
-      // BR-LEA-013, AC-LEA-008, AC-LEA-010: only the listed pairs; CONVERTED only through conversion (M05).
+      // BR-LEA-013: only the listed pairs; CONVERTED only through conversion.
       if (!canTransition(current.status, input.toStatus)) throw invalidTransition();
       const disqualified = input.toStatus === "DISQUALIFIED";
       const [updated] = (await tx
@@ -362,7 +361,7 @@ export class Leads {
         .returning(columns)) as LeadRow[];
       if (!updated) throw notFound();
       const changes: Record<string, unknown> = { status: { old: current.status, new: updated.status } };
-      // AC-LEA-032: the reason is free text, recorded as changed without its value (BR-AUD-003).
+      // The reason is free text, recorded as changed without its value (BR-AUD-003).
       if (disqualified) changes.disqualificationReason = { changed: true };
       await append(tx, member(caller), {
         action: disqualified ? "lead.disqualified" : "lead.status-changed",
@@ -420,11 +419,11 @@ export class Leads {
   }
 
   /**
-   * REQ-LEA-008, WF-10: converts a Qualified lead in one unit of work that Leads owns (lock order: idempotency key, the
-   * lead, then Customers, then Sales). The lead must be visible (404), which is also the access re-check before a
-   * stored result is replayed (Platform §4). Records are created for the lead's owner, who must be active
-   * (BR-LEA-017); reused ones must be visible and active and are never changed (BR-LEA-018). Any failure rolls back
-   * every record, audit entry, history entry, the currency lock and the idempotency row (AC-LEA-024, AC-SAL-032).
+   * Converts a Qualified lead in one unit of work that Leads owns (lock order: idempotency key, the lead, then
+   * Customers, then Sales). The lead must be visible (404), which is also the access re-check before a stored result is
+   * replayed. Records are created for the lead's owner, who must be active (BR-LEA-017); reused ones must be visible
+   * and active and are never changed (BR-LEA-018). Any failure rolls back every record, audit entry, history entry, the
+   * currency lock and the idempotency row.
    */
   async convert(actor: ActorContext, leadId: string, key: string, input: ConvertLeadInput) {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
@@ -433,10 +432,10 @@ export class Leads {
       await this.findVisible(tx, caller, leadId);
       const scope = { kind: "MEMBERSHIP", id: caller.membershipId, workspaceId: caller.workspaceId } as const;
       const result = await idempotent(tx, { scope, operation: "convertLead", key, input: { leadId, ...input } }, async () => {
-        // AC-LEA-019: concurrent conversions wait here; the later one finds the lead Converted (409 LEAD_FINAL).
+        // Concurrent conversions wait here; the later one finds the lead Converted (409 LEAD_FINAL).
         const lead = await this.lockVisible(tx, caller, leadId);
-        // BR-LEA-021 (D65): archival is a gate of its own, checked first and under the same row lock as archive and
-        // restore, so a concurrent archive and conversion commit exactly one outcome.
+        // BR-LEA-021: archival is a gate of its own, checked first and under the same row lock as archive and restore,
+        // so a concurrent archive and conversion commit exactly one outcome.
         if (lead.archivedAt) throw leadArchived();
         if (isFinalLead(lead.status)) throw leadFinal();
         if (lead.status !== "QUALIFIED") throw notQualified();
@@ -489,10 +488,9 @@ export class Leads {
   }
 
   /**
-   * REQ-LEA-006: up to five visible, active leads with the same normalized email or the same phone once read as E.164
-   * (BR-LEA-011). Lead emails are not unique, so this only informs (AC-LEA-004). Hidden, archived and excluded leads
-   * are filtered in the query itself, so the answer is the same whether there are no matches or only ones the viewer
-   * cannot see (AC-LEA-016).
+   * Up to five visible, active leads with the same normalized email or the same phone once read as E.164 (BR-LEA-011).
+   * Lead emails are not unique, so this only informs. Hidden, archived and excluded leads are filtered in the query
+   * itself, so the answer is the same whether there are no matches or only ones the viewer cannot see.
    */
   async duplicates(actor: ActorContext, query: FindDuplicateLeadsQuery) {
     const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
@@ -566,7 +564,7 @@ export class Leads {
     return row;
   }
 
-  /** A visible lead that may still change: final leads are 409 LEAD_FINAL (AC-LEA-013), stale versions 409. */
+  /** A visible lead that may still change: final leads are 409 LEAD_FINAL, stale versions 409. */
   private async lockOpen(tx: Transaction, caller: ActorContext, leadId: string, expectedVersion: number) {
     const current = await this.lockVisible(tx, caller, leadId);
     if (isFinalLead(current.status)) throw leadFinal();
@@ -575,9 +573,9 @@ export class Leads {
   }
 
   /**
-   * BR-LEA-016 (capture follows BR-CUS-015): `null` unassigns (Owner and Admin only); nobody, Owner and Admin
-   * included, assigns an unassigned lead to themselves (AC-LEA-011); a Rep only names themselves (AC-LEA-005); a
-   * Manager chooses members in scope (403 otherwise); every chosen member must be active (400, AC-LEA-014).
+   * BR-LEA-016 (capture follows BR-CUS-015): `null` unassigns (Owner and Admin only); nobody, Owner and Admin included,
+   * assigns an unassigned lead to themselves; a Rep only names themselves; a Manager chooses members in scope (403
+   * otherwise); every chosen member must be active (400).
    */
   private async chooseOwner(tx: Transaction, caller: ActorContext, owner: string | null, wasUnassigned: boolean) {
     const ownerAdmin = caller.role === "OWNER" || caller.role === "ADMIN";

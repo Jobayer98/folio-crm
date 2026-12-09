@@ -13,7 +13,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 const widths = [320, 375, 768, 1024, 1440];
 const xss = "<img src=x onerror=alert(1)>";
 
-// TC-SAL-008 Browser, M05-C01 part: the deals page without a pipeline for an Owner and a Rep (AC-SAL-041), creating
+// TC-SAL-008 Browser: the deals page without a pipeline for an Owner and a Rep (AC-SAL-041), creating
 // the first pipeline from the template (BR-SAL-022) with field errors, and the pipeline settings: reorder, edit an
 // Open probability, Won shown read-only (AC-SAL-045), the last-of-category refusal (AC-SAL-006), add, archive and
 // restore a stage, a stale version refreshed (AC-SAL-009), read-only settings for a Rep, markup as text, and no
@@ -112,13 +112,13 @@ test("TC-SAL-008 pipelines settings and the empty board in Chromium", async (t) 
   await dialog.getByRole("button", { name: "Create pipeline" }).click();
   await dialog.waitFor({ state: "detached" });
   await page.getByRole("status").filter({ hasText: "Pipeline “New business” created." }).waitFor();
-  // M05-C02 made the deal list the default view; the board is one link away (?view=board).
+  // The deal list is the default view; the board is one link away (?view=board).
   await page.getByRole("navigation", { name: "Deal views" }).getByRole("link", { name: "Board" }).click();
   await page.waitForURL(/view=board/);
   const board = page.getByRole("region", { name: "New business board" });
   await board.waitFor();
   assert.deepEqual(await board.getByRole("heading", { level: 2 }).allTextContents(), template);
-  // No deal exists before M05-C02: every column counts 0 deals with a zero total in the workspace currency (EUR), and
+  // No deal exists yet: every column counts 0 deals with a zero total in the workspace currency (EUR), and
   // the Won and Lost columns say they hold the last 30 days (Sales §I getBoard). The board scrolls inside itself and
   // is reachable by keyboard; Owners get a link to the pipeline settings.
   assert.equal(await board.getByText("0 deals", { exact: true }).count(), template.length);

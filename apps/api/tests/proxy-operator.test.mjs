@@ -11,7 +11,7 @@ const run = promisify(execFile);
 const operator = fileURLToPath(new URL("../dist/auth/operator-command.js", import.meta.url));
 const login = "/api/v1/auth/login";
 
-// M03-C05: the smoke-account operator command (D48) and D23 trusted proxies (fixes review SEC-01, Identity I-3),
+// The smoke-account operator command (D48) and D23 trusted proxies (fixes review SEC-01, Identity I-3),
 // against PostgreSQL and Redis.
 test("Operator smoke account and trusted-proxy client addresses", async (t) => {
   const { admin, redisCommand, cleanup } = await startStack(t, "folio_proxy_operator_test");

@@ -14,10 +14,10 @@ type Props = Omit<ComponentProps<"select">, "children"> & {
 
 /**
  * Labelled native select. Native on purpose: long code lists keep type-ahead, platform pickers on mobile and
- * screen-reader support without extra dependencies (DESIGN.md, Components).
+ * screen-reader support without extra dependencies.
  */
 export function SelectField({ id, label, options, emptyLabel, hint, error, className, ...props }: Props) {
-  // A `required` select shows the red `*` (D55) through the label's class.
+  // A `required` select shows the red `*` through the label's class.
   const describedBy = [hint && !error && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
     <div className="grid min-w-0 content-start gap-2">

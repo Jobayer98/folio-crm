@@ -6,7 +6,7 @@ type Props = ComponentProps<"input"> & {
   id: string;
   label: string;
   error?: string | undefined;
-  /** Guidance shown under the field; an error replaces it while it shows. A `required` field shows a red `*` (D55). */
+  /** Guidance shown under the field; an error replaces it while it shows. A `required` field shows a red `*`. */
   hint?: ReactNode;
   /** A link or button on the label's row, end-aligned (such as "Forgot password?"). It follows the label in tab order. */
   labelAction?: ReactNode;

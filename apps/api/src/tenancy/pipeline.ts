@@ -16,7 +16,7 @@ import { RequestAuthentication } from "../auth/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { can, type Permission } from "./permissions.js";
 
-/** The resolved caller of a workspace request (Tenancy §H). Never taken from the client. */
+/** The resolved caller of a workspace request. Never taken from the client. */
 export interface ActorContext {
   workspaceId: string;
   membershipId: string;
@@ -69,10 +69,9 @@ export function actorOf(req: Request): ActorContext {
 }
 
 /**
- * Request pipeline for workspace routes (D27, REQ-TEN-012): a well-formed workspace ID (400), Origin and CSRF on
- * unsafe methods (403), authentication (401), an active membership (404), then the role permission (403). Runs before
- * the controller, so a refused request never reaches it (AC-TEN-017). Membership is re-read on every request, never
- * cached (TM-15).
+ * Request pipeline for workspace routes: a well-formed workspace ID (400), Origin and CSRF on unsafe methods (403),
+ * authentication (401), an active membership (404), then the role permission (403). Runs before the controller, so a
+ * refused request never reaches it. Membership is re-read on every request, never cached.
  */
 @Injectable()
 export class WorkspacePipeline implements CanActivate {
@@ -126,7 +125,7 @@ export function declaredCommandQuery(handler: object): string[] {
   return Reflect.getMetadata(COMMAND_QUERY, handler) ?? [];
 }
 
-/** The permissions a handler declared, for the catalogue check (AC-TEN-057). */
+/** The permissions a handler declared, for the catalogue check. */
 export function declaredPermissions(handler: object): string[] {
   return Reflect.getMetadata(PERMISSION, handler) ?? [];
 }

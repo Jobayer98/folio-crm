@@ -22,9 +22,9 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
 const formatDay = (day: string) => dateFormat.format(new Date(`${day}T12:00:00Z`));
 
 /**
- * The deal list (Sales §J list view, REQ-SAL-012): visible deals with search, pipeline, stage, state, owner and archive
- * filters in the URL; sortable by title, amount and date; numbered pages with the visible total (D61); a table from
- * 768 px and stacked rows below it. Titles and names are plain text (AC-SAL-039).
+ * The deal list: visible deals with search, pipeline, stage, state, owner and archive filters in the URL; sortable by
+ * title, amount and date; numbered pages with the visible total; a table from 768 px and stacked rows below it. Titles
+ * and names are plain text.
  */
 export function DealsList({
   workspaceId,
@@ -327,7 +327,7 @@ function CompanyLine({ deal }: { deal: Deal }) {
   );
 }
 
-/** Stage name with its category in words for closed deals, and the archived marker (D50). */
+/** Stage name with its category in words for closed deals, and the archived marker. */
 function StageCell({ deal }: { deal: Deal }) {
   return (
     <Badge tone={categoryTone[deal.stage.category]} className="max-w-full truncate">

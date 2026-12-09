@@ -16,7 +16,7 @@ const widths = [320, 375, 768, 1024, 1440];
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const xss = "<script>alert(1)</script>";
 
-// TC-TEN-009 Browser, M03-C04: members, invitations, teams and acceptance in Chromium at 320–1440 px.
+// TC-TEN-009 Browser: members, invitations, teams and acceptance in Chromium at 320–1440 px.
 // Covers AC-TEN-047 (empty teams offer "Create team" to Owner and Admin only) and AC-TEN-051 (names with markup are
 // shown as text in the switcher, settings, member list, team list and invitation preview; no script runs), plus the
 // UI side of AC-TEN-026, 032, 038, 042, 044 and the acceptance flow of WF-02.

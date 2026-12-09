@@ -6,7 +6,7 @@ import { DealsController } from "./deals-controller.js";
 import { Deals } from "./deals.js";
 import { Pipelines } from "./pipelines.js";
 
-/** Sales (MOD-SAL): pipelines and stages (M05-C01); deals, contacts and history (M05-C02). */
+/** Sales: pipelines and stages; deals, contacts and history. */
 @Module({
   imports: [AuthModule, TenancyModule],
   controllers: [PipelinesController, DealsController],

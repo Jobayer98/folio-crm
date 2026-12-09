@@ -17,8 +17,8 @@ const failureOf = (error: unknown) =>
   error ? { message: failureMessage(error), requestId: error instanceof ApiFailure ? error.requestId : undefined } : null;
 
 /**
- * What the caller's role may attempt on a lead it can see (Leads §I). Final leads offer only archive and restore
- * (BR-LEA-015). The server decides regardless (DESIGN.md principle 3).
+ * What the caller's role may attempt on a lead it can see. Final leads offer only archive and restore (BR-LEA-015). The
+ * server decides regardless.
  */
 export function leadActions(permissions: readonly string[] | undefined, lead: Lead): LeadAction[] {
   if (!permissions) return [];
@@ -27,7 +27,7 @@ export function leadActions(permissions: readonly string[] | undefined, lead: Le
   if (open && permissions.includes("leads.update")) actions.push("edit");
   if (open && permissions.includes("leads.assign")) actions.push("assign");
   if (open && permissions.includes("leads.update")) actions.push("disqualify");
-  // REQ-LEA-008, BR-LEA-013: only a Qualified lead converts; BR-LEA-021: an archived one is restored first.
+  // BR-LEA-013: only a Qualified lead converts; BR-LEA-021: an archived one is restored first.
   if (lead.status === "QUALIFIED" && !lead.archivedAt && permissions.includes("leads.convert")) actions.push("convert");
   if (permissions.includes("leads.archive")) actions.push(lead.archivedAt ? "restore" : "archive");
   return actions;
@@ -139,7 +139,7 @@ export function LeadActionDialogs({
   );
 }
 
-/** Disqualify with a required reason, 1–500 characters (BR-LEA-014, AC-LEA-009); final once confirmed (BR-LEA-015). */
+/** Disqualify with a required reason, 1–500 characters (BR-LEA-014); final once confirmed (BR-LEA-015). */
 function DisqualifyDialog({
   workspaceId,
   lead,

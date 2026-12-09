@@ -59,10 +59,10 @@ const ipv4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]
 const ipv6 = /^[0-9a-f:]+$/i;
 
 /**
- * D23: addresses or CIDR ranges of the reverse proxies whose `X-Forwarded-For` the API believes. Comma-separated.
- * Empty means no proxy is trusted and the socket address is the client. Production refuses an empty list, because
- * behind the proxy every client would otherwise share the proxy's address (F18, review SEC-01, Identity I-3).
- * Keywords such as `loopback` and catch-all ranges such as 0.0.0.0/0 are refused: each proxy is listed explicitly.
+ * Addresses or CIDR ranges of the reverse proxies whose `X-Forwarded-For` the API believes. Comma-separated. Empty
+ * means no proxy is trusted and the socket address is the client. Production refuses an empty list, because behind the
+ * proxy every client would otherwise share the proxy's address. Keywords such as `loopback` and catch-all ranges such
+ * as 0.0.0.0/0 are refused: each proxy is listed explicitly.
  */
 export function readTrustedProxies(env: Environment): string[] {
   const entries = (env.TRUSTED_PROXIES ?? "")

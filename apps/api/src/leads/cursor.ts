@@ -1,4 +1,4 @@
-// Leads keeps its own cursor, as Tenancy and Customers do: each context owns its list paging (D14).
+// Leads keeps its own cursor, as Tenancy and Customers do: each context owns its list paging.
 import { createHash } from "node:crypto";
 import { apiError } from "../platform/public.js";
 

@@ -10,8 +10,8 @@ export interface UserDescription {
 }
 
 /**
- * Identity's directory for Tenancy (REQ-IDN-012): `describeUsers` for member lists and `findUserByEmail` for
- * invitations. Callers decide who may see an email (Tenancy REQ-TEN-011).
+ * Identity's directory for Tenancy: `describeUsers` for member lists and `findUserByEmail` for invitations. Callers
+ * decide who may see an email.
  */
 @Injectable()
 export class IdentityDirectory {

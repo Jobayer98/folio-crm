@@ -35,7 +35,7 @@ const keys = {
     [...scope(userId, workspaceId), "contacts", "search", q] as const,
 };
 
-/** One numbered page with the visible total (D57). The previous page stays on screen while the next one loads. */
+/** One numbered page with the visible total. The previous page stays on screen while the next one loads. */
 export function useCompanyPage(workspaceId: string, filters: CompanyFilters) {
   const { identity } = useSession();
   return useQuery({
@@ -54,7 +54,7 @@ export function useCompany(workspaceId: string, companyId: string, enabled = tru
   });
 }
 
-/** Active, visible companies matching `q`, for the company picker (Customers §J: `listCompanies?q=`). */
+/** Active, visible companies matching `q`, for the company picker (`listCompanies?q=`). */
 /** The contact picker's server search (active, visible contacts), loaded only once the picker opens. */
 export function useContactSearch(workspaceId: string, q: string, enabled: boolean) {
   const { identity } = useSession();
@@ -77,9 +77,9 @@ export function useCompanySearch(workspaceId: string, q: string, enabled: boolea
 }
 
 /**
- * Every company command. After the server answers, companies and contacts are refetched (a contact shows its
- * company's name and archive state), so screens always show server state (ui-ux §12); a success writes the returned
- * company straight into its detail entry.
+ * Every company command. After the server answers, companies and contacts are refetched (a contact shows its company's
+ * name and archive state), so screens always show server state; a success writes the returned company straight into its
+ * detail entry.
  */
 export function useCompanyCommand<I>(workspaceId: string, run: (input: I) => Promise<Company | undefined>) {
   const { identity } = useSession();
@@ -114,7 +114,7 @@ export function useContact(workspaceId: string, contactId: string) {
   });
 }
 
-/** A company's active contacts that the viewer can see, 20 at a time (AC-CUS-014: no count is shown). */
+/** A company's active contacts that the viewer can see, 20 at a time (no count is shown). */
 export function useCompanyContacts(workspaceId: string, companyId: string) {
   const { identity } = useSession();
   return useInfiniteQuery({
@@ -138,7 +138,7 @@ export function useContactCommand<I>(workspaceId: string, run: (input: I) => Pro
   });
 }
 
-/** `value` once it has stopped changing for `delay` ms (duplicate hints are debounced 300 ms, Customers §G). */
+/** `value` once it has stopped changing for `delay` ms (duplicate hints are debounced 300 ms). */
 export function useDebounced<T>(value: T, delay = 300): T {
   const text = JSON.stringify(value);
   const [settled, setSettled] = useState(text);
@@ -150,9 +150,9 @@ export function useDebounced<T>(value: T, delay = 300): T {
 }
 
 /**
- * Duplicate hints for a form (REQ-CUS-006, REQ-LEA-006, wireframe C04). `input` is null while there is nothing worth
- * checking. Requests run 300 ms after typing stops; a newer input aborts the older request; the last result stays
- * while the next loads. A failure (429, network, anything) yields no matches, so hints never block saving.
+ * Duplicate hints for a form. `input` is null while there is nothing worth checking. Requests run 300 ms after typing
+ * stops; a newer input aborts the older request; the last result stays while the next loads. A failure (429, network,
+ * anything) yields no matches, so hints never block saving.
  */
 export function useDuplicateHints<I, R>(
   workspaceId: string,

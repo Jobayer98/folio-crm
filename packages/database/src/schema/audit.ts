@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import { check, foreignKey, index, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
-// Audit-owned table (Audit specification §F). RLS and the INSERT/SELECT-only grant are in migration
-// 0005_audit_rls.sql. No foreign key on entity_id: an entry must outlive any change to its record.
+// Audit-owned table. RLS and the INSERT/SELECT-only grant are in migration 0005_audit_rls.sql. No foreign key on
+// entity_id: an entry must outlive any change to its record.
 export const auditLogs = pgTable(
   "audit_logs",
   {

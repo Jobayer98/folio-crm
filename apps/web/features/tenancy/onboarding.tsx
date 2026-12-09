@@ -32,10 +32,10 @@ interface Values {
 const fields = ["name", "currency", "timezone", "defaultPhoneRegion"] as const;
 
 /**
- * WF-01 step 2–4: create a workspace and become its Owner. The server provisions the workspace, the Owner membership
- * and its audit entry in one transaction; retries reuse one Idempotency-Key (W3), so a repeated submit cannot create a
- * second workspace. Locale suggestions are applied (time zone, phone country) or offered (currency, which locks with
- * the first deal) and can always be changed.
+ * Create a workspace and become its Owner. The server provisions the workspace, the Owner membership and its audit
+ * entry in one transaction; retries reuse one Idempotency-Key, so a repeated submit cannot create a second workspace.
+ * Locale suggestions are applied (time zone, phone country) or offered (currency, which locks with the first deal) and
+ * can always be changed.
  */
 export function Onboarding() {
   const router = useRouter();

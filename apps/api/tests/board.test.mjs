@@ -26,7 +26,7 @@ const template = [
 /** AC-SAL-024 runs for one minute; FOLIO_CONTENTION_MS shortens it for local iteration only. */
 const contentionMs = Number(process.env.FOLIO_CONTENTION_MS ?? 60000);
 
-// M05-C05 integration against PostgreSQL and Redis; every response is validated against the bundled contract
+// Integration against PostgreSQL and Redis; every response is validated against the bundled contract
 // (TC-SAL-007). Covers TC-SAL-004 (reorder, rebalance and neighbours under contention: AC-SAL-022, 023, 024),
 // TC-SAL-005 (board by scope, owner filter, closed columns and archived stages: AC-SAL-019 board part, 027, 050), the
 // reorder parts of AC-SAL-029, 035 and 042, history paging (AC-SAL-034), and board paging and query validation.

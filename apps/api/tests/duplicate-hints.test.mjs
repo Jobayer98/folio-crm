@@ -18,7 +18,7 @@ const T = {
   leadHints: "/api/v1/workspaces/{workspaceId}/leads/duplicates",
 };
 
-// M04-C04 duplicate hints against PostgreSQL and Redis. Every response is validated against the bundled contract by
+// Duplicate hints against PostgreSQL and Redis. Every response is validated against the bundled contract by
 // the client (TC-CUS-006, TC-LEA-007). Covers TC-CUS-005 and TC-LEA-005 (hints filtered by scope, archived records
 // excluded), AC-CUS-019, AC-CUS-022, AC-CUS-023, AC-LEA-004 and AC-LEA-016, the D63 company-name rule, the shared
 // limit of 60 hint calls per minute per member (Customers §G, Leads §G), and the boundary and refusal cases.

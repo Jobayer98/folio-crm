@@ -16,9 +16,9 @@ import {
 } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
 
-// Tenancy-owned tables (Tenancy specification §F). Row-level security, the composite erasure-requester
-// foreign key and the app-role grants live in the hand-written migrations 0003_tenancy_rls.sql (workspaces,
-// memberships) and 0007_teams_invitations_rls.sql (teams, team members, invitations).
+// Tenancy-owned tables. Row-level security, the composite erasure-requester foreign key and the app-role grants live in
+// the hand-written migrations 0003_tenancy_rls.sql (workspaces, memberships) and 0007_teams_invitations_rls.sql (teams,
+// team members, invitations).
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 const auditTimes = () => ({
   createdAt: instant("created_at").defaultNow().notNull(),
@@ -97,7 +97,7 @@ export const workspaceMemberships = pgTable(
   ],
 );
 
-// Same rule as workspace names (BR-TEN-021), applied to team names (§F).
+// Same rule as workspace names (BR-TEN-021), applied to team names.
 const nameBounds = (column: unknown) =>
   sql`char_length(${column}) between 1 and 200 and ${column} !~ '^[[:space:]]|[[:space:]]$' and ${column} !~ '[[:cntrl:]]'`;
 
@@ -120,7 +120,7 @@ export const teams = pgTable(
 
 /**
  * Both foreign keys carry `workspace_id`, so a row can never join a team and a membership of different workspaces
- * (AC-TEN-024). Deleting a team deletes its rows (BR-TEN-019); memberships are never deleted by the app role.
+ * Deleting a team deletes its rows (BR-TEN-019); memberships are never deleted by the app role.
  */
 export const teamMembers = pgTable(
   "team_members",
@@ -161,7 +161,7 @@ export const invitations = pgTable(
     email: text("email").notNull(),
     role: text("role").$type<InvitationRole>().notNull(),
     status: text("status").$type<InvitationStatus>().notNull().default("PENDING"),
-    // SHA-256 hex of the link secret, minted at send time (D26); null between issue and delivery.
+    // SHA-256 hex of the link secret, minted at send time; null between issue and delivery.
     tokenHash: text("token_hash"),
     expiresAt: instant("expires_at").notNull(),
     invitedBy: uuid("invited_by").notNull(),

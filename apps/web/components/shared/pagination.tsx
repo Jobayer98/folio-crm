@@ -14,8 +14,8 @@ export function pageItems(current: number, count: number): Array<number | "gap">
 }
 
 /**
- * Numbered pagination (D57): Previous, page numbers with gaps, Next. The current page is marked with
- * `aria-current="page"`; every control is a real button with a name ("Page 3", "Next page").
+ * Numbered pagination: Previous, page numbers with gaps, Next. The current page is marked with `aria-current="page"`;
+ * every control is a real button with a name ("Page 3", "Next page").
  */
 export function Pagination({
   page,

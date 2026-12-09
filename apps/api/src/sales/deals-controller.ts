@@ -36,9 +36,9 @@ const uuidQuery = { type: "string", format: "uuid" } as const;
 const expectedVersionQuery = { name: "expectedVersion", required: true, schema: { type: "integer", minimum: 1, maximum: 2147483647 } } as const;
 
 /**
- * Deals (Sales §G, M05-C02). Every route runs the workspace pipeline first (authentication, active membership, role
- * permission); the service rechecks rights under its transaction and enforces visibility, stage, owner and contact
- * rules. Moves, closes and reopens since M05-C04; reorders and the board (on the pipelines controller) since M05-C05.
+ * Deals. Every route runs the workspace pipeline first (authentication, active membership, role permission); the
+ * service rechecks rights under its transaction and enforces visibility, stage, owner and contact rules. The board is
+ * served by the pipelines controller.
  */
 @ApiTags("sales")
 @Controller("api/v1/workspaces/:workspaceId/deals")

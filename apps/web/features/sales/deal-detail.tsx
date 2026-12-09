@@ -30,9 +30,9 @@ type Action = "edit" | "reassign" | "archive" | "restore" | StageMode;
 type Tab = "overview" | "history";
 
 /**
- * Deal detail (Sales §J): summary and edit, owner, company and contacts with the primary marker, archive and restore,
- * the stage control (move, close, reopen; M05-C04) and the history tab. Every value is plain text (AC-SAL-039). An
- * archived deal is restored before its stage changes (D66). The timeline arrives with M06.
+ * Deal detail: summary and edit, owner, company and contacts with the primary marker, archive and restore, the stage
+ * control (move, close, reopen) and the history tab. Every value is plain text. An archived deal is restored before its
+ * stage changes.
  */
 export function DealDetail() {
   const workspaceId = useWorkspaceId();
@@ -306,7 +306,7 @@ export function DealDetail() {
   );
 }
 
-/** The stage in words and colour; an archived stage keeps its name and is marked (D50). */
+/** The stage in words and colour; an archived stage keeps its name and is marked. */
 function StageBadge({ stage }: { stage: Deal["stage"] }) {
   return (
     <Badge tone={categoryTone[stage.category]} className="max-w-full truncate">

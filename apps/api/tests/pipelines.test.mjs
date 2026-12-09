@@ -22,7 +22,7 @@ const template = [
   { name: "Lost", category: "LOST", probability: 0 },
 ];
 
-// M05-C01 integration against PostgreSQL and Redis. Every response is validated against the bundled contract by the
+// Integration against PostgreSQL and Redis. Every response is validated against the bundled contract by the
 // client (TC-SAL-007). Covers TC-SAL-001 (pipeline and stage configuration rules and limits: AC-SAL-001 to 005, the
 // LAST_STAGE_OF_CATEGORY part of 006, 008, 009, 045), the pipeline and stage parts of TC-SAL-009 (no delete with the
 // app role, fixed category; AC-SAL-046) and the pipeline operations of AC-SAL-042 (CSRF and Origin).

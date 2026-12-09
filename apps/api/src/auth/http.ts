@@ -47,9 +47,9 @@ export function issueCsrf(req: Request, res: Response) {
 }
 
 /**
- * Origin and double-submit CSRF proof required on every unsafe browser request (AC-TEN-050, TM-13). Commands take no
- * query parameters, except the names a route explicitly allows (`allowedQuery`, for example `expectedVersion` on an
- * archive, Customers §G); the route then validates them itself. The Origin and CSRF checks never change.
+ * Origin and double-submit CSRF proof required on every unsafe browser request. Commands take no query parameters,
+ * except the names a route explicitly allows (`allowedQuery`, for example `expectedVersion` on an archive); the route
+ * then validates them itself. The Origin and CSRF checks never change.
  */
 export function assertBrowserCommand(req: Request, allowedQuery: readonly string[] = []) {
   const cookie = csrfCookie(req);
@@ -92,7 +92,7 @@ export function sessionCookie(req: Request, kind: CookieKind) {
   return value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
 }
 
-/** The client address: the socket peer, or the forwarded client when the peer is a trusted proxy (D23, `trust proxy`). */
+/** The client address: the socket peer, or the forwarded client when the peer is a trusted proxy (`trust proxy`). */
 function clientAddress(req: Request) {
   return req.ip ?? req.socket.remoteAddress ?? "unknown";
 }
@@ -118,7 +118,7 @@ export class AuthRequests {
   async identity(res: Response, id: string) {
     await this.limit(res, `auth:identity:${id}`, 120, 60);
   }
-  /** Identity limits on the shared limiter (Platform §5): fail closed; Retry-After is the remaining window (I-4). */
+  /** Identity limits on the shared limiter: fail closed; Retry-After is the remaining window. */
   private async limit(res: Response, key: string, max: number, windowSeconds = 900) {
     await this.limiter.limit(res, { key, max, windowSeconds, failClosed: true });
   }

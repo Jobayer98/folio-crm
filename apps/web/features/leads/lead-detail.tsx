@@ -23,10 +23,9 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
 const progress: LeadStatus[] = ["NEW", "CONTACTED", "QUALIFIED"];
 
 /**
- * Lead detail (Leads §J, wireframe C03). Open leads show a status control with only the allowed next steps
- * (BR-LEA-013), labelling steps back as corrections; final leads show a read-only banner (BR-LEA-015) with the
- * disqualification reason as text (AC-LEA-031). A Qualified lead offers Convert (M05-C03, WF-10); a converted lead's
- * banner links to the records it produced (BR-LEA-019).
+ * Lead detail. Open leads show a status control with only the allowed next steps (BR-LEA-013), labelling steps back as
+ * corrections; final leads show a read-only banner (BR-LEA-015) with the disqualification reason as text. A Qualified
+ * lead offers Convert; a converted lead's banner links to the records it produced (BR-LEA-019).
  */
 export function LeadDetail() {
   const workspaceId = useWorkspaceId();

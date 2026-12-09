@@ -26,7 +26,7 @@ const template = [
 ];
 const DATABASE = "folio_deal_moves_test";
 
-// M05-C04 integration against PostgreSQL and Redis; every response is validated against the bundled contract
+// Integration against PostgreSQL and Redis; every response is validated against the bundled contract
 // (TC-SAL-007). Covers TC-SAL-003 (move, close, reopen, version conflicts, history kinds and snapshots, rollback:
 // AC-SAL-020, 021, 025, 026, 028, 029 (stage-change part), 044, 048, 049), TC-SAL-006 (deal-won outbox: AC-SAL-030,
 // 031), TC-PLT-007 production (AC-PLT-015, outbox RLS and grants), the archive guards with real closes (AC-SAL-007,

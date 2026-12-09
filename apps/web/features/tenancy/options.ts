@@ -56,9 +56,9 @@ export function browserTimeZone() {
 }
 
 /**
- * Suggested phone country from the browser locale (Tenancy §J), or none. Only a region the person's language settings
- * name (such as "en-GB") counts: a bare language is not expanded to its most likely region ("en" would become the
- * United States), which suggested the wrong country to people outside it.
+ * Suggested phone country from the browser locale, or none. Only a region the person's language settings name (such as
+ * "en-GB") counts: a bare language is not expanded to its most likely region ("en" would become the United States),
+ * which suggested the wrong country to people outside it.
  */
 export function browserRegion(): string | null {
   for (const language of navigator.languages ?? [navigator.language]) {

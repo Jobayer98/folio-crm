@@ -50,15 +50,15 @@ const formField = (name: string): Field | "contacts" | undefined => {
   if (name.startsWith("contacts")) return "contacts";
   return (["title", "amount", "pipelineId", "stageId", "companyId", "expectedCloseDate"] as const).find((f) => f === name);
 };
-/** Active Open stages: where a deal can start (BR-SAL-001, AC-SAL-011). */
+/** Active Open stages: where a deal can start (BR-SAL-001). */
 const openStages = (pipeline: Pipeline | undefined) =>
   (pipeline?.stages ?? []).filter((stage) => stage.category === "OPEN" && stage.archivedAt === null);
 
 /**
- * Create and edit form for deals (Sales §G Input fields, D62): a title, an amount in the workspace currency and an Open
- * stage are required, marked `*`; company, contacts (one may be primary), owner and expected close date are optional.
- * A 40rem dialog from 768 px, full page below it. Editing changes title, amount, company and expected close date; a
- * closed deal's amount is read-only (BR-SAL-016). Owner changes use Reassign; contacts are managed on the deal.
+ * Create and edit form for deals: a title, an amount in the workspace currency and an Open stage are required, marked
+ * `*`; company, contacts (one may be primary), owner and expected close date are optional. A 40rem dialog from 768 px,
+ * full page below it. Editing changes title, amount, company and expected close date; a closed deal's amount is
+ * read-only (BR-SAL-016). Owner changes use Reassign; contacts are managed on the deal.
  */
 export function DealFormDialog({
   workspaceId,
@@ -143,7 +143,7 @@ export function DealFormDialog({
   );
 
   const fail = (field: Field, message: string, focus: boolean) => setError(field, { message }, { shouldFocus: focus });
-  // D55: checked on leaving a field, after the gesture that moved focus has finished.
+  // Checked on leaving a field, after the gesture that moved focus has finished.
   const checked = (field: Field, validate: (value: string) => true | string) =>
     register(field, {
       validate,

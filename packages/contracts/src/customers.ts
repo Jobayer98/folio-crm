@@ -2,8 +2,8 @@ import { getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } f
 import { z } from "zod";
 import { isPhoneRegion } from "./tenancy.js";
 
-// Browser-safe wire validation for Customers (Customers specification BR-CUS-010 to BR-CUS-015; validation
-// standards). The API re-validates with these same schemas; database constraints back the durable invariants.
+// Browser-safe wire validation for Customers (BR-CUS-010 to BR-CUS-015). The API re-validates with these same schemas;
+// database constraints back the durable invariants.
 
 const CONTROL = /[\p{Cc}\p{Cs}]/u;
 const SURROGATE = /\p{Cs}/u;
@@ -51,7 +51,7 @@ const domain = z
   })
   .nullable();
 
-/** BR-CUS-012: an absolute http or https URL. `javascript:`, `ftp:` and relative URLs are rejected (AC-CUS-006). */
+/** BR-CUS-012: an absolute http or https URL. `javascript:`, `ftp:` and relative URLs are rejected. */
 export function isWebsite(value: string) {
   if (value.length > 2048 || /[\s\p{Cc}]/u.test(value) || !/^https?:\/\//i.test(value)) return false;
   try {
@@ -204,7 +204,7 @@ export type CompanyStatus = (typeof companyStatuses)[number];
 
 const uuidText = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-/** The list query both record lists share (REQ-CUS-007, D57). Values arrive as strings. */
+/** The list query both record lists share. Values arrive as strings. */
 const listShape = {
   cursor: z.string().min(1).max(512).optional(),
   limit: limit.optional(),
@@ -229,11 +229,11 @@ const onePaging = <T extends { page?: number | undefined; cursor?: string | unde
   query.page === undefined || query.cursor === undefined;
 const pagingMessage = { message: "Use either page or cursor, not both.", path: ["page"] };
 
-/** `listCompanies` query string (REQ-CUS-007, D57). */
+/** `listCompanies` query string. */
 export const listCompaniesQuery = z.strictObject(listShape).refine(onePaging, pagingMessage);
 export type ListCompaniesQuery = z.infer<typeof listCompaniesQuery>;
 
-/** `listContacts` query string: the company list's filters plus `companyId` (Customers §G). */
+/** `listContacts` query string: the company list's filters plus `companyId`. */
 export const listContactsQuery = z
   .strictObject({
     ...listShape,
@@ -248,8 +248,8 @@ export type ListContactsQuery = z.infer<typeof listContactsQuery>;
 export type ContactSort = CompanySort;
 
 /**
- * BR-CUS-014, D03, validation standards: an email is trimmed and kept as typed for display; it must be at most 254
- * bytes and pass the practical syntax check. The database derives the lowercase form used for uniqueness.
+ * BR-CUS-014: an email is trimmed and kept as typed for display; it must be at most 254 bytes and pass the practical
+ * syntax check. The database derives the lowercase form used for uniqueness.
  */
 const email = z
   .string()
@@ -294,17 +294,17 @@ export const contactFieldRules = {
 };
 
 export const lastNameMessage = "Enter a last name.";
-/** BR-CUS-011, D62: the group rule "email or phone", reported under this key. */
+/** BR-CUS-011: the group rule "email or phone", reported under this key. */
 export const contactMethodField = "emailOrPhone";
 export const contactMethodMessage = "Enter an email address or a phone number.";
 
-/** D62: an email or a phone number is given (phone counts as typed; the server normalizes it). */
+/** An email or a phone number is given (phone counts as typed; the server normalizes it). */
 export const hasContactMethod = (input: { email?: string | null | undefined; phone?: string | null | undefined }) =>
   Boolean(input.email || input.phone?.trim());
 
 /**
- * `createContact` (BR-CUS-011 to BR-CUS-015, D62): a last name and an email or phone are required; every other field
- * is optional and may be omitted.
+ * `createContact` (BR-CUS-011 to BR-CUS-015): a last name and an email or phone are required; every other field is
+ * optional and may be omitted.
  */
 export const createContactInput = z
   .strictObject({
@@ -322,7 +322,7 @@ export type CreateContactInput = z.infer<typeof createContactInput>;
 
 /**
  * `updateContact`: expectedVersion plus at least one change. The last name can change but never be cleared; the
- * email-or-phone rule is checked against the stored contact (D62).
+ * email-or-phone rule is checked against the stored contact.
  */
 export const updateContactInput = z
   .strictObject({
@@ -346,7 +346,7 @@ export const restoreContactInput = restoreCompanyInput;
 export const archiveContactQuery = archiveCompanyQuery;
 
 /** A contact's display name: first and last name; the first name may be absent (BR-CUS-011). Contacts created before
- * D62 may have no last name either. */
+ * May have no last name either. */
 export function contactName(contact: { firstName: string | null; lastName: string | null }) {
   return [contact.firstName, contact.lastName].filter(Boolean).join(" ");
 }
@@ -368,7 +368,7 @@ export const recordFields = {
   page: listShape.page,
 };
 
-/** The most duplicate hints any hint operation returns (Customers §G, Leads §G). */
+/** The most duplicate hints any hint operation returns. */
 export const duplicateHintLimit = 5;
 
 const hintId = z
@@ -386,7 +386,7 @@ const hintText = (max: number) =>
     .optional();
 
 /**
- * `findDuplicateContacts` and `findDuplicateLeads` query string (REQ-CUS-006, REQ-LEA-006): an email, a phone or both.
+ * `findDuplicateContacts` and `findDuplicateLeads` query string: an email, a phone or both.
  * Values are matched, not validated as fields: hints run while typing, so a value that is not yet a valid email or
  * phone simply matches nothing.
  */
@@ -405,7 +405,7 @@ export type FindDuplicatePeopleQuery = z.infer<typeof findDuplicatePeopleQuery>;
 export const findDuplicateContactsQuery = findDuplicatePeopleQuery;
 export type FindDuplicateContactsQuery = FindDuplicatePeopleQuery;
 
-/** `findDuplicateCompanies` query string (REQ-CUS-006): a name, a domain or both. */
+/** `findDuplicateCompanies` query string: a name, a domain or both. */
 export const findDuplicateCompaniesQuery = z
   .strictObject({
     name: hintText(200),

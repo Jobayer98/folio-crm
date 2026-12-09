@@ -4,7 +4,7 @@ import { and, eq, inArray, type SQL } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
 import { visibilityScope, type ActorContext } from "../tenancy/public.js";
 
-/** A company or contact as another context may show it (Customers §H `summaries`). */
+/** A company or contact as another context may show it (`summaries`). */
 export type CustomerSummary =
   | { id: string; restricted: false; name: string; archived: boolean }
   | { id: string; restricted: true };
@@ -15,9 +15,9 @@ export interface CustomerIds {
 }
 
 /**
- * Customers §H: display names and archived flags for the records the actor can see, inside the caller's unit of
- * work (RLS confines it to the workspace). Any other ID, missing or hidden, gets the same restricted marker, so the
- * answer never tells the two apart.
+ * Display names and archived flags for the records the actor can see, inside the caller's unit of work (RLS confines it
+ * to the workspace). Any other ID, missing or hidden, gets the same restricted marker, so the answer never tells the
+ * two apart.
  */
 export async function summaries(tx: Transaction, actor: ActorContext, ids: CustomerIds) {
   const scope = await visibilityScope(tx, actor);
@@ -46,7 +46,7 @@ export async function summaries(tx: Transaction, actor: ActorContext, ids: Custo
   return { companies: companyMap, contacts: contactMap };
 }
 
-/** Customers §H: not found (404) unless every ID exists in the workspace and is visible to the actor. */
+/** Not found (404) unless every ID exists in the workspace and is visible to the actor. */
 export async function assertVisible(tx: Transaction, actor: ActorContext, ids: CustomerIds) {
   const found = await summaries(tx, actor, ids);
   for (const summary of [...found.companies.values(), ...found.contacts.values()]) {

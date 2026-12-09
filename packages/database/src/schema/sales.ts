@@ -20,14 +20,13 @@ import {
 import { companies, contacts } from "./customers.js";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
-// Sales-owned tables (Sales specification §F). M05-C01 added pipelines and stages; M05-C02 adds deals, deal contacts and
-// the append-only deal history (D64). Row-level security, the app-role grants (no DELETE on pipelines, stages and deals,
-// BR-SAL-026; insert and read only on history, BR-SAL-025), the fixed-category trigger (BR-SAL-010), the history's
-// refusing trigger and the deferrable position exclusion live in the hand-written migrations 0015 and 0017. Foreign
-// keys to Tenancy and Customers grant integrity, never access (D14).
+// Sales-owned tables: pipelines, stages, deals, deal contacts and the append-only deal history. Row-level security, the
+// app-role grants (no DELETE on pipelines, stages and deals, BR-SAL-026; insert and read only on history, BR-SAL-025),
+// the fixed-category trigger (BR-SAL-010), the history's refusing trigger and the deferrable position exclusion live in
+// the hand-written migrations 0015 and 0017. Foreign keys to Tenancy and Customers grant integrity, never access.
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
-/** Trimmed, 1–max code points, no control characters (validation standards). */
+/** Trimmed, 1–max code points, no control characters. */
 const textBounds = (column: unknown, max: number) =>
   sql`char_length(${column}) between 1 and ${sql.raw(String(max))} and ${column} !~ '^[[:space:]]|[[:space:]]$' and ${column} !~ '[[:cntrl:]]'`;
 
@@ -76,8 +75,7 @@ export const pipelineStages = pgTable(
   },
   (t) => [
     unique("pipeline_stages_tenant_key").on(t.workspaceId, t.id),
-    // The deals foreign key (M05-C02) names the pipeline too, so a deal's stage always belongs to its pipeline
-    // (BR-SAL-002).
+    // The deals foreign key names the pipeline too, so a deal's stage always belongs to its pipeline (BR-SAL-002).
     unique("pipeline_stages_pipeline_key").on(t.workspaceId, t.pipelineId, t.id),
     foreignKey({
       name: "pipeline_stages_pipeline_fk",
@@ -157,8 +155,8 @@ export const deals = pgTable(
     check("deals_closing_amount_bounds", amountBounds(t.closingAmount)),
     check("deals_lost_reason_bounds", sql`char_length(${t.lostReason}) between 1 and 500`),
     check("deals_version_positive", sql`${t.version} >= 1`),
-    // Sales §F (M05-C04): a closed deal has a close time and a closing amount, an open one neither; a loss reason only
-    // on a closed deal. Whether the stage is Won or Lost is checked by the service, which locks the stage.
+    // A closed deal has a close time and a closing amount, an open one neither; a loss reason only on a closed deal.
+    // Whether the stage is Won or Lost is checked by the service, which locks the stage.
     check("deals_close_fields", sql`(${t.closedAt} is null) = (${t.closingAmount} is null)`),
     check("deals_lost_reason_closed", sql`${t.lostReason} is null or ${t.closedAt} is not null`),
   ],
@@ -246,7 +244,7 @@ export const dealHistory = pgTable(
     check("deal_history_category", sql`${t.toCategory} in ('OPEN', 'WON', 'LOST')`),
     check("deal_history_probability", sql`${t.toProbability} between 0 and 100`),
     check("deal_history_amount_bounds", amountBounds(t.amount)),
-    // §F: previous amount exactly for AMOUNT_CHANGED; closing amount exactly for WON and LOST; reason exactly for LOST.
+    // Previous amount exactly for AMOUNT_CHANGED; closing amount exactly for WON and LOST; reason exactly for LOST.
     check("deal_history_previous_amount", sql`(${t.kind} = 'AMOUNT_CHANGED') = (${t.previousAmount} is not null)`),
     check("deal_history_closing_amount", sql`(${t.kind} in ('WON', 'LOST')) = (${t.closingAmount} is not null)`),
     check("deal_history_lost_reason", sql`(${t.kind} = 'LOST') = (${t.lostReason} is not null)`),

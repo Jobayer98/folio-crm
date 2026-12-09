@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./split-screen.css";
 
 /**
- * Product messaging for the brand panel, one per screen. It describes only what ships today (M02 to M05) and facts
- * the backend enforces (reset links last 30 minutes and work once); no claims, customers or figures.
+ * Product messaging for the brand panel, one per screen. It describes only shipped features and facts the backend
+ * enforces (reset links last 30 minutes and work once); no claims, customers or figures.
  */
 const brandMessages = {
   entry: {

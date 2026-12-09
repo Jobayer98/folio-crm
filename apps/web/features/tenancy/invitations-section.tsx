@@ -15,7 +15,7 @@ import { useInvitations, useTenancyCommand } from "./queries";
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-/** Settings → Invitations, a section of Members for Owner and Admin (Tenancy §J): pending list, Resend, Revoke. */
+/** Settings → Invitations, a section of Members for Owner and Admin: pending list, Resend, Revoke. */
 export function InvitationsSection({
   workspaceId,
   callerRole,
@@ -57,7 +57,7 @@ export function InvitationsSection({
               key={invitation.invitationId}
               invitation={invitation}
               workspaceId={workspaceId}
-              // Resending an Admin invitation is inviting as Admin: Owner only (BR-TEN-014, D47).
+              // Resending an Admin invitation is inviting as Admin: Owner only (BR-TEN-014).
               canResend={invitation.role !== "ADMIN" || callerRole === "OWNER"}
               onDone={onDone}
             />
@@ -156,7 +156,7 @@ function InvitationRow({
   );
 }
 
-/** Invite form (REQ-TEN-005): Owners offer Admin, Manager and Rep; Admins offer Manager and Rep (BR-TEN-014). */
+/** Invite form: Owners offer Admin, Manager and Rep; Admins offer Manager and Rep (BR-TEN-014). */
 export function InviteDialog({
   open,
   onOpenChange,

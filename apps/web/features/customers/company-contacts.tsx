@@ -12,9 +12,9 @@ import { ContactFormDialog } from "./contact-form";
 import { useCompanyContacts } from "./queries";
 
 /**
- * A company's contacts (Customers §J, wireframe C02 panel 2): the active contacts the viewer can see, 20 at a time,
- * with no count anywhere, so the hidden ones are never hinted at (AC-CUS-014). "New contact" pre-selects the company
- * while it is active (a new link to an archived company is refused, AC-CUS-020).
+ * A company's contacts: the active contacts the viewer can see, 20 at a time, with no count anywhere, so the hidden
+ * ones are never hinted at. "New contact" pre-selects the company while it is active (a new link to an archived company
+ * is refused).
  */
 export function CompanyContacts({
   workspaceId,

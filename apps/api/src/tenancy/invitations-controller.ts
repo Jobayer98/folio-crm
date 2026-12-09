@@ -24,7 +24,7 @@ import {
   InvitationTokenInput,
 } from "./types.js";
 
-/** Invitation management inside a workspace (REQ-TEN-005, 006). Every route runs the workspace pipeline first. */
+/** Invitation management inside a workspace. Every route runs the workspace pipeline first. */
 @ApiTags("tenancy")
 @Controller("api/v1/workspaces/:workspaceId/invitations")
 export class InvitationsController {
@@ -94,8 +94,8 @@ export class InvitationsController {
 }
 
 /**
- * Pre-membership invitation routes (REQ-TEN-007): the caller has no membership yet, so there is no workspace
- * pipeline. Origin and CSRF, then authentication, are checked here before anything else, as for createWorkspace.
+ * Pre-membership invitation routes: the caller has no membership yet, so there is no workspace pipeline. Origin and
+ * CSRF, then authentication, are checked here before anything else, as for createWorkspace.
  */
 @ApiTags("tenancy")
 @Controller("api/v1/invitations")

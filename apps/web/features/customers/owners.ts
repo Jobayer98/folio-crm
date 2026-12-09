@@ -8,9 +8,9 @@ export interface OwnerOption {
 }
 
 /**
- * Members the caller may choose as a record's owner (BR-CUS-015, REQ-CUS-004). A convenience only: the server checks
- * every choice. Owner and Admin: every active member; Manager: themselves plus active members of the teams they
- * manage; Rep: nobody but themselves (the field is shown read-only). `unassigned` is offered to Owner and Admin.
+ * Members the caller may choose as a record's owner (BR-CUS-015). A convenience only: the server checks every choice.
+ * Owner and Admin: every active member; Manager: themselves plus active members of the teams they manage; Rep: nobody
+ * but themselves (the field is shown read-only). `unassigned` is offered to Owner and Admin.
  */
 export function useOwnerOptions(workspaceId: string) {
   const membership = useMembership(workspaceId);

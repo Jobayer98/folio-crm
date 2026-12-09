@@ -12,7 +12,7 @@ const one = (workspaceId: string, pipelineId: string) => `${base(workspaceId)}/$
 const stage = (workspaceId: string, pipelineId: string, stageId: string) => `${one(workspaceId, pipelineId)}/stages/${stageId}`;
 
 /**
- * Pipelines and stages (Sales §G) through the shared workspace transport: CSRF, session restore, standard errors.
+ * Pipelines and stages through the shared workspace transport: CSRF, session restore, standard errors.
  * Every stage command sends the pipeline's version, which guards the pipeline and all its stages.
  */
 export const pipelinesApi = {
@@ -72,7 +72,7 @@ export type DealRef = Pick<Deal, "id" | "version">;
 export const pageSizes = [20, 30, 50] as const;
 export type PageSize = (typeof pageSizes)[number];
 
-/** Deal list filters as they appear in the URL (REQ-SAL-012: pipeline, stage, state, owner, text, archived). */
+/** Deal list filters as they appear in the URL (pipeline, stage, state, owner, text, archived). */
 export interface DealFilters {
   q: string;
   pipelineId: string;
@@ -83,14 +83,14 @@ export interface DealFilters {
   sort: "createdAt" | "updatedAt" | "title" | "amount";
   direction: "asc" | "desc";
   limit: PageSize;
-  /** 1-based page number (D61). */
+  /** 1-based page number. */
   page: number;
 }
 
 const deals = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/deals`;
 const deal = (workspaceId: string, dealId: string) => `${deals(workspaceId)}/${dealId}`;
 
-/** Deals (Sales §G) through the shared workspace transport. Every command sends the deal's version. */
+/** Deals through the shared workspace transport. Every command sends the deal's version. */
 export const dealsApi = {
   list: (workspaceId: string, filters: DealFilters, signal?: AbortSignal) => {
     const params = new URLSearchParams({
@@ -123,13 +123,13 @@ export const dealsApi = {
       method: "PUT",
       body: { expectedVersion: target.version, isPrimary, relationshipLabel },
     }).then((r) => r.data),
-  /** `moveDeal`: an Open target moves the deal; a Won or Lost target closes it (M05-C04). */
+  /** `moveDeal`: an Open target moves the deal; a Won or Lost target closes it. */
   move: (workspaceId: string, target: DealRef, body: MoveDealBody) =>
     request<Schema["DealResponse"]>(`${deal(workspaceId, target.id)}/move`, {
       method: "POST",
       body: { expectedVersion: target.version, ...body },
     }).then((r) => r.data),
-  /** `reorderDeal`: a new place within the deal's own stage (M05-C05). */
+  /** `reorderDeal`: a new place within the deal's own stage. */
   reorder: (workspaceId: string, target: DealRef, neighbours: Neighbours) =>
     request<Schema["DealResponse"]>(`${deal(workspaceId, target.id)}/reorder`, {
       method: "POST",
@@ -148,7 +148,7 @@ export const dealsApi = {
     }),
 };
 
-/** The board (Sales §G `getBoard`, M05-C05): every column, or one column's next page. */
+/** The board (`getBoard`): every column, or one column's next page. */
 export const boardApi = {
   get: (
     workspaceId: string,

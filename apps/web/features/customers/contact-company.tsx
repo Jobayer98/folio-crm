@@ -4,8 +4,8 @@ import type { Contact } from "./api";
 
 /**
  * A contact's company as the viewer may see it (BR-CUS-020): a link when visible, marked when archived (BR-CUS-016),
- * "Restricted company" with no name or link when it is outside the viewer's scope (AC-CUS-013), "—" when there is
- * none. `plain` renders text only, for compact rows.
+ * "Restricted company" with no name or link when it is outside the viewer's scope, "—" when there is none. `plain`
+ * renders text only, for compact rows.
  */
 export function ContactCompany({ workspaceId, contact, plain }: { workspaceId: string; contact: Contact; plain?: boolean }) {
   if (contact.companyRestricted) return <span className="text-ink-muted italic">Restricted company</span>;

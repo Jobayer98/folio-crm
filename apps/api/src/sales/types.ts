@@ -1,7 +1,7 @@
 import { stageCategories } from "@folio/contracts/sales";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
-// Swagger mirrors of docs/openapi/modules/sales/schemas.yaml for the D13 migration bridge (pnpm api:check).
+// Swagger mirrors of docs/openapi/modules/sales/schemas.yaml for the migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/sales, not these classes.
 const uuid = { type: String, format: "uuid" } as const;
 const instant = { type: String, format: "date-time" } as const;
@@ -68,7 +68,7 @@ export class RestoreStageInput {
   @ApiProperty(version) expectedVersion!: number;
 }
 
-// Deals (M05-C02).
+// Deals.
 const amountOut = { type: String, pattern: String.raw`^(0|[1-9][0-9]{0,15})\.[0-9]{2}$` };
 const amountIn = { type: String, pattern: String.raw`^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$` };
 const nullableUuid = { type: String, format: "uuid", nullable: true } as const;
@@ -179,7 +179,7 @@ export class PutDealContactInput {
 export class RestoreDealInput {
   @ApiProperty(version) expectedVersion!: number;
 }
-/** `moveDeal` (M05-C04): closingAmount for a Won or Lost target only; lostReason required for a Lost target. */
+/** `moveDeal`: closingAmount for a Won or Lost target only; lostReason required for a Lost target. */
 export class MoveDealInput {
   @ApiProperty(version) expectedVersion!: number;
   @ApiProperty(uuid) targetStageId!: string;
@@ -188,13 +188,13 @@ export class MoveDealInput {
   @ApiPropertyOptional(uuid) afterDealId?: string;
   @ApiPropertyOptional(uuid) beforeDealId?: string;
 }
-/** `reorderDeal` (M05-C05): the cards above and below the new place; at least one. */
+/** `reorderDeal`: the cards above and below the new place; at least one. */
 export class ReorderDealInput {
   @ApiProperty(version) expectedVersion!: number;
   @ApiPropertyOptional(uuid) afterDealId?: string;
   @ApiPropertyOptional(uuid) beforeDealId?: string;
 }
-/** `reopenDeal` (M05-C04): an active Open stage of the deal's pipeline. */
+/** `reopenDeal`: an active Open stage of the deal's pipeline. */
 export class ReopenDealInput {
   @ApiProperty(version) expectedVersion!: number;
   @ApiProperty(uuid) targetStageId!: string;
@@ -227,7 +227,7 @@ export class DealHistoryResponse {
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
 }
 
-// The board (M05-C05).
+// The board.
 export class BoardDeal {
   @ApiProperty(uuid) id!: string;
   @ApiProperty(title) title!: string;

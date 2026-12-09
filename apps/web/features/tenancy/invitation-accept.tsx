@@ -10,9 +10,9 @@ import { roleLabel } from "./labels";
 type Preview = Schema["InvitationPreview"];
 
 /**
- * Accept invitation (Tenancy §J, WF-02 steps 4–6). The secret stays in the URL fragment, which never reaches a server
- * log, and is posted only to preview and accept. A signed-out invitee is sent to sign in with the token still in a
- * fragment; nothing is written to browser storage. The preview names the workspace before anyone joins (US-TEN-005).
+ * Accept invitation. The secret stays in the URL fragment, which never reaches a server log, and is posted only to
+ * preview and accept. A signed-out invitee is sent to sign in with the token still in a fragment; nothing is written to
+ * browser storage. The preview names the workspace before anyone joins.
  */
 export function InvitationAccept() {
   const router = useRouter();

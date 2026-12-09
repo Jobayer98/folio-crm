@@ -58,10 +58,10 @@ const formField = (name: string): Field | undefined =>
   name === "ownerMembershipId" ? "owner" : fields.find((field) => field === name);
 
 /**
- * Capture and edit form for leads (Leads §J, wireframe C03): a 40rem dialog from 768 px, full page below it. Required
- * (BR-LEA-010, D62): the last name, marked `*`, and an email or phone, marked as one required group; the company name
- * is optional (B2C leads have none). Fields are checked on leaving them against the shared contract; server field
- * errors land on the same fields. Editing never changes status or owner.
+ * Capture and edit form for leads: a 40rem dialog from 768 px, full page below it. Required (BR-LEA-010): the last
+ * name, marked `*`, and an email or phone, marked as one required group; the company name is optional (B2C leads have
+ * none). Fields are checked on leaving them against the shared contract; server field errors land on the same fields.
+ * Editing never changes status or owner.
  */
 export function LeadFormDialog({
   workspaceId,
@@ -81,7 +81,7 @@ export function LeadFormDialog({
   const defaultRegion = settings.data?.defaultPhoneRegion ?? "";
   const editing = Boolean(lead);
   const [failure, setFailure] = useState<unknown>(null);
-  // D62: the email-or-phone group's error (it belongs to neither field alone).
+  // The email-or-phone group's error (it belongs to neither field alone).
   const [methodError, setMethodError] = useState<string>();
   const {
     register,
@@ -93,7 +93,7 @@ export function LeadFormDialog({
     trigger,
     formState: { errors, dirtyFields },
   } = useForm<Values>({ defaultValues: fromLead(lead, defaultRegion) });
-  // REQ-LEA-006: look-alike leads and contacts by email or phone while the dialog is open.
+  // Look-alike leads and contacts by email or phone while the dialog is open.
   const [hintEmail, hintPhone, hintRegion] = useWatch({ control, name: ["email", "phone", "phoneRegion"] });
   const hintInput = open ? personHintInput(hintEmail, hintPhone, hintRegion) : null;
 
@@ -112,7 +112,7 @@ export function LeadFormDialog({
   );
 
   const fail = (field: Field, message: string, focus: boolean) => setError(field, { message }, { shouldFocus: focus });
-  // D55: checked on leaving a field, after the gesture that moved focus has finished.
+  // Checked on leaving a field, after the gesture that moved focus has finished.
   const checked = (field: Field, validate: (value: string) => true | string) =>
     register(field, {
       validate,
@@ -126,7 +126,7 @@ export function LeadFormDialog({
 
   const submit = handleSubmit((values) => {
     setFailure(null);
-    // D62: a last name, and an email or phone. Leads created before D62 are completed when edited.
+    // A last name, and an email or phone. Older leads without them are completed when edited.
     if (!values.lastName.trim()) return fail("lastName", lastNameMessage, true);
     if (!values.email.trim() && !values.phone.trim()) {
       setMethodError(contactMethodMessage);

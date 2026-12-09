@@ -18,8 +18,8 @@ export interface ReassignCommand<T> {
 }
 
 /**
- * Reassign a company, contact, lead or deal (REQ-CUS-004, BR-SAL-021). Offers only owners the caller may choose; never
- * the caller for an unassigned record. Failures, such as a member who left the caller's scope (AC-CUS-016), show in place.
+ * Reassign a company, contact, lead or deal (BR-SAL-021). Offers only owners the caller may choose; never the caller
+ * for an unassigned record. Failures, such as a member who left the caller's scope, show in place.
  */
 export function ReassignDialog<T>({
   workspaceId,
@@ -42,7 +42,7 @@ export function ReassignDialog<T>({
   onClose: () => void;
   save: ReassignCommand<T>;
   onDone: (saved: T) => void;
-  /** "Assign" for a record that has no owner yet (Leads wireframe C03); "Reassign" otherwise. */
+  /** "Assign" for a record that has no owner yet; "Reassign" otherwise. */
   verb?: "Assign" | "Reassign";
 }) {
   const owners = useOwnerOptions(workspaceId);

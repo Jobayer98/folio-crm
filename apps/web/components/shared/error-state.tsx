@@ -2,7 +2,7 @@ import { CircleAlert, TriangleAlert } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { Button } from "../ui/button";
 
-/** Inline error with a recovery action and the request reference support can trace (Platform §J). */
+/** Inline error with a recovery action and the request reference support can trace. */
 export function ErrorState({
   message,
   requestId,

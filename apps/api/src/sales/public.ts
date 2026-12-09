@@ -1,11 +1,11 @@
-// Sales' public interface (Sales specification §H). Other contexts import only from here (D14).
+// Sales' public interface. Other contexts import only from here.
 import type { Transaction } from "../platform/public.js";
 import type { ActorContext } from "../tenancy/public.js";
 import { createDealIn, dealWonEvent } from "./deals.js";
 
 /**
- * `EVT-sales.deal-won.v1` (event catalog, REQ-SAL-009): written to the Platform outbox in every transaction that closes
- * a deal as Won. Payload `{dealId, stageHistorySequence}`. Consumed by Engagement in M07.
+ * `EVT-sales.deal-won.v1`: written to the Platform outbox in every transaction that closes a deal as Won. Payload
+ * `{dealId, stageHistorySequence}`. Consumers must deduplicate: a reopened deal can be won again.
  */
 export { dealWonEvent };
 export interface DealWonPayloadV1 {
@@ -14,11 +14,11 @@ export interface DealWonPayloadV1 {
 }
 
 /**
- * Sales §H `createDealForConversion` (REQ-SAL-010, M05-C03): the same rules as `createDeal` inside the caller's unit of
- * work: an active Open stage of the pipeline (400 STAGE_NOT_OPEN, STAGE_ARCHIVED, STAGE_NOT_IN_PIPELINE), visible and
- * active company and contact, the CREATED history entry, `deal.created` audit and the currency lock if it is the first
- * deal. The converted contact is the primary contact. `owner` is the lead's owner, already checked to be active by the
- * caller (BR-LEA-017). Returns the deal ID.
+ * `createDealForConversion`: the same rules as `createDeal` inside the caller's unit of work: an active Open stage of
+ * the pipeline (400 STAGE_NOT_OPEN, STAGE_ARCHIVED, STAGE_NOT_IN_PIPELINE), visible and active company and contact, the
+ * CREATED history entry, `deal.created` audit and the currency lock if it is the first deal. The converted contact is
+ * the primary contact. `owner` is the lead's owner, already checked to be active by the caller (BR-LEA-017). Returns
+ * the deal ID.
  */
 export async function createDealForConversion(
   tx: Transaction,

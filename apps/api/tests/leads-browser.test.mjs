@@ -14,7 +14,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 const widths = [320, 375, 768, 1024, 1440];
 const xss = "<img src=x onerror=alert(1)>";
 
-// TC-LEA-008 Browser, M04-C03: leads list, detail, form, status control, assign, disqualify and archive in Chromium
+// TC-LEA-008 Browser: leads list, detail, form, status control, assign, disqualify and archive in Chromium
 // at 320–1440 px. Happy paths and the failure states: the empty form (AC-LEA-002), field errors on leaving a field,
 // a stale status change, the disqualification reason's bounds (AC-LEA-009), final leads read-only (AC-LEA-013),
 // no self-claim offered (AC-LEA-011), a Rep without assign or archive (AC-LEA-012), a hidden lead, markup as text

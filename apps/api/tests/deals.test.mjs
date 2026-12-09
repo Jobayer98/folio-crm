@@ -24,7 +24,7 @@ const template = [
   { name: "Lost", category: "LOST", probability: 0 },
 ];
 
-// M05-C02 integration against PostgreSQL and Redis; every response is validated against the bundled contract
+// Integration against PostgreSQL and Redis; every response is validated against the bundled contract
 // (TC-SAL-007). Covers TC-SAL-002 (create, edit, contacts, currency lock: AC-SAL-010 to 013, 015, 018, 051), TC-SAL-005
 // (visibility, cross-tenant IDs, owners: AC-SAL-014, 016, 017, 019, the read part of 035), the CREATED and
 // AMOUNT_CHANGED parts of TC-SAL-003 (AC-SAL-048, 049), TC-SAL-009 (AC-SAL-046, 047), the open-deal guards of
@@ -89,7 +89,7 @@ test("Deals against PostgreSQL and Redis", async (t) => {
   const archiveStage = (as, p, stageId, version) =>
     call("DELETE", T.stage, { path: `${at(T.stage, { pipelineId: p.id, stageId })}?expectedVersion=${version}`, as });
   const pipelineVersion = async (id) => (await admin.query("select version from pipelines where id = $1", [id])).rows[0].version;
-  /** Closes a deal as Won through SQL, as M05-C04's close will; used where a closed deal is the precondition. */
+  /** Closes a deal as Won through SQL; used where a closed deal is the precondition. */
   const closeWon = (dealId, p = pipeline) =>
     admin.query("update deals set stage_id = $2, closed_at = now(), closing_amount = amount where id = $1", [dealId, p.stage("Won").id]);
 

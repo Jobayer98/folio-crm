@@ -21,9 +21,9 @@ const T = {
   leadHints: `${W}/leads/duplicates`,
 };
 
-// M04-C04 permission regression across Customers and Leads (Customers §I, Leads §I, domain model §4). For each role
+// Permission regression across Customers and Leads (Customers §I, Leads §I, domain model §4). For each role
 // (Owner, Admin, Manager, Rep) and each record owner (the Manager, a Rep in the Manager's team, a Rep outside it,
-// nobody), every M04 operation is run on a fresh record and its status compared with the specification's tables. A
+// nobody), every operation is run on a fresh record and its status compared with the specification's tables. A
 // refused operation must leave the record unchanged. Complements TC-CUS-003, TC-LEA-003 and TC-LEA-004, which test
 // each rule once; this matrix guards every combination against regressions in later milestones.
 test("M04 permission regression: every role, record owner and operation", async (t) => {

@@ -24,8 +24,7 @@ import { useContact } from "./queries";
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /**
- * Contact detail (Customers §J, wireframe C02). The company shows per BR-CUS-020; values render as text and long
- * values wrap (AC-CUS-026, AC-CUS-028). Deals (M05) and the timeline (M06) arrive with their milestones.
+ * Contact detail. The company shows per BR-CUS-020; values render as text and long values wrap.
  */
 export function ContactDetail() {
   const workspaceId = useWorkspaceId();

@@ -10,7 +10,7 @@ const T = {
   restore: "/api/v1/workspaces/{workspaceId}/companies/{companyId}/restore",
 };
 
-// M04-C01 integration against PostgreSQL and Redis. Every response is validated against the bundled contract by the
+// Integration against PostgreSQL and Redis. Every response is validated against the bundled contract by the
 // client (TC-CUS-006). Covers TC-CUS-001 (create, edit, boundaries, normalization), TC-CUS-003 (visibility, unassigned,
 // reassignment), TC-CUS-004 (cross-tenant IDs, RLS with the app role), TC-CUS-008 (audit) for companies.
 test("Companies against PostgreSQL and Redis", async (t) => {

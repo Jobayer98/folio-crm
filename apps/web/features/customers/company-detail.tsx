@@ -24,8 +24,8 @@ import { useCompany } from "./queries";
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /**
- * Company detail (Customers §J, wireframes C01 and C02). Values render as text; long values wrap (AC-CUS-026,
- * AC-CUS-028). The Contacts section lists only the contacts the viewer can see (AC-CUS-014).
+ * Company detail. Values render as text and long values wrap. The Contacts section lists only the contacts the viewer
+ * can see.
  */
 export function CompanyDetail() {
   const workspaceId = useWorkspaceId();

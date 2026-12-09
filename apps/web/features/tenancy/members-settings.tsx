@@ -40,7 +40,7 @@ function canDeactivate(me: Me, target: Member) {
 const failureOf = (error: unknown) =>
   error ? { message: failureMessage(error), requestId: error instanceof ApiFailure ? error.requestId : undefined } : null;
 
-/** Settings → Members (Tenancy §J): everyone reads; Owner and Admin change roles, deactivate and invite. */
+/** Settings → Members: everyone reads; Owner and Admin change roles, deactivate and invite. */
 export function MembersSettings() {
   const workspaceId = useWorkspaceId();
   const membership = useMembership(workspaceId);

@@ -30,7 +30,7 @@ class EmptyQuery implements PipeTransform {
   }
 }
 
-/** Probes the process's shared pool and Redis client (D22), so readiness reflects what requests actually use. */
+/** Probes the process's shared pool and Redis client, so readiness reflects what requests actually use. */
 @Injectable()
 class Readiness {
   private pending?: Promise<boolean>;

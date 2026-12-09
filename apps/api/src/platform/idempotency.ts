@@ -29,10 +29,10 @@ function canonical(value: unknown): string {
 }
 
 /**
- * Runs `command` at most once per scope, operation and key (Platform §4, REQ-PLT-004). Must be called inside the
- * command's transaction, whose context admits the scope's rows under RLS. Concurrent duplicates wait on an advisory
- * lock; a repeat with the same fingerprint returns the stored status and body; a different fingerprint is refused.
- * A command that throws leaves no key row, because the row is written in the same transaction.
+ * Runs `command` at most once per scope, operation and key. Must be called inside the command's transaction, whose
+ * context admits the scope's rows under RLS. Concurrent duplicates wait on an advisory lock; a repeat with the same
+ * fingerprint returns the stored status and body; a different fingerprint is refused. A command that throws leaves no
+ * key row, because the row is written in the same transaction.
  */
 export async function idempotent<T>(
   tx: Transaction,

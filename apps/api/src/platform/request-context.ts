@@ -9,9 +9,9 @@ interface RequestContext {
 const store = new AsyncLocalStorage<RequestContext>();
 
 /**
- * Platform §3 (REQ-PLT-003). Every request gets a new UUID v4, returned in `X-Request-Id` and used in error bodies
- * and audit entries. An inbound `X-Request-Id` is never adopted yet: only a trusted proxy may supply one, and the
- * trusted-proxy list (D23) is not configured before deployment (AC-PLT-014, TM-17).
+ * Every request gets a new UUID v4, returned in `X-Request-Id` and used in error bodies and audit entries. An inbound
+ * `X-Request-Id` is never adopted yet: only a trusted proxy may supply one, and the trusted-proxy list is not
+ * configured before deployment.
  */
 export const assignRequestId: RequestHandler = (_req, res, next) => {
   const requestId = randomUUID();
@@ -19,7 +19,7 @@ export const assignRequestId: RequestHandler = (_req, res, next) => {
   store.run({ requestId }, next);
 };
 
-/** The current request's ID, or undefined outside a request (jobs set their own correlation in M07). */
+/** The current request's ID, or undefined outside a request. */
 export function currentRequestId(): string | undefined {
   return store.getStore()?.requestId;
 }

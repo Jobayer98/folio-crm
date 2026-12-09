@@ -26,7 +26,7 @@ export function salesFailure(error: unknown): { message: string; requestId?: str
 
 const formatters = new Map<string, Intl.NumberFormat>();
 /**
- * An amount in the workspace currency with locale formatting (Sales §J). Decimal strings are formatted as strings, so
+ * An amount in the workspace currency with locale formatting. Decimal strings are formatted as strings, so
  * 9999999999999999.99 keeps every digit (a JavaScript number would round it).
  */
 export function formatMoney(amount: string | number, currency: string): string {

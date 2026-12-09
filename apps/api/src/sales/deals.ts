@@ -89,7 +89,7 @@ interface ContactLink {
   relationshipLabel: string | null;
 }
 
-/** A deal as the API returns it (docs/openapi/modules/sales/schemas.yaml#/Deal). */
+/** A deal as the API returns it. */
 export interface DealView {
   id: string;
   title: string;
@@ -165,11 +165,10 @@ const validSortValue: Record<DealSort, (value: string) => boolean> = {
 };
 
 /**
- * Deals (Sales REQ-SAL-004, 005, 008, 011; M05-C02). Every statement runs in the workspace's unit of work, so RLS
- * confines it to that workspace; a deal outside the caller's scope looks missing (404). Lock order (Sales §F): the
- * pipeline (shared, so pipeline configuration waits for deal changes and the other way round), then the stage when a
- * deal is placed in it, then the deal. Every change writes its audit entry, and every lifecycle change its history
- * entry (BR-SAL-024), in the same transaction.
+ * Deals. Every statement runs in the workspace's unit of work, so RLS confines it to that workspace; a deal outside the
+ * caller's scope looks missing (404). Lock order: the pipeline (shared, so pipeline configuration waits for deal
+ * changes and the other way round), then the stage when a deal is placed in it, then the deal. Every change writes its
+ * audit entry, and every lifecycle change its history entry (BR-SAL-024), in the same transaction.
  */
 @Injectable()
 export class Deals {
@@ -207,7 +206,7 @@ export class Deals {
           isNotNull(deals.closedAt),
           sql`exists (select 1 from ${pipelineStages} where ${pipelineStages.id} = ${deals.stageId} and ${pipelineStages.category} = ${category})`,
         );
-      // The same conditions bound the page and the total, so the total counts only deals the viewer may see (D61).
+      // The same conditions bound the page and the total, so the total counts only deals the viewer may see.
       const matching = and(
         eq(deals.workspaceId, caller.workspaceId),
         inScope(scope),
@@ -253,7 +252,7 @@ export class Deals {
     return { data: (await this.views(actor, loaded))[0] };
   }
 
-  /** REQ-SAL-004, REQ-SAL-011, BR-SAL-014 to BR-SAL-017, BR-SAL-021, BR-SAL-024, BR-SAL-027. */
+  /** Creation rules: BR-SAL-014 to BR-SAL-017, BR-SAL-021, BR-SAL-024, BR-SAL-027. */
   async create(actor: ActorContext, input: CreateDealInput) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
@@ -266,7 +265,7 @@ export class Deals {
     return { data: (await this.views(actor, loaded))[0] };
   }
 
-  /** REQ-SAL-005: edit and reassign; an amount change on an open deal appends AMOUNT_CHANGED (BR-SAL-024). */
+  /** Edit and reassign; an amount change on an open deal appends AMOUNT_CHANGED (BR-SAL-024). */
   async update(actor: ActorContext, dealId: string, input: UpdateDealInput) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
@@ -277,7 +276,7 @@ export class Deals {
         next.expectedCloseDate = input.expectedCloseDate;
       }
       if (input.amount !== undefined && storedAmount(input.amount) !== current.amount) {
-        // BR-SAL-005, AC-SAL-018: a closed deal's amount changes only after reopening.
+        // BR-SAL-005: a closed deal's amount changes only after reopening.
         if (current.closedAt) throw apiError(409, "DEAL_CLOSED", "This deal is closed. Reopen it before changing its amount.");
         next.amount = storedAmount(input.amount);
       }
@@ -387,17 +386,16 @@ export class Deals {
   }
 
   /**
-   * REQ-SAL-006, REQ-SAL-007, REQ-SAL-009 (M05-C04, WF-13, WF-14). An Open target moves the deal and appends
-   * STAGE_CHANGED; a Won or Lost target closes it, appends WON or LOST with the closing amount (and reason), and a Won
-   * close writes `EVT-sales.deal-won.v1` to the outbox. Deal, history, audit and outbox commit together or not at all
-   * (AC-SAL-031, AC-SAL-049). In an Open target the deal goes between the named neighbours (M05-C05) or last; named
-   * neighbours in its own stage reorder it instead (no history, BR-SAL-018). Retried on a deadlock (Platform §1).
+   * An Open target moves the deal and appends STAGE_CHANGED; a Won or Lost target closes it, appends WON or LOST with
+   * the closing amount (and reason), and a Won close writes `EVT-sales.deal-won.v1` to the outbox. Deal, history, audit
+   * and outbox commit together or not at all. In an Open target the deal goes between the named neighbours or last;
+   * named neighbours in its own stage reorder it instead (no history, BR-SAL-018). Retried on a deadlock.
    */
   async move(actor: ActorContext, dealId: string, input: MoveDealInput) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       const { current, target } = await this.lockForStageChange(tx, caller, dealId, input.targetStageId, input.expectedVersion);
-      // BR-SAL-005, AC-SAL-026: a closed deal changes stage only by reopening.
+      // BR-SAL-005: a closed deal changes stage only by reopening.
       if (current.closedAt) throw apiError(409, "DEAL_CLOSED", "This deal is closed. Reopen it before moving it.");
       if (!target) throw stageNotInPipeline();
       const neighbours = { afterDealId: input.afterDealId, beforeDealId: input.beforeDealId };
@@ -448,7 +446,7 @@ export class Deals {
           ...(kind === "LOST" ? { lostReason: { changed: true } } : {}),
         },
       });
-      // REQ-SAL-009: every close as Won, including a re-win after a reopen (AC-SAL-030); the consumer deduplicates.
+      // Every close as Won, including a re-win after a reopen; the consumer deduplicates.
       if (kind === "WON") {
         await outbox.add(tx, {
           type: dealWonEvent.type,
@@ -463,8 +461,8 @@ export class Deals {
   }
 
   /**
-   * REQ-SAL-007, BR-SAL-005 (WF-14): a closed deal returns to an active Open stage of its pipeline. The close fields
-   * are cleared and REOPENED is appended; earlier history entries keep their snapshots (AC-SAL-026).
+   * BR-SAL-005: a closed deal returns to an active Open stage of its pipeline. The close fields are cleared and
+   * REOPENED is appended; earlier history entries keep their snapshots.
    */
   async reopen(actor: ActorContext, dealId: string, input: ReopenDealInput) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
@@ -494,9 +492,9 @@ export class Deals {
   }
 
   /**
-   * REQ-SAL-006, BR-SAL-018, BR-SAL-019 (M05-C05): moves an open deal within its stage, between the named neighbours.
-   * Lock order (Sales §F): pipeline (shared) → the deal's stage → the deal; every placement in a stage takes that stage's
-   * lock, so positions stay distinct and a rebalance never races another placement. No history or audit entry.
+   * BR-SAL-018, BR-SAL-019: moves an open deal within its stage, between the named neighbours. Lock order: pipeline
+   * (shared) → the deal's stage → the deal; every placement in a stage takes that stage's lock, so positions stay
+   * distinct and a rebalance never races another placement. No history or audit entry.
    */
   async reorder(actor: ActorContext, dealId: string, input: ReorderDealInput) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
@@ -517,9 +515,9 @@ export class Deals {
   }
 
   /**
-   * REQ-SAL-012 (M05-C05): one column per active Open stage in board order and one Won and one Lost column grouping
-   * every stage of that category, archived ones included (BR-SAL-028); closed columns hold deals closed in the last 30
-   * days (D34). Only visible, non-archived deals; count and total cover every visible deal of a column (AC-SAL-027).
+   * One column per active Open stage in board order and one Won and one Lost column grouping every stage of that
+   * category, archived ones included (BR-SAL-028); closed columns hold deals closed in the last 30 days. Only visible,
+   * non-archived deals; count and total cover every visible deal of a column.
    */
   async board(actor: ActorContext, pipelineId: string, query: BoardQuery) {
     const limit = query.limit ?? boardPage.default;
@@ -652,7 +650,7 @@ export class Deals {
     };
   }
 
-  /** REQ-SAL-005, BR-SAL-020: archive never deletes; the deal leaves the board, default lists and reports. */
+  /** BR-SAL-020: archive never deletes; the deal leaves the board, default lists and reports. */
   async archive(actor: ActorContext, dealId: string, expectedVersion: number) {
     await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
@@ -669,7 +667,7 @@ export class Deals {
       const caller = await this.caller(tx, actor);
       if (!can(caller.role, "deals.archive")) throw forbidden();
       // The deal's stage is locked too (pipeline → stage → deal), so an open deal returns at the end of its column
-      // without sharing a position with a deal placed meanwhile (BR-SAL-019, M05-C05).
+      // without sharing a position with a deal placed meanwhile (BR-SAL-019).
       const seen = await this.findVisible(tx, caller, dealId);
       await tx.select({ id: pipelines.id }).from(pipelines).where(eq(pipelines.id, seen.pipelineId)).for("share");
       const [stage] = await tx
@@ -769,7 +767,7 @@ export class Deals {
   }
 
   /**
-   * Lock order (Sales §F): the deal's pipeline, shared, so pipeline and stage configuration (which takes it exclusively)
+   * Lock order: the deal's pipeline, shared, so pipeline and stage configuration (which takes it exclusively)
    * never interleaves with a deal change; then the deal; then the version check (409 when stale).
    */
   private async lockDeal(tx: Transaction, caller: ActorContext, dealId: string, expectedVersion: number) {
@@ -781,11 +779,11 @@ export class Deals {
   }
 
   /**
-   * Lock order for a stage change (Sales §F): the deal's pipeline (shared), the target stage when it belongs to that
-   * pipeline (so placing the deal last cannot race another placement), then the deal and its version. Only the target
-   * stage is locked, so two changes never wait on each other's stages in opposite order. An archived deal is refused
-   * before anything else about the change (D66). `target` is undefined when the stage is not in the deal's pipeline
-   * (including another workspace's stage, which RLS hides); callers report that after their own state checks.
+   * Lock order for a stage change: the deal's pipeline (shared), the target stage when it belongs to that pipeline (so
+   * placing the deal last cannot race another placement), then the deal and its version. Only the target stage is
+   * locked, so two changes never wait on each other's stages in opposite order. An archived deal is refused before
+   * anything else about the change. `target` is undefined when the stage is not in the deal's pipeline (including
+   * another workspace's stage, which RLS hides); callers report that after their own state checks.
    */
   private async lockForStageChange(tx: Transaction, caller: ActorContext, dealId: string, targetStageId: string, expectedVersion: number) {
     const seen = await this.findVisible(tx, caller, dealId);
@@ -903,8 +901,8 @@ export class Deals {
 
   /**
    * BR-SAL-021 (follows BR-CUS-015): `null` unassigns (Owner and Admin only); nobody assigns an unassigned deal to
-   * themselves (AC-SAL-017); a Rep names only themselves (AC-SAL-016); a Manager chooses members in scope (403
-   * otherwise); every chosen member must be active (400).
+   * themselves; a Rep names only themselves; a Manager chooses members in scope (403 otherwise); every chosen member
+   * must be active (400).
    */
   private async chooseOwner(tx: Transaction, caller: ActorContext, owner: string | null, wasUnassigned: boolean) {
     const ownerAdmin = caller.role === "OWNER" || caller.role === "ADMIN";
@@ -1007,10 +1005,10 @@ const staleNeighbour = () =>
   apiError(409, "STALE_NEIGHBOUR", "The cards around this place changed. The board was refreshed; try again.");
 
 /**
- * BR-SAL-019 (M05-C05): the position for `dealId` in `stageId` between the named neighbours (the card above and the card
- * below). The caller holds the stage's lock. Each neighbour must be a visible, open, non-archived deal of the stage and
- * not the deal itself, and the one above must come first; otherwise 409 STALE_NEIGHBOUR (AC-SAL-022). The midpoint of
- * the gap is used; with no gap left, the stage's open deals are renumbered 1024 apart in the same transaction.
+ * BR-SAL-019: the position for `dealId` in `stageId` between the named neighbours (the card above and the card below).
+ * The caller holds the stage's lock. Each neighbour must be a visible, open, non-archived deal of the stage and not the
+ * deal itself, and the one above must come first; otherwise 409 STALE_NEIGHBOUR. The midpoint of the gap is used; with
+ * no gap left, the stage's open deals are renumbered 1024 apart in the same transaction.
  */
 async function positionIn(tx: Transaction, caller: ActorContext, stageId: string, dealId: string, neighbours: Neighbours): Promise<number> {
   const named = [neighbours.afterDealId, neighbours.beforeDealId].filter((id): id is string => id !== undefined);
@@ -1084,7 +1082,7 @@ async function positionIn(tx: Transaction, caller: ActorContext, stageId: string
   return (at + 1) * SORT_GAP;
 }
 
-/** `EVT-sales.deal-won.v1` (event catalog): payload `dealId` and `stageHistorySequence`, the WON entry's sequence. */
+/** `EVT-sales.deal-won.v1`: payload `dealId` and `stageHistorySequence`, the WON entry's sequence. */
 export const dealWonEvent = { type: "sales.deal-won", version: 1 } as const;
 
 /**
@@ -1140,7 +1138,7 @@ async function lockTargetStage(tx: Transaction, caller: ActorContext, pipelineId
   return { ...stage, pipelineName: pipeline.name, pipelineArchivedAt: pipeline.archivedAt };
 }
 
-/** AC-SAL-014: the company and contacts must be visible (404) and active when attached (409). */
+/** The company and contacts must be visible (404) and active when attached (409). */
 async function assertAttachable(tx: Transaction, caller: ActorContext, companyId: string | null, contactIds: string[]) {
   if (!companyId && contactIds.length === 0) return;
   const found = await assertVisible(tx, caller, { companyIds: companyId ? [companyId] : [], contactIds });
@@ -1152,8 +1150,8 @@ async function assertAttachable(tx: Transaction, caller: ActorContext, companyId
 }
 
 /**
- * BR-SAL-024 (D64): one append-only entry with the next sequence and snapshots of the stage as it is now. The deal is
- * locked (or new), so sequences cannot race; a failed insert fails the whole change (AC-SAL-049).
+ * BR-SAL-024: one append-only entry with the next sequence and snapshots of the stage as it is now. The deal is locked
+ * (or new), so sequences cannot race; a failed insert fails the whole change.
  */
 async function record(
   tx: Transaction,
@@ -1191,7 +1189,7 @@ async function record(
   return sequence;
 }
 
-/** What a new deal needs; `createDeal` and `createDealForConversion` share it (Sales §G, §H). */
+/** What a new deal needs; `createDeal` and `createDealForConversion` share it. */
 export interface NewDeal {
   title: string;
   amount: string;
@@ -1203,12 +1201,12 @@ export interface NewDeal {
 }
 
 /**
- * Creates a deal inside the caller's unit of work (REQ-SAL-004, REQ-SAL-010, REQ-SAL-011): locks the pipeline (shared)
- * and an active Open stage of it (BR-SAL-014, BR-SAL-027), then asks `resolveOwner` for the owner (lock order, Sales
- * §F: pipeline and stage before anything else), checks the company and
- * contacts are visible and active, places the deal last in its stage, appends the CREATED history entry (BR-SAL-024),
- * locks the workspace currency if it is the first deal, and audits `deal.created`. Every write is in the caller's
- * transaction, so a later failure removes all of it, currency lock included (AC-SAL-032).
+ * Creates a deal inside the caller's unit of work: locks the pipeline (shared) and an active Open stage of it
+ * (BR-SAL-014, BR-SAL-027), then asks `resolveOwner` for the owner (lock order, Sales Pipeline and stage before
+ * anything else), checks the company and contacts are visible and active, places the deal last in its stage, appends
+ * the CREATED history entry (BR-SAL-024), locks the workspace currency if it is the first deal, and audits
+ * `deal.created`. Every write is in the caller's transaction, so a later failure removes all of it, currency lock
+ * included.
  */
 export async function createDealIn(
   tx: Transaction,
@@ -1248,7 +1246,7 @@ export async function createDealIn(
     );
   }
   await record(tx, caller, created, stage, { kind: "CREATED" });
-  // REQ-SAL-011: the first deal locks the workspace currency. Idempotent; the row lock is only taken while unlocked.
+  // The first deal locks the workspace currency. Idempotent; the row lock is only taken while unlocked.
   if (!(await workspaceSettings(tx, caller.workspaceId)).currencyLocked) await lockCurrency(tx, caller.workspaceId);
   await append(tx, member(caller), {
     action: "deal.created",

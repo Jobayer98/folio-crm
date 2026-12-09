@@ -6,8 +6,8 @@ import { afterGesture } from "../../lib/after-gesture";
 type Rule = (value: string) => true | string;
 
 /**
- * Registers a field that is checked when the user leaves it (after the gesture that moved focus, D55) and again on
- * submit; once an error shows, it updates as the user types. Same behaviour as the customer and lead forms.
+ * Registers a field that is checked when the user leaves it (after the gesture that moved focus) and again on submit;
+ * once an error shows, it updates as the user types. Same behaviour as the customer and lead forms.
  */
 export function fieldChecker<T extends FieldValues>(form: Pick<UseFormReturn<T>, "register" | "trigger" | "formState">) {
   const errors: FieldErrors<T> = form.formState.errors;

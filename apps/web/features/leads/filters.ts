@@ -3,7 +3,7 @@ import { pageSizes, type LeadFilters, type LeadSource, type LeadStatus, type Pag
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Newest enquiries first (Leads wireframe C03). */
+/** Newest enquiries first. */
 export const defaultFilters: LeadFilters = {
   q: "",
   status: [],

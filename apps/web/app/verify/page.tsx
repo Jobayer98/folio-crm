@@ -76,9 +76,9 @@ export default function Verify() {
 function ConfirmEmail({ token, onVerified }: { token: string; onVerified: () => void }) {
   const mutation = useAccountMutation();
   if (mutation.error instanceof AuthFailure && mutation.error.code === "INVALID_VERIFICATION")
-    // Invalid, expired and already used look the same on purpose (AC-IDN-003: one code, so the response says nothing
-    // about a link or an account). An account verified earlier can sign in; otherwise the person registers again with
-    // the same details, which sends a fresh link.
+    // Invalid, expired and already used look the same on purpose (one code, so the response says nothing about a link
+    // or an account). An account verified earlier can sign in; otherwise the person registers again with the same
+    // details, which sends a fresh link.
     return (
       <AuthStatusView
         tone="error"

@@ -48,7 +48,7 @@ function sqlState(error: unknown): string | undefined {
   return undefined;
 }
 
-/** Re-reads the caller under the command's transaction (review CR-2); a demoted caller gets 403. */
+/** Re-reads the caller under the command's transaction; a demoted caller gets 403. */
 async function manager(tx: Transaction, actor: ActorContext) {
   const caller = await reconfirmActor(tx, actor);
   if (!can(caller.role, "teams.manage")) throw forbidden();
@@ -56,9 +56,9 @@ async function manager(tx: Transaction, actor: ActorContext) {
 }
 
 /**
- * Teams and team members (REQ-TEN-010, BR-TEN-006, 017, 019). Every statement runs in the workspace's unit of work,
- * so RLS confines it to that workspace and an ID from another workspace is simply not found (AC-TEN-021). Every change
- * writes one audit entry in the same transaction; a request that changes nothing writes none (BR-TEN-025).
+ * Teams and team members (BR-TEN-006, 017, 019). Every statement runs in the workspace's unit of work, so RLS confines
+ * it to that workspace and an ID from another workspace is simply not found. Every change writes one audit entry in the
+ * same transaction; a request that changes nothing writes none (BR-TEN-025).
  */
 @Injectable()
 export class Teams {
@@ -67,7 +67,7 @@ export class Teams {
     @Inject(IdentityDirectory) private readonly identity: IdentityDirectory,
   ) {}
 
-  /** REQ-TEN-011: every role reads teams with member names, roles, statuses and flags; never emails. */
+  /** Every role reads teams with member names, roles, statuses and flags; never emails. */
   async list(actor: ActorContext) {
     const { rows, members } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const rows = (await tx

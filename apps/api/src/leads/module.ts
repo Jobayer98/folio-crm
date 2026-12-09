@@ -4,7 +4,7 @@ import { TenancyModule } from "../tenancy/module.js";
 import { LeadsController } from "./controller.js";
 import { Leads } from "./leads.js";
 
-/** Leads (MOD-LEA): capture, assignment, status changes, archive (M04-C03); conversion arrives in M05-C03. */
+/** Leads: capture, assignment, status changes, archive and conversion. */
 @Module({
   imports: [AuthModule, TenancyModule],
   controllers: [LeadsController],

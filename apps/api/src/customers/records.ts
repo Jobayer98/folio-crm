@@ -3,23 +3,23 @@ import type { Response } from "express";
 import { apiError, notFound, type RateLimiter, type Transaction } from "../platform/public.js";
 import { assertActiveMember, resolveActor, workspaceSettings, type ActorContext } from "../tenancy/public.js";
 
-// Rules that companies and contacts share (Customers BR-CUS-013, BR-CUS-015, REQ-CUS-004, REQ-CUS-007).
+// Rules that companies and contacts share (Customers BR-CUS-013, BR-CUS-015).
 
 export const forbidden = (message = "You do not have permission to do this.") => apiError(403, "FORBIDDEN", message);
 
-/** The audit actor for a member's change (REQ-CUS-008). */
+/** The audit actor for a member's change. */
 export const member = (caller: ActorContext) =>
   ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
 
 const escapeLike = (q: string) => q.replace(/[\\%_]/g, (c) => `\\${c}`);
-/** `%`, `_` and `\` match literally (AC-CUS-024, BR-ANL-006). */
+/** `%`, `_` and `\` match literally (BR-ANL-006). */
 export const likePattern = (q: string) => `%${escapeLike(q)}%`;
-/** Starts with `q`, with `%`, `_` and `\` matched literally (duplicate company names, D63). */
+/** Starts with `q`, with `%`, `_` and `\` matched literally (duplicate company names). */
 export const prefixPattern = (q: string) => `${escapeLike(q)}%`;
 
 /**
- * Customers §G and Leads §G: every duplicate-hint operation shares one limit of 60 calls per minute per member. It
- * fails closed (503) without Redis, because unlimited hints would allow probing for records (TM-24).
+ * Every duplicate-hint operation, in Customers and Leads, shares one limit of 60 calls per minute per member. It fails
+ * closed (503) without Redis, because unlimited hints would allow probing for records.
  */
 export async function limitDuplicateHints(limiter: RateLimiter, res: Response, actor: ActorContext) {
   await limiter.limit(res, {
@@ -50,9 +50,9 @@ export async function currentCaller(tx: Transaction, actor: ActorContext): Promi
 }
 
 /**
- * BR-CUS-015 and REQ-CUS-004: who may own a record the caller creates or reassigns. `null` unassigns (Owner and Admin
- * only). Nobody assigns an unassigned record to themselves (AC-CUS-017). A Rep only names themselves; a Manager
- * chooses members in scope (403 otherwise); every chosen member must be active (400).
+ * BR-CUS-015: who may own a record the caller creates or reassigns. `null` unassigns (Owner and Admin only). Nobody
+ * assigns an unassigned record to themselves. A Rep only names themselves; a Manager chooses members in scope (403
+ * otherwise); every chosen member must be active (400).
  */
 export async function chooseOwner(
   tx: Transaction,

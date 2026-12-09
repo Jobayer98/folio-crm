@@ -21,7 +21,7 @@ const T = {
 };
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
-// M03-C04 integration: TC-TEN-006 (invitations), TC-TEN-007 (teams), TC-TEN-002 (scope), TC-TEN-004 (isolation),
+// Integration: TC-TEN-006 (invitations), TC-TEN-007 (teams), TC-TEN-002 (scope), TC-TEN-004 (isolation),
 // TC-TEN-008 (contract: every response is validated against the bundle by the client), TC-PLT-003 (lookup policy).
 test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async (t) => {
   const stack = await startStack(t, "folio_teams_invitations_test", { mail: true });
@@ -628,7 +628,7 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
   });
 
   // TC-TEN-006 AC-TEN-040 (WF-02.AC6): no link secret outside the email. There are no events, outbox or queues yet
-  // (M05, M07); the stores that exist are searched: audit, every invitation column, Redis and the API's log output.
+  // the stores that exist are searched: audit, every invitation column, Redis and the API's log output.
   await t.test("TC-TEN-006 link secrets never reach audit, storage, Redis or logs", async () => {
     assert.ok(tokens.length >= 8, "the suite delivered several links");
     const { rows: auditRows } = await admin.query("select changes::text as text from audit_logs");

@@ -33,10 +33,10 @@ const isPipeline = (value: unknown): value is Pipeline =>
   typeof value === "object" && value !== null && "stages" in value && "version" in value;
 
 /**
- * Every pipeline or stage command. Never optimistic (ui-ux interaction rules). A returned pipeline replaces its cached
- * copy at once, so the next command sends the new version even before the refetch lands (a quick second move is not a
- * false conflict); then, success or failure, the pipelines are refetched, so a real conflict shows the latest stages.
- * Deals are refetched too: they carry their stage's name and archived marker.
+ * Every pipeline or stage command. Never optimistic. A returned pipeline replaces its cached copy at once, so the next
+ * command sends the new version even before the refetch lands (a quick second move is not a false conflict); then,
+ * success or failure, the pipelines are refetched, so a real conflict shows the latest stages. Deals are refetched too:
+ * they carry their stage's name and archived marker.
  */
 export function usePipelineCommand<I, O>(workspaceId: string, run: (input: I) => Promise<O>) {
   const { identity } = useSession();
@@ -57,7 +57,7 @@ export function usePipelineCommand<I, O>(workspaceId: string, run: (input: I) =>
   });
 }
 
-/** One numbered page of visible deals with the visible total (D61). The previous page stays while the next loads. */
+/** One numbered page of visible deals with the visible total. The previous page stays while the next loads. */
 export function useDealPage(workspaceId: string, filters: DealFilters) {
   const { identity } = useSession();
   return useQuery({
@@ -88,8 +88,8 @@ export function useDealHistory(workspaceId: string, dealId: string, enabled: boo
 }
 
 /**
- * Every deal command. Never optimistic (ui-ux interaction rules): a returned deal is written into its detail entry at
- * once (the next command sends its new version), then the lists, the deal and its history are refetched.
+ * Every deal command. Never optimistic: a returned deal is written into its detail entry at once (the next command
+ * sends its new version), then the lists, the deal and its history are refetched.
  */
 export function useDealCommand<I>(workspaceId: string, run: (input: I) => Promise<Deal | undefined>) {
   const { identity } = useSession();
@@ -126,9 +126,9 @@ function appendPage(column: BoardColumn, more: BoardColumn): BoardColumn {
 }
 
 /**
- * A pipeline's board (REQ-SAL-012): every column's first page, counts and totals over visible deals. A refetch (after a
- * move, for instance) loads each column as far as the member had already shown it with "Show more", so cards never
- * vanish from under them; that bound is the member's own choice, one page at a time.
+ * A pipeline's board: every column's first page, counts and totals over visible deals. A refetch (after a move, for
+ * instance) loads each column as far as the member had already shown it with "Show more", so cards never vanish from
+ * under them; that bound is the member's own choice, one page at a time.
  */
 export function useBoard(workspaceId: string, pipelineId: string, owner: string) {
   const { identity } = useSession();
@@ -195,10 +195,10 @@ export interface BoardMove {
 }
 
 /**
- * A card moved on the board, within or across Open columns (WF-13, ui-ux interaction rules): optimistic, with rollback.
- * The card moves in the cache at once; the server gets a reorder (same stage) or a move with the neighbours the member
- * saw. A refusal restores the board as it was and the error tells the caller why; success or failure, the board is
- * refetched so it shows the server's order.
+ * A card moved on the board, within or across Open columns: optimistic, with rollback. The card moves in the cache at
+ * once; the server gets a reorder (same stage) or a move with the neighbours the member saw. A refusal restores the
+ * board as it was and the error tells the caller why; success or failure, the board is refetched so it shows the
+ * server's order.
  */
 export function useBoardMove(workspaceId: string, pipelineId: string, owner: string) {
   const { identity } = useSession();

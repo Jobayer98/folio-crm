@@ -13,7 +13,7 @@ export type LeadConversion = Schema["LeadConversion"];
 export const pageSizes = [20, 30, 50] as const;
 export type PageSize = (typeof pageSizes)[number];
 
-/** Lead list filters as they appear in the URL (REQ-LEA-007: status, owner, source, text, archived). */
+/** Lead list filters as they appear in the URL (status, owner, source, text, archived). */
 export interface LeadFilters {
   q: string;
   /** Selected statuses; empty means every status. */
@@ -24,14 +24,14 @@ export interface LeadFilters {
   sort: "createdAt" | "updatedAt" | "name";
   direction: "asc" | "desc";
   limit: PageSize;
-  /** 1-based page number (D61). */
+  /** 1-based page number. */
   page: number;
 }
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/leads`;
 const one = (workspaceId: string, leadId: string) => `${base(workspaceId)}/${leadId}`;
 
-/** Leads (Leads §G) through the shared workspace transport: CSRF, session restore, standard errors. */
+/** Leads through the shared workspace transport: CSRF, session restore, standard errors. */
 export const leadsApi = {
   list: (workspaceId: string, filters: LeadFilters, signal?: AbortSignal) => {
     const params = new URLSearchParams({
@@ -65,7 +65,7 @@ export const leadsApi = {
     }).then((r) => r.data),
   archive: (workspaceId: string, lead: Lead) =>
     request<void>(`${one(workspaceId, lead.id)}?expectedVersion=${lead.version}`, { method: "DELETE" }),
-  /** WF-10: one key per conversion attempt, so a repeat after a lost response returns the stored result. */
+  /** One key per conversion attempt, so a repeat after a lost response returns the stored result. */
   convert: (workspaceId: string, leadId: string, body: ConvertLeadBody, idempotencyKey: string) =>
     request<Schema["LeadConversionResponse"]>(`${one(workspaceId, leadId)}/convert`, { method: "POST", body, idempotencyKey }).then(
       (r) => r.data,
@@ -79,7 +79,7 @@ export const leadsApi = {
 
 export type LeadDuplicate = Schema["LeadDuplicate"];
 
-/** Duplicate hints for leads (Leads §G `findDuplicateLeads`): at most five visible, active look-alike leads. */
+/** Duplicate hints for leads (`findDuplicateLeads`): at most five visible, active look-alike leads. */
 export const leadHints = (workspaceId: string, input: PersonHintInput, signal?: AbortSignal) =>
   request<Schema["LeadDuplicatesResponse"]>(`${base(workspaceId)}/duplicates?${personHintParams(input)}`, { signal }).then(
     (r) => r.data,

@@ -19,7 +19,7 @@ const json = (status, body, headers = {}) => ({
 });
 const failure = (code, requestId = randomUUID()) => ({ error: { code, message: code, requestId } });
 
-// Auth UI refinement (M02 pages, no API change): shared layout, sign-in/registration navigation, "Forgot password?"
+// Auth UI (no API change): shared layout, sign-in/registration navigation, "Forgot password?"
 // beside the password label, password requirement from the backend policy, blur validation, visibility toggles,
 // keyboard order and focus, password-manager attributes, rate-limit and server-error states, duplicate submission,
 // enumeration-safe recovery copy and focus on outcome views. The full flows against the real API stay in

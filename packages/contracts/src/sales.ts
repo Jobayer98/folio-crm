@@ -1,21 +1,21 @@
 import { z } from "zod";
 import { archiveCompanyQuery, recordFields } from "./customers.js";
 
-// Browser-safe wire validation for Sales pipelines and stages (Sales specification BR-SAL-001, BR-SAL-004,
-// BR-SAL-010 to BR-SAL-012, BR-SAL-022; D64). The API re-validates with these same schemas and enforces the rules that
-// need the stored pipeline (limits, positions, last stage of a category); database constraints back the invariants.
+// Browser-safe wire validation for Sales pipelines and stages (BR-SAL-001, BR-SAL-004, BR-SAL-010 to BR-SAL-012,
+// BR-SAL-022). The API re-validates with these same schemas and enforces the rules that need the stored pipeline
+// (limits, positions, last stage of a category); database constraints back the invariants.
 
 export const stageCategories = ["OPEN", "WON", "LOST"] as const;
 export type StageCategory = (typeof stageCategories)[number];
 
-/** BR-SAL-012 (D34): active pipelines per workspace and active stages per pipeline. */
+/** BR-SAL-012: active pipelines per workspace and active stages per pipeline. */
 export const pipelineLimits = { pipelines: 20, stages: 30 } as const;
 
-/** BR-SAL-004, BR-SAL-010 (D64): Won is always 100 and Lost always 0; Open stages are editable (null here). */
+/** BR-SAL-004, BR-SAL-010: Won is always 100 and Lost always 0; Open stages are editable (null here). */
 export const fixedProbability = (category: StageCategory): number | null =>
   category === "WON" ? 100 : category === "LOST" ? 0 : null;
 
-/** BR-SAL-022 (D34): the stages a new pipeline starts with, in board order; fully editable in the form. */
+/** BR-SAL-022: the stages a new pipeline starts with, in board order; fully editable in the form. */
 export const stageTemplate: ReadonlyArray<{ name: string; category: StageCategory; probability: number }> = [
   { name: "New", category: "OPEN", probability: 10 },
   { name: "Qualified", category: "OPEN", probability: 25 },
@@ -61,8 +61,8 @@ const stageShape = z
   });
 
 /**
- * `createPipeline` (REQ-SAL-001, BR-SAL-001, BR-SAL-011): a name and the stages in board order, at least one of each
- * category, at most 30, with names unique ignoring case.
+ * `createPipeline` (BR-SAL-001, BR-SAL-011): a name and the stages in board order, at least one of each category, at
+ * most 30, with names unique ignoring case.
  */
 export const createPipelineInput = z
   .strictObject({
@@ -84,7 +84,7 @@ export const createPipelineInput = z
   });
 export type CreatePipelineInput = z.infer<typeof createPipelineInput>;
 
-/** `updatePipeline`: the pipeline's name (REQ-SAL-002). */
+/** `updatePipeline`: the pipeline's name. */
 export const updatePipelineInput = z.strictObject({ expectedVersion: version, name: name("a pipeline name") });
 export type UpdatePipelineInput = z.infer<typeof updatePipelineInput>;
 
@@ -112,8 +112,8 @@ export type CreateStageInput = z.infer<typeof createStageInput>;
 
 /**
  * `updateStage`: rename, re-weight or move a stage. There is no `category`: a category never changes (BR-SAL-010), so
- * sending one is 400 like any unknown field (AC-SAL-004). A Won or Lost probability other than 100 or 0 is refused by
- * the service, which knows the stored category (AC-SAL-045).
+ * sending one is 400 like any unknown field. A Won or Lost probability other than 100 or 0 is refused by the service,
+ * which knows the stored category.
  */
 export const updateStageInput = z
   .strictObject({ expectedVersion: version, name: name("a stage name").optional(), probability: probability.optional(), position: position.optional() })
@@ -130,7 +130,7 @@ export const listPipelinesQuery = z.strictObject({
     .transform((value) => value === "true"),
 });
 
-// Deals (Sales BR-SAL-015 to BR-SAL-017, BR-SAL-021; M05-C02).
+// Deals (Sales BR-SAL-015 to BR-SAL-017, BR-SAL-021).
 
 const uuid = (message: string) =>
   z
@@ -143,7 +143,7 @@ export const dealContactLimit = 50;
 export const amountMessage = "Enter an amount from 0 to 9999999999999999.99 with at most 2 decimals, such as 1500 or 1500.50.";
 /**
  * BR-SAL-015: a decimal string, never a JSON number, so no precision is lost: 0 to 9999999999999999.99 with at most 2
- * decimals and no sign, exponent or leading zeros (AC-SAL-012).
+ * decimals and no sign, exponent or leading zeros.
  */
 export const amountPattern = /^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$/;
 const amount = z.string({ error: amountMessage }).trim().regex(amountPattern, amountMessage);
@@ -172,8 +172,8 @@ export const contactLimitMessage = `Add at most ${dealContactLimit} contacts.`;
 export const dealFieldRules = { title: requiredText(200, "a title"), amount, expectedCloseDate: closeDate, relationshipLabel };
 
 /**
- * `createDeal` (REQ-SAL-004): a title, an amount and an Open stage of the pipeline; optionally a company, contacts (each
- * once, at most one primary, at most 50), an owner and an expected close date.
+ * `createDeal`: a title, an amount and an Open stage of the pipeline; optionally a company, contacts (each once, at
+ * most one primary, at most 50), an owner and an expected close date.
  */
 export const createDealInput = z
   .strictObject({
@@ -195,7 +195,7 @@ export const createDealInput = z
   });
 export type CreateDealInput = z.infer<typeof createDealInput>;
 
-/** `updateDeal`: expectedVersion plus at least one change; the owner needs `deals.reassign` (REQ-SAL-005). */
+/** `updateDeal`: expectedVersion plus at least one change; the owner needs `deals.reassign`. */
 export const updateDealInput = z
   .strictObject({
     expectedVersion: version,
@@ -220,9 +220,9 @@ export type PutDealContactInput = z.infer<typeof putDealContactInput>;
 export const dealVersionQuery = archiveCompanyQuery;
 export const restoreDealInput = z.strictObject({ expectedVersion: version });
 
-// Moves, closes and reopens (Sales REQ-SAL-006, REQ-SAL-007, BR-SAL-016; M05-C04). Whether the target stage is Open,
-// Won or Lost is known only to the API, which holds the stage: it requires the loss reason for a Lost target (400
-// LOST_REASON_REQUIRED) and refuses close fields for an Open one.
+// Moves, closes and reopens (Sales, BR-SAL-016). Whether the target stage is Open, Won or Lost is known only to the
+// API, which holds the stage: it requires the loss reason for a Lost target (400 LOST_REASON_REQUIRED) and refuses
+// close fields for an Open one.
 
 export const lostReasonMessage = "Enter a reason of up to 500 characters.";
 /** Control characters other than a line break, or unpaired surrogates (as for the lead disqualification reason). */
@@ -245,7 +245,7 @@ const neighbourMessage = { message: "A deal can't be both above and below.", pat
 
 /**
  * `moveDeal`: the target stage; closingAmount and lostReason apply to a Won or Lost target only; afterDealId (the card
- * above) and beforeDealId (the card below) place the deal in an Open target (M05-C05).
+ * above) and beforeDealId (the card below) place the deal in an Open target.
  */
 export const moveDealInput = z
   .strictObject({
@@ -272,7 +272,7 @@ export const reorderDealInput = z
   .refine(distinctNeighbours, neighbourMessage);
 export type ReorderDealInput = z.infer<typeof reorderDealInput>;
 
-/** Cards per board column page (Sales §G: 50 by default, at most 100). */
+/** Cards per board column page (50 by default, at most 100). */
 export const boardPage = { default: 50, max: 100 } as const;
 
 /** `getBoard` query string: one column (stageId or state) with cursor, or every column. */
@@ -299,7 +299,7 @@ export type DealSort = (typeof dealSorts)[number];
 export const dealStates = ["open", "won", "lost"] as const;
 
 const queryId = (message: string) => uuid(message).optional();
-/** `listDeals` query string (Sales §G); `page` and `cursor` are exclusive, as for every list (D61). */
+/** `listDeals` query string; `page` and `cursor` are exclusive, as for every list. */
 export const listDealsQuery = z
   .strictObject({
     cursor: recordFields.cursor,

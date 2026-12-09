@@ -20,7 +20,7 @@ const template = [
   { name: "Lost", category: "LOST", probability: 0 },
 ];
 
-// TC-SAL-008 Browser, M05-C05 part (the board): columns with counts, totals and probabilities; keyboard reordering and
+// TC-SAL-008 Browser, the board: columns with counts, totals and probabilities; keyboard reordering and
 // stage moves announced, with focus kept on the moved card (AC-SAL-037); a pointer drag between Open columns; a drop on
 // Won opens the close dialog first; "Move to" from the card menu; a stale move rolled back with the message (AC-SAL-036);
 // a title with markup shown as text (AC-SAL-039); an empty Open column offers "New deal" in that stage (AC-SAL-040);
