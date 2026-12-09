@@ -125,7 +125,7 @@ Design a consistent authenticated application shell containing:
 
 Maintain consistent page padding, alignment, content widths and navigation behavior.
 
-The sidebar must be configuration-driven and permission-aware. UI visibility must never replace backend authorization.
+The sidebar must be configuration-driven and permission-aware. UI visibility must never replace backend authorization. Folio groups the navigation under Workspace, Customers, Sales and Administration, remembers the collapsed state on the device and labels collapsed items with tooltips (D72, proposed; values in `apps/web/DESIGN.md`).
 
 ## 7. Authentication experience
 
@@ -271,7 +271,7 @@ Every asynchronous state has one owner and one place on screen. There is no glob
 
 `failureScope(query)` (tenancy's `public.ts`) gives `"load"`, `"refresh"` or `"none"`, so every view applies the last three rows the same way.
 
-**Timing and motion.** Feedback for a user action is immediate: the control disables in the same event. Skeletons show on the first frame with no delay, because a delay would leave the area blank; for the same reason there is no minimum display time. Nothing is ever delayed on purpose: not sign in, navigation or content that is ready. Motion uses the existing tokens (`--motion-control` 120 ms for controls, `--motion-surface` 180 ms for dialogs, drawers and menus). Skeletons do not shimmer. The spinner and every transition stop under `prefers-reduced-motion`. Skeletons reserve the space of the content they stand for, so nothing jumps when it arrives (cumulative layout shift under 0.1).
+**Timing and motion.** Feedback for a user action is immediate: the control disables in the same event. Skeletons show on the first frame with no delay, because a delay would leave the area blank; for the same reason there is no minimum display time. Nothing is ever delayed on purpose: not sign in, navigation or content that is ready. Motion uses the motion scale in `apps/web/DESIGN.md` (D71, proposed): 120 ms for controls, 150 ms for menus and popovers, 200 ms for dialogs, backdrops and toasts, 250 ms for the sidebar and drawer. Skeletons do not shimmer. The spinner and every transition stop under `prefers-reduced-motion`. Skeletons reserve the space of the content they stand for, so nothing jumps when it arrives (cumulative layout shift under 0.1).
 
 **Session and workspace.** The sign-in form shows at once; sign in and sign out each keep one progress state until the next page replaces the current one; background session checks are silent and never clear typed input (§7, D68 R-1). While a workspace switch is in flight, the old workspace's navigation is inert, so it cannot be clicked or prefetched. Then the page area remounts, and the previous workspace's cached queries are dropped before the new one renders (AC-TEN-010). Cached data is keyed by identity and workspace, and it is cleared when the identity changes in any tab. A loading state never decides access: the server authorizes every request.
 
@@ -363,7 +363,8 @@ Feature hooks use TanStack Query with the centralized openapi-fetch client and t
 
 ### Motion and performance
 
-- CSS transform/opacity transitions of 120–200 ms with ease-out. No layout animation on large lists and no perpetual animation. Honor `prefers-reduced-motion`. Use CSS before animation libraries.
+- CSS opacity, scale and translate motion of 120–250 ms from the motion tokens (D71, proposed); never `transition-all`. No layout animation on large lists, no page transitions and no perpetual animation. Honor `prefers-reduced-motion`. Use CSS before animation libraries.
+- Overlays (dialogs, the drawer, menus, popovers, toasts) get their entry and exit motion from the shared primitives' `motion-*` classes, never from feature code. Exits are CSS keyframes on `data-state="closed"`, so Radix keeps the element mounted until the exit ends; a closing overlay takes no pointer events.
 - Lazy-load heavy charts and the board. Use server components where appropriate, small client boundaries and stable keys. Virtualize only when measured. Debounce search around 300 ms and abort obsolete requests.
 - Avoid unnecessary global state, effects and polling. On unmount, clean up subscriptions, timers, observers, listeners, object URLs and drag handlers. Never store unbounded lists or duplicate query data in state. Profile before memoizing.
 

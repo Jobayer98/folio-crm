@@ -2112,3 +2112,133 @@ Open items and weaknesses.
 Uncommitted: yes, every file above, together with the uncommitted D68 R-1 work, the concurrent D69 comment changes and the owner's edit to `docs/progress.md` (M05 rows), all preserved. Nothing committed or pushed.
 
 Next proposed step: owner review of D70 (with D68 R-1 and D69); decide on W-L2.
+
+### 2026-12-09 · D71 motion scale and overlay motion (shell refinement, step 1) · REVIEW
+
+Summary: the owner asked for a refined shell, sidebar, header, switcher, user menu and home page, with the shared design system and motion first. This step adds one motion scale and shared entry and exit motion for every overlay, and animates the sidebar collapse. It also fixes two defects found on the way: square corners app-wide, and lost focus when a form dialog closes. Steps 2 to 4 (grouped sidebar, switcher redesign, remembered collapse and tooltips, user menu, breadcrumbs, home getting-started) are not started.
+
+Files changed:
+- Updated: `apps/web/app/design-system.css`, `apps/web/app/tailwind.css`, `apps/web/components/ui/{dialog,sheet,dropdown-menu,button}.tsx`, `apps/web/components/shared/{toast,combobox-field}.tsx`, `apps/web/features/tenancy/{app-shell,workspace-switcher}.tsx`, `apps/web/DESIGN.md`, `docs/ui-ux.md`, `docs/decisions.md` (D71), `docs/progress.md`, `docs/README.md`.
+- Created: `apps/api/tests/motion-browser.test.mjs`.
+
+Migrations: none.
+
+Root causes:
+- The overlay primitives had no animation, so they mounted and unmounted in one frame. Radix keeps a closing element mounted only while a CSS animation runs on `data-state="closed"`, which is why exits are keyframes.
+- `@theme inline` emitted `--radius-control: var(--radius-control)` into an unlayered `:root` block loaded after the design system. The cycle invalidated the token. Measured in Chromium with the built CSS: `rounded-control` and `.primary-action` were 0px before and 8px after `@theme inline reference`. Compiling HEAD's stylesheet shows the same self-reference, so the defect predates this change.
+- Dialogs opened from state have no `DialogTrigger`, and Radix returned focus to the body.
+
+Checks:
+- `pnpm lint` → pass (398 files).
+- `pnpm --filter @folio/web typecheck` → pass.
+- `pnpm build` and `pnpm --filter @folio/web build` → pass.
+- `node --test apps/api/tests/motion-browser.test.mjs` → 7/7.
+- `node --test --test-concurrency=3 apps/api/tests/*-browser.test.mjs` → 13 of 15 suites pass. `deals-browser` and `duplicate-hints-browser` failed with `ERR_CONNECTION_REFUSED` (their web server stopped mid-run, no assertion failed). Re-run alone: `deals-browser` 1/1, `duplicate-hints-browser` 10/10.
+- Not run: the full `pnpm test` (API and integration suites; this change is web-only) and `pnpm architecture:check` (no module or dependency change).
+
+Visual check (Chromium screenshots via `FOLIO_SCREENSHOTS`): the collapsed rail at 1440 px (icons centred under the workspace mark), the user menu, the New company dialog with backdrop, and the drawer at 375 px. Corners are rounded again.
+
+Manual test steps:
+1. With OS animations on, open the account menu, a New company dialog and (below 768 px) the navigation drawer, then close each with Escape. Expected: each fades, scales or slides in, then out; focus returns to the button that opened it.
+2. Click Collapse and Expand in the sidebar. Expected: the width changes over about a quarter second, labels fade and icons do not move.
+3. Click the account button rapidly several times. Expected: the menu ends fully open or fully closed, never stuck half-faded.
+4. Turn reduced motion on in the OS. Expected: everything opens and closes instantly; the sidebar resizes at once.
+5. Save a change in Settings → General. Expected: the toast rises in and fades out after 4 s.
+
+Security and performance notes: no change to authentication, authorization, tenancy, contracts or data. Only opacity, scale and translate animate, and no new dependency was added.
+
+Open items and weaknesses:
+- W-M1: while a modal closes (150 ms), Radix keeps the page inert, so a click in that window is lost.
+- W-M2: the toast exit path is not covered by an automated test.
+- Not verified: Safari and Firefox, screen readers, 200% zoom.
+
+Uncommitted: yes, every file above. Nothing committed or pushed.
+
+Next proposed step: owner review of D71; then step 2 (grouped sidebar, switcher redesign, remembered collapse preference in localStorage, collapsed-state tooltips).
+
+### 2026-12-09 · D72 grouped sidebar and switcher, D73 header and user menu (shell refinement, steps 2 and 3) · REVIEW
+
+Summary:
+- Step 2: navigation is grouped under Workspace, Customers, Sales and Administration from configuration, and filtered by permissions. When the sidebar is collapsed, headings take no space: the icons sit exactly 42 px apart, the owner's requirement. Collapsed items show tooltips, and the collapsed state is remembered on the device. The workspace switcher is redesigned: roles, the current row marked, a scrolling list, the owner cap reflected, and loading and failure states.
+- Step 3: the breadcrumb shows group, section, then the page or record kind, with the section linking back to its list. The user menu has a shared avatar and offers only Sign out, because no profile or security pages exist.
+- Step 4 (home getting-started) is not started.
+
+Files changed:
+- Created: `apps/web/components/ui/{tooltip,avatar}.tsx`, `apps/api/tests/shell-browser.test.mjs`.
+- Updated: `apps/web/features/tenancy/{app-shell,workspace-switcher,labels,api}.ts(x)`, `apps/web/app/{design-system,tailwind}.css`, `apps/api/tests/motion-browser.test.mjs`, `apps/web/DESIGN.md`, `docs/ui-ux.md`, `docs/decisions.md` (D72, D73), `docs/progress.md`, `docs/README.md`.
+
+Migrations: none.
+
+Defect found and fixed: in TanStack Query v5 a refetch of a query with no data resets it to `pending`. The switcher showed its skeleton for `pending`, which unmounted the open menu when the user pressed Try again. The menu now stays mounted, and focus moves to the first item when the answer arrives.
+
+Checks:
+- `pnpm lint` → pass (401 files).
+- `pnpm --filter @folio/web typecheck` → pass.
+- `pnpm --filter @folio/web build` → pass.
+- `node --test apps/api/tests/shell-browser.test.mjs` → 17/17, five consecutive runs after fixing two test-timing bugs (a focus wait that matched the menu container, and breadcrumbs read before the route rendered).
+- `node --test --test-concurrency=2 apps/api/tests/*-browser.test.mjs` on the step 2 build → every existing suite passes. The 3 failures were the new step 3 subtests running against that older build.
+- After the step 3 build: `motion-browser` 7/7, `session-loading-browser` 12/12 (sign out through the new menu), `companies-browser` 1/1.
+- Not run after step 3: the other browser suites. Step 3 touches only the header, and those suites do not read it beyond the account button.
+- Not run: `pnpm architecture:check`, because no module or dependency changed.
+
+Visual check (Chromium screenshots): grouped sidebar at 1440 px; collapsed rail with even spacing and a tooltip; switcher with 3 and with 15 workspaces (scrolling, disabled create with its reason); 320 px drawer; breadcrumb on Deals; user menu at 1440 px and at 320 px with a long name and email.
+
+Manual test steps:
+1. Collapse the sidebar. Expected: headings disappear with no gaps left; every icon is evenly spaced; hovering or tabbing to an icon shows its name beside the rail.
+2. Reload. Expected: still collapsed, with no animation on load. Expand it and reload again: still expanded.
+3. Open the switcher. Expected: "Your workspaces", each workspace with your role, the current one tinted with a check and focused. With more than about 6 workspaces the list scrolls and "Create workspace" stays visible. As the Owner of 10 workspaces, "Create workspace" is disabled and says why.
+4. Open a contact. Expected: the breadcrumb reads "Customers › Contacts › Contact", and Contacts returns to the list.
+5. Open the account menu. Expected: your name and email, then Sign out only.
+
+Security and performance notes: no change to authentication, authorization, tenancy, contracts or data. Hiding navigation and disabling "Create workspace" are display only; the server still enforces permissions and the cap (403 `WORKSPACE_LIMIT`). `localStorage` holds one boolean display preference.
+
+Open items and weaknesses:
+- W-S1: the loading skeleton before the shell is server-rendered expanded, so a user with a collapsed preference briefly sees it at 240 px.
+- W-S2: focus moves to the current workspace two frames after the switcher opens; a key pressed within those frames can be overridden.
+- W-S3: detail pages show the record kind in the breadcrumb, not the record's name.
+- Owner choices still open: per-workspace mark colours (kept navy under the one-accent rule), and profile and account-security pages (not in the MVP as built).
+- Not verified: Safari and Firefox, screen readers, 200% zoom.
+
+Uncommitted: yes, every file above, together with step 1 (D71). Nothing committed or pushed.
+
+Next proposed step: owner review of D71 to D73; then step 4, permission-aware getting-started actions on the home page based on actual workspace data.
+
+### 2026-12-09 · D74 workspace home getting-started steps (shell refinement, step 4) · REVIEW
+
+Summary: the static "Your workspace is ready" panel is replaced by four first steps. Each step's status comes from the workspace's real data: contacts, an active pipeline, other active members, and pending invitations. Steps are shown and linked by permission, and loading and failure are handled per step. The home page moves to a `features/home` composition feature so tenancy and customers do not import each other. This completes the four-step shell refinement request.
+
+Files changed:
+- Moved and rewritten: `apps/web/features/tenancy/workspace-home.tsx` → `apps/web/features/home/workspace-home.tsx`.
+- Created: `apps/web/features/home/public.ts`, `apps/api/tests/home-browser.test.mjs`.
+- Updated: `apps/web/app/w/[workspaceId]/page.tsx`, `apps/web/features/customers/{queries,public}.ts`, `apps/web/features/tenancy/public.ts`, `apps/web/features/sales/queries.ts`, `apps/web/components/shared/page-header.tsx`, `apps/api/tests/tenancy-browser.test.mjs` (two assertions follow the new copy; see D74 §5), `apps/web/DESIGN.md`, `docs/decisions.md` (D74), `docs/progress.md`, `docs/README.md`.
+
+Migrations: none.
+
+Checks:
+- `pnpm lint` → pass.
+- `pnpm typecheck` → pass.
+- `pnpm architecture:check` → 2/2.
+- `pnpm --filter @folio/web build` → pass.
+- `node --test apps/api/tests/home-browser.test.mjs` → 7/7, two consecutive runs.
+- `node --test --test-concurrency=2 apps/api/tests/*-browser.test.mjs` on the final build → 17 suites, 84/84 subtests, including every suite from D71 to D74 and TC-TEN-009 with its updated assertions.
+- Not run: the API and integration suites in `pnpm test`, because no API, schema or contract changed.
+
+Visual check (Chromium screenshots): a new workspace at 1440 px (1 of 4 done, a link on each open step); a Rep at 1440 px (no pipeline link, with who can); everything complete; 320 px with a long name (wraps, no sideways scroll).
+
+Manual test steps:
+1. Create a new workspace. Expected: "Welcome, {name}", then "1 of 4 steps done" with links to Contacts, Settings → Pipelines and Settings → Members.
+2. Add a contact, create a pipeline from Deals, and invite someone, then return Home. Expected: 3 of 4 done; the team step says "1 invitation is waiting to be accepted."
+3. Once the invitation is accepted. Expected: 4 of 4, and the panel reads "Your workspace is set up" with no links.
+4. Sign in as a Rep. Expected: no link on the pipeline step, and "An Owner or Admin sets up pipelines."
+5. In DevTools, block `…/contacts?…` and reload. Expected: the contact step says "Could not check this step." with a reference and Try again; the other steps still show.
+
+Security and performance notes: no change to authentication, authorization, tenancy or data. Links are hidden by permission only for display; the target pages and API still enforce. Unreadable data is never requested, because queries are disabled without the read permission. The home page makes at most four light reads, and the contacts one shares the contacts list's cache.
+
+Open items and weaknesses:
+- W-H1: for a Rep who sees no contacts, the contact step stays open even if colleagues have added contacts.
+- W-H2: the panel stays on the page once complete and cannot be dismissed.
+- Not verified: Safari and Firefox, screen readers, 200% zoom.
+
+Uncommitted: yes, every file above, together with D71 to D73. Nothing committed or pushed.
+
+Next proposed step: owner review of D71 to D74 together; then commits grouped by purpose when the owner asks.

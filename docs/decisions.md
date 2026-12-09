@@ -84,6 +84,10 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D68 | Verification, post-login and onboarding refinement | "Check your email" view with the address, resend (repeat of the same registration, server limit unchanged) behind a 60 s client pause, spam guidance and address correction; distinct confirmation, success and unusable-link views; /login sends a signed-in user straight on; one active workspace opens directly; onboarding step indicator, calling codes, a currency *offered* from the browser region, phone country only from an explicit locale region. No API, contract, schema or business-rule change; four API proposals listed for the owner | Changes ui-ux §4 note; amends nothing approved in Identity or Tenancy | Proposed 2026-12-08, awaiting the owner |
 | D69 | Code comments explain why | Comments state rules, constraints, races and trade-offs the code cannot show, in one to three lines; TSDoc where an export's contract is not in its signature. Production code cites at most the `BR-*` rule a check enforces; no chore, milestone, requirement, criterion, decision or section IDs, doc paths, history or plans. Tests keep `TC-*`/`AC-*` (testing.md traceability) | Code no longer links each line to its requirement; that link lives in the traceability matrix and tests | Proposed 2026-12-09 at the owner's request, applied for review |
 | D70 | Loading-state architecture | Five loading categories, each with one owner: session gate, route `loading.tsx` per workspace section, component skeletons, `Button pending` for actions, silent background refresh. A failed refresh keeps the data shown unless the server's answer is authoritative (403/404/409). Offline loads fail visibly. Shared presentation primitives; no global loading state, delays or new library | Adds ui-ux §10 "Loading state and async UI", an architecture.md section and an AGENTS.md rule; changes no approved specification, contract or business rule | Proposed 2026-12-09, awaiting the owner |
+| D71 | Motion scale and overlay motion | One motion scale (120/150/200/250 ms, standard/enter/exit curves) in the design-system tokens; overlays animate in and out through shared `motion-*` keyframe classes on Radix `data-state`, nothing in feature code; the sidebar width and labels transition; reduced motion turns every animation off. Fixes two design-system defects found on the way: Tailwind's theme mapping redefined `--radius-control` as itself (square corners app-wide), and dialogs opened without a trigger lost focus on close | Step 1 of the owner's shell refinement request (2026-12-09). Updates `apps/web/DESIGN.md` and ui-ux §10 and §12 motion rules; changes no specification, contract, authorization or business rule | Proposed 2026-12-09, awaiting the owner |
+| D72 | Grouped sidebar and workspace switcher | Navigation grouped under Workspace, Customers, Sales and Administration from configuration, filtered by permissions; collapsed, headings take no space; tooltips for collapsed items; the collapsed state remembered on the device (`localStorage`); a redesigned switcher (roles, current row, scrolling list, owner cap reflected, loading and failure states) | Step 2 of the owner's shell refinement request (2026-12-09). Updates `apps/web/DESIGN.md` and ui-ux §6; changes no specification, contract, authorization or business rule | Proposed 2026-12-09, awaiting the owner |
+| D73 | Header breadcrumb and user menu | Breadcrumb of group, section and page or record kind, with the section linking back; the group step hidden below 768 px; a user menu with a shared avatar, full name and email that wrap, and only implemented account actions (Sign out) | Step 3 of the owner's shell refinement request (2026-12-09). Updates `apps/web/DESIGN.md`; changes no specification, contract, authorization or business rule | Proposed 2026-12-09, awaiting the owner |
+| D74 | Workspace home getting-started steps | The static "workspace is ready" panel becomes four first steps whose status comes from real data (contacts, an active pipeline, other active members, pending invitations), shown and linked by permission, with loading and failure per step; the home page moves to a `features/home` composition feature | Step 4 of the owner's shell refinement request (2026-12-09). Updates `apps/web/DESIGN.md`; one TC-TEN-009 assertion pair follows the new copy; changes no specification, contract, authorization or business rule | Proposed 2026-12-09, awaiting the owner |
 
 ## Adding a decision
 
@@ -1139,3 +1143,95 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 **Affected.** Web only. New: `components/ui/spinner.tsx`, `components/shared/{loading-status,page-skeleton}.tsx`, six `app/w/[workspaceId]/**/loading.tsx`. Changed: `components/ui/button.tsx`, `components/shared/{error-state,confirm-dialog}.tsx`, `features/tenancy/{api,public,session,app-shell,…}`, and the list, detail and settings views of customers, leads, sales and tenancy. New browser test `apps/api/tests/loading-states-browser.test.mjs`. No API, contract, schema, authorization or business-rule change.
 
 **Status.** Proposed 2026-12-09; applied for owner review.
+
+## D71 · Motion scale and overlay motion · 2026-12-09
+
+**Context.** The owner asked (2026-12-09) to refine the application shell, sidebar, header, workspace switcher, user menu and home page, with the shared design system and motion first, because every module inherits them. The owner supplied a motion table (120–150 ms small interactions, 200 ms modals, 200–250 ms sidebar, 250 ms drawer) and a token sketch. An audit of the web app found:
+- Dialogs, the mobile drawer, dropdown menus, the combobox popover and toasts had no motion at all: they mounted and unmounted in one frame. The sidebar swapped grid columns at once and rendered its labels conditionally, so they popped in and the icons jumped sideways.
+- Radix keeps a closing element mounted only while a CSS **animation** runs on `data-state="closed"`; transitions are ignored. Exit motion therefore needs keyframes.
+- `@theme inline` in `tailwind.css` maps Tailwind names to design-system tokens of the same name (`--radius-control: var(--radius-control)`). Tailwind emits theme variables it finds referenced in its scanned sources, which include `design-system.css`, into an unlayered `:root` block that loads last. That redefined `--radius-control` as itself. The cycle makes it invalid, so every `rounded-control` element and the auth `.primary-action` buttons rendered with square corners. Confirmed by compiling HEAD's stylesheet and measuring computed styles in Chromium (0px before, 8px after). The new `--ease-*` tokens hit the same trap, which first showed as `animation-name: none`.
+- Dialogs opened from state (every create and edit form) have no `DialogTrigger`, so Radix returned focus to the page body on close instead of the opener (DESIGN.md requires the opener).
+
+**Choice (proposed).**
+1. Tokens in `design-system.css`: `--motion-fast` 120 ms, `--motion-quick` 150 ms, `--motion-normal` 200 ms, `--motion-slow` 250 ms; `--ease-standard`, `--ease-enter`, `--ease-exit`; `--radius-item` 6 px. `--motion-control` and `--motion-surface` stay as aliases (surface moves from 180 to 200 ms, per the owner's table).
+2. Shared overlay classes `motion-backdrop`, `motion-dialog`, `motion-drawer`, `motion-popover`, `motion-toast`, applied once in `Dialog`, `Sheet`, `DropdownMenu`, the combobox popover and `Toast`. Entry decelerates and exit accelerates and is shorter. Only opacity, `scale` and `translate` animate. A closing overlay takes no pointer events.
+3. `Toast` keeps the dismissed message rendered, hidden from assistive technology, until its exit animation ends.
+4. The sidebar animates `grid-template-columns` over 250 ms. Labels stay rendered and fade, remaining the links' accessible names. Paddings are fixed so icons do not move, and items follow the owner's 40 px height and 18 px icon.
+5. Reduced motion: every keyframe rule sits inside `prefers-reduced-motion: no-preference`, so with `reduce` nothing animates and Radix unmounts at once. Transitions carry `motion-reduce:transition-none`.
+6. `@theme inline reference` in `tailwind.css`: utilities still resolve to the design-system values, and no self-referencing variable is emitted.
+7. `DialogContent` remembers the focused element when it opens and returns focus there on close, unless the caller's `onCloseAutoFocus` already placed it.
+
+**Alternatives.** Motion (Framer Motion) or `tw-animate-css`: a new dependency for what CSS keyframes and Radix presence already do. CSS transitions with `forceMount` and manual unmount timers: more code in every component and easy to get wrong on rapid toggling. Renaming the design-system tokens to avoid the Tailwind namespace: churn across every stylesheet for the same result as `reference`.
+
+**Trade-offs.** While a modal closes (150 ms), Radix keeps the page inert until the element unmounts, so a click on the page in that window is lost. This is the cost of exit motion with Radix modals. Users who prefer reduced motion get none of it.
+
+**Affected.** Web only. Changed: `app/design-system.css`, `app/tailwind.css`, `components/ui/{dialog,sheet,dropdown-menu,button}.tsx`, `components/shared/{toast,combobox-field}.tsx`, `features/tenancy/{app-shell,workspace-switcher}.tsx`, `apps/web/DESIGN.md`, `docs/ui-ux.md`. New browser test `apps/api/tests/motion-browser.test.mjs`. No API, contract, schema, authorization or business-rule change.
+
+**Status.** Proposed 2026-12-09; applied for owner review. Steps 2 to 4 of the request (shell and switcher, header and home, permission-aware getting started) are not started and wait for this review.
+
+## D72 · Grouped sidebar and workspace switcher · 2026-12-09
+
+**Context.** Step 2 of the owner's shell refinement request (2026-12-09), after D71. The owner asked for navigation grouped into Workspace, Customers, Sales and Administration, configuration-driven and permission-aware; a remembered collapse preference; collapsed-state tooltips; and a switcher with better selected state, roles, long names, many workspaces, loading and errors. On the grouping, the owner added: "make sure when group sidebar no extra space between sidebar list when collapse". DESIGN.md had deferred remembering the collapsed state "until a reason exists"; this request is that reason.
+
+**Choice (proposed).**
+1. Navigation config becomes groups of items (`NavGroup`, `NavItem`), each item with its permission; a group with no permitted item is hidden. Each group's links are a list named by its heading.
+2. Collapsed, a heading's grid row goes to `0fr` and the group adds no gap, so every icon is exactly 2 px from the next (verified: 42 px steps for 40 px items).
+3. `Tooltip` primitive on Radix Tooltip (already in `radix-ui`), layer 70, 120 ms fade; on hover and keyboard focus; disabled while expanded without changing the React tree, so toggling never remounts a link or moves focus.
+4. Collapsed state in `localStorage` (`folio.sidebar.collapsed`). The shell renders only in the browser behind the session gate, so there is no server/client mismatch; blocked storage falls back to expanded. The width animates only after a toggle.
+5. Switcher: heading, rows with mark, two-line name and role, tinted current row with a check, list scrolling inside the menu with "Create workspace" pinned, opening on the current workspace. "Create workspace" is disabled with the reason when the user already owns 10 workspaces, counted from the same list the server counts (BR-TEN-022); the server still returns 403 `WORKSPACE_LIMIT`. Loading and a failed load with reference and Try again happen inside a menu that stays mounted.
+6. The navigation scrolls on its own; the collapse control stays pinned.
+
+**Defect found on the way.** In TanStack Query v5 a refetch of a query with no data resets it to `pending`. The switcher returned its skeleton for `pending`, which unmounted the open menu when the user pressed Try again. The menu now stays mounted through loading, and focus moves to the first item when the answer arrives.
+
+**Alternatives.** A cookie for the collapse preference, so the server-rendered loading skeleton could match: it would be sent with every request for a display preference. Per-workspace mark colours (as in the owner's reference image): more colours than the one-accent rule in DESIGN.md allows, so marks stay navy; owner's call. Dividers between groups when collapsed: the owner asked for no extra space.
+
+**Trade-offs.** The loading skeleton before the shell is server-rendered expanded, so a user with a collapsed preference sees the skeleton at 240 px for the moment before the shell appears at 64 px (W-S1). The switcher's focus moves to the current workspace two frames after opening.
+
+**Affected.** Web only. New: `components/ui/tooltip.tsx`, `apps/api/tests/shell-browser.test.mjs`. Changed: `features/tenancy/{app-shell,workspace-switcher,labels,api}.ts(x)`, `app/{design-system,tailwind}.css`, `apps/api/tests/motion-browser.test.mjs`, `apps/web/DESIGN.md`, `docs/ui-ux.md`. No API, contract, schema, authorization or business-rule change.
+
+**Status.** Proposed 2026-12-09; applied for owner review. Steps 3 (header: breadcrumbs, user menu) and 4 (home getting-started) are not started.
+
+## D73 · Header breadcrumb and user menu · 2026-12-09
+
+**Context.** Step 3 of the owner's shell refinement request (2026-12-09): breadcrumbs that reflect the route, a refined user menu and avatar, and "only expose account actions that are implemented". The owner's reference showed "My profile" and "Account security" items. No such pages exist in the web app (the routes are sign in, registration, verification, password recovery, workspaces, onboarding, invitations and the workspace sections), so offering them would be placeholder navigation, which ui-ux §12 forbids.
+
+**Choice (proposed).**
+1. Breadcrumb from the navigation configuration: group (except the Workspace group), section, then the settings sub-page or the record kind on a detail page (`record` on each section: Company, Contact, Lead, Deal). The section links back to its list from deeper pages; the last step carries `aria-current="page"`. Below 768 px the group step is hidden.
+2. A shared `Avatar` (the initial, decorative) for the header trigger and the menu.
+3. User menu: avatar, full name (two lines at most) and email (wrapping anywhere), then Sign out. Nothing else until those pages exist.
+
+**Alternatives.** The record's name as the last breadcrumb step: it needs each detail page to publish its loaded name to the shell (shared state across the shell boundary) and repeats the page heading. The owner's profile and security items as disabled entries: they would still advertise features that are not in the MVP plan as built.
+
+**Trade-offs.** On a detail page the breadcrumb says "Deal", not the deal's name.
+
+**Affected.** Web only. New: `components/ui/avatar.tsx`. Changed: `features/tenancy/app-shell.tsx`, `apps/api/tests/shell-browser.test.mjs`, `apps/web/DESIGN.md`. No API, contract, schema, authorization or business-rule change.
+
+**Status.** Proposed 2026-12-09; applied for owner review. Step 4 (home getting-started actions) is not started.
+
+## D74 · Workspace home getting-started steps · 2026-12-09
+
+**Context.** Step 4 of the owner's shell refinement request (2026-12-09): "Replace the static workspace-ready message with permission-aware getting-started actions based on actual workspace data. Do not implement M08 analytics or future notification features." The owner's reference listed create your workspace, add your first contact, configure your pipeline and invite team members. No specification defines a home page, so the steps follow the reference. Each one is judged from data the API already returns; no new endpoint, field or stored checklist.
+
+**Choice (proposed).**
+1. Steps and their completion:
+   - Workspace: always done.
+   - Contact: the default contacts list has a total above zero. That counts what the caller can see, and it shares the list's cache, so creating a contact updates it.
+   - Pipeline: an active pipeline exists.
+   - Team: more than one active member. Non-expired pending invitations are shown as progress, only to roles with `invitations.manage`, the only roles that may list them.
+2. Permissions:
+   - A step appears only with its read permission: `contacts.read`, `pipelines.read`, `members.read`.
+   - Its link appears only with the permission to act: `contacts.create`, `pipelines.manage`, `invitations.manage`. Otherwise the row says who can.
+   - Queries for unreadable data are not sent (`enabled`).
+3. States per step: a skeleton while loading, an error with reference and Try again on a failed first load, and data kept on a failed refresh with the shared refresh notice (D70).
+4. Module boundaries:
+   - The home page moves to `features/home`, which imports tenancy, customers and sales only through their public interfaces and is imported only by the route. Keeping it in tenancy would have made tenancy and customers import each other.
+   - Customers' public interface gains `useContactTotal`, tenancy's gains `useInvitations`, and sales' `usePipelines` gains an `enabled` flag.
+5. Copy: the page title becomes "Welcome, {name}" and the workspace name moves into "You are a {role} in {workspace}." Two TC-TEN-009 assertions, the heading with the workspace name and "You are an Owner in this workspace.", now wait for that sentence, which carries the same workspace name and role.
+
+**Alternatives.** A stored, dismissible checklist: it needs a schema change and invents state the data already shows. Counting all contacts rather than visible ones: there is no endpoint for it, and a Rep's view would disagree with their Contacts list. A dashboard of counts: M08 scope.
+
+**Trade-offs.** For a Rep who sees no contacts, the contact step stays open even if colleagues have added some. The panel stays on the page once complete; there is no dismiss.
+
+**Affected.** Web only. Moved: `features/tenancy/workspace-home.tsx` → `features/home/workspace-home.tsx` (rewritten). New: `features/home/public.ts`, `apps/api/tests/home-browser.test.mjs`. Changed: `app/w/[workspaceId]/page.tsx`, `features/customers/{queries,public}.ts`, `features/tenancy/public.ts`, `features/sales/queries.ts`, `components/shared/page-header.tsx` (long titles wrap), `apps/api/tests/tenancy-browser.test.mjs` (two assertions), `apps/web/DESIGN.md`. No API, contract, schema, authorization or business-rule change.
+
+**Status.** Proposed 2026-12-09; applied for owner review. This completes the four steps of the request.
