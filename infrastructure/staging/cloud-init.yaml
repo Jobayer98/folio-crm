@@ -1,5 +1,5 @@
 #cloud-config
-# First-boot setup for the staging VM (D48): Docker Engine from Docker's repository, a 2 GiB swap file for the
+# First-boot setup for the staging VM: Docker Engine from Docker's repository, a 2 GiB swap file for the
 # 1 GiB VM, automatic security updates, key-only SSH, and the directories the deploy script uses.
 package_update: true
 package_upgrade: true

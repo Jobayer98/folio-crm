@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Staging release (deployment §4), run by the owner from a checkout: builds the images for HEAD, asks for approval,
+# Staging release, run by the owner from a checkout: builds the images for HEAD, asks for approval,
 # copies them to the server over SSH, takes a backup, migrates, restarts and runs the smoke tests.
 #   SMOKE_EMAIL=... SMOKE_PASSWORD=... bash infrastructure/staging/deploy.sh folio@staging-f.jocode.live
 # Rollback: FOLIO_TAG=<previous sha> ... up -d --wait api web caddy on the server (README "Rollback").

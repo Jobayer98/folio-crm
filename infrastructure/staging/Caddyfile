@@ -1,6 +1,6 @@
-# HTTPS front door (deployment §2). Automatic certificates for FOLIO_DOMAIN; CADDY_TLS=internal uses Caddy's local
+# HTTPS front door. Automatic certificates for FOLIO_DOMAIN; CADDY_TLS=internal uses Caddy's local
 # CA instead (local rehearsal only). Caddy replaces any client-supplied X-Forwarded-For with the real peer, and the
-# API trusts that header from this container's fixed address only (D23).
+# API trusts that header from this container's fixed address only.
 {
 	admin off
 }
@@ -10,8 +10,8 @@
 
 	encode zstd gzip
 
-	# Security headers (security.md "Input and output"). A script CSP with nonces needs Next.js middleware support
-	# and is open for the M09 security review; this policy already blocks framing, plugins and foreign form targets.
+	# Security headers. A script CSP with nonces needs Next.js middleware support and is still open; this policy
+	# already blocks framing, plugins and foreign form targets.
 	# HSTS is added for production after HTTPS is verified there.
 	header {
 		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"

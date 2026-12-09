@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Local rehearsal of the staging stack (M03-C05): the same images, Compose file and Caddyfile as staging, served at
+# Local rehearsal of the staging stack: the same images, Compose file and Caddyfile as staging, served at
 # https://localhost:8443 with Caddy's internal CA. Builds the images, migrates, runs the worker check, creates the
-# smoke account with the operator command, starts the stack, runs the smoke tests, and checks D23 through Caddy.
+# smoke account with the operator command, starts the stack, runs the smoke tests, and checks trusted-proxy handling through Caddy.
 # Uses throwaway secrets and removes everything afterwards (KEEP=1 keeps the stack running).
 set -euo pipefail
 cd "$(dirname "$0")"

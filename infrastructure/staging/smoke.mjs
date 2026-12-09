@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Staging smoke tests (deployment §4 step 7, M03-C05). Node 22, no dependencies:
+// Staging smoke tests. Node 22, no dependencies:
 //   SMOKE_EMAIL=... SMOKE_PASSWORD=... node infrastructure/staging/smoke.mjs https://staging-f.jocode.live
 // Without SMOKE_EMAIL and SMOKE_PASSWORD only the public checks run (and the run says so). For a local rehearsal
 // with Caddy's internal CA, pass the CA with NODE_EXTRA_CA_CERTS; certificate checks are never disabled.
 // Prints one line per check and never prints cookies, tokens or passwords. Exit 0 when every check passes.
-// Record checks ("create and archive a test record") join when the first CRM records ship in M04.
+// No record checks yet (such as creating and archiving a test record).
 
 const base = new URL(process.argv[2] ?? "");
 if (base.protocol !== "https:" || base.pathname !== "/") {
@@ -84,7 +84,7 @@ async function signedInChecks(email, password) {
   check("workspace list is 200", list.status === 200, `status ${list.status}`);
   let workspace = list.json?.data?.find((w) => w.name === "Smoke test");
   if (!workspace) {
-    // Idempotent: a retried first run returns the same workspace (Platform §4).
+    // Idempotent: a retried first run returns the same workspace.
     const fresh = (await request("/api/v1/auth/csrf")).json?.data?.token;
     const created = await request("/api/v1/workspaces", {
       method: "POST",

@@ -1,7 +1,7 @@
-# Staging stack on one Azure VM (deployment §2, D48). Run on the server from this directory:
+# Staging stack on one Azure VM. Run on the server from this directory:
 #   docker compose --env-file /etc/folio/staging.env up -d --wait
 # Only Caddy publishes ports. PostgreSQL and Redis publish none. Each service receives only the variables it needs.
-# Memory limits fit the 1 GiB VM with its 2 GiB swap file (D48); raise them with the VM size.
+# Memory limits fit the 1 GiB VM with its 2 GiB swap file; raise them with the VM size.
 name: folio-staging
 
 x-app: &app
@@ -29,7 +29,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?set MIGRATION_PASSWORD}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
-    # Sized for 1 GiB (deployment §5): connection budget = API pool 5 + worker 5 + reserve 5, well under 30.
+    # Sized for 1 GiB: connection budget = API pool 5 + worker 5 + reserve 5, well under 30.
     command:
       - postgres
       - -c
@@ -71,7 +71,7 @@ services:
     networks: [internal]
     logging: *logging
 
-  # One-off job (deployment §4 step 5): docker compose --env-file ... run --rm migrate
+  # One-off job: docker compose --env-file ... run --rm migrate
   migrate:
     <<: *app
     image: folio-server:${FOLIO_TAG:?set FOLIO_TAG}
@@ -85,7 +85,7 @@ services:
       postgres: { condition: service_healthy }
     mem_limit: 192m
 
-  # Operator command (D48): docker compose --env-file ... run --rm operator create-smoke-account
+  # Operator command: docker compose --env-file ... run --rm operator create-smoke-account
   operator:
     <<: *app
     image: folio-server:${FOLIO_TAG:?set FOLIO_TAG}
@@ -122,15 +122,15 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
       # Overridden only by the local rehearsal, which publishes HTTPS on another port.
       WEB_ORIGIN: ${WEB_ORIGIN:-https://${FOLIO_DOMAIN}}
-      # D23: only Caddy's fixed address on the internal network is trusted for X-Forwarded-For.
+      # Only Caddy's fixed address on the internal network is trusted for X-Forwarded-For.
       TRUSTED_PROXIES: 172.30.0.10
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
     mem_limit: 256m
 
-  # No jobs before M07: the worker validates its configuration and exits 0, so it runs as a one-off start-up check
-  # (docker compose ... run --rm worker). It becomes a long-running service with the outbox relay (M07-C01).
+  # No jobs yet: the worker validates its configuration and exits 0, so it runs as a one-off start-up check
+  # (docker compose ... run --rm worker).
   worker:
     <<: *app
     image: folio-server:${FOLIO_TAG:?set FOLIO_TAG}

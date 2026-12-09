@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1.7
-# Folio images (deployment §2): multi-stage, pinned base digest, non-root runtime, no build tools or sources at
+# Folio images: multi-stage, pinned base digest, non-root runtime, no build tools or sources at
 # runtime. Build from the repository root:
 #   docker build -f infrastructure/docker/Dockerfile --target server -t folio-server:<sha> .
 #   docker build -f infrastructure/docker/Dockerfile --target web    -t folio-web:<sha> .
 # `server` runs the API (default), the worker (`node apps/worker/dist/main.js`), the migration job
 # (`node packages/database/dist/migrate.js`) and operator commands (`node apps/api/dist/auth/operator-command.js ...`), so the
-# single small server keeps one copy of the shared dependencies (D48).
+# single small server keeps one copy of the shared dependencies.
 ARG NODE_IMAGE=node:22.15.0-alpine@sha256:ad1aedbcc1b0575074a91ac146d6956476c1f9985994810e4ee02efd932a68fd
 
 FROM ${NODE_IMAGE} AS base
@@ -33,7 +33,7 @@ FROM manifests AS prod-deps
 RUN pnpm install --frozen-lockfile --prod --filter "@folio/api..." --filter "@folio/worker..."
 
 # Runtime base: current Alpine security fixes, and no package managers (npm, npx, Corepack, Yarn), which the
-# runtime never uses and which carry their own vulnerable dependencies (image scan, deployment §2).
+# runtime never uses and which carry their own vulnerable dependencies (flagged by the image scan).
 FROM ${NODE_IMAGE} AS runtime
 RUN apk upgrade --no-cache   && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn*      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates the staging VM on Azure (D48). Run by the owner, once, from a machine with the Azure CLI signed in
+# Creates the staging VM on Azure. Run by the owner, once, from a machine with the Azure CLI signed in
 # (az login). Creates billable resources on the owner's subscription; nothing here runs automatically.
 #   ADMIN_CIDR=<your public IPv4>/32 SSH_KEY=~/.ssh/id_ed25519.pub bash provision-azure.sh
 # Then point the DNS A record of staging-f.jocode.live at the printed public IP.
@@ -21,7 +21,7 @@ az vm create \
   --public-ip-sku Standard --nsg-rule NONE --os-disk-size-gb 30 \
   --custom-data cloud-init.yaml --output none
 NSG="${VM}NSG"
-# Only 22 (from the owner's address), 80 and 443 are open (deployment §2).
+# Only 22 (from the owner's address), 80 and 443 are open.
 az network nsg rule create -g "$RG" --nsg-name "$NSG" -n ssh-owner --priority 100 \
   --source-address-prefixes "$ADMIN_CIDR" --destination-port-ranges 22 --protocol Tcp --access Allow --output none
 az network nsg rule create -g "$RG" --nsg-name "$NSG" -n web --priority 110 \
