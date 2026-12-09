@@ -19,6 +19,7 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
+import { Avatar } from "../../components/ui/avatar";
 import { Button } from "../../components/ui/button";
 import {
   DropdownMenu,
@@ -30,6 +31,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "../../components/ui/sheet";
 import { Skeleton } from "../../components/ui/skeleton";
+import { Tooltip, TooltipProvider } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import { authReference } from "../auth/public";
 import { ApiFailure, failureMessage, failureReference, failureScope } from "./api";
@@ -45,37 +47,66 @@ interface NavItem {
   pages?: ReadonlyArray<{ href: string; label: string }>;
   /** Permission from the role matrix that the item needs; the server enforces it regardless. */
   permission?: string;
+  /** What one record of the section is called, for the breadcrumb on its detail page ("Contact"). */
+  record?: string;
 }
 
-/** Configuration-driven navigation. Only implemented features appear here. */
-const navigation: NavItem[] = [
-  { href: "", label: "Home", icon: House },
-  { href: "/companies", label: "Companies", icon: Building2, permission: "companies.read" },
-  { href: "/contacts", label: "Contacts", icon: UsersRound, permission: "contacts.read" },
-  { href: "/leads", label: "Leads", icon: Inbox, permission: "leads.read" },
-  { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read" },
+interface NavGroup {
+  id: string;
+  label: string;
+  items: readonly NavItem[];
+}
+
+/** Configuration-driven navigation. Only implemented features appear here; a group with no permitted item is hidden. */
+const navigation: readonly NavGroup[] = [
+  { id: "workspace", label: "Workspace", items: [{ href: "", label: "Home", icon: House }] },
   {
-    href: "/settings",
-    label: "Settings",
-    icon: Settings,
-    permission: "workspace.settings.read",
-    pages: [
-      { href: "", label: "General" },
-      { href: "/members", label: "Members" },
-      { href: "/teams", label: "Teams" },
-      { href: "/pipelines", label: "Pipelines" },
+    id: "customers",
+    label: "Customers",
+    items: [
+      { href: "/companies", label: "Companies", icon: Building2, permission: "companies.read", record: "Company" },
+      { href: "/contacts", label: "Contacts", icon: UsersRound, permission: "contacts.read", record: "Contact" },
+    ],
+  },
+  {
+    id: "sales",
+    label: "Sales",
+    items: [
+      { href: "/leads", label: "Leads", icon: Inbox, permission: "leads.read", record: "Lead" },
+      { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", record: "Deal" },
+    ],
+  },
+  {
+    id: "administration",
+    label: "Administration",
+    items: [
+      {
+        href: "/settings",
+        label: "Settings",
+        icon: Settings,
+        permission: "workspace.settings.read",
+        pages: [
+          { href: "", label: "General" },
+          { href: "/members", label: "Members" },
+          { href: "/teams", label: "Teams" },
+          { href: "/pipelines", label: "Pipelines" },
+        ],
+      },
     ],
   },
 ];
 
-/** The section that owns a path below the workspace (`""` for Home), and the sub-page within it. */
+const items = navigation.flatMap((group) => group.items);
+
+/** The group and section that own a path below the workspace (`""` for Home), and the sub-page within it. */
 function locate(rest: string) {
-  const item = navigation.find((entry) => (entry.href === "" ? rest === "" : rest === entry.href || rest.startsWith(`${entry.href}/`)));
+  const item = items.find((entry) => (entry.href === "" ? rest === "" : rest === entry.href || rest.startsWith(`${entry.href}/`)));
+  const group = navigation.find((g) => item && g.items.includes(item));
   const page = item?.pages?.find((p) => `${item.href}${p.href}` === rest);
-  return { item, page };
+  return { group, item, page };
 }
 
-export const settingsPages = navigation.find((item) => item.href === "/settings")?.pages ?? [];
+export const settingsPages = items.find((item) => item.href === "/settings")?.pages ?? [];
 
 export function useWorkspaceId() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
@@ -96,39 +127,84 @@ function Navigation({
   const pathname = usePathname();
   if (!permissions) {
     return (
-      <div className="grid gap-1 px-2" aria-busy="true">
-        <Skeleton className="h-9" />
-        <Skeleton className="h-9" />
+      <div className="grid gap-0.5 px-2" aria-busy="true">
+        <Skeleton className="h-10" />
+        <Skeleton className="h-10" />
+        <Skeleton className="h-10" />
       </div>
     );
   }
+  const current = locate(pathname.slice(`/w/${workspaceId}`.length)).item;
+  const groups = navigation
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.permission || permissions.includes(item.permission)) }))
+    .filter((group) => group.items.length > 0);
   return (
-    <nav aria-label="Workspace" className="grid gap-0.5 px-2">
-      {navigation
-        .filter((item) => !item.permission || permissions.includes(item.permission))
-        .map((item) => {
-          const href = `/w/${workspaceId}${item.href}`;
-          const active = locate(pathname.slice(`/w/${workspaceId}`.length)).item === item;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.label}
-              href={href}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              title={collapsed ? item.label : undefined}
-              className={cn(
-                "flex h-9 min-w-0 items-center gap-3 rounded-control px-2.5 text-sm font-medium text-ink-muted no-underline hover:bg-surface-muted hover:text-ink",
-                active && "bg-action-tint text-action hover:bg-action-tint hover:text-action",
-                collapsed && "justify-center px-0",
-              )}
-            >
-              <Icon className="size-4 shrink-0" aria-hidden="true" />
-              {collapsed ? <span className="sr-only">{item.label}</span> : <span className="truncate">{item.label}</span>}
-            </Link>
-          );
-        })}
+    <nav aria-label="Workspace" className="grid gap-0.5 px-2 pb-2">
+      {groups.map((group, index) => (
+        <div key={group.id} className="grid">
+          {/* Collapsed, the heading takes no height and the group adds no gap, so every icon is the same 2 px apart. */}
+          <div
+            className={cn(
+              "grid transition-[grid-template-rows,opacity] duration-(--motion-slow) ease-standard motion-reduce:transition-none",
+              collapsed ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
+            )}
+          >
+            <div className="min-h-0 overflow-hidden">
+              <p
+                id={`nav-group-${group.id}`}
+                className={cn(
+                  "m-0 truncate px-3.75 pb-1 text-xs font-semibold tracking-wide text-ink-subtle uppercase",
+                  index === 0 ? "pt-1" : "pt-4",
+                )}
+              >
+                {group.label}
+              </p>
+            </div>
+          </div>
+          <ul aria-labelledby={`nav-group-${group.id}`} className="m-0 grid list-none gap-0.5 p-0">
+            {group.items.map((item) => {
+              const active = current === item;
+              const Icon = item.icon;
+              return (
+                <li key={item.label} className="grid">
+                  <Tooltip label={item.label} disabled={!collapsed}>
+                    <Link
+                      href={`/w/${workspaceId}${item.href}`}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex h-10 min-w-0 shrink-0 items-center gap-3 rounded-item px-3.75 text-sm font-medium text-ink-muted no-underline transition-colors duration-(--motion-fast) ease-standard hover:bg-surface-muted hover:text-ink motion-reduce:transition-none",
+                        active && "bg-action-tint text-action hover:bg-action-tint hover:text-action",
+                      )}
+                    >
+                      <Icon className="size-4.5 shrink-0" aria-hidden="true" />
+                      <SidebarLabel hidden={collapsed}>{item.label}</SidebarLabel>
+                    </Link>
+                  </Tooltip>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </nav>
+  );
+}
+
+/**
+ * A sidebar label that stays in the accessible name when collapsed and fades with the width change instead of
+ * appearing before the column has room for it.
+ */
+function SidebarLabel({ hidden, children }: { hidden: boolean; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "min-w-0 truncate transition-opacity duration-(--motion-slow) ease-standard motion-reduce:transition-none",
+        hidden && "opacity-0",
+      )}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -136,7 +212,6 @@ function UserMenu() {
   const { identity, signOut } = useSession();
   // A failed sign out leaves the user signed in and the page usable; it says so where sign out shows its progress.
   const [failure, setFailure] = useState<{ cause: unknown } | null>(null);
-  const initial = Array.from(identity.name.trim())[0]?.toUpperCase() ?? "?";
   const leave = () => {
     setFailure(null);
     signOut().catch((cause: unknown) => setFailure({ cause }));
@@ -157,19 +232,21 @@ function UserMenu() {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Account: ${identity.name}`}
-          className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-surface-muted font-sans text-sm font-semibold text-ink hover:border-border"
+          className="shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0 [&>span]:transition-colors [&>span]:duration-(--motion-fast) hover:[&>span]:border-border aria-expanded:[&>span]:border-border motion-reduce:[&>span]:transition-none"
         >
-          {initial}
+          <Avatar name={identity.name} />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuLabel className="grid gap-0.5">
-            <span className="truncate text-sm font-semibold text-ink">{identity.name}</span>
-            <span className="truncate font-normal">{identity.email}</span>
+        {/* Only account actions that exist are offered: profile and security pages are not built. */}
+        <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)]">
+          <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2 font-normal">
+            <Avatar name={identity.name} size="md" />
+            <span className="grid min-w-0">
+              <span className="line-clamp-2 text-sm font-semibold text-ink [overflow-wrap:anywhere]">{identity.name}</span>
+              <span className="text-sm text-ink-muted [overflow-wrap:anywhere]">{identity.email}</span>
+            </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={leave}
-          >
+          <DropdownMenuItem onSelect={leave}>
             <LogOut aria-hidden="true" />
             Sign out
           </DropdownMenuItem>
@@ -179,24 +256,51 @@ function UserMenu() {
   );
 }
 
+interface Crumb {
+  label: string;
+  href?: string;
+  /** The navigation group: context only, left out below 768 px for room. */
+  group?: boolean;
+}
+
+/**
+ * Group, section, then the settings page or the record kind on a detail page ("Customers › Contacts › Contact"). From
+ * a deeper page the section links back to its list; the last step is the current page.
+ */
 function Breadcrumb({ pathname, workspaceId }: { pathname: string; workspaceId: string }) {
   const rest = pathname.slice(`/w/${workspaceId}`.length);
-  const { item, page } = locate(rest);
-  const trail = item ? [item.label, ...(page ? [page.label] : [])] : ["Folio"];
+  const { group, item, page } = locate(rest);
+  const trail: Crumb[] = [];
+  if (!item) trail.push({ label: "Folio" });
+  else {
+    if (group && group.id !== "workspace") trail.push({ label: group.label, group: true });
+    trail.push({ label: item.label, href: rest === item.href ? undefined : `/w/${workspaceId}${item.href}` });
+    if (page) trail.push({ label: page.label });
+    else if (rest !== item.href && item.record) trail.push({ label: item.record });
+  }
   return (
     <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
       <ol className="m-0 flex min-w-0 list-none items-center gap-1.5 p-0 text-sm">
-        {trail.map((label, index) => {
+        {trail.map((crumb, index) => {
           const last = index === trail.length - 1;
+          const afterGroup = trail[index - 1]?.group;
           return (
-            <li key={label} className={cn("flex min-w-0 items-center gap-1.5", !last && "shrink-0")}>
-              {index > 0 && <ChevronRight className="size-4 shrink-0 text-ink-subtle" aria-hidden="true" />}
-              <span
-                aria-current={last ? "page" : undefined}
-                className={cn("truncate", last ? "font-semibold text-ink" : "text-ink-muted")}
-              >
-                {label}
-              </span>
+            <li key={crumb.label} className={cn("flex min-w-0 items-center gap-1.5", !last && "shrink-0", crumb.group && "max-md:hidden")}>
+              {index > 0 && (
+                <ChevronRight className={cn("size-4 shrink-0 text-ink-subtle", afterGroup && "max-md:hidden")} aria-hidden="true" />
+              )}
+              {crumb.href ? (
+                <Link
+                  href={crumb.href}
+                  className="truncate text-ink-muted no-underline transition-colors duration-(--motion-fast) ease-standard hover:text-ink hover:underline motion-reduce:transition-none"
+                >
+                  {crumb.label}
+                </Link>
+              ) : (
+                <span aria-current={last ? "page" : undefined} className={cn("truncate", last ? "font-semibold text-ink" : "text-ink-muted")}>
+                  {crumb.label}
+                </span>
+              )}
             </li>
           );
         })}
@@ -205,13 +309,42 @@ function Breadcrumb({ pathname, workspaceId }: { pathname: string; workspaceId: 
   );
 }
 
+const collapsedKey = "folio.sidebar.collapsed";
+
+/**
+ * The sidebar's collapsed state, remembered on this device across reloads and workspaces. A display preference only:
+ * nothing about the user or workspace is stored. The shell renders only in the browser (behind the session gate), so
+ * reading storage on the first render cannot mismatch server HTML. Storage that is blocked falls back to expanded.
+ */
+function useCollapsedPreference() {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(collapsedKey) === "true";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () =>
+    setCollapsed((value) => {
+      try {
+        window.localStorage.setItem(collapsedKey, String(!value));
+      } catch {
+        // Not remembered; the toggle still applies to this page.
+      }
+      return !value;
+    });
+  return [collapsed, toggle] as const;
+}
+
 /** Authenticated shell for one workspace: sidebar, header, user menu and mobile drawer. */
 export function AppShell({ children }: { children: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();
   const client = useQueryClient();
   const membership = useMembership(workspaceId);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, toggleCollapsed] = useCollapsedPreference();
+  // The width animates only after the user toggles it, so a remembered collapsed state is not replayed on load.
+  const [animated, setAnimated] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const router = useRouter();
   // Pending from the click until the new workspace renders (or the navigation fails). Meanwhile the old workspace's
@@ -247,7 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const permissions = membership.data?.permissions;
   const sidebar = (mobile: boolean) => (
     <>
-      <div className={cn("px-2 pt-3 pb-2", collapsed && !mobile && "px-3")}>
+      <div className="px-2 pt-3 pb-2">
         <WorkspaceSwitcher
           workspaceId={workspaceId}
           collapsed={collapsed && !mobile}
@@ -255,7 +388,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           onCreate={() => router.push("/onboarding")}
         />
       </div>
-      <div inert={switching} aria-busy={switching || undefined}>
+      <div inert={switching} aria-busy={switching || undefined} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <Navigation
           workspaceId={workspaceId}
           permissions={permissions}
@@ -267,63 +400,70 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div
-      className={cn(
-        "min-h-svh bg-surface text-sm text-ink md:grid",
-        collapsed ? "md:grid-cols-[var(--sidebar-collapsed)_minmax(0,1fr)]" : "md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]",
-      )}
-    >
-      <aside
-        aria-label="Sidebar"
-        className="sticky top-0 hidden h-svh flex-col border-r border-border-subtle bg-surface-subtle md:flex"
+    <TooltipProvider>
+      <div
+        className={cn(
+          "min-h-svh bg-surface text-sm text-ink md:grid",
+          animated && "transition-[grid-template-columns] duration-(--motion-slow) ease-standard motion-reduce:transition-none",
+          collapsed ? "md:grid-cols-[var(--sidebar-collapsed)_minmax(0,1fr)]" : "md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]",
+        )}
       >
-        {sidebar(false)}
-        <div className="mt-auto p-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            className={cn("w-full justify-start", collapsed && "justify-center px-0")}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!collapsed}
-            onClick={() => setCollapsed((value) => !value)}
-          >
-            {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
-            {!collapsed && "Collapse"}
-          </Button>
-        </div>
-      </aside>
-      <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-sticky flex h-header items-center gap-3 border-b border-border-subtle bg-surface px-4 lg:px-8">
-          <Sheet open={drawer} onOpenChange={setDrawer}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="-ml-2 md:hidden" aria-label="Open navigation">
-                <Menu aria-hidden="true" />
+        <aside
+          aria-label="Sidebar"
+          className="sticky top-0 hidden h-svh flex-col overflow-x-hidden border-r border-border-subtle bg-surface-subtle md:flex"
+        >
+          {sidebar(false)}
+          <div className="shrink-0 border-t border-border-subtle p-2">
+            <Tooltip label="Expand sidebar" disabled={!collapsed}>
+              <Button
+                variant="ghost"
+                className="w-full justify-start px-4"
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-expanded={!collapsed}
+                onClick={() => {
+                  setAnimated(true);
+                  toggleCollapsed();
+                }}
+              >
+                {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+                <SidebarLabel hidden={collapsed}>Collapse</SidebarLabel>
               </Button>
-            </SheetTrigger>
-            <SheetContent>
-              <SheetTitle className="sr-only">Navigation</SheetTitle>
-              <div className="flex flex-col gap-2 pt-12">{sidebar(true)}</div>
-            </SheetContent>
-          </Sheet>
-          <Breadcrumb pathname={pathname} workspaceId={workspaceId} />
-          <UserMenu />
-        </header>
-        <main className="min-w-0 flex-1 px-4 py-6 md:px-6 lg:px-8 lg:py-8">
-          {failureScope(membership) === "refresh" && (
-            <RefreshFailure requestId={failureReference(membership.error)} onRetry={() => void membership.refetch()} />
-          )}
-          {failureScope(membership) === "load" ? (
-            <ErrorState
-              message={failureMessage(membership.error)}
-              requestId={membership.error instanceof ApiFailure ? membership.error.requestId : undefined}
-              onRetry={() => void membership.refetch()}
-            />
-          ) : (
-            <div key={workspaceId}>{children}</div>
-          )}
-        </main>
+            </Tooltip>
+          </div>
+        </aside>
+        <div className="flex min-w-0 flex-col">
+          <header className="sticky top-0 z-sticky flex h-header items-center gap-3 border-b border-border-subtle bg-surface px-4 lg:px-8">
+            <Sheet open={drawer} onOpenChange={setDrawer}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="-ml-2 md:hidden" aria-label="Open navigation">
+                  <Menu aria-hidden="true" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent>
+                <SheetTitle className="sr-only">Navigation</SheetTitle>
+                <div className="flex min-h-0 flex-1 flex-col gap-2 pt-12">{sidebar(true)}</div>
+              </SheetContent>
+            </Sheet>
+            <Breadcrumb pathname={pathname} workspaceId={workspaceId} />
+            <UserMenu />
+          </header>
+          <main className="min-w-0 flex-1 px-4 py-6 md:px-6 lg:px-8 lg:py-8">
+            {failureScope(membership) === "refresh" && (
+              <RefreshFailure requestId={failureReference(membership.error)} onRetry={() => void membership.refetch()} />
+            )}
+            {failureScope(membership) === "load" ? (
+              <ErrorState
+                message={failureMessage(membership.error)}
+                requestId={membership.error instanceof ApiFailure ? membership.error.requestId : undefined}
+                onRetry={() => void membership.refetch()}
+              />
+            ) : (
+              <div key={workspaceId}>{children}</div>
+            )}
+          </main>
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }
 

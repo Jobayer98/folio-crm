@@ -1,5 +1,6 @@
 import type { components } from "@folio/contracts";
 import { announceSessionChange, loadSession } from "../auth/public";
+import { ownedWorkspaceCap } from "./labels";
 
 export type Schema = components["schemas"];
 export type Workspace = Schema["Workspace"];
@@ -16,7 +17,7 @@ const messages: Record<string, string> = {
   UNAUTHORIZED: "Your session has ended. Sign in again to continue.",
   FORBIDDEN: "You do not have permission to do this.",
   NOT_FOUND: "This item is no longer available. The list has been refreshed.",
-  WORKSPACE_LIMIT: "You already own the maximum of 10 workspaces.",
+  WORKSPACE_LIMIT: `You already own the maximum of ${ownedWorkspaceCap} workspaces.`,
   IDEMPOTENCY_CONFLICT: "This request was already used. Refresh the page and try again.",
   VERSION_CONFLICT: "Someone changed these settings while you were editing. The latest values are shown.",
   CURRENCY_LOCKED: "The currency can no longer change because deals already use it.",
