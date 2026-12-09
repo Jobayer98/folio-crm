@@ -4,5 +4,5 @@ export { ApiFailure, failureMessage, failureReference, failureScope, request, ty
 export { useWorkspaceId } from "./app-shell";
 export { roleLabel } from "./labels";
 export { regions } from "./options";
-export { useMembers, useMembership, useTeams, useWorkspaceSettings } from "./queries";
+export { useInvitations, useMembers, useMembership, useTeams, useWorkspaceSettings } from "./queries";
 export { useSession } from "./session";

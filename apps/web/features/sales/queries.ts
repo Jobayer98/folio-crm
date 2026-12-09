@@ -20,12 +20,16 @@ const keys = {
     [...scope(userId, workspaceId), "deals", "board", pipelineId, owner] as const,
 };
 
-/** The workspace's pipelines with their stages; archived ones only when asked for (settings). */
-export function usePipelines(workspaceId: string, includeArchived = false) {
+/**
+ * The workspace's pipelines with their stages; archived ones only when asked for (settings). `enabled` is false for
+ * callers without `pipelines.read`, so no request is made that would only be refused.
+ */
+export function usePipelines(workspaceId: string, includeArchived = false, enabled = true) {
   const { identity } = useSession();
   return useQuery({
     queryKey: keys.list(identity.id, workspaceId, includeArchived),
     queryFn: ({ signal }) => pipelinesApi.list(workspaceId, includeArchived, signal),
+    enabled,
   });
 }
 

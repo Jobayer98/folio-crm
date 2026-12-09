@@ -11,7 +11,7 @@ export { ReassignDialog, type ReassignCommand } from "./reassign-dialog";
 // Duplicate hints: Leads shows look-alike leads and contacts in one panel.
 export { DuplicateHintPanel, matchReason, personHintInput, type DuplicateHint } from "./duplicate-hints";
 export { hintsApi, personHintParams, type PersonHintInput } from "./api";
-export { useDuplicateHints } from "./queries";
+export { useContactTotal, useDuplicateHints } from "./queries";
 // Pickers for records that link to companies and contacts (Sales: a deal's company and contacts).
 export { CompanyPicker } from "./company-picker";
 export { ContactPicker } from "./contact-picker";

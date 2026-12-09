@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { WorkspaceHome } from "../../../features/tenancy/workspace-home";
+import { WorkspaceHome } from "../../../features/home/public";
 
 export const metadata: Metadata = { title: "Home · Folio CRM" };
 

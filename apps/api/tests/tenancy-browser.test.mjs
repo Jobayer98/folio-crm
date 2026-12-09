@@ -169,8 +169,8 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   await createButton.click();
   await page.waitForURL(/\/w\/[0-9a-f-]{36}$/);
   const alpha = page.url().split("/").at(-1);
-  await page.getByRole("heading", { name: "Northwind Studio" }).waitFor();
-  await page.getByText("You are an Owner in this workspace.").waitFor();
+  // The home page names the workspace and the caller's role in it.
+  await page.getByText("You are an Owner in Northwind Studio.").waitFor();
   assert.equal((await admin.query("select count(*) from workspaces where created_by_user_id = $1", [sam])).rows[0].count, "1");
   await snap("home-1440");
 
@@ -195,8 +195,7 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   page.on("request", (request) => requests.push(request.url()));
   await menu.getByRole("menuitem", { name: /Harbor & Pine Outfitters/ }).click();
   await page.waitForURL(new RegExp(`/w/${bravo}$`));
-  await page.getByRole("heading", { name: "Harbor & Pine Outfitters" }).waitFor();
-  await page.getByText("You are a Manager in this workspace.").waitFor();
+  await page.getByText("You are a Manager in Harbor & Pine Outfitters.").waitFor();
   assert.ok(!(await page.locator("main").textContent()).includes("Northwind Studio"));
   assert.ok(!(await page.getByRole("complementary", { name: "Sidebar" }).textContent()).includes("Northwind Studio"));
   await page.getByRole("link", { name: "Settings", exact: true }).click();

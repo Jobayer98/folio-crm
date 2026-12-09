@@ -12,6 +12,7 @@ import {
   type Contact,
   type ContactFilters,
 } from "./api";
+import { defaultContactFilters } from "./filters";
 
 // Keys start with the identity and the workspace, like Tenancy's, so a workspace or identity change drops them
 // (AppShell removes every ["identity", id, "workspace", other, ...] entry).
@@ -34,6 +35,20 @@ const keys = {
   contactSearch: (userId: string, workspaceId: string, q: string) =>
     [...scope(userId, workspaceId), "contacts", "search", q] as const,
 };
+
+/**
+ * Whether the caller can see any active contact: the first page of the default contacts list, so it shares that
+ * list's cache and refreshes when a contact is created. `enabled` is false for roles without `contacts.read`.
+ */
+export function useContactTotal(workspaceId: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: keys.contactPage(identity.id, workspaceId, defaultContactFilters),
+    queryFn: ({ signal }) => contactsApi.list(workspaceId, defaultContactFilters, signal),
+    select: (page) => page.total,
+    enabled,
+  });
+}
 
 /** One numbered page with the visible total. The previous page stays on screen while the next one loads. */
 export function useCompanyPage(workspaceId: string, filters: CompanyFilters) {
