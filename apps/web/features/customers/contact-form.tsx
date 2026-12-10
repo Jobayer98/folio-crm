@@ -7,7 +7,7 @@ import {
   createContactInput,
   updateContactInput,
 } from "@folio/contracts/customers";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState } from "../../components/shared/error-state";
@@ -113,6 +113,8 @@ export function ContactFormDialog({
     setError,
     clearErrors,
     getValues,
+    getFieldState,
+    setValue,
     trigger,
     formState: { errors, dirtyFields },
   } = useForm<Values>({ defaultValues: fromContact(contact, defaultRegion, company) });
@@ -120,14 +122,26 @@ export function ContactFormDialog({
   const [hintEmail, hintPhone, hintRegion] = useWatch({ control, name: ["email", "phone", "phoneRegion"] });
   const hintInput = open ? personHintInput(hintEmail, hintPhone, hintRegion, contact?.id) : null;
 
+  // Opening, or another version of the contact or preset company, starts clean. The workspace's default region can
+  // arrive after the dialog opened: it then fills in an untouched region only, so nothing typed or reported is lost.
+  const opened = useRef(false);
+  const shown = useRef<{ contact: Contact | undefined; company: CompanyChoice | undefined }>(undefined);
   useEffect(() => {
-    if (open) {
-      reset(fromContact(contact, defaultRegion, company));
-      setCompanyName(initialCompanyName);
-      setFailure(null);
-      setMethodError(undefined);
+    if (!open) {
+      opened.current = false;
+      return;
     }
-  }, [open, contact, defaultRegion, company, reset, initialCompanyName]);
+    if (opened.current && shown.current?.contact === contact && shown.current?.company === company) {
+      if (!getFieldState("phoneRegion").isDirty) setValue("phoneRegion", defaultRegion);
+      return;
+    }
+    opened.current = true;
+    shown.current = { contact, company };
+    reset(fromContact(contact, defaultRegion, company));
+    setCompanyName(initialCompanyName);
+    setFailure(null);
+    setMethodError(undefined);
+  }, [open, contact, defaultRegion, company, reset, initialCompanyName, getFieldState, setValue]);
 
   const save = useContactCommand(
     workspaceId,

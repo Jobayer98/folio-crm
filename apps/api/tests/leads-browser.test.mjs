@@ -216,6 +216,46 @@ test("TC-LEA-008 leads list, detail and dialogs in Chromium", async (t) => {
   await repPage.goto(`${base}/${created.id}`);
   await repPage.getByRole("heading", { name: "Lead not found" }).waitFor();
 
+  // The workspace's default region answers after the form was filled in (a slow connection): what was typed stays,
+  // the untouched region takes the default, and a national number saves with it.
+  const slowPage = await open(owner);
+  let releaseSettings;
+  const settingsHeld = new Promise((resolve) => {
+    releaseSettings = resolve;
+  });
+  let settingsAsked;
+  const settingsRequested = new Promise((resolve) => {
+    settingsAsked = resolve;
+  });
+  await slowPage.route(`**/api/v1/workspaces/${ws.id}`, async (route) => {
+    settingsAsked();
+    await settingsHeld;
+    await route.continue();
+  });
+  await slowPage.goto(base);
+  await slowPage.getByRole("button", { name: "New lead" }).first().click();
+  const slow = slowPage.getByRole("dialog", { name: "New lead" });
+  await settingsRequested;
+  await slow.getByLabel("Last name").fill("Late Region");
+  await slow.getByRole("button", { name: "Create lead" }).click();
+  await slow.getByText("Enter an email address or a phone number.").waitFor();
+  await slow.getByLabel("Phone", { exact: true }).fill("020 7946 0123");
+  releaseSettings();
+  await slowPage.waitForResponse((response) => response.url().endsWith(`/api/v1/workspaces/${ws.id}`));
+  // The answer has rendered once the region shows the default.
+  const region = slow.getByRole("button", { name: "Phone country" });
+  await slowPage.waitForFunction((button) => /United Kingdom/.test(button.textContent), await region.elementHandle());
+  assert.equal(await slow.getByLabel("Last name").inputValue(), "Late Region", "typed input survives the late answer");
+  assert.equal(await slow.getByLabel("Phone", { exact: true }).inputValue(), "020 7946 0123");
+  await slow.getByRole("button", { name: "Create lead" }).click();
+  await slowPage.getByText("Lead created.").waitFor();
+  assert.equal(
+    (await admin.query("select phone from leads where workspace_id = $1 and last_name = 'Late Region'", [ws.id])).rows[0]?.phone,
+    "+442079460123",
+    "the national number was saved with the default region",
+  );
+  await slowPage.close();
+
   assert.deepEqual(dialogs, [], "no script ran from any value");
   assert.deepEqual(errors, [], "no page errors");
 });

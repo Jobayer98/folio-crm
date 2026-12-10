@@ -7,7 +7,7 @@ import {
   leadFieldRules,
   updateLeadInput,
 } from "@folio/contracts/leads";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState } from "../../components/shared/error-state";
@@ -90,6 +90,8 @@ export function LeadFormDialog({
     reset,
     setError,
     getValues,
+    getFieldState,
+    setValue,
     trigger,
     formState: { errors, dirtyFields },
   } = useForm<Values>({ defaultValues: fromLead(lead, defaultRegion) });
@@ -97,13 +99,25 @@ export function LeadFormDialog({
   const [hintEmail, hintPhone, hintRegion] = useWatch({ control, name: ["email", "phone", "phoneRegion"] });
   const hintInput = open ? personHintInput(hintEmail, hintPhone, hintRegion) : null;
 
+  // Opening, or another version of the lead, starts clean. The workspace's default region can arrive after the dialog
+  // opened: it then fills in an untouched region only, so nothing typed or reported is lost.
+  const opened = useRef(false);
+  const shown = useRef<Lead | undefined>(undefined);
   useEffect(() => {
-    if (open) {
-      reset(fromLead(lead, defaultRegion));
-      setFailure(null);
-      setMethodError(undefined);
+    if (!open) {
+      opened.current = false;
+      return;
     }
-  }, [open, lead, defaultRegion, reset]);
+    if (opened.current && shown.current === lead) {
+      if (!getFieldState("phoneRegion").isDirty) setValue("phoneRegion", defaultRegion);
+      return;
+    }
+    opened.current = true;
+    shown.current = lead;
+    reset(fromLead(lead, defaultRegion));
+    setFailure(null);
+    setMethodError(undefined);
+  }, [open, lead, defaultRegion, reset, getFieldState, setValue]);
 
   const save = useLeadCommand(
     workspaceId,

@@ -1,6 +1,6 @@
 "use client";
 import { companyFieldRules, createCompanyInput, updateCompanyInput } from "@folio/contracts/customers";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { afterGesture } from "../../lib/after-gesture";
@@ -79,17 +79,31 @@ export function CompanyFormDialog({
     reset,
     setError,
     getValues,
+    getFieldState,
+    setValue,
     trigger,
     watch,
     formState: { errors, dirtyFields },
   } = useForm<Values>({ defaultValues: fromCompany(company, defaultRegion) });
 
+  // Opening, or another version of the company, starts clean. The workspace's default region can arrive after the
+  // dialog opened: it then fills in an untouched region only, so nothing typed or reported is lost.
+  const opened = useRef(false);
+  const shown = useRef<Company | undefined>(undefined);
   useEffect(() => {
-    if (open) {
-      reset(fromCompany(company, defaultRegion));
-      setFailure(null);
+    if (!open) {
+      opened.current = false;
+      return;
     }
-  }, [open, company, defaultRegion, reset]);
+    if (opened.current && shown.current === company) {
+      if (!getFieldState("phoneRegion").isDirty) setValue("phoneRegion", defaultRegion);
+      return;
+    }
+    opened.current = true;
+    shown.current = company;
+    reset(fromCompany(company, defaultRegion));
+    setFailure(null);
+  }, [open, company, defaultRegion, reset, getFieldState, setValue]);
 
   const save = useCompanyCommand(
     workspaceId,
