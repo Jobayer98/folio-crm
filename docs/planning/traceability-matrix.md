@@ -115,7 +115,7 @@ Every feature traces back to a business objective and forward to the tests that 
 | REQ-LEA-007 | R12 | OBJ-04 | AC-LEA-015, AC-LEA-017–018 | M04-C03, C04; M05-C03 | TC-LEA-002, TC-LEA-004, TC-LEA-007 |
 | REQ-LEA-008 | R06 | OBJ-02 | AC-LEA-015, AC-LEA-019–030, AC-LEA-034–035 | M05-C03 | TC-LEA-004, TC-LEA-006–007 |
 | REQ-LEA-009 | R14 | OBJ-05 | AC-LEA-032 | M04-C03; M05-C03 | TC-LEA-002 |
-| REQ-LEA-010 | R09 | OBJ-03 | Elsewhere: AC-ENG-008 | M06-C02 | See criteria |
+| REQ-LEA-010 | R09 | OBJ-03 | Elsewhere: AC-ENG-008 | M06-C02 | TC-ENG-002 (`timeline.test.mjs`) |
 
 ### Sales
 
@@ -181,8 +181,8 @@ The reverse view, one row per chore that owns criteria. Identity criteria (AC-ID
 | M05-C03 | REQ-LEA-001–008; REQ-SAL-010 | AC-LEA-015, 019–030, 034–035; AC-SAL-032–033, 051 (18) | TC-LEA-004, 006–007; TC-SAL-002 |
 | M05-C04 | REQ-PLT-010; REQ-SAL-002–003, 006–009, 013 | AC-PLT-015; AC-SAL-007, 020–021, 025–026, 028–031, 043–044, 048–049 (15) | TC-PLT-007; TC-SAL-001, 003, 006 |
 | M05-C05 | REQ-SAL-001–008, 012 | AC-SAL-022–024, 027, 034–038, 040, 042, 050 (12) | TC-SAL-004–005, 007–008 |
-| M06-C01 | REQ-ENG-001–002, 010 | AC-ENG-001–007, 037 (8) | TC-ENG-001 |
-| M06-C02 | REQ-ENG-003 | AC-ENG-008–013 (6) | TC-ENG-002, 007 |
+| M06-C01 | REQ-ENG-001–002, 010 | AC-ENG-001–007, 037 (8) | TC-ENG-001 (`apps/api/tests/activities.test.mjs`); also TC-ENG-007 for the activity operations and TC-ENG-008 for the activity part of AC-ENG-036 (`activities.test.mjs`, `activities-browser.test.mjs`, `tenancy-permissions.test.mjs`) |
+| M06-C02 | REQ-ENG-003; REQ-LEA-010 | AC-ENG-008–013 (6) | TC-ENG-002 and TC-ENG-007 for `getTimeline` (`apps/api/tests/timeline.test.mjs`, including the TA-2 reads `contactIdsForCompany`, `dealIdsFor` and `convertedLeadsFor`); TC-ENG-008 for the composed timeline (`timeline-browser.test.mjs`) |
 | M06-C03 | REQ-ENG-004–006 | AC-ENG-014–022 (9) | TC-ENG-003, 005 |
 | M06-C04 | REQ-ENG-001–002, 004–005, 007 | AC-ENG-023, 038 (2) | TC-ENG-004, 007 |
 | M07-C01 | REQ-PLT-010 | AC-PLT-016–023 (8) | TC-PLT-007–008 |

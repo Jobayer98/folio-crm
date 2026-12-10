@@ -88,6 +88,9 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D72 | Grouped sidebar and workspace switcher | Navigation grouped under Workspace, Customers, Sales and Administration from configuration, filtered by permissions; collapsed, headings take no space; tooltips for collapsed items; the collapsed state remembered on the device (`localStorage`); a redesigned switcher (roles, current row, scrolling list, owner cap reflected, loading and failure states) | Step 2 of the owner's shell refinement request (2026-12-09). Updates `apps/web/DESIGN.md` and ui-ux §6; changes no specification, contract, authorization or business rule | Proposed 2026-12-09, awaiting the owner |
 | D73 | Header breadcrumb and user menu | Breadcrumb of group, section and page or record kind, with the section linking back; the group step hidden below 768 px; a user menu with a shared avatar, full name and email that wrap, and only implemented account actions (Sign out) | Step 3 of the owner's shell refinement request (2026-12-09). Updates `apps/web/DESIGN.md`; changes no specification, contract, authorization or business rule | Proposed 2026-12-09, awaiting the owner |
 | D74 | Workspace home getting-started steps | The static "workspace is ready" panel becomes four first steps whose status comes from real data (contacts, an active pipeline, other active members, pending invitations), shown and linked by permission, with loading and failure per step; the home page moves to a `features/home` composition feature | Step 4 of the owner's shell refinement request (2026-12-09). Updates `apps/web/DESIGN.md`; one TC-TEN-009 assertion pair follows the new copy; changes no specification, contract, authorization or business rule | Proposed 2026-12-09, awaiting the owner |
+| D75 | Activities: C01 interpretations | `getTimeline` arrives in C01 for the record's own activities (C02 adds W11 composition); permission names `activities.read`, `.log`, `.update` (all roles) and `.archive` (Owner, Admin); editing an archived activity is 409 `ACTIVITY_ARCHIVED`; refusal order 404, 403, 409; logging on archived but visible records allowed; single-line subject, server-clock 5-minute rule; Leads and Sales gain `assertVisible`; Activity section on the four detail pages | M06-C01 needed choices the Engagement specification leaves open; none changes a stated business rule | Proposed 2026-12-10, awaiting the owner |
+| D76 | Timelines: C02 interpretations | Of more than 500 visible related records, deals come before contacts, each newest-created first; only visible records count; archived and closed ones count. `getTimeline` adds `fromLead` per item and `relatedHistoryTruncated` per page (additive). W11 read literally: no company lead history, no contact deals, nothing transitive. `convertedLeadsFor` takes a `limit`. Related items show a kind badge ("From lead") and a link, without record names | M06-C02 needed choices the Engagement, Leads and TA-2 texts leave open; none changes a stated business rule | Proposed 2026-12-10, awaiting the owner |
+| D77 | Test concurrency and lint scope | `pnpm test` runs at most 3 test files at once (`--test-concurrency=3`); Biome lint excludes the untracked `design/` mockups folder | The full suite exhausted the 5-connection pool under 7 parallel files; `design/` holds owner mockups, not product code | Accepted by the owner 2026-12-10 |
 
 ## Adding a decision
 
@@ -1235,3 +1238,51 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 **Affected.** Web only. Moved: `features/tenancy/workspace-home.tsx` → `features/home/workspace-home.tsx` (rewritten). New: `features/home/public.ts`, `apps/api/tests/home-browser.test.mjs`. Changed: `app/w/[workspaceId]/page.tsx`, `features/customers/{queries,public}.ts`, `features/tenancy/public.ts`, `features/sales/queries.ts`, `components/shared/page-header.tsx` (long titles wrap), `apps/api/tests/tenancy-browser.test.mjs` (two assertions), `apps/web/DESIGN.md`. No API, contract, schema, authorization or business-rule change.
 
 **Status.** Proposed 2026-12-09; applied for owner review. This completes the four steps of the request.
+
+## D75 · Activities: C01 interpretations · 2026-12-10
+
+**Context.** M06-C01 (activities and quick log) needs a few choices the Engagement specification leaves open. None changes a business rule the specification states; each is reversible.
+
+**Choice (proposed).**
+1. **`getTimeline` arrives in C01, for the record's own activities only.** AC-ENG-001 and AC-ENG-007 are about what a timeline shows, and the author needs the version to edit. The operation, its query and its response follow §G. It returns the unarchived activities logged directly on the record, newest first by `occurredAt`, then by ID (the order of the §F index). M06-C02 adds the W11 composition, the "From lead" marker and the 500-record bound to the same operation.
+2. **Permission names.** The specification gives the grants but no names. The catalogue gains `activities.read`, `activities.log` and `activities.update` for every role, and `activities.archive` for Owner and Admin. The service then enforces visibility (BR-ENG-011) and authorship (BR-ENG-012).
+3. **Archived activities.** Editing one is 409 `ACTIVITY_ARCHIVED`, a new conflict code. Archiving one again is 409 `ALREADY_ARCHIVED`, as for other records. Archived activities are not restored in the MVP, because §G has no restore operation.
+4. **Order of refusals on an edit:** hidden or missing (404), then not the author (403), then archived (409), then a stale version (409). An author who can no longer see the target gets 404, because hidden records look missing.
+5. **Archived targets.** An activity can be logged on an archived record that the member can still see. BR-ENG-011 asks only for visibility.
+6. **Subject and time.** The subject is single-line, like every name or title (validation standards). The description keeps line breaks. The 5-minute limit is checked against the API server's clock. There is no lower bound on `occurredAt`; none was stated.
+7. **Cross-module reads.** Leads' and Sales' public interfaces gain `assertVisible`, as their specifications list for Engagement (registry row 10).
+8. **UI placement.** The Activity section, with the quick form above the list, sits under the details on the lead, contact and company pages and on the deal's Overview tab. "When" starts at now in the workspace time zone and is sent only if the member changes it, so an unchanged form logs the server's "now".
+
+**Alternatives.** Leaving the timeline read to C02 would have left logged activities invisible and made editing untestable from the UI. Treating archived activities as missing (404) for edits would hide the reason from the author.
+
+**Affected.** New: Engagement API context, `activities` table (migrations 0021 and 0022), Engagement contract, `features/engagement`. Changed: the Tenancy permission catalogue, Leads' and Sales' public interfaces, and the four record detail pages.
+
+**Status.** Proposed 2026-12-10; applied in M06-C01 for owner review.
+
+## D76 · Timelines: C02 interpretations · 2026-12-10
+
+**Context.** M06-C02 composes timelines per W11 with the TA-2 reads and `convertedLeadsFor`. BR-ENG-022 bounds a timeline at 500 related records but does not say which 500, and the Leads signature has no bound. None of the choices below changes a business rule the specifications state; each is reversible.
+
+**Choice (proposed).**
+1. **Which 500.** Related records are only those the viewer can see; hidden ones never count towards the bound or the notice (AC-ENG-011). Archived and closed records count, because their history still belongs to the record. The root record is not one of the 500. For a company, deals come first, then contacts, each newest-created first (then by ID), so a company with very many people still shows every deal's history. For a contact or deal, converted leads come newest conversion first.
+2. **Contract.** `getTimeline` keeps its operation ID and query. Each item becomes a `TimelineActivity`: the `Activity` plus `fromLead` (true for activities on a lead the record was converted from). The page gains `relatedHistoryTruncated`, true when more than 500 visible related records exist. Both are additive response fields.
+3. **W11 as written.** A contact adds the leads converted into it; a company adds its contacts and deals; a deal adds the lead it came from; a lead adds nothing. A company does not add leads converted into it, a contact does not add its deals, and nothing is transitive (a company does not add its contacts' leads).
+4. **Owner-side reads.** `contactIdsForCompany(tx, actor, companyId, limit)` and `dealIdsFor(tx, actor, {companyId?, contactId?}, limit)` follow TA-2; given both, `dealIdsFor` returns deals of the company or with the contact, each once. `convertedLeadsFor(tx, actor, {contactId} | {companyId} | {dealId}, limit)` gains the `limit` its Leads signature lacks, so no read is unbounded. Each returns visible IDs only and does not check the record it is asked about; Engagement checks the root first.
+5. **Paging.** The related set is recomposed on every page and the cursor stays bound to the workspace and the record, so a visibility change applies at once and keyset paging (occurred_at descending, then ID) stays free of repeats.
+6. **UI.** An activity logged on another record than the page's shows a badge ("From lead" in the accent tone; "Contact" or "Deal" neutral) and an "Open lead/contact/deal" link. Record names are not shown, because Leads and Sales do not offer `summaries` yet. The notice reads "Some related history is not shown. This timeline includes activity from up to 500 related records."
+
+**Alternatives.** Contacts before deals, or splitting the budget between them: no stated reason to prefer either, and splitting makes the cut harder to explain. Counting hidden records towards the bound: would let the notice reveal that hidden records exist. Adding names through new `summaries` reads: more cross-module surface than this chore needs.
+
+**Affected.** Engagement `getTimeline` (contract, service, web timeline); Customers, Sales and Leads public interfaces gain one read each. No migration.
+
+**Status.** Proposed 2026-12-10; applied in M06-C02 for owner review.
+
+## D77 · Test concurrency and lint scope · 2026-12-10
+
+**Context.** Full `pnpm test` runs failed intermittently: with 7 test files in parallel on an 8-thread machine, 50 concurrent board reorders waited longer than the pool's 5 s connection timeout (503). Separately, `pnpm lint` failed only on the untracked `design/mockups/` files, which are owner mockups and not product code.
+
+**Choice.** `pnpm test` passes `--test-concurrency=3` (what a 4-vCPU CI runner already defaults to). `biome.json` excludes `design` from linting.
+
+**Consequences.** Full local runs take about 1–2 minutes longer (465–606 s observed). Mockups under `design/` are not linted; product code still is.
+
+**Status.** Accepted by the owner 2026-12-10.

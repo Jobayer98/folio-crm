@@ -2242,3 +2242,211 @@ Open items and weaknesses:
 Uncommitted: yes, every file above, together with D71 to D73. Nothing committed or pushed.
 
 Next proposed step: owner review of D71 to D74 together; then commits grouped by purpose when the owner asks.
+
+### 2026-12-10 · M06-C01 · REVIEW
+
+Summary: activities on leads, contacts, companies and deals. Members log a call, email, meeting or note on exactly one visible record. The author edits it; Owner and Admin archive it; nobody deletes it. Each change is audited in the same transaction, with the description recorded as changed but not its text. Each record's detail page gains an Activity section with the "Log activity" quick form (type tabs) and the record's own activities. D75 records the interpretations.
+
+**Criteria.** AC-ENG-001 to 007 and AC-ENG-037. Also the activity part of AC-ENG-036 and the activity operations of AC-ENG-038. Tests:
+- `apps/api/tests/activities.test.mjs` (TC-ENG-001 and TC-ENG-007, 13 subtests against PostgreSQL and Redis; every response is validated against the bundle). AC-ENG-001 and REQ-ENG-001 every target type; AC-ENG-002 (400 for no, null, two, partial or foreign-kind targets; database check `activities_one_target` and the composite FK); AC-ENG-003 (hidden deal, lead or company, unassigned contact for a Manager, missing and other-workspace IDs: 404 with nothing saved; a Manager may log on a team member's deal; archived but visible records accept logs; timeline 404 for hidden records); AC-ENG-004 (+10 min and +5 min 1 s give 400, +4 and +5 min are accepted, a past offset time is stored in UTC, malformed times give 400, and edits follow the same rule); AC-ENG-005 (subject 0, blank, 201 and 201 emoji, control characters and line breaks give 400; 1 and 200 code points are accepted; description 5,000 accepted and 5,001 refused, with CRLF counted as LF; database bounds; edit bounds; unknown fields and query parameters give 400); AC-ENG-006 (Manager, Owner and Admin get 403 on another member's activity; the author's edit is audited without description text; an author who lost sight of the target gets 404; cross-tenant IDs give 404); AC-ENG-007 (Rep and Manager get 403; an Admin archive hides the activity from every timeline and keeps it; stale version 409; 409 `ALREADY_ARCHIVED`; editing an archived activity 409 `ACTIVITY_ARCHIVED`; the app role cannot DELETE); concurrency (two edits from one version give one 200 and one 409; an edit racing an archive has one outcome; no-op edits); AC-ENG-037 (exactly one entry per action, and a failed audit insert rolls back log, edit and archive); AC-ENG-038 (missing CSRF token, forged token or foreign Origin give 403 on log, edit and archive with nothing changed; no session gives 401); timeline paging (cursor bound to its record; bad cursor, limit, type and ID give 400); RLS.
+- `apps/api/tests/activities-browser.test.mjs` (TC-ENG-008, activity part): the quick form on contact, lead, company and deal pages; the required subject marker and error with nothing sent; the 5-minute rule in the form; a server field error and a network failure shown in place with the input kept; arrow keys across the type tabs; markup and `<script>` in subject and description shown as text with no script run (AC-ENG-036); the time shown in the workspace zone (America/New_York) with its abbreviation; the author's edit; a stale edit refreshed; no actions for a Rep on another member's activity; long descriptions clamped with "Show more"; Owner archive; no sideways scroll from 320 to 1440 px.
+- `apps/api/tests/tenancy-permissions.test.mjs`: the catalogue includes the four `activities.*` permissions with their grants, and a new TC-ENG-007 route test checks that every Engagement route declares a permission and only the archive takes `expectedVersion`.
+
+Files changed:
+- Created:
+  - `packages/database/src/schema/engagement.ts`, `packages/database/migrations/0021_activities.sql`, `0022_activities_rls.sql` (with snapshots).
+  - `packages/contracts/src/engagement.ts`, `docs/openapi/modules/engagement/{paths,schemas}.yaml`.
+  - `apps/api/src/engagement/{module,controller,activities,types,cursor}.ts`, `apps/api/src/leads/{public,references}.ts`, `apps/api/src/sales/references.ts`.
+  - `apps/web/features/engagement/{api,queries,time,activity-timeline,public}.ts(x)`.
+  - `apps/api/tests/activities.test.mjs`, `activities-browser.test.mjs`.
+- Updated:
+  - `packages/database/{package.json,migrations/meta/_journal.json,tests/foundation.test.mjs}` (migration count 23 and the `activities` table), `packages/contracts/package.json`.
+  - `docs/openapi/openapi.yaml`, `shared/parameters.yaml` (ActivityId), `shared/responses.yaml` (`ACTIVITY_ARCHIVED`), and the regenerated `docs/openapi/generated/openapi.json`, `packages/api-client/src/generated/schema.ts`, `docs/openapi.json` and `packages/contracts/openapi.d.ts` (by command).
+  - `apps/api/src/app.ts`, `apps/api/src/tenancy/permissions.ts`, `apps/api/src/sales/public.ts`, `apps/api/tests/tenancy-permissions.test.mjs`.
+  - `apps/web/features/{leads/lead-detail,customers/contact-detail,customers/company-detail,sales/deal-detail}.tsx`.
+  - `docs/decisions.md` (D75), `docs/progress.md`, `docs/README.md`, `docs/planning/traceability-matrix.md`.
+
+Migrations:
+- `0021_activities.sql`: `activities` with composite FKs to leads, contacts, companies, deals and the author membership; checks for one target, type, subject and description bounds, and version; the four per-target partial timeline indexes.
+- `0022_activities_rls.sql`: RLS that fails closed; DELETE and TRUNCATE revoked from `folio_app`.
+
+Both are additive, with no backfill. They were applied to the local stack with `pnpm db:migrate` (23 migrations recorded, RLS on).
+
+Checks (2026-12-10, repo root):
+- `pnpm api:lint` → valid. `pnpm api:bundle`, `pnpm api:generate`, `pnpm openapi` → regenerated.
+- `pnpm api:check` → bundle reproduced; inventory, wire schemas and security match.
+- `pnpm api:diff HEAD` (39a594f) → no breaking changes.
+- `pnpm lint` → exit 0, 423 files.
+- `pnpm typecheck` → exit 0, 9 of 9.
+- `pnpm architecture:check` → 2 of 2.
+- `pnpm build` → exit 0.
+- `node --test apps/api/tests/activities.test.mjs` → 14 of 14 (13 subtests). A mutation run with the author rule disabled in the build failed AC-ENG-006 and AC-ENG-007, which shows the tests can fail.
+- `node --test apps/api/tests/activities-browser.test.mjs` → pass.
+- `node --test apps/api/tests/tenancy-permissions.test.mjs` → 9 of 9.
+- `pnpm test` → 323 tests, 321 pass, 2 fail (one subtest and its parent): `motion-browser.test.mjs` › "a menu animates in, stays mounted while it leaves…" (`'' !== 'motion-fade-out'`). This failure predates the chore. It failed the same way in a baseline run before any M06-C01 code was built (307 tests, 305 pass). `node --test apps/api/tests/motion-browser.test.mjs` alone passes 7 of 7, twice. It is a timing race under full parallel load: the leaving menu's exit animation has ended, or not started, when the test reads it. Not fixed here (out of scope).
+- Not run: a Swagger UI visual check (the contract is covered by `api:check` and response validation in tests); other browsers and screen readers.
+
+Visual check: Chromium screenshots of the contact and deal pages at 320 and 1440 px, with the empty state, logged items, markup shown as text, the clamp expanded and the time zone hint. After review, the selected type tab uses a subtle border instead of a shadow, and tab icons no longer shrink at narrow widths.
+
+Manual test steps (local, API and `pnpm --filter @folio/web dev`):
+1. Open a contact. Expected: an Activity section with "No activity yet. Log the first call or note." and the form with Call selected.
+2. Press "Log call" with an empty subject. Expected: "Enter a subject.", focus on Subject, nothing saved.
+3. Set When an hour ahead. Expected: "Choose a time no more than 5 minutes from now."
+4. Choose Meeting, enter a subject and a two-line description, then log. Expected: a toast "Activity logged."; the meeting is first; author "(you)"; time with the workspace zone abbreviation; line breaks kept.
+5. ⋯ → Edit… on your activity, then change the subject. Expected: "Activity saved."
+6. As an Owner, ⋯ → Archive… on any activity. Expected: it leaves the list. In the database, `archived_at` is set.
+7. As a Rep, open another member's activity on a record you can see. Expected: no ⋯ menu.
+
+Security and performance notes:
+- Every statement runs in the workspace unit of work under RLS and is also scoped by `workspace_id`.
+- Target visibility goes through Customers', Leads' and Sales' public `assertVisible` only; Engagement never reads their tables. Hidden, missing and foreign targets and activities give the same 404.
+- Role and authorship are re-read inside the transaction.
+- CSRF, Origin and session checks are the shared workspace pipeline's.
+- Text is rendered as text, and descriptions never enter the audit.
+- The timeline reads one page through the per-target partial index (keyset on `occurred_at DESC, id`); authors are described in one batch.
+- No new dependency.
+
+Open items and blockers:
+- D75 interpretations, for the owner.
+- `[OPEN]` No lower bound on `occurredAt` (none stated).
+- The specification's readiness list (§N) still shows D06/D07 unaccepted and M05 incomplete. The owner authorized this chore regardless.
+- Not built, by scope: W11 composition, the "From lead" badge and the 500-record bound (M06-C02); tasks (C03); reminders (C04).
+- Pre-existing: the `motion-browser` timing race above.
+
+Uncommitted: yes, every file above. The owner's own uncommitted edits to `apps/api/tests/shell-browser.test.mjs` and `apps/web/features/tenancy/workspace-switcher.tsx` were not touched. Nothing committed or pushed.
+
+Next proposed step: owner review of M06-C01 and D75; then M06-C02.
+
+### 2026-12-10 · M06-C01 (test reliability, part of the M06-C01 review) · REVIEW
+
+Summary: `pnpm test` failed differently from run to run. Root causes were two product defects that showed up under load, four test races, and a harness concurrency that starved the machine. Each is fixed at its cause, and no assertion, count or timeout was loosened. `pnpm test` then passed twice in full.
+
+Root causes and fixes:
+- Board deadlocks, so AC-SAL-024 returned 503 after the bounded retry (product, pre-existing). Moving or reopening a deal wrote a history entry whose foreign key to the deal's current stage takes a key-share lock on that stage. It took the lock late, after the deal's own lock, so it deadlocked with a reorder that held the stage and was waiting for the deal. Evidence: a diagnostic build logged `40P01 deadlock detected` three times on the `deal_history` insert. A clean run counted 48–49 deadlocks, all retried. Fix: `DealsService.lockForStageChange` (`apps/api/src/sales/deals.ts`) now takes the stage locks in ID order before the deal: the target exclusively, the current stage key-shared. After the fix the 60 s contention run counts 0 deadlocks, against 48–49 before, and makes about twice as many successful changes (2,444 and 2,327, against 1,113). New regression subtest in `board.test.mjs`, "AC-SAL-024 a move waits for a reorder holding its current stage…". It failed before the fix ("1 !== 0" deadlocks) and passes after.
+- Lead, contact and company forms wiped typed input (product, pre-existing). The dialog's reset effect depended on the workspace's default phone region. When the settings answered after the dialog opened (on a slow connection or a busy machine), the form was reset: typed values and shown errors were lost. This caused the `leads-browser` and `duplicate-hints-browser` "Enter a last name." and "dialog never closes" timeouts. A reproduction that holds `GET /workspaces/{id}` gave `'' !== 'Price'` before the fix. Fix: `lead-form.tsx`, `contact-form.tsx` and `company-form.tsx` reset only when the dialog opens or the record changes, the pattern `deal-form.tsx` already uses. A late region fills in only an untouched region. New regression steps in `leads-browser.test.mjs` hold the settings, type a national number, release the settings, then check that the input survives and the number saves as `+442079460123`.
+- `session-loading-browser` "an expired session found by a data request…" (test race). The navigation links render only after the membership request answers; the account button needs only the session. The test ended the sessions before the links existed, so the membership request, not the click, found the expiry. The test now waits for the Companies link first.
+- `motion-browser` closing states (test race, the one recorded above). It read `data-state`, the animation and pointer events in separate round trips after Escape, but the exit animations last 150–200 ms. It now records them in the page at the moment `data-state` becomes "closed", with a MutationObserver (`closingState`), and also asserts that the overlay is still mounted. The menu, dialog and drawer checks all use it.
+- `registration` "password recovery…" `boundingBox()` null (test race). `checkAuthLayout` measured the page during a client-side navigation. `recovery.mjs` and `registration.test.mjs` now wait for the destination URL and a control on it first.
+- Suite contention (harness). `node --test` defaulted to 7 files at once on this 8-thread machine. Each file starts its own Compose stack, API, web server and Chromium. Under that load, AC-SAL-023's 50 reorders, which queue on one stage lock with a pool of 5, waited more than the pool's 5 s acquire timeout. A diagnostic build logged `timeout exceeded when trying to connect` five times for the five 503s. `loading-states` missed its 1 s "skeleton at once" budget for the same reason. Fix: `package.json` `test` now runs `node --test --test-concurrency=3`, which is what CI's 4-vCPU runner already uses by default. Full runs took 465–606 s, against 451–495 s before.
+
+Files changed: `apps/api/src/sales/deals.ts`; `apps/web/features/leads/lead-form.tsx`, `apps/web/features/customers/contact-form.tsx`, `apps/web/features/customers/company-form.tsx`; `apps/api/tests/board.test.mjs`, `leads-browser.test.mjs`, `session-loading-browser.test.mjs`, `motion-browser.test.mjs`, `recovery.mjs`, `registration.test.mjs`; `package.json`.
+Migrations: none.
+Checks:
+- `node --test apps/api/tests/board.test.mjs` after the fix → 17 of 17, twice (0 deadlocks).
+- `node --test` alone, twice each, all pass: `leads-browser` 1/1, `motion-browser` 7/7, `session-loading-browser` 12/12, `loading-states-browser` 11/11, `duplicate-hints-browser` 10/10, `registration` 4/4.
+- `pnpm typecheck` → exit 0. `pnpm build` → exit 0. `pnpm exec biome lint apps packages tests scripts --error-on-warnings` → 329 files, clean.
+- `pnpm lint` → exit 1, only from 20 diagnostics in the untracked `design/mockups/` (not part of this work).
+- `pnpm test` run 1 → database 4/4; API 324 tests, 324 pass, 0 fail (606 s). Run 2 → database 4/4; 324 of 324 (465 s).
+Not run: a test at HEAD in a separate worktree. Each defect was shown by a failing reproduction against the pre-fix build instead.
+Manual test steps: open a lead, contact or company form on a throttled connection (DevTools "Slow 3G"), type a last name and a national phone number before the page finishes loading, and wait. Expected: the input stays, the phone country becomes the workspace default, and the record saves.
+Security and performance notes: the lock change adds one key-share row lock on the source stage of a move or reopen, so a move waits for an in-flight reorder of its source stage. No tenant, RLS or authorization change.
+Open items and blockers:
+- `[OPEN]` The same late key-share pattern remains in a deal amount change (`update` → `lockDeal`, then the AMOUNT_CHANGED history entry's foreign key to the deal's stage), which can deadlock with a rebalance in that stage. That call is not retried. No failing test covers it, so it was not changed here.
+- `[OPEN]` The contact and company form fix has no dedicated regression test. The lead form test covers the shared pattern.
+- `[OPEN]` `pnpm lint` fails on the untracked `design/mockups/` files.
+- The earlier `fetch failed` at API startup (two `board.test.mjs` runs at 19:56) did not recur in more than 10 later runs. Not investigated.
+Uncommitted: yes, the files above, together with the rest of M06-C01. The owner's edits to `shell-browser.test.mjs` and `workspace-switcher.tsx` were not touched, and none of the failures traced to them. Nothing committed or pushed.
+Next proposed step: owner review of M06-C01 including these fixes.
+
+### 2026-12-10 · M06-C02 · REVIEW
+
+Summary: every record's timeline is now composed per W11. A contact shows its own activities and those of the leads converted into it; a deal its own and its originating lead's; a company its own and its contacts' and deals'; a lead its own. Every item's record is visible to the viewer, each activity appears once, at most 500 related records are considered, and the page says when some related history is not shown. Converted lead history carries a "From lead" badge. Customers, Sales and Leads each offer one new read-only capability (TA-2 and `convertedLeadsFor`). D76 records the interpretations.
+
+**Criteria.** AC-ENG-008 to AC-ENG-013 (REQ-ENG-003, REQ-LEA-010, TA-2). Tests:
+- `apps/api/tests/timeline.test.mjs` (TC-ENG-002 and TC-ENG-007 for `getTimeline`, 16 subtests; every response validated against the bundle):
+  - AC-ENG-008: "a contact converted from a lead shows the lead's two activities once, marked as lead history" (Rep, Manager, Owner, Admin; `fromLead`; the lead's own timeline unmarked; Otto 404) and "converted lead history follows the lead's own visibility; leads converted into one contact all count" (Otto's lead reused into Rae's contact is absent for Rae and named nowhere; Owner sees both; unconverted leads add nothing).
+  - REQ-LEA-010: "a deal shows the lead it was converted from; a company does not (W11)".
+  - AC-ENG-009: "a company shows its own, its contacts' and its deals' visible activities, each once, newest first" (a contact reachable through the company and the company's deal appears once; another company's contact and a contact-only deal are absent).
+  - AC-ENG-010: "a hidden, missing or other workspace's record's timeline is 404" (all four types for Rep and Manager; missing; another workspace; a company ID as a deal).
+  - AC-ENG-011: "Rep, Manager and Owner each see only the related activities of records they can see" (no hidden IDs in the body, no count, flag false; losing sight of a contact removes its activities at once).
+  - AC-ENG-012: "at most 500 related records: 500 shows all with no notice, 501 and 600 set the notice" (exactly 500: own + 500, flag false; 501: the oldest contact drops out, flag on every page; 600: still 500, the deal kept; a Rep who sees none of the 600 gets no notice).
+  - AC-ENG-013: "260 activities on a deal, paged 100 at a time, each once and in order, with ties" (groups of 10 share an instant).
+  - Edges: archived activities excluded and archived related records still counted (BR-ENG-012); an empty timeline is exactly `{data: [], nextCursor: null, relatedHistoryTruncated: false}` (BR-ENG-023); cursor paging across company, contact and deal with ties at limits 1, 2 and 5 equals the single page, and a newer activity between pages does not shift the next page; cursors bound to workspace and record (other record, other type, re-signed workspace, tampered sort value or ID, garbage → 400); limit 0 and 101, bad targetType and targetId → 400.
+  - TA-2 owner side: `contactIdsForCompany` (Rep, Manager, Otto, Owner scopes; unowned contacts for Owner only; newest first; limit; 0; missing and other-workspace company → []), `dealIdsFor` (company, contact through deal contacts, both once each, scopes, limit, no relation → []), `convertedLeadsFor` (contact, company and deal; newest conversion first; scopes; limit; contact without a converted lead → []); RLS without tenant context.
+- `apps/api/tests/timeline-browser.test.mjs` (TC-ENG-008, composed timeline): "From lead" badge and lead link on the contact and the deal; on the company the deal's and contact's activities badged "Deal" and "Contact" with working links, the company's own unbadged, Otto's deal's call absent for Rae, no lead history; skeleton and "Loading activities" status before the first answer, never the empty state; a failed first load (503) with its reference and a retry that recovers; the empty state; the notice on a company with 501 related contacts; no sideways scroll from 320 to 1440 px; no page errors.
+- Mutation runs against the built API: bound raised to 600 → the AC-ENG-012 subtest failed; `dealIdsFor` visibility filter removed → AC-ENG-011, AC-ENG-012 and the TA-2 `dealIdsFor` subtests failed. Rebuilt afterwards.
+
+Files changed:
+- Created: `apps/api/tests/timeline.test.mjs`, `apps/api/tests/timeline-browser.test.mjs`.
+- Updated (these files are also part of the uncommitted M06-C01 work):
+  - `apps/api/src/engagement/activities.ts` (W11 composition, `TimelineEntry`, bound and flag), `apps/api/src/engagement/types.ts` (`TimelineActivity`, `relatedHistoryTruncated`).
+  - `apps/api/src/customers/{references,public}.ts` (`contactIdsForCompany`), `apps/api/src/sales/{references,public}.ts` (`dealIdsFor`), `apps/api/src/leads/{references,public}.ts` (`convertedLeadsFor`).
+  - `docs/openapi/modules/engagement/{paths,schemas}.yaml`; regenerated by command: `docs/openapi/generated/openapi.json`, `packages/api-client/src/generated/schema.ts`, `docs/openapi.json`, `packages/contracts/openapi.d.ts`.
+  - `apps/web/features/engagement/{api.ts,activity-timeline.tsx}` (badge, link, notice; empty state also under the notice).
+  - `docs/decisions.md` (D76), `docs/progress.md`, `docs/README.md`, `docs/planning/traceability-matrix.md`.
+
+Migrations: none.
+
+Checks (2026-12-10, repo root):
+- `pnpm api:lint` → valid. `pnpm api:bundle`, `pnpm api:generate`, `pnpm openapi` → regenerated.
+- `pnpm api:check` → bundle reproduced; inventory, wire schemas and security match.
+- `pnpm api:diff HEAD` (39a594f) → "No breaking changes to report". HEAD has no Engagement contract yet (M06-C01 is uncommitted), so this compares against no `getTimeline` at all; against the C01 shape the change only adds response fields.
+- `pnpm lint` → exit 0, 426 files.
+- `pnpm typecheck` → exit 0, 9 of 9.
+- `pnpm architecture:check` → 2 of 2.
+- `pnpm build` → exit 0.
+- `node scripts/check-docs.mjs` → no problems.
+- `node --test apps/api/tests/timeline.test.mjs` → 17 of 17 (16 subtests).
+- `node --test apps/api/tests/timeline-browser.test.mjs` → pass. `activities.test.mjs` → 14 of 14. `activities-browser.test.mjs` → pass.
+- `pnpm test` (with `--test-concurrency=3`) → exit 0. Database 4 of 4; API and workspace 342 tests, 342 pass, 0 fail (481 s).
+- Query plan (local dev database, inside a rolled-back transaction: a company with 500 contacts, 20,200 related and 200,000 unrelated activities): the composed query took 58 ms with a parallel sequential scan and top-N sort; with sequential scans disabled the planner uses a BitmapOr over `activities_company_timeline` and `activities_contact_timeline` (41 ms), so the partial indexes are usable for the `IN` lists. Not a load test; §K's 300 ms target is measured in M09.
+- Not run: Swagger UI visual check (contract covered by `api:check` and response validation); other browsers and screen readers.
+
+Visual check: Chromium screenshots of the contact, company and crowded-company timelines at 320 and 1440 px. Found, not changed (M06-C01 surface): at 320 px the quick form's four type tabs squeeze their labels into each other ("Email" and "Meeting" overlap their icons); they do not wrap.
+
+Manual test steps (local, API and `pnpm --filter @folio/web dev`):
+1. Qualify a lead, log a call on it, and convert it with contact, company and deal. Open the contact. Expected: the call with a "From lead" badge and "Open lead"; your own contact activities without a badge.
+2. Open the deal. Expected: the same lead call marked "From lead".
+3. Open the company, log a call on its contact and on its deal. Expected: both on the company's timeline with "Contact" and "Deal" badges and links; the lead's call is not there.
+4. As a Rep, open a company of yours that has a deal owned by another Rep outside your team. Expected: that deal's activities do not appear and nothing mentions them.
+5. Give a company more than 500 contacts (fixture SQL) with activities. Expected: "Some related history is not shown…" above the list.
+
+Security and performance notes:
+- Root visibility is checked first (404 for hidden, missing and foreign records); related IDs come only from the owners' public reads, which apply the same visibility scopes, so every item's record is visible. Engagement reads no other context's table.
+- All statements run in the workspace unit of work under RLS and also filter by `workspace_id`. SQL is parameterized; the cursor's sort value is validated before any cast.
+- The notice counts visible records only, so it reveals nothing about hidden ones.
+- One composed query per page (an `OR` of the root's target and up to three `IN` lists of at most 500 IDs), plus at most three bounded ID reads. No caching.
+
+Open items and blockers:
+- D76 interpretations, for the owner. D75 still awaiting review.
+- `[OPEN]` `leads.converted_deal_id` has no index, so a deal's `convertedLeadsFor` filters the workspace's converted leads through `leads_status`. Fine at current volumes; an additive index is the fix if M09 measurement shows it.
+- `[OPEN]` Record names on related items need Leads and Sales `summaries`, which do not exist yet.
+- The 320 px type-tab overlap above (M06-C01).
+
+Uncommitted: yes, everything above and the rest of M06-C01. The owner's edits to `apps/api/tests/shell-browser.test.mjs` and `apps/web/features/tenancy/workspace-switcher.tsx`, and the untracked `design/` folder, were not touched. Nothing committed or pushed.
+
+Next proposed step: owner review of M06-C01 with D75 and M06-C02 with D76; then M06-C03 (tasks).
+
+### 2026-12-10 · M06-C01 and M06-C02 · combined review · REVIEW
+
+Summary: Orchestrator review of M06-C01, M06-C02 and the test-reliability fixes (code, test adequacy and security), plus the owner's decision D77 (test concurrency 3, `design/` excluded from lint). No blocking findings; product code unchanged by this review.
+Files changed: updated `biome.json` (exclude `design`), `docs/decisions.md` (D77), this log.
+Migrations: none.
+Checks: `pnpm lint` → exit 0, 424 files (after the `design` exclusion). Earlier the same day, before C02: `pnpm lint`, `pnpm typecheck`, `pnpm architecture:check`, `pnpm api:check` → exit 0; `pnpm build` → exit 0; `pnpm test` → 313/323 (failures diagnosed and fixed in the test-reliability entry). After C02 the implementing agent reports `pnpm test` 342/342 and the other gates green; the orchestrator did not re-run the full suite after C02. Not run: the built-in `/security-review` command (it diffs against `origin/HEAD`, which this repository lacks, and the work is uncommitted); a manual security review was done instead.
+Review findings (none blocking):
+- Code: tenant filters plus RLS on every statement; cross-context reads only via `public.ts`; parameterized SQL; cursor values validated before the SQL cast; impossible calendar dates rejected by Zod; author and role re-read inside the write transaction. Nit: `apps/web/features/engagement/time.ts` line 1 cites a spec section, which the comment rules forbid in production code.
+- Performance: `leads.converted_deal_id` has no index, so every deal timeline page scans the workspace's converted leads (D76 open item); an additive Leads index is the fix if M09 measurement shows a need.
+- Tests: every AC in scope (AC-ENG-001–013, 036 activity part, 037, 038 activity operations) has a named test; no skips; boundaries, wrong role, cross-workspace, stale version, races and cursor tampering covered. Gaps: no dedicated regression test for the contact and company form reset fix (the lead form test covers the shared pattern); the deal amount-change deadlock path is untested and unfixed (open item from the reliability entry).
+- Security: hidden, missing and foreign records are one 404; timeline items come only from visible related IDs, and the truncation notice counts visible records only; DELETE and TRUNCATE revoked from the app role; descriptions never enter audit; user text rendered as React text (no `dangerouslySetInnerHTML`); CSRF, Origin and 401 cases tested for every unsafe operation.
+Manual test steps: as in the M06-C01 and M06-C02 entries above.
+Open items and blockers: D75, D76 awaiting the owner; the deal amount deadlock path; the 320 px quick-log tab overlap; `converted_deal_id` index; record names on related timeline items.
+Uncommitted: yes, all M06-C01, M06-C02 and reliability work, `biome.json`, the owner's edits to `shell-browser.test.mjs` and `workspace-switcher.tsx`, and the untracked `design/` folder.
+Next proposed step: owner review of M06-C01 (D75) and M06-C02 (D76); then M06-C03 (tasks).
+
+### 2026-12-10 · M06-C01 review follow-ups and the deal amount deadlock · REVIEW
+
+Summary: Fixed the three items the owner asked for after the combined review: the deal amount-change deadlock, the 320 px overlap of the quick-log type tabs, and a comment that cited a specification section.
+Files changed: updated `apps/api/src/sales/deals.ts` (`lockDeal` takes the deal's stage key-shared before the deal when an amount is sent), `apps/api/tests/board.test.mjs` (new AC-SAL-024 amount-change test), `apps/web/features/engagement/activity-timeline.tsx` (type tabs: two by two below md, one row from md; no shrinking below the label), `apps/api/tests/activities-browser.test.mjs` (every width checks that no type tab is squeezed), `apps/web/features/engagement/time.ts` (comment), `docs/progress.md`, this log.
+Migrations: none.
+Root cause (deadlock): an amount change locked the deal, then its history entry's foreign key took a key-share lock on the stage; a reorder holds that stage exclusively and then waits for the deal. The amount change now locks the stage first, as moves already do. If the deal moves between the two reads, its version changed and the request is 409.
+Checks:
+- Red first: with the lock change removed and the API rebuilt, `FOLIO_CONTENTION_MS=1000 node --test apps/api/tests/board.test.mjs` → 16 pass, 2 fail (the new test, 503 UNAVAILABLE from the deadlock, and its parent). With the old tab classes and the web rebuilt, `node --test apps/api/tests/activities-browser.test.mjs` → fail, "contact activity: type tabs squeezed at 320px". Both fixes restored and rebuilt afterwards.
+- `pnpm build`, `pnpm lint`, `pnpm typecheck` → exit 0.
+- `node --test apps/api/tests/board.test.mjs` (60 s contention) → 18/18, twice. `deal-moves-browser` 1/1, `companies` 15/15, `activities-browser` 1/1 twice.
+- Full `pnpm test` before these fixes: 326/342; all 16 failures were the per-file test PostgreSQL containers stopping mid-run (`57P01 terminating connection due to administrator command`; two containers exited 0 without removal) plus one deal-moves browser timeout. Each affected file passed alone afterwards. Docker has 8 GB and 4 CPUs. Cause of the container stop not established.
+- Full `pnpm test` with these fixes: running at commit time; result to be reported to the owner.
+Note: a first red attempt with `--test-name-pattern` ran no subtests and reported a false pass; it was discarded.
+Manual test steps: on a narrow phone (320 px), open a contact: the four type tabs show two by two, each icon beside its full label; from 768 px they sit in one row.
+Open items and blockers: D75, D76 awaiting the owner; `converted_deal_id` index; record names on related timeline items; the intermittent test-container stop under full-suite load.
+Uncommitted: committed on `dev` at the owner's request in five commits; the owner's `shell-browser.test.mjs` and `workspace-switcher.tsx` edits, `design/` and `.hallmark/` left uncommitted.
+Next proposed step: owner review of M06-C01 (D75) and M06-C02 (D76); then M06-C03 (tasks).
