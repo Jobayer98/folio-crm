@@ -362,6 +362,74 @@ test("Board, reorder and rebalance against PostgreSQL and Redis", async (t) => {
     assert.equal(new Set(await positions(stage)).size, 2);
   });
 
+  await t.test("AC-SAL-024 a move waits for a reorder holding its current stage before it locks the deal: no deadlock", async () => {
+    const p = await newPipeline();
+    const [a, x] = [await deal(p), await deal(p)];
+    const source = p.stage("New");
+    const deadlocks = async () => Number((await admin.query("select deadlocks from pg_stat_database where datname = current_database()")).rows[0].deadlocks);
+    const before = await deadlocks();
+    // A reorder in New holds New's lock and is about to renumber X (a rebalance), while X is moved to Proposal.
+    const other = await adminSession();
+    await other.query("begin");
+    await other.query("select id from pipeline_stages where id = $1 for update", [source]);
+    const pending = move(owner, x.id, { expectedVersion: 1, targetStageId: p.stage("Proposal") });
+    let blocked;
+    for (let tries = 0; !blocked && tries < 500; tries++) {
+      blocked = (await admin.query("select locktype || ' ' || mode as lock from pg_locks where not granted")).rows[0]?.lock;
+      if (!blocked) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    if (!blocked) {
+      await other.query("rollback");
+      assert.fail(`the move never waited for New: ${JSON.stringify((await pending).body)}`);
+    }
+    // The move must not hold X yet: the renumbering takes X's row without waiting, so neither side can deadlock.
+    const renumbered = await other.query("update deals set sort_order = 4096 where id = $1", [x.id]).then(
+      () => null,
+      (error) => error,
+    );
+    await other.query(renumbered ? "rollback" : "commit");
+    assert.equal(renumbered?.code, undefined, `the renumbering of X failed: ${renumbered?.message}`);
+    ok(await pending);
+    assert.equal(await deadlocks(), before, "no deadlock was detected (and retried)");
+    assert.deepEqual(await order(source), [a.id]);
+    assert.deepEqual(await order(p.stage("Proposal")), [x.id]);
+  });
+
+  await t.test("AC-SAL-024 an amount change waits for a reorder holding its stage before it locks the deal: no deadlock", async () => {
+    const p = await newPipeline();
+    const x = await deal(p, { amount: "100" });
+    const stage = p.stage("New");
+    const deadlocks = async () => Number((await admin.query("select deadlocks from pg_stat_database where datname = current_database()")).rows[0].deadlocks);
+    const before = await deadlocks();
+    // A reorder in New holds New's lock and is about to renumber X, while X's amount changes (which writes history).
+    const other = await adminSession();
+    await other.query("begin");
+    await other.query("select id from pipeline_stages where id = $1 for update", [stage]);
+    const pending = call("PATCH", T.deal, { path: at(T.deal, { dealId: x.id }), as: owner, body: { expectedVersion: 1, amount: "250" } });
+    let blocked;
+    for (let tries = 0; !blocked && tries < 500; tries++) {
+      blocked = (await admin.query("select locktype || ' ' || mode as lock from pg_locks where not granted")).rows[0]?.lock;
+      if (!blocked) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    if (!blocked) {
+      await other.query("rollback");
+      assert.fail(`the amount change never waited for New: ${JSON.stringify((await pending).body)}`);
+    }
+    // The amount change must not hold X yet: the renumbering takes X's row without waiting, so neither side can deadlock.
+    const renumbered = await other.query("update deals set sort_order = 4096 where id = $1", [x.id]).then(
+      () => null,
+      (error) => error,
+    );
+    await other.query(renumbered ? "rollback" : "commit");
+    assert.equal(renumbered?.code, undefined, `the renumbering of X failed: ${renumbered?.message}`);
+    const res = await pending;
+    ok(res);
+    assert.equal(res.body.data.amount, "250.00");
+    assert.equal(await deadlocks(), before, "no deadlock was detected");
+    const history = (await admin.query("select kind, previous_amount from deal_history where deal_id = $1 order by sequence", [x.id])).rows;
+    assert.deepEqual(history.map((h) => h.kind), ["CREATED", "AMOUNT_CHANGED"]);
+  });
+
   await t.test(`AC-SAL-024 20 clients moving, reordering and configuring stages for ${contentionMs / 1000} s: no deadlock error`, async () => {
     const p = await newPipeline();
     const made = [];

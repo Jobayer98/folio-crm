@@ -269,7 +269,8 @@ export class Deals {
   async update(actor: ActorContext, dealId: string, input: UpdateDealInput) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      const current = await this.lockDeal(tx, caller, dealId, input.expectedVersion);
+      // An amount change writes a history entry, so its stage is locked before the deal.
+      const current = await this.lockDeal(tx, caller, dealId, input.expectedVersion, input.amount !== undefined);
       const next: Partial<Pick<DealRow, "title" | "amount" | "companyId" | "expectedCloseDate" | "ownerMembershipId">> = {};
       if (input.title !== undefined && input.title !== current.title) next.title = input.title;
       if (input.expectedCloseDate !== undefined && input.expectedCloseDate !== current.expectedCloseDate) {
@@ -768,22 +769,28 @@ export class Deals {
 
   /**
    * Lock order: the deal's pipeline, shared, so pipeline and stage configuration (which takes it exclusively)
-   * never interleaves with a deal change; then the deal; then the version check (409 when stale).
+   * never interleaves with a deal change; then, with `lockStage`, the deal's stage, key-shared; then the deal; then the
+   * version check (409 when stale). A change that writes a history entry needs `lockStage`: the entry's foreign key
+   * takes that key-share lock anyway, and taken after the deal's lock it deadlocks with a reorder that holds the stage
+   * and waits for this deal. If the deal moves between the two reads, its version changed and the check fails.
    */
-  private async lockDeal(tx: Transaction, caller: ActorContext, dealId: string, expectedVersion: number) {
+  private async lockDeal(tx: Transaction, caller: ActorContext, dealId: string, expectedVersion: number, lockStage = false) {
     const seen = await this.findVisible(tx, caller, dealId);
     await tx.select({ id: pipelines.id }).from(pipelines).where(eq(pipelines.id, seen.pipelineId)).for("share");
+    if (lockStage) await tx.select({ id: pipelineStages.id }).from(pipelineStages).where(eq(pipelineStages.id, seen.stageId)).for("key share");
     const current = await this.findVisible(tx, caller, dealId, true);
     if (current.version !== expectedVersion) throw versionConflict();
     return current;
   }
 
   /**
-   * Lock order for a stage change: the deal's pipeline (shared), the target stage when it belongs to that pipeline (so
-   * placing the deal last cannot race another placement), then the deal and its version. Only the target stage is
-   * locked, so two changes never wait on each other's stages in opposite order. An archived deal is refused before
-   * anything else about the change. `target` is undefined when the stage is not in the deal's pipeline (including
-   * another workspace's stage, which RLS hides); callers report that after their own state checks.
+   * Lock order for a stage change: the deal's pipeline (shared), then its stages in ID order: the target stage when it
+   * belongs to that pipeline, exclusively (so placing the deal last cannot race another placement), and the deal's
+   * current stage, key-shared; then the deal and its version. The history entry's foreign key to the current stage
+   * takes that key-share lock anyway: taken late, after the deal's lock, it deadlocks with a reorder that holds the
+   * current stage and waits for this deal. An archived deal is refused before anything else about the change. `target`
+   * is undefined when the stage is not in the deal's pipeline (including another workspace's stage, which RLS hides);
+   * callers report that after their own state checks.
    */
   private async lockForStageChange(tx: Transaction, caller: ActorContext, dealId: string, targetStageId: string, expectedVersion: number) {
     const seen = await this.findVisible(tx, caller, dealId);
@@ -793,18 +800,27 @@ export class Deals {
       .where(eq(pipelines.id, seen.pipelineId))
       .for("share");
     if (!pipeline) throw notFound();
-    const [stage] = await tx
-      .select({
-        id: pipelineStages.id,
-        pipelineId: pipelineStages.pipelineId,
-        name: pipelineStages.name,
-        category: pipelineStages.category,
-        probability: pipelineStages.probability,
-        archivedAt: pipelineStages.archivedAt,
-      })
-      .from(pipelineStages)
-      .where(and(eq(pipelineStages.workspaceId, caller.workspaceId), eq(pipelineStages.pipelineId, pipeline.id), eq(pipelineStages.id, targetStageId)))
-      .for("update");
+    let stage: Omit<StageRef, "pipelineName" | "pipelineArchivedAt"> | undefined;
+    // Lower-case UUID strings sort as PostgreSQL orders the UUIDs, the order pipeline configuration locks stages in.
+    const targetId = targetStageId.toLowerCase();
+    for (const stageId of [...new Set([seen.stageId, targetId])].sort()) {
+      if (stageId !== targetId) {
+        await tx.select({ id: pipelineStages.id }).from(pipelineStages).where(eq(pipelineStages.id, stageId)).for("key share");
+        continue;
+      }
+      [stage] = await tx
+        .select({
+          id: pipelineStages.id,
+          pipelineId: pipelineStages.pipelineId,
+          name: pipelineStages.name,
+          category: pipelineStages.category,
+          probability: pipelineStages.probability,
+          archivedAt: pipelineStages.archivedAt,
+        })
+        .from(pipelineStages)
+        .where(and(eq(pipelineStages.workspaceId, caller.workspaceId), eq(pipelineStages.pipelineId, pipeline.id), eq(pipelineStages.id, targetId)))
+        .for("update");
+    }
     const current = await this.findVisible(tx, caller, dealId, true);
     if (current.version !== expectedVersion) throw versionConflict();
     if (current.archivedAt) throw apiError(409, "DEAL_ARCHIVED", "This deal is archived. Restore it first.");
