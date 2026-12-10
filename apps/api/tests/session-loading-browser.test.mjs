@@ -294,9 +294,13 @@ test("session loading: sign in, sign out and background checks in Chromium", asy
     await form().click();
     await page.waitForURL(`${web.origin}/w/${sam.workspace}`);
     await page.getByRole("button", { name: "Account: Sam Lee" }).waitFor();
+    // The navigation links appear once the membership answers (the account button needs only the session): wait for
+    // the link, or ending the sessions first would make the membership request, not the click, find the expiry.
+    const companies = page.getByRole("link", { name: "Companies" });
+    await companies.waitFor();
     // The server ends every session of this user (as a password reset elsewhere would).
     await admin.query("delete from auth_sessions where user_id = $1", [sam.id]);
-    await page.getByRole("link", { name: "Companies" }).click();
+    await companies.click();
     await page.waitForURL(`${web.origin}/login`);
     await form().waitFor();
   });

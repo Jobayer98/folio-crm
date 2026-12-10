@@ -12,6 +12,33 @@ const shots = process.env.FOLIO_SCREENSHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const animation = (locator) => locator.evaluate((node) => getComputedStyle(node).animationName);
 
+/**
+ * Runs `close` and returns the overlay's state read at the moment its `data-state` becomes "closed": whether it is
+ * still mounted, its animation and pointer events, and the backdrop's pointer events. The exit animations last 150 to
+ * 200 ms, so separate round trips after the close can miss them on a busy machine.
+ */
+async function closingState(locator, close) {
+  await locator.evaluate((node) => {
+    window.__closing = new Promise((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (node.getAttribute("data-state") !== "closed") return;
+        observer.disconnect();
+        const style = getComputedStyle(node);
+        const backdrop = document.querySelector(".motion-backdrop");
+        resolve({
+          mounted: node.isConnected,
+          animation: style.animationName,
+          pointerEvents: style.pointerEvents,
+          backdropPointerEvents: backdrop ? getComputedStyle(backdrop).pointerEvents : null,
+        });
+      });
+      observer.observe(node, { attributes: true, attributeFilter: ["data-state"] });
+    });
+  });
+  await close();
+  return locator.page().evaluate(() => window.__closing);
+}
+
 // Overlay and sidebar motion with motion allowed: dialogs, the drawer and menus animate in, stay mounted in their
 // closed state until the exit animation ends, take no clicks while leaving and return focus; rapid toggling settles in
 // a consistent state; the sidebar width and labels transition and the collapsed links keep their names. With reduced
@@ -53,11 +80,11 @@ test("overlay and sidebar motion in Chromium", async (t) => {
     assert.equal(await animation(menu), "motion-popover-in");
     await page.waitForTimeout(300); // settled frame for the screenshot only
     await snap("motion-user-menu-1440");
-    await page.keyboard.press("Escape");
+    const leaving = await closingState(menu, () => page.keyboard.press("Escape"));
     // The closing state is observable before the element leaves the DOM.
-    assert.equal(await menu.getAttribute("data-state"), "closed");
-    assert.equal(await animation(menu), "motion-fade-out");
-    assert.equal(await menu.evaluate((node) => getComputedStyle(node).pointerEvents), "none", "a leaving menu takes no clicks");
+    assert.equal(leaving.mounted, true, "the closing menu is still mounted");
+    assert.equal(leaving.animation, "motion-fade-out");
+    assert.equal(leaving.pointerEvents, "none", "a leaving menu takes no clicks");
     await menu.waitFor({ state: "detached" });
     assert.equal(await account.evaluate((node) => node === document.activeElement), true, "focus returns to the trigger");
   });
@@ -101,9 +128,9 @@ test("overlay and sidebar motion in Chromium", async (t) => {
     }
     const backdrop = page.locator(".motion-backdrop");
     assert.equal(await animation(backdrop), "motion-fade-in");
-    await page.keyboard.press("Escape");
-    assert.equal(await dialog.getAttribute("data-state"), "closed");
-    assert.equal(await backdrop.evaluate((node) => getComputedStyle(node).pointerEvents), "none", "a leaving backdrop takes no clicks");
+    const leaving = await closingState(dialog, () => page.keyboard.press("Escape"));
+    assert.equal(leaving.mounted, true, "the closing dialog is still mounted");
+    assert.equal(leaving.backdropPointerEvents, "none", "a leaving backdrop takes no clicks");
     await dialog.waitFor({ state: "detached" });
     await backdrop.waitFor({ state: "detached" });
     assert.equal(await opener.evaluate((node) => node === document.activeElement), true);
@@ -153,8 +180,8 @@ test("overlay and sidebar motion in Chromium", async (t) => {
       await page.waitForTimeout(400);
       await snap("motion-drawer-375");
     }
-    await page.keyboard.press("Escape");
-    assert.equal(await drawer.getAttribute("data-state"), "closed");
+    const leaving = await closingState(drawer, () => page.keyboard.press("Escape"));
+    assert.equal(leaving.mounted, true, "the closing drawer is still mounted");
     await drawer.waitFor({ state: "detached" });
     assert.equal(await trigger.evaluate((node) => node === document.activeElement), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);

@@ -185,7 +185,10 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
           await page.getByText("Open the complete verification link from your email.").waitFor();
           await checkAuthLayout(page, "verify");
           await page.getByRole("link", { name: "Go to registration" }).click();
+          // A client-side navigation: measure the registration page, not the one it replaces.
+          await page.waitForURL(`${web.origin}/register`);
           const submit = page.getByRole("button", { name: "Create account", exact: true });
+          await submit.waitFor();
           await checkAuthLayout(page, "register");
           await page.setViewportSize({ width: 1774, height: 887 });
           const brand = await page.locator(".auth-brand").boundingBox();

@@ -96,6 +96,9 @@ export async function checkRecovery({ page, email, password, web, api, headers, 
     await redis.del(ipKey("forgot"));
     await page.goto(`${web.origin}/login`);
     await page.getByRole("link", { name: "Forgot password?" }).click();
+    // A client-side navigation: measure the recovery page, not the sign-in page it replaces.
+    await page.waitForURL(`${web.origin}/forgot-password`);
+    await page.getByRole("button", { name: "Send reset link" }).waitFor();
     await checkAuthLayout(page, "forgot-password");
     await page.getByRole("button", { name: "Send reset link" }).click();
     await page.getByText("Enter a valid email address.").waitFor();

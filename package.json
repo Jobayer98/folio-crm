@@ -13,7 +13,7 @@
     "db:seed": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database seed",
     "lint": "biome lint . --error-on-warnings",
     "architecture:check": "node --test tests/architecture.test.mjs",
-    "test": "pnpm --filter @folio/database test && node --test apps/api/tests/*.test.mjs tests/workspace.test.mjs",
+    "test": "pnpm --filter @folio/database test && node --test --test-concurrency=3 apps/api/tests/*.test.mjs tests/workspace.test.mjs",
     "openapi": "turbo run build --filter=@folio/api && node apps/api/dist/generate-openapi.js && openapi-typescript docs/openapi.json -o packages/contracts/openapi.d.ts",
     "api:lint": "redocly lint docs/openapi/openapi.yaml --config docs/openapi/redocly.yaml",
     "api:bundle": "redocly bundle docs/openapi/openapi.yaml -o docs/openapi/generated/openapi.json",
