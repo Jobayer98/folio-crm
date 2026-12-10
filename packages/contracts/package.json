@@ -11,7 +11,8 @@
     "./tenancy": "./dist/tenancy.js",
     "./customers": "./dist/customers.js",
     "./leads": "./dist/leads.js",
-    "./sales": "./dist/sales.js"
+    "./sales": "./dist/sales.js",
+    "./engagement": "./dist/engagement.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

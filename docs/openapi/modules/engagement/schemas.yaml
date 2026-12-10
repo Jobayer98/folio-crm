@@ -1,0 +1,106 @@
+ActivityTarget:
+  type: object
+  additionalProperties: false
+  description: The one record an activity is about (BR-ENG-001). Its type names the owning module's record.
+  required: [type, id]
+  properties:
+    type: {type: string, enum: [lead, contact, company, deal]}
+    id: {type: string, format: uuid}
+Activity:
+  type: object
+  description: >-
+    A logged call, email, meeting or note on exactly one lead, contact, company or deal (Engagement §F, BR-ENG-010).
+    subject is single-line text; description is plain text with line breaks kept. Every value is plain text and is
+    rendered as text by clients (AC-ENG-036). occurredAt is when it happened; createdAt when it was logged.
+    authorName comes from Tenancy (describeMembers) and stays for former members.
+  required: [id, type, subject, description, occurredAt, target, authorMembershipId, authorName, archivedAt, version, createdAt, updatedAt]
+  properties:
+    id: {type: string, format: uuid}
+    type: {type: string, enum: [CALL, EMAIL, MEETING, NOTE]}
+    subject: {type: string, minLength: 1, maxLength: 200}
+    description: {type: string, nullable: true, maxLength: 5000}
+    occurredAt: {type: string, format: date-time}
+    target: {$ref: "#/ActivityTarget"}
+    authorMembershipId: {type: string, format: uuid}
+    authorName: {type: string, maxLength: 200}
+    archivedAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+ActivityResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/Activity"}
+TimelineActivity:
+  type: object
+  description: >-
+    An Activity as a timeline shows it. fromLead is true for activities logged on a lead the record was converted from
+    (W11), which clients label "From lead"; on a lead's own timeline it is always false. target names the record the
+    activity was logged on, which on a composed timeline may be a related contact, deal or lead.
+  required: [id, type, subject, description, occurredAt, target, authorMembershipId, authorName, archivedAt, version, createdAt, updatedAt, fromLead]
+  properties:
+    id: {type: string, format: uuid}
+    type: {type: string, enum: [CALL, EMAIL, MEETING, NOTE]}
+    subject: {type: string, minLength: 1, maxLength: 200}
+    description: {type: string, nullable: true, maxLength: 5000}
+    occurredAt: {type: string, format: date-time}
+    target: {$ref: "#/ActivityTarget"}
+    authorMembershipId: {type: string, format: uuid}
+    authorName: {type: string, maxLength: 200}
+    archivedAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+    fromLead: {type: boolean}
+TimelineResponse:
+  type: object
+  required: [data, nextCursor, relatedHistoryTruncated]
+  properties:
+    data:
+      type: array
+      maxItems: 100
+      items: {$ref: "#/TimelineActivity"}
+    nextCursor: {type: string, nullable: true}
+    relatedHistoryTruncated:
+      type: boolean
+      description: >-
+        True when the record has more visible related records than the 500 a timeline composes from (BR-ENG-022), so
+        some related history is not shown. Counts only records the caller can see, so it reveals nothing about hidden
+        ones. The same on every page of one timeline unless the data changes between pages.
+LogActivityInput:
+  type: object
+  additionalProperties: false
+  required: [type, subject, target]
+  properties:
+    type: {type: string, enum: [CALL, EMAIL, MEETING, NOTE]}
+    subject:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: Trimmed; 1–200 code points; no control characters (BR-ENG-010).
+    description:
+      type: string
+      nullable: true
+      maxLength: 5000
+      description: >-
+        Plain text, up to 5,000 code points after trimming; line breaks kept (CRLF stored as LF); other control
+        characters rejected. Empty or null means no description.
+    occurredAt:
+      type: string
+      format: date-time
+      description: >-
+        An ISO 8601 instant with its offset. Omitted means now. At most 5 minutes after the server's clock (BR-ENG-010);
+        later is 400.
+    target: {$ref: "#/ActivityTarget"}
+UpdateActivityInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    type: {type: string, enum: [CALL, EMAIL, MEETING, NOTE]}
+    subject: {type: string, minLength: 1, maxLength: 200}
+    description: {type: string, nullable: true, maxLength: 5000}
+    occurredAt: {type: string, format: date-time}

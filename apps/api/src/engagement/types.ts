@@ -1,0 +1,56 @@
+import { activityTargetTypes, activityTypes } from "@folio/contracts/engagement";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+
+// Swagger mirrors of docs/openapi/modules/engagement/schemas.yaml for the migration bridge (pnpm api:check).
+// Runtime validation uses the Zod schemas in @folio/contracts/engagement, not these classes.
+const uuid = { type: String, format: "uuid" } as const;
+const instant = { type: String, format: "date-time" } as const;
+const nullableInstant = { type: String, format: "date-time", nullable: true } as const;
+const version = { type: "integer", minimum: 1, maximum: 2147483647 } as const;
+const type = { type: String, enum: [...activityTypes] } as const;
+const subject = { type: String, minLength: 1, maxLength: 200 } as const;
+const description = { type: String, nullable: true, maxLength: 5000 } as const;
+
+export class ActivityTarget {
+  @ApiProperty({ type: String, enum: [...activityTargetTypes] }) type!: string;
+  @ApiProperty(uuid) id!: string;
+}
+export class Activity {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(type) type!: string;
+  @ApiProperty(subject) subject!: string;
+  @ApiProperty(description) description!: string | null;
+  @ApiProperty(instant) occurredAt!: string;
+  @ApiProperty({ type: ActivityTarget }) target!: ActivityTarget;
+  @ApiProperty(uuid) authorMembershipId!: string;
+  @ApiProperty({ type: String, maxLength: 200 }) authorName!: string;
+  @ApiProperty(nullableInstant) archivedAt!: string | null;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty(instant) createdAt!: string;
+  @ApiProperty(instant) updatedAt!: string;
+}
+export class ActivityResponse {
+  @ApiProperty({ type: Activity }) data!: Activity;
+}
+export class TimelineActivity extends Activity {
+  @ApiProperty({ type: Boolean }) fromLead!: boolean;
+}
+export class TimelineResponse {
+  @ApiProperty({ type: [TimelineActivity], maxItems: 100 }) data!: TimelineActivity[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ type: Boolean }) relatedHistoryTruncated!: boolean;
+}
+export class LogActivityInput {
+  @ApiProperty(type) type!: string;
+  @ApiProperty(subject) subject!: string;
+  @ApiPropertyOptional(description) description?: string | null;
+  @ApiPropertyOptional(instant) occurredAt?: string;
+  @ApiProperty({ type: ActivityTarget }) target!: ActivityTarget;
+}
+export class UpdateActivityInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiPropertyOptional(type) type?: string;
+  @ApiPropertyOptional(subject) subject?: string;
+  @ApiPropertyOptional(description) description?: string | null;
+  @ApiPropertyOptional(instant) occurredAt?: string;
+}

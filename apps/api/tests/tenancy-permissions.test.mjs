@@ -12,7 +12,8 @@ import { declaredCommandQuery, declaredPermissions } from "../dist/tenancy/pipel
 const all = ["OWNER", "ADMIN", "MANAGER", "REP"];
 const ownerAdmin = ["OWNER", "ADMIN"];
 const notRep = ["OWNER", "ADMIN", "MANAGER"];
-// Independent transcription of the role matrices in Tenancy §I, Customers §I, Leads §I and Sales §I.
+// Independent transcription of the role matrices in Tenancy §I, Customers §I, Leads §I and Sales §I, and of the activity
+// permissions in Engagement §G (every role logs and reads; the author edits; Owner and Admin archive).
 const expected = {
   "workspace.settings.read": all,
   "workspace.settings.update": ownerAdmin,
@@ -48,6 +49,10 @@ const expected = {
   "deals.create": all,
   "deals.reassign": notRep,
   "deals.archive": notRep,
+  "activities.read": all,
+  "activities.log": all,
+  "activities.update": all,
+  "activities.archive": ownerAdmin,
 };
 
 // TC-TEN-001 Role matrix. Covers AC-TEN-013, AC-TEN-016 (each role's permission list equals its column) and the
@@ -233,5 +238,28 @@ test("TC-SAL-007 every Sales route declares permissions that exist in the table"
     "list:deals.read", "list:pipelines.read", "move:deals.update", "putContact:deals.update", "removeContact:deals.update?expectedVersion",
     "reopen:deals.update", "reorder:deals.update", "restore:deals.archive", "restore:pipelines.manage", "restoreStage:pipelines.manage", "update:deals.update",
     "update:pipelines.manage", "updateStage:pipelines.manage",
+  ]);
+});
+
+// AC-TEN-057 for Engagement (TC-ENG-007): every activity route runs the workspace pipeline with a permission from the
+// table; only the archive opts in to a command query (expectedVersion). No route deletes an activity (BR-ENG-012).
+test("TC-ENG-007 every Engagement route declares permissions that exist in the table", async () => {
+  const { EngagementModule } = await import("../dist/engagement/module.js");
+  const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, EngagementModule);
+  const declared = [];
+  for (const controller of controllers) {
+    assert.match(Reflect.getMetadata(PATH_METADATA, controller), /:workspaceId/);
+    for (const name of Object.getOwnPropertyNames(controller.prototype)) {
+      const handler = controller.prototype[name];
+      if (name === "constructor" || typeof handler !== "function" || typeof Reflect.getMetadata(PATH_METADATA, handler) !== "string") continue;
+      const permissionsOfRoute = declaredPermissions(handler);
+      assert.ok(permissionsOfRoute.length > 0, `${controller.name}.${name} runs the workspace pipeline`);
+      for (const permission of permissionsOfRoute) assert.ok(permissions.includes(permission), `${name}: ${permission}`);
+      const query = declaredCommandQuery(handler);
+      declared.push(`${name}:${permissionsOfRoute.join("|")}${query.length ? `?${query.join("&")}` : ""}`);
+    }
+  }
+  assert.deepEqual(declared.sort(), [
+    "archive:activities.archive?expectedVersion", "log:activities.log", "timeline:activities.read", "update:activities.update",
   ]);
 });

@@ -16,6 +16,7 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
 import { ContactPicker, ReassignDialog } from "../customers/public";
 import { ApiFailure, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
+import { ActivityTimeline } from "../engagement/public";
 import { dealsApi, type Deal, type DealContact, type DealHistoryEntry } from "./api";
 import { DealFormDialog } from "./deal-form";
 import { categoryLabel, categoryTone, dealFailure, formatMoney } from "./labels";
@@ -225,6 +226,7 @@ export function DealDetail() {
             </dl>
           </section>
           <DealContacts workspaceId={workspaceId} deal={data} canEdit={can("deals.update")} onToast={setToast} />
+          {can("activities.read") && <ActivityTimeline target={{ type: "deal", id: data.id }} />}
         </div>
       ) : (
         <div id="deal-panel-history" role="tabpanel" aria-labelledby="deal-tab-history">

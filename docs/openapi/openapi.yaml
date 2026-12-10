@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, and sales pipelines, stages and deals. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, and logged activities with record timelines. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -25,6 +25,9 @@ tags:
   -
     name: "sales"
     description: "Sales: pipelines, stages and deals inside a workspace."
+  -
+    name: "engagement"
+    description: "Engagement: logged activities and record timelines inside a workspace."
 security: []
 paths:
   "/api/v1/health/live":
@@ -135,6 +138,12 @@ paths:
     $ref: "./modules/sales/paths.yaml#/dealContact"
   "/api/v1/workspaces/{workspaceId}/deals/{dealId}/history":
     $ref: "./modules/sales/paths.yaml#/dealHistory"
+  "/api/v1/workspaces/{workspaceId}/timeline":
+    $ref: "./modules/engagement/paths.yaml#/timeline"
+  "/api/v1/workspaces/{workspaceId}/activities":
+    $ref: "./modules/engagement/paths.yaml#/activities"
+  "/api/v1/workspaces/{workspaceId}/activities/{activityId}":
+    $ref: "./modules/engagement/paths.yaml#/activity"
 components:
   schemas:
     ErrorDetail:
@@ -269,6 +278,12 @@ components:
     HistoryActor: {$ref: "./modules/sales/schemas.yaml#/HistoryActor"}
     DealHistoryEntry: {$ref: "./modules/sales/schemas.yaml#/DealHistoryEntry"}
     DealHistoryResponse: {$ref: "./modules/sales/schemas.yaml#/DealHistoryResponse"}
+    ActivityTarget: {$ref: "./modules/engagement/schemas.yaml#/ActivityTarget"}
+    Activity: {$ref: "./modules/engagement/schemas.yaml#/Activity"}
+    ActivityResponse: {$ref: "./modules/engagement/schemas.yaml#/ActivityResponse"}
+    TimelineResponse: {$ref: "./modules/engagement/schemas.yaml#/TimelineResponse"}
+    LogActivityInput: {$ref: "./modules/engagement/schemas.yaml#/LogActivityInput"}
+    UpdateActivityInput: {$ref: "./modules/engagement/schemas.yaml#/UpdateActivityInput"}
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"

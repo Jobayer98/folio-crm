@@ -90,3 +90,10 @@ DealId:
   schema:
     type: "string"
     format: "uuid"
+ActivityId:
+  name: "activityId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

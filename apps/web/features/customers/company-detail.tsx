@@ -17,6 +17,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ActivityTimeline } from "../engagement/public";
 import type { Company } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
 import { CompanyContacts } from "./company-contacts";
@@ -188,6 +189,8 @@ export function CompanyDetail() {
           onCreated={setToast}
         />
       )}
+
+      {me.permissions.includes("activities.read") && <ActivityTimeline target={{ type: "company", id: data.id }} />}
 
       <CompanyActionDialogs
         workspaceId={workspaceId}

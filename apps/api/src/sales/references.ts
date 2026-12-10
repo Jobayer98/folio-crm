@@ -1,0 +1,72 @@
+import { dealContacts, deals } from "@folio/database/schema/sales";
+import { and, asc, desc, eq, exists, inArray, or, sql } from "drizzle-orm";
+import { notFound, type Transaction } from "../platform/public.js";
+import { visibilityScope, type ActorContext } from "../tenancy/public.js";
+
+/**
+ * Not found (404) unless every deal exists in the workspace and is visible to the actor: Owner and Admin see every
+ * deal, others the deals whose owner is in their scope. Runs inside the caller's unit of work, so RLS confines it to
+ * the workspace; archived and closed deals stay visible. Missing and hidden deals fail the same way.
+ */
+export async function assertVisible(tx: Transaction, actor: ActorContext, dealIds: readonly string[]) {
+  const ids = [...new Set(dealIds)];
+  if (ids.length === 0) return;
+  const scope = await visibilityScope(tx, actor);
+  const rows = await tx
+    .select({ id: deals.id })
+    .from(deals)
+    .where(
+      and(
+        eq(deals.workspaceId, actor.workspaceId),
+        inArray(deals.id, ids),
+        scope.all ? undefined : inArray(deals.ownerMembershipId, scope.membershipIds),
+      ),
+    );
+  if (rows.length !== ids.length) throw notFound();
+}
+
+/** Which deals `dealIdsFor` relates to a record: those of the company, those with the contact, or either. */
+export interface DealRelation {
+  companyId?: string;
+  contactId?: string;
+}
+
+/**
+ * IDs of the deals of the company or with the contact that the actor can see, newest first (created, then ID), at
+ * most `limit`; each deal once. Read-only, inside the caller's unit of work; archived and closed deals are included,
+ * because their history still belongs to the record. The related record itself is not checked.
+ */
+export async function dealIdsFor(tx: Transaction, actor: ActorContext, relation: DealRelation, limit: number) {
+  const related = [
+    relation.companyId === undefined ? undefined : eq(deals.companyId, relation.companyId),
+    relation.contactId === undefined
+      ? undefined
+      : exists(
+          tx
+            .select({ one: sql`1` })
+            .from(dealContacts)
+            .where(
+              and(
+                eq(dealContacts.workspaceId, deals.workspaceId),
+                eq(dealContacts.dealId, deals.id),
+                eq(dealContacts.contactId, relation.contactId),
+              ),
+            ),
+        ),
+  ].filter((condition) => condition !== undefined);
+  if (limit < 1 || related.length === 0) return [];
+  const scope = await visibilityScope(tx, actor);
+  const rows = await tx
+    .select({ id: deals.id })
+    .from(deals)
+    .where(
+      and(
+        eq(deals.workspaceId, actor.workspaceId),
+        or(...related),
+        scope.all ? undefined : inArray(deals.ownerMembershipId, scope.membershipIds),
+      ),
+    )
+    .orderBy(desc(deals.createdAt), asc(deals.id))
+    .limit(limit);
+  return rows.map((row) => row.id);
+}

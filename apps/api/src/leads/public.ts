@@ -1,0 +1,4 @@
+// Leads' public interface. Other contexts import only from here.
+// Engagement checks that an activity's lead is visible through `assertVisible`, and adds converted lead history to
+// contact and deal timelines through `convertedLeadsFor`.
+export { assertVisible, convertedLeadsFor, type ConvertedInto } from "./references.js";

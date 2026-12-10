@@ -148,6 +148,20 @@
       "when": 1796734326558,
       "tag": "0020_outbox_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796908039569,
+      "tag": "0021_activities",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796908053323,
+      "tag": "0022_activities_rls",
+      "breakpoints": true
     }
   ]
 }

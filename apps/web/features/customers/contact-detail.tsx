@@ -17,6 +17,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ActivityTimeline } from "../engagement/public";
 import type { Contact } from "./api";
 import { ContactActionDialogs, contactActions, type ContactAction } from "./contact-actions";
 import { ContactCompany } from "./contact-company";
@@ -180,6 +181,8 @@ export function ContactDetail() {
           </dl>
         </section>
       </div>
+
+      {me.permissions.includes("activities.read") && <ActivityTimeline target={{ type: "contact", id: data.id }} />}
 
       <ContactActionDialogs
         workspaceId={workspaceId}

@@ -49,6 +49,11 @@ const matrix = {
   "deals.create": ALL,
   "deals.reassign": NOT_REP,
   "deals.archive": NOT_REP,
+  // Engagement (activities: authorship and target visibility are the owning operation's, BR-ENG-011, BR-ENG-012)
+  "activities.read": ALL,
+  "activities.log": ALL,
+  "activities.update": ALL,
+  "activities.archive": OWNER_ADMIN,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;

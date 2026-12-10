@@ -1172,6 +1172,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a record's timeline
+         * @description Workspace-scoped read for activities.read (every role). The target record must exist in the workspace and be visible to the caller under its owner's rules (BR-ENG-011); otherwise 404, the same for missing, hidden and other workspaces' records. Returns the unarchived activities (BR-ENG-012: archived ones are hidden) of the record and of its related records, composed per W11 (REQ-ENG-003, BR-ENG-022): a contact adds the leads converted into it; a company adds its contacts and its deals; a deal adds the lead it was converted from; a lead adds nothing. Related records count only if the caller can see them, so a hidden record's activities never appear and nothing reveals their number (AC-ENG-011). At most 500 related records are considered, deals before contacts, each newest first; when more are visible, relatedHistoryTruncated is true (AC-ENG-012). Every activity appears once, newest first by occurredAt, then by ID; converted lead history has fromLead true. Activities only, never tasks (BR-ENG-023). Pages of 25 by default, at most 100; cursor is valid only for the same workspace and record (400 otherwise).
+         */
+        get: operations["getTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log an activity
+         * @description Workspace-scoped command for activities.log (every role, REQ-ENG-001). Logs a call, email, meeting or note on exactly one record named by target; a body with no target, or with anything but one type and one ID, is 400 (AC-ENG-002). The target must be visible to the caller; edit rights on it are not needed (BR-ENG-011). A missing, hidden or other workspace's target is 404 and nothing is saved (AC-ENG-003). occurredAt defaults to now and may be at most 5 minutes ahead (BR-ENG-010, AC-ENG-004). The caller becomes the author. Audited as activity.logged, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["logActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/activities/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Archive an activity
+         * @description Workspace-scoped command for activities.archive (Owner and Admin; others get 403, AC-ENG-007). Never deletes (BR-ENG-012): sets archivedAt, which hides the activity from every timeline while keeping it. expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived activity is 409 ALREADY_ARCHIVED. Audited as activity.archived. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["archiveActivity"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit an activity
+         * @description Workspace-scoped command for activities.update. Only the author edits the type, subject, description and time of their activity, at any time (BR-ENG-012); anyone else gets 403 (AC-ENG-006). An activity whose target the caller cannot see, or that is missing or in another workspace, is 404. An archived activity is 409 ACTIVITY_ARCHIVED. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. The target never changes. occurredAt follows the same 5-minute rule as logging. A request whose values equal the stored ones returns the activity without a new version or audit entry. Audited as activity.updated, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateActivity"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2039,6 +2103,67 @@ export interface components {
             data: components["schemas"]["DealHistoryEntry"][];
             nextCursor: string | null;
         };
+        /** @description The one record an activity is about (BR-ENG-001). Its type names the owning module's record. */
+        ActivityTarget: {
+            /** @enum {string} */
+            type: "lead" | "contact" | "company" | "deal";
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description A logged call, email, meeting or note on exactly one lead, contact, company or deal (Engagement §F, BR-ENG-010). subject is single-line text; description is plain text with line breaks kept. Every value is plain text and is rendered as text by clients (AC-ENG-036). occurredAt is when it happened; createdAt when it was logged. authorName comes from Tenancy (describeMembers) and stays for former members. */
+        Activity: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "CALL" | "EMAIL" | "MEETING" | "NOTE";
+            subject: string;
+            description: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            target: components["schemas"]["ActivityTarget"];
+            /** Format: uuid */
+            authorMembershipId: string;
+            authorName: string;
+            /** Format: date-time */
+            archivedAt: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ActivityResponse: {
+            data: components["schemas"]["Activity"];
+        };
+        TimelineResponse: {
+            data: components["schemas"]["TimelineActivity"][];
+            nextCursor: string | null;
+            /** @description True when the record has more visible related records than the 500 a timeline composes from (BR-ENG-022), so some related history is not shown. Counts only records the caller can see, so it reveals nothing about hidden ones. The same on every page of one timeline unless the data changes between pages. */
+            relatedHistoryTruncated: boolean;
+        };
+        LogActivityInput: {
+            /** @enum {string} */
+            type: "CALL" | "EMAIL" | "MEETING" | "NOTE";
+            /** @description Trimmed; 1–200 code points; no control characters (BR-ENG-010). */
+            subject: string;
+            /** @description Plain text, up to 5,000 code points after trimming; line breaks kept (CRLF stored as LF); other control characters rejected. Empty or null means no description. */
+            description?: string | null;
+            /**
+             * Format: date-time
+             * @description An ISO 8601 instant with its offset. Omitted means now. At most 5 minutes after the server's clock (BR-ENG-010); later is 400.
+             */
+            occurredAt?: string;
+            target: components["schemas"]["ActivityTarget"];
+        };
+        UpdateActivityInput: {
+            expectedVersion: number;
+            /** @enum {string} */
+            type?: "CALL" | "EMAIL" | "MEETING" | "NOTE";
+            subject?: string;
+            description?: string | null;
+            /** Format: date-time */
+            occurredAt?: string;
+        };
         /** @description A card on the board. Every value is plain text, rendered as text (AC-SAL-039). */
         BoardDeal: {
             /** Format: uuid */
@@ -2100,6 +2225,29 @@ export interface components {
             afterDealId?: string;
             /** Format: uuid */
             beforeDealId?: string;
+        };
+        /** @description An Activity as a timeline shows it. fromLead is true for activities logged on a lead the record was converted from (W11), which clients label "From lead"; on a lead's own timeline it is always false. target names the record the activity was logged on, which on a composed timeline may be a related contact, deal or lead. */
+        TimelineActivity: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "CALL" | "EMAIL" | "MEETING" | "NOTE";
+            subject: string;
+            description: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            target: components["schemas"]["ActivityTarget"];
+            /** Format: uuid */
+            authorMembershipId: string;
+            authorName: string;
+            /** Format: date-time */
+            archivedAt: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            fromLead: boolean;
         };
     };
     responses: {
@@ -2328,7 +2476,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED or LEAD_ARCHIVED. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED or ACTIVITY_ARCHIVED. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -2436,6 +2584,7 @@ export interface components {
         PipelineId: string;
         StageId: string;
         DealId: string;
+        ActivityId: string;
     };
     requestBodies: never;
     headers: {
@@ -5694,6 +5843,171 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getTimeline: {
+        parameters: {
+            query: {
+                targetType: "lead" | "contact" | "company" | "deal";
+                targetId: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the record's composed timeline, newest first. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    logActivity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "type": "CALL",
+                 *       "subject": "Discussed the spring order",
+                 *       "description": "Wants a quote by Friday.",
+                 *       "target": {
+                 *         "type": "contact",
+                 *         "id": "6f1c2b3a-4d5e-4f60-8a71-b2c3d4e5f607"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["LogActivityInput"];
+            };
+        };
+        responses: {
+            /** @description The new activity, version 1. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archiveActivity: {
+        parameters: {
+            query: {
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateActivity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "subject": "Discussed the spring and summer orders"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateActivityInput"];
+            };
+        };
+        responses: {
+            /** @description The activity after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             503: components["responses"]["ApiUnavailable"];
         };
     };

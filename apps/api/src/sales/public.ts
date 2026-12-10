@@ -3,6 +3,11 @@ import type { Transaction } from "../platform/public.js";
 import type { ActorContext } from "../tenancy/public.js";
 import { createDealIn, dealWonEvent } from "./deals.js";
 
+/** `assertVisible`: Engagement checks that an activity's deal exists and is visible (404 otherwise). */
+export { assertVisible } from "./references.js";
+/** `dealIdsFor`: Engagement composes company timelines from the visible deals of the company. */
+export { dealIdsFor, type DealRelation } from "./references.js";
+
 /**
  * `EVT-sales.deal-won.v1`: written to the Platform outbox in every transaction that closes a deal as Won. Payload
  * `{dealId, stageHistorySequence}`. Consumers must deduplicate: a reopened deal can be won again.

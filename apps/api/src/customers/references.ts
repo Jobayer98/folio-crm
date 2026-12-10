@@ -1,6 +1,6 @@
 import { contactName } from "@folio/contracts/customers";
 import { companies, contacts } from "@folio/database/schema/customers";
-import { and, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
 import { visibilityScope, type ActorContext } from "../tenancy/public.js";
 
@@ -53,4 +53,27 @@ export async function assertVisible(tx: Transaction, actor: ActorContext, ids: C
     if (summary.restricted) throw notFound();
   }
   return found;
+}
+
+/**
+ * IDs of the company's contacts the actor can see, newest first (created, then ID), at most `limit`. Read-only, inside
+ * the caller's unit of work; archived contacts are included because their history still belongs to the company. The
+ * company itself is not checked: callers confirm it is visible first.
+ */
+export async function contactIdsForCompany(tx: Transaction, actor: ActorContext, companyId: string, limit: number) {
+  if (limit < 1) return [];
+  const scope = await visibilityScope(tx, actor);
+  const rows = await tx
+    .select({ id: contacts.id })
+    .from(contacts)
+    .where(
+      and(
+        eq(contacts.workspaceId, actor.workspaceId),
+        eq(contacts.companyId, companyId),
+        scope.all ? undefined : inArray(contacts.ownerMembershipId, scope.membershipIds),
+      ),
+    )
+    .orderBy(desc(contacts.createdAt), asc(contacts.id))
+    .limit(limit);
+  return rows.map((row) => row.id);
 }

@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ActivityTimeline } from "../engagement/public";
 import { leadsApi, type Lead, type LeadStatus } from "./api";
 import { sourceLabel, statusLabel, statusTone } from "./labels";
 import { ConvertLeadDialog } from "./convert-dialog";
@@ -261,6 +262,8 @@ export function LeadDetail() {
           <Item label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Item>
         </dl>
       </section>
+
+      {me.permissions.includes("activities.read") && <ActivityTimeline target={{ type: "lead", id: data.id }} />}
 
       <LeadActionDialogs
         workspaceId={workspaceId}
