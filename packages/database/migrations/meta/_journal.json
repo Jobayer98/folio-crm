@@ -162,6 +162,20 @@
       "when": 1796908053323,
       "tag": "0022_activities_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797003925608,
+      "tag": "0023_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797003930445,
+      "tag": "0024_tasks_rls",
+      "breakpoints": true
     }
   ]
 }
