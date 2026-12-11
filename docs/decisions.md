@@ -94,6 +94,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D78 | Visual refresh to the approved mockups | The web app takes the look of `design/mockups`: cool gray canvas, near-white panels, deep blue accent `#1f4fd1`, teal for information, IBM Plex Sans self-hosted through `next/font`, radius by nesting level, 36 px desktop controls, three page measures, a fact rail beside the timeline on record pages, the pipeline-ledger board, a "Settings" heading over its tabs, and the sign-in form on the left of a deep blue panel with a capture of the real board. The Folio logo keeps its colours and shape. Unbuilt mockup features stay out | Owner request 2026-12-11. Replaces the approved navy/indigo palette, Inter, 40 px controls, the left brand panel and dashed empty states in `apps/web/DESIGN.md` and ui-ux §4; the account menu stays in the header (D73), not the mockups' sidebar footer. Changes no specification, contract, authorization, business rule or data | Proposed 2026-12-11 at the owner's request, applied for review |
 | D79 | Sign-in opens a workspace; QA and slow-network fixes | Sign-in opens the workspace last used in this browser, otherwise the first; onboarding only with none. A finished getting-started checklist leaves Home. List state changes the URL in the browser, and typed input is confirmed before it is discarded | Owner reports 2026-12-11. Replaces D68 item 3 (the choice among several) and D74 (the checklist stays). No API, schema, permission or business rule | Proposed 2026-12-11 at the owner's request, applied for review |
 | D80 | Earliest date for activities and expected close dates | An activity's time and a deal's expected close date are 1 January 2000 or later; earlier is 400. Stored values are kept | Owner decision 2026-12-11; amends BR-ENG-010 and BR-SAL-015 | Accepted by the owner 2026-12-11; implementation in review |
+| D81 | shadcn controls, mockup skeletons, drag-and-drop library | Every form control is a shadcn component; loading states follow the mockups; the board drags with `@dnd-kit/core`; dates use `react-day-picker` | Owner request 2026-12-11. Two new web dependencies. No API, schema, permission or business rule | Proposed 2026-12-11 at the owner's request, applied for review |
 
 ## Adding a decision
 
@@ -1344,3 +1345,20 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 **Affected.** BR-ENG-010, AC-ENG-004, BR-SAL-015, AC-SAL-012; `packages/contracts`; the quick log, activity edit and deal forms; the `logActivity`, `updateActivity`, `createDeal` and `updateDeal` descriptions. No schema or permission change.
 
 **Status.** Accepted by the owner 2026-12-11 (the date); the implementation is in review.
+
+## D81 · shadcn controls, mockup skeletons and a drag-and-drop library · 2026-12-11
+
+**Context.** The owner asked (2026-12-11), with a screenshot of the Leads mockup's loading state: "update my all loading skeleton according mockup and replace the drag and drop using pkg instead native drag and drop and all input filed use shadcn. never use native html input. keep update frontend docs."
+
+**Choice.**
+1. **Controls.** shadcn components on the Radix primitives already installed (select, checkbox, radio group, popover), plus Input and Textarea. Dates use shadcn's calendar, which needs `react-day-picker` 9.14.0: a text box that accepts the typed value, with the calendar beside it.
+2. **Drag and drop.** `@dnd-kit/core` 6.3.1 for the deals board. It adds touch dragging; arrow-key moves and the "Move to" menu are unchanged. A card held near the left or right edge scrolls the board, a column header takes a drop, a release outside the board or Escape moves nothing, and a second move is refused while the first is saving.
+3. **Skeletons.** Every screen has its own placeholder with the same layout and fixed words as the loaded screen, as the mockups' loading states do (owner follow-up the same day: "make all skeleton match with exact component. not just block component", "keep it standard like salesforce or hubspot"). Each list and record page gets its own route skeleton; each list moves into a `(list)` route group so its skeleton does not stand in front of the record pages beside it.
+
+**Alternatives.** `@hello-pangea/dnd` (heavier, built around reorderable lists rather than columns with their own rules); keeping native selects, which D38 allowed and the owner has now ruled out; writing a calendar by hand.
+
+**Consequences.** Two new production dependencies. A native date or select picker is no longer offered on phones. Mockup features that are not built (global search, status counts, extra filters) stay out.
+
+**Affected.** `apps/web` and the browser tests that drove the old controls. Replaces `apps/web/DESIGN.md`'s native-select rule. No API, schema, permission or business rule.
+
+**Status.** Requested and the dependencies chosen 2026-12-11; applied for owner review.

@@ -2515,9 +2515,30 @@ Checks:
 - `pnpm api:lint`, `api:bundle`, `api:generate`, `api:check` → exit 0. `pnpm api:diff HEAD` → no breaking schema changes (the stricter dates are a behaviour change that the diff does not see).
 - `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check` → exit 0.
 - The four affected test files → 36/36.
-- {FINAL}
+- `pnpm test` after `pnpm build` → exit 0; database 4/4; API, web and workspace 344/344, 0 fail (618 s).
 Manual test steps: New deal with expected close date 31 December 1999 → "Choose 1 January 2000 or later."; 1 January 2000 → saved. Log an activity dated 1999 → the same message.
 Security and performance notes: none.
 Open items and blockers: any earlier dates already stored stay as they are.
 Uncommitted: yes, all of the above.
+Next proposed step: owner review.
+
+### 2026-12-11 · D81 shadcn controls, board dragging and loading skeletons · REVIEW
+
+Summary: At the owner's request, every form control is a shadcn component, the deals board drags with `@dnd-kit/core` and scrolls itself, and every screen has a loading placeholder with its own layout. Also fixes a D79 omission: on Leads and Contacts, search and filter changes still waited for the server before the address changed.
+Files changed:
+- New: `apps/web/components/ui/{input,textarea,select,checkbox,radio-group,popover,calendar}.tsx`; `components/shared/{date-field,search-input,page-size-select,skeletons}.tsx`; the list shapes in `features/{customers,leads,sales}`; `features/sales/board-skeleton.tsx`; `app/w/route-skeleton.tsx`; `loading.tsx` for the record pages and the Members, Teams and Pipelines settings; `apps/api/tests/controls.mjs`.
+- Updated: the web features and shared form components that used native controls or generic placeholders; the four list routes moved into `(list)` route groups; `apps/web/package.json`, `pnpm-lock.yaml`; `apps/web/DESIGN.md`, `docs/{ui-ux,decisions,progress,README}.md`, this log.
+- Updated, tests: `activities-browser`, `board-browser`, `companies-browser`, `deals-browser`, `leads-browser`, `pipelines-browser`, `tenancy-members-browser`. Steps that drove native selects, drag events and radio labels now drive the new controls and expect the same outcomes; a check that read a native select's value now reads the text it shows. Also, the arrow key on the activity type tabs is now held for 80 ms, because the Radix radio group chooses a tab only while the key is down.
+- Added, tests: board auto-scroll to both edges, a drop on a column header, Escape, a release beside the board, and a second move while the first is saving.
+Dependencies: `@dnd-kit/core` 6.3.1, `react-day-picker` 9.14.0.
+Migrations: none. API contract: unchanged.
+Checks:
+- `pnpm lint`, `pnpm typecheck`, `pnpm architecture:check`, `pnpm api:check`, `pnpm docs:check`, `pnpm build` → exit 0.
+- `pnpm audit --audit-level high` → 6 moderate, 0 high.
+- `pnpm test` → database 4/4; API, web and workspace 343/344 (578 s). The one failure was `deals-browser`: connection refused to the test's own web server. Run alone, it passed 1/1. An earlier run failed the same way in `loading-states-browser`, which also passed alone; the cause is not identified.
+- Screenshots in Chromium of each placeholder beside its loaded screen: 16 screens at 1440 px, 4 at 390 px; no page errors, no sideways overflow.
+Manual test steps: with the network throttled, open each section and a record → the headings, column names and field labels stay while the data shimmers. Open a deal board in a narrow window and hold a card at the right edge → the board scrolls; press Escape → the card does not move.
+Not verified: touch dragging on a real device; screen readers; browsers other than Chromium; the new select and calendar popups were not inspected by eye.
+Security and performance notes: none.
+Open items and blockers: the intermittent test web server failure above.
 Next proposed step: owner review.
