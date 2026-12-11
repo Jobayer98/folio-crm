@@ -88,13 +88,15 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D72 | Grouped sidebar and workspace switcher | Navigation grouped under Workspace, Customers, Sales and Administration from configuration, filtered by permissions; collapsed, headings take no space; tooltips for collapsed items; the collapsed state remembered on the device (`localStorage`); a redesigned switcher (roles, current row, scrolling list, owner cap reflected, loading and failure states) | Step 2 of the owner's shell refinement request (2026-12-09). Updates `apps/web/DESIGN.md` and ui-ux §6; changes no specification, contract, authorization or business rule | Proposed 2026-12-09, awaiting the owner |
 | D73 | Header breadcrumb and user menu | Breadcrumb of group, section and page or record kind, with the section linking back; the group step hidden below 768 px; a user menu with a shared avatar, full name and email that wrap, and only implemented account actions (Sign out) | Step 3 of the owner's shell refinement request (2026-12-09). Updates `apps/web/DESIGN.md`; changes no specification, contract, authorization or business rule | Proposed 2026-12-09, awaiting the owner |
 | D74 | Workspace home getting-started steps | The static "workspace is ready" panel becomes four first steps whose status comes from real data (contacts, an active pipeline, other active members, pending invitations), shown and linked by permission, with loading and failure per step; the home page moves to a `features/home` composition feature | Step 4 of the owner's shell refinement request (2026-12-09). Updates `apps/web/DESIGN.md`; one TC-TEN-009 assertion pair follows the new copy; changes no specification, contract, authorization or business rule | Proposed 2026-12-09, awaiting the owner |
-| D75 | Activities: C01 interpretations | `getTimeline` arrives in C01 for the record's own activities (C02 adds W11 composition); permission names `activities.read`, `.log`, `.update` (all roles) and `.archive` (Owner, Admin); editing an archived activity is 409 `ACTIVITY_ARCHIVED`; refusal order 404, 403, 409; logging on archived but visible records allowed; single-line subject, server-clock 5-minute rule; Leads and Sales gain `assertVisible`; Activity section on the four detail pages | M06-C01 needed choices the Engagement specification leaves open; none changes a stated business rule | Proposed 2026-12-10, awaiting the owner |
-| D76 | Timelines: C02 interpretations | Of more than 500 visible related records, deals come before contacts, each newest-created first; only visible records count; archived and closed ones count. `getTimeline` adds `fromLead` per item and `relatedHistoryTruncated` per page (additive). W11 read literally: no company lead history, no contact deals, nothing transitive. `convertedLeadsFor` takes a `limit`. Related items show a kind badge ("From lead") and a link, without record names | M06-C02 needed choices the Engagement, Leads and TA-2 texts leave open; none changes a stated business rule | Proposed 2026-12-10, awaiting the owner |
+| D75 | Activities: C01 interpretations | `getTimeline` arrives in C01 for the record's own activities (C02 adds W11 composition); permission names `activities.read`, `.log`, `.update` (all roles) and `.archive` (Owner, Admin); editing an archived activity is 409 `ACTIVITY_ARCHIVED`; refusal order 404, 403, 409; logging on archived but visible records allowed; single-line subject, server-clock 5-minute rule; Leads and Sales gain `assertVisible`; Activity section on the four detail pages | M06-C01 needed choices the Engagement specification leaves open; none changes a stated business rule | Accepted by the owner 2026-12-11 with M06-C01 |
+| D76 | Timelines: C02 interpretations | Of more than 500 visible related records, deals come before contacts, each newest-created first; only visible records count; archived and closed ones count. `getTimeline` adds `fromLead` per item and `relatedHistoryTruncated` per page (additive). W11 read literally: no company lead history, no contact deals, nothing transitive. `convertedLeadsFor` takes a `limit`. Related items show a kind badge ("From lead") and a link, without record names | M06-C02 needed choices the Engagement, Leads and TA-2 texts leave open; none changes a stated business rule | Accepted by the owner 2026-12-11 with M06-C02 |
 | D77 | Test concurrency and lint scope | `pnpm test` runs at most 3 test files at once (`--test-concurrency=3`); Biome lint excludes the untracked `design/` mockups folder | The full suite exhausted the 5-connection pool under 7 parallel files; `design/` holds owner mockups, not product code | Accepted by the owner 2026-12-10 |
 | D78 | Visual refresh to the approved mockups | The web app takes the look of `design/mockups`: cool gray canvas, near-white panels, deep blue accent `#1f4fd1`, teal for information, IBM Plex Sans self-hosted through `next/font`, radius by nesting level, 36 px desktop controls, three page measures, a fact rail beside the timeline on record pages, the pipeline-ledger board, a "Settings" heading over its tabs, and the sign-in form on the left of a deep blue panel with a capture of the real board. The Folio logo keeps its colours and shape. Unbuilt mockup features stay out | Owner request 2026-12-11. Replaces the approved navy/indigo palette, Inter, 40 px controls, the left brand panel and dashed empty states in `apps/web/DESIGN.md` and ui-ux §4; the account menu stays in the header (D73), not the mockups' sidebar footer. Changes no specification, contract, authorization, business rule or data | Proposed 2026-12-11 at the owner's request, applied for review |
 | D79 | Sign-in opens a workspace; QA and slow-network fixes | Sign-in opens the workspace last used in this browser, otherwise the first; onboarding only with none. A finished getting-started checklist leaves Home. List state changes the URL in the browser, and typed input is confirmed before it is discarded | Owner reports 2026-12-11. Replaces D68 item 3 (the choice among several) and D74 (the checklist stays). No API, schema, permission or business rule | Proposed 2026-12-11 at the owner's request, applied for review |
 | D80 | Earliest date for activities and expected close dates | An activity's time and a deal's expected close date are 1 January 2000 or later; earlier is 400. Stored values are kept | Owner decision 2026-12-11; amends BR-ENG-010 and BR-SAL-015 | Accepted by the owner 2026-12-11; implementation in review |
 | D81 | shadcn controls, mockup skeletons, drag-and-drop library | Every form control is a shadcn component; loading states follow the mockups; the board drags with `@dnd-kit/core`; dates use `react-day-picker` | Owner request 2026-12-11. Two new web dependencies. No API, schema, permission or business rule | Proposed 2026-12-11 at the owner's request, applied for review |
+| D82 | Tasks: C03 interpretations | Edit rights on a task follow target visibility; `listTasks` lists the caller's own tasks, one visible record's, or (Owner, Admin) any, else 400; `priority` filter added; reminders (M06-C04) and the Unassigned tab (M07-C04) left to their chores; a combined edit writes `task.updated` and `task.reassigned`; Tenancy gains `memberActor`, Leads and Sales `summaries`; AC-ENG-022 proven in the browser | M06-C03 needed choices the Engagement specification leaves open; the specification wins over the mockup. None changes a stated business rule | Proposed 2026-12-11, awaiting the owner |
+| D83 | 12-hour times, as in the mockups | Times show as "4:00 PM EST" (12-hour clock, capital AM/PM, US zone short name where one exists, else "GMT+6"); dates stay day-first; the date-and-time field shows and accepts 12-hour times and still accepts 24-hour typing | Owner request 2026-12-11. No API, schema, permission or business rule | Requested by the owner 2026-12-11; applied for review |
 
 ## Adding a decision
 
@@ -1362,3 +1364,68 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 **Affected.** `apps/web` and the browser tests that drove the old controls. Replaces `apps/web/DESIGN.md`'s native-select rule. No API, schema, permission or business rule.
 
 **Status.** Requested and the dependencies chosen 2026-12-11; applied for owner review.
+
+## D82 · Tasks: C03 interpretations · 2026-12-11
+
+**Context.** M06-C03 implements REQ-ENG-004 to 006. The specification leaves a few points open, and the owner's mockup (`design/mockups/tasks.html`) shows some things the specification places in later chores. The owner said the specification wins where the two disagree.
+
+**Choice.**
+1. **Edit rights follow visibility.** BR-ENG-014 lets "anyone with edit rights on the target" act on a task. In every owner's permission table (Customers, Leads, Sales) the update scope equals the read scope (Own, Scope, All), so whoever can see a task may edit, complete, cancel and reopen it. Anyone else gets 404, never 403, so a task's existence is not revealed.
+2. **What `listTasks` may list.** Engagement cannot read other contexts' tables to filter by visibility, so a list is one of three things: the caller's own tasks (`assignee=me` or their own ID); the tasks on one record they can see (`targetType` with `targetId`; a hidden record is 404); or, for Owner and Admin, who see every record, any tasks. A Manager or Rep who names neither gets 400 with `details.assignee`. A task assigned to the caller is listed even when they can no longer see its record, with `targetName` null (AC-ENG-018).
+3. **`priority` filter.** Added to `listTasks` for the mockup's "High" chip. The specification says only "filters". The addition is non-breaking.
+4. **Left to the chores that own them.** The specification and the mockup show these, but this chore does not build them:
+   - `reminders` on `createTask` and the dialog's Reminders section (M06-C04).
+   - The `unassigned` filter and the Unassigned tab (M07-C04). Only onboarding tasks can be unassigned, and `assignee_membership_id` stays NOT NULL until M07-C04 adds `source`.
+5. **Mockup details not built.**
+   - The nav count badge: there is no count operation.
+   - "Undo" in the toast: the shared toast has no action.
+   - The assignee hint says "Only members you can assign are listed. They must be able to see the record." instead of the mockup's "Only members allowed to work on this record are listed." The list follows the caller's role (BR-ENG-013). Whether the assignee can see the record is checked by the server, which answers on the field.
+   - Times show the zone as `Intl` names it for en-GB (for example "GMT-5"), as timelines already do.
+6. **Audit of a combined edit.** One request that changes fields and the assignee writes `task.updated` and `task.reassigned`, one entry for each action.
+7. **No status limit on edits.** No rule restricts editing a Completed or Cancelled task, so its fields can still be changed. Past due times are accepted on create: the task is then Overdue.
+8. **Refusal wording.** `ASSIGNEE_NOT_ALLOWED` says why, in `details.assigneeMembershipId`:
+   - "only yourself" for a Rep;
+   - "members of your teams" for a Manager;
+   - "an active member" for an inactive, unknown or foreign membership (the same words for all three, so nothing about another workspace is revealed);
+   - "can't see this record".
+   The caller can already see the record.
+9. **Cross-context calls.**
+   - Tenancy gains `memberActor` (an Active member's actor context, share-locked) so Engagement can ask an owner whether the assignee can see the record (BR-ENG-002).
+   - Leads and Sales gain the `summaries` their specifications already list for Engagement (§H).
+10. **AC-ENG-022 test level.** Overdue, Today and Upcoming are worked out in the browser on the workspace zone's calendar, not stored (BR-ENG-015). So AC-ENG-022 is proven by the browser test with a fixed clock (TC-ENG-008), not by TC-ENG-005 as the traceability matrix lists. Proposed amendment: add TC-ENG-008 to REQ-ENG-006 in the matrix.
+
+**Alternatives.**
+- For item 2: post-filter rows by visibility, which breaks paging; or copy owners into the tasks table, which duplicates data another context owns.
+- For item 4: build the Unassigned tab now. It could only ever be empty.
+
+**Consequences.** A Manager cannot list a team member's tasks across records in one call. Neither the UI nor an MVP requirement needs that. The Unassigned tab and reminders arrive with their chores.
+
+**Affected.**
+- `listTasks`, `createTask`, `getTask`, `updateTask`, `completeTask`, `cancelTask`, `reopenTask`.
+- Tenancy `public.ts`; Leads and Sales `summaries`.
+- Web: My Tasks, the Tasks panel and the task dialog.
+
+No change to any business rule.
+
+**Status.** Proposed 2026-12-11 with M06-C03, for owner review.
+
+## D83 · 12-hour times, as in the mockups · 2026-12-11
+
+**Context.** While reviewing My Tasks against `design/mockups/tasks.html`, the owner was asked whether to switch the app from 24-hour times ("16:00 GMT-5") to the mockups' 12-hour times ("4:00 PM EST"). The question noted that this changes every screen. The owner answered: "yes, use 12-hour times like the prototype" (2026-12-11).
+
+**Choice.**
+1. Every time of day in the web app is shown on the 12-hour clock with capital AM and PM. This covers timelines, tasks, My Tasks and deal history.
+2. The zone is shown by its US English short name where one exists ("EST", "EDT"). Zones without one keep the offset form ("GMT+6").
+3. Dates stay day-first ("9 Dec 2026"), as in the mockups.
+4. The date-and-time field shows "2026-12-11 4:00 PM" and its calendar's time box "4:00 PM". Both still accept a 24-hour entry ("16:00"), which reads back on the 12-hour clock when the field is left. The value sent to the API is unchanged (an ISO instant).
+
+**Alternatives.** Following the browser's locale: one team would then read different clocks. Keeping the British zone names ("GMT-5"): these differ from the mockups.
+
+**Consequences.**
+- Times read as in the mockups.
+- Browser tests that compared 24-hour text are updated to the new form.
+- No API, contract, schema, permission or business rule changes.
+
+**Affected.** `apps/web`: `features/engagement/time.ts`, `components/shared/date-field.tsx`, deal history times, and `apps/web/DESIGN.md`.
+
+**Status.** Requested by the owner 2026-12-11; applied for review.

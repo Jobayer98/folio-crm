@@ -1,18 +1,18 @@
 # Progress
 
-Status: Living document. Last updated 2026-12-10.
+Status: Living document. Last updated 2026-12-11.
 
 ## At a glance
 
 | | |
 |---|---|
-| **Current milestone** | M06 Engagement: M06-C01 (activities and quick log) in REVIEW, with D75; M06-C02 (timelines with W11 composition) in REVIEW, with D76. M05-C05 (board) awaits owner review |
+| **Current milestone** | M06 Engagement: M06-C01 and M06-C02 approved 2026-12-11 (with D75, D76); M06-C03 (tasks, assignee policy, My Tasks) in REVIEW, with D82 |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | Owner review of M06-C01 with D75 and of M06-C02 with D76 (REVIEW); then M06-C03 (tasks). Still waiting: owner review of M05-C05 and of D68 with its session-loading finding R-1 |
-| **Overall** | 4 of 11 milestones complete. 20 of 45 chores DONE |
+| **Next chore** | Owner review of M06-C03 with D82 (REVIEW); then M06-C04 (reminders). Still waiting: owner review of D68 with its session-loading finding R-1 |
+| **Overall** | 5 of 11 milestones complete. 23 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
-What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page; and work the Deals board: deal cards per stage with counts and totals, drag or arrow keys to reorder and move them, drop on Won or Lost to close, and see deals closed in the last 30 days; and log calls, emails, meetings and notes on a lead, contact, company or deal, see them newest first on that record, edit their own and (Owner, Admin) archive any (M06-C01, in review); and see on a contact the history of the lead it came from, on a deal its lead's history, and on a company the activities of its contacts and deals, each once and only where visible (M06-C02, in review). Contact, company and lead forms suggest possible duplicates while typing.
+What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page; and work the Deals board: deal cards per stage with counts and totals, drag or arrow keys to reorder and move them, drop on Won or Lost to close, and see deals closed in the last 30 days; and log calls, emails, meetings and notes on a lead, contact, company or deal, see them newest first on that record, edit their own and (Owner, Admin) archive any; and see on a contact the history of the lead it came from, on a deal its lead's history, and on a company the activities of its contacts and deals, each once and only where visible; and add tasks with a due time, priority and assignee on any record they can see, complete, cancel, reopen and edit them from the record's Tasks panel, and plan their day on My Tasks, grouped Overdue, Today and Upcoming in the workspace time zone (M06-C03, in review). Contact, company and lead forms suggest possible duplicates while typing.
 
 ## Milestones
 
@@ -23,7 +23,7 @@ What a user can do today, locally: register, verify their email, sign in and out
 | M03 Tenancy & platform base | Workspaces, members, teams, roles, audit, idempotency, staging | ✅ Done (approved 2026-12-05; staging accepted on the local rehearsal, D49) |
 | M04 Customers & leads | Companies, contacts, leads | ✅ Done (M04-C04 approved 2026-12-07, D63) |
 | M05 Sales | Pipelines, deals, Kanban, lead conversion | ✅ Done (M05-C01 to M05-C04 done) |
-| M06 Engagement | Activity timeline, tasks, reminders | In progress (M06-C01 and M06-C02 in REVIEW) |
+| M06 Engagement | Activity timeline, tasks, reminders | In progress (M06-C01, C02 done; M06-C03 in REVIEW) |
 | M07 Background jobs | Reliable reminders and emails, purges | Not started |
 | M08 Search & analytics | Filters, search, dashboard, reports | Not started |
 | M09 Hardening | Security review, monitoring, load test | Not started |
@@ -58,10 +58,10 @@ What a user can do today, locally: register, verify their email, sign in and out
 | M05-C02 | Deals, deal contacts, first history entry, currency lock, detail and list | DONE | Owner approved 2026-12-08, with the deal list as the default Deals view. See the [review log](review-log.md) |
 | M05-C03 | Lead conversion, idempotency, conversion dialog | DONE | Owner approved 2026-12-08, with D65 and its amendment (archived leads are not convertible). See the [review log](review-log.md) |
 | M05-C04 | Move, close, reopen, history snapshots, `deal-won` outbox write | DONE | Owner approved 2026-12-08, with D66. See the [review log](review-log.md) |
-| M05-C05 | Board, reorder and rebalance, keyboard board, concurrency tests | DONE | Awaiting owner review. See the [review log](review-log.md) |
-| M06-C01 | Activities and quick log | REVIEW | Awaiting owner review, with D75. Review follow-ups fixed 2026-12-10 (320 px type tabs, comment rule). See the [review log](review-log.md) |
-| M06-C02 | Timelines with converted-lead history | REVIEW | Awaiting owner review, with D76. See the [review log](review-log.md) |
-| M06-C03 | Tasks, assignee policy, My Tasks | NOT_STARTED | — |
+| M05-C05 | Board, reorder and rebalance, keyboard board, concurrency tests | DONE | Owner approved 2026-12-11. See the [review log](review-log.md) |
+| M06-C01 | Activities and quick log | DONE | Owner approved 2026-12-11, with D75. See the [review log](review-log.md) |
+| M06-C02 | Timelines with converted-lead history | DONE | Owner approved 2026-12-11, with D76. See the [review log](review-log.md) |
+| M06-C03 | Tasks, assignee policy, My Tasks | REVIEW | Awaiting owner review, with D82. See the [review log](review-log.md) |
 | M06-C04 | Reminders, generations, limits | NOT_STARTED | — |
 | M07-C01 | Outbox relay, consumers, failure records, reconciliation | NOT_STARTED | — |
 | M07-C02 | Reminder delivery | NOT_STARTED | — |
