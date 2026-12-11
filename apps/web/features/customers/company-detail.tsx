@@ -21,7 +21,7 @@ import { isRecordId } from "../../lib/record-id";
 import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
-import { ActivityCardSkeleton, ActivityTimeline, useTimeline } from "../engagement/public";
+import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import type { Company } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
 import { CompanyContacts, ContactRowsSkeleton } from "./company-contacts";
@@ -195,6 +195,7 @@ export function CompanyDetail() {
                 <Fact label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Fact>
               </dl>
             </section>
+            {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "company", id: data.id }} targetName={data.name} />}
             {me.permissions.includes("contacts.read") && (
               <CompanyContacts
                 workspaceId={workspaceId}
@@ -246,6 +247,7 @@ export function CompanySkeleton() {
           <>
             <FactsSkeleton title="Details" labels={["Domain", "Website", "Industry", "Phone", "Address"]} />
             <FactsSkeleton title="Record" labels={["Owner", "Created", "Last updated"]} stacked />
+            <TasksPanelSkeleton />
             <div className="grid gap-4 rounded-surface border border-border-subtle bg-surface p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="m-0 text-base font-semibold text-ink">Contacts</p>

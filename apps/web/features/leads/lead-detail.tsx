@@ -19,7 +19,7 @@ import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
-import { ActivityCardSkeleton, ActivityTimeline, useTimeline } from "../engagement/public";
+import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import { leadsApi, type Lead, type LeadStatus } from "./api";
 import { sourceLabel, statusLabel, statusTone } from "./labels";
 import { ConvertLeadDialog } from "./convert-dialog";
@@ -265,6 +265,7 @@ export function LeadDetail() {
 
       <RecordColumns
         rail={
+          <>
           <section aria-labelledby="lead-details" className="rounded-surface border border-border-subtle bg-surface p-5">
             <h2 id="lead-details" className="m-0 mb-4 text-sm font-semibold">
               Details
@@ -281,6 +282,8 @@ export function LeadDetail() {
               <Fact label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Fact>
             </dl>
           </section>
+          {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "lead", id: data.id }} targetName={name} />}
+          </>
         }
         main={
           me.permissions.includes("activities.read") ? (
@@ -358,10 +361,13 @@ export function LeadSkeleton() {
       </div>
       <RecordColumns
         rail={
-          <FactsSkeleton
-            title="Details"
-            labels={["First name", "Last name", "Company name", "Source", "Email", "Phone", "Owner", "Created", "Last updated"]}
-          />
+          <>
+            <FactsSkeleton
+              title="Details"
+              labels={["First name", "Last name", "Company name", "Source", "Email", "Phone", "Owner", "Created", "Last updated"]}
+            />
+            <TasksPanelSkeleton />
+          </>
         }
         main={<ActivityCardSkeleton />}
       />

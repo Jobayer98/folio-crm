@@ -22,7 +22,7 @@ import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { ContactPicker, ReassignDialog } from "../customers/public";
 import { ApiFailure, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
-import { ActivityCardSkeleton, ActivityTimeline, useTimeline } from "../engagement/public";
+import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import { dealsApi, type Deal, type DealContact, type DealHistoryEntry } from "./api";
 import { DealFormDialog } from "./deal-form";
 import { categoryTone, dealFailure, formatMoney, stageLabel } from "./labels";
@@ -249,6 +249,7 @@ export function DealDetail() {
                     <Fact label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Fact>
                   </dl>
                 </section>
+                {can("tasks.read") && <TasksPanel target={{ type: "deal", id: data.id }} targetName={data.title} />}
                 <DealContacts workspaceId={workspaceId} deal={data} canEdit={can("deals.update")} onToast={setToast} />
               </>
             }
@@ -717,6 +718,7 @@ export function DealSkeleton() {
         rail={
           <>
             <FactsSkeleton title="Details" labels={["Amount", "Stage", "Company", "Expected close date", "Owner", "Created", "Last updated"]} />
+            <TasksPanelSkeleton />
             <div className="grid gap-4 rounded-surface border border-border-subtle bg-surface p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="m-0 text-base font-semibold text-ink">Contacts</p>

@@ -2,3 +2,6 @@
 // public.ts). Record detail pages show their activities and the quick log form.
 export { ActivityCardSkeleton, ActivityTimeline } from "./activity-timeline";
 export { useTimeline } from "./queries";
+// My Tasks, and the Tasks panel on each record page.
+export { MyTasks, MyTasksSkeleton } from "./my-tasks";
+export { TasksPanel, TasksPanelSkeleton } from "./tasks-panel";

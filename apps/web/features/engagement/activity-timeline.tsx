@@ -341,7 +341,7 @@ function TypeTabs({ name, value, onChange, disabled }: { name: string; value: Ac
   );
 }
 
-function DescriptionField({ id, value, error, onChange }: { id: string; value: string; error?: string | undefined; onChange: (value: string) => void }) {
+export function DescriptionField({ id, value, error, onChange }: { id: string; value: string; error?: string | undefined; onChange: (value: string) => void }) {
   const length = Array.from(value.replace(/\r\n?/g, "\n").trim()).length;
   return (
     <div className="grid gap-1.5">

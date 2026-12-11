@@ -22,7 +22,7 @@ import { isRecordId } from "../../lib/record-id";
 import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
-import { ActivityCardSkeleton, ActivityTimeline, useTimeline } from "../engagement/public";
+import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import type { Contact } from "./api";
 import { ContactActionDialogs, contactActions, type ContactAction } from "./contact-actions";
 import { ContactCompany } from "./contact-company";
@@ -199,6 +199,7 @@ export function ContactDetail() {
                 <Fact label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Fact>
               </dl>
             </section>
+            {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "contact", id: data.id }} targetName={name} />}
           </>
         }
         main={
@@ -243,6 +244,7 @@ export function ContactSkeleton() {
           <>
             <FactsSkeleton title="Details" labels={["First name", "Last name", "Email", "Phone", "Job title", "Company"]} />
             <FactsSkeleton title="Record" labels={["Owner", "Created", "Last updated"]} stacked />
+            <TasksPanelSkeleton />
           </>
         }
         main={<ActivityCardSkeleton />}

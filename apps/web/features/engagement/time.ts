@@ -97,3 +97,39 @@ export function formatInZone(iso: string, zone: string) {
 export function zoneAbbreviation(zone: string) {
   return zoneName(new Date(), zone);
 }
+
+/** The calendar day `instant` falls on, on the zone's wall clock, as YYYY-MM-DD. */
+export function zonedDay(instant: Date, zone: string) {
+  const p = parts(instant, zone);
+  return `${pad(p.year, 4)}-${pad(p.month)}-${pad(p.day)}`;
+}
+
+/** My Tasks' groups (REQ-ENG-006). */
+export type DueGroup = "overdue" | "today" | "upcoming";
+
+/**
+ * Where a Pending task belongs at `now`, read on the workspace zone's calendar (BR-ENG-015): already due is Overdue;
+ * otherwise due on today's date is Today, and any later date Upcoming. Comparing calendar dates, never a fixed 24
+ * hours, keeps the boundary at local midnight across daylight-saving changes.
+ */
+export function dueGroup(dueAt: string, now: Date, zone: string): DueGroup {
+  const due = new Date(dueAt);
+  if (due.getTime() < now.getTime()) return "overdue";
+  return zonedDay(due, zone) === zonedDay(now, zone) ? "today" : "upcoming";
+}
+
+/** A due time as a task row shows it: the time alone when due today, else the weekday and date too, with the zone. */
+export function formatDue(iso: string, zone: string, today: boolean) {
+  return formatWhen(iso, zone, today ? {} : { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** A due time in full, as the task details show it: "Wed 9 Dec 2026, 4:00 PM EST". */
+export function formatDueFull(iso: string, zone: string) {
+  return formatWhen(iso, zone, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+}
+
+/** A date alone in the zone, such as "4 Dec 2026". */
+export function formatDay(iso: string, zone: string) {
+  return formatter(zone, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
+}
+

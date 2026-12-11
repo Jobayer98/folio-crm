@@ -7,6 +7,7 @@ import {
   House,
   Inbox,
   KanbanSquare,
+  ListChecks,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -63,7 +64,14 @@ interface NavGroup {
 
 /** Configuration-driven navigation. Only implemented features appear here; a group with no permitted item is hidden. */
 const navigation: readonly NavGroup[] = [
-  { id: "workspace", label: "Workspace", items: [{ href: "", label: "Home", icon: House }] },
+  {
+    id: "workspace",
+    label: "Workspace",
+    items: [
+      { href: "", label: "Home", icon: House },
+      { href: "/tasks", label: "My tasks", icon: ListChecks, permission: "tasks.read" },
+    ],
+  },
   {
     id: "customers",
     label: "Customers",
