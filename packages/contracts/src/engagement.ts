@@ -94,3 +94,75 @@ export const timelineQuery = z.strictObject({
   limit: recordFields.limit,
 });
 export type TimelineQuery = z.infer<typeof timelineQuery>;
+
+// Tasks (BR-ENG-013 to BR-ENG-016). The API re-validates with these schemas and enforces what needs the actor, the
+// target or the stored task (assignee policy, visibility, edit rights, transitions, versions).
+
+export const taskPriorities = ["LOW", "NORMAL", "HIGH"] as const;
+export type TaskPriority = (typeof taskPriorities)[number];
+export const taskStatuses = ["PENDING", "COMPLETED", "CANCELLED"] as const;
+export type TaskStatus = (typeof taskStatuses)[number];
+export const dueAtMessage = "Enter a due date and time.";
+
+const priority = z.enum(taskPriorities, { error: "Choose low, normal or high." });
+/** BR-ENG-015: a single-line title of 1–200 code points. */
+const title = requiredText(200, "a title");
+/** BR-ENG-015: required; an ISO 8601 instant with its offset. */
+const dueAt = z.iso.datetime({ offset: true, error: dueAtMessage });
+const assigneeMembershipId = uuid("Choose an assignee.");
+
+/** Single-field rules for inline validation in the task dialog. */
+export const taskFieldRules = { title, description };
+
+/** `createTask`: a title, a due time and exactly one target; priority defaults to Normal and the assignee to the caller. */
+export const createTaskInput = z.strictObject({
+  title,
+  description: description.optional(),
+  dueAt,
+  priority: priority.optional(),
+  assigneeMembershipId: assigneeMembershipId.optional(),
+  target,
+});
+export type CreateTaskInput = z.infer<typeof createTaskInput>;
+
+/** `updateTask`: expectedVersion plus at least one field; the target never changes. */
+export const updateTaskInput = z
+  .strictObject({
+    expectedVersion: version,
+    title: title.optional(),
+    description: description.optional(),
+    dueAt: dueAt.optional(),
+    priority: priority.optional(),
+    assigneeMembershipId: assigneeMembershipId.optional(),
+  })
+  .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion"), { message: "Change at least one field." });
+export type UpdateTaskInput = z.infer<typeof updateTaskInput>;
+
+/** `completeTask`, `cancelTask`, `reopenTask`. */
+export const taskTransitionInput = z.strictObject({ expectedVersion: version });
+
+/**
+ * `listTasks` query string. `assignee` is `me` or a membership ID; a target is named by both `targetType` and
+ * `targetId` or by neither. Soonest due first.
+ */
+export const listTasksQuery = z
+  .strictObject({
+    assignee: z.union([z.literal("me"), uuid("Use me or a member ID.")], { error: "Use me or a member ID." }).optional(),
+    status: z.enum(taskStatuses, { error: "Choose pending, completed or cancelled." }).optional(),
+    priority: priority.optional(),
+    dueFrom: z.iso.datetime({ offset: true, error: "Enter a date and time." }).optional(),
+    dueTo: z.iso.datetime({ offset: true, error: "Enter a date and time." }).optional(),
+    targetType: z.enum(activityTargetTypes, { error: "Choose a lead, contact, company or deal." }).optional(),
+    targetId: uuid("Choose a record.").optional(),
+    cursor: recordFields.cursor,
+    limit: recordFields.limit,
+  })
+  .refine((query) => (query.targetType === undefined) === (query.targetId === undefined), {
+    message: "Name both the record type and the record.",
+    path: ["targetId"],
+  })
+  .refine((query) => !(query.dueFrom && query.dueTo && Date.parse(query.dueFrom) > Date.parse(query.dueTo)), {
+    message: "The start must not be after the end.",
+    path: ["dueTo"],
+  });
+export type ListTasksQuery = z.infer<typeof listTasksQuery>;

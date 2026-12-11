@@ -104,3 +104,88 @@ UpdateActivityInput:
     subject: {type: string, minLength: 1, maxLength: 200}
     description: {type: string, nullable: true, maxLength: 5000}
     occurredAt: {type: string, format: date-time, description: The same limits as when logging (BR-ENG-010).}
+Task:
+  type: object
+  description: >-
+    Something a member must do by a due time, on exactly one lead, contact, company or deal (Engagement §F,
+    BR-ENG-015). Every value is plain text and is rendered as text by clients (AC-ENG-036). Overdue is not stored: a
+    Pending task whose dueAt has passed. completedAt is set exactly while Completed and cancelledAt exactly while
+    Cancelled. targetName is the record's display name (a lead's or contact's name, a company's name, a deal's title),
+    or null when the caller cannot see the record, as an assignee who lost access still sees their task (BR-ENG-014).
+    assigneeName and createdByName come from Tenancy (describeMembers) and stay for former members; createdBy is null
+    for tasks the system creates.
+  required: [id, title, description, dueAt, priority, status, completedAt, cancelledAt, target, targetName, assigneeMembershipId, assigneeName, createdByMembershipId, createdByName, version, createdAt, updatedAt]
+  properties:
+    id: {type: string, format: uuid}
+    title: {type: string, minLength: 1, maxLength: 200}
+    description: {type: string, nullable: true, maxLength: 5000}
+    dueAt: {type: string, format: date-time}
+    priority: {type: string, enum: [LOW, NORMAL, HIGH]}
+    status: {type: string, enum: [PENDING, COMPLETED, CANCELLED]}
+    completedAt: {type: string, format: date-time, nullable: true}
+    cancelledAt: {type: string, format: date-time, nullable: true}
+    target: {$ref: "#/ActivityTarget"}
+    targetName: {type: string, nullable: true, maxLength: 401}
+    assigneeMembershipId: {type: string, format: uuid}
+    assigneeName: {type: string, maxLength: 200}
+    createdByMembershipId: {type: string, format: uuid, nullable: true}
+    createdByName: {type: string, nullable: true, maxLength: 200}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+TaskResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/Task"}
+TaskListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      maxItems: 100
+      items: {$ref: "#/Task"}
+    nextCursor: {type: string, nullable: true}
+CreateTaskInput:
+  type: object
+  additionalProperties: false
+  required: [title, dueAt, target]
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: Trimmed; 1–200 code points; no control characters (BR-ENG-015).
+    description:
+      type: string
+      nullable: true
+      maxLength: 5000
+      description: >-
+        Plain text, up to 5,000 code points after trimming; line breaks kept (CRLF stored as LF); other control
+        characters rejected. Empty or null means no description.
+    dueAt: {type: string, format: date-time, description: An ISO 8601 instant with its offset. Required (AC-ENG-015).}
+    priority: {type: string, enum: [LOW, NORMAL, HIGH], description: Omitted means NORMAL.}
+    assigneeMembershipId:
+      type: string
+      format: uuid
+      description: Omitted means the caller. Must be allowed by BR-ENG-013 and able to see the target.
+    target: {$ref: "#/ActivityTarget"}
+UpdateTaskInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    title: {type: string, minLength: 1, maxLength: 200}
+    description: {type: string, nullable: true, maxLength: 5000}
+    dueAt: {type: string, format: date-time}
+    priority: {type: string, enum: [LOW, NORMAL, HIGH]}
+    assigneeMembershipId: {type: string, format: uuid, description: The same rules as when creating (BR-ENG-013).}
+TaskTransitionInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}

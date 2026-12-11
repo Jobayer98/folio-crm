@@ -97,3 +97,10 @@ ActivityId:
   schema:
     type: "string"
     format: "uuid"
+TaskId:
+  name: "taskId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

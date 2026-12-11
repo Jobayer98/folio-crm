@@ -99,7 +99,7 @@ AuthUnauthorized:
     application/json:
       schema: {$ref: "./schemas.yaml#/AuthError"}
 ApiBadRequest:
-  description: "Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a close as Lost without a loss reason (LOST_REASON_REQUIRED); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE)."
+  description: "Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a close as Lost without a loss reason (LOST_REASON_REQUIRED); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE); a task assignee the caller may not choose, who is not Active or who cannot see the task's record (ASSIGNEE_NOT_ALLOWED)."
   content:
     application/json:
       schema:

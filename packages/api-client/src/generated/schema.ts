@@ -1236,6 +1236,114 @@ export interface paths {
         patch: operations["updateActivity"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tasks
+         * @description Workspace-scoped read for tasks.read (every role, REQ-ENG-006). A task is visible to its assignee and to anyone who can see its target record (BR-ENG-014), so the list is one of: the caller's own tasks (assignee=me, or the caller's membership ID), the tasks on one record the caller can see (targetType and targetId together; a missing, hidden or other workspace's record is 404), or, for Owner and Admin, who see every record, any tasks. Managers and Reps who name neither themselves nor a record get 400 (details.assignee). A task assigned to the caller is listed even when they can no longer see its target (AC-ENG-018); its targetName is then null. Optional filters: status, priority, and dueFrom and dueTo (inclusive instants). Soonest due first, then by ID. Pages of 25 by default, at most 100; cursor is valid only for the same workspace and filters (400 otherwise). Overdue, Today and Upcoming are not stored: clients group Pending tasks by dueAt in the workspace time zone (BR-ENG-015).
+         */
+        get: operations["listTasks"];
+        put?: never;
+        /**
+         * Create a task
+         * @description Workspace-scoped command for tasks.create (every role, REQ-ENG-004). Creates a Pending task on exactly one record the caller can see; a missing, hidden or other workspace's target is 404 and nothing is saved. priority defaults to NORMAL and assigneeMembershipId to the caller. The assignee follows BR-ENG-013: Reps assign only themselves, Managers members in their scope, Owner and Admin any member; the assignee must be Active and able to see the target (BR-ENG-002). Any other choice is 400 ASSIGNEE_NOT_ALLOWED (AC-ENG-016, AC-ENG-017). A due time in the past is accepted; the task is then Overdue. Audited as task.created, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["createTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a task
+         * @description Workspace-scoped read for tasks.read. Visible to the task's assignee and to anyone who can see its target (BR-ENG-014); otherwise 404, the same for missing and other workspaces' tasks.
+         */
+        get: operations["getTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit or reassign a task
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). The assignee and anyone who can see the target edit the title, description, due time and priority (BR-ENG-014: edit rights on every target record follow its visibility); anyone else gets 404. A new assigneeMembershipId follows the same rules as createTask (400 ASSIGNEE_NOT_ALLOWED). The target and status never change here. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes (AC-ENG-021). A request whose values equal the stored ones returns the task without a new version or audit entry. Audited as task.updated for field changes and task.reassigned for an assignee change, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateTask"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a task
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Completed and completedAt is set. Completing does not log an activity (BR-ENG-024). Any other status is 409 INVALID_TRANSITION. Audited as task.completed. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["completeTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a task
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Cancelled and cancelledAt is set. Tasks are never deleted. Any other status is 409 INVALID_TRANSITION. Audited as task.cancelled. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["cancelTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a task
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Completed or Cancelled task becomes Pending again, with completedAt and cancelledAt cleared (BR-ENG-016, AC-ENG-019). A Pending task is 409 INVALID_TRANSITION (AC-ENG-020). Audited as task.reopened. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["reopenTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2173,6 +2281,82 @@ export interface components {
              */
             occurredAt?: string;
         };
+        /** @description Something a member must do by a due time, on exactly one lead, contact, company or deal (Engagement §F, BR-ENG-015). Every value is plain text and is rendered as text by clients (AC-ENG-036). Overdue is not stored: a Pending task whose dueAt has passed. completedAt is set exactly while Completed and cancelledAt exactly while Cancelled. targetName is the record's display name (a lead's or contact's name, a company's name, a deal's title), or null when the caller cannot see the record, as an assignee who lost access still sees their task (BR-ENG-014). assigneeName and createdByName come from Tenancy (describeMembers) and stay for former members; createdBy is null for tasks the system creates. */
+        Task: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            description: string | null;
+            /** Format: date-time */
+            dueAt: string;
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH";
+            /** @enum {string} */
+            status: "PENDING" | "COMPLETED" | "CANCELLED";
+            /** Format: date-time */
+            completedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            target: components["schemas"]["ActivityTarget"];
+            targetName: string | null;
+            /** Format: uuid */
+            assigneeMembershipId: string;
+            assigneeName: string;
+            /** Format: uuid */
+            createdByMembershipId: string | null;
+            createdByName: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TaskResponse: {
+            data: components["schemas"]["Task"];
+        };
+        TaskListResponse: {
+            data: components["schemas"]["Task"][];
+            nextCursor: string | null;
+        };
+        CreateTaskInput: {
+            /** @description Trimmed; 1–200 code points; no control characters (BR-ENG-015). */
+            title: string;
+            /** @description Plain text, up to 5,000 code points after trimming; line breaks kept (CRLF stored as LF); other control characters rejected. Empty or null means no description. */
+            description?: string | null;
+            /**
+             * Format: date-time
+             * @description An ISO 8601 instant with its offset. Required (AC-ENG-015).
+             */
+            dueAt: string;
+            /**
+             * @description Omitted means NORMAL.
+             * @enum {string}
+             */
+            priority?: "LOW" | "NORMAL" | "HIGH";
+            /**
+             * Format: uuid
+             * @description Omitted means the caller. Must be allowed by BR-ENG-013 and able to see the target.
+             */
+            assigneeMembershipId?: string;
+            target: components["schemas"]["ActivityTarget"];
+        };
+        UpdateTaskInput: {
+            expectedVersion: number;
+            title?: string;
+            description?: string | null;
+            /** Format: date-time */
+            dueAt?: string;
+            /** @enum {string} */
+            priority?: "LOW" | "NORMAL" | "HIGH";
+            /**
+             * Format: uuid
+             * @description The same rules as when creating (BR-ENG-013).
+             */
+            assigneeMembershipId?: string;
+        };
+        TaskTransitionInput: {
+            expectedVersion: number;
+        };
         /** @description A card on the board. Every value is plain text, rendered as text (AC-SAL-039). */
         BoardDeal: {
             /** Format: uuid */
@@ -2409,7 +2593,7 @@ export interface components {
                 "application/json": components["schemas"]["AuthError"];
             };
         };
-        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a close as Lost without a loss reason (LOST_REASON_REQUIRED); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE). */
+        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a close as Lost without a loss reason (LOST_REASON_REQUIRED); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE); a task assignee the caller may not choose, who is not Active or who cannot see the task's record (ASSIGNEE_NOT_ALLOWED). */
         ApiBadRequest: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -2594,6 +2778,7 @@ export interface components {
         StageId: string;
         DealId: string;
         ActivityId: string;
+        TaskId: string;
     };
     requestBodies: never;
     headers: {
@@ -6009,6 +6194,312 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listTasks: {
+        parameters: {
+            query?: {
+                /** @description me, or a membership ID. */
+                assignee?: string;
+                status?: "PENDING" | "COMPLETED" | "CANCELLED";
+                priority?: "LOW" | "NORMAL" | "HIGH";
+                dueFrom?: string;
+                /** @description Not before dueFrom. */
+                dueTo?: string;
+                /** @description Together with targetId. */
+                targetType?: "lead" | "contact" | "company" | "deal";
+                /** @description Together with targetType. */
+                targetId?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of tasks, soonest due first. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Send the pilot contract",
+                 *       "dueAt": "2027-03-01T17:00:00-05:00",
+                 *       "priority": "HIGH",
+                 *       "target": {
+                 *         "type": "deal",
+                 *         "id": "6f1c2b3a-4d5e-4f60-8a71-b2c3d4e5f607"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateTaskInput"];
+            };
+        };
+        responses: {
+            /** @description The new task, Pending, version 1. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "dueAt": "2027-03-02T09:00:00-05:00"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateTaskInput"];
+            };
+        };
+        responses: {
+            /** @description The task after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    completeTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["TaskTransitionInput"];
+            };
+        };
+        responses: {
+            /** @description The task after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    cancelTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["TaskTransitionInput"];
+            };
+        };
+        responses: {
+            /** @description The task after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    reopenTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["TaskTransitionInput"];
+            };
+        };
+        responses: {
+            /** @description The task after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

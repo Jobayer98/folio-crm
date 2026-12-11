@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, and logged activities with record timelines. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, logged activities with record timelines, and tasks. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -27,7 +27,7 @@ tags:
     description: "Sales: pipelines, stages and deals inside a workspace."
   -
     name: "engagement"
-    description: "Engagement: logged activities and record timelines inside a workspace."
+    description: "Engagement: logged activities, record timelines and tasks inside a workspace."
 security: []
 paths:
   "/api/v1/health/live":
@@ -144,6 +144,16 @@ paths:
     $ref: "./modules/engagement/paths.yaml#/activities"
   "/api/v1/workspaces/{workspaceId}/activities/{activityId}":
     $ref: "./modules/engagement/paths.yaml#/activity"
+  "/api/v1/workspaces/{workspaceId}/tasks":
+    $ref: "./modules/engagement/paths.yaml#/tasks"
+  "/api/v1/workspaces/{workspaceId}/tasks/{taskId}":
+    $ref: "./modules/engagement/paths.yaml#/task"
+  "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/complete":
+    $ref: "./modules/engagement/paths.yaml#/task-complete"
+  "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/cancel":
+    $ref: "./modules/engagement/paths.yaml#/task-cancel"
+  "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/reopen":
+    $ref: "./modules/engagement/paths.yaml#/task-reopen"
 components:
   schemas:
     ErrorDetail:
@@ -284,6 +294,12 @@ components:
     TimelineResponse: {$ref: "./modules/engagement/schemas.yaml#/TimelineResponse"}
     LogActivityInput: {$ref: "./modules/engagement/schemas.yaml#/LogActivityInput"}
     UpdateActivityInput: {$ref: "./modules/engagement/schemas.yaml#/UpdateActivityInput"}
+    Task: {$ref: "./modules/engagement/schemas.yaml#/Task"}
+    TaskResponse: {$ref: "./modules/engagement/schemas.yaml#/TaskResponse"}
+    TaskListResponse: {$ref: "./modules/engagement/schemas.yaml#/TaskListResponse"}
+    CreateTaskInput: {$ref: "./modules/engagement/schemas.yaml#/CreateTaskInput"}
+    UpdateTaskInput: {$ref: "./modules/engagement/schemas.yaml#/UpdateTaskInput"}
+    TaskTransitionInput: {$ref: "./modules/engagement/schemas.yaml#/TaskTransitionInput"}
   parameters:
     BrowserOrigin:
       $ref: "./shared/parameters.yaml#/BrowserOrigin"
