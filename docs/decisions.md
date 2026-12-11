@@ -91,6 +91,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D75 | Activities: C01 interpretations | `getTimeline` arrives in C01 for the record's own activities (C02 adds W11 composition); permission names `activities.read`, `.log`, `.update` (all roles) and `.archive` (Owner, Admin); editing an archived activity is 409 `ACTIVITY_ARCHIVED`; refusal order 404, 403, 409; logging on archived but visible records allowed; single-line subject, server-clock 5-minute rule; Leads and Sales gain `assertVisible`; Activity section on the four detail pages | M06-C01 needed choices the Engagement specification leaves open; none changes a stated business rule | Proposed 2026-12-10, awaiting the owner |
 | D76 | Timelines: C02 interpretations | Of more than 500 visible related records, deals come before contacts, each newest-created first; only visible records count; archived and closed ones count. `getTimeline` adds `fromLead` per item and `relatedHistoryTruncated` per page (additive). W11 read literally: no company lead history, no contact deals, nothing transitive. `convertedLeadsFor` takes a `limit`. Related items show a kind badge ("From lead") and a link, without record names | M06-C02 needed choices the Engagement, Leads and TA-2 texts leave open; none changes a stated business rule | Proposed 2026-12-10, awaiting the owner |
 | D77 | Test concurrency and lint scope | `pnpm test` runs at most 3 test files at once (`--test-concurrency=3`); Biome lint excludes the untracked `design/` mockups folder | The full suite exhausted the 5-connection pool under 7 parallel files; `design/` holds owner mockups, not product code | Accepted by the owner 2026-12-10 |
+| D78 | Visual refresh to the approved mockups | The web app takes the look of `design/mockups`: cool gray canvas, near-white panels, deep blue accent `#1f4fd1`, teal for information, IBM Plex Sans self-hosted through `next/font`, radius by nesting level, 36 px desktop controls, three page measures, a fact rail beside the timeline on record pages, the pipeline-ledger board, a "Settings" heading over its tabs, and the sign-in form on the left of a deep blue panel with a capture of the real board. The Folio logo keeps its colours and shape. Unbuilt mockup features stay out | Owner request 2026-12-11. Replaces the approved navy/indigo palette, Inter, 40 px controls, the left brand panel and dashed empty states in `apps/web/DESIGN.md` and ui-ux §4; the account menu stays in the header (D73), not the mockups' sidebar footer. Changes no specification, contract, authorization, business rule or data | Proposed 2026-12-11 at the owner's request, applied for review |
 
 ## Adding a decision
 
@@ -1286,3 +1287,44 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 **Consequences.** Full local runs take about 1–2 minutes longer (465–606 s observed). Mockups under `design/` are not linted; product code still is.
 
 **Status.** Accepted by the owner 2026-12-10.
+
+## D78 · Visual refresh to the approved mockups · 2026-12-11
+
+**Context.** The owner approved a full set of clickable mockups in `design/mockups` on 2026-12-10 (cool gray and white, one deep blue accent, IBM Plex Sans, tables over cards) and on 2026-12-11 asked for the built UI, through Milestone 6, to move to that design, with performance and no memory leaks or critical UX issues, and for the UI/UX guide to describe the new design. They also asked that the brand icon not change. The approved `apps/web/DESIGN.md` values (navy and indigo, Inter, 40 px controls, a left navy panel) differ, so the change needs this decision.
+
+**Choice (proposed).**
+1. **Tokens.** The existing token names keep their roles with the mockup values (`--surface` `#fdfdfe`, `--surface-subtle` `#f5f5f7`, `--surface-muted` `#ededf0`, `--ink` `#1c1d22`, `--action` `#1f4fd1`, borders `#8b8e99` and `#e3e3e8`); new tokens add `--info`, `--action-ink`, `--scrim`, radius per nesting level (4, 6, 10 px), `--elevation-drag`, control sizes and the record and work measures. Feature code changes little because it already uses the semantic utilities.
+2. **Brand.** The logo keeps its navy tile, blue mark, paper fold and 8 px corner through fixed `--logo-tile`, `--brand-mark` and `--brand-paper`; the mockups' "F" tile is not used.
+3. **Type.** IBM Plex Sans 400/500/600 through `next/font/google`, which downloads the files at build time and serves them from the app with a size-adjusted fallback. No npm dependency is added, but `next build` needs network access to Google Fonts once per build.
+4. **Controls.** One `--control-height`: 36 px from 768 px, 44 px on phones and on the screens before a workspace (the auth layout checks are unchanged).
+5. **Layout.** Page measures 720 / 1200 / 1600 px; record pages put the facts in a 340 px rail beside the timeline from 1280 px (`RecordColumns`, `Fact`); Settings gets one page heading with the sections as tabs and their titles as `h2`; the sign-in panel moves to the right, one viewport tall and sticky, with a decorative capture of the real board from 1024 px.
+6. **Components.** Buttons, badges (no border, 4 px), avatars (two initials), dialogs (20 px title, full-width sticky footer), tables (white header, `record-link`, owner as `Person`), segmented controls, empty states, board columns as the pipeline ledger, the timeline on a hairline.
+7. **Kept from the current app, not the mockups.** The account menu stays in the header (D73), because the header is the one place reachable on phones without the drawer and the mockups' other header item, global search, is not built. Features the mockups show that are not built (global search, Dashboard, My tasks, Reports, Audit log, Erase workspace, the home metrics) are left out until their milestones (ui-ux §12: no placeholders). The "Each workspace's records stay separate" trust line on sign-in is left out as a claim the panel does not need.
+8. **Fixed on the way.** Tailwind's theme defined no `xl` breakpoint, so every `xl:` class was dropped (the contacts Phone column, documented to show from 1280 px, never did); `--breakpoint-xl: 80rem` is added.
+
+**Alternatives.** Keeping the approved palette and only re-spacing: not what the owner asked. A new token namespace matching the mockups' names (`--canvas`, `--line`): more churn in every feature file for no user-visible gain. Self-hosting the font files in the repository (`next/font/local`): builds offline, but adds about 300 KB of binaries to review; it remains the fallback if build machines have no network.
+
+**Affected.** `apps/web` design system, primitives, shared components and the feature screens through M06; `apps/web/DESIGN.md`, ui-ux §4, ui-design.md. No API, contract, schema, permission or business rule.
+
+**Status.** Proposed 2026-12-11 at the owner's request, applied for review.
+
+## D79 · Sign-in opens a workspace; QA and slow-network fixes · 2026-12-11
+
+**Context.** The owner reported (2026-12-11) that every sign-in showed the workspace screen: it should appear only when a newly registered user has no workspace, and signing in should otherwise go straight in. In the same session a manual QA pass and a throttled-network (Slow 4G) audit of the production build found 14 defects and 6 avoidable waits, and the owner asked for all of them to be fixed. This takes up D68 proposal P-4.
+
+**Choice (proposed).**
+1. **Sign-in lands in a workspace.** With no workspace: onboarding. With one or more: the one last opened by this user in this browser, otherwise the first one listed that is not awaiting erasure. If none can be opened, or the list cannot be read: `/workspaces`, which reports it. An invitation link still wins. This replaces D68 item 3 ("offers the choice among several"). `/workspaces` and the workspace switcher are unchanged.
+2. **The last-used workspace is a per-browser preference** (local storage, keyed by user ID, holding only a workspace ID). It selects a link and grants nothing: it is used only if the ID is in the list the server just returned, and the workspace page authorizes again.
+3. **URL state stays in the browser.** List filters, pages, tabs and the list/board switch change the URL through the History API, so they no longer wait for a server round trip. Revisited pages reuse the router's copy for 30 s (`staleTimes.dynamic`), the same window as the query cache.
+4. **Unsaved input is confirmed before it is lost.** Escape, a click outside and the close button on a changed record form ask "Discard your changes?". The form's own Cancel button closes without asking.
+5. **A finished checklist leaves the home page.** The owner reported that Home opened as "Get started with Folio", "Checking your workspace…", then turned into "Your workspace is set up". Once every step is done the panel is not shown and links to Leads, Deals, Contacts and Companies take its place. It appears only once a step is known to be unfinished, so it never flashes while loading. This replaces D74's "The panel stays on the page once complete".
+
+**Tried and rejected.** Prefetching a list row only on pointer, focus or touch saved requests, but a click then waited a round trip before the loading skeleton showed (ui-ux §10 requires it at once). Visible rows are still prefetched.
+
+**Alternatives.** A server-side default workspace (P-4 as written) follows the user across devices and is cleared with the membership, but needs a column, an API operation and a migration; it can replace item 2 later without changing item 1. Always opening the first workspace ignores which one the user works in.
+
+**Trade-offs.** On a new device or after clearing storage, a user with several workspaces lands in the first and switches from the sidebar. A cached page can be up to 30 s old, as query data already could.
+
+**Affected.** `apps/web` only. No API, contract, schema, permission or business rule.
+
+**Status.** Proposed 2026-12-11 at the owner's request, applied for review.

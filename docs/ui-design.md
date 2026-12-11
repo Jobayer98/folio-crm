@@ -4,13 +4,13 @@ Status: Owner-facing summary. Authentication screens are built (M02). Every desi
 
 ## In plain terms
 
-Folio should look like a calm, professional B2B tool: an original design, not a copy of another product. It uses light neutral surfaces with an indigo accent, and green, amber and red for status, always paired with text or an icon. There are no decorative gradients or gimmicky animation. It works on phones (from 320 px wide) and desktops, is fully usable by keyboard, and targets WCAG 2.2 AA accessibility. Hiding a button is only a convenience: the server always decides what a user may do.
+Folio should look like a calm, professional B2B tool: an original design, not a copy of another product. It uses a cool gray canvas with near-white panels, one deep blue accent, teal for information and green, amber and red for status, always paired with text or an icon, in IBM Plex Sans (D78). The Folio logo never changes with a redesign. There are no decorative gradients or gimmicky animation. It works on phones (from 320 px wide) and desktops, is fully usable by keyboard, and targets WCAG 2.2 AA accessibility. Hiding a button is only a convenience: the server always decides what a user may do.
 
 ## Screens
 
 | Screen | What the user sees | Milestone |
 |---|---|---|
-| Sign-in, registration, verification, password recovery | Split brand panel and form on desktop, compact header on mobile, clear errors and states | M02 ✅ |
+| Sign-in, registration, verification, password recovery | Form on the left and a deep blue brand panel on the right on desktop, logo above the form on mobile, clear errors and states | M02 ✅ |
 | Workspace onboarding and switcher | Membership list, create workspace | M03 |
 | Invitation acceptance | Preview card and Join button; sign-in prompt if needed; a mismatch message shows the invited address only partly | M03 |
 | Settings | Team, invitations, pipeline stages, audit log | M03, M05, M09 |
