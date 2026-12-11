@@ -1,0 +1,108 @@
+/* Hallmark · v2.0.0 · shape: app screen · theme: custom (Folio cool gray) · genre: modern-minimal · signature: the pipeline ledger column (stage, probability, count, total) · deal: manual */
+/* critique: cool gray and white like a calm desktop app, one deep blue for action and selection, green kept for success only; one family (IBM Plex Sans) with tabular figures; density comes from tables and dividers, not cards. */
+/* waive 54: none needed. answered F-whitespace: fixed measures per page type (form 720, record 1200 + rail, work surface fluid to 1600). */
+
+/*
+ * Folio design tokens — proposal for review, not yet the approved app tokens (apps/web/app/design-system.css).
+ * Every colour and font in the mockups goes through these names.
+ */
+:root {
+  color-scheme: light;
+
+  /* Neutrals: cool gray around near-white panels, the calm ground of desktop tools. */
+  --canvas: #f5f5f7;          /* shell, sidebar, page behind panels */
+  --surface: #fdfdfe;         /* panels, tables, dialogs: a breath off pure white */
+  --sunken: #ededf0;          /* skeletons, wells, code */
+  --hover: #f2f2f5;           /* row and item hover */
+  --line: #e3e3e8;            /* dividers and panel edges (decorative) */
+  --line-strong: #8b8e99;     /* control outlines, 3.2:1 on white */
+
+  --ink: #1c1d22;             /* primary text, 16.6:1 on white */
+  --ink-2: #4b4e58;           /* secondary text, 8.2:1 */
+  --ink-3: #62656f;           /* tertiary text and icons, 5.7:1 on white, 5.3:1 on canvas */
+  --ink-inverse: #fcfdff;
+
+  /* Accent: deep blue. Marks the primary action, the current selection and focus, nothing else. */
+  --accent: #1f4fd1;          /* 6.7:1 with white */
+  --accent-hover: #1a43b3;
+  --accent-active: #163893;
+  --accent-tint: #eaf0fd;
+  --accent-ink: #1b45b8;      /* accent text on its tint, 7.1:1 */
+  /* Brand panel on sign-in pages: the accent at its deepest, with its own text and line tones. */
+  --brand-panel: #163893;
+  --brand-panel-2: #1a3f9e;
+  --brand-ink: #fcfdff;
+  --brand-ink-2: #cdd8f7;     /* 7.4:1 on the panel */
+  --brand-line: #3352ad;
+  --brand-ribbon: #2b55c9;    /* the flow ribbon, one step lighter than the panel */
+  --brand-dot: #2a4aa6;       /* dot grid */
+  --brand-glow: #2450c4;      /* soft light behind the flow, same hue */
+
+  /* Semantic, always paired with a word or an icon. */
+  --info: #0e6377;     --info-tint: #e2f3f6;   /* teal, kept apart from the blue accent */
+  --success: #17694a;  --success-tint: #e2f2ea;
+  --warning: #8a5300;  --warning-tint: #fbefd9;
+  --danger: #a1232e;   --danger-tint: #fbe8e9;
+  --neutral-tint: #ededf0;
+
+  /* Charts: categorical, separated in lightness as well as hue. */
+  --chart-1: #1f4fd1;
+  --chart-2: #8fb0f2;
+  --chart-3: #0e6377;
+  --chart-4: #c88a2e;
+  --chart-5: #a1232e;
+
+  --focus: #1f4fd1;
+  --scrim: rgb(28 29 34 / 0.42);
+  --on-ink-hover: rgb(255 255 255 / 0.12); /* hover on dark surfaces (toasts) */
+
+  /* Type: one family, figures always tabular in data. */
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-xs: 0.75rem;     /* 12 — table heads, captions, badges */
+  --text-sm: 0.8125rem;   /* 13 — secondary lines, meta */
+  --text-base: 0.875rem;  /* 14 — body, controls, cells */
+  --text-md: 1rem;        /* 16 — panel titles, dialog body */
+  --text-lg: 1.25rem;     /* 20 — section headings, dialog titles */
+  --text-xl: 1.5rem;      /* 24 — page titles */
+  --text-2xl: 1.875rem;   /* 30 — record names, metric figures */
+  --text-3xl: 2.25rem;    /* 36 — the sign-in showcase headline only */
+  --leading-tight: 1.25;
+  --leading: 1.5;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Space: 4 px base. */
+  --s-1: 0.25rem;  --s-2: 0.5rem;  --s-3: 0.75rem;  --s-4: 1rem;
+  --s-5: 1.25rem;  --s-6: 1.5rem;  --s-8: 2rem;     --s-10: 2.5rem;
+  --s-12: 3rem;    --s-16: 4rem;
+
+  /* Radius: one per nesting level. */
+  --r-inline: 4px;   /* badges, chips, checkboxes */
+  --r-control: 6px;  /* buttons, inputs, menu items */
+  --r-surface: 10px; /* panels, dialogs, popovers */
+  --r-round: 999px;  /* avatars only */
+
+  --shadow-pop: 0 1px 2px rgb(28 29 34 / 0.06), 0 8px 24px rgb(28 29 34 / 0.12);
+  --shadow-drag: 0 2px 4px rgb(28 29 34 / 0.08), 0 12px 32px rgb(28 29 34 / 0.18);
+
+  /* Controls */
+  --control-sm: 2rem;      /* 32 — toolbars, table actions */
+  --control-md: 2.25rem;   /* 36 — default */
+  --control-lg: 2.75rem;   /* 44 — auth and mobile */
+
+  /* Shell and measures */
+  --sidebar: 15rem;          /* 240 */
+  --sidebar-collapsed: 4rem; /* 64 */
+  --header: 3.5rem;          /* 56 */
+  --measure-form: 45rem;     /* 720 — forms and settings */
+  --measure-record: 75rem;   /* 1200 — record detail, main + rail */
+  --measure-work: 100rem;    /* 1600 — tables and board stop growing here */
+  --rail: 21.25rem;          /* 340 — record side rail */
+  --gutter: clamp(1rem, 0.5rem + 1.6vw, 2rem);
+
+  /* Motion: state only. */
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
