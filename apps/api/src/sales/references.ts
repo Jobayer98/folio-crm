@@ -70,3 +70,30 @@ export async function dealIdsFor(tx: Transaction, actor: ActorContext, relation:
     .limit(limit);
   return rows.map((row) => row.id);
 }
+
+/** A deal as another context may show it (`summaries`). */
+export type DealSummary = { id: string; restricted: false; title: string; archived: boolean } | { id: string; restricted: true };
+
+/**
+ * Titles and archived flags for the deals the actor can see, inside the caller's unit of work (RLS confines it to the
+ * workspace). Any other ID, missing or hidden, gets the same restricted marker, so the answer never tells the two
+ * apart.
+ */
+export async function summaries(tx: Transaction, actor: ActorContext, dealIds: readonly string[]) {
+  const ids = [...new Set(dealIds)];
+  const found = new Map<string, DealSummary>(ids.map((id) => [id, { id, restricted: true }]));
+  if (ids.length === 0) return found;
+  const scope = await visibilityScope(tx, actor);
+  const rows = await tx
+    .select({ id: deals.id, title: deals.title, archivedAt: deals.archivedAt })
+    .from(deals)
+    .where(
+      and(
+        eq(deals.workspaceId, actor.workspaceId),
+        inArray(deals.id, ids),
+        scope.all ? undefined : inArray(deals.ownerMembershipId, scope.membershipIds),
+      ),
+    );
+  for (const row of rows) found.set(row.id, { id: row.id, restricted: false, title: row.title, archived: row.archivedAt !== null });
+  return found;
+}

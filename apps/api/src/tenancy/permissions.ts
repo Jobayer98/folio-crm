@@ -54,6 +54,10 @@ const matrix = {
   "activities.log": ALL,
   "activities.update": ALL,
   "activities.archive": OWNER_ADMIN,
+  // Engagement tasks (assignee policy, task visibility and edit rights are the owning operation's, BR-ENG-013, BR-ENG-014)
+  "tasks.read": ALL,
+  "tasks.create": ALL,
+  "tasks.update": ALL,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;

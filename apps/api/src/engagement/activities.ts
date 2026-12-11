@@ -2,7 +2,6 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   activityFutureLimitMs,
   futureMessage,
-  type ActivityTargetType,
   type ActivityType,
   type LogActivityInput,
   type TimelineQuery,
@@ -11,22 +10,20 @@ import {
 import { activities } from "@folio/database/schema/engagement";
 import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
-import { assertVisible as assertCustomersVisible, contactIdsForCompany } from "../customers/public.js";
-import { assertVisible as assertLeadsVisible, convertedLeadsFor } from "../leads/public.js";
+import { contactIdsForCompany } from "../customers/public.js";
+import { convertedLeadsFor } from "../leads/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
-import { assertVisible as assertDealsVisible, dealIdsFor } from "../sales/public.js";
+import { dealIdsFor } from "../sales/public.js";
 import { MemberDirectory, can, resolveActor, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
+import { assertTargetVisible, targetColumns, targetOf, type RecordTarget } from "./targets.js";
 
 const DEFAULT_PAGE = 25;
 /** BR-ENG-022: a timeline composes from at most this many related records. */
 const RELATED_RECORD_LIMIT = 500;
 
 /** The one record an activity is about. */
-export interface ActivityTarget {
-  type: ActivityTargetType;
-  id: string;
-}
+export type ActivityTarget = RecordTarget;
 
 /** An activity as the API returns it. */
 export interface ActivityView {
@@ -106,15 +103,6 @@ const activityArchived = () =>
   apiError(409, "ACTIVITY_ARCHIVED", "This activity is archived, so it can't be changed.");
 const member = (caller: ActorContext): AuditActor => ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId });
 
-/** The row's single target (the database guarantees exactly one, BR-ENG-001). */
-function targetOf(row: ActivityRow): ActivityTarget {
-  if (row.leadId) return { type: "lead", id: row.leadId };
-  if (row.contactId) return { type: "contact", id: row.contactId };
-  if (row.companyId) return { type: "company", id: row.companyId };
-  if (row.dealId) return { type: "deal", id: row.dealId };
-  throw new Error("Activity without a target.");
-}
-
 /**
  * BR-ENG-010: when it happened, at most 5 minutes after this server's clock. The limit is checked here, not in the
  * shared schema, because only the server's clock counts.
@@ -125,23 +113,6 @@ function occurredAt(value: string): Date {
     throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { occurredAt: futureMessage });
   }
   return instant;
-}
-
-/**
- * BR-ENG-011: the target must exist in the workspace and be visible to the actor under its owner's rules; edit rights
- * on it are not needed. Missing, hidden and foreign targets are the same 404.
- */
-async function assertTargetVisible(tx: Transaction, actor: ActorContext, target: ActivityTarget) {
-  switch (target.type) {
-    case "lead":
-      return assertLeadsVisible(tx, actor, [target.id]);
-    case "contact":
-      return void (await assertCustomersVisible(tx, actor, { contactIds: [target.id] }));
-    case "company":
-      return void (await assertCustomersVisible(tx, actor, { companyIds: [target.id] }));
-    case "deal":
-      return assertDealsVisible(tx, actor, [target.id]);
-  }
 }
 
 /**
@@ -251,10 +222,7 @@ export class Activities {
           subject: input.subject,
           description: input.description ?? null,
           occurredAt: when ?? sql`statement_timestamp()`,
-          leadId: input.target.type === "lead" ? input.target.id : null,
-          contactId: input.target.type === "contact" ? input.target.id : null,
-          companyId: input.target.type === "company" ? input.target.id : null,
-          dealId: input.target.type === "deal" ? input.target.id : null,
+          ...targetColumns(input.target),
           authorMembershipId: caller.membershipId,
         })
         .returning(columns)) as ActivityRow[];

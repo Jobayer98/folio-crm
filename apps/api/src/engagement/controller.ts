@@ -3,24 +3,45 @@ import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOp
 import {
   activityTargetTypes,
   archiveActivityQuery,
+  createTaskInput,
+  listTasksQuery,
   logActivityInput,
+  taskPriorities,
+  taskStatuses,
+  taskTransitionInput,
   timelineQuery,
   updateActivityInput,
+  updateTaskInput,
 } from "@folio/contracts/engagement";
 import type { Request } from "express";
 import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
 import { Activities } from "./activities.js";
-import { ActivityResponse, LogActivityInput, TimelineResponse, UpdateActivityInput } from "./types.js";
+import { Tasks } from "./tasks.js";
+import {
+  ActivityResponse,
+  CreateTaskInput,
+  LogActivityInput,
+  TaskListResponse,
+  TaskResponse,
+  TaskTransitionInput,
+  TimelineResponse,
+  UpdateActivityInput,
+  UpdateTaskInput,
+} from "./types.js";
 
 /**
- * Activities and record timelines. Every route runs the workspace pipeline first (authentication, active membership,
- * role permission); the service rechecks rights under its transaction and enforces target visibility and authorship.
+ * Activities, record timelines and tasks. Every route runs the workspace pipeline first (authentication, active
+ * membership, role permission); the services recheck rights under their transaction and enforce target visibility,
+ * authorship, task visibility and the assignee policy.
  */
 @ApiTags("engagement")
 @Controller("api/v1/workspaces/:workspaceId")
 export class EngagementController {
-  constructor(@Inject(Activities) private readonly activities: Activities) {}
+  constructor(
+    @Inject(Activities) private readonly activities: Activities,
+    @Inject(Tasks) private readonly tasks: Tasks,
+  ) {}
 
   @Get("timeline")
   @RequirePermission("activities.read")
@@ -89,5 +110,124 @@ export class EngagementController {
     if (!query.success) throw invalid(query.error);
     noBody(req);
     await this.activities.archive(actorOf(req), activityId, query.data.expectedVersion);
+  }
+
+  @Get("tasks")
+  @RequirePermission("tasks.read")
+  @readOperation()
+  @ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } })
+  @ApiQuery({ name: "cursor", required: false, schema: { type: "string", maxLength: 512 } })
+  @ApiQuery({ name: "targetId", required: false, schema: { type: "string", format: "uuid" } })
+  @ApiQuery({ name: "targetType", required: false, schema: { type: "string", enum: [...activityTargetTypes] } })
+  @ApiQuery({ name: "dueTo", required: false, schema: { type: "string", format: "date-time" } })
+  @ApiQuery({ name: "dueFrom", required: false, schema: { type: "string", format: "date-time" } })
+  @ApiQuery({ name: "priority", required: false, schema: { type: "string", enum: [...taskPriorities] } })
+  @ApiQuery({ name: "status", required: false, schema: { type: "string", enum: [...taskStatuses] } })
+  @ApiQuery({ name: "assignee", required: false, schema: { type: "string", maxLength: 36 } })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "listTasks", summary: "List tasks" })
+  @ApiOkResponse({ type: TaskListResponse })
+  @errors(400, 401, 404, 503)
+  listTasks(@Req() req: Request) {
+    const query = listTasksQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return this.tasks.list(actorOf(req), query.data);
+  }
+
+  @Post("tasks")
+  @RequirePermission("tasks.create")
+  @commandOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "createTask", summary: "Create a task" })
+  @ApiBody({ type: CreateTaskInput })
+  @ApiCreatedResponse({ type: TaskResponse })
+  @errors(400, 401, 403, 404, 413, 503)
+  createTask(@Req() req: Request) {
+    noQuery(req);
+    const input = createTaskInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.tasks.create(actorOf(req), input.data);
+  }
+
+  @Get("tasks/:taskId")
+  @RequirePermission("tasks.read")
+  @readOperation()
+  @uuidParam("taskId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getTask", summary: "Read a task" })
+  @ApiOkResponse({ type: TaskResponse })
+  @errors(400, 401, 404, 503)
+  getTask(@Req() req: Request) {
+    const taskId = pathId(req, "taskId", "task");
+    noQuery(req);
+    return this.tasks.get(actorOf(req), taskId);
+  }
+
+  @Patch("tasks/:taskId")
+  @RequirePermission("tasks.update")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("taskId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "updateTask", summary: "Edit or reassign a task" })
+  @ApiBody({ type: UpdateTaskInput })
+  @ApiOkResponse({ type: TaskResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  updateTask(@Req() req: Request) {
+    const taskId = pathId(req, "taskId", "task");
+    noQuery(req);
+    const input = updateTaskInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.tasks.update(actorOf(req), taskId, input.data);
+  }
+
+  @Post("tasks/:taskId/complete")
+  @RequirePermission("tasks.update")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("taskId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "completeTask", summary: "Complete a task" })
+  @ApiBody({ type: TaskTransitionInput })
+  @ApiOkResponse({ type: TaskResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  completeTask(@Req() req: Request) {
+    return this.transition(req, "complete");
+  }
+
+  @Post("tasks/:taskId/cancel")
+  @RequirePermission("tasks.update")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("taskId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "cancelTask", summary: "Cancel a task" })
+  @ApiBody({ type: TaskTransitionInput })
+  @ApiOkResponse({ type: TaskResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  cancelTask(@Req() req: Request) {
+    return this.transition(req, "cancel");
+  }
+
+  @Post("tasks/:taskId/reopen")
+  @RequirePermission("tasks.update")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("taskId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "reopenTask", summary: "Reopen a task" })
+  @ApiBody({ type: TaskTransitionInput })
+  @ApiOkResponse({ type: TaskResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  reopenTask(@Req() req: Request) {
+    return this.transition(req, "reopen");
+  }
+
+  private transition(req: Request, kind: "complete" | "cancel" | "reopen") {
+    const taskId = pathId(req, "taskId", "task");
+    noQuery(req);
+    const input = taskTransitionInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.tasks.transition(actorOf(req), taskId, input.data.expectedVersion, kind);
   }
 }

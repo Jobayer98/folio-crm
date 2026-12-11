@@ -1,4 +1,4 @@
-import { activityTargetTypes, activityTypes } from "@folio/contracts/engagement";
+import { activityTargetTypes, activityTypes, taskPriorities, taskStatuses } from "@folio/contracts/engagement";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 // Swagger mirrors of docs/openapi/modules/engagement/schemas.yaml for the migration bridge (pnpm api:check).
@@ -53,4 +53,52 @@ export class UpdateActivityInput {
   @ApiPropertyOptional(subject) subject?: string;
   @ApiPropertyOptional(description) description?: string | null;
   @ApiPropertyOptional(instant) occurredAt?: string;
+}
+
+const title = { type: String, minLength: 1, maxLength: 200 } as const;
+const priority = { type: String, enum: [...taskPriorities] } as const;
+export class Task {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(title) title!: string;
+  @ApiProperty(description) description!: string | null;
+  @ApiProperty(instant) dueAt!: string;
+  @ApiProperty(priority) priority!: string;
+  @ApiProperty({ type: String, enum: [...taskStatuses] }) status!: string;
+  @ApiProperty(nullableInstant) completedAt!: string | null;
+  @ApiProperty(nullableInstant) cancelledAt!: string | null;
+  @ApiProperty({ type: ActivityTarget }) target!: ActivityTarget;
+  @ApiProperty({ type: String, nullable: true, maxLength: 401 }) targetName!: string | null;
+  @ApiProperty(uuid) assigneeMembershipId!: string;
+  @ApiProperty({ type: String, maxLength: 200 }) assigneeName!: string;
+  @ApiProperty({ type: String, format: "uuid", nullable: true }) createdByMembershipId!: string | null;
+  @ApiProperty({ type: String, nullable: true, maxLength: 200 }) createdByName!: string | null;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty(instant) createdAt!: string;
+  @ApiProperty(instant) updatedAt!: string;
+}
+export class TaskResponse {
+  @ApiProperty({ type: Task }) data!: Task;
+}
+export class TaskListResponse {
+  @ApiProperty({ type: [Task], maxItems: 100 }) data!: Task[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+export class CreateTaskInput {
+  @ApiProperty(title) title!: string;
+  @ApiPropertyOptional(description) description?: string | null;
+  @ApiProperty(instant) dueAt!: string;
+  @ApiPropertyOptional(priority) priority?: string;
+  @ApiPropertyOptional(uuid) assigneeMembershipId?: string;
+  @ApiProperty({ type: ActivityTarget }) target!: ActivityTarget;
+}
+export class UpdateTaskInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiPropertyOptional(title) title?: string;
+  @ApiPropertyOptional(description) description?: string | null;
+  @ApiPropertyOptional(instant) dueAt?: string;
+  @ApiPropertyOptional(priority) priority?: string;
+  @ApiPropertyOptional(uuid) assigneeMembershipId?: string;
+}
+export class TaskTransitionInput {
+  @ApiProperty(version) expectedVersion!: number;
 }

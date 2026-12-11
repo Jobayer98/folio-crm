@@ -4,6 +4,7 @@ export {
   MemberDirectory,
   assertActiveMember,
   isActiveMember,
+  memberActor,
   workspaceSettings,
   type MemberSummary,
   type WorkspaceSettings,

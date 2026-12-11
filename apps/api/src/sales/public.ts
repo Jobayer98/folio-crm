@@ -7,6 +7,8 @@ import { createDealIn, dealWonEvent } from "./deals.js";
 export { assertVisible } from "./references.js";
 /** `dealIdsFor`: Engagement composes company timelines from the visible deals of the company. */
 export { dealIdsFor, type DealRelation } from "./references.js";
+/** `summaries`: Engagement names a task's deal. */
+export { summaries, type DealSummary } from "./references.js";
 
 /**
  * `EVT-sales.deal-won.v1`: written to the Platform outbox in every transaction that closes a deal as Won. Payload

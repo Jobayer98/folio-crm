@@ -71,6 +71,27 @@ export async function assertActiveMember(
   }
 }
 
+/**
+ * `memberActor`: the actor context of another Active member of the actor's workspace, so a caller can ask an owner's
+ * visibility rules about that member (Engagement: a task's assignee must be able to see its record, BR-ENG-002). Null
+ * for an unknown, foreign or inactive membership. Share-locks the membership like `isActiveMember`, so a concurrent
+ * deactivation waits for the caller's commit or is seen by it.
+ */
+export async function memberActor(tx: Transaction, actor: ActorContext, membershipId: string): Promise<ActorContext | null> {
+  const [row] = await tx
+    .select({ id: memberships.id, userId: memberships.userId, role: memberships.role })
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.workspaceId, actor.workspaceId),
+        eq(memberships.id, membershipId),
+        eq(memberships.status, "ACTIVE"),
+      ),
+    )
+    .for("share");
+  return row ? { workspaceId: actor.workspaceId, membershipId: row.id, userId: row.userId, role: row.role as WorkspaceRole } : null;
+}
+
 /** `workspaceSettings`, read in the caller's unit of work. */
 export async function workspaceSettings(tx: Transaction, workspaceId: string): Promise<WorkspaceSettings> {
   const [row] = await tx

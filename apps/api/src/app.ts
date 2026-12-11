@@ -80,14 +80,15 @@ export function openapi(app: INestApplication) {
     "RestoreStageInput", "DealContactInput", "CreateDealInput", "UpdateDealInput", "PutDealContactInput", "RestoreDealInput",
     "MoveDealInput", "ReopenDealInput", "ReorderDealInput",
     "ConvertContactFields", "ConvertCompanyFields", "ConvertContactChoice", "ConvertCompanyChoice", "ConvertDealInput",
-    "ConvertLeadInput", "ActivityTarget", "LogActivityInput", "UpdateActivityInput",
+    "ConvertLeadInput", "ActivityTarget", "LogActivityInput", "UpdateActivityInput", "CreateTaskInput", "UpdateTaskInput",
+    "TaskTransitionInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;
   }
   const update = document.components?.schemas?.UpdateWorkspaceInput;
   if (update && !("$ref" in update)) update.minProperties = 2;
-  for (const name of ["UpdateCompanyInput", "UpdateContactInput", "UpdateLeadInput", "UpdateStageInput", "UpdateDealInput", "UpdateActivityInput"]) {
+  for (const name of ["UpdateCompanyInput", "UpdateContactInput", "UpdateLeadInput", "UpdateStageInput", "UpdateDealInput", "UpdateActivityInput", "UpdateTaskInput"]) {
     const recordUpdate = document.components?.schemas?.[name];
     if (recordUpdate && !("$ref" in recordUpdate)) recordUpdate.minProperties = 2;
   }

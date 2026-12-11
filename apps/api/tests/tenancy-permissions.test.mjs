@@ -53,6 +53,9 @@ const expected = {
   "activities.log": all,
   "activities.update": all,
   "activities.archive": ownerAdmin,
+  "tasks.read": all,
+  "tasks.create": all,
+  "tasks.update": all,
 };
 
 // TC-TEN-001 Role matrix. Covers AC-TEN-013, AC-TEN-016 (each role's permission list equals its column) and the
@@ -241,8 +244,9 @@ test("TC-SAL-007 every Sales route declares permissions that exist in the table"
   ]);
 });
 
-// AC-TEN-057 for Engagement (TC-ENG-007): every activity route runs the workspace pipeline with a permission from the
-// table; only the archive opts in to a command query (expectedVersion). No route deletes an activity (BR-ENG-012).
+// AC-TEN-057 for Engagement (TC-ENG-007): every activity and task route runs the workspace pipeline with a permission
+// from the table; only the archive opts in to a command query (expectedVersion). No route deletes an activity
+// (BR-ENG-012) or a task.
 test("TC-ENG-007 every Engagement route declares permissions that exist in the table", async () => {
   const { EngagementModule } = await import("../dist/engagement/module.js");
   const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, EngagementModule);
@@ -260,6 +264,8 @@ test("TC-ENG-007 every Engagement route declares permissions that exist in the t
     }
   }
   assert.deepEqual(declared.sort(), [
-    "archive:activities.archive?expectedVersion", "log:activities.log", "timeline:activities.read", "update:activities.update",
+    "archive:activities.archive?expectedVersion", "cancelTask:tasks.update", "completeTask:tasks.update", "createTask:tasks.create",
+    "getTask:tasks.read", "listTasks:tasks.read", "log:activities.log", "reopenTask:tasks.update", "timeline:activities.read",
+    "update:activities.update", "updateTask:tasks.update",
   ]);
 });

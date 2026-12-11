@@ -2,3 +2,5 @@
 // Engagement checks that an activity's lead is visible through `assertVisible`, and adds converted lead history to
 // contact and deal timelines through `convertedLeadsFor`.
 export { assertVisible, convertedLeadsFor, type ConvertedInto } from "./references.js";
+// Engagement names a task's lead through `summaries`.
+export { summaries, type LeadSummary } from "./references.js";
