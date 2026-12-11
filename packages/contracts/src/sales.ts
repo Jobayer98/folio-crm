@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { archiveCompanyQuery, recordFields } from "./customers.js";
+import { archiveCompanyQuery, earliestDate, recordFields, tooEarlyMessage } from "./customers.js";
 
 // Browser-safe wire validation for Sales pipelines and stages (BR-SAL-001, BR-SAL-004, BR-SAL-010 to BR-SAL-012,
 // BR-SAL-022). The API re-validates with these same schemas and enforces the rules that need the stored pipeline
@@ -157,6 +157,8 @@ export const isCalendarDate = (value: string) => {
 const closeDate = z
   .string({ error: "Enter a date such as 2027-03-31." })
   .refine(isCalendarDate, "Enter a date such as 2027-03-31.")
+  // BR-SAL-015. Anything that is not a date has already been reported above.
+  .refine((value) => !isCalendarDate(value) || value >= earliestDate, tooEarlyMessage)
   .nullable();
 
 const relationshipLabel = optionalText(100);

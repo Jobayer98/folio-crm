@@ -1,6 +1,6 @@
 # MOD-ENG Engagement: specification
 
-Status: Approved 2026-12-04 (D35). Readiness: **Blocked** (section N).
+Status: Approved 2026-12-04 (D35); amended by D80 (earliest activity date). Readiness: **Blocked** (section N).
 Purpose: exactly how activities, tasks, reminders, timelines and the onboarding task behave.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (task and reminder lifecycle, BR-ENG-*), [WF-07, WF-08](../../workflows/engagement-lifecycle.md), [WF-14, WF-15](../../workflows/sales-lifecycle.md), [Platform §7–9](../platform/specification.md), [event catalog](../../architecture/event-catalog.md#evt-salesdeal-wonv1), [requirements](../../requirements.md) R09–R11, decisions D06, D07, D29.
 Authoritative for: `REQ-ENG-*`, `US-ENG-*`, `BR-ENG-*` beyond the domain model's, Engagement tables, the onboarding task definition and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -57,7 +57,7 @@ Shared: BR-ENG-001 to 003 ([domain model](../../architecture/domain-model.md#5-i
 
 | ID | Rule |
 |---|---|
-| BR-ENG-010 | Activity: type (`CALL`, `EMAIL`, `MEETING`, `NOTE`), subject 1–200, optional description up to 5,000 (plain text, line breaks kept), `occurred_at` required, defaulting to now and not more than 5 minutes in the future (*settled by this specification, D35*) |
+| BR-ENG-010 | Activity: type (`CALL`, `EMAIL`, `MEETING`, `NOTE`), subject 1–200, optional description up to 5,000 (plain text, line breaks kept), `occurred_at` required, defaulting to now and not more than 5 minutes in the future (*settled by this specification, D35*); not before 1 January 2000 (D80) |
 | BR-ENG-011 | Logging requires that the target record is visible to the actor; edit rights on the target are not needed (*settled by this specification, D35*) |
 | BR-ENG-012 | The author may edit type, subject, description and time of their own activity at any time. Nobody deletes activities; Owner and Admin can archive one, hiding it from timelines while keeping it (*settled by this specification, D35*) |
 | BR-ENG-013 | Task assignee: Reps assign only themselves; Managers assign members in their scope; Owner and Admin assign any active member. The assignee must be able to see the target (BR-ENG-002). Mirrors ownership rules (*settled by this specification, D35*) |

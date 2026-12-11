@@ -1,6 +1,6 @@
 # MOD-SAL Sales: acceptance criteria
 
-Status: Approved 2026-12-04 (D34); AC-SAL-042 added by D42 (V-38); AC-SAL-006 amended and AC-SAL-043 and AC-SAL-044 added by D50; AC-SAL-006, 010, 026 and 034 amended and AC-SAL-045 to AC-SAL-051 added by D64.
+Status: Approved 2026-12-04 (D34); AC-SAL-042 added by D42 (V-38); AC-SAL-006 amended and AC-SAL-043 and AC-SAL-044 added by D50; AC-SAL-006, 010, 026 and 034 amended and AC-SAL-045 to AC-SAL-051 added by D64; AC-SAL-012 amended by D80.
 Purpose: testable criteria for the Sales specification.
 Depends on: [specification](specification.md), [sales lifecycle workflows](../../workflows/sales-lifecycle.md).
 Authoritative for: `AC-SAL-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -30,7 +30,7 @@ These checks prove that pipelines always stay usable, that deals only move along
 |---|---|---|---|---|---|
 | AC-SAL-010 | Given valid input, when a deal is created, then it exists with one history entry (sequence 1, kind `CREATED`, from no stage) and appears at the end of its column | 004, 008 | WF-12.AC1 | TC-SAL-002 | S |
 | AC-SAL-011 | Given a Won or Lost stage, when a deal is created in it, then 400 `STAGE_NOT_OPEN` | 004 | — | TC-SAL-002 | X |
-| AC-SAL-012 | Given amounts `-1`, `1.234`, `1e3`, `NaN` or `10000000000000000.00`, then 400; given `0` and `9999999999999999.99`, then they are stored exactly | 004 | WF-12.AC3 | TC-SAL-002 | B |
+| AC-SAL-012 | Given amounts `-1`, `1.234`, `1e3`, `NaN` or `10000000000000000.00`, then 400; given `0` and `9999999999999999.99`, then they are stored exactly. Given an expected close date of `1999-12-31`, then 400; `2000-01-01` is accepted | 004 | WF-12.AC3 | TC-SAL-002 | B |
 | AC-SAL-013 | Given two primary contacts, or 51 contacts, then 400 and nothing is saved | 004 | WF-12.AC2 | TC-SAL-002 | V |
 | AC-SAL-014 | Given a contact or company the member cannot see, when it is attached, then 404 | 004 | — | TC-SAL-005 | A |
 | AC-SAL-015 | Given the workspace's first deal, when it is created, then the currency is locked; when two first deals are created concurrently, both succeed and the lock is set once | 011 | WF-12.AC4 | TC-SAL-002 | C |

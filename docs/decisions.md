@@ -92,6 +92,8 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D76 | Timelines: C02 interpretations | Of more than 500 visible related records, deals come before contacts, each newest-created first; only visible records count; archived and closed ones count. `getTimeline` adds `fromLead` per item and `relatedHistoryTruncated` per page (additive). W11 read literally: no company lead history, no contact deals, nothing transitive. `convertedLeadsFor` takes a `limit`. Related items show a kind badge ("From lead") and a link, without record names | M06-C02 needed choices the Engagement, Leads and TA-2 texts leave open; none changes a stated business rule | Proposed 2026-12-10, awaiting the owner |
 | D77 | Test concurrency and lint scope | `pnpm test` runs at most 3 test files at once (`--test-concurrency=3`); Biome lint excludes the untracked `design/` mockups folder | The full suite exhausted the 5-connection pool under 7 parallel files; `design/` holds owner mockups, not product code | Accepted by the owner 2026-12-10 |
 | D78 | Visual refresh to the approved mockups | The web app takes the look of `design/mockups`: cool gray canvas, near-white panels, deep blue accent `#1f4fd1`, teal for information, IBM Plex Sans self-hosted through `next/font`, radius by nesting level, 36 px desktop controls, three page measures, a fact rail beside the timeline on record pages, the pipeline-ledger board, a "Settings" heading over its tabs, and the sign-in form on the left of a deep blue panel with a capture of the real board. The Folio logo keeps its colours and shape. Unbuilt mockup features stay out | Owner request 2026-12-11. Replaces the approved navy/indigo palette, Inter, 40 px controls, the left brand panel and dashed empty states in `apps/web/DESIGN.md` and ui-ux §4; the account menu stays in the header (D73), not the mockups' sidebar footer. Changes no specification, contract, authorization, business rule or data | Proposed 2026-12-11 at the owner's request, applied for review |
+| D79 | Sign-in opens a workspace; QA and slow-network fixes | Sign-in opens the workspace last used in this browser, otherwise the first; onboarding only with none. A finished getting-started checklist leaves Home. List state changes the URL in the browser, and typed input is confirmed before it is discarded | Owner reports 2026-12-11. Replaces D68 item 3 (the choice among several) and D74 (the checklist stays). No API, schema, permission or business rule | Proposed 2026-12-11 at the owner's request, applied for review |
+| D80 | Earliest date for activities and expected close dates | An activity's time and a deal's expected close date are 1 January 2000 or later; earlier is 400. Stored values are kept | Owner decision 2026-12-11; amends BR-ENG-010 and BR-SAL-015 | Accepted by the owner 2026-12-11; implementation in review |
 
 ## Adding a decision
 
@@ -1328,3 +1330,17 @@ Most invitation-based SaaS products accept this risk. The threat model's TM-07 c
 **Affected.** `apps/web` only. No API, contract, schema, permission or business rule.
 
 **Status.** Proposed 2026-12-11 at the owner's request, applied for review.
+
+## D80 · Earliest date for activities and expected close dates · 2026-12-11
+
+**Context.** Manual QA found that an activity could be dated in the year 1000 and a deal expected to close in the year 1. BR-ENG-010 bounded only the future and BR-SAL-015 set no bound. The owner was asked for the earliest date and answered "use 1 January 2000".
+
+**Choice.** An activity's time and a deal's expected close date are 1 January 2000 or later. The API refuses earlier values with 400; both forms say "Choose 1 January 2000 or later." and their date pickers start there. An activity's time is an instant, so the API accepts from the moment 1 January 2000 begins in the zone furthest ahead (1999-12-31T10:00:00Z), and the form holds the typed date to 1 January in the workspace's zone.
+
+**Alternatives.** A database constraint: it would need a migration and would fail on any earlier value already stored. Judging the instant in the workspace's zone on the server: Engagement would have to read Tenancy's settings for a limit that only catches typing mistakes.
+
+**Consequences.** Values already stored are kept and shown. Editing another field of such a record works; changing the date must meet the limit. A client of the API that sent earlier dates now gets 400.
+
+**Affected.** BR-ENG-010, AC-ENG-004, BR-SAL-015, AC-SAL-012; `packages/contracts`; the quick log, activity edit and deal forms; the `logActivity`, `updateActivity`, `createDeal` and `updateDeal` descriptions. No schema or permission change.
+
+**Status.** Accepted by the owner 2026-12-11 (the date); the implementation is in review.

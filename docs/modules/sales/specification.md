@@ -1,6 +1,6 @@
 # MOD-SAL Sales: specification
 
-Status: Approved 2026-12-04 (D34); amended by D66 (archived deals do not move, close or reopen) and by TA-2 (D35), the Analytics contracts (D36), stage archiving (D50) and the D05/D50 constraints (D64: append-only deal lifecycle history, stage probability and deletion rules, closed columns by category). Readiness: **Ready** (section N).
+Status: Approved 2026-12-04 (D34); amended by D80 (earliest expected close date), by D66 (archived deals do not move, close or reopen) and by TA-2 (D35), the Analytics contracts (D36), stage archiving (D50) and the D05/D50 constraints (D64: append-only deal lifecycle history, stage probability and deletion rules, closed columns by category). Readiness: **Ready** (section N).
 Purpose: exactly how pipelines, stages and deals behave, including the board, closing, reopening, history and the Sales side of lead conversion.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (deal lifecycle, BR-SAL-*), [WF-12 to WF-15](../../workflows/sales-lifecycle.md), [WF-10](../../workflows/lead-lifecycle.md#wf-10--lead-conversion), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md) (`lockCurrency`), [Platform](../platform/specification.md) (§7 outbox), [event catalog](../../architecture/event-catalog.md#evt-salesdeal-wonv1), [requirements](../../requirements.md) R07, R08, R13, decisions D03, D05, D06, D27–D29.
 Authoritative for: `REQ-SAL-*`, `US-SAL-*`, `BR-SAL-*` beyond the domain model's, Sales tables, the stage template and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -66,7 +66,7 @@ Shared: BR-SAL-001 to 007 ([domain model](../../architecture/domain-model.md#5-i
 | BR-SAL-012 | At most 20 active pipelines per workspace and 30 active stages per pipeline (*settled by this specification, D34*) |
 | BR-SAL-013 | A pipeline can be archived only when it has no Open, non-archived deals. Its closed deals stay readable. Restoring is always allowed |
 | BR-SAL-014 | Deals are created only in Open stages (*settled by this specification, D34*); closing happens afterwards |
-| BR-SAL-015 | Title 1–200 code points. Amount is required, a decimal string from 0 to 9999999999999999.99 with at most 2 decimals, in the workspace currency (*settled by this specification, D34*: required, 0 allowed for unknown). Expected close date is optional (`YYYY-MM-DD`) |
+| BR-SAL-015 | Title 1–200 code points. Amount is required, a decimal string from 0 to 9999999999999999.99 with at most 2 decimals, in the workspace currency (*settled by this specification, D34*: required, 0 allowed for unknown). Expected close date is optional (`YYYY-MM-DD`), 1 January 2000 or later (D80) |
 | BR-SAL-016 | Closing amount defaults to the current amount and may be edited in the close dialog; same bounds as amount. Loss reason is free text, 1–500 code points (*settled by this specification, D34*) |
 | BR-SAL-017 | Deal contacts: at most 50 per deal; each is a visible active contact; at most one primary; an optional relationship label, free text up to 100 code points (*settled by this specification, D34*) |
 | BR-SAL-018 | Reorders within a stage do not create history or audit entries (*settled by this specification, D34*); stage changes always do |

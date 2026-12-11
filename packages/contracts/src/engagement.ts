@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { archiveCompanyQuery, recordFields } from "./customers.js";
+import { archiveCompanyQuery, recordFields, tooEarlyMessage } from "./customers.js";
 
 // Browser-safe wire validation for Engagement activities (BR-ENG-010). The API re-validates with these same schemas and
 // enforces what needs the clock, the target or the stored activity (future limit, visibility, authorship, versions);
@@ -16,6 +16,11 @@ export const activityFutureLimitMs = 5 * 60 * 1000;
 export const occurredAtMessage = "Enter a date and time.";
 export const futureMessage = "Choose a time no more than 5 minutes from now.";
 export const descriptionMessage = "Use up to 5,000 characters.";
+/**
+ * BR-ENG-010: 1 January 2000 as it begins in the zone furthest ahead (UTC+14), so no zone's 1 January is refused.
+ * Forms hold the typed date to `earliestDate` in the workspace's own zone.
+ */
+const earliestOccurredAtMs = Date.parse("2000-01-01T00:00:00+14:00");
 
 const { requiredText, version } = recordFields;
 
@@ -44,7 +49,10 @@ const description = z
   .transform((value) => (value === "" ? null : value))
   .nullable();
 /** An ISO 8601 instant with its offset, such as 2027-03-01T09:30:00Z; the future limit is the API's. */
-const occurredAt = z.iso.datetime({ offset: true, error: occurredAtMessage });
+const occurredAt = z.iso
+  .datetime({ offset: true, error: occurredAtMessage })
+  // An unreadable value compares as false here, so it is reported only as unreadable.
+  .refine((value) => !(Date.parse(value) < earliestOccurredAtMs), tooEarlyMessage);
 const target = z.strictObject(
   { type: z.enum(activityTargetTypes, { error: "Choose a lead, contact, company or deal." }), id: uuid("Choose a record.") },
   { error: "Choose the record this activity is about." },

@@ -64,7 +64,7 @@ activities:
       exactly one record named by target; a body with no target, or with anything but one type and one ID, is 400
       (AC-ENG-002). The target must be visible to the caller; edit rights on it are not needed (BR-ENG-011). A missing,
       hidden or other workspace's target is 404 and nothing is saved (AC-ENG-003). occurredAt defaults to now and may be
-      at most 5 minutes ahead (BR-ENG-010, AC-ENG-004). The caller becomes the author. Audited as activity.logged, with
+      at most 5 minutes ahead and not before 1 January 2000 (BR-ENG-010, AC-ENG-004). The caller becomes the author. Audited as activity.logged, with
       the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only,
       no query parameters.
     security:

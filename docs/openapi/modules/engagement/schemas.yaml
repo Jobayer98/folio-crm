@@ -90,8 +90,8 @@ LogActivityInput:
       type: string
       format: date-time
       description: >-
-        An ISO 8601 instant with its offset. Omitted means now. At most 5 minutes after the server's clock (BR-ENG-010);
-        later is 400.
+        An ISO 8601 instant with its offset. Omitted means now. At most 5 minutes after the server's clock and not before
+        1 January 2000 in any time zone, that is 1999-12-31T10:00:00Z (BR-ENG-010); outside that is 400.
     target: {$ref: "#/ActivityTarget"}
 UpdateActivityInput:
   type: object
@@ -103,4 +103,4 @@ UpdateActivityInput:
     type: {type: string, enum: [CALL, EMAIL, MEETING, NOTE]}
     subject: {type: string, minLength: 1, maxLength: 200}
     description: {type: string, nullable: true, maxLength: 5000}
-    occurredAt: {type: string, format: date-time}
+    occurredAt: {type: string, format: date-time, description: The same limits as when logging (BR-ENG-010).}

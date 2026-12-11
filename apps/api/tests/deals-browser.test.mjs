@@ -103,8 +103,10 @@ test("TC-SAL-008 deal list, form, detail and history in Chromium", async (t) => 
   assert.equal(await form.getByLabel(/^Title/).getAttribute("aria-invalid"), "true");
   await form.getByLabel(/^Amount/).fill("1.234");
   await form.getByLabel(/^Title/).fill(xss);
+  await form.getByLabel("Expected close date").fill("1999-12-31");
   await form.getByRole("button", { name: "Create deal" }).click();
   await form.getByText(/^Enter an amount from 0/).waitFor();
+  await form.getByText("Choose 1 January 2000 or later.").waitFor();
   assert.equal(await deals(), 0, "nothing is sent while a field is invalid");
   await snap(page, "deal-form-errors-1440");
   await form.getByLabel(/^Amount/).fill("12500.5");

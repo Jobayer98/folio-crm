@@ -2503,3 +2503,21 @@ Security and performance notes: the last-used workspace ID is kept in local stor
 Open items and blockers: [OPEN] earliest allowed date for an activity's time and a deal's expected close date (year 1000 and year 1 are accepted today; owner decision). Not fixed on purpose: list rows are still prefetched. A server-side default workspace across devices would need a schema change. Not tested by hand: drag and drop, Manager and Rep roles, email links.
 Uncommitted: no; committed on `dev` at the owner's request with the D78 work and `design/mockups`. Not pushed.
 Next proposed step: owner review of D79 and the date decision.
+
+### 2026-12-11 · D80 earliest date for activities and expected close dates · REVIEW
+
+Summary: At the owner's decision, an activity's time and a deal's expected close date must be 1 January 2000 or later. This closes the open item of the D79 entry.
+Files changed:
+- Updated: `packages/contracts/src/{customers,engagement,sales}.ts`; `apps/web/features/engagement/activity-timeline.tsx`; `apps/web/features/sales/deal-form.tsx`; `docs/openapi/modules/{engagement/paths,engagement/schemas,sales/schemas}.yaml` and the generated bundle and client types; the Engagement and Sales specifications and acceptance criteria; `docs/{decisions,progress,README}.md`, this log.
+- Updated, tests (cases added, none changed): `activities`, `deals`, `activities-browser`, `deals-browser`.
+Migrations: none.
+Checks:
+- `pnpm api:lint`, `api:bundle`, `api:generate`, `api:check` → exit 0. `pnpm api:diff HEAD` → no breaking schema changes (the stricter dates are a behaviour change that the diff does not see).
+- `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check` → exit 0.
+- The four affected test files → 36/36.
+- {FINAL}
+Manual test steps: New deal with expected close date 31 December 1999 → "Choose 1 January 2000 or later."; 1 January 2000 → saved. Log an activity dated 1999 → the same message.
+Security and performance notes: none.
+Open items and blockers: any earlier dates already stored stay as they are.
+Uncommitted: yes, all of the above.
+Next proposed step: owner review.

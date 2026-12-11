@@ -16,6 +16,10 @@ const hasControlExceptNewline = (value: string) =>
   });
 const codePoints = (value: string) => Array.from(value).length;
 
+/** The earliest calendar date a person may enter on a record; anything before it is a typing mistake. */
+export const earliestDate = "2000-01-01";
+export const tooEarlyMessage = "Choose 1 January 2000 or later.";
+
 /** Required single-line text: trimmed, 1–max code points, no control characters. */
 const requiredText = (max: number, label: string) =>
   z

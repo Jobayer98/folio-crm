@@ -180,7 +180,15 @@ test("Deals against PostgreSQL and Redis", async (t) => {
     for (const body of [base({ title: "" }), base({ title: "x".repeat(201) }), base({ expectedCloseDate: "2027-02-30" }), base({ expectedCloseDate: "31/03/2027" }), base({ extra: 1 }), { amount: "1" }]) {
       assert.equal((await create(owner, body)).status, 400, JSON.stringify(body).slice(0, 60));
     }
+    for (const expectedCloseDate of ["1999-12-31", "0001-01-01"]) {
+      const early = await create(owner, base({ expectedCloseDate }));
+      assert.equal(early.status, 400, expectedCloseDate);
+      assert.equal(early.body.error.details.expectedCloseDate, "Choose 1 January 2000 or later.");
+    }
     assert.equal(await count("select count(*) from deals"), before, "nothing is saved");
+    const first = await create(owner, base({ expectedCloseDate: "2000-01-01" }));
+    assert.equal(first.status, 201, "the earliest date allowed");
+    assert.equal(first.body.data.expectedCloseDate, "2000-01-01");
     const titled = await create(owner, base({ title: "🙂".repeat(200) }));
     assert.equal(titled.status, 201, "200 code points");
   });

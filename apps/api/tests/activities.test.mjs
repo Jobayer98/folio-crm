@@ -218,8 +218,15 @@ test("Activities against PostgreSQL and Redis", async (t) => {
     for (const occurredAt of ["2027-03-01T09:30:00", "2027-03-01", "tomorrow", "2027-02-30T10:00:00Z", "", 1767225600000, null]) {
       expectInvalid(await log(rep, { type: "CALL", subject: "Bad time", occurredAt, target }), "occurredAt");
     }
-    // The same rule applies to an edit.
+    // Nothing before 1 January 2000, judged where that day begins first.
+    for (const occurredAt of ["1000-06-15T10:00:00Z", "1999-12-31T09:59:59Z"]) {
+      expectInvalid(await log(rep, { type: "CALL", subject: "Long ago", occurredAt, target }), "occurredAt");
+    }
+    await activity(rep, target, { occurredAt: "1999-12-31T10:00:00Z" });
+    await activity(rep, target, { occurredAt: "2000-01-01T00:00:00+06:00" });
+    // The same rules apply to an edit.
     expectInvalid(await update(rep, four.id, { expectedVersion: 1, occurredAt: minutes(10) }), "occurredAt");
+    expectInvalid(await update(rep, four.id, { expectedVersion: 1, occurredAt: "1999-01-01T00:00:00Z" }), "occurredAt");
     assert.equal((await row(four.id)).version, 1);
   });
 

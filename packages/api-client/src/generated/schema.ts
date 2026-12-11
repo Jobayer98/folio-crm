@@ -1203,7 +1203,7 @@ export interface paths {
         put?: never;
         /**
          * Log an activity
-         * @description Workspace-scoped command for activities.log (every role, REQ-ENG-001). Logs a call, email, meeting or note on exactly one record named by target; a body with no target, or with anything but one type and one ID, is 400 (AC-ENG-002). The target must be visible to the caller; edit rights on it are not needed (BR-ENG-011). A missing, hidden or other workspace's target is 404 and nothing is saved (AC-ENG-003). occurredAt defaults to now and may be at most 5 minutes ahead (BR-ENG-010, AC-ENG-004). The caller becomes the author. Audited as activity.logged, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         * @description Workspace-scoped command for activities.log (every role, REQ-ENG-001). Logs a call, email, meeting or note on exactly one record named by target; a body with no target, or with anything but one type and one ID, is 400 (AC-ENG-002). The target must be visible to the caller; edit rights on it are not needed (BR-ENG-011). A missing, hidden or other workspace's target is 404 and nothing is saved (AC-ENG-003). occurredAt defaults to now and may be at most 5 minutes ahead and not before 1 January 2000 (BR-ENG-010, AC-ENG-004). The caller becomes the author. Audited as activity.logged, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
          */
         post: operations["logActivity"];
         delete?: never;
@@ -2041,7 +2041,10 @@ export interface components {
             contacts?: components["schemas"]["DealContactInput"][];
             /** Format: uuid */
             ownerMembershipId?: string | null;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description 2000-01-01 or later (BR-SAL-015).
+             */
             expectedCloseDate?: string | null;
         };
         UpdateDealInput: {
@@ -2050,7 +2053,10 @@ export interface components {
             amount?: string;
             /** Format: uuid */
             companyId?: string | null;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description 2000-01-01 or later (BR-SAL-015).
+             */
             expectedCloseDate?: string | null;
             /** Format: uuid */
             ownerMembershipId?: string | null;
@@ -2150,7 +2156,7 @@ export interface components {
             description?: string | null;
             /**
              * Format: date-time
-             * @description An ISO 8601 instant with its offset. Omitted means now. At most 5 minutes after the server's clock (BR-ENG-010); later is 400.
+             * @description An ISO 8601 instant with its offset. Omitted means now. At most 5 minutes after the server's clock and not before 1 January 2000 in any time zone, that is 1999-12-31T10:00:00Z (BR-ENG-010); outside that is 400.
              */
             occurredAt?: string;
             target: components["schemas"]["ActivityTarget"];
@@ -2161,7 +2167,10 @@ export interface components {
             type?: "CALL" | "EMAIL" | "MEETING" | "NOTE";
             subject?: string;
             description?: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description The same limits as when logging (BR-ENG-010).
+             */
             occurredAt?: string;
         };
         /** @description A card on the board. Every value is plain text, rendered as text (AC-SAL-039). */

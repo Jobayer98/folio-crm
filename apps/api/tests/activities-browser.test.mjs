@@ -128,6 +128,9 @@ test("TC-ENG-008 activities and the quick log form in Chromium", async (t) => {
   await form.getByLabel("When").fill(wall(new Date(Date.now() + 60 * 60_000)));
   await form.getByRole("button", { name: "Log call" }).click();
   await form.getByText("Choose a time no more than 5 minutes from now.").waitFor();
+  await form.getByLabel("When").fill("1999-12-31T23:59");
+  await form.getByRole("button", { name: "Log call" }).click();
+  await form.getByText("Choose 1 January 2000 or later.").waitFor();
   assert.equal(await activities(), 0);
 
   // A field error from the server is shown on its field; a network failure in place; the input is kept.

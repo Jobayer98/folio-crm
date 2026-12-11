@@ -1,4 +1,5 @@
 "use client";
+import { earliestDate } from "@folio/contracts/customers";
 import {
   contactLimitMessage,
   createDealInput,
@@ -264,7 +265,9 @@ export function DealFormDialog({
                 id="deal-close-date"
                 label="Expected close date"
                 type="date"
-                {...checked("expectedCloseDate", rule("expectedCloseDate", true))}
+                min={earliestDate}
+                // A date already saved is not sent again, so it never blocks an edit to something else.
+                {...checked("expectedCloseDate", (value) => value === deal?.expectedCloseDate || rule("expectedCloseDate", true)(value))}
                 error={errors.expectedCloseDate?.message}
               />
             </div>

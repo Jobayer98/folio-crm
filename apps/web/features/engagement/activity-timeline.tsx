@@ -1,4 +1,5 @@
 "use client";
+import { earliestDate, tooEarlyMessage } from "@folio/contracts/customers";
 import { activityFieldRules, activityFutureLimitMs, activityTypes, futureMessage, occurredAtMessage } from "@folio/contracts/engagement";
 import { Ellipsis, Info, Mail, NotebookPen, Phone, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
@@ -59,6 +60,7 @@ function check(fields: Fields, zone: string, whenTouched: boolean): { errors: Fi
   if (!whenTouched) return { errors };
   const occurredAt = fromZonedInput(fields.when, zone);
   if (!occurredAt) errors.when = occurredAtMessage;
+  else if (fields.when < earliestDate) errors.when = tooEarlyMessage;
   else if (Date.parse(occurredAt) > Date.now() + activityFutureLimitMs) errors.when = futureMessage;
   return occurredAt ? { errors, occurredAt } : { errors };
 }
@@ -438,6 +440,7 @@ function QuickLog({ workspaceId, target, zone, onLogged }: { workspaceId: string
             id="quick-log-when"
             label="When"
             type="datetime-local"
+            min={`${earliestDate}T00:00`}
             value={fields.when}
             error={errors.when}
             hint={`${whenTouched ? "" : "Now, unless you change it. "}Time zone: ${zoneAbbreviation(zone)} (${zone.replaceAll("_", " ")}).`}
@@ -543,6 +546,7 @@ function EditActivityDialog({
               id="edit-activity-when"
               label="When"
               type="datetime-local"
+              min={`${earliestDate}T00:00`}
               value={fields.when}
               error={errors.when}
               hint={`Time zone: ${zoneAbbreviation(zone)} (${zone.replaceAll("_", " ")}).`}

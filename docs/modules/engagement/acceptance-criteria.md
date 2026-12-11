@@ -1,6 +1,6 @@
 # MOD-ENG Engagement: acceptance criteria
 
-Status: Approved 2026-12-04 (D35); AC-ENG-038 added by D42 (V-38).
+Status: Approved 2026-12-04 (D35); AC-ENG-038 added by D42 (V-38); AC-ENG-004 amended by D80.
 Purpose: testable criteria for the Engagement specification.
 Depends on: [specification](specification.md), [engagement workflows](../../workflows/engagement-lifecycle.md).
 Authoritative for: `AC-ENG-*`. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
@@ -16,7 +16,7 @@ These checks prove that every logged interaction lands on exactly one record, th
 | AC-ENG-001 | Given a visible contact, when a call is logged on it, then the activity has exactly that target, is audited, and appears first on the contact's timeline | 001 | WF-07.AC1 | TC-ENG-001 | S |
 | AC-ENG-002 | Given a request naming two targets, or none, then 400; a direct insert with two targets is rejected by the database check | 001 | — | TC-ENG-001 | V |
 | AC-ENG-003 | Given a deal the member cannot see, when they log on it, then 404 and nothing is saved | 001 | WF-07.AC2 | TC-ENG-001 | A |
-| AC-ENG-004 | Given `occurredAt` 10 minutes in the future, then 400; 4 minutes in the future, accepted | 001 | — | TC-ENG-001 | B |
+| AC-ENG-004 | Given `occurredAt` 10 minutes in the future, then 400; 4 minutes in the future, accepted. Given a time in 1999 anywhere on earth, then 400; 1 January 2000, accepted | 001 | — | TC-ENG-001 | B |
 | AC-ENG-005 | Given a subject of 201 code points or a description of 5,001, then 400 | 001 | — | TC-ENG-001 | B |
 | AC-ENG-006 | Given another member's activity, when a Manager edits it, then 403; when the author edits it, then it succeeds and is audited without the description text | 002 | — | TC-ENG-001 | A |
 | AC-ENG-007 | Given an Admin, when they archive an activity, then it disappears from every timeline and still exists; a Rep archiving gets 403 | 002 | — | TC-ENG-001 | S, A |

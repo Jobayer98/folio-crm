@@ -6651,7 +6651,7 @@
         ],
         "operationId": "logActivity",
         "summary": "Log an activity",
-        "description": "Workspace-scoped command for activities.log (every role, REQ-ENG-001). Logs a call, email, meeting or note on exactly one record named by target; a body with no target, or with anything but one type and one ID, is 400 (AC-ENG-002). The target must be visible to the caller; edit rights on it are not needed (BR-ENG-011). A missing, hidden or other workspace's target is 404 and nothing is saved (AC-ENG-003). occurredAt defaults to now and may be at most 5 minutes ahead (BR-ENG-010, AC-ENG-004). The caller becomes the author. Audited as activity.logged, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only, no query parameters.",
+        "description": "Workspace-scoped command for activities.log (every role, REQ-ENG-001). Logs a call, email, meeting or note on exactly one record named by target; a body with no target, or with anything but one type and one ID, is 400 (AC-ENG-002). The target must be visible to the caller; edit rights on it are not needed (BR-ENG-011). A missing, hidden or other workspace's target is 404 and nothing is saved (AC-ENG-003). occurredAt defaults to now and may be at most 5 minutes ahead and not before 1 January 2000 (BR-ENG-010, AC-ENG-004). The caller becomes the author. Audited as activity.logged, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only, no query parameters.",
         "security": [
           {
             "csrfCookie": [],
@@ -9771,7 +9771,8 @@
           "expectedCloseDate": {
             "type": "string",
             "format": "date",
-            "nullable": true
+            "nullable": true,
+            "description": "2000-01-01 or later (BR-SAL-015)."
           }
         }
       },
@@ -9805,7 +9806,8 @@
           "expectedCloseDate": {
             "type": "string",
             "format": "date",
-            "nullable": true
+            "nullable": true,
+            "description": "2000-01-01 or later (BR-SAL-015)."
           },
           "ownerMembershipId": {
             "type": "string",
@@ -10179,7 +10181,7 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time",
-            "description": "An ISO 8601 instant with its offset. Omitted means now. At most 5 minutes after the server's clock (BR-ENG-010); later is 400."
+            "description": "An ISO 8601 instant with its offset. Omitted means now. At most 5 minutes after the server's clock and not before 1 January 2000 in any time zone, that is 1999-12-31T10:00:00Z (BR-ENG-010); outside that is 400."
           },
           "target": {
             "$ref": "#/components/schemas/ActivityTarget"
@@ -10220,7 +10222,8 @@
           },
           "occurredAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "The same limits as when logging (BR-ENG-010)."
           }
         }
       },
