@@ -19,7 +19,7 @@ export function ContactMethodGroup({
   const errorId = `${idPrefix}-contact-method-error`;
   return (
     <fieldset aria-describedby={error ? errorId : hintId} className="m-0 grid min-w-0 gap-3 border-0 p-0">
-      <legend className="label-required mb-2 p-0 text-sm font-semibold">Email or phone</legend>
+      <legend className="label-required mb-2 p-0 text-meta font-medium text-ink">Email or phone</legend>
       {children}
       {error ? (
         <span role="alert" id={errorId} className="text-sm text-danger">

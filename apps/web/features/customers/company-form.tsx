@@ -199,6 +199,7 @@ export function CompanyFormDialog({
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent
         title={editing ? "Edit company" : "New company"}
+        unsaved={Object.keys(dirtyFields).length > 0}
         description="Fields marked * are required."
         className="w-[min(40rem,calc(100vw-2rem))] max-md:inset-0 max-md:h-svh max-md:max-h-none max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none"
       >
@@ -275,7 +276,7 @@ export function CompanyFormDialog({
               )}
             />
             <div className="grid gap-2">
-              <label htmlFor="company-address" className="text-sm font-semibold">
+              <label htmlFor="company-address" className="text-meta font-medium text-ink">
                 Address
               </label>
               <textarea

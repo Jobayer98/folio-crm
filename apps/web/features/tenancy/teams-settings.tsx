@@ -42,7 +42,7 @@ export function TeamsSettings() {
 
   return (
     <div className="grid min-w-0 gap-8">
-      <PageHeader
+      <PageHeader level={2}
         title="Teams"
         description="Group members under a manager. A team's managers see the records of everyone in it."
         actions={
@@ -70,7 +70,7 @@ export function TeamsSettings() {
           <Skeleton className="h-40" />
         </div>
       ) : empty ? (
-        <div className="grid justify-items-center gap-3 rounded-control border border-dashed border-border-subtle px-6 py-12 text-center">
+        <div className="grid justify-items-center gap-3 rounded-surface border border-border-subtle bg-surface px-6 py-12 text-center">
           <Users className="size-8 text-ink-subtle" aria-hidden="true" />
           <h2 className="m-0 text-base font-semibold">No teams yet</h2>
           <p className="m-0 max-w-sm text-sm text-ink-muted">
@@ -144,7 +144,7 @@ function TeamCard({
   const headingId = `team-${team.teamId}`;
 
   return (
-    <section aria-labelledby={headingId} className="min-w-0 rounded-control border border-border-subtle">
+    <section aria-labelledby={headingId} className="min-w-0 rounded-surface border border-border-subtle bg-surface">
       <header className="flex items-start gap-3 border-b border-border-subtle px-4 py-3">
         <div className="grid min-w-0 flex-1 gap-0.5">
           <h2 id={headingId} className="m-0 text-base font-semibold [overflow-wrap:anywhere]">

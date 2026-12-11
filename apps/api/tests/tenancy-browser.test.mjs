@@ -248,10 +248,29 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   await page.getByRole("heading", { name: "This workspace is not available" }).waitFor();
 
   // The sign-in page offers the way in, and sign-out from the shell returns there.
-  // Signed in with several workspaces: /login goes straight to the choice, with no intermediate page.
+  // Signed in with several workspaces: /login goes into the one last opened here, never to the choice.
+  // The unavailable workspace visited just now is not remembered.
   await page.goto(`${web.origin}/login`);
-  await page.waitForURL(/\/workspaces$/);
-  await page.getByRole("heading", { name: "Choose a workspace" }).waitFor();
+  await page.waitForURL(new RegExp(`/w/${alpha}$`));
+  await page.goto(`${web.origin}/w/${bravo}`);
+  await page.getByText("You are a Manager in Harbor & Pine Outfitters.").waitFor();
+  await page.goto(`${web.origin}/login`);
+  await page.waitForURL(new RegExp(`/w/${bravo}$`));
+  // A remembered workspace the user no longer belongs to, and a browser with nothing remembered, both
+  // open a workspace the server lists.
+  for (const forget of [
+    (key) => localStorage.setItem(key, "00000000-0000-4000-8000-000000000000"),
+    () => localStorage.clear(),
+  ]) {
+    await page.evaluate(forget, `folio:last-workspace:${sam}`);
+    await page.goto(`${web.origin}/login`);
+    await page.waitForURL(/\/w\/[0-9a-f-]{36}$/);
+    assert.ok(!page.url().endsWith("00000000-0000-4000-8000-000000000000"));
+    await page.getByText(/^You are (a|an) (Owner|Manager|Rep) in /).waitFor();
+  }
+  // A malformed workspace ID reads like any other unavailable workspace.
+  await page.goto(`${web.origin}/w/not-a-workspace`);
+  await page.getByRole("heading", { name: "This workspace is not available" }).waitFor();
   await page.goto(`${web.origin}/w/${alpha}`);
   await page.getByRole("button", { name: "Account: Sam Lee" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();

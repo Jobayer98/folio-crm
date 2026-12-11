@@ -4,6 +4,13 @@ import type { StageCategory } from "./api";
 export const categoryLabel: Record<StageCategory, string> = { OPEN: "Open", WON: "Won", LOST: "Lost" };
 export const categoryTone = { OPEN: "neutral", WON: "success", LOST: "danger" } as const;
 
+/** A closed stage reads as its outcome and name ("Won · Signed"), or once when the stage is named after the outcome. */
+export function stageLabel({ category, name }: { category: StageCategory; name: string }) {
+  if (category === "OPEN") return name;
+  const outcome = categoryLabel[category];
+  return name.trim().toLowerCase() === outcome.toLowerCase() ? outcome : `${outcome} · ${name}`;
+}
+
 const messages: Record<string, string> = {
   VERSION_CONFLICT: "Someone changed this pipeline while you were editing. The latest stages are shown.",
   LIMIT_REACHED: "This is the limit: at most 20 active pipelines per workspace and 30 active stages per pipeline.",

@@ -14,7 +14,7 @@ import { ApiFailure, failureMessage, tenancyApi, type Invitation, failureReferen
 import { roleLabel } from "./labels";
 import { useInvitations, useTenancyCommand } from "./queries";
 
-const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /** Settings → Invitations, a section of Members for Owner and Admin: pending list, Resend, Revoke. */
 export function InvitationsSection({
@@ -52,11 +52,11 @@ export function InvitationsSection({
           <Skeleton className="h-14" />
         </div>
       ) : rows.length === 0 ? (
-        <p className="m-0 rounded-control border border-dashed border-border-subtle px-4 py-6 text-center text-sm text-ink-muted">
+        <p className="m-0 rounded-surface border border-border-subtle bg-surface px-4 py-6 text-center text-sm text-ink-muted">
           No pending invitations. Use “Invite member” to add someone.
         </p>
       ) : (
-        <ul className="m-0 grid list-none divide-y divide-border-subtle rounded-control border border-border-subtle p-0">
+        <ul className="m-0 grid list-none divide-y divide-border-subtle rounded-surface border border-border-subtle bg-surface p-0">
           {rows.map((invitation) => (
             <InvitationRow
               key={invitation.invitationId}

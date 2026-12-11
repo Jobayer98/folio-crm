@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, Building2, Check, KanbanSquare, RotateCw, UserPlus, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building2, Check, Inbox, KanbanSquare, RotateCw, UserPlus, UsersRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -41,6 +41,14 @@ interface StepView {
   owner?: string;
 }
 
+/** Where the daily work is, offered once setup is finished. Each appears only with its read permission. */
+const shortcuts = [
+  { path: "/leads", permission: "leads.read", icon: Inbox, title: "Leads", description: "Capture and qualify new interest." },
+  { path: "/deals", permission: "deals.read", icon: KanbanSquare, title: "Deals", description: "Move opportunities through your pipeline." },
+  { path: "/contacts", permission: "contacts.read", icon: UsersRound, title: "Contacts", description: "The people you work with." },
+  { path: "/companies", permission: "companies.read", icon: Building2, title: "Companies", description: "The businesses they belong to." },
+];
+
 /** A query's state as a step status: a first load that failed is an error with retry; a failed refresh keeps the data. */
 function statusOf<T>(
   query: { data: T | undefined; isError: boolean; error: unknown; refetch: () => unknown },
@@ -55,8 +63,9 @@ function statusOf<T>(
 }
 
 /**
- * Workspace landing page: who you are here and the first steps, each judged from the workspace's real data and shown
- * only to roles that can see it. A step's link appears only for roles that may take it; the server still decides.
+ * Workspace landing page: who you are here, then the first steps while any is left, otherwise shortcuts into the work.
+ * Each step is judged from the workspace's real data and shown only to roles that can see it. A step's link appears
+ * only for roles that may take it; the server still decides.
  */
 export function WorkspaceHome() {
   const workspaceId = useWorkspaceId();
@@ -145,7 +154,8 @@ export function WorkspaceHome() {
 
   const done = steps.filter((step) => step.status.kind === "done").length;
   const settled = steps.every((step) => step.status.kind !== "loading");
-  const complete = settled && done === steps.length;
+  // The steps show only once one is known to be unfinished, so a finished workspace never flashes them while loading.
+  const unfinished = steps.some((step) => step.status.kind === "todo" || step.status.kind === "error");
   const refreshFailed = [contacts, pipelines, members].find((query) => failureScope(query) === "refresh");
   const role = roleLabel[membership.data.role];
   return (
@@ -163,41 +173,16 @@ export function WorkspaceHome() {
         <RefreshFailure requestId={failureReference(refreshFailed.error)} onRetry={() => void refreshFailed.refetch()} />
       )}
 
-      <section aria-labelledby="start-title" className="grid gap-5 rounded-control border border-border-subtle bg-surface p-5 md:p-6">
-        <div className="grid gap-3">
-          <div className="grid gap-1">
-            <h2 id="start-title" className="m-0 text-base font-semibold text-ink">
-              {complete ? "Your workspace is set up" : "Get started with Folio"}
-            </h2>
-            <p className="m-0 text-sm text-ink-muted">
-              {complete ? "Every first step is done. Your team can work in Leads, Contacts and Deals." : "Take the first steps to organize your business."}
-            </p>
-          </div>
-          <div className="grid gap-1.5" aria-busy={!settled || undefined}>
-            <p id="start-progress" className="m-0 text-xs font-medium text-ink-muted">
-              {settled ? `${done} of ${steps.length} steps done` : "Checking your workspace…"}
-            </p>
-            <div
-              role="progressbar"
-              aria-labelledby="start-progress"
-              aria-valuemin={0}
-              aria-valuemax={steps.length}
-              aria-valuenow={done}
-              className="h-1.5 overflow-hidden rounded-full bg-surface-muted"
-            >
-              <div
-                className="h-full rounded-full bg-success transition-[width] duration-(--motion-normal) ease-standard motion-reduce:transition-none"
-                style={{ width: `${(done / steps.length) * 100}%` }}
-              />
-            </div>
-          </div>
+      {unfinished ? (
+        <GettingStarted steps={steps} done={done} settled={settled} />
+      ) : settled ? (
+        <Shortcuts base={base} can={can} />
+      ) : (
+        <div aria-busy="true">
+          <LoadingStatus label="Loading workspace" />
+          <Skeleton className="h-40" />
         </div>
-        <ol className="m-0 grid list-none divide-y divide-border-subtle p-0">
-          {steps.map((step) => (
-            <Step key={step.id} step={step} />
-          ))}
-        </ol>
-      </section>
+      )}
 
       <p className="m-0 text-sm text-ink-muted">
         Amounts use <span className="font-medium text-ink">{settings.data.currency}</span> and dates follow{" "}
@@ -207,6 +192,88 @@ export function WorkspaceHome() {
         </Link>
       </p>
     </div>
+  );
+}
+
+function GettingStarted({ steps, done, settled }: { steps: StepView[]; done: number; settled: boolean }) {
+  return (
+    <section aria-labelledby="start-title" className="grid gap-5 rounded-surface border border-border-subtle bg-surface p-5 md:p-6">
+      <div className="grid gap-3">
+        <div className="grid gap-1">
+          <h2 id="start-title" className="m-0 text-base font-semibold text-ink">
+            Get started with Folio
+          </h2>
+          <p className="m-0 text-sm text-ink-muted">Take the first steps to organize your business.</p>
+        </div>
+        <div className="grid gap-1.5" aria-busy={!settled || undefined}>
+          <p id="start-progress" className="m-0 text-xs font-medium text-ink-muted">
+            {settled ? (
+              `${done} of ${steps.length} steps done`
+            ) : (
+              <>
+                <span className="sr-only">Setup progress</span>
+                <Skeleton className="h-4 w-24" />
+              </>
+            )}
+          </p>
+          <div
+            role="progressbar"
+            aria-labelledby="start-progress"
+            aria-valuemin={0}
+            aria-valuemax={steps.length}
+            aria-valuenow={done}
+            className="h-1.5 overflow-hidden rounded-full bg-surface-muted"
+          >
+            <div
+              className="h-full rounded-full bg-success transition-[width] duration-(--motion-normal) ease-standard motion-reduce:transition-none"
+              style={{ width: `${(done / steps.length) * 100}%` }}
+            />
+          </div>
+        </div>
+      </div>
+      <ol className="m-0 grid list-none divide-y divide-border-subtle p-0">
+        {steps.map((step) => (
+          <Step key={step.id} step={step} />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Shortcuts({ base, can }: { base: string; can: (permission: string) => boolean }) {
+  return (
+    <section aria-labelledby="shortcuts-title" className="grid gap-3">
+      <h2 id="shortcuts-title" className="m-0 text-base font-semibold text-ink">
+        Jump to
+      </h2>
+      <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2">
+        {shortcuts
+          .filter((shortcut) => can(shortcut.permission))
+          .map(({ path, icon: Icon, title, description }) => (
+            <li key={path} className="grid">
+              <Link
+                href={`${base}${path}`}
+                className="group flex items-center gap-3 rounded-surface border border-border-subtle bg-surface p-4 no-underline transition-colors duration-(--motion-fast) ease-standard hover:bg-surface-subtle motion-reduce:transition-none"
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-control bg-action-tint text-action"
+                >
+                  <Icon className="size-4.5" />
+                </span>
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="text-sm font-medium text-ink">{title}</span>
+                  <span className="text-sm text-ink-muted">{description}</span>
+                </span>
+                <ArrowRight
+                  className="size-4 shrink-0 text-action transition-transform duration-(--motion-fast) ease-standard group-hover:translate-x-0.5 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
+              </Link>
+            </li>
+          ))}
+      </ul>
+    </section>
   );
 }
 

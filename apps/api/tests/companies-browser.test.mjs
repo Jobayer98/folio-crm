@@ -195,7 +195,41 @@ test("TC-CUS-007 companies list and detail in Chromium", async (t) => {
     y: headerCell.y + headerCell.height / 2,
   });
   assert.notEqual(above, "TH", "the dialog or its overlay is above the pinned header");
+  // An untouched form closes at once.
   await page.keyboard.press("Escape");
+  const draft = page.getByRole("dialog", { name: "New company" });
+  await draft.waitFor({ state: "detached" });
+  // Typed input is not thrown away by Escape, a click outside or the close button without asking.
+  await page.getByRole("button", { name: "New company" }).first().click();
+  const draftName = draft.getByLabel("Name");
+  await draftName.fill("Half-typed company");
+  const ask = page.getByRole("alertdialog", { name: "Discard your changes?" });
+  for (const dismiss of [
+    () => page.keyboard.press("Escape"),
+    () => page.mouse.click(5, 5),
+    () => draft.getByRole("button", { name: "Close", exact: true }).click(),
+  ]) {
+    await dismiss();
+    await ask.getByRole("button", { name: "Keep editing" }).click();
+    await ask.waitFor({ state: "detached" });
+    assert.equal(await draftName.inputValue(), "Half-typed company");
+  }
+  // Escape on the question keeps the form too.
+  await page.keyboard.press("Escape");
+  await ask.waitFor();
+  await page.keyboard.press("Escape");
+  await ask.waitFor({ state: "detached" });
+  assert.equal(await draftName.inputValue(), "Half-typed company");
+  await page.keyboard.press("Escape");
+  await ask.getByRole("button", { name: "Discard changes" }).click();
+  await draft.waitFor({ state: "detached" });
+  // The next form starts empty. Cancel is a deliberate choice, so it does not ask.
+  await page.getByRole("button", { name: "New company" }).first().click();
+  assert.equal(await draftName.inputValue(), "");
+  await draftName.fill("Cancelled company");
+  await draft.getByRole("button", { name: "Cancel" }).click();
+  await draft.waitFor({ state: "detached" });
+  assert.equal(await ask.count(), 0);
   assert.deepEqual(
     await page.getByLabel("Rows per page").evaluate((select) => [...select.options].map((option) => option.value)),
     ["20", "30", "50"],
@@ -250,6 +284,12 @@ test("TC-CUS-007 companies list and detail in Chromium", async (t) => {
   const { rows: [hidden] } = await admin.query("select id from companies where name = 'Brightside Bakery'");
   await repPage.goto(`${base}/${hidden.id}`);
   await repPage.getByRole("heading", { name: "Company not found" }).waitFor();
+  // A malformed ID reads like a missing record, and an address with no page has its own way back.
+  await repPage.goto(`${base}/not-a-company`);
+  await repPage.getByRole("heading", { name: "Company not found" }).waitFor();
+  await repPage.goto(`${web.origin}/no-such-page`);
+  await repPage.getByRole("heading", { name: "Page not found" }).waitFor();
+  assert.equal(await repPage.getByRole("link", { name: "Go to Folio CRM" }).getAttribute("href"), "/login");
 
   // Touch devices (review #3): on a phone with touch and mobile emulation, a tap opens the picker, the search works
   // with the on-screen keyboard's input, and tapping an option selects it and closes the popover.

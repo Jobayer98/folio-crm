@@ -11,7 +11,7 @@ import { roleLabel } from "./labels";
 import { useWorkspaces } from "./queries";
 import { WorkspaceMark } from "./workspace-switcher";
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /**
  * Workspace selection, the landing page after sign-in. No memberships: onboarding. Exactly one workspace that can be

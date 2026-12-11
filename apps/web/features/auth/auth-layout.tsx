@@ -1,5 +1,6 @@
-import { Check } from "lucide-react";
+import Image from "next/image";
 import type { ReactNode } from "react";
+import showcase from "./showcase-deals.png";
 import "./split-screen.css";
 
 /**
@@ -68,7 +69,7 @@ function Logo({ className }: { className: string }) {
   );
 }
 
-/** The navy panel beside the form from 768 px: logo and messaging. Hidden below 768 px, where the logo tops the form. */
+/** The deep blue panel beside the form from 768 px: logo and messaging. Hidden below 768 px, where the logo tops the form. */
 function AuthBrandPanel({ mode }: { mode: Mode }) {
   const message = brandMessages[mode];
   return (
@@ -80,14 +81,16 @@ function AuthBrandPanel({ mode }: { mode: Mode }) {
         {message.highlights && (
           <ul className="auth-highlights">
             {highlights.map((item) => (
-              <li key={item}>
-                <Check aria-hidden="true" />
-                {item}
-              </li>
+              <li key={item}>{item}</li>
             ))}
           </ul>
         )}
       </div>
+      {message.highlights && (
+        // Decorative (the text says what Folio does). Lazy, so it is never fetched below 1024 px, where it is hidden;
+        // next/image serves it resized and in a modern format.
+        <Image className="auth-showcase" src={showcase} alt="" sizes="(min-width: 64rem) 60vw, 1px" loading="lazy" />
+      )}
     </aside>
   );
 }

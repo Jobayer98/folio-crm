@@ -34,7 +34,7 @@ export function RadioGroupField<V extends string>({
       disabled={disabled}
       aria-describedby={hint ? `${name}-hint` : undefined}
     >
-      <legend className={cn("mb-2 p-0 text-sm font-semibold", required && "label-required")}>{legend}</legend>
+      <legend className={cn("mb-2 p-0 text-meta font-medium text-ink", required && "label-required")}>{legend}</legend>
       <div className="grid gap-2">
         {options.map((option) => {
           const id = `${name}-${option.value}`;
@@ -68,7 +68,7 @@ export function RadioGroupField<V extends string>({
         })}
       </div>
       {hint && (
-        <span id={`${name}-hint`} className="text-sm text-ink-muted">
+        <span id={`${name}-hint`} className="text-meta text-ink-subtle">
           {hint}
         </span>
       )}

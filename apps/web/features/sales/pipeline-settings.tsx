@@ -41,7 +41,7 @@ export function PipelineSettings() {
 
   return (
     <div className="grid min-w-0 gap-8">
-      <PageHeader
+      <PageHeader level={2}
         title="Pipelines"
         description="Your sales stages and their win probabilities. Deals move through the stages from left to right."
         actions={
@@ -81,7 +81,7 @@ export function PipelineSettings() {
               <h2 id="archived-pipelines" className="m-0 text-base font-semibold">
                 Archived pipelines
               </h2>
-              <ul className="m-0 grid list-none gap-0 divide-y divide-border-subtle rounded-control border border-border-subtle p-0">
+              <ul className="m-0 grid list-none gap-0 divide-y divide-border-subtle rounded-surface border border-border-subtle bg-surface p-0">
                 {archived.map((pipeline) => (
                   <ArchivedPipeline key={pipeline.id} pipeline={pipeline} canManage={canManage} onDone={setToast} />
                 ))}
@@ -105,7 +105,7 @@ export function PipelineSettings() {
 /** The empty state: Owners and Admins create the pipeline; everyone else is told whom to ask. */
 export function NoPipeline({ canManage, onCreate }: { canManage: boolean; onCreate: () => void }) {
   return (
-    <div className="grid justify-items-center gap-3 rounded-control border border-dashed border-border-subtle px-6 py-12 text-center">
+    <div className="grid justify-items-center gap-3 rounded-surface border border-border-subtle bg-surface px-6 py-12 text-center">
       <KanbanSquare className="size-8 text-ink-subtle" aria-hidden="true" />
       <h2 className="m-0 text-base font-semibold">{canManage ? "Create your pipeline" : "No pipeline yet"}</h2>
       <p className="m-0 max-w-md text-sm text-ink-muted">
@@ -144,7 +144,7 @@ function PipelineCard({ pipeline, canManage, onDone }: { pipeline: Pipeline; can
   const busy = move.isPending || restoreStage.isPending;
 
   return (
-    <section aria-labelledby={headingId} className="min-w-0 rounded-control border border-border-subtle">
+    <section aria-labelledby={headingId} className="min-w-0 rounded-surface border border-border-subtle bg-surface">
       <header className="flex items-start gap-3 border-b border-border-subtle px-4 py-3">
         <div className="grid min-w-0 flex-1 gap-0.5">
           <h2 id={headingId} className="m-0 text-base font-semibold [overflow-wrap:anywhere]">

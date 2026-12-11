@@ -1,22 +1,24 @@
 "use client";
 import { ArrowDown, ArrowUp, Handshake, Search } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Pagination } from "../../components/shared/pagination";
 import { SelectField } from "../../components/shared/select-field";
+import { OwnerName } from "../../components/shared/person";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
+import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { useOwnerOptions } from "../customers/public";
 import { failureReference, failureScope, type Schema } from "../tenancy/public";
 import { pageSizes, type Deal, type DealFilters, type PageSize, type Pipeline } from "./api";
 import { defaultFilters, isFiltered, readFilters, writeFilters } from "./filters";
-import { categoryLabel, categoryTone, dealFailure, dealStateLabel, formatMoney } from "./labels";
+import { categoryTone, dealFailure, dealStateLabel, formatMoney, stageLabel } from "./labels";
 import { useDealPage } from "./queries";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -42,7 +44,6 @@ export function DealsList({
   canCreate: boolean;
   onCreate: () => void;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const filters = useMemo(() => readFilters(new URLSearchParams(params.toString())), [params]);
@@ -52,7 +53,7 @@ export function DealsList({
   // Filter and sort changes are history entries; typing a search only replaces the current entry. Any change but the
   // page number starts again at page 1.
   const setFilters = (next: Partial<DealFilters>, mode: "push" | "replace" = "push") =>
-    router[mode](`${pathname}${writeFilters({ ...filters, page: 1, ...next })}`);
+    setUrl(`${pathname}${writeFilters({ ...filters, page: 1, ...next })}`, mode);
   const [search, setSearch] = useState(filters.q);
   useEffect(() => setSearch(filters.q), [filters.q]);
   const applySearch = useRef<(q: string) => void>(() => {});
@@ -96,8 +97,8 @@ export function DealsList({
   const firstRow = (filters.page - 1) * filters.limit + 1;
   const pastEnd = Boolean(page.data && page.data.data.length === 0 && total > 0 && filters.page > pageCount);
   useEffect(() => {
-    if (pastEnd) router.replace(`${pathname}${writeFilters({ ...filters, page: pageCount })}`);
-  }, [pastEnd, pageCount, filters, pathname, router]);
+    if (pastEnd) setUrl(`${pathname}${writeFilters({ ...filters, page: pageCount })}`, "replace");
+  }, [pastEnd, pageCount, filters, pathname]);
   const scope = failureScope(page);
   const problem = scope === "load" ? dealFailure(page.error) : null;
   const href = (deal: Deal) => `/w/${workspaceId}/deals/${deal.id}`;
@@ -125,6 +126,7 @@ export function DealsList({
             <SelectField
               id="deals-pipeline"
               label="Pipeline"
+              hideLabel
               className="font-normal"
               emptyLabel="Any pipeline"
               value={filters.pipelineId}
@@ -138,6 +140,7 @@ export function DealsList({
             <SelectField
               id="deals-stage"
               label="Stage"
+              hideLabel
               emptyLabel="Any stage"
               value={filters.stageId}
               options={(pipeline ?? pipelines[0])?.stages.map((s) => ({ value: s.id, label: s.archivedAt ? `${s.name} (archived)` : s.name })) ?? []}
@@ -149,6 +152,7 @@ export function DealsList({
           <SelectField
             id="deals-state"
             label="State"
+            hideLabel
             emptyLabel="Any state"
             value={filters.state}
             options={(["open", "won", "lost"] as const).map((state) => ({ value: state, label: dealStateLabel[state] }))}
@@ -159,6 +163,7 @@ export function DealsList({
           <ComboboxField
             id="deals-owner"
             label="Owner"
+            hideLabel
             className="w-full md:w-56"
             value={filters.owner}
             onChange={(owner) => setFilters({ owner })}
@@ -167,26 +172,22 @@ export function DealsList({
             emptyText="No member matches."
           />
         )}
-        <fieldset className="m-0 inline-flex min-w-0 overflow-hidden rounded-control border border-border p-0">
+        <fieldset className="segmented">
           <legend className="sr-only">Archived</legend>
-          {(["false", "true", "all"] as const).map((archived, index) => (
+          {(["false", "true", "all"] as const).map((archived) => (
             <button
               key={archived}
               type="button"
               aria-pressed={filters.archived === archived}
               onClick={() => setFilters({ archived })}
-              className={cn(
-                "h-(--control-height) cursor-pointer border-0 bg-surface px-3.5 font-sans text-sm font-medium text-ink-muted hover:text-ink",
-                index > 0 && "border-l border-border-subtle",
-                filters.archived === archived && "bg-action-tint text-action hover:text-action",
-              )}
+              className="segmented-item"
             >
               {archived === "false" ? "Active" : archived === "true" ? "Archived" : "All"}
             </button>
           ))}
         </fieldset>
         {(isFiltered(filters) || filters.archived !== "false") && (
-          <Button variant="ghost" onClick={() => router.push(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit })}`)}>
+          <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit })}`)}>
             Clear filters
           </Button>
         )}
@@ -196,9 +197,9 @@ export function DealsList({
       {problem ? (
         <ErrorState message={problem.message} requestId={problem.requestId} onRetry={() => void page.refetch()} />
       ) : page.isPending ? (
-        <div className="overflow-hidden rounded-control border border-border-subtle" aria-busy="true">
+        <div className="overflow-hidden rounded-surface border border-border-subtle bg-surface" aria-busy="true">
           <LoadingStatus label="Loading deals" />
-          <div className="h-10 border-b border-border-subtle bg-surface-subtle" />
+          <div className="h-9 border-b border-border-subtle" />
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="grid grid-cols-[3fr_1fr_2fr_1fr] gap-4 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
               <Skeleton className="h-4" />
@@ -214,13 +215,13 @@ export function DealsList({
           query={filters.q}
           canCreate={canCreate}
           onCreate={onCreate}
-          onReset={() => router.push(`${pathname}${writeFilters(isFiltered(filters) ? { ...defaultFilters, archived: filters.archived } : defaultFilters)}`)}
+          onReset={() => setUrl(`${pathname}${writeFilters(isFiltered(filters) ? { ...defaultFilters, archived: filters.archived } : defaultFilters)}`)}
         />
       ) : (
         <>
-          <section aria-busy={page.isPlaceholderData || undefined} aria-label="Deals" className={cn("relative hidden min-w-0 rounded-control border border-border-subtle md:block", page.isPlaceholderData && "opacity-60")}>
+          <section aria-busy={page.isPlaceholderData || undefined} aria-label="Deals" className={cn("relative hidden min-w-0 rounded-surface border border-border-subtle bg-surface md:block", page.isPlaceholderData && "opacity-60")}>
             <table className="w-full border-separate border-spacing-0 text-left text-sm">
-              <thead className="text-xs font-medium text-ink-muted [&_th]:sticky [&_th]:top-(--header-height) [&_th]:z-[1] [&_th]:bg-surface-subtle [&_th]:shadow-[inset_0_-1px_0_var(--border-subtle)] [&_th:first-child]:rounded-tl-control [&_th:last-child]:rounded-tr-control">
+              <thead className="text-xs font-medium text-ink-subtle [&_th]:sticky [&_th]:top-(--header-height) [&_th]:z-[1] [&_th]:bg-surface [&_th]:shadow-[inset_0_-1px_0_var(--border-subtle)] [&_th:first-child]:rounded-tl-control [&_th:last-child]:rounded-tr-control">
                 <tr>
                   {sortHeader("title", "Deal")}
                   {sortHeader("amount", "Amount", "text-right [&>button]:flex-row-reverse")}
@@ -238,9 +239,9 @@ export function DealsList({
               </thead>
               <tbody>
                 {deals.map((deal) => (
-                  <tr key={deal.id} className="align-top [&>td]:border-b [&>td]:border-border-subtle last:[&>td]:border-b-0">
+                  <tr key={deal.id} className="align-middle transition-colors duration-(--motion-fast) ease-standard hover:bg-surface-subtle motion-reduce:transition-none [&>td]:border-b [&>td]:border-border-subtle last:[&>td]:border-b-0">
                     <td className="max-w-md px-4 py-3 [overflow-wrap:anywhere]">
-                      <Link href={href(deal)} className="font-medium">
+                      <Link href={href(deal)} className="record-link">
                         {deal.title}
                       </Link>
                       {deal.archivedAt && (
@@ -254,7 +255,7 @@ export function DealsList({
                     <td className="px-4 py-3">
                       <StageCell deal={deal} />
                     </td>
-                    <td className="max-w-56 px-4 py-3 [overflow-wrap:anywhere]">{ownerLabel(deal) ?? <Badge>Unassigned</Badge>}</td>
+                    <td className="max-w-56 px-4 py-3 [overflow-wrap:anywhere]"><OwnerName name={ownerLabel(deal)} /></td>
                     <td className="hidden px-4 py-3 whitespace-nowrap text-ink-muted lg:table-cell">
                       {deal.expectedCloseDate ? formatDay(deal.expectedCloseDate) : "—"}
                     </td>
@@ -264,7 +265,7 @@ export function DealsList({
               </tbody>
             </table>
           </section>
-          <ul aria-busy={page.isPlaceholderData || undefined} aria-label="Deals" className={cn("m-0 grid list-none overflow-hidden rounded-control border border-border-subtle p-0 md:hidden", page.isPlaceholderData && "opacity-60")}>
+          <ul aria-busy={page.isPlaceholderData || undefined} aria-label="Deals" className={cn("m-0 grid list-none overflow-hidden rounded-surface border border-border-subtle bg-surface p-0 md:hidden", page.isPlaceholderData && "opacity-60")}>
             {deals.map((deal) => (
               <li key={deal.id} className="grid min-w-0 gap-1 border-t border-border-subtle px-4 py-3 first:border-t-0">
                 <div className="flex min-w-0 items-start justify-between gap-3">
@@ -295,7 +296,7 @@ export function DealsList({
                   id="deals-page-size"
                   value={filters.limit}
                   onChange={(event) => setFilters({ limit: Number(event.target.value) as PageSize })}
-                  className="h-10 cursor-pointer rounded-control border border-border bg-surface px-2 font-sans text-sm text-ink"
+                  className="h-(--control-height) cursor-pointer rounded-control border border-border bg-surface px-2 font-sans text-sm text-ink"
                 >
                   {pageSizes.map((size) => (
                     <option key={size} value={size}>
@@ -325,7 +326,7 @@ export function DealsList({
 function CompanyLine({ deal }: { deal: Deal }) {
   if (!deal.company) return null;
   return (
-    <div className="text-sm text-ink-muted [overflow-wrap:anywhere]">
+    <div className="text-meta text-ink-subtle [overflow-wrap:anywhere]">
       {deal.company.restricted ? "Restricted company" : deal.company.name}
     </div>
   );
@@ -335,7 +336,7 @@ function CompanyLine({ deal }: { deal: Deal }) {
 function StageCell({ deal }: { deal: Deal }) {
   return (
     <Badge tone={categoryTone[deal.stage.category]} className="max-w-full truncate">
-      {deal.stage.category === "OPEN" ? deal.stage.name : `${categoryLabel[deal.stage.category]} · ${deal.stage.name}`}
+      {stageLabel(deal.stage)}
       {deal.stage.archived && " (archived)"}
     </Badge>
   );
@@ -363,8 +364,8 @@ function EmptyState({
     },
   }[kind];
   return (
-    <div className="grid justify-items-center gap-2 rounded-control border border-dashed border-border-subtle px-6 py-10 text-center">
-      <Handshake className="size-7 text-ink-subtle" aria-hidden="true" />
+    <div className="grid justify-items-center gap-2 rounded-surface border border-border-subtle bg-surface px-6 py-10 text-center">
+      <Handshake className="box-content size-5 rounded-control border border-border-subtle bg-surface-subtle p-2.5 text-ink-subtle" aria-hidden="true" />
       <h2 className="m-0 text-base font-semibold text-ink [overflow-wrap:anywhere]">{content.title}</h2>
       <p className="m-0 max-w-md text-sm text-ink-muted">{content.text}</p>
       <div className="mt-2">

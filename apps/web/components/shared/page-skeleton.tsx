@@ -9,16 +9,16 @@ import { LoadingStatus } from "./loading-status";
  */
 export function PageSkeleton() {
   return (
-    <div className="grid max-w-6xl grid-cols-1 gap-6" aria-busy="true">
+    <div className="grid max-w-work grid-cols-1 gap-5" aria-busy="true">
       <LoadingStatus label="Loading page" />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid gap-2">
           <Skeleton className="h-7 w-48" />
           <Skeleton className="h-4 w-72 max-w-full" />
         </div>
-        <Skeleton className="h-10 w-28" />
+        <Skeleton className="h-(--control-height) w-28" />
       </div>
-      <Skeleton className="h-64" />
+      <Skeleton className="h-64 rounded-surface" />
     </div>
   );
 }

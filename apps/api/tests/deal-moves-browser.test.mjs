@@ -135,7 +135,9 @@ test("TC-SAL-008 move, close and reopen a deal in Chromium", async (t) => {
   await close.getByRole("button", { name: "Close deal" }).click();
   await close.waitFor({ state: "detached" });
   await page.getByRole("status").filter({ hasText: "Deal closed as lost." }).waitFor();
-  await page.getByText("Lost · Lost").first().waitFor();
+  // A closing stage named after its outcome is not named twice.
+  await page.getByText("Lost", { exact: true }).first().waitFor();
+  assert.equal(await page.getByText("Lost · Lost").count(), 0);
   await page.getByText("€1,000.00").first().waitFor();
   await page.getByText("Chose a cheaper supplier.").waitFor();
   assert.equal(await page.locator("img[src=x]").count(), 0, "markup is never rendered");

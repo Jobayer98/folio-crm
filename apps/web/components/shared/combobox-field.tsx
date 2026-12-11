@@ -110,8 +110,8 @@ export function ComboboxField({
   };
 
   return (
-    <div className={cn("grid min-w-0 content-start gap-2", className)}>
-      <label htmlFor={id} className={cn("text-sm font-semibold", required && "label-required", hideLabel && "sr-only")}>
+    <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
+      <label htmlFor={id} className={cn("text-meta font-medium text-ink", required && "label-required", hideLabel && "sr-only")}>
         {label}
       </label>
       <Popover.Root open={open} onOpenChange={show}>
@@ -140,7 +140,7 @@ export function ComboboxField({
               event.preventDefault();
               (event.currentTarget as HTMLElement).querySelector("input")?.focus();
             }}
-            className="motion-popover z-popover grid w-[max(var(--radix-popover-trigger-width),min(20rem,calc(100vw-1rem)))] max-w-[calc(100vw-1rem)] gap-1 rounded-control border border-border-subtle bg-surface p-1 shadow-overlay"
+            className="motion-popover z-popover grid w-[max(var(--radix-popover-trigger-width),min(20rem,calc(100vw-1rem)))] max-w-[calc(100vw-1rem)] gap-1 rounded-surface border border-border-subtle bg-surface p-1 shadow-overlay"
           >
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden="true" />
@@ -160,7 +160,7 @@ export function ComboboxField({
                   setActive(0);
                 }}
                 onKeyDown={onKey}
-                className="h-10 w-full min-w-0 rounded-item border border-border-subtle bg-surface pr-3 pl-9 font-sans text-[length:inherit] text-ink outline-none focus:border-action"
+                className="h-(--control-height) w-full min-w-0 rounded-control border border-border-subtle bg-surface-subtle pr-3 pl-9 font-sans text-[length:inherit] text-ink outline-none focus:border-action"
               />
             </div>
             <div
@@ -214,12 +214,12 @@ export function ComboboxField({
         </span>
       )}
       {hint && !error && (
-        <span id={`${id}-hint`} className="text-sm text-ink-muted">
+        <span id={`${id}-hint`} className="text-meta text-ink-subtle">
           {hint}
         </span>
       )}
       {error && (
-        <span role="alert" id={`${id}-error`} className="text-sm text-danger">
+        <span role="alert" id={`${id}-error`} className="text-meta text-danger">
           {error}
         </span>
       )}

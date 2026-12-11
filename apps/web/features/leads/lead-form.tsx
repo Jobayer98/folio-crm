@@ -204,6 +204,10 @@ export function LeadFormDialog({
         }
       },
     });
+  },
+  // A field rule failed first: report the email-or-phone rule with it, not on a later attempt.
+  () => {
+    if (!getValues("email").trim() && !getValues("phone").trim()) setMethodError(contactMethodMessage);
   });
 
   const ownerChoices = [
@@ -217,6 +221,7 @@ export function LeadFormDialog({
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent
         title={editing ? "Edit lead" : "New lead"}
+        unsaved={Object.keys(dirtyFields).length > 0}
         description="Fields marked * are required."
         className="w-[min(40rem,calc(100vw-2rem))] max-md:inset-0 max-md:h-svh max-md:max-h-none max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none"
       >

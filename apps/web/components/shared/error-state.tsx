@@ -19,20 +19,20 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex items-start gap-3 rounded-control border p-4 text-ink",
-        tone === "danger" ? "border-danger/30 bg-danger-tint" : "border-warning/30 bg-warning-tint",
+        "flex items-start gap-3 rounded-control px-4 py-3 text-ink",
+        tone === "danger" ? "bg-danger-tint" : "bg-warning-tint",
       )}
     >
       {tone === "danger" ? (
-        <CircleAlert className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden="true" />
+        <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
       ) : (
-        <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
       )}
-      <div className="grid min-w-0 gap-2">
+      <div className="grid min-w-0 gap-1.5">
         <p className="m-0 text-sm">{message}</p>
-        {requestId && <p className="m-0 text-xs text-ink-muted [overflow-wrap:anywhere]">Reference: {requestId}</p>}
+        {requestId && <p className="m-0 text-xs text-ink-muted [overflow-wrap:anywhere] tabular-nums">Reference: {requestId}</p>}
         {onRetry && (
-          <div>
+          <div className="pt-0.5">
             <Button size="sm" onClick={onRetry}>
               Try again
             </Button>

@@ -78,7 +78,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await page.waitForFunction(() => document.querySelector("aside")?.getBoundingClientRect().width === 64);
     const collapsed = await steps();
     assert.deepEqual(new Set(collapsed).size, 1, `even spacing, got ${collapsed}`);
-    assert.equal(collapsed[0], 42, "40 px items with a 2 px gap");
+    assert.equal(collapsed[0], 34, "32 px items with a 2 px gap");
     assert.equal(await nav.getByRole("list", { name: "Customers" }).getByRole("link", { name: "Companies" }).count(), 1, "groups keep their names");
     await snap("shell-collapsed-1440");
   });
@@ -179,6 +179,28 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await page.getByRole("button", { name: "Current workspace: Acme Retail. Switch workspace" }).waitFor();
     await page.goto(base);
     await switcher.waitFor();
+  });
+
+  await t.test("opened while the list is still loading, the menu moves to the current workspace when it arrives", async () => {
+    let release;
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/workspaces", async (route) => {
+      if (route.request().method() === "GET") await held;
+      await route.continue();
+    });
+    await page.goto(base);
+    await page.getByRole("button", { name: "Loading workspaces. Switch workspace" }).click();
+    await menu.getByRole("status").filter({ hasText: "Loading workspaces" }).waitFor({ state: "attached" });
+    // Let the menu finish opening before the list arrives, as on a slow connection.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 250)));
+    release();
+    await menu.getByRole("menuitem", { name: /Northwind Studio/ }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-current") === "true", null, { timeout: 2000 });
+    await page.unroute("**/api/v1/workspaces");
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
   });
 
   await t.test("many workspaces scroll inside the menu; Create workspace stays reachable", async () => {

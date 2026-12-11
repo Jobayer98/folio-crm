@@ -3,18 +3,24 @@ import { formatPhone } from "@folio/contracts/customers";
 import { isCorrection, isFinalLead, leadName, leadTransitions } from "@folio/contracts/leads";
 import { Archive, ArrowRightLeft, Check, ChevronLeft, Ellipsis } from "lucide-react";
 import Link from "next/link";
-import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useParams, usePathname, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Toast } from "../../components/shared/toast";
+import { Fact, RecordColumns } from "../../components/shared/record-layout";
+import { Avatar } from "../../components/ui/avatar";
+import { Person } from "../../components/shared/person";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
+import { isRecordId } from "../../lib/record-id";
+import { useRecordTitle } from "../../lib/title";
+import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
-import { ActivityTimeline } from "../engagement/public";
+import { ActivityTimeline, useTimeline } from "../engagement/public";
 import { leadsApi, type Lead, type LeadStatus } from "./api";
 import { sourceLabel, statusLabel, statusTone } from "./labels";
 import { ConvertLeadDialog } from "./convert-dialog";
@@ -33,8 +39,10 @@ export function LeadDetail() {
   const workspaceId = useWorkspaceId();
   const { leadId } = useParams<{ leadId: string }>();
   const lead = useLead(workspaceId, leadId);
+  // Requested with the record, not after it, so the page fills in one step.
+  useTimeline(workspaceId, { type: "lead", id: leadId });
+  useRecordTitle(lead.data ? leadName(lead.data) : undefined);
   const membership = useMembership(workspaceId);
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const [toast, setToast] = useState<string | null>(null);
@@ -48,8 +56,8 @@ export function LeadDetail() {
   useEffect(() => {
     if (params.get("created") !== "1") return;
     setToast("Lead created.");
-    router.replace(pathname);
-  }, [params, pathname, router]);
+    setUrl(pathname, "replace");
+  }, [params, pathname]);
 
   const back = (
     <Link href={`/w/${workspaceId}/leads`} className="inline-flex items-center gap-1 text-sm font-medium no-underline">
@@ -60,12 +68,12 @@ export function LeadDetail() {
 
   const failure = failureScope(lead);
   if (failure === "load") {
-    const missing = lead.error instanceof ApiFailure && lead.error.status === 404;
+    const missing = !isRecordId(leadId) || (lead.error instanceof ApiFailure && lead.error.status === 404);
     return (
-      <div className="grid max-w-6xl gap-6">
+      <div className="grid max-w-record gap-6">
         {back}
         {missing ? (
-          <div className="grid justify-items-center gap-2 rounded-control border border-dashed border-border-subtle px-6 py-10 text-center">
+          <div className="grid justify-items-center gap-2 rounded-surface border border-border-subtle bg-surface px-6 py-10 text-center">
             <h1 className="m-0 text-base font-semibold">Lead not found</h1>
             <p className="m-0 text-sm text-ink-muted">It may have been removed, or you don't have access to it.</p>
           </div>
@@ -81,7 +89,7 @@ export function LeadDetail() {
   }
   if (!lead.data || !membership.data) {
     return (
-      <div className="grid max-w-6xl grid-cols-1 gap-6" aria-busy="true">
+      <div className="grid max-w-record grid-cols-1 gap-6" aria-busy="true">
         <LoadingStatus label="Loading lead" />
         {back}
         <Skeleton className="h-7 w-72 max-w-full" />
@@ -102,7 +110,7 @@ export function LeadDetail() {
   const stale = moveFailure instanceof ApiFailure && moveFailure.status === 409;
 
   return (
-    <div className="grid max-w-6xl min-w-0 gap-6">
+    <div className="grid max-w-record min-w-0 gap-6">
       {back}
       {failure === "refresh" && <RefreshFailure requestId={failureReference(lead.error)} onRetry={() => void lead.refetch()} />}
       {data.archivedAt && (
@@ -140,14 +148,24 @@ export function LeadDetail() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border-subtle pb-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid min-w-0 flex-[1_1_20rem] gap-2">
-          <h1 className="m-0 text-xl font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{name}</h1>
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar name={name} size="lg" />
+            <h1 className="m-0 text-xl font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{name}</h1>
+          </div>
           <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
             <Badge tone={statusTone[data.status]}>{statusLabel[data.status]}</Badge>
             {data.companyName && (data.firstName || data.lastName) && <span className="[overflow-wrap:anywhere]">{data.companyName}</span>}
             {data.source && <span>Source: {sourceLabel[data.source]}</span>}
-            <Badge className="max-w-full truncate">Owner: {owner}</Badge>
+            {data.ownerName ? (
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <span className="sr-only">Owner: </span>
+                <Person name={owner} />
+              </span>
+            ) : (
+              <Badge>Unassigned</Badge>
+            )}
             {data.archivedAt && <Badge tone="warning">Archived</Badge>}
           </div>
         </div>
@@ -180,7 +198,7 @@ export function LeadDetail() {
       </div>
 
       {open && (
-        <section aria-labelledby="lead-status" className="grid gap-4 rounded-control border border-border-subtle p-5">
+        <section aria-labelledby="lead-status" className="grid gap-4 rounded-surface border border-border-subtle bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 id="lead-status" className="m-0 text-base font-semibold">
               Status
@@ -246,24 +264,32 @@ export function LeadDetail() {
         </section>
       )}
 
-      <section aria-labelledby="lead-details" className="rounded-control border border-border-subtle p-5">
-        <h2 id="lead-details" className="m-0 mb-4 text-base font-semibold">
-          Details
-        </h2>
-        <dl className="m-0 grid gap-x-6 gap-y-4 md:grid-cols-2">
-          <Item label="First name">{data.firstName}</Item>
-          <Item label="Last name">{data.lastName}</Item>
-          <Item label="Company name">{data.companyName}</Item>
-          <Item label="Source">{data.source && sourceLabel[data.source]}</Item>
-          <Item label="Email">{data.email && <a href={`mailto:${data.email}`}>{data.email}</a>}</Item>
-          <Item label="Phone">{data.phone && <a href={`tel:${data.phone}`}>{formatPhone(data.phone)}</a>}</Item>
-          <Item label="Owner">{owner}</Item>
-          <Item label="Created">{dateFormat.format(new Date(data.createdAt))}</Item>
-          <Item label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Item>
-        </dl>
-      </section>
+      <RecordColumns
+        rail={
+          <section aria-labelledby="lead-details" className="rounded-surface border border-border-subtle bg-surface p-5">
+            <h2 id="lead-details" className="m-0 mb-4 text-sm font-semibold">
+              Details
+            </h2>
+            <dl className="m-0 grid gap-x-6 gap-y-4 md:grid-cols-2 xl:grid-cols-1">
+              <Fact label="First name">{data.firstName}</Fact>
+              <Fact label="Last name">{data.lastName}</Fact>
+              <Fact label="Company name">{data.companyName}</Fact>
+              <Fact label="Source">{data.source && sourceLabel[data.source]}</Fact>
+              <Fact label="Email">{data.email && <a href={`mailto:${data.email}`}>{data.email}</a>}</Fact>
+              <Fact label="Phone">{data.phone && <a href={`tel:${data.phone}`}>{formatPhone(data.phone)}</a>}</Fact>
+              <Fact label="Owner">{owner}</Fact>
+              <Fact label="Created">{dateFormat.format(new Date(data.createdAt))}</Fact>
+              <Fact label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Fact>
+            </dl>
+          </section>
+        }
+        main={
+          me.permissions.includes("activities.read") ? (
+            <ActivityTimeline target={{ type: "lead", id: data.id }} />
+          ) : undefined
+        }
+      />
 
-      {me.permissions.includes("activities.read") && <ActivityTimeline target={{ type: "lead", id: data.id }} />}
 
       <LeadActionDialogs
         workspaceId={workspaceId}
@@ -299,11 +325,3 @@ export function LeadDetail() {
   );
 }
 
-function Item({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium text-ink-muted">{label}</dt>
-      <dd className="m-0 mt-0.5 text-sm [overflow-wrap:anywhere]">{children || <span className="text-ink-subtle">—</span>}</dd>
-    </div>
-  );
-}

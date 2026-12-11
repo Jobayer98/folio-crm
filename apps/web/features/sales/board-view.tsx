@@ -1,9 +1,10 @@
 "use client";
-import { Ellipsis, GripVertical, Plus } from "lucide-react";
+import { CalendarDays, Ellipsis, GripVertical, Plus } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useState, type DragEvent, type KeyboardEvent } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
+import { Person } from "../../components/shared/person";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
@@ -23,7 +24,8 @@ const emptyText: Record<StageCategory, string> = {
   WON: "No deals won in the last 30 days",
   LOST: "No deals lost in the last 30 days",
 };
-const accent: Record<StageCategory, string> = { OPEN: "border-t-border-subtle", WON: "border-t-success", LOST: "border-t-danger" };
+/** The column meter shows the win probability: accent for open stages, success for won, neutral for lost. */
+const meterTone: Record<StageCategory, string> = { OPEN: "bg-action", WON: "bg-success", LOST: "bg-ink-subtle" };
 const categoryText: Record<StageCategory, string> = { OPEN: "text-ink-muted", WON: "text-success", LOST: "text-danger" };
 const conflictMessage = "This deal changed. The board was refreshed.";
 
@@ -177,7 +179,7 @@ export default function BoardView({
       {problem && <ErrorState tone="warning" message={problem.message} requestId={problem.requestId} />}
       {/* Scrolls sideways inside itself only; `relative` keeps visually hidden text clipped to the region. */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard (WCAG 2.1.1). */}
-      <section aria-label={`${pipeline.name} board`} tabIndex={0} className="relative min-w-0 overflow-x-auto rounded-control pb-3">
+      <section aria-label={`${pipeline.name} board`} tabIndex={0} className="relative min-w-0 overflow-x-auto overscroll-x-contain rounded-surface pb-3">
         <ol className="m-0 flex min-w-max list-none items-stretch gap-3 p-0">
           {columns.map((column) => {
             const title = columnTitle(column);
@@ -189,23 +191,16 @@ export default function BoardView({
                 key={column.key}
                 aria-labelledby={`board-column-${column.key}`}
                 className={cn(
-                  "flex w-64 shrink-0 flex-col rounded-control border border-t-2 border-border-subtle bg-surface-subtle",
-                  accent[column.category],
-                  target && "border-action",
+                  "flex w-66 shrink-0 flex-col rounded-surface bg-surface-subtle transition-shadow duration-(--motion-fast) ease-standard motion-reduce:transition-none",
+                  target && "shadow-[inset_0_0_0_1px_var(--action)]",
                 )}
               >
-                <header className="grid gap-1 border-b border-border-subtle p-3">
-                  <div className="flex items-start justify-between gap-2">
+                <header className="grid gap-2 px-3 pt-3 pb-2">
+                  <div className="flex items-baseline justify-between gap-2">
                     <h2 id={`board-column-${column.key}`} className="m-0 min-w-0 text-sm font-semibold text-ink [overflow-wrap:anywhere]">
                       {title}
                     </h2>
-                    <span className="shrink-0 rounded-full border border-border-subtle bg-surface px-2 text-xs font-medium text-ink-muted tabular-nums">
-                      {column.count}
-                      <span className="sr-only"> {column.count === 1 ? "deal" : "deals"}</span>
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-                    <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex shrink-0 items-baseline gap-2 text-xs text-ink-subtle">
                       {column.category !== "OPEN" && title !== categoryLabel[column.category] && (
                         <span className={cn("font-medium", categoryText[column.category])}>{categoryLabel[column.category]}</span>
                       )}
@@ -214,10 +209,18 @@ export default function BoardView({
                         {probability} %
                       </span>
                     </span>
-                    <span className="shrink-0 font-medium text-ink tabular-nums">
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 text-base font-semibold text-ink tabular-nums [overflow-wrap:anywhere]">
                       <span className="sr-only">Total </span>
                       {formatMoney(column.total, currency)}
                     </span>
+                    <span className="shrink-0 text-xs text-ink-subtle tabular-nums">
+                      {column.count} {column.count === 1 ? "deal" : "deals"}
+                    </span>
+                  </div>
+                  <div aria-hidden="true" className="h-[3px] overflow-hidden rounded-full bg-border-subtle">
+                    <div className={cn("h-full rounded-full", meterTone[column.category])} style={{ width: `${probability}%` }} />
                   </div>
                   {column.category !== "OPEN" && grouped.length > 1 && (
                     <p className="m-0 text-xs text-ink-muted [overflow-wrap:anywhere]">Stages: {grouped.map((s) => s.name).join(", ")}</p>
@@ -225,7 +228,7 @@ export default function BoardView({
                 </header>
                 <ol
                   aria-label={`${title} deals`}
-                  className="m-0 grid min-h-80 flex-1 list-none content-start gap-2 p-2"
+                  className="m-0 grid min-h-80 flex-1 list-none content-start gap-2 px-2 pb-2"
                   onDragOver={(event) => onDragOver(event, column)}
                   onDragLeave={(event) => {
                     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropAt(null);
@@ -233,7 +236,7 @@ export default function BoardView({
                   onDrop={(event) => onDrop(event, column)}
                 >
                   {column.deals.length === 0 && !target && (
-                    <li className="grid justify-items-center gap-2 rounded-control border border-dashed border-border-subtle px-3 py-6 text-center text-xs text-ink-subtle">
+                    <li className="grid justify-items-center gap-2 rounded-surface border border-border-subtle bg-surface px-3 py-6 text-center text-xs text-ink-subtle">
                       {emptyText[column.category]}
                       {column.category === "OPEN" && canCreate && (
                         <Button size="sm" onClick={() => onCreate(column.key)}>
@@ -382,7 +385,7 @@ function Card({
         }}
         onDragEnd={onDragEnd}
         className={cn(
-          "grid gap-1.5 rounded-control border border-border-subtle bg-surface p-3 shadow-xs",
+          "grid gap-2 rounded-control border border-border-subtle bg-surface p-3 transition-[border-color,opacity] duration-(--motion-fast) ease-standard hover:border-border motion-reduce:transition-none",
           canMove && open && "cursor-grab active:cursor-grabbing",
           dragging && "opacity-50",
         )}
@@ -412,7 +415,7 @@ function Card({
             id={`card-${deal.id}`}
             href={`/w/${workspaceId}/deals/${deal.id}`}
             draggable={false}
-            className="min-w-0 flex-1 text-sm font-medium text-ink [overflow-wrap:anywhere]"
+            className="record-link min-w-0 flex-1 text-sm"
           >
             {deal.title}
           </Link>
@@ -442,16 +445,24 @@ function Card({
             </DropdownMenu>
           )}
         </div>
-        <p className="m-0 text-sm font-semibold text-ink tabular-nums [overflow-wrap:anywhere]">
-          {formatMoney(!open && deal.closingAmount !== null ? deal.closingAmount : deal.amount, currency)}
+        <p className="m-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <span className="text-sm font-semibold text-ink tabular-nums [overflow-wrap:anywhere]">
+            {formatMoney(!open && deal.closingAmount !== null ? deal.closingAmount : deal.amount, currency)}
+          </span>
+          {open && deal.expectedCloseDate && (
+            <span className="inline-flex items-center gap-1 text-meta text-ink-subtle tabular-nums">
+              <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="sr-only">Expected close </span>
+              {formatDay(deal.expectedCloseDate)}
+            </span>
+          )}
+          {!open && deal.closedAt && (
+            <span className="text-meta text-ink-subtle tabular-nums">Closed {dayFormat.format(new Date(deal.closedAt))}</span>
+          )}
         </p>
-        <p className="m-0 flex flex-wrap gap-x-2 text-xs text-ink-muted">
-          <span className="[overflow-wrap:anywhere]">{ownerText}</span>
-          {open && deal.expectedCloseDate && <span>Close {formatDay(deal.expectedCloseDate)}</span>}
-          {!open && deal.closedAt && <span>Closed {dayFormat.format(new Date(deal.closedAt))}</span>}
-        </p>
+        <p className="m-0 text-meta text-ink-muted">{deal.ownerName ? <Person name={ownerText} /> : "Unassigned"}</p>
         {!open && (deal.stage.archived || deal.stage.name !== categoryLabel[column.category]) && (
-          <p className="m-0 flex flex-wrap items-center gap-1 text-xs text-ink-muted">
+          <p className="m-0 flex flex-wrap items-center gap-1 text-meta text-ink-subtle">
             <span className="[overflow-wrap:anywhere]">{deal.stage.name}</span>
             {deal.stage.archived && <Badge tone="warning">Archived</Badge>}
           </p>
@@ -467,7 +478,7 @@ function BoardSkeleton() {
     <div className="flex gap-3 overflow-hidden" aria-busy="true">
       <LoadingStatus label="Loading the board" />
       {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} aria-hidden="true" className="grid w-64 shrink-0 content-start gap-3 rounded-control border border-border-subtle p-3">
+        <div key={i} aria-hidden="true" className="grid w-66 shrink-0 content-start gap-3 rounded-surface bg-surface-subtle p-3">
           <Skeleton className="h-4 w-28" />
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-16 w-full" />

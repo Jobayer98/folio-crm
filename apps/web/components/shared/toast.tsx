@@ -34,16 +34,16 @@ export function Toast({ message, onDismiss }: { message: string | null; onDismis
           onAnimationEnd={(event) => {
             if (!open && event.target === event.currentTarget) setShown(null);
           }}
-          className="motion-toast pointer-events-auto flex max-w-sm items-center gap-3 rounded-control border border-border-subtle bg-surface py-3 pr-2 pl-4 text-sm text-ink shadow-overlay"
+          className="motion-toast pointer-events-auto flex max-w-sm items-center gap-3 rounded-control bg-ink py-3 pr-2 pl-4 text-sm text-on-brand shadow-overlay"
         >
-          <CircleCheck className="size-5 shrink-0 text-success" aria-hidden="true" />
+          <CircleCheck className="size-4.5 shrink-0 text-action-tint" aria-hidden="true" />
           <span className="min-w-0 flex-1">{shown}</span>
           <button
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss"
             tabIndex={open ? undefined : -1}
-            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted hover:bg-surface-muted"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-on-brand hover:bg-on-brand/12"
           >
             <X className="size-4" aria-hidden="true" />
           </button>

@@ -1,6 +1,7 @@
 "use client";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenancyApi, type Schema, type Workspace } from "./api";
+import { takeWorkspaceList } from "./entry";
 import { useSession } from "./session";
 
 // Query keys always start with the identity, and workspace data also carries the workspace ID, so switching workspace
@@ -20,6 +21,7 @@ export function useWorkspaces() {
   return useQuery({
     queryKey: keys.workspaces(identity.id),
     queryFn: ({ signal }) => tenancyApi.listWorkspaces(signal),
+    initialData: () => takeWorkspaceList(identity.id),
   });
 }
 

@@ -32,7 +32,7 @@ export function Pagination({
 }) {
   if (count <= 1) return null;
   const button =
-    "inline-flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-control border border-border-subtle bg-surface px-3 font-sans text-sm font-medium text-ink hover:bg-surface-subtle disabled:cursor-not-allowed disabled:text-ink-subtle disabled:hover:bg-surface";
+    "inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-control border border-transparent bg-transparent px-2 font-sans text-meta font-medium text-ink-muted tabular-nums transition-colors duration-(--motion-fast) ease-standard hover:bg-surface-subtle hover:text-ink disabled:cursor-not-allowed disabled:text-ink-subtle disabled:opacity-60 disabled:hover:bg-transparent motion-reduce:transition-none max-md:h-10 max-md:min-w-10";
   return (
     <nav aria-label={label}>
       <ul className="m-0 flex list-none flex-wrap items-center gap-1 p-0">
@@ -63,7 +63,7 @@ export function Pagination({
                 onClick={() => item !== page && onPage(item)}
                 className={cn(
                   button,
-                  item === page && "border-action bg-action-tint text-action hover:bg-action-tint",
+                  item === page && "bg-action-tint text-action-ink hover:bg-action-tint hover:text-action-ink",
                 )}
               >
                 {item}

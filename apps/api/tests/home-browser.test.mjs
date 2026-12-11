@@ -12,7 +12,8 @@ const shots = process.env.FOLIO_SCREENSHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 
 // Workspace home: the getting-started steps follow the workspace's real data (contacts, an active pipeline, other
-// active members, pending invitations) and update as it changes; links appear only for roles that may take the step,
+// active members, pending invitations) and update as it changes; once all are done they give way to shortcuts, without
+// showing again while the page loads; links appear only for roles that may take the step,
 // others are told who can; a step whose check fails says so with a reference and recovers on retry; loading is
 // shown as busy, never as "not done"; nothing scrolls sideways at 320 px.
 test("workspace home getting-started steps in Chromium", async (t) => {
@@ -47,7 +48,8 @@ test("workspace home getting-started steps in Chromium", async (t) => {
   const snap = async (name, target = page) => {
     if (shots) await target.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
   };
-  const section = (target = page) => target.getByRole("region", { name: /Get started with Folio|Your workspace is set up/ });
+  const section = (target = page) => target.getByRole("region", { name: "Get started with Folio" });
+  const shortcuts = (target = page) => target.getByRole("region", { name: "Jump to" });
   const step = (title, target = page) => section(target).getByRole("listitem").filter({ hasText: title });
   const progress = (target = page) => section(target).getByRole("progressbar");
   const settledProgress = async (target = page) => {
@@ -75,7 +77,7 @@ test("workspace home getting-started steps in Chromium", async (t) => {
     await snap("home-new-1440");
   });
 
-  await t.test("steps complete from real data and the heading changes when all are done", async () => {
+  await t.test("steps complete from real data and give way to shortcuts when all are done", async () => {
     // A contact the caller can see.
     await admin.query("insert into contacts (workspace_id, first_name, owner_membership_id) values ($1, 'Jordan', $2)", [
       ws.id,
@@ -109,10 +111,35 @@ test("workspace home getting-started steps in Chromium", async (t) => {
       riya.id,
     ]);
     await page.reload();
-    assert.equal(await settledProgress(), 4);
-    await page.getByRole("heading", { name: "Your workspace is set up" }).waitFor();
-    assert.equal(await section().getByRole("link").count(), 0, "completed steps offer no action");
+    await shortcuts().waitFor();
+    assert.equal(await section().count(), 0, "a finished checklist is not shown");
+    assert.deepEqual(
+      await shortcuts().getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+      ["/leads", "/deals", "/contacts", "/companies"].map((path) => `/w/${ws.id}${path}`),
+    );
     await snap("home-complete-1440");
+  });
+
+  await t.test("a finished workspace never shows the getting-started steps while it loads", async () => {
+    let release;
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/workspaces/*/pipelines*", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${web.origin}/w/${ws.id}`);
+    await page.getByRole("heading", { name: "Welcome, Sam Lee" }).waitFor();
+    await page.getByRole("status").filter({ hasText: "Loading workspace" }).waitFor({ state: "attached" });
+    // The other checks have answered by now; the steps must still not appear.
+    await page.waitForTimeout(500);
+    assert.equal(await section().count(), 0);
+    assert.equal(await shortcuts().count(), 0);
+    release();
+    await shortcuts().waitFor();
+    assert.equal(await section().count(), 0);
+    await page.unroute("**/api/v1/workspaces/*/pipelines*");
   });
 
   await t.test("a Rep sees the steps without the actions they cannot take, and who can", async () => {
@@ -160,7 +187,7 @@ test("workspace home getting-started steps in Chromium", async (t) => {
     await page.goto(`${web.origin}/w/${shared.id}`);
     const pipeline = step("Set up your sales pipeline");
     await pipeline.and(page.locator('[aria-busy="true"]')).waitFor();
-    await section().getByText("Checking your workspace…").waitFor();
+    assert.equal(await section().getByText(/steps done/).count(), 0, "no count before every check has answered");
     assert.doesNotMatch(await pipeline.textContent(), /Choose the stages/);
     release();
     await pipeline.getByText("Choose the stages your deals move through.").waitFor();

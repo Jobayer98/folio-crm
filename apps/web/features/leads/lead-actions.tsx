@@ -194,7 +194,7 @@ function DisqualifyDialog({
             />
           )}
           <div className="grid gap-2">
-            <label htmlFor="disqualify-reason" className="label-required text-sm font-semibold">
+            <label htmlFor="disqualify-reason" className="label-required text-meta font-medium text-ink">
               Reason
             </label>
             <textarea

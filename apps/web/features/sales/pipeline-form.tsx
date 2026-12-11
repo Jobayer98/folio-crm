@@ -143,7 +143,7 @@ export function CreatePipelineDialog({
             error={errors.name}
           />
           <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0" aria-describedby={`${legendId}-hint`}>
-            <legend className="label-required mb-1 p-0 text-sm font-semibold">Stages</legend>
+            <legend className="label-required mb-1 p-0 text-meta font-medium text-ink">Stages</legend>
             <p id={`${legendId}-hint`} className="m-0 text-sm text-ink-muted">
               In board order. {categoryMessage} Won is always 100 % and Lost 0 %.
             </p>
@@ -154,7 +154,7 @@ export function CreatePipelineDialog({
                 const probabilityError = errors[`stages.${index}.probability`];
                 const fixed = fixedProbability(stage.category) !== null;
                 return (
-                  <li key={stage.key} className="grid min-w-0 gap-1.5 rounded-control border border-border-subtle p-3 md:border-0 md:p-0">
+                  <li key={stage.key} className="grid min-w-0 gap-1.5 rounded-surface border border-border-subtle bg-surface p-3 md:border-0 md:p-0">
                     <div className="flex min-w-0 flex-wrap items-start gap-2">
                       <div className="grid min-w-0 basis-full gap-1 md:flex-1 md:basis-0">
                         <label htmlFor={`${row}-name`} className="sr-only">

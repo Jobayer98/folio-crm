@@ -3,21 +3,24 @@ import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
 
 const badgeVariants = cva(
-  "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+  "inline-flex h-5.5 shrink-0 items-center gap-1 rounded-inline px-2 text-xs leading-none font-medium whitespace-nowrap [&_svg]:size-3 [&_svg]:shrink-0",
   {
     variants: {
       tone: {
-        neutral: "border-border-subtle bg-surface-subtle text-ink-muted",
-        accent: "border-transparent bg-action-tint text-action",
-        warning: "border-transparent bg-warning-tint text-warning",
-        success: "border-transparent bg-success-tint text-success",
-        danger: "border-transparent bg-danger-tint text-danger",
+        neutral: "bg-surface-muted text-ink-muted",
+        outline: "bg-transparent text-ink-muted shadow-[inset_0_0_0_1px_var(--border-subtle)]",
+        accent: "bg-action-tint text-action-ink",
+        info: "bg-info-tint text-info",
+        warning: "bg-warning-tint text-warning",
+        success: "bg-success-tint text-success",
+        danger: "bg-danger-tint text-danger",
       },
     },
     defaultVariants: { tone: "neutral" },
   },
 );
 
+/** A short status or kind label. Always text, never colour alone. */
 export function Badge({ className, tone, ...props }: ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
   return <span className={cn(badgeVariants({ tone }), className)} {...props} />;
 }

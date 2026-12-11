@@ -12,7 +12,7 @@ import { SelectField } from "../../components/shared/select-field";
 import { Toast } from "../../components/shared/toast";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
-import { cn } from "../../lib/cn";
+import { followInPage, setUrl } from "../../lib/url";
 import { useOwnerOptions } from "../customers/public";
 import { useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { salesFailure } from "./labels";
@@ -57,7 +57,7 @@ export function DealsBoard() {
     const next = new URLSearchParams(params);
     if (value) next.set(name, value);
     else next.delete(name);
-    router.replace(`${pathname}?${next}`);
+    setUrl(`${pathname}?${next}`, "replace");
   };
   // BR-SAL-014, BR-SAL-027: a deal starts in an active Open stage, so "New deal" needs one.
   const startable = useMemo(
@@ -119,7 +119,8 @@ export function DealsBoard() {
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <ViewSwitch view={view} pathname={pathname} />
-          <div className="flex flex-wrap items-end gap-3">
+          {/* One toolbar row: which pipeline, then whose deals. */}
+          <div className="flex flex-wrap items-center gap-3">
             {list.length > 1 ? (
               <SelectField
                 id="board-pipeline"
@@ -139,6 +140,7 @@ export function DealsBoard() {
               <ComboboxField
                 id="board-owner"
                 label="Owner"
+                hideLabel
                 className="w-full md:w-56"
                 value={owner}
                 onChange={(next) => setParam("owner", next)}
@@ -194,22 +196,23 @@ export function DealsBoard() {
 
 /** List or board, as links so each view has its own URL; the current one is marked for assistive technology. */
 function ViewSwitch({ view, pathname }: { view: View; pathname: string }) {
-  const item = (target: View, label: string, Icon: typeof List) => (
-    <Link
-      href={target === "board" ? `${pathname}?view=board` : pathname}
-      aria-current={view === target ? "page" : undefined}
-      className={cn(
-        "inline-flex h-(--control-height) items-center gap-1.5 bg-surface px-3.5 text-sm font-medium text-ink-muted no-underline hover:text-ink",
-        target === "board" && "border-l border-border-subtle",
-        view === target && "bg-action-tint text-action hover:text-action",
-      )}
-    >
-      <Icon className="size-4" aria-hidden="true" />
-      {label}
-    </Link>
-  );
+  const item = (target: View, label: string, Icon: typeof List) => {
+    const href = target === "board" ? `${pathname}?view=board` : pathname;
+    return (
+      <Link
+        href={href}
+        prefetch={false}
+        onClick={followInPage(href)}
+        aria-current={view === target ? "page" : undefined}
+        className="segmented-item"
+      >
+        <Icon className="size-4" aria-hidden="true" />
+        {label}
+      </Link>
+    );
+  };
   return (
-    <nav aria-label="Deal views" className="inline-flex w-fit overflow-hidden rounded-control border border-border">
+    <nav aria-label="Deal views" className="segmented">
       {item("list", "List", List)}
       {item("board", "Board", Columns3)}
     </nav>

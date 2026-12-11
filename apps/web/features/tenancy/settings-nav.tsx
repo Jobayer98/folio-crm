@@ -4,13 +4,15 @@ import { usePathname } from "next/navigation";
 import { cn } from "../../lib/cn";
 import { settingsPages, useWorkspaceId } from "./app-shell";
 
-/** Settings sub-navigation. Scrolls sideways on narrow screens. */
+/** The settings heading and its sections as tabs under it. The tabs scroll sideways on narrow screens. */
 export function SettingsNav() {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();
   return (
-    <nav aria-label="Settings" className="-mx-1 mb-6 overflow-x-auto border-b border-border-subtle">
-      <ul className="m-0 flex min-w-max list-none gap-1 p-0 px-1">
+    <div className="mb-6 grid max-w-work gap-4">
+      <h1 className="m-0 text-xl font-semibold tracking-tight text-ink">Settings</h1>
+      <nav aria-label="Settings" className="overflow-x-auto border-b border-border-subtle [scrollbar-width:none]">
+      <ul className="m-0 flex min-w-max list-none gap-6 p-0">
         {settingsPages.map((page) => {
           const href = `/w/${workspaceId}/settings${page.href}`;
           const active = pathname === href;
@@ -20,8 +22,8 @@ export function SettingsNav() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "-mb-px inline-flex h-10 items-center border-b-2 border-transparent px-3 text-sm font-medium text-ink-muted no-underline hover:text-ink",
-                  active && "border-action text-action hover:text-action",
+                  "-mb-px inline-flex h-10 items-center border-b-2 border-transparent text-sm font-medium text-ink-muted no-underline transition-colors duration-(--motion-fast) ease-standard hover:text-ink motion-reduce:transition-none",
+                  active && "border-action text-ink hover:text-ink",
                 )}
               >
                 {page.label}
@@ -30,6 +32,7 @@ export function SettingsNav() {
           );
         })}
       </ul>
-    </nav>
+      </nav>
+    </div>
   );
 }

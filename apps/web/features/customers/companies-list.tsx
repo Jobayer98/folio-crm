@@ -9,6 +9,7 @@ import { ErrorState, RefreshFailure } from "../../components/shared/error-state"
 import { Pagination } from "../../components/shared/pagination";
 import { PageHeader } from "../../components/shared/page-header";
 import { Toast } from "../../components/shared/toast";
+import { OwnerName } from "../../components/shared/person";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import {
@@ -20,6 +21,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
+import { setUrl } from "../../lib/url";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
 import { pageSizes, type Company, type CompanyFilters, type PageSize } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
@@ -57,7 +59,7 @@ export function CompaniesList() {
   // current entry, so Back does not step through every search term.
   // Changing a filter, the sort or the page size starts again at page 1; only the pagination sets `page`.
   const setFilters = (next: Partial<CompanyFilters>, mode: "push" | "replace" = "push") =>
-    router[mode](`${pathname}${writeFilters({ ...filters, page: 1, ...next })}`);
+    setUrl(`${pathname}${writeFilters({ ...filters, page: 1, ...next })}`, mode);
 
   // Search is debounced 300 ms; the query aborts when the key changes.
   const [search, setSearch] = useState(filters.q);
@@ -157,8 +159,8 @@ export function CompaniesList() {
   // A page past the end (an old link, or the last row of the last page was archived) moves to the last page.
   const pastEnd = Boolean(page.data && page.data.data.length === 0 && total > 0 && filters.page > pageCount);
   useEffect(() => {
-    if (pastEnd) router.replace(`${pathname}${writeFilters({ ...filters, page: pageCount })}`);
-  }, [pastEnd, pageCount, filters, pathname, router]);
+    if (pastEnd) setUrl(`${pathname}${writeFilters({ ...filters, page: pageCount })}`, "replace");
+  }, [pastEnd, pageCount, filters, pathname]);
   return (
     // The whole page scrolls; the table's column headers stay pinned just below the app header.
     <div className="grid min-w-0 gap-6">
@@ -203,26 +205,22 @@ export function CompaniesList() {
             emptyText="No member matches."
           />
         )}
-        <fieldset className="m-0 inline-flex min-w-0 overflow-hidden rounded-control border border-border p-0">
+        <fieldset className="segmented">
           <legend className="sr-only">Status</legend>
-          {(["active", "archived", "all"] as const).map((status, index) => (
+          {(["active", "archived", "all"] as const).map((status) => (
             <button
               key={status}
               type="button"
               aria-pressed={filters.status === status}
               onClick={() => setFilters({ status })}
-              className={cn(
-                "h-(--control-height) cursor-pointer border-0 bg-surface px-3.5 font-sans text-sm font-medium text-ink-muted hover:text-ink",
-                index > 0 && "border-l border-border-subtle",
-                filters.status === status && "bg-action-tint text-action hover:text-action",
-              )}
+              className="segmented-item"
             >
               {status === "active" ? "Active" : status === "archived" ? "Archived" : "All"}
             </button>
           ))}
         </fieldset>
         {(isFiltered(filters) || filters.status !== "active") && (
-          <Button variant="ghost" onClick={() => router.push(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit })}`)}>
+          <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit })}`)}>
             Clear filters
           </Button>
         )}
@@ -238,9 +236,9 @@ export function CompaniesList() {
           onRetry={() => void page.refetch()}
         />
       ) : page.isPending ? (
-        <div className="overflow-hidden rounded-control border border-border-subtle" aria-busy="true">
+        <div className="overflow-hidden rounded-surface border border-border-subtle bg-surface" aria-busy="true">
           <LoadingStatus label="Loading companies" />
-          <div className="h-10 border-b border-border-subtle bg-surface-subtle" />
+          <div className="h-9 border-b border-border-subtle" />
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="grid grid-cols-[3fr_2fr_2fr_1fr] gap-4 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
               <Skeleton className="h-4" />
@@ -256,7 +254,7 @@ export function CompaniesList() {
           query={filters.q}
           canCreate={canCreate}
           onCreate={() => setCreating(true)}
-          onReset={() => router.push(isFiltered(filters) ? `${pathname}${writeFilters({ ...defaultFilters, status: filters.status })}` : pathname)}
+          onReset={() => setUrl(isFiltered(filters) ? `${pathname}${writeFilters({ ...defaultFilters, status: filters.status })}` : pathname)}
         />
       ) : (
         <>
@@ -266,12 +264,12 @@ export function CompaniesList() {
             // No own scroll box: the page scrolls, and the header cells stick below the app header. The table fits
             // from 768 px because Domain shows from 1024 px only (it stays on the detail page).
             className={cn(
-              "relative hidden min-w-0 rounded-control border border-border-subtle md:block",
+              "relative hidden min-w-0 rounded-surface border border-border-subtle bg-surface md:block",
               page.isPlaceholderData && "opacity-60",
             )}
           >
             <table className="w-full border-separate border-spacing-0 text-left text-sm">
-              <thead className="text-xs font-medium text-ink-muted [&_th]:sticky [&_th]:top-(--header-height) [&_th]:z-[1] [&_th]:bg-surface-subtle [&_th]:shadow-[inset_0_-1px_0_var(--border-subtle)] [&_th:first-child]:rounded-tl-control [&_th:last-child]:rounded-tr-control">
+              <thead className="text-xs font-medium text-ink-subtle [&_th]:sticky [&_th]:top-(--header-height) [&_th]:z-[1] [&_th]:bg-surface [&_th]:shadow-[inset_0_-1px_0_var(--border-subtle)] [&_th:first-child]:rounded-tl-control [&_th:last-child]:rounded-tr-control">
                 <tr>
                   {sortHeader("name", "Name")}
                   <th scope="col" className="hidden px-4 py-2.5 font-medium lg:table-cell">
@@ -288,9 +286,9 @@ export function CompaniesList() {
               </thead>
               <tbody>
                 {companies.map((company) => (
-                  <tr key={company.id} className="align-top [&>td]:border-b [&>td]:border-border-subtle last:[&>td]:border-b-0">
+                  <tr key={company.id} className="align-middle transition-colors duration-(--motion-fast) ease-standard hover:bg-surface-subtle motion-reduce:transition-none [&>td]:border-b [&>td]:border-border-subtle last:[&>td]:border-b-0">
                     <td className="max-w-md px-4 py-3 [overflow-wrap:anywhere]">
-                      <Link href={`/w/${workspaceId}/companies/${company.id}`} className="font-medium">
+                      <Link href={`/w/${workspaceId}/companies/${company.id}`} className="record-link">
                         {company.name}
                       </Link>
                       {company.archivedAt && (
@@ -303,11 +301,9 @@ export function CompaniesList() {
                       {company.domain ?? "—"}
                     </td>
                     <td className="max-w-56 px-4 py-3 [overflow-wrap:anywhere]">
-                      {company.ownerName ? (
-                        `${company.ownerName}${company.ownerMembershipId === me?.membershipId ? " (you)" : ""}`
-                      ) : (
-                        <Badge>Unassigned</Badge>
-                      )}
+                      <OwnerName
+                        name={company.ownerName && `${company.ownerName}${company.ownerMembershipId === me?.membershipId ? " (you)" : ""}`}
+                      />
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-ink-muted">{dateFormat.format(new Date(company.updatedAt))}</td>
                     <td className="px-2 py-2">{rowMenu(company)}</td>
@@ -316,11 +312,11 @@ export function CompaniesList() {
               </tbody>
             </table>
           </section>
-          <ul aria-busy={page.isPlaceholderData || undefined} aria-label="Companies" className={cn("m-0 grid list-none overflow-hidden rounded-control border border-border-subtle p-0 md:hidden", page.isPlaceholderData && "opacity-60")}>
+          <ul aria-busy={page.isPlaceholderData || undefined} aria-label="Companies" className={cn("m-0 grid list-none overflow-hidden rounded-surface border border-border-subtle bg-surface p-0 md:hidden", page.isPlaceholderData && "opacity-60")}>
             {companies.map((company) => (
               <li key={company.id} className="flex items-start gap-2 border-t border-border-subtle px-4 py-3 first:border-t-0">
                 <div className="grid min-w-0 flex-1 gap-0.5">
-                  <Link href={`/w/${workspaceId}/companies/${company.id}`} className="font-medium [overflow-wrap:anywhere]">
+                  <Link href={`/w/${workspaceId}/companies/${company.id}`} className="record-link">
                     {company.name}
                   </Link>
                   <span className="text-sm text-ink-muted [overflow-wrap:anywhere]">
@@ -349,7 +345,7 @@ export function CompaniesList() {
                   id="companies-page-size"
                   value={filters.limit}
                   onChange={(event) => setFilters({ limit: Number(event.target.value) as PageSize })}
-                  className="h-10 cursor-pointer rounded-control border border-border bg-surface px-2 font-sans text-sm text-ink"
+                  className="h-(--control-height) cursor-pointer rounded-control border border-border bg-surface px-2 font-sans text-sm text-ink"
                 >
                   {pageSizes.map((size) => (
                     <option key={size} value={size}>
@@ -420,8 +416,8 @@ function EmptyState({
     },
   }[kind];
   return (
-    <div className="grid justify-items-center gap-2 rounded-control border border-dashed border-border-subtle px-6 py-10 text-center">
-      <Building2 className="size-7 text-ink-subtle" aria-hidden="true" />
+    <div className="grid justify-items-center gap-2 rounded-surface border border-border-subtle bg-surface px-6 py-10 text-center">
+      <Building2 className="box-content size-5 rounded-control border border-border-subtle bg-surface-subtle p-2.5 text-ink-subtle" aria-hidden="true" />
       <h2 className="m-0 text-base font-semibold text-ink [overflow-wrap:anywhere]">{content.title}</h2>
       <p className="m-0 max-w-md text-sm text-ink-muted">{content.text}</p>
       <div className="mt-2">

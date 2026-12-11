@@ -95,7 +95,7 @@ export function ActivityTimeline({ target }: { target: ActivityTarget }) {
   );
   if (!membership.data || !settings.data) {
     return (
-      <section aria-labelledby="activity-heading" aria-busy="true" className="grid gap-4 rounded-control border border-border-subtle p-5">
+      <section aria-labelledby="activity-heading" aria-busy="true" className="grid gap-4 rounded-surface border border-border-subtle bg-surface p-5">
         <LoadingStatus label="Loading activity" />
         {heading}
         <Skeleton className="h-28" />
@@ -113,7 +113,7 @@ export function ActivityTimeline({ target }: { target: ActivityTarget }) {
   const archiving = items.find((activity) => activity.id === archivingId) ?? null;
 
   return (
-    <section aria-labelledby="activity-heading" className="grid min-w-0 gap-4 rounded-control border border-border-subtle p-5">
+    <section aria-labelledby="activity-heading" className="grid min-w-0 gap-4 rounded-surface border border-border-subtle bg-surface p-5">
       {heading}
       {can("activities.log") && <QuickLog workspaceId={workspaceId} target={target} zone={zone} onLogged={() => setToast("Activity logged.")} />}
       {failure === "refresh" && <RefreshFailure requestId={failureReference(timeline.error)} onRetry={() => void timeline.refetch()} />}
@@ -126,20 +126,27 @@ export function ActivityTimeline({ target }: { target: ActivityTarget }) {
       ) : !timeline.data ? (
         <div className="grid gap-3" aria-busy="true">
           <LoadingStatus label="Loading activities" />
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="flex gap-3">
+              <Skeleton className="size-8 shrink-0 rounded-full" />
+              <div className="grid flex-1 gap-2 pt-1">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-3 w-1/3" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <>
           {/* BR-ENG-022: the server composed from at most 500 related records and says when there were more. */}
           {truncated && (
-            <p role="note" className="m-0 flex items-start gap-2 rounded-control border border-border-subtle bg-surface-subtle p-3 text-sm text-ink-muted">
+            <p role="note" className="m-0 flex items-start gap-2 rounded-control bg-info-tint px-4 py-3 text-sm text-ink [&>svg]:text-info">
               <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>Some related history is not shown. This timeline includes activity from up to 500 related records.</span>
             </p>
           )}
           {items.length === 0 ? (
-            <p className="m-0 rounded-control border border-dashed border-border-subtle px-4 py-6 text-center text-sm text-ink-muted">
+            <p className="m-0 rounded-control bg-surface-subtle px-4 py-6 text-center text-sm text-ink-muted">
               No activity yet. Log the first call or note.
             </p>
           ) : (
@@ -237,20 +244,21 @@ function ActivityItem({
   // Logged on another record than the one whose page this is: say which kind, and link to it.
   const related = activity.target.type !== root.type || activity.target.id !== root.id ? relatedRecord[activity.target.type] : null;
   return (
-    <li className="flex min-w-0 gap-3 border-t border-border-subtle py-4 first:border-t-0 first:pt-0">
-      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-surface-subtle text-ink-muted" aria-hidden="true">
+    <li className="relative flex min-w-0 gap-3 pb-5 last:pb-0 before:absolute before:top-9 before:bottom-1 before:left-4 before:w-px before:-translate-x-1/2 before:bg-border-subtle last:before:hidden">
+      <span className="relative grid size-8 shrink-0 place-items-center rounded-full border border-border-subtle bg-surface text-ink-muted" aria-hidden="true">
         <Icon className="size-4" />
       </span>
-      <div className="grid min-w-0 flex-1 gap-1">
+      <div className="grid min-w-0 flex-1 gap-1 pt-1">
         <div className="flex min-w-0 items-start justify-between gap-2">
           <p className="m-0 min-w-0 text-sm [overflow-wrap:anywhere]">
-            <span className="font-medium text-ink-muted">{typeLabel[activity.type]} · </span>
-            <span className="font-semibold text-ink">{activity.subject}</span>
+            <span className="font-semibold text-ink">{typeLabel[activity.type]}</span>
+            <span className="text-ink-subtle" aria-hidden="true">{" · "}</span>
+            <span className="text-ink">{activity.subject}</span>
           </p>
           {(canEdit || canArchive) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="-mt-1 size-8" aria-label={`Actions for ${activity.subject}`}>
+                <Button variant="ghost" size="icon" className="-mt-1.5 size-8" aria-label={`Actions for ${activity.subject}`}>
                   <Ellipsis aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
@@ -265,7 +273,7 @@ function ActivityItem({
             </DropdownMenu>
           )}
         </div>
-        <p className="m-0 text-xs text-ink-muted [overflow-wrap:anywhere]">
+        <p className="m-0 text-meta text-ink-subtle [overflow-wrap:anywhere]">
           {activity.authorName}
           {mine && " (you)"} · <time dateTime={activity.occurredAt}>{formatInZone(activity.occurredAt, zone)}</time>
         </p>
@@ -280,7 +288,7 @@ function ActivityItem({
         )}
         {description !== null && (
           <>
-            <p id={descriptionId} className={cn("m-0 text-sm whitespace-pre-line text-ink [overflow-wrap:anywhere]", !expanded && "line-clamp-3")}>
+            <p id={descriptionId} className={cn("m-0 mt-0.5 text-sm whitespace-pre-line text-ink-muted [overflow-wrap:anywhere]", !expanded && "line-clamp-3")}>
               {description}
             </p>
             {long && (
@@ -290,7 +298,7 @@ function ActivityItem({
                   aria-expanded={expanded}
                   aria-controls={descriptionId}
                   onClick={() => setExpanded((open) => !open)}
-                  className="cursor-pointer border-0 bg-transparent p-0 font-sans text-sm font-medium text-action hover:underline"
+                  className="cursor-pointer border-0 bg-transparent p-0 font-sans text-meta font-medium text-action hover:underline"
                 >
                   {expanded ? "Show less" : "Show more"}
                 </button>
@@ -309,7 +317,7 @@ function TypeTabs({ name, value, onChange, disabled }: { name: string; value: Ac
     <fieldset className="m-0 min-w-0 border-0 p-0" disabled={disabled}>
       <legend className="sr-only">Activity type</legend>
       {/* Two by two on narrow screens, so no label is squeezed onto its icon; one row from md up. */}
-      <div className="grid grid-cols-2 gap-1 rounded-control border border-border-subtle bg-surface-subtle p-1 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-0.5 rounded-control bg-surface-muted p-0.5 md:inline-grid md:grid-cols-4">
         {activityTypes.map((type) => {
           const Icon = typeIcon[type];
           const checked = type === value;
@@ -317,9 +325,9 @@ function TypeTabs({ name, value, onChange, disabled }: { name: string; value: Ac
             <label
               key={type}
               className={cn(
-                "inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-transparent px-3 text-sm font-medium text-ink-muted hover:text-ink",
+                "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-inline px-3 text-meta font-medium text-ink-muted transition-colors duration-(--motion-fast) ease-standard hover:text-ink motion-reduce:transition-none max-md:h-10",
                 "has-[:focus-visible]:[outline:var(--focus-ring)] has-[:focus-visible]:[outline-offset:var(--focus-offset)]",
-                checked && "border-border-subtle bg-surface text-ink",
+                checked && "bg-surface text-ink shadow-[0_0_0_1px_var(--border-subtle)]",
               )}
             >
               <input type="radio" name={name} value={type} checked={checked} onChange={() => onChange(type)} className="sr-only" />
@@ -336,8 +344,8 @@ function TypeTabs({ name, value, onChange, disabled }: { name: string; value: Ac
 function DescriptionField({ id, value, error, onChange }: { id: string; value: string; error?: string | undefined; onChange: (value: string) => void }) {
   const length = Array.from(value.replace(/\r\n?/g, "\n").trim()).length;
   return (
-    <div className="grid gap-2">
-      <label htmlFor={id} className="text-sm font-semibold">
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="text-meta font-medium text-ink">
         Description
       </label>
       <textarea
@@ -347,14 +355,14 @@ function DescriptionField({ id, value, error, onChange }: { id: string; value: s
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : `${id}-hint`}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-20 w-full min-w-0 resize-y rounded-control border border-border bg-surface px-3 py-2 font-sans text-[length:inherit] text-ink hover:border-ink-muted aria-invalid:border-danger"
+        className="min-h-20 w-full min-w-0 resize-y rounded-control border border-border bg-surface px-3 py-2 font-sans text-[length:inherit] leading-normal text-ink transition-colors duration-(--motion-fast) ease-standard hover:border-ink-muted aria-invalid:border-danger motion-reduce:transition-none"
       />
       {error ? (
-        <span role="alert" id={`${id}-error`} className="text-sm text-danger">
+        <span role="alert" id={`${id}-error`} className="text-meta text-danger">
           {error}
         </span>
       ) : (
-        <span id={`${id}-hint`} className="flex justify-between gap-3 text-sm text-ink-muted">
+        <span id={`${id}-hint`} className="flex justify-between gap-3 text-meta text-ink-subtle tabular-nums">
           <span>Optional. Plain text; line breaks are kept.</span>
           <span className={length > 5000 ? "shrink-0 whitespace-nowrap text-danger" : "shrink-0 whitespace-nowrap"}>{length} / 5000</span>
         </span>
@@ -407,38 +415,41 @@ function QuickLog({ workspaceId, target, zone, onLogged }: { workspaceId: string
   };
 
   return (
-    <form noValidate aria-labelledby="quick-log-heading" className="grid gap-4 rounded-control bg-surface-subtle p-4" onSubmit={submit}>
+    <form noValidate aria-labelledby="quick-log-heading" className="grid gap-4 border-b border-border-subtle pb-5" onSubmit={submit}>
       <h3 id="quick-log-heading" className="m-0 text-sm font-semibold">
         Log activity
       </h3>
       {problem && <ErrorState tone={problem.stale ? "warning" : "danger"} message={problem.message} requestId={problem.requestId} />}
       <fieldset disabled={log.isPending} className="m-0 grid min-w-0 gap-4 border-0 p-0">
         <TypeTabs name="quick-log-type" value={type} onChange={setType} />
-        <FormField
-          ref={subjectRef}
-          id="quick-log-subject"
-          label="Subject"
-          required
-          autoComplete="off"
-          value={fields.subject}
-          error={errors.subject}
-          onChange={(event) => set("subject", event.target.value)}
-        />
+        {/* Subject and time side by side from 768 px, as one line of what happened and when. */}
+        <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_15rem]">
+          <FormField
+            ref={subjectRef}
+            id="quick-log-subject"
+            label="Subject"
+            required
+            autoComplete="off"
+            value={fields.subject}
+            error={errors.subject}
+            onChange={(event) => set("subject", event.target.value)}
+          />
+          <FormField
+            id="quick-log-when"
+            label="When"
+            type="datetime-local"
+            value={fields.when}
+            error={errors.when}
+            hint={`${whenTouched ? "" : "Now, unless you change it. "}Time zone: ${zoneAbbreviation(zone)} (${zone.replaceAll("_", " ")}).`}
+            onChange={(event) => {
+              set("when", event.target.value);
+              setWhenTouched(true);
+            }}
+          />
+        </div>
         <DescriptionField id="quick-log-description" value={fields.description} error={errors.description} onChange={(value) => set("description", value)} />
-        <FormField
-          id="quick-log-when"
-          label="When"
-          type="datetime-local"
-          value={fields.when}
-          error={errors.when}
-          hint={`${whenTouched ? "" : "Now, unless you change it. "}Time zone: ${zoneAbbreviation(zone)} (${zone.replaceAll("_", " ")}).`}
-          onChange={(event) => {
-            set("when", event.target.value);
-            setWhenTouched(true);
-          }}
-        />
       </fieldset>
-      <div>
+      <div className="flex justify-end">
         <Button type="submit" variant="primary" pending={log.isPending} pendingLabel="Logging…">
           Log {typeLabel[type].toLowerCase()}
         </Button>

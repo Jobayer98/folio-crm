@@ -10,7 +10,7 @@ import { SelectField } from "../../components/shared/select-field";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { Skeleton } from "../../components/ui/skeleton";
-import { CompanyPicker, ContactPicker } from "../customers/public";
+import { CompanyHints, CompanyPicker, ContactPicker, companyHintInput } from "../customers/public";
 import { usePipelines } from "../sales/public";
 import { ApiFailure, failureMessage, failureReference, failureScope, useWorkspaceSettings } from "../tenancy/public";
 import { leadsApi, type ConvertLeadBody, type Lead, type LeadConversion } from "./api";
@@ -154,6 +154,7 @@ export function ConvertLeadDialog({
         const path = issue.path.map(String).join(".");
         found[path] ??= issue.message;
       }
+      if (found["deal.amount"] && !deal.amount.trim()) found["deal.amount"] = "Enter an amount.";
       setErrors(found);
       const first = Object.keys(found)[0];
       if (first) document.getElementById(fieldId[first] ?? "")?.focus();
@@ -250,7 +251,7 @@ export function ConvertLeadDialog({
                     className="m-0 grid min-w-0 gap-4 border-0 p-0 md:col-span-2 md:grid-cols-2"
                     aria-describedby={errors["contact.fields.emailOrPhone"] ? "convert-method-error" : "convert-method-hint"}
                   >
-                    <legend className="label-required mb-2 p-0 text-sm font-semibold">Email or phone</legend>
+                    <legend className="label-required mb-2 p-0 text-meta font-medium text-ink">Email or phone</legend>
                     <FormField
                       id="convert-email"
                       label="Email"
@@ -330,6 +331,7 @@ export function ConvertLeadDialog({
                   hint={contactMode === "create" ? "The new contact is linked to this company." : undefined}
                 />
               )}
+              {companyMode === "create" && <CompanyHints workspaceId={workspaceId} input={open ? companyHintInput(companyName, "") : null} />}
               {companyMode === "reuse" && (
                 <CompanyPicker
                   workspaceId={workspaceId}

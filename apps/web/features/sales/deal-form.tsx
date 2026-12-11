@@ -42,6 +42,7 @@ const SELF = "";
 
 const rule = (field: keyof typeof dealFieldRules, optional = false) => (value: string) => {
   if (optional && !value.trim()) return true;
+  if (field === "amount" && !value.trim()) return "Enter an amount.";
   const result = dealFieldRules[field].safeParse(value);
   return result.success || (result.error.issues[0]?.message ?? "Check this field.");
 };
@@ -227,6 +228,7 @@ export function DealFormDialog({
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent
         title={editing ? "Edit deal" : "New deal"}
+        unsaved={Object.keys(dirtyFields).length > 0 || contacts.length > 0}
         description="Fields marked * are required."
         className="w-[min(40rem,calc(100vw-2rem))] max-md:inset-0 max-md:h-svh max-md:max-h-none max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none"
       >
@@ -383,7 +385,7 @@ function DealContactsField({
   const full = contacts.length >= dealContactLimit;
   return (
     <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0" aria-describedby={error ? "deal-contacts-error" : undefined}>
-      <legend className="mb-2 p-0 text-sm font-semibold">Contacts</legend>
+      <legend className="mb-2 p-0 text-meta font-medium text-ink">Contacts</legend>
       {contacts.length > 0 && (
         <ul className="m-0 grid list-none gap-2 p-0">
           {contacts.map((contact) => (

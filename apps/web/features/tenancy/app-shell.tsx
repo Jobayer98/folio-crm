@@ -33,8 +33,10 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "../../components/
 import { Skeleton } from "../../components/ui/skeleton";
 import { Tooltip, TooltipProvider } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
+import { isRecordId } from "../../lib/record-id";
 import { authReference } from "../auth/public";
 import { ApiFailure, failureMessage, failureReference, failureScope } from "./api";
+import { rememberWorkspace } from "./entry";
 import { useMembership } from "./queries";
 import { useSession } from "./session";
 import { WorkspaceSwitcher } from "./workspace-switcher";
@@ -127,10 +129,10 @@ function Navigation({
   const pathname = usePathname();
   if (!permissions) {
     return (
-      <div className="grid gap-0.5 px-2" aria-busy="true">
-        <Skeleton className="h-10" />
-        <Skeleton className="h-10" />
-        <Skeleton className="h-10" />
+      <div className="grid gap-1 px-3 pt-4" aria-busy="true">
+        <Skeleton className="h-8 rounded-control" />
+        <Skeleton className="h-8 rounded-control" />
+        <Skeleton className="h-8 rounded-control" />
       </div>
     );
   }
@@ -139,7 +141,7 @@ function Navigation({
     .map((group) => ({ ...group, items: group.items.filter((item) => !item.permission || permissions.includes(item.permission)) }))
     .filter((group) => group.items.length > 0);
   return (
-    <nav aria-label="Workspace" className="grid gap-0.5 px-2 pb-2">
+    <nav aria-label="Workspace" className="grid gap-0.5 px-3 pb-3">
       {groups.map((group, index) => (
         <div key={group.id} className="grid">
           {/* Collapsed, the heading takes no height and the group adds no gap, so every icon is the same 2 px apart. */}
@@ -153,8 +155,8 @@ function Navigation({
               <p
                 id={`nav-group-${group.id}`}
                 className={cn(
-                  "m-0 truncate px-3.75 pb-1 text-xs font-semibold tracking-wide text-ink-subtle uppercase",
-                  index === 0 ? "pt-1" : "pt-4",
+                  "m-0 truncate px-3 pb-1.5 text-xs text-ink-subtle",
+                  index === 0 ? "pt-2" : "pt-5",
                 )}
               >
                 {group.label}
@@ -173,11 +175,12 @@ function Navigation({
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex h-10 min-w-0 shrink-0 items-center gap-3 rounded-item px-3.75 text-sm font-medium text-ink-muted no-underline transition-colors duration-(--motion-fast) ease-standard hover:bg-surface-muted hover:text-ink motion-reduce:transition-none",
-                        active && "bg-action-tint text-action hover:bg-action-tint hover:text-action",
+                        "flex h-8 min-w-0 shrink-0 items-center gap-3 rounded-control px-3 text-sm font-medium text-ink-muted no-underline transition-colors duration-(--motion-fast) ease-standard hover:bg-surface-muted hover:text-ink motion-reduce:transition-none max-md:h-10",
+                        active &&
+                          "bg-surface text-ink shadow-[0_0_0_1px_var(--border-subtle)] hover:bg-surface hover:text-ink [&>svg]:text-action",
                       )}
                     >
-                      <Icon className="size-4.5 shrink-0" aria-hidden="true" />
+                      <Icon className="size-4 shrink-0" aria-hidden="true" />
                       <SidebarLabel hidden={collapsed}>{item.label}</SidebarLabel>
                     </Link>
                   </Tooltip>
@@ -232,7 +235,7 @@ function UserMenu() {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Account: ${identity.name}`}
-          className="shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0 [&>span]:transition-colors [&>span]:duration-(--motion-fast) hover:[&>span]:border-border aria-expanded:[&>span]:border-border motion-reduce:[&>span]:transition-none"
+          className="shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0 [&>span]:transition-shadow [&>span]:duration-(--motion-fast) hover:[&>span]:shadow-[0_0_0_2px_var(--border-subtle)] aria-expanded:[&>span]:shadow-[0_0_0_2px_var(--border-subtle)] motion-reduce:[&>span]:transition-none"
         >
           <Avatar name={identity.name} />
         </DropdownMenuTrigger>
@@ -242,7 +245,7 @@ function UserMenu() {
             <Avatar name={identity.name} size="md" />
             <span className="grid min-w-0">
               <span className="line-clamp-2 text-sm font-semibold text-ink [overflow-wrap:anywhere]">{identity.name}</span>
-              <span className="text-sm text-ink-muted [overflow-wrap:anywhere]">{identity.email}</span>
+              <span className="text-meta text-ink-subtle [overflow-wrap:anywhere]">{identity.email}</span>
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -280,14 +283,14 @@ function Breadcrumb({ pathname, workspaceId }: { pathname: string; workspaceId: 
   }
   return (
     <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-      <ol className="m-0 flex min-w-0 list-none items-center gap-1.5 p-0 text-sm">
+      <ol className="m-0 flex min-w-0 list-none items-center gap-1 p-0 text-meta">
         {trail.map((crumb, index) => {
           const last = index === trail.length - 1;
           const afterGroup = trail[index - 1]?.group;
           return (
-            <li key={crumb.label} className={cn("flex min-w-0 items-center gap-1.5", !last && "shrink-0", crumb.group && "max-md:hidden")}>
+            <li key={crumb.label} className={cn("flex min-w-0 items-center gap-1", !last && "shrink-0", crumb.group && "max-md:hidden")}>
               {index > 0 && (
-                <ChevronRight className={cn("size-4 shrink-0 text-ink-subtle", afterGroup && "max-md:hidden")} aria-hidden="true" />
+                <ChevronRight className={cn("size-3 shrink-0 text-ink-subtle", afterGroup && "max-md:hidden")} aria-hidden="true" />
               )}
               {crumb.href ? (
                 <Link
@@ -297,7 +300,7 @@ function Breadcrumb({ pathname, workspaceId }: { pathname: string; workspaceId: 
                   {crumb.label}
                 </Link>
               ) : (
-                <span aria-current={last ? "page" : undefined} className={cn("truncate", last ? "font-semibold text-ink" : "text-ink-muted")}>
+                <span aria-current={last ? "page" : undefined} className={cn("truncate", last ? "font-medium text-ink" : "text-ink-subtle")}>
                   {crumb.label}
                 </span>
               )}
@@ -352,6 +355,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [switching, startSwitch] = useTransition();
   const switchTo = (id: string) => startSwitch(() => router.push(`/w/${id}`));
 
+  // Only a workspace the user could actually open is remembered for the next sign-in.
+  const { identity } = useSession();
+  const opened = Boolean(membership.data);
+  useEffect(() => {
+    if (opened) rememberWorkspace(identity.id, workspaceId);
+  }, [opened, identity.id, workspaceId]);
+
   // Switching workspace cancels in-flight requests for the previous one and drops its data.
   useEffect(() => {
     const other = (key: readonly unknown[]) => key[2] === "workspace" && key[3] !== workspaceId;
@@ -359,9 +369,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     client.removeQueries({ predicate: (query) => other(query.queryKey) });
   }, [client, workspaceId]);
 
-  if (membership.error instanceof ApiFailure && membership.error.status === 404) {
+  if (!isRecordId(workspaceId) || (membership.error instanceof ApiFailure && membership.error.status === 404)) {
     return (
-      <main className="grid min-h-svh place-items-center bg-surface-subtle p-6">
+      <main className="grid min-h-svh place-items-center bg-surface-subtle p-6 text-sm">
         <div className="grid max-w-md gap-4 text-center">
           <h1 className="m-0 text-xl font-semibold text-ink">This workspace is not available</h1>
           <p className="m-0 text-sm text-ink-muted">
@@ -380,7 +390,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const permissions = membership.data?.permissions;
   const sidebar = (mobile: boolean) => (
     <>
-      <div className="px-2 pt-3 pb-2">
+      <div className="px-3 pt-3 pb-1">
         <WorkspaceSwitcher
           workspaceId={workspaceId}
           collapsed={collapsed && !mobile}
@@ -413,11 +423,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="sticky top-0 hidden h-svh flex-col overflow-x-hidden border-r border-border-subtle bg-surface-subtle md:flex"
         >
           {sidebar(false)}
-          <div className="shrink-0 border-t border-border-subtle p-2">
+          <div className="shrink-0 border-t border-border-subtle p-3">
             <Tooltip label="Expand sidebar" disabled={!collapsed}>
               <Button
                 variant="ghost"
-                className="w-full justify-start px-4"
+                size="sm"
+                className="w-full justify-start gap-3 px-3 text-sm"
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                 aria-expanded={!collapsed}
                 onClick={() => {
@@ -432,7 +443,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
         <div className="flex min-w-0 flex-col">
-          <header className="sticky top-0 z-sticky flex h-header items-center gap-3 border-b border-border-subtle bg-surface px-4 lg:px-8">
+          <header className="sticky top-0 z-sticky flex h-header items-center gap-3 border-b border-border-subtle bg-surface px-4 md:px-6 lg:px-8">
             <Sheet open={drawer} onOpenChange={setDrawer}>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="-ml-2 md:hidden" aria-label="Open navigation">
@@ -447,7 +458,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Breadcrumb pathname={pathname} workspaceId={workspaceId} />
             <UserMenu />
           </header>
-          <main className="min-w-0 flex-1 px-4 py-6 md:px-6 lg:px-8 lg:py-8">
+          <main className="min-w-0 flex-1 px-4 pt-6 pb-12 md:px-6 lg:px-8 lg:pt-7">
             {failureScope(membership) === "refresh" && (
               <RefreshFailure requestId={failureReference(membership.error)} onRetry={() => void membership.refetch()} />
             )}

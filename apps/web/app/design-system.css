@@ -1,30 +1,64 @@
 :root {
   color-scheme: light;
-  --surface: #fff;
-  --surface-muted: #f0f4fa;
-  --brand-panel: #0a1d39;
+  /*
+   * Cool gray and near-white, one deep blue for action, selection and focus; green only for success and teal for
+   * information, so neither reads as the accent. Every pair below meets WCAG AA for its use.
+   */
+  --surface: #fdfdfe;          /* panels, tables, dialogs, the main column */
+  --surface-subtle: #f5f5f7;   /* the canvas: sidebar, board columns, quiet wells, row hover */
+  --surface-muted: #ededf0;    /* pressed states, skeletons, neutral badges */
+  --ink: #1c1d22;              /* 16.6:1 on surface */
+  --ink-muted: #4b4e58;        /* secondary text, 8.2:1 */
+  --ink-subtle: #62656f;       /* tertiary text and icons, 5.7:1 on surface, 5.3:1 on the canvas */
+  --on-brand: #fcfdff;
+  --action: #1f4fd1;           /* 6.7:1 with white */
+  --action-hover: #1a43b3;
+  --action-active: #163893;
+  --action-disabled: #62656f;
+  --action-tint: #eaf0fd;
+  --action-ink: #1b45b8;       /* accent text on its tint, 7.1:1 */
+  --border: #8b8e99;           /* control outlines, 3.2:1 on surface */
+  --border-subtle: #e3e3e8;    /* dividers and panel edges, decorative */
+  --info: #0e6377;
+  --info-tint: #e2f3f6;
+  --success: #17694a;
+  --success-tint: #e2f2ea;
+  --warning: #8a5300;
+  --warning-tint: #fbefd9;
+  --danger: #a1232e;
+  --danger-tint: #fbe8e9;
+  --scrim: rgb(28 29 34 / 0.42);
+  /* Sign-in pages: the accent at its deepest, with its own text tones (7.4:1 for the secondary one). */
+  --brand-panel: #163893;
+  --brand-ink: #fcfdff;
+  --brand-ink-muted: #cdd8f7;
+  --brand-line: #3352ad;
+  /*
+   * The Folio logo keeps its own colours whatever the theme does: the navy tile, the blue mark and its paper fold.
+   * Nothing else uses these.
+   */
+  --logo-tile: #0a1d39;
   --brand-mark: #1178ff;
   --brand-paper: #e7f1ff;
-  --ink: #0b203e;
-  --ink-muted: #506079;
-  --on-brand: #fff;
-  --action: #0848d7;
-  --action-hover: #063ab2;
-  --action-active: #072e84;
-  --action-disabled: #546683;
-  --danger: #a12636;
-  --border: #8390a3;
-  --focus-ring: 3px solid #175fe5;
-  --focus-offset: 3px;
-  --radius-control: 8px;
+  /* 3 px, stronger than the mockups' 2 px: keyboard focus must stand out on dense tables and the canvas. */
+  --focus-ring: 3px solid #1f4fd1;
+  --focus-offset: 2px;
+  /* One radius per nesting level: inline marks, controls, surfaces. */
+  --radius-inline: 4px;
+  --radius-control: 6px;
+  --radius-item: 6px;
+  --radius-surface: 10px;
+  /* Auth and phone forms use the 44 px control; the app's toolbars and forms use 36 px. */
   --control-height: 2.75rem;
-  --font-ui: Inter, system-ui, sans-serif;
+  --control-md: 2.25rem;
+  --control-sm: 2rem;
+  --font-ui: var(--font-plex), "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --text-small: .875rem;
   --text-body: 1rem;
   /* Auth and onboarding page headings: 28 px on phones up to 32 px on wide screens. */
   --text-heading: clamp(1.75rem, 1.5rem + 0.75vw, 2rem);
-  --weight-label: 600;
-  --weight-heading: 700;
+  --weight-label: 500;
+  --weight-heading: 600;
   --space-1: .25rem;
   --space-2: .5rem;
   --space-3: .75rem;
@@ -33,32 +67,28 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
   --space-10: 2.5rem;
-  /* Auth and onboarding form column: 26rem = 416 px at the default root size. */
-  --form-width: 26rem;
+  --space-12: 3rem;
+  /* Auth and onboarding form column: 25rem = 400 px at the default root size. */
+  --form-width: 25rem;
   --motion-control: var(--motion-fast);
   --elevation-flat: none;
   --layer-control: 1;
-  /* Application shell. */
-  --surface-subtle: #f7f9fc;
-  --border-subtle: #dde3ec;
-  --ink-subtle: #5f6e85;
-  --action-tint: #e8effd;
-  --success: #13653f;
-  --success-tint: #e6f4ec;
-  --danger-tint: #fbeaec;
-  --warning: #8a5300;
-  --warning-tint: #fdf3e1;
-  --elevation-overlay: 0 8px 24px rgb(11 32 62 / .12), 0 1px 3px rgb(11 32 62 / .08);
+  /* Elevation only for what floats: menus, dialogs, toasts, a dragged card. */
+  --elevation-overlay: 0 1px 2px rgb(28 29 34 / 0.06), 0 8px 24px rgb(28 29 34 / 0.12);
+  --elevation-drag: 0 2px 4px rgb(28 29 34 / 0.08), 0 12px 32px rgb(28 29 34 / 0.18);
+  /* Application shell and the three page measures: forms and settings, records, work surfaces. */
   --sidebar-width: 15rem;
   --sidebar-collapsed: 4rem;
   --header-height: 3.5rem;
   --content-width: 45rem;
+  --record-width: 75rem;
+  --work-width: 100rem;
+  --rail-width: 21.25rem;
   --layer-sticky: 10;
   --layer-overlay: 40;
   --layer-popover: 50;
   --layer-toast: 60;
   --layer-tooltip: 70;
-  --radius-item: 6px;
   /*
    * Motion scale. Small interactions (hover, tooltip) use fast; focus rings, menus and popovers quick; dialogs,
    * backdrops and toasts normal; the sidebar and drawer slow. Entering surfaces decelerate, leaving ones accelerate.
@@ -73,18 +103,33 @@
   --motion-surface: var(--motion-normal);
 }
 
+/*
+ * Controls are 36 px in the app from 768 px and 44 px on phones and on the screens before a workspace, which are
+ * touch-first and form-only. Every input, select, picker and button height reads this one value.
+ */
+@media (min-width: 48rem) {
+  :root { --control-height: var(--control-md); }
+}
+.auth-screen { --control-height: 2.75rem; }
 *, ::before, ::after { box-sizing: border-box; }
 body {
   margin: 0;
   color: var(--ink);
   background: var(--surface);
   font: 400 var(--text-body) / 1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
 }
 :focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-a { color: var(--action); text-underline-offset: .16em; }
+a { color: var(--action); text-underline-offset: .18em; text-decoration-thickness: 1px; }
 a:hover { color: var(--action-hover); }
 a:active { color: var(--action-active); }
 [role="alert"] { color: var(--danger); }
+/* iOS zooms into any focused field under 16 px; phones get 16 px fields so focusing one never jumps the page. */
+@media (max-width: 47.99rem) {
+  input, select, textarea { font-size: max(1rem, 1em); }
+}
 .primary-action, .secondary-action, .field input, .password-toggle {
   box-sizing: border-box;
   min-height: var(--control-height);
@@ -124,6 +169,9 @@ a:active { color: var(--action-active); }
 .secondary-action:disabled { color: var(--ink-muted); cursor: wait; }
 .field { display: grid; gap: var(--space-2); min-width: 0; align-content: start; }
 .field label { font-size: var(--text-small); font-weight: var(--weight-label); }
+/* In the app (outside the screens before a workspace) labels, hints and messages are 13 px, fields 6 px from them. */
+.field:not(.auth-screen .field) { gap: 0.375rem; }
+.field:not(.auth-screen .field) :is(label, .field-hint, [role="alert"]) { font-size: 0.8125rem; }
 /* A label with an end-aligned action on the same row ("Forgot password?"). */
 .field-label-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); }
 .field-label-row a { font-size: var(--text-small); font-weight: var(--weight-label); }
@@ -174,9 +222,73 @@ a:active { color: var(--action-active); }
   animation: button-spin 0.8s linear infinite;
 }
 @keyframes button-spin { to { transform: rotate(1turn); } }
+/*
+ * Skeleton shimmer: one compositor-only transform on a pseudo-element, so many placeholders cost no layout or paint
+ * work per frame. Off under reduced motion.
+ */
+.skeleton { position: relative; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--surface-subtle), transparent);
+    transform: translateX(-100%);
+    animation: skeleton-shimmer 1.4s var(--ease-standard) infinite;
+  }
+}
+@keyframes skeleton-shimmer { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) {
   .primary-action, .secondary-action { transition: none; }
   .button-spinner { animation: none; }
+}
+
+/*
+ * Shared compositions that many features repeat. Segmented control: a short set of mutually exclusive views or
+ * filters (Active, Archived, All; List, Board). The current item is marked with aria-pressed or aria-current.
+ */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  min-width: 0;
+  width: fit-content;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+}
+.segmented-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: calc(var(--control-height) - 4px);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-inline);
+  background: transparent;
+  color: var(--ink-muted);
+  font: 500 0.8125rem / 1 var(--font-ui);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+}
+.segmented-item svg { width: 1rem; height: 1rem; flex: none; }
+.segmented-item:hover { color: var(--ink); }
+.segmented-item:is([aria-pressed="true"], [aria-current="page"]) {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+}
+/* A record's name in a list or card: reads as text, shows it is a link on hover and focus. */
+.record-link { color: var(--ink); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+.record-link:hover { color: var(--action); text-decoration: underline; }
+/* A secondary link inside a row (the company of a contact): quieter than a record's name. */
+.quiet-link { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.quiet-link:hover { color: var(--action); text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  .segmented-item { transition: none; }
 }
 
 /*

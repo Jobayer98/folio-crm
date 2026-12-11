@@ -13,22 +13,22 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
 import { Tooltip } from "../../components/ui/tooltip";
+import { initials } from "../../components/ui/avatar";
 import { cn } from "../../lib/cn";
 import { failureReference } from "./api";
 import { ownedWorkspaceCap, roleLabel } from "./labels";
 import { useWorkspaces } from "./queries";
 
 export function WorkspaceMark({ name, className }: { name: string; className?: string }) {
-  const initial = Array.from(name.trim())[0]?.toUpperCase() ?? "?";
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-brand-panel text-sm font-semibold text-on-brand",
+        "inline-flex size-7 shrink-0 items-center justify-center rounded-control bg-action text-xs font-semibold text-on-brand",
         className,
       )}
     >
-      {initial}
+      {initials(name, "first-two")}
     </span>
   );
 }
@@ -58,36 +58,31 @@ export function WorkspaceSwitcher({
   // A retry without data puts the query back to pending; the menu stays mounted through it (loading rows, not an
   // unmount), and when the answer replaces the focused "Try again", focus moves to the first usable item.
   const loading = workspaces.isPending;
-  const content = useRef<HTMLDivElement>(null);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
   const retried = useRef(false);
-  const [open, setOpen] = useState(false);
-  // Open on the current workspace, scrolled into view in a long list, rather than on the first row. The menu's portal
-  // mounts and takes its initial focus in the commits after `open` changes, so this waits two frames to follow them.
+  // Open on the current workspace, scrolled into view in a long list, rather than on the first row. This runs after
+  // the commit that mounts the menu, so the menu's own initial focus (a mount effect inside it) has already happened;
+  // a menu opened before the list arrived moves there when the list renders. A retry instead moves to the first
+  // usable item.
   useEffect(() => {
-    if (!open) return;
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => content.current?.querySelector<HTMLElement>('[data-current="true"]')?.focus());
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
-  useEffect(() => {
-    if (loading || !retried.current) return;
+    if (!content || loading) return;
+    const retry = retried.current;
     retried.current = false;
-    content.current?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus();
-  }, [loading]);
+    content.querySelector<HTMLElement>(retry ? '[role="menuitem"]:not([data-disabled])' : '[data-current="true"]')?.focus();
+  }, [content, loading]);
 
   const name = current?.name ?? "Workspace";
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu>
       <Tooltip label={name} disabled={!collapsed}>
         <DropdownMenuTrigger
-          className="flex h-12 w-full min-w-0 cursor-pointer items-center gap-2 rounded-control border border-transparent bg-transparent px-2 text-left font-sans text-ink transition-colors duration-(--motion-fast) ease-standard hover:bg-surface-muted aria-expanded:bg-surface-muted motion-reduce:transition-none"
+          className="flex h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-control border border-transparent bg-transparent px-1.5 text-left font-sans text-ink transition-colors duration-(--motion-fast) ease-standard hover:bg-surface-muted aria-expanded:bg-surface-muted motion-reduce:transition-none"
           aria-label={loading ? "Loading workspaces. Switch workspace" : `Current workspace: ${name}. Switch workspace`}
           aria-busy={loading || undefined}
         >
           {loading ? (
             // Spans, not the Skeleton div, because a button may only contain phrasing content.
-            <span aria-hidden="true" className="size-8 shrink-0 rounded-control bg-surface-muted" />
+            <span aria-hidden="true" className="size-7 shrink-0 rounded-control bg-surface-muted" />
           ) : (
             <WorkspaceMark name={name} />
           )}
@@ -103,7 +98,7 @@ export function WorkspaceSwitcher({
             ) : (
               <span className="grid min-w-0 flex-1">
                 <span className="truncate text-sm font-semibold">{name}</span>
-                {current && <span className="truncate text-xs text-ink-muted">{roleLabel[current.role]}</span>}
+                {current && <span className="truncate text-xs text-ink-subtle">{roleLabel[current.role]}</span>}
               </span>
             )}
             <ChevronsUpDown className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
@@ -111,12 +106,12 @@ export function WorkspaceSwitcher({
         </DropdownMenuTrigger>
       </Tooltip>
       <DropdownMenuContent
-        ref={content}
+        ref={setContent}
         align="start"
         side={collapsed ? "right" : "bottom"}
         className="grid w-72 max-w-[calc(100vw-1rem)] overflow-hidden p-0"
       >
-        <DropdownMenuLabel className="px-3 pt-3 pb-1 font-semibold tracking-wide uppercase">Your workspaces</DropdownMenuLabel>
+        <DropdownMenuLabel className="px-3 pt-3 pb-1">Your workspaces</DropdownMenuLabel>
         {loading ? (
           <div className="grid gap-1 px-2 pb-2" aria-busy="true">
             <LoadingStatus label="Loading workspaces" />

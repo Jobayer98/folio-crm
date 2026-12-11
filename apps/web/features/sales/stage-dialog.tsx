@@ -245,7 +245,7 @@ function StageForm({
           )}
           {lost && (
             <div className="grid gap-2">
-              <label htmlFor="stage-lost-reason" className="label-required text-sm font-semibold">
+              <label htmlFor="stage-lost-reason" className="label-required text-meta font-medium text-ink">
                 Loss reason
               </label>
               <textarea

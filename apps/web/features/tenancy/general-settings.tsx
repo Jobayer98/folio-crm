@@ -48,7 +48,7 @@ export function GeneralSettings() {
   }
   return (
     <div className="grid max-w-content gap-8">
-      <PageHeader title="General" description="Name, currency, time zone and phone defaults for this workspace." />
+      <PageHeader level={2} title="General" description="Name, currency, time zone and phone defaults for this workspace." />
       {scope === "refresh" && <RefreshFailure requestId={failureReference(settings.error)} onRetry={() => void settings.refetch()} />}
       {settings.data && membership.data ? (
         <SettingsForm

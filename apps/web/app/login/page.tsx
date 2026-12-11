@@ -12,6 +12,7 @@ import { AuthFooter, AuthLayout } from "../../features/auth/auth-layout";
 import { fieldChecker, rules } from "../../features/auth/field-check";
 import { announceSessionChange, knownIdentity, loadSession, subscribeSession } from "../../features/auth/session";
 import { authMessage, authReference } from "../../features/auth/transport";
+import { signedInPath } from "../../features/tenancy/entry";
 
 /**
  * Sign in. The form shows at once: the session check runs behind it and only navigates (signed in) or reports a
@@ -103,12 +104,20 @@ export default function Login() {
     }
   };
 
-  // A signed-in user goes straight on: to the invitation they came for, otherwise to workspace entry, which opens the
-  // only workspace, offers the choice among several, or starts onboarding when there is none. The API authorizes each
-  // of those pages again; this is navigation only.
+  // A signed-in user goes straight on: to the invitation they came for, otherwise into their workspace (onboarding
+  // when they have none). The API authorizes each of those pages again; this is navigation only.
   useEffect(() => {
-    if (signedIn && invitation !== undefined)
+    if (!signedIn || invitation === undefined) return;
+    const user = knownIdentity();
+    if (invitation || !user) {
       router.replace(invitation ? `/invitations/accept#token=${invitation}` : "/workspaces");
+      return;
+    }
+    const controller = new AbortController();
+    void signedInPath(user.id, controller.signal).then((path) => {
+      if (!controller.signal.aborted) router.replace(path);
+    });
+    return () => controller.abort();
   }, [signedIn, invitation, router]);
   return (
     <AuthLayout

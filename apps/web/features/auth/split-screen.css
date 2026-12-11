@@ -20,7 +20,7 @@ body:has(.auth-screen) { margin: 0; }
   gap: var(--space-3);
   margin: 0;
   font-size: 1.125rem;
-  font-weight: var(--weight-heading);
+  font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.2;
 }
@@ -30,8 +30,8 @@ body:has(.auth-screen) { margin: 0; }
   flex: none;
   width: 2.25rem;
   aspect-ratio: 1;
-  border-radius: var(--radius-control);
-  background: var(--brand-panel);
+  border-radius: 8px;
+  background: var(--logo-tile);
 }
 .auth-mark { position: relative; width: 62%; aspect-ratio: 1; }
 .auth-mark::before, .auth-mark::after {
@@ -44,27 +44,44 @@ body:has(.auth-screen) { margin: 0; }
 }
 .auth-mark::before { top: 5%; left: 0; background: var(--brand-mark); }
 .auth-mark::after { bottom: 10%; right: 0; background: var(--brand-paper); }
-.auth-message { display: grid; align-self: center; gap: var(--space-4); max-width: 30rem; }
+.auth-message { display: grid; gap: var(--space-4); max-width: 36rem; }
 .auth-message-title {
   margin: 0;
-  font-size: clamp(1.5rem, 0.75rem + 1.6vw, 2.5rem);
+  font-size: clamp(1.75rem, 0.9rem + 1.6vw, 2.25rem);
   font-weight: var(--weight-heading);
-  line-height: 1.15;
-  letter-spacing: -0.025em;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
   overflow-wrap: normal;
+  text-wrap: balance;
 }
-.auth-message-body { margin: 0; color: var(--brand-paper); font-size: 1.0625rem; line-height: 1.55; }
+.auth-message-body { margin: 0; color: var(--brand-ink-muted); font-size: 1.0625rem; line-height: 1.55; }
+/* Shipped highlights: short points, each above a hairline, side by side when there is room. */
 .auth-highlights {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-4) var(--space-6);
   margin: var(--space-4) 0 0;
-  padding: var(--space-6) 0 0;
-  border-top: 1px solid rgb(231 241 255 / 0.16);
+  padding: 0;
   list-style: none;
-  color: var(--brand-paper);
+  color: var(--brand-ink-muted);
+  font-size: var(--text-small);
+  line-height: 1.45;
 }
-.auth-highlights li { display: flex; align-items: flex-start; gap: var(--space-3); }
-.auth-highlights svg { flex: none; width: 1.25rem; height: 1.25rem; margin-top: 0.125rem; color: var(--brand-mark); }
+.auth-highlights li { padding-top: var(--space-4); border-top: 1px solid var(--brand-line); }
+/* The board capture, cut by the panel's right and bottom edges. Decorative: the text beside it says what it shows. */
+.auth-showcase { display: none; }
+@media (width >= 64rem) {
+  .auth-showcase {
+    display: block;
+    align-self: start;
+    width: calc(100% + var(--brand-pad));
+    max-width: none;
+    height: auto;
+    margin: 0 calc(-1 * var(--brand-pad)) calc(-1 * var(--brand-pad)) 0;
+    border-radius: var(--radius-surface) 0 0 0;
+    box-shadow: 0 12px 40px rgb(10 20 60 / 0.35);
+  }
+}
 
 /* Form column */
 .auth-panel {
@@ -81,7 +98,7 @@ body:has(.auth-screen) { margin: 0; }
   font-size: var(--text-heading);
   font-weight: var(--weight-heading);
   line-height: 1.2;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
 }
 .auth-content h1[tabindex="-1"]:focus { outline: none; }
 .auth-intro { margin: var(--space-2) 0 0; color: var(--ink-muted); }
@@ -198,19 +215,34 @@ body:has(.auth-screen) { margin: 0; }
 .password-rule svg { flex: none; width: 1rem; height: 1rem; }
 .password-rule--met { color: var(--success); }
 
+/*
+ * From 768 px the form sits on the left and the deep blue brand panel on the right: 40 % of the width on tablets,
+ * and from 1024 px everything beside a 600 px form column. The panel carries the logo on its own navy tile, exactly
+ * as the compact logo shows it, a headline, the shipped highlights above hairlines and, from 1024 px, a capture of
+ * the deal board cut by the panel's edges.
+ */
 @media (width >= 48rem) {
-  .auth-screen { grid-template-columns: 40% minmax(0, 1fr); grid-template-areas: "brand form"; }
+  .auth-screen { grid-template-columns: minmax(0, 1fr) 40%; grid-template-areas: "form brand"; }
   .auth-brand {
+    --brand-pad: clamp(2rem, 4.5vw, 4rem);
     display: grid;
     grid-area: brand;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-content: start;
     gap: var(--space-10);
-    padding: clamp(2rem, 4vw, 3.5rem);
+    position: sticky;
+    top: 0;
+    /* One viewport tall whatever the form's length: the panel never sets the page height or moves the form. */
+    height: 100svh;
+    min-width: 0;
+    padding: var(--brand-pad);
+    overflow: hidden;
     background: var(--brand-panel);
-    color: var(--on-brand);
+    color: var(--brand-ink);
   }
-  .auth-brand .auth-mark-tile { background: transparent; }
-  .auth-brand .auth-mark { width: 80%; }
-  .auth-panel { grid-area: form; align-content: center; padding: var(--space-10) var(--space-8); }
+  .auth-panel { grid-area: form; align-content: center; justify-items: start; padding: var(--space-10) clamp(2rem, 4.5vw, 4rem); }
   .auth-logo--compact { display: none; }
+}
+@media (width >= 64rem) {
+  .auth-screen { grid-template-columns: minmax(28rem, 37.5rem) minmax(0, 1fr); }
 }

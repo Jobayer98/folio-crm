@@ -2,24 +2,29 @@
 import { dealContactLimit } from "@folio/contracts/sales";
 import { Archive, ChevronLeft, Ellipsis, Star, X } from "lucide-react";
 import Link from "next/link";
-import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useParams, usePathname, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Toast } from "../../components/shared/toast";
+import { Fact, RecordColumns } from "../../components/shared/record-layout";
+import { Person } from "../../components/shared/person";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
+import { isRecordId } from "../../lib/record-id";
+import { useRecordTitle } from "../../lib/title";
+import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { ContactPicker, ReassignDialog } from "../customers/public";
 import { ApiFailure, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
-import { ActivityTimeline } from "../engagement/public";
+import { ActivityTimeline, useTimeline } from "../engagement/public";
 import { dealsApi, type Deal, type DealContact, type DealHistoryEntry } from "./api";
 import { DealFormDialog } from "./deal-form";
-import { categoryLabel, categoryTone, dealFailure, formatMoney } from "./labels";
+import { categoryTone, dealFailure, formatMoney, stageLabel } from "./labels";
 import { useDeal, useDealCommand, useDealHistory, usePipelines } from "./queries";
 import { StageDialog, type StageMode } from "./stage-dialog";
 
@@ -40,10 +45,12 @@ export function DealDetail() {
   const workspaceId = useWorkspaceId();
   const { dealId } = useParams<{ dealId: string }>();
   const deal = useDeal(workspaceId, dealId);
+  // Requested with the record, not after it, so the page fills in one step.
+  useTimeline(workspaceId, { type: "deal", id: dealId });
+  useRecordTitle(deal.data?.title);
   const membership = useMembership(workspaceId);
   const settings = useWorkspaceSettings(workspaceId);
   const pipelines = usePipelines(workspaceId);
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const tab: Tab = params.get("tab") === "history" ? "history" : "overview";
@@ -64,8 +71,8 @@ export function DealDetail() {
   useEffect(() => {
     if (params.get("created") !== "1") return;
     setToast("Deal created.");
-    router.replace(pathname);
-  }, [params, pathname, router]);
+    setUrl(pathname, "replace");
+  }, [params, pathname]);
 
   const back = (
     <Link href={`/w/${workspaceId}/deals`} className="inline-flex items-center gap-1 text-sm font-medium no-underline">
@@ -76,13 +83,13 @@ export function DealDetail() {
 
   const failure = failureScope(deal);
   if (failure === "load") {
-    const missing = deal.error instanceof ApiFailure && deal.error.status === 404;
+    const missing = !isRecordId(dealId) || (deal.error instanceof ApiFailure && deal.error.status === 404);
     const problem = dealFailure(deal.error);
     return (
-      <div className="grid max-w-6xl gap-6">
+      <div className="grid max-w-record gap-6">
         {back}
         {missing ? (
-          <div className="grid justify-items-center gap-2 rounded-control border border-dashed border-border-subtle px-6 py-10 text-center">
+          <div className="grid justify-items-center gap-2 rounded-surface border border-border-subtle bg-surface px-6 py-10 text-center">
             <h1 className="m-0 text-base font-semibold">Deal not found</h1>
             <p className="m-0 text-sm text-ink-muted">It may have been removed, or you don't have access to it.</p>
           </div>
@@ -94,7 +101,7 @@ export function DealDetail() {
   }
   if (!deal.data || !membership.data || !settings.data) {
     return (
-      <div className="grid max-w-6xl grid-cols-1 gap-6" aria-busy="true">
+      <div className="grid max-w-record grid-cols-1 gap-6" aria-busy="true">
         <LoadingStatus label="Loading deal" />
         {back}
         <Skeleton className="h-7 w-72 max-w-full" />
@@ -115,14 +122,14 @@ export function DealDetail() {
   // The stage buttons wait for the stages; if they fail to load, the dialog says so and offers a retry.
   const stagesPending = pipelines.isPending;
   const stageMode = action === "move" || action === "close" || action === "reopen" ? action : null;
-  const showTab = (next: Tab) => router.replace(next === "history" ? `${pathname}?tab=history` : pathname, { scroll: false });
+  const showTab = (next: Tab) => setUrl(next === "history" ? `${pathname}?tab=history` : pathname, "replace");
   const done = (message: string) => {
     setAction(null);
     setToast(message);
   };
 
   return (
-    <div className="grid max-w-6xl min-w-0 gap-6">
+    <div className="grid max-w-record min-w-0 gap-6">
       {back}
       {failure === "refresh" && <RefreshFailure requestId={failureReference(deal.error)} onRetry={() => void deal.refetch()} />}
       {archived && (
@@ -137,7 +144,7 @@ export function DealDetail() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border-subtle pb-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid min-w-0 flex-[1_1_20rem] gap-2">
           <h1 className="m-0 text-xl font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{data.title}</h1>
           <p className="m-0 text-2xl font-semibold text-ink tabular-nums [overflow-wrap:anywhere]">{formatMoney(data.amount, currency)}</p>
@@ -147,7 +154,14 @@ export function DealDetail() {
               {data.pipeline.name}
               {data.pipeline.archived && " (archived pipeline)"}
             </span>
-            <Badge className="max-w-full truncate">Owner: {owner}</Badge>
+            {data.ownerName ? (
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <span className="sr-only">Owner: </span>
+                <Person name={owner} />
+              </span>
+            ) : (
+              <Badge>Unassigned</Badge>
+            )}
             {archived && <Badge tone="warning">Archived</Badge>}
           </div>
         </div>
@@ -191,42 +205,48 @@ export function DealDetail() {
       <Tabs value={tab} onChange={showTab} />
 
       {tab === "overview" ? (
-        <div id="deal-panel-overview" role="tabpanel" aria-labelledby="deal-tab-overview" className="grid gap-6">
-          <section aria-labelledby="deal-details" className="rounded-control border border-border-subtle p-5">
-            <h2 id="deal-details" className="m-0 mb-4 text-base font-semibold">
-              Details
-            </h2>
-            <dl className="m-0 grid gap-x-6 gap-y-4 md:grid-cols-2">
-              <Item label="Amount">{formatMoney(data.amount, currency)}</Item>
-              <Item label="Stage">
-                {data.stage.name} · {data.stage.probability} %{data.stage.archived && " (archived stage)"}
-              </Item>
-              <Item label="Company">
-                {data.company &&
-                  (data.company.restricted ? (
-                    <span className="text-ink-muted">Restricted company</span>
-                  ) : (
-                    <>
-                      <Link href={`/w/${workspaceId}/companies/${data.company.id}`}>{data.company.name}</Link>
-                      {data.company.archived && " (archived)"}
-                    </>
-                  ))}
-              </Item>
-              <Item label="Expected close date">{data.expectedCloseDate && formatDay(data.expectedCloseDate)}</Item>
-              <Item label="Owner">{owner}</Item>
-              {data.closedAt && <Item label="Closed">{dateFormat.format(new Date(data.closedAt))}</Item>}
-              {data.closingAmount && <Item label="Closing amount">{formatMoney(data.closingAmount, currency)}</Item>}
-              {data.lostReason && (
-                <Item label="Loss reason">
-                  <span className="whitespace-pre-line">{data.lostReason}</span>
-                </Item>
-              )}
-              <Item label="Created">{dateFormat.format(new Date(data.createdAt))}</Item>
-              <Item label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Item>
-            </dl>
-          </section>
-          <DealContacts workspaceId={workspaceId} deal={data} canEdit={can("deals.update")} onToast={setToast} />
-          {can("activities.read") && <ActivityTimeline target={{ type: "deal", id: data.id }} />}
+        <div id="deal-panel-overview" role="tabpanel" aria-labelledby="deal-tab-overview" className="grid gap-5">
+          <RecordColumns
+            rail={
+              <>
+                <section aria-labelledby="deal-details" className="rounded-surface border border-border-subtle bg-surface p-5">
+                  <h2 id="deal-details" className="m-0 mb-4 text-sm font-semibold">
+                    Details
+                  </h2>
+                  <dl className="m-0 grid gap-x-6 gap-y-4 md:grid-cols-2 xl:grid-cols-1">
+                    <Fact label="Amount">{formatMoney(data.amount, currency)}</Fact>
+                    <Fact label="Stage">
+                      {data.stage.name} · {data.stage.probability} %{data.stage.archived && " (archived stage)"}
+                    </Fact>
+                    <Fact label="Company">
+                      {data.company &&
+                        (data.company.restricted ? (
+                          <span className="text-ink-muted">Restricted company</span>
+                        ) : (
+                          <>
+                            <Link href={`/w/${workspaceId}/companies/${data.company.id}`}>{data.company.name}</Link>
+                            {data.company.archived && " (archived)"}
+                          </>
+                        ))}
+                    </Fact>
+                    <Fact label="Expected close date">{data.expectedCloseDate && formatDay(data.expectedCloseDate)}</Fact>
+                    <Fact label="Owner">{owner}</Fact>
+                    {data.closedAt && <Fact label="Closed">{dateFormat.format(new Date(data.closedAt))}</Fact>}
+                    {data.closingAmount && <Fact label="Closing amount">{formatMoney(data.closingAmount, currency)}</Fact>}
+                    {data.lostReason && (
+                      <Fact label="Loss reason">
+                        <span className="whitespace-pre-line">{data.lostReason}</span>
+                      </Fact>
+                    )}
+                    <Fact label="Created">{dateFormat.format(new Date(data.createdAt))}</Fact>
+                    <Fact label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Fact>
+                  </dl>
+                </section>
+                <DealContacts workspaceId={workspaceId} deal={data} canEdit={can("deals.update")} onToast={setToast} />
+              </>
+            }
+            main={can("activities.read") ? <ActivityTimeline target={{ type: "deal", id: data.id }} /> : undefined}
+          />
         </div>
       ) : (
         <div id="deal-panel-history" role="tabpanel" aria-labelledby="deal-tab-history">
@@ -316,7 +336,7 @@ export function DealDetail() {
 function StageBadge({ stage }: { stage: Deal["stage"] }) {
   return (
     <Badge tone={categoryTone[stage.category]} className="max-w-full truncate">
-      {stage.category === "OPEN" ? stage.name : `${categoryLabel[stage.category]} · ${stage.name}`}
+      {stageLabel(stage)}
       {stage.archived && " (archived)"}
     </Badge>
   );
@@ -389,7 +409,7 @@ function DealContacts({
   const name = (contact: DealContact) => (contact.restricted ? "Restricted contact" : (contact.name ?? ""));
 
   return (
-    <section aria-labelledby="deal-contacts" className="grid gap-4 rounded-control border border-border-subtle p-5">
+    <section aria-labelledby="deal-contacts" className="grid gap-4 rounded-surface border border-border-subtle bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="deal-contacts" className="m-0 text-base font-semibold">
           Contacts
@@ -413,7 +433,7 @@ function DealContacts({
                   {contact.restricted ? (
                     <span className="text-ink-muted">Restricted contact</span>
                   ) : (
-                    <Link href={`/w/${workspaceId}/contacts/${contact.contactId}`} className="font-medium [overflow-wrap:anywhere]">
+                    <Link href={`/w/${workspaceId}/contacts/${contact.contactId}`} className="record-link">
                       {contact.name}
                     </Link>
                   )}
@@ -659,11 +679,3 @@ function DealHistory({ workspaceId, dealId, currency }: { workspaceId: string; d
   );
 }
 
-function Item({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium text-ink-muted">{label}</dt>
-      <dd className="m-0 mt-0.5 text-sm [overflow-wrap:anywhere]">{children || <span className="text-ink-subtle">—</span>}</dd>
-    </div>
-  );
-}

@@ -63,6 +63,7 @@ test("TC-LEA-008 lead conversion dialog in Chromium", async (t) => {
     call("DELETE", "/api/v1/workspaces/{workspaceId}/leads/{leadId}", { path: `${W}/leads/${id}?expectedVersion=${version}`, as: owner, headers });
   assert.equal((await archiveLead(shelved.id, shelved.version)).status, 204);
   const archivedLater = await lead(rep, { lastName: "Archived Later", email: `${randomUUID()}@example.test` });
+  assert.equal((await call("POST", "/api/v1/workspaces/{workspaceId}/companies", { path: `${W}/companies`, as: rep, body: { name: "Harbor Goods" } })).status, 201);
   // Setup goes through the API with the test client's Origin; the browser's Origin is configured afterwards.
   const web = await startWeb(new URL(await app.getUrl()).port);
   cleanup.push(() => web.close());
@@ -114,6 +115,13 @@ test("TC-LEA-008 lead conversion dialog in Chromium", async (t) => {
   assert.equal(await dialog.getByLabel("Create a company").isChecked(), true, "the lead has a company name");
   assert.equal(await dialog.getByLabel("Company name").inputValue(), xss);
   await noOverflow("convert dialog", "convert-dialog");
+  // Naming a company that already exists warns before a second one is created; saving is not blocked.
+  const similar = dialog.getByRole("link", { name: /^Harbor Goods/ });
+  assert.equal(await similar.count(), 0);
+  await dialog.getByLabel("Company name").fill("Harbor Goods");
+  await similar.waitFor();
+  await dialog.getByLabel("Company name").fill(xss);
+  await similar.waitFor({ state: "detached" });
 
   // Required fields are refused before anything is sent.
   await dialog.getByLabel("Last name").fill("");

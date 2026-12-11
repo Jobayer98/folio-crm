@@ -191,8 +191,9 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
           await submit.waitFor();
           await checkAuthLayout(page, "register");
           await page.setViewportSize({ width: 1774, height: 887 });
+          // From 1024 px the form column is 37.5rem (600 px) and the brand panel takes the rest of the width.
           const brand = await page.locator(".auth-brand").boundingBox();
-          assert.ok(brand && Math.abs(brand.width / 1774 - 0.4) < 0.01);
+          assert.ok(brand && Math.abs(brand.width - (1774 - 600)) < 1, `brand panel ${brand?.width} px at 1774`);
           assert.ok(await submit.isVisible());
           await page.setViewportSize({ width: 320, height: 680 });
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

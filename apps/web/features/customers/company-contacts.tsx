@@ -34,7 +34,7 @@ export function CompanyContacts({
   const rows = (contacts.data?.pages ?? []).flatMap((page) => page.data);
   const offerCreate = canCreate && !company.archivedAt;
   return (
-    <section aria-labelledby="company-contacts" className="grid gap-4 rounded-control border border-border-subtle p-5">
+    <section aria-labelledby="company-contacts" className="grid gap-4 rounded-surface border border-border-subtle bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="company-contacts" className="m-0 text-base font-semibold">
           Contacts
@@ -65,10 +65,10 @@ export function CompanyContacts({
         <p className="m-0 text-sm text-ink-muted">No contacts you can see at this company.</p>
       ) : (
         <>
-          <ul className="m-0 grid list-none overflow-hidden rounded-control border border-border-subtle p-0">
+          <ul className="m-0 grid list-none overflow-hidden rounded-surface border border-border-subtle bg-surface p-0">
             {rows.map((contact) => (
               <li key={contact.id} className="grid gap-0.5 border-t border-border-subtle px-4 py-3 first:border-t-0">
-                <Link href={`/w/${workspaceId}/contacts/${contact.id}`} className="font-medium [overflow-wrap:anywhere]">
+                <Link href={`/w/${workspaceId}/contacts/${contact.id}`} className="record-link">
                   {contactName(contact)}
                 </Link>
                 {(contact.jobTitle || contact.email) && (

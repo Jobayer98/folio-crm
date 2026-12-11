@@ -65,7 +65,7 @@ export function MembersSettings() {
 
   return (
     <div className="grid min-w-0 gap-8">
-      <PageHeader
+      <PageHeader level={2}
         title="Members"
         description="Everyone in this workspace, their role and their teams."
         actions={
@@ -100,13 +100,13 @@ export function MembersSettings() {
           </h2>
           <section
             // relative: the sr-only header label is absolutely positioned and must be clipped by this region.
-            className="relative min-w-0 overflow-x-auto rounded-control border border-border-subtle"
+            className="relative min-w-0 overflow-x-auto rounded-surface border border-border-subtle bg-surface"
             aria-labelledby="members-title"
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard (WCAG 2.1.1).
             tabIndex={0}
           >
-            <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
-              <thead className="bg-surface-subtle text-xs font-medium text-ink-muted">
+            <table className="w-full border-collapse text-left text-sm max-md:block md:min-w-[40rem]">
+              <thead className="bg-surface-subtle text-xs font-medium text-ink-muted max-md:sr-only">
                 <tr>
                   <th scope="col" className="px-4 py-2.5 font-medium">Name</th>
                   {withEmail && <th scope="col" className="px-4 py-2.5 font-medium">Email</th>}
@@ -118,7 +118,7 @@ export function MembersSettings() {
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-md:block">
                 {rows.map((member) => (
                   <MemberRow
                     key={member.membershipId}
@@ -176,26 +176,26 @@ function MemberRow({
   const deactivatable = canDeactivate(me, member);
   const self = member.membershipId === me.membershipId;
   return (
-    <tr className="border-t border-border-subtle align-top">
-      <td className="max-w-72 px-4 py-3">
+    <tr className="border-t border-border-subtle align-top max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-3 max-md:first:border-t-0">
+      <td className="max-w-72 px-4 py-3 max-md:col-start-1 max-md:max-w-none max-md:p-0">
         <span className="font-medium text-ink [overflow-wrap:anywhere]">{member.name}</span>
         {self && <span className="ml-2 text-xs text-ink-subtle">(you)</span>}
       </td>
-      {withEmail && <td className="max-w-64 px-4 py-3 text-ink-muted [overflow-wrap:anywhere]">{member.email}</td>}
-      <td className="px-4 py-3">
+      {withEmail && <td className="max-w-64 px-4 py-3 text-ink-muted [overflow-wrap:anywhere] max-md:col-start-1 max-md:max-w-none max-md:p-0">{member.email}</td>}
+      <td className="px-4 py-3 max-md:col-start-1 max-md:max-w-none max-md:p-0">
         <Badge>{roleLabel[member.role]}</Badge>
       </td>
-      <td className="px-4 py-3">
+      <td className="px-4 py-3 max-md:col-start-1 max-md:max-w-none max-md:p-0">
         {member.status === "ACTIVE" ? (
           <span className="text-ink-muted">Active</span>
         ) : (
           <Badge tone="warning">Deactivated</Badge>
         )}
       </td>
-      <td className="max-w-56 px-4 py-3 text-ink-muted [overflow-wrap:anywhere]">
+      <td className="max-w-56 px-4 py-3 text-ink-muted [overflow-wrap:anywhere] max-md:before:content-['Teams:_'] max-md:col-start-1 max-md:max-w-none max-md:p-0">
         {teams.length ? teams.join(", ") : <span className="text-ink-subtle">None</span>}
       </td>
-      <td className="px-2 py-2">
+      <td className="px-2 py-2 max-md:col-start-2 max-md:row-start-1 max-md:p-0">
         {(roles.length > 0 || deactivatable) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

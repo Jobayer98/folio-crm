@@ -40,7 +40,7 @@ export function Tooltip({
           sideOffset={8}
           collisionPadding={8}
           className={cn(
-            "motion-tooltip z-tooltip max-w-[min(16rem,calc(100vw-1rem))] rounded-item bg-brand-panel px-2 py-1 text-xs font-medium text-on-brand shadow-overlay [overflow-wrap:anywhere]",
+            "motion-tooltip z-tooltip max-w-[min(16rem,calc(100vw-1rem))] rounded-inline bg-ink px-2 py-1 text-xs font-medium text-on-brand shadow-overlay [overflow-wrap:anywhere]",
             className,
           )}
         >
