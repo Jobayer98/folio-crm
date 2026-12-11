@@ -20,9 +20,15 @@ const template = [
   { name: "Won", category: "WON", probability: 100 },
   { name: "Lost", category: "LOST", probability: 0 },
 ];
-/** The time as the timeline shows it: the workspace's zone, with its abbreviation. */
-const shown = (iso) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(new Date(iso));
+/** The time as the timeline shows it (D83): day first, the 12-hour clock with capital AM/PM, the zone's US short name. */
+const shown = (iso) => {
+  const instant = new Date(iso);
+  const name = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" }).formatToParts(instant).find((p) => p.type === "timeZoneName").value;
+  return new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hourCycle: "h12", timeZoneName: "short" })
+    .formatToParts(instant)
+    .map((p) => (p.type === "dayPeriod" ? p.value.toUpperCase() : p.type === "timeZoneName" ? name : p.value))
+    .join("");
+};
 /** A `datetime-local` value on the workspace's wall clock. */
 const wall = (date) => {
   const p = Object.fromEntries(
@@ -171,7 +177,7 @@ test("TC-ENG-008 activities and the quick log form in Chromium", async (t) => {
   assert.deepEqual([stored.type, stored.subject, stored.description], ["MEETING", xss, scriptText]);
   assert.equal(stored.occurred_at.toISOString().slice(0, 16), new Date(Math.floor(when.getTime() / 60_000) * 60_000).toISOString().slice(0, 16), "the wall time was read in the workspace zone");
   await first.getByText(shown(stored.occurred_at.toISOString())).waitFor();
-  assert.ok(/GMT-[45]|E[SD]T/.test(shown(stored.occurred_at.toISOString())), "the zone abbreviation is shown");
+  assert.ok(/\s[AP]M\sE[SD]T$/.test(shown(stored.occurred_at.toISOString())), "12-hour clock and the zone abbreviation");
   assert.equal(await subject.inputValue(), "", "the form is cleared for the next one");
   await snap(page, "activity-logged-1440");
 

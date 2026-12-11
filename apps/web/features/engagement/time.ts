@@ -50,29 +50,50 @@ export function fromZonedInput(value: string, zone: string): string | null {
   return new Date(guess).toISOString();
 }
 
-const displayFormats = new Map<string, Intl.DateTimeFormat>();
-/** A date and time with the zone's abbreviation, such as "3 Mar 2027, 09:30 GMT+1". */
-export function formatInZone(iso: string, zone: string) {
-  let format = displayFormats.get(zone);
+// Display: day before month (en-GB), a 12-hour clock with AM and PM, and the zone as US English names it ("EST",
+// "EDT"; zones without a short name show "GMT+6"), as in the approved mockups.
+const formats = new Map<string, Intl.DateTimeFormat>();
+function formatter(zone: string, options: Intl.DateTimeFormatOptions) {
+  const key = `${zone}|${JSON.stringify(options)}`;
+  let format = formats.get(key);
   if (!format) {
-    format = new Intl.DateTimeFormat("en-GB", {
-      timeZone: zone,
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZoneName: "short",
-    });
-    displayFormats.set(zone, format);
+    format = new Intl.DateTimeFormat("en-GB", { timeZone: zone, ...options });
+    formats.set(key, format);
   }
-  return format.format(new Date(iso));
+  return format;
+}
+const zoneNames = new Map<string, Intl.DateTimeFormat>();
+/** The zone's short name at `instant`, such as "EST" in winter and "EDT" in summer. */
+function zoneName(instant: Date, zone: string) {
+  let format = zoneNames.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" });
+    zoneNames.set(zone, format);
+  }
+  return format.formatToParts(instant).find((p) => p.type === "timeZoneName")?.value ?? zone;
+}
+const clock = { hour: "numeric", minute: "2-digit", hourCycle: "h12" } as const;
+/** `instant` in the zone with `options` and the 12-hour clock, "AM"/"PM" capitalised and the zone's US short name. */
+function formatWhen(iso: string, zone: string, options: Intl.DateTimeFormatOptions, withZone = true) {
+  const instant = new Date(iso);
+  const parts = formatter(zone, { ...options, ...clock, ...(withZone ? { timeZoneName: "short" } : {}) }).formatToParts(instant);
+  return parts
+    .map((part, place) => {
+      if (part.type === "dayPeriod") return part.value.toUpperCase();
+      if (part.type === "timeZoneName") return zoneName(instant, zone);
+      // "Wed 9 Dec 2026", as the mockups write it, not "Wed, 9 Dec 2026".
+      if (part.type === "literal" && parts[place - 1]?.type === "weekday") return " ";
+      return part.value;
+    })
+    .join("");
 }
 
-/** The zone's short name now, such as "GMT+1" or "EST", for field hints. */
+/** A date and time with the zone's abbreviation, such as "3 Mar 2027, 9:30 AM EST". */
+export function formatInZone(iso: string, zone: string) {
+  return formatWhen(iso, zone, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** The zone's short name now, such as "EST" or "GMT+6", for field hints. */
 export function zoneAbbreviation(zone: string) {
-  return (
-    new Intl.DateTimeFormat("en-GB", { timeZone: zone, timeZoneName: "short" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ??
-    zone
-  );
+  return zoneName(new Date(), zone);
 }

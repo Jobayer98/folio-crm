@@ -31,7 +31,13 @@ import { StageDialog, type StageMode } from "./stage-dialog";
 import { BadgeSkeleton, ButtonSkeleton, FactsSkeleton, MenuSkeleton, RecordHeaderSkeleton, TextSkeleton, times, widthAt } from "../../components/shared/skeletons";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const timeFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const timeFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hourCycle: "h12" });
+/** A history time on the 12-hour clock with capital AM and PM, as in the mockups: "7 Dec 2026, 11:04 AM". */
+const formatTime = (iso: string) =>
+  timeFormat
+    .formatToParts(new Date(iso))
+    .map((part) => (part.type === "dayPeriod" ? part.value.toUpperCase() : part.value))
+    .join("");
 /** A calendar date (YYYY-MM-DD) shown as that day everywhere, whatever the viewer's time zone. */
 const formatDay = (day: string) => dateFormat.format(new Date(`${day}T12:00:00Z`));
 
@@ -663,7 +669,7 @@ function DealHistory({ workspaceId, dealId, currency }: { workspaceId: string; d
               </p>
             )}
             <p className="m-0 text-xs text-ink-muted [overflow-wrap:anywhere]">
-              {entry.changedBy ? (entry.changedBy.name ?? "A former member") : "System"} · <time dateTime={entry.changedAt}>{timeFormat.format(new Date(entry.changedAt))}</time>
+              {entry.changedBy ? (entry.changedBy.name ?? "A former member") : "System"} · <time dateTime={entry.changedAt}>{formatTime(entry.changedAt)}</time>
             </p>
           </li>
         ))}
