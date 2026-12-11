@@ -1,6 +1,10 @@
 "use client";
+import { TableSkeleton } from "../../components/shared/skeletons";
+import { leadList } from "./columns";
+import { PageSizeSelect } from "../../components/shared/page-size-select";
+import { SearchInput } from "../../components/shared/search-input";
 import { leadName } from "@folio/contracts/leads";
-import { ArrowDown, ArrowUp, Ellipsis, Inbox, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, Inbox, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,12 +25,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
 import { setUrl } from "../../lib/url";
 import { useOwnerOptions } from "../customers/public";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
-import { pageSizes, type Lead, type LeadFilters, type PageSize } from "./api";
+import { pageSizes, type Lead, type LeadFilters } from "./api";
 import { defaultFilters, isFiltered, readFilters, writeFilters } from "./filters";
 import { sourceLabel, sourceOptions, statusLabel, statusTone, statuses } from "./labels";
 import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
@@ -72,7 +75,7 @@ export function LeadsList() {
   // Filter and sort changes are history entries; typing a search only replaces the current entry. Any change but
   // the page number starts again at page 1.
   const setFilters = (next: Partial<LeadFilters>, mode: "push" | "replace" = "push") =>
-    router[mode](`${pathname}${writeFilters({ ...filters, page: 1, ...next })}`);
+    setUrl(`${pathname}${writeFilters({ ...filters, page: 1, ...next })}`, mode);
 
   const [search, setSearch] = useState(filters.q);
   useEffect(() => setSearch(filters.q), [filters.q]);
@@ -205,21 +208,14 @@ export function LeadsList() {
           ))}
         </fieldset>
         <search className="flex flex-wrap items-end gap-3" aria-label="Filter leads">
-          <div className="relative min-w-0 flex-[1_1_16rem] md:max-w-sm">
-            <label htmlFor="leads-search" className="sr-only">
-              Search leads
-            </label>
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden="true" />
-            <input
-              id="leads-search"
-              type="search"
-              maxLength={100}
-              placeholder="Search name, company or email"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="h-(--control-height) w-full min-w-0 rounded-control border border-border bg-surface pr-3 pl-9 font-sans text-[length:inherit] text-ink hover:border-ink-muted"
-            />
-          </div>
+          <SearchInput
+            id="leads-search"
+            label="Search leads"
+            placeholder="Search name, company or email"
+            value={search}
+            onValueChange={setSearch}
+            className="min-w-0 flex-[1_1_16rem] md:max-w-sm"
+          />
           {showOwnerFilter && (
             <ComboboxField
               id="leads-owner"
@@ -241,7 +237,7 @@ export function LeadsList() {
               emptyLabel="Any source"
               value={filters.source}
               options={sourceOptions}
-              onChange={(event) => setFilters({ source: event.target.value as LeadFilters["source"] })}
+              onValueChange={(value) => setFilters({ source: value as LeadFilters["source"] })}
             />
           </div>
           <fieldset className="segmented">
@@ -276,17 +272,9 @@ export function LeadsList() {
           onRetry={() => void page.refetch()}
         />
       ) : page.isPending ? (
-        <div className="overflow-hidden rounded-surface border border-border-subtle bg-surface" aria-busy="true">
+        <div aria-busy="true">
           <LoadingStatus label="Loading leads" />
-          <div className="h-9 border-b border-border-subtle" />
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="grid grid-cols-[3fr_1fr_2fr_1fr] gap-4 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-            </div>
-          ))}
+          <TableSkeleton {...leadList.table} />
         </div>
       ) : leads.length === 0 && !pastEnd ? (
         <EmptyState
@@ -379,23 +367,7 @@ export function LeadsList() {
               Showing {firstRow}–{firstRow + leads.length - 1} of {total}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
-                <label htmlFor="leads-page-size" className="text-sm text-ink-muted">
-                  Rows per page
-                </label>
-                <select
-                  id="leads-page-size"
-                  value={filters.limit}
-                  onChange={(event) => setFilters({ limit: Number(event.target.value) as PageSize })}
-                  className="h-(--control-height) cursor-pointer rounded-control border border-border bg-surface px-2 font-sans text-sm text-ink"
-                >
-                  {pageSizes.map((size) => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <PageSizeSelect id="leads-page-size" sizes={pageSizes} value={filters.limit} onChange={(limit) => setFilters({ limit })} />
               <Pagination
                 label="Lead pages"
                 page={filters.page}

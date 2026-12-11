@@ -1,4 +1,5 @@
 "use client";
+import { Textarea } from "../../components/ui/textarea";
 import { disqualificationReason, isFinalLead, leadName } from "@folio/contracts/leads";
 import { type RefObject, useEffect, useState } from "react";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
@@ -197,7 +198,7 @@ function DisqualifyDialog({
             <label htmlFor="disqualify-reason" className="label-required text-meta font-medium text-ink">
               Reason
             </label>
-            <textarea
+            <Textarea
               id="disqualify-reason"
               rows={4}
               value={reason}
@@ -208,7 +209,7 @@ function DisqualifyDialog({
                 setReason(event.target.value);
                 if (fieldError) setFieldError(undefined);
               }}
-              className="min-h-24 w-full min-w-0 resize-y rounded-control border border-border bg-surface px-3 py-2 font-sans text-[length:inherit] text-ink hover:border-ink-muted aria-invalid:border-danger"
+              className="min-h-24"
             />
             {fieldError ? (
               <span role="alert" id="disqualify-reason-error" className="text-sm text-danger">

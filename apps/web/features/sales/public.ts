@@ -1,7 +1,9 @@
 // Sales' public interface for routes and other web features (architecture rule: features import each other only
 // through public.ts).
-export { DealDetail } from "./deal-detail";
+export { DealDetail, DealSkeleton } from "./deal-detail";
 export { DealsBoard } from "./deals-board";
-export { PipelineSettings } from "./pipeline-settings";
+export { DealsPageSkeleton } from "./board-skeleton";
+export { PipelineSettings, PipelinesSkeleton } from "./pipeline-settings";
 export { usePipelines } from "./queries";
 export { formatMoney } from "./labels";
+export { dealList } from "./columns";

@@ -1,5 +1,6 @@
 "use client";
 import type { ComponentProps, ReactNode } from "react";
+import { Input } from "../ui/input";
 import { PasswordInput } from "./password-input";
 
 type Props = ComponentProps<"input"> & {
@@ -34,7 +35,7 @@ export function FormField({ id, label, error, hint, labelAction, type, ...props 
         <PasswordInput {...props} id={id} label={label} aria-invalid={Boolean(error)} aria-describedby={describedBy} />
       ) : (
         <div className="field-control">
-          <input {...props} id={id} type={type} aria-invalid={Boolean(error)} aria-describedby={describedBy} />
+          <Input {...props} id={id} type={type} aria-invalid={Boolean(error)} aria-describedby={describedBy} />
         </div>
       )}
       {hint && !error && (

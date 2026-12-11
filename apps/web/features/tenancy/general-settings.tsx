@@ -10,11 +10,11 @@ import { PageHeader } from "../../components/shared/page-header";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { Toast } from "../../components/shared/toast";
 import { Button } from "../../components/ui/button";
-import { Skeleton } from "../../components/ui/skeleton";
 import { ApiFailure, failureMessage, failureReference, failureScope, type Workspace } from "./api";
 import { useWorkspaceId } from "./app-shell";
 import { currencies, regions, timeZones } from "./options";
 import { useMembership, useUpdateWorkspace, useWorkspaceSettings } from "./queries";
+import { ButtonSkeleton, FieldSkeleton, TextSkeleton } from "../../components/shared/skeletons";
 
 interface Values {
   name: string;
@@ -57,14 +57,9 @@ export function GeneralSettings() {
           reload={() => void settings.refetch()}
         />
       ) : (
-        <div className="grid gap-6" aria-busy="true">
+        <div aria-busy="true">
           <LoadingStatus label="Loading settings" />
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="grid gap-2">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-11" />
-            </div>
-          ))}
+          <GeneralFieldsSkeleton />
         </div>
       )}
     </div>
@@ -241,5 +236,21 @@ function SettingsForm({ workspace, canEdit, reload }: { workspace: Workspace; ca
       )}
       <Toast message={toast} onDismiss={dismiss} />
     </form>
+  );
+}
+
+/** The settings form before the workspace's values arrive. */
+export function GeneralFieldsSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid gap-6">
+      <TextSkeleton className="w-48" />
+      <FieldSkeleton label="Workspace name" required />
+      <FieldSkeleton label="Currency" required kind="select" hint />
+      <FieldSkeleton label="Time zone" required kind="select" hint />
+      <FieldSkeleton label="Default phone country" kind="select" hint />
+      <div className="border-t border-border-subtle pt-5">
+        <ButtonSkeleton primary className="w-32" />
+      </div>
+    </div>
   );
 }

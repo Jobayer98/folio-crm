@@ -8,6 +8,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { optionsOf, pick } from "./controls.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -148,7 +149,7 @@ test("TC-TEN-009 members, invitations, teams and acceptance in Chromium", async 
   // AC-TEN-032 in the UI: invite, then resend and revoke a second invitation.
   await page.getByRole("button", { name: "Invite member" }).click();
   const invite = page.getByRole("dialog", { name: "Invite a member" });
-  assert.deepEqual(await invite.getByLabel("Role").locator("option").allTextContents(), ["Admin", "Manager", "Rep"]);
+  assert.deepEqual(await optionsOf(page, invite.getByLabel("Role")), ["Admin", "Manager", "Rep"]);
   await invite.getByLabel("Email").fill(adminUser.email);
   await invite.getByRole("button", { name: "Send invitation" }).click();
   await invite.getByText("This person is already a member.").waitFor();
@@ -174,7 +175,7 @@ test("TC-TEN-009 members, invitations, teams and acceptance in Chromium", async 
   await actions.click();
   await page.getByRole("menuitem", { name: "Change role…" }).click();
   const roleDialog = page.getByRole("dialog", { name: "Change role" });
-  await roleDialog.getByLabel("Role").selectOption("REP");
+  await pick(page, roleDialog.getByLabel("Role"), "Rep");
   await roleDialog.getByText("They will stop managing their teams").waitFor();
   await snap(page, "role-dialog-1440");
   await roleDialog.getByRole("button", { name: "Change role" }).click();

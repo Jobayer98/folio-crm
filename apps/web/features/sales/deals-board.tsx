@@ -11,7 +11,6 @@ import { ComboboxField } from "../../components/shared/combobox-field";
 import { SelectField } from "../../components/shared/select-field";
 import { Toast } from "../../components/shared/toast";
 import { Button } from "../../components/ui/button";
-import { Skeleton } from "../../components/ui/skeleton";
 import { followInPage, setUrl } from "../../lib/url";
 import { useOwnerOptions } from "../customers/public";
 import { useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
@@ -21,11 +20,10 @@ import { DealsList } from "./deals-list";
 import { CreatePipelineDialog } from "./pipeline-form";
 import { NoPipeline } from "./pipeline-settings";
 import { usePipelines } from "./queries";
-
-type View = "list" | "board";
+import { BoardColumnsSkeleton, DealsViewSkeleton, type DealsView } from "./board-skeleton";
 
 // The board is loaded only when it is shown; its skeleton stands in meanwhile.
-const BoardView = dynamic(() => import("./board-view"), { ssr: false, loading: () => <BoardSkeleton /> });
+const BoardView = dynamic(() => import("./board-view"), { ssr: false, loading: () => <BoardLoading /> });
 
 /**
  * Deals: the list view and the board, switched in the URL (`?view=board`, with `pipeline` and `owner`). The board shows
@@ -42,7 +40,7 @@ export function DealsBoard() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const view: View = params.get("view") === "board" ? "board" : "list";
+  const view: DealsView = params.get("view") === "board" ? "board" : "list";
   const [creating, setCreating] = useState(false);
   const [creatingDeal, setCreatingDeal] = useState(false);
   const [creatingIn, setCreatingIn] = useState<string | undefined>(undefined);
@@ -101,7 +99,11 @@ export function DealsBoard() {
       {failure ? (
         <ErrorState message={failure.message} requestId={failure.requestId} onRetry={() => void pipelines.refetch()} />
       ) : !pipelines.data || !membership.data || !settings.data ? (
-        <BoardSkeleton />
+        <div className="grid min-w-0 grid-cols-1 gap-4" aria-busy="true">
+          <LoadingStatus label={view === "board" ? "Loading the board" : "Loading deals"} />
+          <ViewSwitch view={view} pathname={pathname} />
+          <DealsViewSkeleton view={view} />
+        </div>
       ) : !selected ? (
         <NoPipeline canManage={canManage} onCreate={() => setCreating(true)} />
       ) : view === "list" ? (
@@ -128,7 +130,7 @@ export function DealsBoard() {
                 className="w-full md:w-72"
                 value={selected.id}
                 options={list.map((p) => ({ value: p.id, label: p.name }))}
-                onChange={(event) => setParam("pipeline", event.target.value)}
+                onValueChange={(value) => setParam("pipeline", value)}
               />
             ) : (
               <p className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-2 self-center text-sm">
@@ -195,8 +197,8 @@ export function DealsBoard() {
 }
 
 /** List or board, as links so each view has its own URL; the current one is marked for assistive technology. */
-function ViewSwitch({ view, pathname }: { view: View; pathname: string }) {
-  const item = (target: View, label: string, Icon: typeof List) => {
+function ViewSwitch({ view, pathname }: { view: DealsView; pathname: string }) {
+  const item = (target: DealsView, label: string, Icon: typeof List) => {
     const href = target === "board" ? `${pathname}?view=board` : pathname;
     return (
       <Link
@@ -219,22 +221,12 @@ function ViewSwitch({ view, pathname }: { view: View; pathname: string }) {
   );
 }
 
-/** Shaped like the board: the pipeline line, then columns with a header and an empty body. */
-function BoardSkeleton() {
+/** The board while its code loads. */
+function BoardLoading() {
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4" aria-busy="true">
+    <div aria-busy="true">
       <LoadingStatus label="Loading the board" />
-      <Skeleton className="h-5 w-48" />
-      <div className="flex gap-3 overflow-hidden">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <div key={i} aria-hidden="true" className="grid w-64 shrink-0 content-start gap-3 rounded-control border border-border-subtle p-3">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-16 w-full" />
-            <div className="h-60" />
-          </div>
-        ))}
-      </div>
+      <BoardColumnsSkeleton />
     </div>
   );
 }

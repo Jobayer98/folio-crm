@@ -1,4 +1,5 @@
 "use client";
+import { DateField } from "../../components/shared/date-field";
 import { earliestDate } from "@folio/contracts/customers";
 import {
   contactLimitMessage,
@@ -261,29 +262,53 @@ export function DealFormDialog({
                 {...checked("amount", rule("amount"))}
                 error={errors.amount?.message}
               />
-              <FormField
-                id="deal-close-date"
-                label="Expected close date"
-                type="date"
-                min={earliestDate}
+              <Controller
+                control={control}
+                name="expectedCloseDate"
                 // A date already saved is not sent again, so it never blocks an edit to something else.
-                {...checked("expectedCloseDate", (value) => value === deal?.expectedCloseDate || rule("expectedCloseDate", true)(value))}
-                error={errors.expectedCloseDate?.message}
+                rules={{ validate: (value) => value === deal?.expectedCloseDate || rule("expectedCloseDate", true)(value) }}
+                render={({ field }) => (
+                  <DateField
+                    id="deal-close-date"
+                    label="Expected close date"
+                    min={earliestDate}
+                    value={field.value}
+                    ref={field.ref}
+                    onValueChange={(value) => {
+                      field.onChange(value);
+                      if (errors.expectedCloseDate) void trigger("expectedCloseDate");
+                    }}
+                    onBlur={() => {
+                      field.onBlur();
+                      afterGesture(() => void trigger("expectedCloseDate"));
+                    }}
+                    error={errors.expectedCloseDate?.message}
+                  />
+                )}
               />
             </div>
             {!editing && (
               <div className="grid gap-5 md:grid-cols-2">
                 {pipelines.length > 1 ? (
-                  <SelectField
-                    id="deal-pipeline"
-                    label="Pipeline"
-                    required
-                    options={pipelines.map((p) => ({ value: p.id, label: p.name }))}
-                    {...register("pipelineId", {
-                      onChange: (event: { target: { value: string } }) =>
-                        setValue("stageId", openStages(pipelines.find((p) => p.id === event.target.value))[0]?.id ?? ""),
-                    })}
-                    error={errors.pipelineId?.message}
+                  <Controller
+                    control={control}
+                    name="pipelineId"
+                    render={({ field }) => (
+                      <SelectField
+                        id="deal-pipeline"
+                        label="Pipeline"
+                        required
+                        options={pipelines.map((p) => ({ value: p.id, label: p.name }))}
+                        value={field.value}
+                        onValueChange={(value) => {
+                          field.onChange(value);
+                          setValue("stageId", openStages(pipelines.find((p) => p.id === value))[0]?.id ?? "");
+                        }}
+                        onBlur={field.onBlur}
+                        ref={field.ref}
+                        error={errors.pipelineId?.message}
+                      />
+                    )}
                   />
                 ) : (
                   <div className="grid content-start gap-2">
@@ -291,14 +316,24 @@ export function DealFormDialog({
                     <span className="flex h-(--control-height) items-center text-sm [overflow-wrap:anywhere]">{pipelines[0]?.name}</span>
                   </div>
                 )}
-                <SelectField
-                  id="deal-stage"
-                  label="Stage"
-                  required
-                  hint="Deals start in an Open stage."
-                  options={stages.map((s) => ({ value: s.id, label: `${s.name} · ${s.probability} %` }))}
-                  {...register("stageId", { required: "Choose a stage." })}
-                  error={errors.stageId?.message}
+                <Controller
+                  control={control}
+                  name="stageId"
+                  rules={{ required: "Choose a stage." }}
+                  render={({ field }) => (
+                    <SelectField
+                      id="deal-stage"
+                      label="Stage"
+                      required
+                      hint="Deals start in an Open stage."
+                      options={stages.map((s) => ({ value: s.id, label: `${s.name} · ${s.probability} %` }))}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      ref={field.ref}
+                      error={errors.stageId?.message}
+                    />
+                  )}
                 />
               </div>
             )}

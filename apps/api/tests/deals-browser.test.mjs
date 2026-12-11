@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { chosenIn, optionsOf } from "./controls.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -95,8 +96,8 @@ test("TC-SAL-008 deal list, form, detail and history in Chromium", async (t) => 
   const form = page.getByRole("dialog", { name: "New deal" });
   await form.waitFor();
   await form.getByText("Fields marked * are required.").waitFor();
-  assert.equal(await form.getByLabel("Stage").inputValue(), created.body.data.stages[0].id, "the first Open stage is preselected");
-  assert.deepEqual(await form.getByLabel("Stage").locator("option").allTextContents(), ["New · 10 %", "Proposal · 50 %"], "only Open stages");
+  assert.equal(await chosenIn(form.getByLabel("Stage")), "New · 10 %", "the first Open stage is preselected");
+  assert.deepEqual(await optionsOf(page, form.getByLabel("Stage")), ["New · 10 %", "Proposal · 50 %"], "only Open stages");
   await form.getByRole("button", { name: "Create deal" }).click();
   await form.getByText("Enter a title.").waitFor();
   await form.getByText("Enter an amount.").waitFor();

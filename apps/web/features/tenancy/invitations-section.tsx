@@ -9,10 +9,10 @@ import { SelectField } from "../../components/shared/select-field";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
-import { Skeleton } from "../../components/ui/skeleton";
 import { ApiFailure, failureMessage, tenancyApi, type Invitation, failureReference, failureScope } from "./api";
 import { roleLabel } from "./labels";
 import { useInvitations, useTenancyCommand } from "./queries";
+import { BadgeSkeleton, ButtonSkeleton, TextSkeleton, times, widthAt } from "../../components/shared/skeletons";
 
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -48,8 +48,7 @@ export function InvitationsSection({
       ) : !invitations.data ? (
         <div className="grid gap-2" aria-busy="true">
           <LoadingStatus label="Loading invitations" />
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
+          <InvitationRowsSkeleton />
         </div>
       ) : rows.length === 0 ? (
         <p className="m-0 rounded-surface border border-border-subtle bg-surface px-4 py-6 text-center text-sm text-ink-muted">
@@ -241,7 +240,7 @@ export function InviteDialog({
             required
             value={role}
             disabled={send.isPending}
-            onChange={(event) => setRole(event.target.value as InvitationRole)}
+            onValueChange={(value) => setRole(value as InvitationRole)}
             options={roles.map((value) => ({ value, label: roleLabel[value] }))}
             hint={callerRole === "OWNER" ? "Owners are appointed by promoting an existing member." : "Only Owners can invite Admins."}
           />
@@ -262,5 +261,26 @@ export function InviteDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Two pending invitations: address and expiry, role, and the two actions. */
+export function InvitationRowsSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid divide-y divide-border-subtle rounded-surface border border-border-subtle bg-surface">
+      {times(2).map((row) => (
+        <div key={row} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+          <div className="grid min-w-0 flex-1 basis-60 gap-0.5">
+            <TextSkeleton className={widthAt(row)} />
+            <TextSkeleton line="h-4" className="w-52" />
+          </div>
+          <BadgeSkeleton />
+          <div className="flex gap-2">
+            <ButtonSkeleton small className="w-20" />
+            <ButtonSkeleton small className="w-20" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

@@ -6,11 +6,11 @@ import { useMemo, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Button } from "../../components/ui/button";
-import { Skeleton } from "../../components/ui/skeleton";
 import { ApiFailure, failureMessage, failureReference, failureScope } from "../tenancy/public";
 import type { Company } from "./api";
 import { ContactFormDialog } from "./contact-form";
 import { useCompanyContacts } from "./queries";
+import { TextSkeleton, times, widthAt } from "../../components/shared/skeletons";
 
 /**
  * A company's contacts: the active contacts the viewer can see, 20 at a time, with no count anywhere, so the hidden
@@ -58,8 +58,7 @@ export function CompanyContacts({
       ) : contacts.isPending ? (
         <div className="grid gap-3" aria-busy="true">
           <LoadingStatus label="Loading contacts" />
-          <Skeleton className="h-10" />
-          <Skeleton className="h-10" />
+          <ContactRowsSkeleton />
         </div>
       ) : rows.length === 0 ? (
         <p className="m-0 text-sm text-ink-muted">No contacts you can see at this company.</p>
@@ -96,5 +95,19 @@ export function CompanyContacts({
         onSaved={() => onCreated("Contact created.")}
       />
     </section>
+  );
+}
+
+/** Two contacts: a name over their job title and email. */
+export function ContactRowsSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid overflow-hidden rounded-surface border border-border-subtle bg-surface">
+      {times(2).map((row) => (
+        <div key={row} className="grid gap-0.5 border-t border-border-subtle px-4 py-3 first:border-t-0">
+          <TextSkeleton className={widthAt(row + 1)} />
+          <TextSkeleton className="w-52" />
+        </div>
+      ))}
+    </div>
   );
 }

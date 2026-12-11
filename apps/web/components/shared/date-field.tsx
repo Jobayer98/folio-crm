@@ -1,0 +1,128 @@
+"use client";
+import { CalendarDays } from "lucide-react";
+import { useState, type ComponentProps, type ReactNode, type Ref } from "react";
+import { cn } from "../../lib/cn";
+import { Calendar } from "../ui/calendar";
+import { Input } from "../ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+
+type Props = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type" | "min" | "ref"> & {
+  id: string;
+  label: string;
+  /** `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` with `withTime`; whatever was typed while it is incomplete. */
+  value: string;
+  onValueChange: (value: string) => void;
+  /** The first day that can be picked, `YYYY-MM-DD`. Typed values are the caller's to check. */
+  min: string;
+  withTime?: boolean;
+  hint?: ReactNode;
+  error?: string | undefined;
+  ref?: Ref<HTMLInputElement>;
+};
+
+/** The day as a local date for the calendar, or nothing while the text is not a real day. */
+function toDate(value: string): Date | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return undefined;
+  const [year, month, day] = match.slice(1).map(Number) as [number, number, number];
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : undefined;
+}
+const toDay = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/**
+ * A date, or a date and time, that can be typed or picked from a calendar. The text box is the field, so keyboard and
+ * screen-reader users never need the calendar.
+ */
+export function DateField({ id, label, value, onValueChange, min, withTime, hint, error, required, disabled, className, ref, ...props }: Props) {
+  const [open, setOpen] = useState(false);
+  const selected = toDate(value);
+  const earliest = toDate(min);
+  const time = value.slice(11, 16);
+  const [month, setMonth] = useState<Date>();
+  const describedBy = [hint && !error && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
+  return (
+    <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
+      <label htmlFor={id} className={cn("text-meta font-medium text-ink", required && "label-required")}>
+        {label}
+      </label>
+      <div className="relative">
+        <Input
+          {...props}
+          ref={ref}
+          id={id}
+          required={required}
+          disabled={disabled}
+          autoComplete="off"
+          placeholder={withTime ? "YYYY-MM-DD HH:mm" : "YYYY-MM-DD"}
+          aria-invalid={Boolean(error)}
+          aria-describedby={describedBy}
+          className="pr-11"
+          value={value.replace("T", " ")}
+          onChange={(event) => onValueChange(withTime ? event.target.value.replace(" ", "T") : event.target.value)}
+        />
+        <Popover
+          open={open}
+          onOpenChange={(next) => {
+            if (next) setMonth(selected ?? new Date());
+            setOpen(next);
+          }}
+        >
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label="Open calendar"
+              className="absolute top-1/2 right-1 inline-grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-control border-0 bg-transparent p-0 text-ink-subtle hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed"
+            >
+              <CalendarDays className="size-4" aria-hidden="true" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="grid gap-3">
+            <Calendar
+              mode="single"
+              selected={selected}
+              month={month}
+              onMonthChange={setMonth}
+              startMonth={earliest}
+              endMonth={new Date(2100, 11)}
+              disabled={earliest ? { before: earliest } : false}
+              onSelect={(date) => {
+                if (!date) return;
+                onValueChange(withTime ? `${toDay(date)}T${time || "09:00"}` : toDay(date));
+                if (!withTime) setOpen(false);
+              }}
+            />
+            {withTime && (
+              <div className="flex items-center gap-2 border-t border-border-subtle pt-3">
+                <label htmlFor={`${id}-time`} className="text-meta font-medium text-ink">
+                  Time
+                </label>
+                <Input
+                  id={`${id}-time`}
+                  inputMode="numeric"
+                  maxLength={5}
+                  placeholder="HH:mm"
+                  className="w-24"
+                  value={time}
+                  onChange={(event) => onValueChange(`${value.slice(0, 10) || toDay(new Date())}T${event.target.value}`)}
+                />
+              </div>
+            )}
+          </PopoverContent>
+        </Popover>
+      </div>
+      {hint && !error && (
+        <span id={`${id}-hint`} className="text-meta text-ink-subtle">
+          {hint}
+        </span>
+      )}
+      {error && (
+        <span role="alert" id={`${id}-error`} className="text-meta text-danger">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}

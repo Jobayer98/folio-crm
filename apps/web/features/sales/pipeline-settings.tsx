@@ -13,12 +13,12 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
-import { Skeleton } from "../../components/ui/skeleton";
 import { ApiFailure, useMembership, useWorkspaceId } from "../tenancy/public";
 import { pipelinesApi, type Pipeline, type Stage, type StageCategory } from "./api";
 import { categoryLabel, categoryTone, salesFailure } from "./labels";
 import { CreatePipelineDialog } from "./pipeline-form";
 import { usePipelineCommand, usePipelines } from "./queries";
+import { BadgeSkeleton, ButtonSkeleton, FieldSkeleton, MenuSkeleton, TextSkeleton, shortWidthAt, times } from "../../components/shared/skeletons";
 
 /**
  * Settings → Pipelines. Every member reads the pipelines; Owner and Admin (`pipelines.manage`) create, rename, archive
@@ -58,7 +58,7 @@ export function PipelineSettings() {
       ) : !pipelines.data || !membership.data ? (
         <div className="grid gap-4" aria-busy="true">
           <LoadingStatus label="Loading pipelines" />
-          <Skeleton className="h-64" />
+          <PipelinesSkeleton />
         </div>
       ) : (
         <>
@@ -397,7 +397,7 @@ function AddStageForm({ pipeline, count, onDone }: { pipeline: Pipeline; count: 
           value={category}
           disabled={add.isPending || full}
           options={stageCategories.map((c) => ({ value: c, label: categoryLabel[c] }))}
-          onChange={(event) => setCategory(event.target.value as StageCategory)}
+          onValueChange={(value) => setCategory(value as StageCategory)}
         />
         <div className="w-24">
         <FormField
@@ -620,5 +620,52 @@ function StageDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** One pipeline card: its name, the stages in order with their kind and probability, and the "New stage" row. */
+export function PipelinesSkeleton() {
+  return (
+    <div aria-hidden="true" className="min-w-0 rounded-surface border border-border-subtle bg-surface">
+      <div className="flex items-start gap-3 border-b border-border-subtle px-4 py-3">
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <TextSkeleton line="h-6" className="w-36" />
+          <TextSkeleton line="h-4" className="w-16" />
+        </div>
+        <MenuSkeleton className="size-9" />
+      </div>
+      <div className="grid divide-y divide-border-subtle">
+        {times(5).map((stage) => (
+          <div key={stage} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+            <span className="w-6 text-sm text-ink-subtle tabular-nums">{stage + 1}</span>
+            <div className="min-w-0 flex-1 basis-32">
+              <TextSkeleton className={shortWidthAt(stage)} />
+            </div>
+            <BadgeSkeleton />
+            <div className="w-20">
+              <TextSkeleton className="ml-auto w-10" />
+            </div>
+            <div className="flex gap-1">
+              <span className="grid size-9 place-items-center text-border">
+                <ArrowUp className="size-4" />
+              </span>
+              <span className="grid size-9 place-items-center text-border">
+                <ArrowDown className="size-4" />
+              </span>
+              <MenuSkeleton className="size-9" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-3 border-t border-border-subtle bg-surface-subtle px-4 py-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <FieldSkeleton label="New stage" required className="min-w-0 flex-1 basis-48" />
+          <FieldSkeleton label="Kind" kind="select" className="w-32" />
+          <FieldSkeleton label="Win %" required className="w-24" />
+          <ButtonSkeleton className="w-28" />
+        </div>
+        <TextSkeleton line="h-4" className="w-96" />
+      </div>
+    </div>
   );
 }

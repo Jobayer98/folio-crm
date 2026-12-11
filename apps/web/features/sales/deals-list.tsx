@@ -1,5 +1,9 @@
 "use client";
-import { ArrowDown, ArrowUp, Handshake, Search } from "lucide-react";
+import { TableSkeleton } from "../../components/shared/skeletons";
+import { dealList } from "./columns";
+import { PageSizeSelect } from "../../components/shared/page-size-select";
+import { SearchInput } from "../../components/shared/search-input";
+import { ArrowDown, ArrowUp, Handshake } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -11,12 +15,11 @@ import { SelectField } from "../../components/shared/select-field";
 import { OwnerName } from "../../components/shared/person";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
-import { Skeleton } from "../../components/ui/skeleton";
 import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { useOwnerOptions } from "../customers/public";
 import { failureReference, failureScope, type Schema } from "../tenancy/public";
-import { pageSizes, type Deal, type DealFilters, type PageSize, type Pipeline } from "./api";
+import { pageSizes, type Deal, type DealFilters, type Pipeline } from "./api";
 import { defaultFilters, isFiltered, readFilters, writeFilters } from "./filters";
 import { categoryTone, dealFailure, dealStateLabel, formatMoney, stageLabel } from "./labels";
 import { useDealPage } from "./queries";
@@ -106,21 +109,14 @@ export function DealsList({
   return (
     <div className="grid min-w-0 gap-4">
       <search className="flex flex-wrap items-end gap-3" aria-label="Filter deals">
-        <div className="relative min-w-0 flex-[1_1_16rem] md:max-w-sm">
-          <label htmlFor="deals-search" className="sr-only">
-            Search deals
-          </label>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden="true" />
-          <input
-            id="deals-search"
-            type="search"
-            maxLength={100}
-            placeholder="Search deal titles"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="h-(--control-height) w-full min-w-0 rounded-control border border-border bg-surface pr-3 pl-9 font-sans text-[length:inherit] text-ink hover:border-ink-muted"
-          />
-        </div>
+        <SearchInput
+          id="deals-search"
+          label="Search deals"
+          placeholder="Search deal titles"
+          value={search}
+          onValueChange={setSearch}
+          className="min-w-0 flex-[1_1_16rem] md:max-w-sm"
+        />
         {pipelines.length > 1 && (
           <div className="w-full md:w-52">
             <SelectField
@@ -131,7 +127,7 @@ export function DealsList({
               emptyLabel="Any pipeline"
               value={filters.pipelineId}
               options={pipelines.map((p) => ({ value: p.id, label: p.name }))}
-              onChange={(event) => setFilters({ pipelineId: event.target.value, stageId: "" })}
+              onValueChange={(value) => setFilters({ pipelineId: value, stageId: "" })}
             />
           </div>
         )}
@@ -144,7 +140,7 @@ export function DealsList({
               emptyLabel="Any stage"
               value={filters.stageId}
               options={(pipeline ?? pipelines[0])?.stages.map((s) => ({ value: s.id, label: s.archivedAt ? `${s.name} (archived)` : s.name })) ?? []}
-              onChange={(event) => setFilters({ pipelineId: (pipeline ?? pipelines[0])?.id ?? "", stageId: event.target.value })}
+              onValueChange={(value) => setFilters({ pipelineId: (pipeline ?? pipelines[0])?.id ?? "", stageId: value })}
             />
           </div>
         )}
@@ -156,7 +152,7 @@ export function DealsList({
             emptyLabel="Any state"
             value={filters.state}
             options={(["open", "won", "lost"] as const).map((state) => ({ value: state, label: dealStateLabel[state] }))}
-            onChange={(event) => setFilters({ state: event.target.value as DealFilters["state"] })}
+            onValueChange={(value) => setFilters({ state: value as DealFilters["state"] })}
           />
         </div>
         {me.role !== "REP" && (
@@ -197,17 +193,9 @@ export function DealsList({
       {problem ? (
         <ErrorState message={problem.message} requestId={problem.requestId} onRetry={() => void page.refetch()} />
       ) : page.isPending ? (
-        <div className="overflow-hidden rounded-surface border border-border-subtle bg-surface" aria-busy="true">
+        <div aria-busy="true">
           <LoadingStatus label="Loading deals" />
-          <div className="h-9 border-b border-border-subtle" />
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="grid grid-cols-[3fr_1fr_2fr_1fr] gap-4 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-            </div>
-          ))}
+          <TableSkeleton {...dealList.table} />
         </div>
       ) : deals.length === 0 && !pastEnd ? (
         <EmptyState
@@ -288,23 +276,7 @@ export function DealsList({
               Showing {firstRow}–{firstRow + deals.length - 1} of {total}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
-                <label htmlFor="deals-page-size" className="text-sm text-ink-muted">
-                  Rows per page
-                </label>
-                <select
-                  id="deals-page-size"
-                  value={filters.limit}
-                  onChange={(event) => setFilters({ limit: Number(event.target.value) as PageSize })}
-                  className="h-(--control-height) cursor-pointer rounded-control border border-border bg-surface px-2 font-sans text-sm text-ink"
-                >
-                  {pageSizes.map((size) => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <PageSizeSelect id="deals-page-size" sizes={pageSizes} value={filters.limit} onChange={(limit) => setFilters({ limit })} />
               <Pagination
                 label="Deal pages"
                 page={filters.page}

@@ -1,4 +1,6 @@
 "use client";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Input } from "../../components/ui/input";
 import { dealContactLimit } from "@folio/contracts/sales";
 import { Archive, ChevronLeft, Ellipsis, Star, X } from "lucide-react";
 import Link from "next/link";
@@ -14,19 +16,19 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
-import { Skeleton } from "../../components/ui/skeleton";
 import { isRecordId } from "../../lib/record-id";
 import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { ContactPicker, ReassignDialog } from "../customers/public";
 import { ApiFailure, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
-import { ActivityTimeline, useTimeline } from "../engagement/public";
+import { ActivityCardSkeleton, ActivityTimeline, useTimeline } from "../engagement/public";
 import { dealsApi, type Deal, type DealContact, type DealHistoryEntry } from "./api";
 import { DealFormDialog } from "./deal-form";
 import { categoryTone, dealFailure, formatMoney, stageLabel } from "./labels";
 import { useDeal, useDealCommand, useDealHistory, usePipelines } from "./queries";
 import { StageDialog, type StageMode } from "./stage-dialog";
+import { BadgeSkeleton, ButtonSkeleton, FactsSkeleton, MenuSkeleton, RecordHeaderSkeleton, TextSkeleton, times, widthAt } from "../../components/shared/skeletons";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const timeFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -104,8 +106,7 @@ export function DealDetail() {
       <div className="grid max-w-record grid-cols-1 gap-6" aria-busy="true">
         <LoadingStatus label="Loading deal" />
         {back}
-        <Skeleton className="h-7 w-72 max-w-full" />
-        <Skeleton className="h-48" />
+        <DealSkeleton />
       </div>
     );
   }
@@ -578,7 +579,7 @@ function AddContactDialog({
             <div className="field">
               <label htmlFor="deal-contact-label">Role on this deal</label>
               <div className="field-control">
-                <input
+                <Input
                   id="deal-contact-label"
                   maxLength={100}
                   autoComplete="off"
@@ -591,10 +592,10 @@ function AddContactDialog({
                 Optional, such as Decision maker or Champion.
               </span>
             </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={primary} onChange={(event) => setPrimary(event.target.checked)} className="size-4" />
-              Primary contact for this deal
-            </label>
+            <div className="flex items-center gap-2 text-sm">
+              <Checkbox id="deal-contact-primary" checked={primary} onCheckedChange={(next) => setPrimary(next === true)} />
+              <label htmlFor="deal-contact-primary">Primary contact for this deal</label>
+            </div>
           </fieldset>
           <DialogFooter>
             <DialogClose asChild>
@@ -628,8 +629,7 @@ function DealHistory({ workspaceId, dealId, currency }: { workspaceId: string; d
     return (
       <div className="grid gap-3" aria-busy="true">
         <LoadingStatus label="Loading history" />
-        <Skeleton className="h-14" />
-        <Skeleton className="h-14" />
+        <HistorySkeleton />
       </div>
     );
   }
@@ -679,3 +679,80 @@ function DealHistory({ workspaceId, dealId, currency }: { workspaceId: string; d
   );
 }
 
+/** The deal page before the deal arrives: title and amount, the two tabs, then the overview. */
+export function DealSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid min-w-0 gap-6">
+      <RecordHeaderSkeleton
+        amount
+        actions={
+          <>
+            <ButtonSkeleton className="w-20" />
+            <ButtonSkeleton primary className="w-20" />
+            <ButtonSkeleton className="w-16" />
+            <ButtonSkeleton />
+          </>
+        }
+      />
+      <div className="flex gap-1 border-b border-border-subtle">
+        {["Overview", "History"].map((label, place) => (
+          <span
+            key={label}
+            className={cn(
+              "-mb-px inline-flex h-10 items-center border-b-2 border-transparent px-3 text-sm font-medium text-ink-muted",
+              place === 0 && "border-action text-ink",
+            )}
+          >
+            {label}
+          </span>
+        ))}
+      </div>
+      <RecordColumns
+        rail={
+          <>
+            <FactsSkeleton title="Details" labels={["Amount", "Stage", "Company", "Expected close date", "Owner", "Created", "Last updated"]} />
+            <div className="grid gap-4 rounded-surface border border-border-subtle bg-surface p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="m-0 text-base font-semibold text-ink">Contacts</p>
+                <ButtonSkeleton small className="w-28" />
+              </div>
+              <div className="grid">
+                {times(2).map((row) => (
+                  <div key={row} className="flex items-center gap-3 border-t border-border-subtle py-3 first:border-t-0 first:pt-0">
+                    <div className="grid min-w-0 flex-1 gap-0.5">
+                      <div className="flex items-center gap-2">
+                        <TextSkeleton className={widthAt(row + 3)} />
+                        {row === 0 && <BadgeSkeleton />}
+                      </div>
+                      <TextSkeleton className="w-28" />
+                    </div>
+                    <MenuSkeleton />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        }
+        main={<ActivityCardSkeleton />}
+      />
+    </div>
+  );
+}
+
+/** History entries beside their line: what changed, the amount, then who and when. */
+function HistorySkeleton() {
+  return (
+    <div aria-hidden="true" className="grid">
+      {times(3).map((row) => (
+        <div key={row} className="grid gap-1 border-l-2 border-border-subtle py-3 pl-4">
+          <div className="flex flex-wrap gap-2">
+            <TextSkeleton className="w-24" />
+            <TextSkeleton className={widthAt(row)} />
+          </div>
+          <TextSkeleton className="w-28" />
+          <TextSkeleton line="h-4" className="w-48" />
+        </div>
+      ))}
+    </div>
+  );
+}

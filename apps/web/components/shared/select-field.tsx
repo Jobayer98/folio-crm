@@ -1,51 +1,66 @@
-import { ChevronsUpDown } from "lucide-react";
-import type { ComponentProps } from "react";
+"use client";
+import type { Ref } from "react";
 import { cn } from "../../lib/cn";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 
 type Option = { value: string; label: string };
-type Props = Omit<ComponentProps<"select">, "children"> & {
+type Props = {
   id: string;
   label: string;
+  value: string;
+  onValueChange: (value: string) => void;
   options: readonly Option[];
-  /** First, empty choice such as "Choose a currency" or "No default". */
-  emptyLabel?: string;
+  /** First, empty choice such as "Any source" or "Not set"; its value is the empty string. */
+  emptyLabel?: string | undefined;
   hint?: string | undefined;
   error?: string | undefined;
   /** For filter toolbars, where the first option already says what is being chosen. */
-  hideLabel?: boolean;
+  hideLabel?: boolean | undefined;
+  required?: boolean | undefined;
+  disabled?: boolean | undefined;
+  className?: string | undefined;
+  onBlur?: (() => void) | undefined;
+  ref?: Ref<HTMLButtonElement> | undefined;
 };
 
-/**
- * Labelled native select. Native on purpose: long code lists keep type-ahead, platform pickers on mobile and
- * screen-reader support without extra dependencies.
- */
-export function SelectField({ id, label, options, emptyLabel, hint, error, hideLabel, className, ...props }: Props) {
-  // A `required` select shows the red `*` through the label's class.
+/** The primitive does not allow an item with an empty value, which is what "no choice" is to callers. */
+const NONE = "__none__";
+
+/** A labelled select with its hint and error. Long searchable lists use ComboboxField instead. */
+export function SelectField({ id, label, value, onValueChange, options, emptyLabel, hint, error, hideLabel, required, disabled, className, onBlur, ref }: Props) {
   const describedBy = [hint && !error && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
     <div className="grid min-w-0 content-start gap-1.5">
-      <label htmlFor={id} className={cn("text-meta font-medium text-ink", props.required && "label-required", hideLabel && "sr-only")}>
+      {/* A `required` select shows the red `*` through the label's class. */}
+      <label htmlFor={id} className={cn("text-meta font-medium text-ink", required && "label-required", hideLabel && "sr-only")}>
         {label}
       </label>
-      <div className={cn("relative w-full min-w-0", className)}>
-        <select
+      <Select
+        value={value === "" && emptyLabel !== undefined ? NONE : value}
+        // Inside a form the primitive can report "" while its options are being replaced; no real choice is "".
+        onValueChange={(next) => next !== "" && onValueChange(next === NONE ? "" : next)}
+        required={required}
+        disabled={disabled}
+      >
+        <SelectTrigger
           id={id}
+          ref={ref}
+          onBlur={onBlur}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
-          className={cn(
-            "h-(--control-height) w-full min-w-0 cursor-pointer appearance-none rounded-control border border-border bg-surface pr-9 pl-3 font-sans text-[length:inherit] text-ink transition-colors duration-(--motion-fast) ease-standard hover:border-ink-muted motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink disabled:opacity-100 aria-invalid:border-danger",
-          )}
-          {...props}
+          className={className}
         >
-          {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {emptyLabel !== undefined && <SelectItem value={NONE}>{emptyLabel}</SelectItem>}
           {options.map((option) => (
-            <option key={option.value} value={option.value}>
+            <SelectItem key={option.value} value={option.value}>
               {option.label}
-            </option>
+            </SelectItem>
           ))}
-        </select>
-        <ChevronsUpDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden="true" />
-      </div>
+        </SelectContent>
+      </Select>
       {hint && !error && (
         <span id={`${id}-hint`} className="text-meta text-ink-subtle">
           {hint}

@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "../../components/ui/checkbox";
 import { teamNameInput } from "@folio/contracts/tenancy";
 import { Ellipsis, Plus, Users, X } from "lucide-react";
 import { type RefObject, useCallback, useRef, useState } from "react";
@@ -18,11 +19,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { Skeleton } from "../../components/ui/skeleton";
 import { ApiFailure, failureMessage, tenancyApi, type Member, type Team, failureReference, failureScope } from "./api";
 import { useWorkspaceId } from "./app-shell";
 import { roleLabel } from "./labels";
 import { useMembers, useMembership, useTeams, useTenancyCommand } from "./queries";
+import { BadgeSkeleton, ButtonSkeleton, FieldSkeleton, MenuSkeleton, TextSkeleton, shortWidthAt, times } from "../../components/shared/skeletons";
 
 const failureOf = (error: unknown) =>
   error ? { message: failureMessage(error), requestId: error instanceof ApiFailure ? error.requestId : undefined } : null;
@@ -66,8 +67,7 @@ export function TeamsSettings() {
       ) : !teams.data || !membership.data ? (
         <div className="grid gap-4" aria-busy="true">
           <LoadingStatus label="Loading teams" />
-          <Skeleton className="h-40" />
-          <Skeleton className="h-40" />
+          <TeamsSkeleton />
         </div>
       ) : empty ? (
         <div className="grid justify-items-center gap-3 rounded-surface border border-border-subtle bg-surface px-6 py-12 text-center">
@@ -187,13 +187,11 @@ function TeamCard({
                 {member.status !== "ACTIVE" && <Badge tone="warning">Deactivated</Badge>}
                 {canFlag ? (
                   <label htmlFor={toggleId} className="flex cursor-pointer items-center gap-2 text-sm text-ink-muted">
-                    <input
+                    <Checkbox
                       id={toggleId}
-                      type="checkbox"
-                      className="size-4 cursor-pointer accent-(--action)"
                       checked={member.isManager}
                       disabled={busy}
-                      onChange={(event) => put.mutate({ membershipId: member.membershipId, isManager: event.target.checked })}
+                      onCheckedChange={(next) => put.mutate({ membershipId: member.membershipId, isManager: next === true })}
                     />
                     Team manager
                   </label>
@@ -397,5 +395,39 @@ function TeamNameDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Two team cards: name and count, members, and the "Add a member" row. */
+export function TeamsSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid gap-4">
+      {times(2).map((team) => (
+        <div key={team} className="min-w-0 rounded-surface border border-border-subtle bg-surface">
+          <div className="flex items-start gap-3 border-b border-border-subtle px-4 py-3">
+            <div className="grid min-w-0 flex-1 gap-0.5">
+              <TextSkeleton line="h-6" className="w-36" />
+              <TextSkeleton line="h-4" className="w-48" />
+            </div>
+            <MenuSkeleton className="size-9" />
+          </div>
+          <div className="grid divide-y divide-border-subtle">
+            {times(2).map((row) => (
+              <div key={row} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+                <div className="min-w-0 flex-1 basis-40">
+                  <TextSkeleton className={shortWidthAt(team + row)} />
+                </div>
+                <BadgeSkeleton />
+                <MenuSkeleton />
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-end gap-2 border-t border-border-subtle bg-surface-subtle px-4 py-3">
+            <FieldSkeleton label="Add a member" required kind="select" className="flex-1 basis-56" />
+            <ButtonSkeleton className="w-16" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

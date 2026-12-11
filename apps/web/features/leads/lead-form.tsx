@@ -299,13 +299,22 @@ export function LeadFormDialog({
               />
             </ContactMethodGroup>
             <LeadHints workspaceId={workspaceId} input={hintInput} leadId={lead?.id} />
-            <SelectField
-              id="lead-source"
-              label="Source"
-              emptyLabel="Not set"
-              options={sourceOptions}
-              {...register("source")}
-              error={errors.source?.message}
+            <Controller
+              control={control}
+              name="source"
+              render={({ field }) => (
+                <SelectField
+                  id="lead-source"
+                  label="Source"
+                  emptyLabel="Not set"
+                  options={sourceOptions}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  error={errors.source?.message}
+                />
+              )}
             />
             {!editing &&
               (owners.me?.role === "REP" ? (

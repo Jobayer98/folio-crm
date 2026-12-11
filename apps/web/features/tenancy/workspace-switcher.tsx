@@ -18,6 +18,7 @@ import { cn } from "../../lib/cn";
 import { failureReference } from "./api";
 import { ownedWorkspaceCap, roleLabel } from "./labels";
 import { useWorkspaces } from "./queries";
+import { TextSkeleton, times, widthAt } from "../../components/shared/skeletons";
 
 export function WorkspaceMark({ name, className }: { name: string; className?: string }) {
   return (
@@ -94,7 +95,11 @@ export function WorkspaceSwitcher({
             )}
           >
             {loading ? (
-              <span aria-hidden="true" className="h-4 flex-1 rounded-control bg-surface-muted" />
+              // The name over the role.
+              <span aria-hidden="true" className="grid flex-1 gap-1">
+                <span className="h-3 w-28 max-w-full rounded-inline bg-surface-muted" />
+                <span className="h-2.5 w-14 rounded-inline bg-surface-muted" />
+              </span>
             ) : (
               <span className="grid min-w-0 flex-1">
                 <span className="truncate text-sm font-semibold">{name}</span>
@@ -115,8 +120,15 @@ export function WorkspaceSwitcher({
         {loading ? (
           <div className="grid gap-1 px-2 pb-2" aria-busy="true">
             <LoadingStatus label="Loading workspaces" />
-            <Skeleton className="h-12" />
-            <Skeleton className="h-12" />
+            {times(2).map((row) => (
+              <div key={row} aria-hidden="true" className="flex h-12 items-center gap-2 px-1">
+                <Skeleton className="size-7 shrink-0 rounded-control" />
+                <div className="grid min-w-0 flex-1">
+                  <TextSkeleton className={widthAt(row)} />
+                  <TextSkeleton line="h-4" className="w-14" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : workspaces.isError && list.length === 0 ? (
           <div className="grid gap-1 px-1 pb-1">

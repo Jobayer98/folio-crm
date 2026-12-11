@@ -83,7 +83,7 @@ test("TC-ENG-008 activities and the quick log form in Chromium", async (t) => {
     return page;
   }
   /** Chooses a type tab the way a pointer user does: by its visible label. */
-  const pick = (scope, name) => scope.locator("label").filter({ has: scope.page().getByRole("radio", { name }) }).click();
+  const pick = (scope, name) => scope.getByRole("radio", { name }).click();
   const snap = async (page, name) => {
     if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
   };
@@ -148,9 +148,10 @@ test("TC-ENG-008 activities and the quick log form in Chromium", async (t) => {
   assert.equal(await activities(), 0);
 
   // Log a meeting whose subject and description carry markup: shown as text, first on the timeline, in the workspace zone.
-  // The type tabs are native radios: arrow keys move between them; a click on a tab chooses it.
+  // The type tabs are a radio group: arrow keys move between them; a click on a tab chooses it. The key is held for a
+  // moment, as a person's is: the arrow chooses the tab it lands on while the key is down.
   await form.getByRole("radio", { name: "Call" }).focus();
-  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight", { delay: 80 });
   assert.equal(await form.getByRole("radio", { name: "Email" }).isChecked(), true);
   await pick(form, "Meeting");
   assert.equal(await form.getByRole("radio", { name: "Meeting" }).isChecked(), true);

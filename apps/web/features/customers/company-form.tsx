@@ -1,4 +1,5 @@
 "use client";
+import { Textarea } from "../../components/ui/textarea";
 import { companyFieldRules, createCompanyInput, updateCompanyInput } from "@folio/contracts/customers";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -279,12 +280,12 @@ export function CompanyFormDialog({
               <label htmlFor="company-address" className="text-meta font-medium text-ink">
                 Address
               </label>
-              <textarea
+              <Textarea
                 id="company-address"
                 rows={3}
                 aria-invalid={Boolean(errors.address)}
                 aria-describedby={errors.address ? "company-address-error" : "company-address-hint"}
-                className="min-h-24 w-full min-w-0 resize-y rounded-control border border-border bg-surface px-3 py-2 font-sans text-[length:inherit] text-ink hover:border-ink-muted aria-invalid:border-danger"
+                className="min-h-24"
                 {...checked("address", rule("address"))}
               />
               {errors.address ? (

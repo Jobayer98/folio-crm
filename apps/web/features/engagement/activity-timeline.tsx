@@ -1,4 +1,7 @@
 "use client";
+import { DateField } from "../../components/shared/date-field";
+import { RadioGroup, RadioGroupOption } from "../../components/ui/radio-group";
+import { Textarea } from "../../components/ui/textarea";
 import { earliestDate, tooEarlyMessage } from "@folio/contracts/customers";
 import { activityFieldRules, activityFutureLimitMs, activityTypes, futureMessage, occurredAtMessage } from "@folio/contracts/engagement";
 import { Ellipsis, Info, Mail, NotebookPen, Phone, Users, type LucideIcon } from "lucide-react";
@@ -13,12 +16,13 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
-import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
 import { ApiFailure, failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { activitiesApi, type Activity, type ActivityTarget, type ActivityType, type TimelineActivity } from "./api";
 import { useActivityCommand, useTimeline } from "./queries";
 import { formatInZone, fromZonedInput, toZonedInput, zoneAbbreviation } from "./time";
+import { ButtonSkeleton, FieldSkeleton, TextSkeleton, times, widthAt } from "../../components/shared/skeletons";
+import { Skeleton } from "../../components/ui/skeleton";
 
 const typeLabel: Record<ActivityType, string> = { CALL: "Call", EMAIL: "Email", MEETING: "Meeting", NOTE: "Note" };
 const typeIcon: Record<ActivityType, LucideIcon> = { CALL: Phone, EMAIL: Mail, MEETING: Users, NOTE: NotebookPen };
@@ -100,8 +104,8 @@ export function ActivityTimeline({ target }: { target: ActivityTarget }) {
       <section aria-labelledby="activity-heading" aria-busy="true" className="grid gap-4 rounded-surface border border-border-subtle bg-surface p-5">
         <LoadingStatus label="Loading activity" />
         {heading}
-        <Skeleton className="h-28" />
-        <Skeleton className="h-14" />
+        <QuickLogSkeleton />
+        <ActivityItemsSkeleton />
       </section>
     );
   }
@@ -128,15 +132,7 @@ export function ActivityTimeline({ target }: { target: ActivityTarget }) {
       ) : !timeline.data ? (
         <div className="grid gap-3" aria-busy="true">
           <LoadingStatus label="Loading activities" />
-          {[0, 1, 2].map((row) => (
-            <div key={row} className="flex gap-3">
-              <Skeleton className="size-8 shrink-0 rounded-full" />
-              <div className="grid flex-1 gap-2 pt-1">
-                <Skeleton className="h-4 w-2/3" />
-                <Skeleton className="h-3 w-1/3" />
-              </div>
-            </div>
-          ))}
+          <ActivityItemsSkeleton />
         </div>
       ) : (
         <>
@@ -313,32 +309,34 @@ function ActivityItem({
   );
 }
 
-/** The four types as segmented tabs: native radios, so arrow keys move between them and the group is announced. */
+/** The four types as segmented tabs: a radio group, so arrow keys move between them and the group is announced. */
 function TypeTabs({ name, value, onChange, disabled }: { name: string; value: ActivityType; onChange: (type: ActivityType) => void; disabled?: boolean }) {
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0" disabled={disabled}>
       <legend className="sr-only">Activity type</legend>
       {/* Two by two on narrow screens, so no label is squeezed onto its icon; one row from md up. */}
-      <div className="grid grid-cols-2 gap-0.5 rounded-control bg-surface-muted p-0.5 md:inline-grid md:grid-cols-4">
+      <RadioGroup
+        name={name}
+        value={value}
+        onValueChange={(next) => onChange(next as ActivityType)}
+        disabled={disabled}
+        aria-label="Activity type"
+        className="grid grid-cols-2 gap-0.5 rounded-control bg-surface-muted p-0.5 md:inline-grid md:grid-cols-4"
+      >
         {activityTypes.map((type) => {
           const Icon = typeIcon[type];
-          const checked = type === value;
           return (
-            <label
+            <RadioGroupOption
               key={type}
-              className={cn(
-                "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-inline px-3 text-meta font-medium text-ink-muted transition-colors duration-(--motion-fast) ease-standard hover:text-ink motion-reduce:transition-none max-md:h-10",
-                "has-[:focus-visible]:[outline:var(--focus-ring)] has-[:focus-visible]:[outline-offset:var(--focus-offset)]",
-                checked && "bg-surface text-ink shadow-[0_0_0_1px_var(--border-subtle)]",
-              )}
+              value={type}
+              className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-inline border-0 bg-transparent px-3 font-sans text-meta font-medium text-ink-muted transition-colors duration-(--motion-fast) ease-standard hover:text-ink data-[state=checked]:bg-surface data-[state=checked]:text-ink data-[state=checked]:shadow-[0_0_0_1px_var(--border-subtle)] motion-reduce:transition-none max-md:h-10"
             >
-              <input type="radio" name={name} value={type} checked={checked} onChange={() => onChange(type)} className="sr-only" />
               <Icon className="size-4 shrink-0" aria-hidden="true" />
               {typeLabel[type]}
-            </label>
+            </RadioGroupOption>
           );
         })}
-      </div>
+      </RadioGroup>
     </fieldset>
   );
 }
@@ -350,14 +348,14 @@ function DescriptionField({ id, value, error, onChange }: { id: string; value: s
       <label htmlFor={id} className="text-meta font-medium text-ink">
         Description
       </label>
-      <textarea
+      <Textarea
         id={id}
         rows={3}
         value={value}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : `${id}-hint`}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-20 w-full min-w-0 resize-y rounded-control border border-border bg-surface px-3 py-2 font-sans text-[length:inherit] leading-normal text-ink transition-colors duration-(--motion-fast) ease-standard hover:border-ink-muted aria-invalid:border-danger motion-reduce:transition-none"
+        className="min-h-20 leading-normal"
       />
       {error ? (
         <span role="alert" id={`${id}-error`} className="text-meta text-danger">
@@ -436,16 +434,16 @@ function QuickLog({ workspaceId, target, zone, onLogged }: { workspaceId: string
             error={errors.subject}
             onChange={(event) => set("subject", event.target.value)}
           />
-          <FormField
+          <DateField
             id="quick-log-when"
             label="When"
-            type="datetime-local"
-            min={`${earliestDate}T00:00`}
+            withTime
+            min={earliestDate}
             value={fields.when}
             error={errors.when}
             hint={`${whenTouched ? "" : "Now, unless you change it. "}Time zone: ${zoneAbbreviation(zone)} (${zone.replaceAll("_", " ")}).`}
-            onChange={(event) => {
-              set("when", event.target.value);
+            onValueChange={(value) => {
+              set("when", value);
               setWhenTouched(true);
             }}
           />
@@ -542,15 +540,15 @@ function EditActivityDialog({
               onChange={(event) => set("subject", event.target.value)}
             />
             <DescriptionField id="edit-activity-description" value={fields.description} error={errors.description} onChange={(value) => set("description", value)} />
-            <FormField
+            <DateField
               id="edit-activity-when"
               label="When"
-              type="datetime-local"
-              min={`${earliestDate}T00:00`}
+              withTime
+              min={earliestDate}
               value={fields.when}
               error={errors.when}
               hint={`Time zone: ${zoneAbbreviation(zone)} (${zone.replaceAll("_", " ")}).`}
-              onChange={(event) => set("when", event.target.value)}
+              onValueChange={(value) => set("when", value)}
             />
           </fieldset>
           <DialogFooter>
@@ -564,5 +562,73 @@ function EditActivityDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The activity card before its record is known, for a record page's placeholder. */
+export function ActivityCardSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid min-w-0 gap-4 rounded-surface border border-border-subtle bg-surface p-5">
+      <p className="m-0 text-base font-semibold text-ink">Activity</p>
+      <QuickLogSkeleton />
+      <ActivityItemsSkeleton />
+    </div>
+  );
+}
+
+/** The quick log form as it opens: the first type chosen, every field empty. */
+function QuickLogSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid gap-4 border-b border-border-subtle pb-5">
+      <p className="m-0 text-sm font-semibold text-ink">Log activity</p>
+      <div className="grid grid-cols-2 gap-0.5 rounded-control bg-surface-muted p-0.5 md:grid-cols-4 md:justify-self-start">
+        {activityTypes.map((type, place) => {
+          const Icon = typeIcon[type];
+          return (
+            <span
+              key={type}
+              className={cn(
+                "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-inline px-3 text-meta font-medium text-ink-muted max-md:h-10",
+                place === 0 && "bg-surface text-ink shadow-[0_0_0_1px_var(--border-subtle)]",
+              )}
+            >
+              <Icon className="size-4 shrink-0" />
+              {typeLabel[type]}
+            </span>
+          );
+        })}
+      </div>
+      <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_15rem]">
+        <FieldSkeleton label="Subject" required />
+        <FieldSkeleton label="When" hint />
+      </div>
+      <FieldSkeleton label="Description" multiline hint />
+      <div className="flex justify-end">
+        <ButtonSkeleton primary />
+      </div>
+    </div>
+  );
+}
+
+/** Timeline entries: the type's mark on its connecting line, the subject, who and when, and some description. */
+function ActivityItemsSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid">
+      {times(3).map((row) => (
+        <div
+          key={row}
+          className="relative flex min-w-0 gap-3 pb-5 last:pb-0 before:absolute before:top-9 before:bottom-1 before:left-4 before:w-px before:-translate-x-1/2 before:bg-border-subtle last:before:hidden"
+        >
+          <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border-subtle bg-surface">
+            <Skeleton className="size-3.5 rounded-full" />
+          </span>
+          <div className="grid min-w-0 flex-1 gap-1 pt-1">
+            <TextSkeleton className={widthAt(row + 2)} />
+            <TextSkeleton line="h-4" className="w-40" />
+            {row !== 1 && <TextSkeleton className="w-4/5" />}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

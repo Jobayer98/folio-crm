@@ -17,16 +17,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { Skeleton } from "../../components/ui/skeleton";
 import { isRecordId } from "../../lib/record-id";
 import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
-import { ActivityTimeline, useTimeline } from "../engagement/public";
+import { ActivityCardSkeleton, ActivityTimeline, useTimeline } from "../engagement/public";
 import type { Company } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
-import { CompanyContacts } from "./company-contacts";
+import { CompanyContacts, ContactRowsSkeleton } from "./company-contacts";
 import { useCompany, useCompanyContacts } from "./queries";
+import { ButtonSkeleton, FactsSkeleton, RecordHeaderSkeleton } from "../../components/shared/skeletons";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -90,8 +90,7 @@ export function CompanyDetail() {
       <div className="grid max-w-record grid-cols-1 gap-6" aria-busy="true">
         <LoadingStatus label="Loading company" />
         {back}
-        <Skeleton className="h-7 w-72 max-w-full" />
-        <Skeleton className="h-48" />
+        <CompanySkeleton />
       </div>
     );
   }
@@ -230,3 +229,34 @@ export function CompanyDetail() {
   );
 }
 
+/** The company page before the company arrives. */
+export function CompanySkeleton() {
+  return (
+    <div aria-hidden="true" className="grid min-w-0 gap-6">
+      <RecordHeaderSkeleton
+        actions={
+          <>
+            <ButtonSkeleton className="w-16" />
+            <ButtonSkeleton className="w-(--control-height) px-2.5" />
+          </>
+        }
+      />
+      <RecordColumns
+        rail={
+          <>
+            <FactsSkeleton title="Details" labels={["Domain", "Website", "Industry", "Phone", "Address"]} />
+            <FactsSkeleton title="Record" labels={["Owner", "Created", "Last updated"]} stacked />
+            <div className="grid gap-4 rounded-surface border border-border-subtle bg-surface p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="m-0 text-base font-semibold text-ink">Contacts</p>
+                <ButtonSkeleton className="w-32" />
+              </div>
+              <ContactRowsSkeleton />
+            </div>
+          </>
+        }
+        main={<ActivityCardSkeleton />}
+      />
+    </div>
+  );
+}

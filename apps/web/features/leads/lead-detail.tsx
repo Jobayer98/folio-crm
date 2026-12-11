@@ -14,18 +14,18 @@ import { Person } from "../../components/shared/person";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
-import { Skeleton } from "../../components/ui/skeleton";
 import { isRecordId } from "../../lib/record-id";
 import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
-import { ActivityTimeline, useTimeline } from "../engagement/public";
+import { ActivityCardSkeleton, ActivityTimeline, useTimeline } from "../engagement/public";
 import { leadsApi, type Lead, type LeadStatus } from "./api";
 import { sourceLabel, statusLabel, statusTone } from "./labels";
 import { ConvertLeadDialog } from "./convert-dialog";
 import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
 import { useLead, useLeadCommand } from "./queries";
+import { ButtonSkeleton, FactsSkeleton, RecordHeaderSkeleton } from "../../components/shared/skeletons";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const progress: LeadStatus[] = ["NEW", "CONTACTED", "QUALIFIED"];
@@ -92,8 +92,7 @@ export function LeadDetail() {
       <div className="grid max-w-record grid-cols-1 gap-6" aria-busy="true">
         <LoadingStatus label="Loading lead" />
         {back}
-        <Skeleton className="h-7 w-72 max-w-full" />
-        <Skeleton className="h-48" />
+        <LeadSkeleton />
       </div>
     );
   }
@@ -325,3 +324,47 @@ export function LeadDetail() {
   );
 }
 
+/** The lead page before the lead arrives: title, status steps, facts and activity, laid out as they will be. */
+export function LeadSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid min-w-0 gap-6">
+      <RecordHeaderSkeleton
+        avatar
+        actions={
+          <>
+            <ButtonSkeleton primary className="w-28" />
+            <ButtonSkeleton className="w-16" />
+            <ButtonSkeleton />
+          </>
+        }
+      />
+      <div className="grid gap-4 rounded-surface border border-border-subtle bg-surface p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="m-0 text-base font-semibold text-ink">Status</p>
+          <div className="flex flex-wrap gap-5">
+            {progress.map((step) => (
+              <span key={step} className="flex items-center gap-2 text-sm font-medium text-ink-muted">
+                <span className="size-4 rounded-full border-2 border-border" />
+                {statusLabel[step]}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-ink-muted">Move to:</span>
+          <ButtonSkeleton />
+          <ButtonSkeleton />
+        </div>
+      </div>
+      <RecordColumns
+        rail={
+          <FactsSkeleton
+            title="Details"
+            labels={["First name", "Last name", "Company name", "Source", "Email", "Phone", "Owner", "Created", "Last updated"]}
+          />
+        }
+        main={<ActivityCardSkeleton />}
+      />
+    </div>
+  );
+}

@@ -18,16 +18,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { Skeleton } from "../../components/ui/skeleton";
 import { isRecordId } from "../../lib/record-id";
 import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
-import { ActivityTimeline, useTimeline } from "../engagement/public";
+import { ActivityCardSkeleton, ActivityTimeline, useTimeline } from "../engagement/public";
 import type { Contact } from "./api";
 import { ContactActionDialogs, contactActions, type ContactAction } from "./contact-actions";
 import { ContactCompany } from "./contact-company";
 import { useContact } from "./queries";
+import { ButtonSkeleton, FactsSkeleton, RecordHeaderSkeleton } from "../../components/shared/skeletons";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -89,8 +89,7 @@ export function ContactDetail() {
       <div className="grid max-w-record grid-cols-1 gap-6" aria-busy="true">
         <LoadingStatus label="Loading contact" />
         {back}
-        <Skeleton className="h-7 w-72 max-w-full" />
-        <Skeleton className="h-48" />
+        <ContactSkeleton />
       </div>
     );
   }
@@ -226,3 +225,28 @@ export function ContactDetail() {
   );
 }
 
+/** The contact page before the contact arrives. */
+export function ContactSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid min-w-0 gap-6">
+      <RecordHeaderSkeleton
+        avatar
+        actions={
+          <>
+            <ButtonSkeleton className="w-16" />
+            <ButtonSkeleton className="w-(--control-height) px-2.5" />
+          </>
+        }
+      />
+      <RecordColumns
+        rail={
+          <>
+            <FactsSkeleton title="Details" labels={["First name", "Last name", "Email", "Phone", "Job title", "Company"]} />
+            <FactsSkeleton title="Record" labels={["Owner", "Created", "Last updated"]} stacked />
+          </>
+        }
+        main={<ActivityCardSkeleton />}
+      />
+    </div>
+  );
+}

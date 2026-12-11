@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { pick } from "./controls.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -107,7 +108,7 @@ test("TC-SAL-008 pipelines settings and the empty board in Chromium", async (t) 
   // Add the Lost stage back: a new row starts Open at 50; choosing Lost fixes it at 0.
   await dialog.getByRole("button", { name: "Add stage" }).click();
   await dialog.getByLabel("Stage 6 name").fill("Lost");
-  await dialog.getByLabel("Stage 6 kind").selectOption("LOST");
+  await pick(page, dialog.getByLabel("Stage 6 kind"), "Lost");
   assert.equal(await dialog.getByLabel("Stage 6 win probability, percent").inputValue(), "0");
   await dialog.getByRole("button", { name: "Create pipeline" }).click();
   await dialog.waitFor({ state: "detached" });
@@ -252,7 +253,7 @@ test("TC-SAL-008 pipelines settings and the empty board in Chromium", async (t) 
   await noOverflow(repPage, "pipeline settings for a Rep", "pipeline-settings-rep");
   // The Rep's board now has columns, and the pipeline selector because there are two.
   await repPage.goto(`${web.origin}/w/${ws.id}/deals?view=board`);
-  await repPage.getByLabel("Pipeline").selectOption({ label: xss });
+  await pick(repPage, repPage.getByLabel("Pipeline"), xss);
   await repPage.waitForURL(/pipeline=/);
   const xssBoard = repPage.getByRole("region", { name: `${xss} board` });
   await xssBoard.waitFor();

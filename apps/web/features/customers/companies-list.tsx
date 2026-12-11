@@ -1,5 +1,9 @@
 "use client";
-import { ArrowDown, ArrowUp, Building2, Ellipsis, Plus, Search } from "lucide-react";
+import { TableSkeleton } from "../../components/shared/skeletons";
+import { companyList } from "./company-columns";
+import { PageSizeSelect } from "../../components/shared/page-size-select";
+import { SearchInput } from "../../components/shared/search-input";
+import { ArrowDown, ArrowUp, Building2, Ellipsis, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,11 +23,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
 import { setUrl } from "../../lib/url";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
-import { pageSizes, type Company, type CompanyFilters, type PageSize } from "./api";
+import { pageSizes, type Company, type CompanyFilters } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
 import { CompanyFormDialog } from "./company-form";
 import { defaultFilters, isFiltered, readFilters, writeFilters } from "./filters";
@@ -177,21 +180,14 @@ export function CompaniesList() {
       />
 
       <search className="flex flex-wrap items-end gap-3" aria-label="Filter companies">
-        <div className="relative min-w-0 flex-[1_1_16rem] md:max-w-sm">
-          <label htmlFor="companies-search" className="sr-only">
-            Search companies
-          </label>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden="true" />
-          <input
-            id="companies-search"
-            type="search"
-            maxLength={100}
-            placeholder="Search name or domain"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="h-(--control-height) w-full min-w-0 rounded-control border border-border bg-surface pr-3 pl-9 font-sans text-[length:inherit] text-ink hover:border-ink-muted"
-          />
-        </div>
+        <SearchInput
+          id="companies-search"
+          label="Search companies"
+          placeholder="Search name or domain"
+          value={search}
+          onValueChange={setSearch}
+          className="min-w-0 flex-[1_1_16rem] md:max-w-sm"
+        />
         {showOwnerFilter && (
           <ComboboxField
             id="companies-owner"
@@ -236,17 +232,9 @@ export function CompaniesList() {
           onRetry={() => void page.refetch()}
         />
       ) : page.isPending ? (
-        <div className="overflow-hidden rounded-surface border border-border-subtle bg-surface" aria-busy="true">
+        <div aria-busy="true">
           <LoadingStatus label="Loading companies" />
-          <div className="h-9 border-b border-border-subtle" />
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="grid grid-cols-[3fr_2fr_2fr_1fr] gap-4 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-            </div>
-          ))}
+          <TableSkeleton {...companyList.table} />
         </div>
       ) : companies.length === 0 && !pastEnd ? (
         <EmptyState
@@ -337,23 +325,7 @@ export function CompaniesList() {
               Showing {firstRow}–{firstRow + companies.length - 1} of {total}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
-                <label htmlFor="companies-page-size" className="text-sm text-ink-muted">
-                  Rows per page
-                </label>
-                <select
-                  id="companies-page-size"
-                  value={filters.limit}
-                  onChange={(event) => setFilters({ limit: Number(event.target.value) as PageSize })}
-                  className="h-(--control-height) cursor-pointer rounded-control border border-border bg-surface px-2 font-sans text-sm text-ink"
-                >
-                  {pageSizes.map((size) => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <PageSizeSelect id="companies-page-size" sizes={pageSizes} value={filters.limit} onChange={(limit) => setFilters({ limit })} />
               <Pagination
                 label="Company pages"
                 page={filters.page}

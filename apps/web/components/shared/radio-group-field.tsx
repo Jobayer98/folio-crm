@@ -1,12 +1,10 @@
+"use client";
 import { cn } from "../../lib/cn";
+import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 
 type Option<V extends string> = { value: V; label: string; description?: string | undefined; disabled?: boolean | undefined };
 
-/**
- * A labelled group of native radio buttons, shown as selectable rows. Native on purpose: arrow keys move between
- * options and screen readers announce the group, its choice and its position. The legend carries the red `*` when a
- * choice is required.
- */
+/** A labelled radio group shown as selectable rows. The legend carries the red `*` when a choice is required. */
 export function RadioGroupField<V extends string>({
   name,
   legend,
@@ -34,8 +32,18 @@ export function RadioGroupField<V extends string>({
       disabled={disabled}
       aria-describedby={hint ? `${name}-hint` : undefined}
     >
-      <legend className={cn("mb-2 p-0 text-meta font-medium text-ink", required && "label-required")}>{legend}</legend>
-      <div className="grid gap-2">
+      <legend id={`${name}-legend`} className={cn("mb-2 p-0 text-meta font-medium text-ink", required && "label-required")}>
+        {legend}
+      </legend>
+      <RadioGroup
+        name={name}
+        value={value}
+        onValueChange={(next) => onChange(next as V)}
+        required={required}
+        disabled={disabled}
+        aria-labelledby={`${name}-legend`}
+        className="grid gap-2"
+      >
         {options.map((option) => {
           const id = `${name}-${option.value}`;
           const checked = option.value === value;
@@ -49,16 +57,7 @@ export function RadioGroupField<V extends string>({
                 (option.disabled || disabled) && "cursor-not-allowed opacity-60",
               )}
             >
-              <input
-                id={id}
-                type="radio"
-                name={name}
-                value={option.value}
-                checked={checked}
-                disabled={option.disabled}
-                onChange={() => onChange(option.value)}
-                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-(--action)"
-              />
+              <RadioGroupItem id={id} value={option.value} disabled={option.disabled} className="mt-0.5" />
               <span className="grid min-w-0 gap-0.5">
                 <span className="font-medium text-ink">{option.label}</span>
                 {option.description && <span className="text-xs text-ink-muted">{option.description}</span>}
@@ -66,7 +65,7 @@ export function RadioGroupField<V extends string>({
             </label>
           );
         })}
-      </div>
+      </RadioGroup>
       {hint && (
         <span id={`${name}-hint`} className="text-meta text-ink-subtle">
           {hint}

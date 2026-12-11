@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { chosenIn, optionsOf, pick } from "./controls.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -230,16 +231,13 @@ test("TC-CUS-007 companies list and detail in Chromium", async (t) => {
   await draft.getByRole("button", { name: "Cancel" }).click();
   await draft.waitFor({ state: "detached" });
   assert.equal(await ask.count(), 0);
-  assert.deepEqual(
-    await page.getByLabel("Rows per page").evaluate((select) => [...select.options].map((option) => option.value)),
-    ["20", "30", "50"],
-  );
+  assert.deepEqual(await optionsOf(page, page.getByLabel("Rows per page")), ["20", "30", "50"]);
   const pages = page.getByRole("navigation", { name: "Company pages" });
   await pages.getByRole("button", { name: "Page 2" }).click();
   await page.waitForURL(/page=2/);
   await page.getByText(`Showing 21–40 of ${total}`).waitFor();
   assert.equal(await pages.getByRole("button", { name: "Page 2" }).getAttribute("aria-current"), "page");
-  await page.getByLabel("Rows per page").selectOption("30");
+  await pick(page, page.getByLabel("Rows per page"), "30");
   await page.waitForURL(/limit=30/);
   assert.ok(!page.url().includes("page="), "changing the page size starts at page 1");
   await page.getByText(`Showing 1–30 of ${total}`).waitFor();
@@ -248,7 +246,7 @@ test("TC-CUS-007 companies list and detail in Chromium", async (t) => {
   // fallback size): two requests and a navigation, so this step gets a longer wait than one action.
   await page.waitForURL(/[?&]page=3(&|$)/, { timeout: 60_000 });
   await page.getByText(new RegExp(`^Showing [0-9]+–${total} of ${total}$`)).waitFor();
-  assert.equal(await page.getByLabel("Rows per page").inputValue(), "20", "only 20, 30 or 50; others fall back to 20");
+  assert.equal(await chosenIn(page.getByLabel("Rows per page")), "20", "only 20, 30 or 50; others fall back to 20");
   // Companies cannot be deleted through the app role; the fixture removes its own rows with the migration role.
   await admin.query("delete from audit_logs where entity_id in (select id from companies where name like 'Zeta %')");
   await admin.query("delete from companies where name like 'Zeta %'");

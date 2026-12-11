@@ -17,12 +17,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { Skeleton } from "../../components/ui/skeleton";
 import { ApiFailure, failureMessage, tenancyApi, type Member, failureReference, failureScope } from "./api";
 import { useWorkspaceId } from "./app-shell";
-import { InvitationsSection, InviteDialog } from "./invitations-section";
+import { InvitationRowsSkeleton, InvitationsSection, InviteDialog } from "./invitations-section";
 import { roleLabel } from "./labels";
 import { useMembers, useMembership, useTeams, useTenancyCommand } from "./queries";
+import { BadgeSkeleton, MenuSkeleton, TextSkeleton, shortWidthAt, times, widthAt } from "../../components/shared/skeletons";
 
 type Me = { membershipId: string; role: WorkspaceRole; permissions: readonly string[] };
 
@@ -89,9 +89,7 @@ export function MembersSettings() {
       ) : !members.data || !me ? (
         <div className="grid gap-2" aria-busy="true">
           <LoadingStatus label="Loading members" />
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-12" />
-          ))}
+          <MembersTableSkeleton />
         </div>
       ) : (
         <section aria-labelledby="members-title" className="grid min-w-0 gap-3">
@@ -287,7 +285,7 @@ function RoleDialog({
             label="Role"
             required
             value={role}
-            onChange={(event) => setRole(event.target.value as WorkspaceRole)}
+            onValueChange={(value) => setRole(value as WorkspaceRole)}
             options={roles.map((value) => ({ value, label: roleLabel[value] }))}
             hint={
               loses
@@ -354,5 +352,72 @@ function DeactivateDialog({
         })
       }
     />
+  );
+}
+
+/** The member count and table before the first answer. Below 768 px each row stacks, as the real rows do. */
+function MembersTableSkeleton() {
+  const cell = "px-4 py-3 max-md:col-start-1 max-md:p-0";
+  return (
+    <div aria-hidden="true" className="grid min-w-0 gap-3">
+      <TextSkeleton line="h-6" className="w-28" />
+      <div className="overflow-hidden rounded-surface border border-border-subtle bg-surface">
+        <table className="w-full border-collapse text-left text-sm max-md:block">
+          <thead className="bg-surface-subtle text-xs font-medium text-ink-muted max-md:hidden">
+            <tr>
+              {["Name", "Email", "Role", "Status", "Teams"].map((label) => (
+                <th key={label} className="px-4 py-2.5 font-medium">
+                  {label}
+                </th>
+              ))}
+              <th className="w-14" />
+            </tr>
+          </thead>
+          <tbody className="max-md:block">
+            {times(4).map((row) => (
+              <tr
+                key={row}
+                className="border-t border-border-subtle max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-3 max-md:first:border-t-0"
+              >
+                <td className={cell}>
+                  <TextSkeleton className={shortWidthAt(row + 1)} />
+                </td>
+                <td className={cell}>
+                  <TextSkeleton className={widthAt(row)} />
+                </td>
+                <td className={cell}>
+                  <BadgeSkeleton />
+                </td>
+                <td className={cell}>
+                  <TextSkeleton className="w-12" />
+                </td>
+                <td className={cell}>
+                  <TextSkeleton className={shortWidthAt(row + 4)} />
+                </td>
+                <td className="px-2 py-2 max-md:col-start-2 max-md:row-start-1 max-md:p-0">
+                  <MenuSkeleton />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** Everything under the Members heading, for the route's placeholder. */
+export function MembersSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid min-w-0 gap-8">
+      <MembersTableSkeleton />
+      <div className="grid min-w-0 gap-3">
+        <div className="grid gap-1">
+          <p className="m-0 text-base font-semibold text-ink">Pending invitations</p>
+          <TextSkeleton className="w-4/5" />
+        </div>
+        <InvitationRowsSkeleton />
+      </div>
+    </div>
   );
 }

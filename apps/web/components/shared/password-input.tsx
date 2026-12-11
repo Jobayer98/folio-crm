@@ -1,6 +1,7 @@
 "use client";
 import { Eye, EyeOff } from "lucide-react";
 import { useState, type ComponentProps } from "react";
+import { Input } from "../ui/input";
 
 type Props = Omit<ComponentProps<"input">, "type"> & {
   id: string;
@@ -17,7 +18,7 @@ export function PasswordInput({ id, label, disabled, ...props }: Props) {
   const name = `${visible ? "Hide" : "Show"} ${label.toLowerCase()}`;
   return (
     <div className="field-control">
-      <input {...props} id={id} disabled={disabled} type={visible ? "text" : "password"} />
+      <Input {...props} id={id} disabled={disabled} type={visible ? "text" : "password"} />
       <button
         className="password-toggle"
         type="button"

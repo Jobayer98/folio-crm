@@ -22,6 +22,7 @@ import {
   useWorkspaceId,
   useWorkspaceSettings,
 } from "../tenancy/public";
+import { TextSkeleton, times } from "../../components/shared/skeletons";
 
 type Status =
   | { kind: "done" }
@@ -93,12 +94,9 @@ export function WorkspaceHome() {
   }
   if (!settings.data || !membership.data) {
     return (
-      // grid-cols-1 (minmax(0, 1fr)) keeps the fixed-width placeholders inside a 288 px column at 320 px.
-      <div className="grid max-w-content grid-cols-1 gap-4" aria-busy="true">
+      <div aria-busy="true">
         <LoadingStatus label="Loading workspace" />
-        <Skeleton className="h-7 w-64 max-w-full" />
-        <Skeleton className="h-4 w-80 max-w-full" />
-        <Skeleton className="mt-6 h-72" />
+        <HomeSkeleton />
       </div>
     );
   }
@@ -180,7 +178,7 @@ export function WorkspaceHome() {
       ) : (
         <div aria-busy="true">
           <LoadingStatus label="Loading workspace" />
-          <Skeleton className="h-40" />
+          <ShortcutsSkeleton />
         </div>
       )}
 
@@ -336,5 +334,40 @@ function Step({ step }: { step: StepView }) {
         </div>
       )}
     </li>
+  );
+}
+
+/** The home page before the workspace is known: the greeting, the shortcut tiles and the line under them. */
+export function HomeSkeleton() {
+  return (
+    // grid-cols-1 (minmax(0, 1fr)) keeps the fixed-width placeholders inside a 288 px column at 320 px.
+    <div aria-hidden="true" className="grid max-w-content grid-cols-1 gap-8">
+      <div className="grid gap-1">
+        <TextSkeleton line="h-7" className="w-64" />
+        <TextSkeleton className="w-72" />
+      </div>
+      <ShortcutsSkeleton />
+      <TextSkeleton className="w-4/5" />
+    </div>
+  );
+}
+
+function ShortcutsSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid gap-3">
+      <TextSkeleton line="h-6" className="w-20" />
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {times(shortcuts.length).map((tile) => (
+          <div key={tile} className="flex items-center gap-3 rounded-surface border border-border-subtle bg-surface p-4">
+            <Skeleton className="size-9 shrink-0 rounded-control" />
+            <div className="grid min-w-0 flex-1 gap-0.5">
+              <TextSkeleton className="w-20" />
+              <TextSkeleton className="w-48" />
+            </div>
+            <ArrowRight className="size-4 shrink-0 text-border" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

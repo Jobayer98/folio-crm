@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   ChevronRight,
+  ChevronsUpDown,
   House,
   Inbox,
   KanbanSquare,
@@ -40,6 +41,7 @@ import { rememberWorkspace } from "./entry";
 import { useMembership } from "./queries";
 import { useSession } from "./session";
 import { WorkspaceSwitcher } from "./workspace-switcher";
+import { TextSkeleton } from "../../components/shared/skeletons";
 
 interface NavItem {
   href: string;
@@ -129,10 +131,8 @@ function Navigation({
   const pathname = usePathname();
   if (!permissions) {
     return (
-      <div className="grid gap-1 px-3 pt-4" aria-busy="true">
-        <Skeleton className="h-8 rounded-control" />
-        <Skeleton className="h-8 rounded-control" />
-        <Skeleton className="h-8 rounded-control" />
+      <div aria-busy="true">
+        <NavigationSkeleton collapsed={collapsed} />
       </div>
     );
   }
@@ -478,24 +478,65 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-export function ShellSkeleton() {
+/** The navigation before the member's permissions are known: the same groups, each item's icon and a placeholder. */
+function NavigationSkeleton({ collapsed }: { collapsed: boolean }) {
   return (
-    <div className="min-h-svh md:grid md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" aria-busy="true">
+    <div aria-hidden="true" className="grid gap-0.5 px-3 pb-3">
+      {navigation.map((group, index) => (
+        <div key={group.id} className="grid gap-0.5">
+          {!collapsed && (
+            <div className={cn("px-3 pb-1.5", index === 0 ? "pt-2" : "pt-5")}>
+              <TextSkeleton line="h-4" className="w-16" />
+            </div>
+          )}
+          {group.items.map(({ label, icon: Icon }) => (
+            <div key={label} className="flex h-8 items-center gap-3 px-3 max-md:h-10">
+              <Icon className="size-4 shrink-0 text-border" />
+              {!collapsed && <TextSkeleton className="w-24" />}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The whole app before the session is known: sidebar, header, and the placeholder of the page being opened. */
+export function ShellSkeleton({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-svh bg-surface text-sm text-ink md:grid md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" aria-busy="true">
       <LoadingStatus label="Loading workspace" />
-      <div className="hidden h-svh flex-col gap-3 border-r border-border-subtle bg-surface-subtle p-3 md:flex">
-        <Skeleton className="h-12" />
-        <Skeleton className="h-9" />
-        <Skeleton className="h-9" />
+      <div aria-hidden="true" className="sticky top-0 hidden h-svh flex-col overflow-hidden border-r border-border-subtle bg-surface-subtle md:flex">
+        <div className="px-3 pt-3 pb-1">
+          <div className="flex h-11 items-center gap-2 px-1.5">
+            <Skeleton className="size-7 shrink-0 rounded-control" />
+            <div className="grid min-w-0 flex-1">
+              <TextSkeleton className="w-28" />
+              <TextSkeleton line="h-4" className="w-14" />
+            </div>
+            <ChevronsUpDown className="size-4 shrink-0 text-border" />
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <NavigationSkeleton collapsed={false} />
+        </div>
+        <div className="shrink-0 border-t border-border-subtle p-3">
+          <div className="flex h-8 items-center gap-3 px-3">
+            <PanelLeftClose className="size-4 shrink-0 text-border" />
+            <TextSkeleton className="w-16" />
+          </div>
+        </div>
       </div>
-      <div>
-        <div className="flex h-header items-center justify-between border-b border-border-subtle px-4 lg:px-8">
-          <Skeleton className="h-5 w-32" />
-          <Skeleton className="size-9 rounded-full" />
+      {/* The page's own placeholder is inside, so its announcement stays quiet: one "Loading workspace" is enough. */}
+      <div aria-hidden="true" className="flex min-w-0 flex-col">
+        <div className="flex h-header items-center gap-3 border-b border-border-subtle px-4 md:px-6 lg:px-8">
+          <Menu className="size-4 shrink-0 text-border md:hidden" />
+          <div className="min-w-0 flex-1">
+            <TextSkeleton className="w-40" />
+          </div>
+          <Skeleton className="size-8 shrink-0 rounded-full" />
         </div>
-        <div className="grid max-w-content gap-4 px-4 py-6 md:px-6 lg:px-8 lg:py-8">
-          <Skeleton className="h-7 w-48" />
-          <Skeleton className="h-4 w-72 max-w-full" />
-        </div>
+        <div className="min-w-0 flex-1 px-4 pt-6 pb-12 md:px-6 lg:px-8 lg:pt-7">{children}</div>
       </div>
     </div>
   );

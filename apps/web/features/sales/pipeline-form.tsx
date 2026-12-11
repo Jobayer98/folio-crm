@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "../../components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import {
   categoryMessage,
   createPipelineInput,
@@ -26,9 +28,6 @@ interface DraftStage {
   /** Kept as typed, so a half-typed number is never silently changed. */
   probability: string;
 }
-
-const controlClass =
-  "h-(--control-height) w-full min-w-0 rounded-control border border-border bg-surface px-3 font-sans text-[length:inherit] text-ink hover:border-ink-muted disabled:cursor-not-allowed disabled:bg-surface-muted aria-invalid:border-danger";
 
 let nextKey = 0;
 const fromTemplate = (): DraftStage[] =>
@@ -160,9 +159,8 @@ export function CreatePipelineDialog({
                         <label htmlFor={`${row}-name`} className="sr-only">
                           Stage {index + 1} name
                         </label>
-                        <input
+                        <Input
                           id={`${row}-name`}
-                          className={controlClass}
                           value={stage.name}
                           maxLength={400}
                           required
@@ -176,28 +174,31 @@ export function CreatePipelineDialog({
                         <label htmlFor={`${row}-category`} className="sr-only">
                           Stage {index + 1} kind
                         </label>
-                        <select
-                          id={`${row}-category`}
-                          className={cn(controlClass, "cursor-pointer")}
+                        <Select
                           value={stage.category}
                           disabled={busy}
-                          onChange={(event) => change(stage.key, { category: event.target.value as StageCategory })}
+                          onValueChange={(value) => value && change(stage.key, { category: value as StageCategory })}
                         >
-                          {stageCategories.map((category) => (
-                            <option key={category} value={category}>
-                              {categoryLabel[category]}
-                            </option>
-                          ))}
-                        </select>
+                          <SelectTrigger id={`${row}-category`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {stageCategories.map((category) => (
+                              <SelectItem key={category} value={category}>
+                                {categoryLabel[category]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="grid w-24 min-w-0 gap-1">
                         <label htmlFor={`${row}-probability`} className="sr-only">
                           Stage {index + 1} win probability, percent
                         </label>
                         <div className="relative">
-                          <input
+                          <Input
                             id={`${row}-probability`}
-                            className={cn(controlClass, "pr-8 tabular-nums", fixed && "text-ink-muted")}
+                            className={cn("pr-8 tabular-nums", fixed && "text-ink-muted")}
                             inputMode="numeric"
                             value={stage.probability}
                             readOnly={fixed}

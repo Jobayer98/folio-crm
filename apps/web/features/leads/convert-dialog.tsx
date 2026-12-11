@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "../../components/ui/checkbox";
 import { formatPhone } from "@folio/contracts/customers";
 import { convertLeadInput, leadName } from "@folio/contracts/leads";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -376,18 +377,17 @@ export function ConvertLeadDialog({
                   </p>
                 )
               ) : (
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-(--action)"
+                <div className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    id="convert-with-deal"
                     checked={withDeal}
-                    onChange={(event) => {
-                      setWithDeal(event.target.checked);
+                    onCheckedChange={(next) => {
+                      setWithDeal(next === true);
                       setErrors({});
                     }}
                   />
-                  Also create a deal
-                </label>
+                  <label htmlFor="convert-with-deal">Also create a deal</label>
+                </div>
               )}
               {withDeal && pipeline && (
                 <FormField
@@ -423,7 +423,7 @@ export function ConvertLeadDialog({
                       required
                       value={pipeline.id}
                       options={startable.map((p) => ({ value: p.id, label: p.name }))}
-                      onChange={(event) => setDeal({ ...deal, pipelineId: event.target.value, stageId: "" })}
+                      onValueChange={(value) => setDeal({ ...deal, pipelineId: value, stageId: "" })}
                       error={errors["deal.pipelineId"]}
                     />
                   ) : (
@@ -439,7 +439,7 @@ export function ConvertLeadDialog({
                     hint="Deals start in an Open stage."
                     value={stageId}
                     options={stages.map((s) => ({ value: s.id, label: `${s.name} · ${s.probability} %` }))}
-                    onChange={(event) => setDeal({ ...deal, stageId: event.target.value })}
+                    onValueChange={(value) => setDeal({ ...deal, stageId: value })}
                     error={errors["deal.stageId"]}
                   />
                 </div>

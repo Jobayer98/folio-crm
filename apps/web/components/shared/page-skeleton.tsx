@@ -1,24 +1,49 @@
-import { Skeleton } from "../ui/skeleton";
+import type { ReactNode } from "react";
+import { cn } from "../../lib/cn";
 import { LoadingStatus } from "./loading-status";
+import { PageHeader } from "./page-header";
+import { BackSkeleton, ButtonSkeleton, ListToolbarSkeleton, TableSkeleton, type ListShape } from "./skeletons";
 
-/**
- * Route-level loading content (`loading.tsx`): what replaces the page area at once when a link is followed, while the
- * next page's code and payload arrive. The shell around it (sidebar, header, settings tabs) stays mounted. Shaped
- * like a page header and its first block, the part every workspace page starts with; the page then shows its own
- * data skeleton. Never used for data loading inside a page.
- */
-export function PageSkeleton() {
+// Route-level loading content (`loading.tsx` and the pages' Suspense fallbacks): what replaces the page area at once
+// when a link is followed, while the next page's code and payload arrive. The shell around it (sidebar, header,
+// settings tabs) stays mounted. The page then shows its own data placeholder. Never used for data loading inside a page.
+
+/** The frame of a route placeholder: busy, and announced once. */
+export function PageSkeleton({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className="grid max-w-work grid-cols-1 gap-5" aria-busy="true">
+    <div className={cn("grid min-w-0 grid-cols-1 gap-6", className)} aria-busy="true">
       <LoadingStatus label="Loading page" />
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="grid gap-2">
-          <Skeleton className="h-7 w-48" />
-          <Skeleton className="h-4 w-72 max-w-full" />
-        </div>
-        <Skeleton className="h-(--control-height) w-28" />
-      </div>
-      <Skeleton className="h-64 rounded-surface" />
+      {children}
     </div>
+  );
+}
+
+/** A list page: its real title, then its filters and table as they will appear. */
+export function ListPageSkeleton({ title, chips, search, filters, table }: ListShape) {
+  return (
+    <PageSkeleton>
+      <PageHeader
+        title={title}
+        actions={
+          <div aria-hidden="true">
+            <ButtonSkeleton primary className="w-fit min-w-32" />
+          </div>
+        }
+      />
+      <ListToolbarSkeleton shape={{ chips, search, filters }} />
+      <TableSkeleton {...table} />
+    </PageSkeleton>
+  );
+}
+
+/** A record page: the way back, then the record's own placeholder. */
+export function RecordPageSkeleton({ back, children }: { back: string; children: ReactNode }) {
+  return (
+    <PageSkeleton className="max-w-record">
+      <div aria-hidden="true">
+        <BackSkeleton label={back} />
+      </div>
+      {children}
+    </PageSkeleton>
   );
 }

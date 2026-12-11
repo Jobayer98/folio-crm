@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { chosenIn, drag } from "./controls.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -24,6 +25,8 @@ const template = [
 // stage moves announced, with focus kept on the moved card (AC-SAL-037); a pointer drag between Open columns; a drop on
 // Won opens the close dialog first; "Move to" from the card menu; a stale move rolled back with the message (AC-SAL-036);
 // a title with markup shown as text (AC-SAL-039); an empty Open column offers "New deal" in that stage (AC-SAL-040);
+// dragging to either edge of a board wider than the screen scrolls it, a column header takes a drop, and Escape, a
+// release beside the board or a move still saving changes nothing;
 // "Show more" past the first page; the board scrolls sideways inside its region with no page overflow from 320 to
 // 1440 px (AC-SAL-038); a Rep sees no owner filter; 50 consecutive keyboard moves profiled for retained memory.
 test("TC-SAL-008 the deal board in Chromium", async (t) => {
@@ -136,14 +139,12 @@ test("TC-SAL-008 the deal board in Chromium", async (t) => {
   await column("New").getByText("Total €2,800.50").waitFor();
 
   // Pointer: drag Bravo onto the Proposal column, below Alpha.
-  await page.locator(`[data-card="${bravo.id}"] article`).dragTo(page.getByRole("list", { name: "Proposal deals" }), {
-    targetPosition: { x: 100, y: 300 },
-  });
+  await drag(page, page.locator(`[data-card="${bravo.id}"] article`), page.getByRole("list", { name: "Proposal deals" }), { x: 100, y: 300 });
   await announced("Bravo moved to Proposal, position 2 of 2.");
   assert.deepEqual(await order(stageId("Proposal")), ["Alpha", "Bravo"]);
 
   // A drop on Won opens the close dialog with Won chosen; nothing changes until it is confirmed.
-  await page.locator(`[data-card="${markup.id}"] article`).dragTo(page.getByRole("list", { name: "Won deals" }));
+  await drag(page, page.locator(`[data-card="${markup.id}"] article`), page.getByRole("list", { name: "Won deals" }));
   const close = page.getByRole("dialog", { name: "Close deal" });
   await close.waitFor();
   assert.equal(await close.getByRole("radio", { name: /^Won/ }).isChecked(), true);
@@ -212,9 +213,101 @@ test("TC-SAL-008 the deal board in Chromium", async (t) => {
   await column("New").getByRole("button", { name: "New deal" }).click();
   const form = page.getByRole("dialog").filter({ has: page.getByRole("form", { name: "New deal" }) });
   await form.waitFor();
-  assert.equal(await form.locator("#deal-stage").inputValue(), stageId("New"));
+  assert.match(await chosenIn(form.locator("#deal-stage")), /^New · \d+ %$/);
   await page.keyboard.press("Escape");
   await form.waitFor({ state: "detached" });
+
+  // A board wider than the screen scrolls by itself while a card is held near either edge.
+  await page.setViewportSize({ width: 900, height: 900 });
+  const moves = [];
+  page.on("request", (request) => {
+    if (/\/deals\/[^/]+\/(move|reorder)$/.test(request.url())) moves.push(request.url());
+  });
+  const board = await region.elementHandle();
+  const atStart = () => page.waitForFunction((el) => el.scrollLeft === 0, board);
+  const atEnd = () => page.waitForFunction((el) => el.scrollLeft >= el.scrollWidth - el.clientWidth - 1, board);
+  const scrollBoard = (left) => region.evaluate((el, to) => el.scrollTo({ left: to, behavior: "instant" }), left);
+  const card = (id) => page.locator(`[data-card="${id}"] article`);
+  const pickUp = async (id) => {
+    await card(id).scrollIntoViewIfNeeded();
+    const box = await card(id).boundingBox();
+    const at = { x: box.x + box.width / 2, y: box.y + 12 };
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    return at;
+  };
+  const carryTo = (x, y) => page.mouse.move(x, y, { steps: 12 });
+  const header = (name) => region.getByRole("heading", { level: 2, name, exact: true });
+  const middleOf = async (locator) => {
+    const box = await locator.boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+
+  await scrollBoard(0);
+  let at = await pickUp(alpha.id);
+  const view = await region.boundingBox();
+  await carryTo(view.x + view.width - 8, at.y);
+  await atEnd();
+  const lost = await middleOf(page.getByRole("list", { name: "Lost deals" }));
+  await carryTo(lost.x, at.y);
+  await page.mouse.up();
+  await close.waitFor();
+  assert.equal(await close.getByRole("radio", { name: /^Lost/ }).isChecked(), true, "a column that started out of sight takes the drop");
+  await close.getByRole("button", { name: "Cancel" }).click();
+  await close.waitFor({ state: "detached" });
+
+  // Back to the left edge, and a drop on a column's header.
+  await scrollBoard(10_000);
+  at = await pickUp(bravo.id);
+  await carryTo(view.x + 8, at.y);
+  await atStart();
+  const newHeader = await middleOf(header("New"));
+  await carryTo(newHeader.x, newHeader.y);
+  await page.mouse.up();
+  await announced("Bravo moved to New, position 1 of 1.");
+  assert.deepEqual(await order(stageId("New")), ["Bravo"]);
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+
+  // Escape cancels a drag.
+  const sent = moves.length;
+  await scrollBoard(0);
+  at = await pickUp(bravo.id);
+  const proposal = await middleOf(header("Proposal"));
+  await carryTo(proposal.x, proposal.y);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+
+  // Released beside the board, over where a scrolled-away column would be: the card stays.
+  await scrollBoard(300);
+  at = await pickUp(alpha.id);
+  await carryTo(view.x - 60, at.y);
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  assert.equal(moves.length, sent, "neither a cancelled drag nor a drop outside the board sends a move");
+  assert.deepEqual(await order(stageId("New")), ["Bravo"]);
+  assert.deepEqual(await order(stageId("Proposal")), ["Alpha", "Rae's deal"]);
+  await close.waitFor({ state: "detached" });
+
+  // While a move is still saving, a second drag is refused with the reason, and only one request goes out.
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  const route = /\/deals\/[^/]+\/(move|reorder)$/;
+  await page.route(route, async (request) => {
+    await held;
+    await request.continue();
+  });
+  await scrollBoard(0);
+  await drag(page, card(bravo.id), header("Proposal"));
+  await page.waitForFunction(() => document.querySelector('[aria-label="Proposal deals"]')?.textContent.includes("Bravo"));
+  await drag(page, card(alpha.id), header("New"));
+  await page.getByText("Still saving the last move. Try again in a moment.", { exact: true }).first().waitFor();
+  assert.equal(moves.length, sent + 1);
+  release();
+  await announced("Bravo moved to Proposal, position 1 of 3.");
+  await page.getByText("Still saving the last move. Try again in a moment.", { exact: true }).first().waitFor({ state: "detached" });
+  await page.unroute(route);
+  assert.deepEqual(await order(stageId("Proposal")), ["Bravo", "Alpha", "Rae's deal"]);
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   // Show more: the first page holds 50 cards; the rest load on request.
   await page.goto(`${web.origin}/w/${ws.id}/deals?view=board&pipeline=${bulk.id}`);

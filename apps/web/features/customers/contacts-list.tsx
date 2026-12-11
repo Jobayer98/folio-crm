@@ -1,6 +1,10 @@
 "use client";
+import { ControlSkeleton, TableSkeleton } from "../../components/shared/skeletons";
+import { contactList } from "./contact-columns";
+import { PageSizeSelect } from "../../components/shared/page-size-select";
+import { SearchInput } from "../../components/shared/search-input";
 import { contactName, formatPhone } from "@folio/contracts/customers";
-import { ArrowDown, ArrowUp, Ellipsis, Plus, Search, UsersRound } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, Plus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -20,11 +24,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
 import { setUrl } from "../../lib/url";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
-import { pageSizes, type Contact, type ContactFilters, type PageSize } from "./api";
+import { pageSizes, type Contact, type ContactFilters } from "./api";
 import { CompanyPicker } from "./company-picker";
 import { ContactActionDialogs, contactActions, type ContactAction } from "./contact-actions";
 import { ContactCompany } from "./contact-company";
@@ -66,7 +69,7 @@ export function ContactsList() {
   // Filter, status and sort changes are history entries (Back restores them); typing a search only replaces the
   // current entry. Changing a filter, the sort or the page size starts again at page 1.
   const setFilters = (next: Partial<ContactFilters>, mode: "push" | "replace" = "push") =>
-    router[mode](`${pathname}${writeFilters({ ...filters, page: 1, ...next }, defaultContactFilters)}`);
+    setUrl(`${pathname}${writeFilters({ ...filters, page: 1, ...next }, defaultContactFilters)}`, mode);
 
   // Search is debounced 300 ms; the query aborts when the key changes.
   const [search, setSearch] = useState(filters.q);
@@ -194,21 +197,14 @@ export function ContactsList() {
       />
 
       <search className="flex flex-wrap items-end gap-3" aria-label="Filter contacts">
-        <div className="relative min-w-0 flex-[1_1_16rem] md:max-w-sm">
-          <label htmlFor="contacts-search" className="sr-only">
-            Search contacts
-          </label>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden="true" />
-          <input
-            id="contacts-search"
-            type="search"
-            maxLength={100}
-            placeholder="Search name or email"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="h-(--control-height) w-full min-w-0 rounded-control border border-border bg-surface pr-3 pl-9 font-sans text-[length:inherit] text-ink hover:border-ink-muted"
-          />
-        </div>
+        <SearchInput
+          id="contacts-search"
+          label="Search contacts"
+          placeholder="Search name or email"
+          value={search}
+          onValueChange={setSearch}
+          className="min-w-0 flex-[1_1_16rem] md:max-w-sm"
+        />
         {showOwnerFilter && (
           <ComboboxField
             id="contacts-owner"
@@ -227,7 +223,7 @@ export function ContactsList() {
             <p role="status" className="sr-only">
               Loading the company filter…
             </p>
-            <Skeleton className="h-(--control-height)" />
+            <ControlSkeleton kind="select" />
           </div>
         ) : (
           <CompanyPicker
@@ -281,17 +277,9 @@ export function ContactsList() {
           onRetry={() => void page.refetch()}
         />
       ) : page.isPending ? (
-        <div className="overflow-hidden rounded-surface border border-border-subtle bg-surface" aria-busy="true">
+        <div aria-busy="true">
           <LoadingStatus label="Loading contacts" />
-          <div className="h-9 border-b border-border-subtle" />
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="grid grid-cols-[3fr_2fr_2fr_1fr] gap-4 border-b border-border-subtle px-4 py-3.5 last:border-b-0">
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-              <Skeleton className="h-4" />
-            </div>
-          ))}
+          <TableSkeleton {...contactList.table} />
         </div>
       ) : contacts.length === 0 && !pastEnd ? (
         <EmptyState
@@ -408,23 +396,7 @@ export function ContactsList() {
               Showing {firstRow}–{firstRow + contacts.length - 1} of {total}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
-                <label htmlFor="contacts-page-size" className="text-sm text-ink-muted">
-                  Rows per page
-                </label>
-                <select
-                  id="contacts-page-size"
-                  value={filters.limit}
-                  onChange={(event) => setFilters({ limit: Number(event.target.value) as PageSize })}
-                  className="h-(--control-height) cursor-pointer rounded-control border border-border bg-surface px-2 font-sans text-sm text-ink"
-                >
-                  {pageSizes.map((size) => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <PageSizeSelect id="contacts-page-size" sizes={pageSizes} value={filters.limit} onChange={(limit) => setFilters({ limit })} />
               <Pagination
                 label="Contact pages"
                 page={filters.page}

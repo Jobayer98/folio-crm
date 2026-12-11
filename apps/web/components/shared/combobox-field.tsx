@@ -3,6 +3,7 @@ import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { Popover } from "radix-ui";
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
+import { Input } from "../ui/input";
 
 export interface ComboboxOption {
   value: string;
@@ -144,8 +145,7 @@ export function ComboboxField({
           >
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden="true" />
-              <input
-                type="text"
+              <Input
                 role="combobox"
                 aria-label={`${label}: search`}
                 aria-expanded="true"
@@ -160,7 +160,7 @@ export function ComboboxField({
                   setActive(0);
                 }}
                 onKeyDown={onKey}
-                className="h-(--control-height) w-full min-w-0 rounded-control border border-border-subtle bg-surface-subtle pr-3 pl-9 font-sans text-[length:inherit] text-ink outline-none focus:border-action"
+                className="border-border-subtle bg-surface-subtle pl-9 outline-none focus:border-action"
               />
             </div>
             <div

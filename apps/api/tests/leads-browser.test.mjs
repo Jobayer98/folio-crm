@@ -7,6 +7,7 @@ import { createApp } from "../dist/app.js";
 import { choose } from "./combobox.mjs";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { pick } from "./controls.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -99,7 +100,7 @@ test("TC-LEA-008 leads list, detail and dialogs in Chromium", async (t) => {
   await form.getByLabel("Company name").focus();
   await form.getByText("This doesn't look like a valid phone number for the chosen country.").waitFor();
   await form.getByLabel("Phone", { exact: true }).fill("07911 123456");
-  await form.getByLabel("Source").selectOption("PHONE");
+  await pick(page, form.getByLabel("Source"), "Phone");
   await snap(page, "lead-form-1440");
   await form.getByRole("button", { name: "Create lead" }).click();
   await page.getByText("Lead created.").waitFor();
@@ -167,7 +168,7 @@ test("TC-LEA-008 leads list, detail and dialogs in Chromium", async (t) => {
   await page.waitForURL(/status=NEW&status=CONTACTED/);
   await page.getByText("Showing 1–4 of 4").waitFor();
   assert.equal(await page.getByRole("button", { name: "New", exact: true }).getAttribute("aria-pressed"), "true");
-  await page.getByLabel("Source").selectOption("EVENT");
+  await pick(page, page.getByLabel("Source"), "Event");
   await page.waitForURL(/source=EVENT/);
   await page.getByText("Showing 1–1 of 1").waitFor();
   await page.getByLabel("Search leads").fill("nobody here");

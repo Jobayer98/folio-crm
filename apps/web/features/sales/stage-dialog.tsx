@@ -1,4 +1,5 @@
 "use client";
+import { Textarea } from "../../components/ui/textarea";
 import { closeFieldRules } from "@folio/contracts/sales";
 import { useRef, useState } from "react";
 import { ErrorState } from "../../components/shared/error-state";
@@ -248,7 +249,7 @@ function StageForm({
               <label htmlFor="stage-lost-reason" className="label-required text-meta font-medium text-ink">
                 Loss reason
               </label>
-              <textarea
+              <Textarea
                 id="stage-lost-reason"
                 ref={reasonRef}
                 rows={4}
@@ -259,7 +260,7 @@ function StageForm({
                   setLostReason(event.target.value);
                   clear("lostReason");
                 }}
-                className="min-h-24 w-full min-w-0 resize-y rounded-control border border-border bg-surface px-3 py-2 font-sans text-[length:inherit] text-ink hover:border-ink-muted aria-invalid:border-danger"
+                className="min-h-24"
               />
               {shown.lostReason ? (
                 <span role="alert" id="stage-lost-reason-error" className="text-sm text-danger">
