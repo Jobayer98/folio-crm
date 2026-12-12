@@ -35,7 +35,7 @@ Automated tests, plus a manual script covering prerequisites, test account, acti
 Use real PostgreSQL and Redis through Testcontainers, with separate migration and restricted app roles, and a deterministic clock for expiry and reports. Seed two fictional workspaces; Owner/Admin/Manager/Rep; managed and unmanaged teams; unassigned records; and duplicate emails across tenants. No live email in automated tests; use the local mail catcher or a fake provider. Check database invariants with SQL assertions, not just HTTP status.
 
 ### Performance
-Measure targets against documented hardware, data and concurrency. Record p50/p95/p99, error rate, pool wait, queue age and browser traces.
+Measure targets against documented hardware, data and concurrency. Record p50/p95/p99, error rate, pool wait, queue age and browser traces. `node apps/api/benchmarks/analytics.mjs` (after `pnpm build`) measures lists, filters, search and reports on a workspace of the target size.
 
 ### Architecture gate
 `pnpm architecture:check` (also in CI) uses the pinned TypeScript compiler to inspect literal imports, exports, type imports, dynamic imports and CommonJS requires in production sources. Computed import targets fail the gate because they can't be checked. It checks package entry points, relative and alias targets, owner-specific table imports, context-private paths, client/contract dependencies, and file and context cycles. A temporary two-context fixture proves that legal calls pass and forbidden calls fail. Scratch files, build output and integration fixtures are outside the production graph.

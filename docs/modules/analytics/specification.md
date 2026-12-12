@@ -65,10 +65,10 @@ Analytics answers "find me these records", "where is that person?" and "how are 
 | BR-ANL-009 | Report scope is the deals and leads the viewer can see now. Optional `ownerMembershipId` narrows it further and must be inside the viewer's scope |
 | BR-ANL-010 | Archived deals and archived leads are excluded from every metric (confirms BR-SAL-020; *settled by this specification, D36* for leads) |
 | BR-ANL-011 | Metrics follow the [report definitions](../../requirements.md#report-definitions) exactly; reopened deals leave won and lost totals until closed again (D05, accepted by D64). Won and lost metrics group by stage category, including stages archived later. The MVP has no period snapshots, historical trends or learned probabilities; their limits are listed in the report definitions, and Sales keeps the history they would need (D64) |
-| BR-ANL-012 | Stage duration counts visits whose start falls in the period; an open visit ends at the report time; results per stage are count, average and median duration in hours |
+| BR-ANL-012 | Stage duration counts visits to Open stages whose start falls in the period; an open visit ends at the report time; results per stage are the count, how many are still open, and the average and median duration in hours (D94) |
 | BR-ANL-013 | Report endpoints allow 30 requests per minute per member, besides the general limit (*settled by this specification, D36*) |
 
-**[OPEN]** (D50, before M08-C04): stages can now be archived while closed deals and history still reference them (BR-SAL-023). Won and lost metrics already count by category and are unaffected. Still to decide: whether per-stage results (stage duration, filter by `stage`) omit archived stages or list them marked "(archived)". The funnel counts only open deals, which an archived stage never holds.
+**Archived stages** (D50, decided by D94): the funnel lists one only while an open deal is in it, stage duration only when it has visits in the period; both mark it "(archived)". Won and lost metrics count by category and are unaffected.
 
 ## Standard field registry (MVP)
 
@@ -102,7 +102,7 @@ Archived status is a top-level request parameter (`archived`: `false` default, `
 
 ## F. Database design
 
-No tables. Owners add search indexes in M08 only where `EXPLAIN (ANALYZE, BUFFERS)` on seeded data shows the need, typically trigram GIN indexes (`pg_trgm`) on names, emails and titles. The extension is created by the migration role. Report aggregates use the deal indexes already in the Sales specification; the stage-duration query uses `deal_history (workspace_id, deal_id, sequence)` with a window function over the entries that change the stage (D64).
+No tables. Owners add search indexes in M08 only where `EXPLAIN (ANALYZE, BUFFERS)` on seeded data shows the need, typically trigram GIN indexes (`pg_trgm`) on names, emails and titles. Measured in M08-C04: none is needed at the target size, and row-level security keeps PostgreSQL from using trigram indexes (D94). Report aggregates use the deal indexes already in the Sales specification; the stage-duration query uses `deal_history (workspace_id, deal_id, sequence)` with a window function over the entries that change the stage (D64).
 
 ## G. API design
 
@@ -115,7 +115,7 @@ Workspace-scoped; session, CSRF and Origin (POST queries are reads, but use POST
 | `searchRecords` | POST `/search` | `{q}` | 200 `{leads, contacts, companies, deals}` (summaries only: ID, title, detail) | 400; 429 with the general limit (M09) |
 | `getDashboard` | GET `/reports/dashboard` | `from`, `to` (dates), `pipelineId?`, `ownerMembershipId?` | 200 metrics with definitions' IDs, currency, period echoed, `hasDeals` | 400, 403 (owner out of scope), 404 (pipeline), 429 |
 | `getFunnel` | GET `/reports/funnel` | `pipelineId`, `ownerMembershipId?` | 200 per-stage count, value and weighted value | 400, 403, 404, 429 |
-| `getStageDuration` | GET `/reports/stage-duration` | `pipelineId`, `from`, `to`, `ownerMembershipId?` | 200 per-stage count, average and median hours | 400, 404, 429 |
+| `getStageDuration` | GET `/reports/stage-duration` | `pipelineId`, `from`, `to`, `ownerMembershipId?` | 200 per-stage visits, visits in progress, average and median hours | 400, 403, 404, 429 |
 
 ## H. Cross-module contracts
 

@@ -1647,3 +1647,25 @@ No change to any business rule.
 **Affected.** `packages/contracts/src/reports.ts`, `reports.ts` in Sales and Leads, `reportScope` in Tenancy, the Analytics context, `apps/web/features/reports`, the navigation.
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D94 · Stage duration, archived stages and search indexes: M08-C04 · 2026-12-12
+
+**Context.** M08-C04 implements REQ-ANL-006 and the Reports page, and measures the queries of M08 (TC-ANL-006). D50 left open how reports per stage show archived stages.
+
+**Choice.**
+1. **Archived stages** are listed in stage duration, marked "(archived)", only when they have visits in the period. This is the funnel's rule (D93, item 7), and it closes the open item of D50.
+2. **Only Open stages** are listed. Being won or lost ends a visit; a closed deal is not waiting anywhere.
+3. **"Still in stage"** is reported beside the number of visits, as in the approved mockup, because an unfinished visit makes the average look shorter than it will be.
+4. **Hours are rounded** to 2 decimals. The page shows hours below two days and days above.
+5. **The funnel has no period**, so its tab does not offer one. Both tabs show one pipeline, the first unless another is chosen.
+6. **An entry that carries an earlier time than the one before it** (two changes racing) gives a visit of no length, never a negative one.
+7. **No search index is added.** With 100,000 records in a workspace (30,000 leads, contacts and deals, 10,000 companies), every list, filter, search and report answered under 300 ms at the 95th percentile. Trigram indexes were tried and PostgreSQL never used them: under row-level security it may not apply a text match before the workspace check.
+8. **The four searches stay one after the other** (D92): together they took at most 268 ms at the 95th percentile.
+
+**Alternatives.** For item 1: leave archived stages out, which would hide real history without saying so. For item 7: declare the text match safe for row-level security, or search through a function that bypasses it. Either weakens tenant isolation to gain speed that the target does not need.
+
+**Trade-offs.** Search time grows with the workspace. At three times the target, an Owner's search took 0.5 to 0.9 s at the 95th percentile. Managers and Reps search fewer records and stay faster. If a customer outgrows the target, search needs a design of its own.
+
+**Affected.** `stageDurations` in Sales, `getStageDuration`, the Reports page, `apps/api/benchmarks/analytics.mjs`.
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.

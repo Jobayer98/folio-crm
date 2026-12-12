@@ -2949,3 +2949,50 @@ Manual test: open Dashboard, choose Last month, then a member. Switch the chart 
 
 Not verified: speed with 100,000 records (M08-C04); screen readers; browsers other than Chromium.
 Next step: M08-C04.
+
+### 2026-12-12 · M08-C04 Reports, stage duration and benchmarks (with D94) · DONE, approved in advance by the owner (D84)
+
+Summary: A Reports page shows, for one pipeline, the open deals by stage (Funnel) and how long deals stay in each stage (Stage duration), each as a chart or a table. A benchmark fills a workspace to the target size and measures lists, filters, search and reports.
+
+Files changed:
+- New: `apps/web/features/reports/{reports,funnel,report-error}.tsx`; the `reports` route; `apps/api/tests/reports-browser.test.mjs`; `apps/api/benchmarks/analytics.mjs`.
+- Updated: Sales `reports.ts`; the Analytics reports controller and types; `packages/contracts/src/reports.ts`; the analytics contract and generated files; the dashboard, which now shares the funnel and the error message; the navigation.
+
+Migration: none. No index and no dependency added.
+
+Checklists:
+- Implementation: contract first; one query in the context that owns deals; visits come from the deal history.
+- Security: the visibility scope is inside the query; a member outside it is 403; another workspace's pipeline is 404; the shared report limit applies.
+- QA: hand-computed averages and medians; two visits to one stage; a changed amount; lost and reopened; the first and last moment of March in New York; an unfinished visit; entries out of order; archived deals and stages; each role; wrong addresses; no deals; no pipeline; loading and failure; keyboard; 320 to 1440 px with a long stage name.
+
+Checks:
+- `node --test apps/api/tests/reports.test.mjs` → 14 of 14 (AC-ANL-026 to 031), run again after the query was made faster.
+- `node --test` on `reports-browser` and `dashboard-browser` → 19 of 19; `shell-browser` passed in the run before the last style change.
+- `pnpm lint`, `pnpm typecheck`, `pnpm architecture:check`, `pnpm api:lint`, `pnpm api:check` → exit 0. `pnpm api:diff` → no breaking change.
+- Screenshots at 320, 768 and 1440 px were looked at by hand. Fixed: stage names squeezed to a few letters in tables on a phone.
+
+Benchmark (TC-ANL-006), `node apps/api/benchmarks/analytics.mjs`, on the development laptop (4 cores, PostgreSQL in Docker), one request at a time, as an Owner, who sees the most. 30 rounds at the target of 100,000 records and 20 at three times that:
+
+| Question | p50 | p95 | p95 at three times the size |
+|---|---|---|---|
+| List leads, newest first | 72 ms | 78 ms | 139 ms |
+| List contacts by text | 141 ms | 162 ms | 340 ms |
+| Filter contacts, or, by name | 82 ms | 95 ms | 238 ms |
+| Filter deals, open, by amount | 69 ms | 74 ms | 176 ms |
+| Search, common text | 206 ms | 246 ms | 681 ms |
+| Search, one name | 221 ms | 268 ms | 521 ms |
+| Search, no match | 188 ms | 221 ms | 943 ms |
+| Dashboard, one year | 56 ms | 67 ms | 121 ms |
+| Funnel | 27 ms | 32 ms | 109 ms |
+| Stage duration, 31 days | 67 ms | 77 ms | 327 ms |
+| Stage duration, one year | 231 ms | 286 ms | 736 ms |
+
+Evidence for "no index": with trigram indexes on every searched column at three times the size, the plans held no scan of them and the times did not change beyond noise.
+Changed after measuring: stage duration no longer sorts entries from before the period. A first version took 1.1 to 1.3 s at the 95th percentile on a slightly larger workspace.
+
+Changed tests: `shell-browser` now expects "Reports". `dashboard-browser` counted a Rep's closed deals before the list had loaded; it now waits for the list and checks the same number.
+
+Manual test: open Reports, then Stage duration, choose Last month, and switch to Table.
+
+Not verified: many users at once (M09-C04); screen readers; browsers other than Chromium.
+Next step: the M08 milestone check.
