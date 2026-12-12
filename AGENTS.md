@@ -4,6 +4,9 @@ Start every session with [docs/governance/session-handoff.md](docs/governance/se
 Read security.md, validation-standards.md, testing.md, engineering-standards.md and metadata-driven-design.md under docs/ as mandatory additional standards, and docs/ui-ux.md for any frontend work. Apply MVP sections only.
 
 ## Execution contract
+
+Standing owner instruction (D84): the remaining chores are approved in advance, and the agent commits locally and may add dependencies. Follow [autonomous delivery](docs/governance/autonomous-delivery.md); where it differs from the review, commit and dependency rules below, it wins until the owner withdraws it.
+
 - Inspect existing code, git status and current progress first. Preserve unrelated changes. Never reset, delete user work, expose secrets or deploy without approval.
 - Work on exactly one numbered chore from the active milestone. Report intended files, acceptance criteria and dependencies before editing. Implement only that chore; stop after verification and request human review. Do not advance automatically.
 - For an API slice, update and lint the module YAML first. Implement the migration, constraints, domain rules, authorization and runtime validation against it. Bundle and generate types before integrating the client, then run contract, integration and browser tests. Foundation chores may be infrastructure-only.

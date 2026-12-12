@@ -97,6 +97,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D81 | shadcn controls, mockup skeletons, drag-and-drop library | Every form control is a shadcn component; loading states follow the mockups; the board drags with `@dnd-kit/core`; dates use `react-day-picker` | Owner request 2026-12-11. Two new web dependencies. No API, schema, permission or business rule | Proposed 2026-12-11 at the owner's request, applied for review |
 | D82 | Tasks: C03 interpretations | Edit rights on a task follow target visibility; `listTasks` lists the caller's own tasks, one visible record's, or (Owner, Admin) any, else 400; `priority` filter added; reminders (M06-C04) and the Unassigned tab (M07-C04) left to their chores; a combined edit writes `task.updated` and `task.reassigned`; Tenancy gains `memberActor`, Leads and Sales `summaries`; AC-ENG-022 proven in the browser | M06-C03 needed choices the Engagement specification leaves open; the specification wins over the mockup. None changes a stated business rule | Proposed 2026-12-11, awaiting the owner |
 | D83 | 12-hour times, as in the mockups | Times show as "4:00 PM EST" (12-hour clock, capital AM/PM, US zone short name where one exists, else "GMT+6"); dates stay day-first; the date-and-time field shows and accepts 12-hour times and still accepts 24-hour typing | Owner request 2026-12-11. No API, schema, permission or business rule | Requested by the owner 2026-12-11; applied for review |
+| D84 | Autonomous delivery for M06 to M11 | Every remaining chore is approved in advance; the agent commits locally by purpose, may add non-architectural dependencies, and checks its own work; the owner reviews the whole product at the end. Stop list: production, spending, push, destructive data changes, legal questions, architecture changes | Owner instruction 2026-12-12; overrides the review gate in AGENTS.md until withdrawn. See [autonomous delivery](governance/autonomous-delivery.md) | Accepted by the owner 2026-12-12 |
 
 ## Adding a decision
 
@@ -1429,3 +1430,24 @@ No change to any business rule.
 **Affected.** `apps/web`: `features/engagement/time.ts`, `components/shared/date-field.tsx`, deal history times, and `apps/web/DESIGN.md`.
 
 **Status.** Requested by the owner 2026-12-11; applied for review.
+
+## D84 · Autonomous delivery for M06 to M11 · 2026-12-12
+
+**Context.** The owner asked the agent to finish the MVP without waiting for review after each chore: "now i am approving all task so don't need to wait my further approve", "when each task done then do commit logically and add dependencies if need" (2026-12-12). AGENTS.md otherwise requires a stop for human review after every chore and asks before commits and new dependencies.
+
+**Choice.**
+1. Every remaining chore is approved in advance. The owner reviews the whole product once, when all milestones are done.
+2. The agent commits locally after each verified chore, grouped by purpose. It does not push.
+3. The agent may add dependencies for a stated need, pinned and audited. Architecture-changing dependencies still need the owner.
+4. The stop list stays: production and spending, push, destructive data changes, legal questions, architecture changes, and decisions the agent cannot resolve.
+5. The rules are in [autonomous delivery](governance/autonomous-delivery.md).
+
+**Alternatives.** Keeping the gate after each chore: slower, and the owner chose against it. Pushing automatically: not requested, and a push publishes the work.
+
+**Consequences.**
+- Chores may reach DONE without a separate owner review. The evidence says "approved in advance (D84)".
+- Quality now rests on the agent's own checklists, reviews and the end-of-milestone browser check, so these are recorded in the review log.
+
+**Affected.** AGENTS.md (execution contract), docs/progress.md status rules, docs/governance/session-handoff.md.
+
+**Status.** Accepted by the owner 2026-12-12.

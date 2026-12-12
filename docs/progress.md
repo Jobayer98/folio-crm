@@ -1,6 +1,6 @@
 # Progress
 
-Status: Living document. Last updated 2026-12-11.
+Status: Living document. Last updated 2026-12-12.
 
 ## At a glance
 
@@ -32,7 +32,7 @@ What a user can do today, locally: register, verify their email, sign in and out
 
 ## Status rules
 
-`NOT_STARTED` → `IN_PROGRESS` → `REVIEW` → `DONE`. `BLOCKED` can occur at any point. `DONE` requires the owner's approval. An agent may only set `REVIEW`. Only one chore is active at a time. Full evidence for every review is in the [review log](review-log.md).
+`NOT_STARTED` → `IN_PROGRESS` → `REVIEW` → `DONE`. `BLOCKED` can occur at any point. `DONE` requires the owner's approval. An agent may only set `REVIEW`, except under the standing approval in advance of [autonomous delivery](governance/autonomous-delivery.md) (D84), where a verified chore may be set `DONE`. Only one chore is active at a time. Full evidence for every review is in the [review log](review-log.md).
 
 ## Chores
 

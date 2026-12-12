@@ -17,8 +17,9 @@ A session starts by finding out what is in flight, reads only what its task need
    - the last entry of the [review log](../review-log.md), which says what was done last and what is awaiting approval;
    - [decisions needing the owner](../decisions.md#decisions-needing-the-owner) and the [readiness checklist](readiness-checklist.md);
    - for design work, the [design program tracker](../planning/design-program.md#phase-tracker).
-3. **Pick exactly one unit of work**: one chore, one design phase, or one approved correction package. If the owner named one, use it. If the previous unit is in REVIEW, it waits for approval; do not start the next one (AGENTS.md).
-4. **Read for that task** (below), then state the plan, files and acceptance criteria before editing.
+3. **Check for a standing instruction.** [Autonomous delivery](autonomous-delivery.md) (D84) approves the remaining chores in advance; follow its stop list.
+4. **Pick exactly one unit of work**: one chore, one design phase, or one approved correction package. If the owner named one, use it. If the previous unit is in REVIEW, it waits for approval; do not start the next one (AGENTS.md).
+5. **Read for that task** (below), then state the plan, files and acceptance criteria before editing.
 
 ## What to read
 
