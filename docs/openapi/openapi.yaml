@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, logged activities with record timelines, and tasks with their reminders. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, logged activities with record timelines, tasks with their reminders, and filters over records. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -28,6 +28,9 @@ tags:
   -
     name: "engagement"
     description: "Engagement: logged activities, record timelines, tasks and reminders inside a workspace."
+  -
+    name: "analytics"
+    description: "Analytics: filters over visible records inside a workspace."
 security: []
 paths:
   "/api/v1/health/live":
@@ -158,6 +161,16 @@ paths:
     $ref: "./modules/engagement/paths.yaml#/task-reminders"
   "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/reminders/{reminderId}":
     $ref: "./modules/engagement/paths.yaml#/task-reminder"
+  "/api/v1/workspaces/{workspaceId}/metadata/{entity}/fields":
+    $ref: "./modules/analytics/paths.yaml#/fieldDescriptors"
+  "/api/v1/workspaces/{workspaceId}/leads/query":
+    $ref: "./modules/analytics/paths.yaml#/queryLeads"
+  "/api/v1/workspaces/{workspaceId}/contacts/query":
+    $ref: "./modules/analytics/paths.yaml#/queryContacts"
+  "/api/v1/workspaces/{workspaceId}/companies/query":
+    $ref: "./modules/analytics/paths.yaml#/queryCompanies"
+  "/api/v1/workspaces/{workspaceId}/deals/query":
+    $ref: "./modules/analytics/paths.yaml#/queryDeals"
 components:
   schemas:
     ErrorDetail:

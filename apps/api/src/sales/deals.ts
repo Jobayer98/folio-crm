@@ -17,7 +17,7 @@ import { dealContacts, dealHistory, deals, pipelineStages, pipelines } from "@fo
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
 import { assertVisible, summaries, type CustomerSummary } from "../customers/public.js";
-import { Database, apiError, currentRequestId, notFound, outbox, type Transaction } from "../platform/public.js";
+import { Database, apiError, compileQuery, currentRequestId, notFound, outbox, parseQuery, referencedIds, type Transaction } from "../platform/public.js";
 import {
   MemberDirectory,
   assertActiveMember,
@@ -29,6 +29,7 @@ import {
   type ActorContext,
   type VisibilityScope,
 } from "../tenancy/public.js";
+import { dealFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 
 const DEFAULT_PAGE = 25;
@@ -133,6 +134,7 @@ const member = (caller: ActorContext): AuditActor => ({ type: "MEMBER", workspac
 const now = sql`statement_timestamp()`;
 /** `%`, `_` and `\` match literally (BR-ANL-006). */
 const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+const textSearch = (q: string): SQL => sql`${deals.title} ilike ${likePattern(q)}`;
 /** An amount as PostgreSQL stores it (numeric(18,2)), so "1500" and "1500.00" compare equal. */
 const storedAmount = (value: string) => {
   const [whole, fraction = ""] = value.split(".");
@@ -219,7 +221,7 @@ export class Deals {
         query.contactId
           ? sql`exists (select 1 from ${dealContacts} where ${dealContacts.dealId} = ${deals.id} and ${dealContacts.contactId} = ${query.contactId})`
           : undefined,
-        query.q ? sql`${deals.title} ilike ${likePattern(query.q)}` : undefined,
+        query.q ? textSearch(query.q) : undefined,
       );
       const key = sortColumn[sort];
       const after = position
@@ -242,6 +244,45 @@ export class Deals {
       nextCursor: more && last ? encodeCursor(actor.workspaceId, filter, { value: last.position, id: last.id }) : null,
       total,
     };
+  }
+
+  /**
+   * Visible deals matching a filter tree. The workspace, the viewer's scope and the archived rule are joined with AND
+   * around the member's own conditions, which can therefore only narrow the answer (BR-ANL-003). `total` counts the
+   * visible matches.
+   */
+  async query(actor: ActorContext, body: unknown) {
+    const query = parseQuery(dealFields, body);
+    const { compiled, rows, total, loaded } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const scope = await visibilityScope(tx, caller);
+      const { timezone } = await workspaceSettings(tx, actor.workspaceId);
+      const named = await summaries(tx, caller, { companyIds: referencedIds(query, "company") });
+      const visible = new Set([...named.companies.values()].flatMap((company) => (company.restricted ? [] : [company.id])));
+      const compiled = compileQuery(dealFields, sql`${deals.id}`, query, {
+        workspaceId: actor.workspaceId,
+        timeZone: timezone,
+        defaultSort: [{ field: "createdAt", direction: "desc" }],
+        visible: { company: visible },
+      });
+      const matching = and(
+        eq(deals.workspaceId, actor.workspaceId),
+        inScope(scope),
+        query.archived === "false" ? isNull(deals.archivedAt) : query.archived === "true" ? isNotNull(deals.archivedAt) : undefined,
+        query.q ? textSearch(query.q) : undefined,
+        compiled.where,
+      );
+      const found = (await tx
+        .select({ ...columns, position: compiled.position })
+        .from(deals)
+        .where(and(matching, compiled.after))
+        .orderBy(...compiled.orderBy)
+        .limit(compiled.fetch)
+        .offset(compiled.offset)) as Array<DealRow & { position: Array<string | null> }>;
+      const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(deals).where(matching);
+      return { compiled, rows: found, total: counted?.total ?? 0, loaded: await this.load(tx, caller, found.slice(0, query.limit)) };
+    });
+    return { data: await this.views(actor, loaded), nextCursor: compiled.nextCursor(rows), total };
   }
 
   async get(actor: ActorContext, dealId: string) {

@@ -13,11 +13,12 @@ import { CustomersModule } from "./customers/module.js";
 import { LeadsModule } from "./leads/module.js";
 import { SalesModule } from "./sales/module.js";
 import { EngagementModule } from "./engagement/module.js";
+import { AnalyticsModule } from "./analytics/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { assignRequestId, errorReference } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule],
 })
 class ApiModule {}
 
@@ -61,6 +62,7 @@ export function openapi(app: INestApplication) {
     .addTag("leads", "Leads: capture, assignment, status changes and conversion inside a workspace.")
     .addTag("sales", "Sales: pipelines, stages and deals inside a workspace.")
     .addTag("engagement", "Engagement: logged activities, record timelines, tasks and reminders inside a workspace.")
+    .addTag("analytics", "Analytics: filters over visible records inside a workspace.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -81,7 +83,8 @@ export function openapi(app: INestApplication) {
     "MoveDealInput", "ReopenDealInput", "ReorderDealInput",
     "ConvertContactFields", "ConvertCompanyFields", "ConvertContactChoice", "ConvertCompanyChoice", "ConvertDealInput",
     "ConvertLeadInput", "ActivityTarget", "LogActivityInput", "UpdateActivityInput", "CreateTaskInput", "UpdateTaskInput",
-    "TaskTransitionInput", "ReminderInput",
+    "TaskTransitionInput", "ReminderInput", "FilterLeaf", "FilterInnerGroup", "FilterMiddleGroup", "FilterGroup", "SortKey",
+    "RecordQueryInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;

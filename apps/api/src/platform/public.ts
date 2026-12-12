@@ -17,3 +17,12 @@ export { JobQueues, type ScheduledJob } from "./queues.js";
 export { OutboxRelay, RelayDatabase } from "./relay.js";
 export { WorkerRuntime, type RuntimeOptions } from "./runtime.js";
 export { log, type LogFields } from "./log.js";
+export {
+  compileQuery,
+  describeFields,
+  parseQuery,
+  referencedIds,
+  type CompileContext,
+  type CompiledQuery,
+  type QueryField,
+} from "./query.js";

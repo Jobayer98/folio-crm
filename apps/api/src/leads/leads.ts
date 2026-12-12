@@ -23,7 +23,7 @@ import { leads } from "@folio/database/schema/leads";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { assertReusable, createForConversion, hintPhone } from "../customers/public.js";
-import { Database, apiError, idempotent, notFound, type Transaction } from "../platform/public.js";
+import { Database, apiError, compileQuery, idempotent, notFound, parseQuery, type Transaction } from "../platform/public.js";
 import { createDealForConversion } from "../sales/public.js";
 import {
   MemberDirectory,
@@ -36,6 +36,7 @@ import {
   type ActorContext,
   type VisibilityScope,
 } from "../tenancy/public.js";
+import { leadFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 
 const DEFAULT_PAGE = 25;
@@ -145,6 +146,14 @@ const sortValue: Record<LeadSort, SQL<string>> = {
 
 /** `%`, `_` and `\` match literally (BR-ANL-006). */
 const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+const textSearch = (q: string): SQL | undefined =>
+  or(
+    sql`${leads.firstName} ilike ${likePattern(q)}`,
+    sql`${leads.lastName} ilike ${likePattern(q)}`,
+    sql`concat_ws(' ', ${leads.firstName}, ${leads.lastName}) ilike ${likePattern(q)}`,
+    sql`${leads.companyName} ilike ${likePattern(q)}`,
+    sql`${leads.email} ilike ${likePattern(q)}`,
+  );
 
 /**
  * Leads. Every statement runs in the workspace's unit of work, so RLS confines it to that workspace; visibility follows
@@ -195,13 +204,7 @@ export class Leads {
         query.status ? inArray(leads.status, query.status) : undefined,
         query.source ? eq(leads.source, query.source) : undefined,
         query.q
-          ? or(
-              sql`${leads.firstName} ilike ${likePattern(query.q)}`,
-              sql`${leads.lastName} ilike ${likePattern(query.q)}`,
-              sql`concat_ws(' ', ${leads.firstName}, ${leads.lastName}) ilike ${likePattern(query.q)}`,
-              sql`${leads.companyName} ilike ${likePattern(query.q)}`,
-              sql`${leads.email} ilike ${likePattern(query.q)}`,
-            )
+          ? textSearch(query.q)
           : undefined,
       );
       const after = position
@@ -228,6 +231,41 @@ export class Leads {
         rows.length > limit && last ? encodeCursor(actor.workspaceId, filter, { value: last.position, id: last.id }) : null,
       total,
     };
+  }
+
+  /**
+   * Visible leads matching a filter tree. The workspace, the viewer's scope and the archived rule are joined with AND
+   * around the member's own conditions, which can therefore only narrow the answer (BR-ANL-003). `total` counts the
+   * visible matches.
+   */
+  async query(actor: ActorContext, body: unknown) {
+    const query = parseQuery(leadFields, body);
+    const { compiled, rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      const { timezone } = await workspaceSettings(tx, actor.workspaceId);
+      const compiled = compileQuery(leadFields, sql`${leads.id}`, query, {
+        workspaceId: actor.workspaceId,
+        timeZone: timezone,
+        defaultSort: [{ field: "createdAt", direction: "desc" }],
+      });
+      const matching = and(
+        eq(leads.workspaceId, actor.workspaceId),
+        inScope(scope),
+        query.archived === "false" ? isNull(leads.archivedAt) : query.archived === "true" ? isNotNull(leads.archivedAt) : undefined,
+        query.q ? textSearch(query.q) : undefined,
+        compiled.where,
+      );
+      const found = (await tx
+        .select({ ...columns, position: compiled.position })
+        .from(leads)
+        .where(and(matching, compiled.after))
+        .orderBy(...compiled.orderBy)
+        .limit(compiled.fetch)
+        .offset(compiled.offset)) as Array<LeadRow & { position: Array<string | null> }>;
+      const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(leads).where(matching);
+      return { compiled, rows: found, total: counted?.total ?? 0 };
+    });
+    return { data: await this.views(actor, rows.slice(0, query.limit)), nextCursor: compiled.nextCursor(rows), total };
   }
 
   async get(actor: ActorContext, leadId: string) {

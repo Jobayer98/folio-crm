@@ -1,0 +1,244 @@
+fieldDescriptors:
+  get:
+    tags: [analytics]
+    operationId: getFieldDescriptors
+    summary: List the fields an entity can be filtered and sorted by
+    description: >-
+      Workspace-scoped read for every role. Each descriptor names the field, its type, the operators it accepts and
+      whether it can be sorted; enum fields carry their values, and reference fields say what they point to. The
+      descriptors are the same for every member and never reveal columns or SQL. An unknown entity is 404.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: entity
+        in: path
+        required: true
+        schema: {type: string, enum: [leads, contacts, companies, deals]}
+    responses:
+      "200":
+        description: The fields of the entity.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/FieldDescriptorsResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+queryLeads:
+  post:
+    tags: [analytics]
+    operationId: queryLeads
+    summary: Filter and sort visible leads
+    description: >-
+      Workspace-scoped read for leads.read, sent as POST for its body, so it needs the configured Origin and CSRF proof.
+      It changes nothing and can be repeated. filter is a tree of and and or groups, at most 3 deep with 20 conditions;
+      fields and operators come from getFieldDescriptors. The viewer's scope, the workspace and archived are applied
+      outside the tree, so a filter only ever narrows what the viewer can see. A reference to a record the viewer cannot
+      see matches nothing. Text compares without case, with %, _ and \ matched literally. A bare date on a time field
+      means that whole day in the workspace time zone. Sort by at most 2 fields (newest first when omitted); the ID breaks ties;
+      empty values come last ascending and first descending. Page by cursor or by page, not both; a cursor fits only the
+      same workspace, filter and sort (400 INVALID_CURSOR). q searches as the entity's list does. total counts the
+      visible matches. A refused body is 400 INVALID_FILTER, with the path of the part that is wrong as the key in
+      details, for example filter.children[1].value.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/RecordQueryInput"}
+          example: {filter: {op: and, children: [{field: status, operator: in, value: [NEW, CONTACTED]}, {field: createdAt, operator: gte, value: "2026-01-01"}]}, sort: [{field: lastName, direction: asc}], limit: 25}
+    responses:
+      "200":
+        description: One page of leads.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "../leads/schemas.yaml#/LeadListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+queryContacts:
+  post:
+    tags: [analytics]
+    operationId: queryContacts
+    summary: Filter and sort visible contacts
+    description: >-
+      Workspace-scoped read for contacts.read, sent as POST for its body, so it needs the configured Origin and CSRF proof.
+      It changes nothing and can be repeated. filter is a tree of and and or groups, at most 3 deep with 20 conditions;
+      fields and operators come from getFieldDescriptors. The viewer's scope, the workspace and archived are applied
+      outside the tree, so a filter only ever narrows what the viewer can see. A reference to a record the viewer cannot
+      see matches nothing. Text compares without case, with %, _ and \ matched literally. A bare date on a time field
+      means that whole day in the workspace time zone. Sort by at most 2 fields (by last name when omitted); the ID breaks ties;
+      empty values come last ascending and first descending. Page by cursor or by page, not both; a cursor fits only the
+      same workspace, filter and sort (400 INVALID_CURSOR). q searches as the entity's list does. total counts the
+      visible matches. A refused body is 400 INVALID_FILTER, with the path of the part that is wrong as the key in
+      details, for example filter.children[1].value.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/RecordQueryInput"}
+          example: {filter: {op: or, children: [{field: jobTitle, operator: contains, value: owner}, {field: company, operator: isNull, value: true}]}}
+    responses:
+      "200":
+        description: One page of contacts.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "../customers/schemas.yaml#/ContactListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+queryCompanies:
+  post:
+    tags: [analytics]
+    operationId: queryCompanies
+    summary: Filter and sort visible companies
+    description: >-
+      Workspace-scoped read for companies.read, sent as POST for its body, so it needs the configured Origin and CSRF proof.
+      It changes nothing and can be repeated. filter is a tree of and and or groups, at most 3 deep with 20 conditions;
+      fields and operators come from getFieldDescriptors. The viewer's scope, the workspace and archived are applied
+      outside the tree, so a filter only ever narrows what the viewer can see. A reference to a record the viewer cannot
+      see matches nothing. Text compares without case, with %, _ and \ matched literally. A bare date on a time field
+      means that whole day in the workspace time zone. Sort by at most 2 fields (by name when omitted); the ID breaks ties;
+      empty values come last ascending and first descending. Page by cursor or by page, not both; a cursor fits only the
+      same workspace, filter and sort (400 INVALID_CURSOR). q searches as the entity's list does. total counts the
+      visible matches. A refused body is 400 INVALID_FILTER, with the path of the part that is wrong as the key in
+      details, for example filter.children[1].value.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/RecordQueryInput"}
+          example: {filter: {op: and, children: [{field: industry, operator: contains, value: retail}]}}
+    responses:
+      "200":
+        description: One page of companies.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "../customers/schemas.yaml#/CompanyListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+queryDeals:
+  post:
+    tags: [analytics]
+    operationId: queryDeals
+    summary: Filter and sort visible deals
+    description: >-
+      Workspace-scoped read for deals.read, sent as POST for its body, so it needs the configured Origin and CSRF proof.
+      It changes nothing and can be repeated. filter is a tree of and and or groups, at most 3 deep with 20 conditions;
+      fields and operators come from getFieldDescriptors. The viewer's scope, the workspace and archived are applied
+      outside the tree, so a filter only ever narrows what the viewer can see. A reference to a record the viewer cannot
+      see matches nothing. Text compares without case, with %, _ and \ matched literally. A bare date on a time field
+      means that whole day in the workspace time zone. Sort by at most 2 fields (newest first when omitted); the ID breaks ties;
+      empty values come last ascending and first descending. Page by cursor or by page, not both; a cursor fits only the
+      same workspace, filter and sort (400 INVALID_CURSOR). q searches as the entity's list does. total counts the
+      visible matches. A refused body is 400 INVALID_FILTER, with the path of the part that is wrong as the key in
+      details, for example filter.children[1].value.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/RecordQueryInput"}
+          example: {filter: {op: and, children: [{field: state, operator: eq, value: open}, {field: amount, operator: gte, value: "5000"}]}, sort: [{field: expectedCloseDate, direction: asc}]}
+    responses:
+      "200":
+        description: One page of deals.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "../sales/schemas.yaml#/DealListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

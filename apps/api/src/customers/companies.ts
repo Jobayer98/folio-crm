@@ -11,8 +11,9 @@ import {
 import { companies } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
-import { MemberDirectory, can, visibilityScope, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
+import { Database, apiError, compileQuery, notFound, parseQuery, type Transaction } from "../platform/public.js";
+import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
+import { companyFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import { chooseOwner, currentCaller, forbidden, likePattern, member, prefixPattern, storedPhone } from "./records.js";
 
@@ -76,6 +77,9 @@ const versionConflict = () =>
 const inScope = (scope: VisibilityScope): SQL | undefined =>
   scope.all ? undefined : inArray(companies.ownerMembershipId, scope.membershipIds);
 
+const textSearch = (q: string): SQL | undefined =>
+  or(sql`${companies.name} ilike ${likePattern(q)}`, sql`${companies.domain} ilike ${likePattern(q)}`);
+
 const sortColumn: Record<CompanySort, SQL> = {
   name: sql`lower(${companies.name})`,
   createdAt: sql`${companies.createdAt}`,
@@ -127,7 +131,7 @@ export class Companies {
             : undefined,
         status === "active" ? isNull(companies.archivedAt) : status === "archived" ? isNotNull(companies.archivedAt) : undefined,
         query.q
-          ? or(sql`${companies.name} ilike ${likePattern(query.q)}`, sql`${companies.domain} ilike ${likePattern(query.q)}`)
+          ? textSearch(query.q)
           : undefined,
       );
       const after = position
@@ -154,6 +158,41 @@ export class Companies {
         rows.length > limit && last ? encodeCursor(actor.workspaceId, filter, { value: last.position, id: last.id }) : null,
       total,
     };
+  }
+
+  /**
+   * Visible companies matching a filter tree. The workspace, the viewer's scope and the archived rule are joined with AND
+   * around the member's own conditions, which can therefore only narrow the answer (BR-ANL-003). `total` counts the
+   * visible matches.
+   */
+  async query(actor: ActorContext, body: unknown) {
+    const query = parseQuery(companyFields, body);
+    const { compiled, rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      const { timezone } = await workspaceSettings(tx, actor.workspaceId);
+      const compiled = compileQuery(companyFields, sql`${companies.id}`, query, {
+        workspaceId: actor.workspaceId,
+        timeZone: timezone,
+        defaultSort: [{ field: "name", direction: "asc" }],
+      });
+      const matching = and(
+        eq(companies.workspaceId, actor.workspaceId),
+        inScope(scope),
+        query.archived === "false" ? isNull(companies.archivedAt) : query.archived === "true" ? isNotNull(companies.archivedAt) : undefined,
+        query.q ? textSearch(query.q) : undefined,
+        compiled.where,
+      );
+      const found = (await tx
+        .select({ ...columns, position: compiled.position })
+        .from(companies)
+        .where(and(matching, compiled.after))
+        .orderBy(...compiled.orderBy)
+        .limit(compiled.fetch)
+        .offset(compiled.offset)) as Array<CompanyRow & { position: Array<string | null> }>;
+      const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(companies).where(matching);
+      return { compiled, rows: found, total: counted?.total ?? 0 };
+    });
+    return { data: await this.views(actor, rows.slice(0, query.limit)), nextCursor: compiled.nextCursor(rows), total };
   }
 
   async get(actor: ActorContext, companyId: string) {

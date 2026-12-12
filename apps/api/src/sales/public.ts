@@ -50,3 +50,7 @@ export async function createDealForConversion(
   );
   return created.id;
 }
+
+/** Analytics runs filters over visible deals through `SalesQueries`. */
+export { SalesQueries } from "./queries.js";
+export { DealListResponse } from "./types.js";

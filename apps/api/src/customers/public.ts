@@ -7,3 +7,6 @@ export { assertVisible, summaries, type CustomerIds, type CustomerSummary } from
 export { contactIdsForCompany } from "./references.js";
 // Leads converts leads through `assertReusable` and `createForConversion`.
 export { assertReusable, createForConversion, type ConversionContactFields } from "./conversion.js";
+// Analytics runs filters over visible companies and contacts through `CustomerQueries`.
+export { CustomerQueries } from "./queries.js";
+export { CompanyListResponse, ContactListResponse } from "./types.js";

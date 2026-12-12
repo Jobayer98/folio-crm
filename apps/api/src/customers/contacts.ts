@@ -14,8 +14,9 @@ import {
 import { companies, contacts } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
-import { MemberDirectory, can, visibilityScope, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
+import { Database, apiError, compileQuery, notFound, parseQuery, referencedIds, type Transaction } from "../platform/public.js";
+import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
+import { contactFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import {
   chooseOwner,
@@ -123,6 +124,14 @@ const sortValue: Record<ContactSort, SQL<string>> = {
   updatedAt: sql<string>`to_char(${contacts.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
 };
 
+const textSearch = (q: string): SQL | undefined =>
+  or(
+    sql`${contacts.firstName} ilike ${likePattern(q)}`,
+    sql`${contacts.lastName} ilike ${likePattern(q)}`,
+    sql`${fullName} ilike ${likePattern(q)}`,
+    sql`${contacts.email} ilike ${likePattern(q)}`,
+  );
+
 /** Runs a write and turns a race on the active-email index into 409 EMAIL_IN_USE. */
 async function guardEmail<T>(write: () => Promise<T>): Promise<T> {
   try {
@@ -177,12 +186,7 @@ export class Contacts {
         status === "active" ? isNull(contacts.archivedAt) : status === "archived" ? isNotNull(contacts.archivedAt) : undefined,
         query.companyId ? eq(contacts.companyId, query.companyId) : undefined,
         query.q
-          ? or(
-              sql`${contacts.firstName} ilike ${likePattern(query.q)}`,
-              sql`${contacts.lastName} ilike ${likePattern(query.q)}`,
-              sql`${fullName} ilike ${likePattern(query.q)}`,
-              sql`${contacts.email} ilike ${likePattern(query.q)}`,
-            )
+          ? textSearch(query.q)
           : undefined,
       );
       const after = position
@@ -210,6 +214,44 @@ export class Contacts {
         rows.length > limit && last ? encodeCursor(actor.workspaceId, filter, { value: last.position, id: last.id }) : null,
       total,
     };
+  }
+
+  /**
+   * Visible contacts matching a filter tree. The workspace, the viewer's scope and the archived rule are joined with AND
+   * around the member's own conditions, which can therefore only narrow the answer (BR-ANL-003). `total` counts the
+   * visible matches.
+   */
+  async query(actor: ActorContext, body: unknown) {
+    const query = parseQuery(contactFields, body);
+    const { compiled, rows, total, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      const { timezone } = await workspaceSettings(tx, actor.workspaceId);
+      const visible = new Set((await this.companyLinks(tx, actor.workspaceId, scope, referencedIds(query, "company"))).keys());
+      const compiled = compileQuery(contactFields, sql`${contacts.id}`, query, {
+        workspaceId: actor.workspaceId,
+        timeZone: timezone,
+        defaultSort: [{ field: "lastName", direction: "asc" }],
+        visible: { company: visible },
+      });
+      const matching = and(
+        eq(contacts.workspaceId, actor.workspaceId),
+        inScope(scope),
+        query.archived === "false" ? isNull(contacts.archivedAt) : query.archived === "true" ? isNotNull(contacts.archivedAt) : undefined,
+        query.q ? textSearch(query.q) : undefined,
+        compiled.where,
+      );
+      const found = (await tx
+        .select({ ...columns, position: compiled.position })
+        .from(contacts)
+        .where(and(matching, compiled.after))
+        .orderBy(...compiled.orderBy)
+        .limit(compiled.fetch)
+        .offset(compiled.offset)) as Array<ContactRow & { position: Array<string | null> }>;
+      const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(contacts).where(matching);
+      const links = await this.companyLinks(tx, actor.workspaceId, scope, found.slice(0, query.limit).map((row) => row.companyId));
+      return { compiled, rows: found, total: counted?.total ?? 0, links };
+    });
+    return { data: await this.views(actor, rows.slice(0, query.limit), links), nextCursor: compiled.nextCursor(rows), total };
   }
 
   async get(actor: ActorContext, contactId: string) {

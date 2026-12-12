@@ -5,11 +5,13 @@ import { PipelinesController } from "./controller.js";
 import { DealsController } from "./deals-controller.js";
 import { Deals } from "./deals.js";
 import { Pipelines } from "./pipelines.js";
+import { SalesQueries } from "./queries.js";
 
 /** Sales: pipelines and stages; deals, contacts and history. */
 @Module({
   imports: [AuthModule, TenancyModule],
   controllers: [PipelinesController, DealsController],
-  providers: [Pipelines, Deals],
+  providers: [Pipelines, Deals, SalesQueries],
+  exports: [SalesQueries],
 })
 export class SalesModule {}

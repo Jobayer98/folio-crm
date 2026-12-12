@@ -1388,6 +1388,106 @@ export interface paths {
         patch: operations["rescheduleReminder"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/metadata/{entity}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the fields an entity can be filtered and sorted by
+         * @description Workspace-scoped read for every role. Each descriptor names the field, its type, the operators it accepts and whether it can be sorted; enum fields carry their values, and reference fields say what they point to. The descriptors are the same for every member and never reveal columns or SQL. An unknown entity is 404.
+         */
+        get: operations["getFieldDescriptors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/leads/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Filter and sort visible leads
+         * @description Workspace-scoped read for leads.read, sent as POST for its body, so it needs the configured Origin and CSRF proof. It changes nothing and can be repeated. filter is a tree of and and or groups, at most 3 deep with 20 conditions; fields and operators come from getFieldDescriptors. The viewer's scope, the workspace and archived are applied outside the tree, so a filter only ever narrows what the viewer can see. A reference to a record the viewer cannot see matches nothing. Text compares without case, with %, _ and \ matched literally. A bare date on a time field means that whole day in the workspace time zone. Sort by at most 2 fields (newest first when omitted); the ID breaks ties; empty values come last ascending and first descending. Page by cursor or by page, not both; a cursor fits only the same workspace, filter and sort (400 INVALID_CURSOR). q searches as the entity's list does. total counts the visible matches. A refused body is 400 INVALID_FILTER, with the path of the part that is wrong as the key in details, for example filter.children[1].value.
+         */
+        post: operations["queryLeads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/contacts/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Filter and sort visible contacts
+         * @description Workspace-scoped read for contacts.read, sent as POST for its body, so it needs the configured Origin and CSRF proof. It changes nothing and can be repeated. filter is a tree of and and or groups, at most 3 deep with 20 conditions; fields and operators come from getFieldDescriptors. The viewer's scope, the workspace and archived are applied outside the tree, so a filter only ever narrows what the viewer can see. A reference to a record the viewer cannot see matches nothing. Text compares without case, with %, _ and \ matched literally. A bare date on a time field means that whole day in the workspace time zone. Sort by at most 2 fields (by last name when omitted); the ID breaks ties; empty values come last ascending and first descending. Page by cursor or by page, not both; a cursor fits only the same workspace, filter and sort (400 INVALID_CURSOR). q searches as the entity's list does. total counts the visible matches. A refused body is 400 INVALID_FILTER, with the path of the part that is wrong as the key in details, for example filter.children[1].value.
+         */
+        post: operations["queryContacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/companies/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Filter and sort visible companies
+         * @description Workspace-scoped read for companies.read, sent as POST for its body, so it needs the configured Origin and CSRF proof. It changes nothing and can be repeated. filter is a tree of and and or groups, at most 3 deep with 20 conditions; fields and operators come from getFieldDescriptors. The viewer's scope, the workspace and archived are applied outside the tree, so a filter only ever narrows what the viewer can see. A reference to a record the viewer cannot see matches nothing. Text compares without case, with %, _ and \ matched literally. A bare date on a time field means that whole day in the workspace time zone. Sort by at most 2 fields (by name when omitted); the ID breaks ties; empty values come last ascending and first descending. Page by cursor or by page, not both; a cursor fits only the same workspace, filter and sort (400 INVALID_CURSOR). q searches as the entity's list does. total counts the visible matches. A refused body is 400 INVALID_FILTER, with the path of the part that is wrong as the key in details, for example filter.children[1].value.
+         */
+        post: operations["queryCompanies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/deals/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Filter and sort visible deals
+         * @description Workspace-scoped read for deals.read, sent as POST for its body, so it needs the configured Origin and CSRF proof. It changes nothing and can be repeated. filter is a tree of and and or groups, at most 3 deep with 20 conditions; fields and operators come from getFieldDescriptors. The viewer's scope, the workspace and archived are applied outside the tree, so a filter only ever narrows what the viewer can see. A reference to a record the viewer cannot see matches nothing. Text compares without case, with %, _ and \ matched literally. A bare date on a time field means that whole day in the workspace time zone. Sort by at most 2 fields (newest first when omitted); the ID breaks ties; empty values come last ascending and first descending. Page by cursor or by page, not both; a cursor fits only the same workspace, filter and sort (400 INVALID_CURSOR). q searches as the entity's list does. total counts the visible matches. A refused body is 400 INVALID_FILTER, with the path of the part that is wrong as the key in details, for example filter.children[1].value.
+         */
+        post: operations["queryDeals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2510,6 +2610,67 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             fromLead: boolean;
+        };
+        FieldOption: {
+            value: string;
+            label: string;
+        };
+        FieldDescriptor: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            type: "text" | "enum" | "membership" | "reference" | "money" | "date" | "timestamp";
+            /** @enum {string} */
+            source: "COLUMN";
+            operators: ("eq" | "in" | "contains" | "gte" | "lte" | "isNull")[];
+            filterable: boolean;
+            sortable: boolean;
+            options?: components["schemas"]["FieldOption"][];
+            /** @enum {string} */
+            reference?: "company" | "pipeline" | "stage";
+        };
+        FieldDescriptorsResponse: {
+            data: components["schemas"]["FieldDescriptor"][];
+        };
+        FilterLeaf: {
+            field: string;
+            /** @enum {string} */
+            operator: "eq" | "in" | "contains" | "gte" | "lte" | "isNull";
+            value: string | boolean | string[];
+        };
+        FilterInnerGroup: {
+            /** @enum {string} */
+            op: "and" | "or";
+            children: components["schemas"]["FilterLeaf"][];
+        };
+        FilterMiddleGroup: {
+            /** @enum {string} */
+            op: "and" | "or";
+            children: (components["schemas"]["FilterLeaf"] | components["schemas"]["FilterInnerGroup"])[];
+        };
+        FilterGroup: {
+            /** @enum {string} */
+            op: "and" | "or";
+            children: (components["schemas"]["FilterLeaf"] | components["schemas"]["FilterMiddleGroup"])[];
+        };
+        SortKey: {
+            field: string;
+            /** @enum {string} */
+            direction: "asc" | "desc";
+        };
+        RecordQueryInput: {
+            filter?: components["schemas"]["FilterGroup"];
+            sort?: components["schemas"]["SortKey"][];
+            /** @default 25 */
+            limit: number;
+            cursor?: string;
+            page?: number;
+            /**
+             * @default false
+             * @enum {string}
+             */
+            archived: "false" | "true" | "all";
+            q?: string;
         };
     };
     responses: {
@@ -6714,6 +6875,278 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getFieldDescriptors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                entity: "leads" | "contacts" | "companies" | "deals";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fields of the entity. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldDescriptorsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    queryLeads: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "filter": {
+                 *         "op": "and",
+                 *         "children": [
+                 *           {
+                 *             "field": "status",
+                 *             "operator": "in",
+                 *             "value": [
+                 *               "NEW",
+                 *               "CONTACTED"
+                 *             ]
+                 *           },
+                 *           {
+                 *             "field": "createdAt",
+                 *             "operator": "gte",
+                 *             "value": "2026-01-01"
+                 *           }
+                 *         ]
+                 *       },
+                 *       "sort": [
+                 *         {
+                 *           "field": "lastName",
+                 *           "direction": "asc"
+                 *         }
+                 *       ],
+                 *       "limit": 25
+                 *     }
+                 */
+                "application/json": components["schemas"]["RecordQueryInput"];
+            };
+        };
+        responses: {
+            /** @description One page of leads. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    queryContacts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "filter": {
+                 *         "op": "or",
+                 *         "children": [
+                 *           {
+                 *             "field": "jobTitle",
+                 *             "operator": "contains",
+                 *             "value": "owner"
+                 *           },
+                 *           {
+                 *             "field": "company",
+                 *             "operator": "isNull",
+                 *             "value": true
+                 *           }
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["RecordQueryInput"];
+            };
+        };
+        responses: {
+            /** @description One page of contacts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    queryCompanies: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "filter": {
+                 *         "op": "and",
+                 *         "children": [
+                 *           {
+                 *             "field": "industry",
+                 *             "operator": "contains",
+                 *             "value": "retail"
+                 *           }
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["RecordQueryInput"];
+            };
+        };
+        responses: {
+            /** @description One page of companies. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    queryDeals: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "filter": {
+                 *         "op": "and",
+                 *         "children": [
+                 *           {
+                 *             "field": "state",
+                 *             "operator": "eq",
+                 *             "value": "open"
+                 *           },
+                 *           {
+                 *             "field": "amount",
+                 *             "operator": "gte",
+                 *             "value": "5000"
+                 *           }
+                 *         ]
+                 *       },
+                 *       "sort": [
+                 *         {
+                 *           "field": "expectedCloseDate",
+                 *           "direction": "asc"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["RecordQueryInput"];
+            };
+        };
+        responses: {
+            /** @description One page of deals. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
             503: components["responses"]["ApiUnavailable"];
         };
