@@ -5,6 +5,7 @@ import { UnrecoverableError, Worker, type Job } from "bullmq";
 import { EventConsumer, EventNotFound, type EventJob } from "./consumer.js";
 import { Database } from "./database.js";
 import { EventHandlers } from "./events.js";
+import { endsWithin } from "./ends-within.js";
 import { failureCode } from "./failure.js";
 import { ServiceGauges } from "./gauges.js";
 import { Jobs } from "./jobs.js";
@@ -33,19 +34,6 @@ const HEARTBEAT_LIMIT_MS = 30_000;
 const CONCURRENCY = 5;
 /** Shorter than the time the platform gives a stopping container, so the process ends by itself. */
 const STOP_LIMIT_MS = 15_000;
-
-/** Whether `work` ended, well or not, before the limit. */
-async function endsWithin(work: Promise<unknown>, limitMs: number): Promise<boolean> {
-  let timer: NodeJS.Timeout | undefined;
-  const limit = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), limitMs);
-  });
-  try {
-    return await Promise.race([work.then(() => true, () => true), limit]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /**
  * The background process: the relay loop, the queue consumers, the owners' periodic tasks and a health endpoint. It

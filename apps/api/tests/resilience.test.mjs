@@ -316,7 +316,7 @@ test("The system under parallel work and failures", async (t) => {
     // Its own process, because a forgotten connection shows only in a process that never ends.
     const script = `
       import { startWorker } from ${JSON.stringify(new URL("../dist/worker.js", import.meta.url).href)};
-      const worker = await startWorker({ relayIntervalMs: 100, reconcileIntervalMs: 500, stopLimitMs: 3000 });
+      const worker = await startWorker({ relayIntervalMs: 100, reconcileIntervalMs: 500, stopLimitMs: 1000 });
       process.once("message", async () => { await worker.close(); process.disconnect(); });
       process.send("ready");`;
     for (const [what, disturb, limit] of [

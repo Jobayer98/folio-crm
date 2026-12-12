@@ -2,11 +2,13 @@ import { Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { readRuntimeEnv } from "@folio/config/env";
 import { Queue, type RedisOptions } from "bullmq";
 import type { EventJob } from "./consumer.js";
+import { endsWithin } from "./ends-within.js";
 
 export const EVENT_QUEUE = "events";
 export const JOB_QUEUE = "jobs";
 type QueueName = typeof EVENT_QUEUE | typeof JOB_QUEUE;
 const CONNECT_LIMIT_MS = 2_500;
+const CLOSE_LIMIT_MS = 5_000;
 /** Retries of a failed job: 5 s doubling up to 5 minutes, plus up to a fifth of jitter so retries spread out. */
 export const ATTEMPTS = 5;
 export const RETRY_BASE_MS = 5_000;
@@ -50,10 +52,7 @@ const keep = {
 
 /** Closes the queue. A Redis that does not answer the goodbye would leave the connection open for ever, so it is cut. */
 async function closeQueue(queue: Queue): Promise<void> {
-  await queue
-    .close()
-    .catch(() => queue.disconnect())
-    .catch(() => {});
+  await endsWithin(queue.close().catch(() => queue.disconnect()), CLOSE_LIMIT_MS);
 }
 
 /** Adds work to the queues. Every method throws when Redis is away; callers rely on reconciliation, not on retries here. */
