@@ -6,10 +6,10 @@ Status: Living document. Last updated 2026-12-12.
 
 | | |
 |---|---|
-| **Current milestone** | M08 Search & analytics: all four chores are done; the milestone check is next, then M09. M06 and M07 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
+| **Current milestone** | M09 Hardening: M09-C01 (audit log, security review) is next. M06, M07 and M08 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
 | **Next chore** | M09-C01. Still waiting on the owner: the email provider (D11), without which nothing can be deployed; review of D68 with its session-loading finding R-1 |
-| **Overall** | 7 of 11 milestones complete. 34 of 45 chores DONE |
+| **Overall** | 8 of 11 milestones complete. 34 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
 What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page; and work the Deals board: deal cards per stage with counts and totals, drag or arrow keys to reorder and move them, drop on Won or Lost to close, and see deals closed in the last 30 days; and log calls, emails, meetings and notes on a lead, contact, company or deal, see them newest first on that record, edit their own and (Owner, Admin) archive any; and see on a contact the history of the lead it came from, on a deal its lead's history, and on a company the activities of its contacts and deals, each once and only where visible; and add tasks with a due time, priority and assignee on any record they can see, complete, cancel, reopen and edit them from the record's Tasks panel, and plan their day on My Tasks, grouped Overdue, Today and Upcoming in the workspace time zone (M06-C03). Contact, company and lead forms suggest possible duplicates while typing. Leads, contacts, companies and deals can be filtered by nested conditions, and the filtered list shared as a link (M08-C01). The header searches all four at once (M08-C02). A dashboard shows the open pipeline, won value, win rate, forecast and more for a chosen period (M08-C03). Reports show the funnel and how long deals stay in each stage (M08-C04).
@@ -20,10 +20,10 @@ Updated at every large step so that a new session can continue without guessing.
 
 | | |
 |---|---|
-| **Active chore** | The M08 milestone check |
-| **Done so far** | M08-C01 to C04 are committed (D91 to D94). M06 and M07 complete: full suite 445 of 445 on 2026-12-12, then two small web fixes with their own tests. The single M06 failure of `reminders-browser` did not return and is unexplained |
-| **Left** | `pnpm test` once over everything; a walk through filters, search, dashboard and reports in the browser, desktop and mobile |
-| **Then** | M09-C01: `listAuditEntries`, the audit log page and the security review. The owner asked for M09 on 2026-12-12 |
+| **Active chore** | M09-C01: `listAuditEntries`, the audit log page, the security review |
+| **Done so far** | M08 complete: D91 to D94, full suite 512 of 512 and a browser walk-through on 2026-12-12. M06 and M07 complete: full suite 445 of 445 on 2026-12-12, then two small web fixes with their own tests. The single M06 failure of `reminders-browser` did not return and is unexplained |
+| **Left** | All of M09-C01 |
+| **Then** | M09-C02 (logs, metrics, traces, alerts), C03 (concurrency, recovery, memory), C04 (load test) |
 
 ## Milestones
 
@@ -36,7 +36,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M05 Sales | Pipelines, deals, Kanban, lead conversion | ✅ Done (M05-C01 to M05-C04 done) |
 | M06 Engagement | Activity timeline, tasks, reminders | ✅ Done (D84; full suite and walk-through 2026-12-12) |
 | M07 Background jobs | Reliable reminders and emails, purges | ✅ Done (D84; full suite and walk-through 2026-12-12) |
-| M08 Search & analytics | Filters, search, dashboard, reports | In progress: 4 of 4, milestone check open |
+| M08 Search & analytics | Filters, search, dashboard, reports | ✅ Done (D84; full suite and walk-through 2026-12-12) |
 | M09 Hardening | Security review, monitoring, load test | Not started |
 | M10 Release | Deployment, backups, demo data | Not started |
 | M11 Customer readiness | Workspace erasure; export only if legal review requires it | Not started |

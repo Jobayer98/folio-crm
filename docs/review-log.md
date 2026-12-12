@@ -2996,3 +2996,15 @@ Manual test: open Reports, then Stage duration, choose Last month, and switch to
 
 Not verified: many users at once (M09-C04); screen readers; browsers other than Chromium.
 Next step: the M08 milestone check.
+
+### 2026-12-12 · M08 milestone check · DONE, approved in advance by the owner (D84)
+
+Full suite: `pnpm build`, then `pnpm test` → database 4/4; API, browser and workspace 512/512.
+
+Browser walk-through on a disposable stack: in Chrome at 1280 px as an Owner, and in Playwright's Chromium at 390 px as a Rep.
+- Checked: sign-in, the dashboard, both reports, search with Ctrl+K, and a status filter on Leads that is kept in the address. At 390 px: dashboard, both reports, leads, the filter builder and search; none of the pages scrolls sideways. The Rep saw only their own records and figures.
+- The stage values on the dashboard add up to the open pipeline value, and the weighted forecast matches the sum worked out by hand.
+- Nothing to fix was found.
+
+Not checked: screen readers; browsers other than Chromium; real phones; many users at once (M09-C04).
+Next step: M09-C01.
