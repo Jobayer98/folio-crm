@@ -1,19 +1,30 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { cn } from "../../lib/cn";
 import { settingsPages, useWorkspaceId } from "./app-shell";
+import { useMembership } from "./queries";
 
 /** The settings heading and its sections as tabs under it. The tabs scroll sideways on narrow screens. */
 export function SettingsNav() {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();
+  const permissions = useMembership(workspaceId).data?.permissions;
+  const pages = settingsPages.filter((page) => !page.permission || permissions?.includes(page.permission));
+  // On a narrow screen the row scrolls; the open section's tab must not stay outside it.
+  const row = useRef<HTMLElement>(null);
+  const shown = pages.length;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run again when the section or the tabs change.
+  useEffect(() => {
+    row.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [pathname, shown]);
   return (
     <div className="mb-6 grid max-w-work gap-4">
       <h1 className="m-0 text-xl font-semibold tracking-tight text-ink">Settings</h1>
-      <nav aria-label="Settings" className="overflow-x-auto border-b border-border-subtle [scrollbar-width:none]">
+      <nav ref={row} aria-label="Settings" className="overflow-x-auto border-b border-border-subtle [scrollbar-width:none]">
       <ul className="m-0 flex min-w-max list-none gap-6 p-0">
-        {settingsPages.map((page) => {
+        {pages.map((page) => {
           const href = `/w/${workspaceId}/settings${page.href}`;
           const active = pathname === href;
           return (
