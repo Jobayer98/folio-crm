@@ -101,6 +101,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D85 | Reminders: C04 interpretations | Reminder commands return the task; a reminder cancelled by a member or by reassignment has its own reason; a due-time change leaves reminders alone; a task shows at most 20 reminders; My Tasks explains reminders that were not sent | Fills points the specification leaves open; WF-08 step 3 corrected to match BR-ENG-017 | Accepted under the standing approval 2026-12-12 (D84) |
 | D86 | Background processing: C01 interpretations | The worker starts the API package's modules through one exported entry; job IDs use `.`; global events have their own database context; the relay role cannot read payloads; `bullmq` 6.7.13 added | Accepted under D84, 2026-12-12 |
 | D87 | Reminder delivery: C02 interpretations | Finding overdue reminders uses a narrow cross-workspace policy; attempts are counted in the database; the email links to My Tasks; a workspace waiting for erasure sends nothing | Accepted under D84, 2026-12-12 |
+| D88 | Email: C03 interpretations | One SMTP adapter works with any provider (D11 stays open); emails are built from blocks that are always escaped; sign-up no longer fails when email is away; a new link ends the earlier ones; `nodemailer` 10.6.6 added | Accepted under D84, 2026-12-12 |
 
 ## Adding a decision
 
@@ -1518,3 +1519,25 @@ No change to any business rule.
 **Affected.** Engagement `reminder-delivery.ts`, Tenancy `deliveryAddress`, migration 0029, [platform specification §2](modules/platform/specification.md).
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D88 · Email: C03 interpretations · 2026-12-12
+
+**Context.** M07-C03 implements REQ-PLT-011 and REQ-IDN-013. The email provider (D11) is the owner's choice and is not made yet.
+
+**Choice.**
+1. **One SMTP adapter.** Every common provider accepts SMTP, so only the settings depend on D11: host, port, login and sender address. Production needs a login and an encrypted connection with a trusted certificate. The worker holds the login; the API does not.
+2. **Where no provider is set.** In production the worker refuses to start with the local catcher (AC-PLT-024), and the API answers 503 to sign-up and recovery, as before, instead of promising an email nobody sends.
+3. **Sign-up does not wait for email.** Registration answers 201 once the account and its event are saved. Before, it answered 503 when the mail catcher was away. The email is retried, and a member can still ask again.
+4. **A new link ends earlier ones** of the same kind (D26). They are marked expired, not used, so the records still say which link somebody used.
+5. **Email bodies** are built from paragraphs and links. Every variable is escaped, and only web addresses can be links.
+6. **Global events.** The application may add an event without a workspace only for Identity, and cannot read it back.
+7. **Repeated sends** carry the same message ID. SMTP providers may ignore it, so a duplicate stays possible (D07).
+8. **New dependency:** `nodemailer` 10.6.6 (MIT-0, no dependencies of its own), because Node has no SMTP client. `@types/nodemailer` 8.0.2 for development. `pnpm audit --audit-level high` reports nothing for either.
+
+**Alternatives.** A provider's own HTTP API: better duplicate handling and bounce reports, but it cannot be written before D11 and ties the code to one company. It can replace the adapter later without touching its callers.
+
+**Trade-offs.** The worker must run for any email to leave, also in local development. When a provider refuses an address for good, the send is still tried five times.
+
+**Affected.** `apps/api/src/platform/{mail,mail-content,outbox}.ts`, `auth/identity-mail.ts`, `tenancy/invitation-mail.ts`, `packages/config`, migration 0030, staging files, [platform specification §8](modules/platform/specification.md).
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12. D11 still needs the owner's choice of provider.

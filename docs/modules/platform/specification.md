@@ -134,7 +134,7 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 
 ## 8. Email delivery (REQ-PLT-011, local M03, provider M07)
 
-- **Port.** `MailSender.send({to, subject, text, html, idempotencyKey}) → {providerMessageId}`. Adapters: Mailpit over SMTP (development and tests), and one provider adapter at M07 (provider blocked on D08 and D11). Production refuses to start the Mailpit adapter.
+- **Port.** `MailSender.send({to, subject, text, html, idempotencyKey}) → {providerMessageId}`. Adapters: Mailpit (development and tests), and SMTP for any provider (D88; the provider itself is open, D11). Production refuses to start the Mailpit adapter, a provider without a login, or an unencrypted connection.
 - **Content.** The owning module composes the message from its own template: a plain-text part and a simple HTML part with every variable HTML-escaped. No tracking pixels or link rewriting (CAP-021). The sender address comes from configuration.
 - **Timeouts.** 10-second request timeout; failures throw and the job retries (§7).
 - **Secret-bearing mail (D26).** The owner's delivery handler runs three steps, never holding a transaction during the send: (1) a short transaction mints the secret, stores its hash and invalidates earlier links for the same purpose; (2) the send; (3) a short transaction records the `processed_events` marker. A failure between (2) and (3) causes a retry, a second email with a newer link, and an invalid first link (accepted under D26).

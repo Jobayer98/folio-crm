@@ -41,7 +41,7 @@ All have parent R01. Priority: Must.
 | REQ-IDN-010 | Rate-limit auth operations; fail closed when Redis is unavailable | Built |
 | REQ-IDN-011 | Offer `authenticate(accessToken)` to the request pipeline, returning a user ID or failing (D27) | Planned M03-C03 |
 | REQ-IDN-012 | Offer `findUserByEmail` and `describeUsers(ids)` to Tenancy | Planned M03-C04 |
-| REQ-IDN-013 | Send verification and reset email through events, minting the secret at send time (D26) | Planned M07-C03 |
+| REQ-IDN-013 | Send verification and reset email through events, minting the secret at send time (D26) | Built M07-C03 (D88) |
 
 ## C. User stories
 
@@ -126,7 +126,7 @@ Rate limits as built (fixed windows in Redis): sign-in 10 per 15 minutes per pee
 
 ## I. Authorization and security
 
-Built controls: Argon2id, generic credential errors, dummy-hash timing for unknown accounts, hashed single-use secrets, refresh-family replay revocation, revoke-all on reset, CSRF token plus Origin, `SameSite` cookies (`__Host-` prefix on HTTPS), fail-closed rate limits, production email disabled until M07 (D11).
+Built controls: Argon2id, generic credential errors, dummy-hash timing for unknown accounts, hashed single-use secrets, refresh-family replay revocation, revoke-all on reset, CSRF token plus Origin, `SameSite` cookies (`__Host-` prefix on HTTPS), fail-closed rate limits, sign-up and recovery refused in production until an email provider is configured (D11, D88).
 
 **Gaps found while writing this specification** (none blocks M03 except where noted):
 

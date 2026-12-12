@@ -2759,3 +2759,34 @@ Manual test: start Mailpit (`--profile mail`), the API, the web app and the work
 
 Not verified: delivery through a real provider (M07-C03 and D11). In production mode the local mail adapter refuses to send, so on staging every reminder would end as Failed until a provider is set up.
 Next step: M07-C03.
+
+### 2026-12-12 · M07-C03 Email adapter and event-based mail (with D88) · DONE, approved in advance by the owner (D84)
+
+Summary: Every email now leaves through the worker: sign-up, password reset, invitation and reminder. A short mail outage no longer fails a sign-up or loses an invitation. The adapter works with any SMTP provider; choosing one (D11) is the owner's decision and only fills in settings.
+
+Files changed:
+- New: `apps/api/src/platform/mail-content.ts`, `apps/api/src/tenancy/invitation-mail.ts`, migration `0030_identity_events_rls`, `apps/api/tests/{mail.test,certificate}.mjs`, `infrastructure/staging/rehearsal.compose.yaml`.
+- Renamed: `apps/api/src/auth/local-mail.ts` to `identity-mail.ts`.
+- Updated: Platform `mail`, `outbox`; Identity `registration`, `directory`, `module`; Tenancy `invitations`, `module`; Engagement `reminder-delivery`; `packages/config`; contract texts of `register` and `forgotPassword`; staging files; documents listed in D88.
+
+Migration: 0030 lets the application add Identity events without a workspace. Additive.
+
+Checklists:
+- Implementation: event saved with the change; secret made when sending; nothing held open during a send; 10-second limit.
+- Security: no link in events, jobs, audit, logs or readable storage, each searched by a test; encrypted connection with a trusted certificate; login required in production; the API has no mail login; addresses never appear in errors; markup and header tricks stay text; password recovery still answers the same for every address.
+- QA: mail away during sign-up and invitation; a newer link ending the older; wrong password; no encryption offered; untrusted certificate; no server; bad settings; accepted, revoked or expired invitation.
+
+Checks:
+- `node --test apps/api/tests/mail.test.mjs` → 5/5 (AC-PLT-024, 025).
+- `node --test` on `teams-invitations`, `registration`, `reminder-delivery`, `events`, `deal-moves`, `tenancy-members-browser`, `auth-ui-browser`, `proxy-operator` → 85 passed, 0 failed.
+- `pnpm --filter @folio/database test` → 4/4. `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm docs:check`, `pnpm api:lint`, `pnpm api:check` → exit 0. `pnpm api:diff HEAD` → no breaking changes.
+- `pnpm audit --audit-level high` → no high or critical advisory.
+- `bash infrastructure/staging/rehearse-local.sh` → REHEARSAL PASSED, including a sign-up over HTTPS whose email arrived over an encrypted, authenticated SMTP connection.
+
+Changed tests, because the behaviour changed on purpose (D88): registration with mail away answers 201 and the email arrives later (was 503); a failed invitation email is retried by itself (was: only a resend helped); the reminder email has an HTML part, whose title must be escaped (was: no HTML part). The search for leaked links now covers events and queues.
+
+Manual test: start Mailpit, the API, the web app and the worker. Register, then open `http://127.0.0.1:58025`. Stop Mailpit, register another address (it succeeds), start Mailpit: the email arrives within about a minute.
+
+Not verified: a real provider, its spam handling and its limits (needs D11); the email's look in real mail programs.
+Still open before production, for the owner: D11, I-1 (registration reveals that an address has an account) and I-2 (check against leaked passwords).
+Next step: M07-C04.

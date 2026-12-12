@@ -27,7 +27,7 @@ Use Node 22.15.0, pnpm 12.14.0, Git and Docker with Compose and Linux containers
 
    Expect healthy containers, a current migration journal, a successful connection with zero seed fixtures, and a successful workspace build.
 
-3. In one terminal run `$env:NODE_ENV='development'` and `pnpm --filter @folio/api start`. In a second terminal run `pnpm --filter @folio/web start`. Open `http://127.0.0.1:3000/` for the Folio CRM page. In a third terminal run `pnpm --filter @folio/worker start`: it publishes events and runs background jobs until you stop it (health: `http://127.0.0.1:3002/health/ready`).
+3. In one terminal run `$env:NODE_ENV='development'` and `pnpm --filter @folio/api start`. In a second terminal run `pnpm --filter @folio/web start`. Open `http://127.0.0.1:3000/` for the Folio CRM page. In a third terminal run `pnpm --filter @folio/worker start`: it sends every email (sign-up, password reset, invitations, reminders) and runs background jobs until you stop it (health: `http://127.0.0.1:3002/health/ready`).
 4. Request the probes from a third terminal. Both return HTTP 200 and `{"data":{"status":"ok"}}` when dependencies are healthy.
 
    ```powershell

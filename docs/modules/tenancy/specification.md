@@ -193,7 +193,7 @@ The invitation token travels in the URL fragment and is posted in the body, as v
 | AUD `append` | Every change (REQ-TEN-014) |
 | PLT pool and unit of work (D22), idempotency (W3), delivery (D26) | Transactions, workspace creation, invitation email |
 
-Events: `EVT-tenancy.invitation-issued.v1` from M07 ([event catalog](../../architecture/event-catalog.md#evt-tenancyinvitation-issuedv1)). Before M07, delivery runs in-process after commit and mints the secret in its own short transaction (D26).
+Events: `EVT-tenancy.invitation-issued.v1` from M07 ([event catalog](../../architecture/event-catalog.md#evt-tenancyinvitation-issuedv1)). The delivery handler mints the secret when it sends (D26, D88).
 
 Prohibited: other modules reading Tenancy tables, caching a scope across requests, or taking role or workspace from the client.
 

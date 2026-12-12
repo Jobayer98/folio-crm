@@ -55,7 +55,8 @@ All configuration comes from environment variables validated at start-up by `pac
 | `API_HOST` | API | `127.0.0.1` locally; `0.0.0.0` in the container behind Caddy |
 | `SMOKE_EMAIL`, `SMOKE_PASSWORD`, `SMOKE_NAME` | Operator command (D48) | Smoke-test account on staging, created once over SSH |
 | `DB_POOL_MAX` per service | API, worker | Sum rule in §5 |
-| Mail provider credentials, sender address | Worker | D11 |
+| `MAIL_TRANSPORT` | API, worker | `smtp` in production; `mailpit` (default) is local only |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Worker | The provider (D11, D88). Port 587 uses STARTTLS, 465 TLS; unencrypted is refused in production |
 | Backup encryption public key; storage credentials | Backup job | Private key kept off the server |
 
 Secrets live in a root-only environment file on the server (mode 600), never in git, images or logs. Rotation: change the value, restart the affected service, and record the date; database passwords are rotated with `ALTER ROLE` before restarting. Development fixtures (`.env.example`) never contain production values.
