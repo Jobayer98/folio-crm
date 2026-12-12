@@ -6,13 +6,13 @@ Status: Living document. Last updated 2026-12-12.
 
 | | |
 |---|---|
-| **Current milestone** | M08 Search & analytics: M08-C03 (dashboard) next. M06 and M07 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
+| **Current milestone** | M08 Search & analytics: M08-C04 (reports, benchmarks) next. M06 and M07 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M08-C03. Still waiting on the owner: the email provider (D11), without which nothing can be deployed; review of D68 with its session-loading finding R-1 |
-| **Overall** | 7 of 11 milestones complete. 32 of 45 chores DONE |
+| **Next chore** | M08-C04. Still waiting on the owner: the email provider (D11), without which nothing can be deployed; review of D68 with its session-loading finding R-1 |
+| **Overall** | 7 of 11 milestones complete. 33 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
-What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page; and work the Deals board: deal cards per stage with counts and totals, drag or arrow keys to reorder and move them, drop on Won or Lost to close, and see deals closed in the last 30 days; and log calls, emails, meetings and notes on a lead, contact, company or deal, see them newest first on that record, edit their own and (Owner, Admin) archive any; and see on a contact the history of the lead it came from, on a deal its lead's history, and on a company the activities of its contacts and deals, each once and only where visible; and add tasks with a due time, priority and assignee on any record they can see, complete, cancel, reopen and edit them from the record's Tasks panel, and plan their day on My Tasks, grouped Overdue, Today and Upcoming in the workspace time zone (M06-C03). Contact, company and lead forms suggest possible duplicates while typing. Leads, contacts, companies and deals can be filtered by nested conditions, and the filtered list shared as a link (M08-C01). The header searches all four at once (M08-C02).
+What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page; and work the Deals board: deal cards per stage with counts and totals, drag or arrow keys to reorder and move them, drop on Won or Lost to close, and see deals closed in the last 30 days; and log calls, emails, meetings and notes on a lead, contact, company or deal, see them newest first on that record, edit their own and (Owner, Admin) archive any; and see on a contact the history of the lead it came from, on a deal its lead's history, and on a company the activities of its contacts and deals, each once and only where visible; and add tasks with a due time, priority and assignee on any record they can see, complete, cancel, reopen and edit them from the record's Tasks panel, and plan their day on My Tasks, grouped Overdue, Today and Upcoming in the workspace time zone (M06-C03). Contact, company and lead forms suggest possible duplicates while typing. Leads, contacts, companies and deals can be filtered by nested conditions, and the filtered list shared as a link (M08-C01). The header searches all four at once (M08-C02). A dashboard shows the open pipeline, won value, win rate, forecast and more for a chosen period (M08-C03).
 
 ## In flight
 
@@ -20,10 +20,10 @@ Updated at every large step so that a new session can continue without guessing.
 
 | | |
 |---|---|
-| **Active chore** | M08-C03: report aggregates and dashboard |
-| **Done so far** | M08-C01 (filters, D91) and M08-C02 (search, D92) are committed. M06 and M07 complete: full suite 445 of 445 on 2026-12-12, then two small web fixes with their own tests. The single M06 failure of `reminders-browser` did not return and is unexplained |
-| **Left** | All of M08-C03 |
-| **Then** | M08-C04: funnel, stage duration, benchmarks; then the M08 milestone check |
+| **Active chore** | M08-C04: Reports page, stage duration, EXPLAIN benchmarks |
+| **Done so far** | M08-C01 (filters, D91), M08-C02 (search, D92) and M08-C03 (dashboard with `getFunnel`, D93) are committed. M06 and M07 complete: full suite 445 of 445 on 2026-12-12, then two small web fixes with their own tests. The single M06 failure of `reminders-browser` did not return and is unexplained |
+| **Left** | All of M08-C04 except the funnel operation |
+| **Then** | The M08 milestone check: full suite and browser walk-through |
 
 ## Milestones
 
@@ -36,7 +36,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M05 Sales | Pipelines, deals, Kanban, lead conversion | ✅ Done (M05-C01 to M05-C04 done) |
 | M06 Engagement | Activity timeline, tasks, reminders | ✅ Done (D84; full suite and walk-through 2026-12-12) |
 | M07 Background jobs | Reliable reminders and emails, purges | ✅ Done (D84; full suite and walk-through 2026-12-12) |
-| M08 Search & analytics | Filters, search, dashboard, reports | In progress: 2 of 4 |
+| M08 Search & analytics | Filters, search, dashboard, reports | In progress: 3 of 4 |
 | M09 Hardening | Security review, monitoring, load test | Not started |
 | M10 Release | Deployment, backups, demo data | Not started |
 | M11 Customer readiness | Workspace erasure; export only if legal review requires it | Not started |
@@ -81,7 +81,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M07-C05 | Daily purges; Identity `purgeExpired` | DONE | Approved in advance by the owner (D84), with D90. See the [review log](review-log.md) |
 | M08-C01 | Query compiler, owner descriptors, filter builder | DONE | Approved in advance by the owner (D84), with D91. See the [review log](review-log.md) |
 | M08-C02 | Owner search; global search | DONE | Approved in advance by the owner (D84), with D92. See the [review log](review-log.md) |
-| M08-C03 | Report aggregates; dashboard | NOT_STARTED | — |
+| M08-C03 | Report aggregates; dashboard | DONE | Approved in advance by the owner (D84), with D93. See the [review log](review-log.md) |
 | M08-C04 | Funnel, stage duration, EXPLAIN benchmarks | NOT_STARTED | — |
 | M09-C01 | Security review; audit list UI | NOT_STARTED | — |
 | M09-C02 | Logs, metrics, traces, alerts | NOT_STARTED | — |

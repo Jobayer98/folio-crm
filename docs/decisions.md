@@ -1623,3 +1623,27 @@ No change to any business rule.
 **Affected.** `search()` in Leads, Contacts, Companies and Deals, `platform/query.ts`, the Analytics context, `apps/web/features/analytics/global-search.tsx`, the app header.
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D93 · Dashboard: M08-C03 interpretations · 2026-12-12
+
+**Context.** M08-C03 implements REQ-ANL-004 with the report definitions accepted in D05 and D64. The specification leaves the points below open.
+
+**Choice.**
+1. **`from` and `to` are both included.** 1 to 31 March is the whole of March in the workspace's time zone. 366 days covers a leap year.
+2. **Lead conversion ignores the pipeline**, because a lead has none. The dashboard says "all pipelines" beside it when a pipeline is chosen.
+3. **The owner filter** accepts any member of the workspace for Owner and Admin, also one who was deactivated, because their records still count. For anybody else, and for an ID that is not a member, the answer is 403.
+4. **Rounding.** Money to 2 decimals after adding exactly, shares to 4 decimals, the sales cycle to 0.1 day.
+5. **The limit of 30 reports a minute** is shared by all reports of a member. A dashboard visit uses two. If Redis is down, reports stay open: they show nothing the member cannot see elsewhere.
+6. **The stage chart needs the funnel**, so `getFunnel` is built in this chore. M08-C04 keeps the Reports page, stage duration and the benchmarks. With "All pipelines" chosen, the chart shows the first pipeline and names it.
+7. **An archived stage** is in the funnel only while an open deal is still in it. That can happen when an archived deal is restored.
+8. **Who sees the dashboard:** every role, each with their own scope. The role matrix has no separate right for reports.
+9. **No chart library.** The chart is bars of one colour, drawn with the page's own styles.
+10. **"No deals yet"** depends on all the deals a member can see, not on the period or filters chosen.
+
+**Alternatives.** For item 1: an excluded end date, which is common in interfaces between programs but reads wrongly in a link. For item 6: waiting for M08-C04 and shipping a dashboard without a chart.
+
+**Trade-offs.** A member who changes the period more than about 15 times in a minute has to wait. Figures of a choice made in the last 30 seconds are shown again without asking.
+
+**Affected.** `packages/contracts/src/reports.ts`, `reports.ts` in Sales and Leads, `reportScope` in Tenancy, the Analytics context, `apps/web/features/reports`, the navigation.
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.

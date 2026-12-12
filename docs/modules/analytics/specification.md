@@ -61,7 +61,7 @@ Analytics answers "find me these records", "where is that person?" and "how are 
 | BR-ANL-005 | A cursor is an opaque string holding the workspace, a fingerprint of the filter and sort, and the last row's sort values and ID. A cursor used with another workspace, filter or sort is rejected. It carries no secret: scope is enforced independently on every page (*settled by this specification, D36*) |
 | BR-ANL-006 | Text operators (`contains`) are case-insensitive, escape `%`, `_` and `\`, and take 1–100 characters. `eq` on text ignores case; on a phone number also spaces and punctuation (D91) |
 | BR-ANL-007 | Search: 2–100 characters; at most 10 visible active results per entity type, ranked by exact-start matches, then contains matches, then most recently updated; no totals |
-| BR-ANL-008 | Report periods are workspace-local dates as half-open ranges converted to UTC; at most 366 days (*settled by this specification, D36*). Money is a decimal string, counts are integers, and a zero denominator gives `null` ([requirements](../../requirements.md#report-definitions)) |
+| BR-ANL-008 | Report periods are workspace-local dates, both included (D93), as half-open ranges converted to UTC; at most 366 days (*settled by this specification, D36*). Money is a decimal string, counts are integers, and a zero denominator gives `null` ([requirements](../../requirements.md#report-definitions)) |
 | BR-ANL-009 | Report scope is the deals and leads the viewer can see now. Optional `ownerMembershipId` narrows it further and must be inside the viewer's scope |
 | BR-ANL-010 | Archived deals and archived leads are excluded from every metric (confirms BR-SAL-020; *settled by this specification, D36* for leads) |
 | BR-ANL-011 | Metrics follow the [report definitions](../../requirements.md#report-definitions) exactly; reopened deals leave won and lost totals until closed again (D05, accepted by D64). Won and lost metrics group by stage category, including stages archived later. The MVP has no period snapshots, historical trends or learned probabilities; their limits are listed in the report definitions, and Sales keeps the history they would need (D64) |
@@ -113,8 +113,8 @@ Workspace-scoped; session, CSRF and Origin (POST queries are reads, but use POST
 | `getFieldDescriptors` | GET `/metadata/{entity}/fields` (`leads`, `contacts`, `companies`, `deals`) | — | 200 descriptors | 404 unknown entity |
 | `queryLeads`, `queryContacts`, `queryCompanies`, `queryDeals` | POST `/leads/query`, `/contacts/query`, `/companies/query`, `/deals/query` | BR-ANL-001 body plus `archived`, `q` and `page` (D91) | 200 `{data, nextCursor, total}` | 400 `INVALID_FILTER` (with node path), 400 `INVALID_CURSOR`; 429 with the general limit (M09) |
 | `searchRecords` | POST `/search` | `{q}` | 200 `{leads, contacts, companies, deals}` (summaries only: ID, title, detail) | 400; 429 with the general limit (M09) |
-| `getDashboard` | GET `/reports/dashboard` | `from`, `to` (dates), `pipelineId?`, `ownerMembershipId?` | 200 metrics with definitions' IDs, currency, period echoed | 400, 403 (owner out of scope), 429 |
-| `getFunnel` | GET `/reports/funnel` | `pipelineId`, `ownerMembershipId?` | 200 per-stage count and value | 400, 404, 429 |
+| `getDashboard` | GET `/reports/dashboard` | `from`, `to` (dates), `pipelineId?`, `ownerMembershipId?` | 200 metrics with definitions' IDs, currency, period echoed, `hasDeals` | 400, 403 (owner out of scope), 404 (pipeline), 429 |
+| `getFunnel` | GET `/reports/funnel` | `pipelineId`, `ownerMembershipId?` | 200 per-stage count, value and weighted value | 400, 403, 404, 429 |
 | `getStageDuration` | GET `/reports/stage-duration` | `pipelineId`, `from`, `to`, `ownerMembershipId?` | 200 per-stage count, average and median hours | 400, 404, 429 |
 
 ## H. Cross-module contracts

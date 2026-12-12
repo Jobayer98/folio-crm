@@ -2921,3 +2921,31 @@ Manual test: press Ctrl+K, type two letters of a name, move with the arrow keys 
 
 Not verified: speed with 100,000 records (M08-C04); screen readers; ⌘K on a Mac.
 Next step: M08-C03.
+
+### 2026-12-12 · M08-C03 Dashboard (with D93) · DONE, approved in advance by the owner (D84)
+
+Summary: A Dashboard page shows the seven defined figures for a period, a pipeline and an owner, each with its meaning. Below them are the open pipeline by stage, as a chart or a table, and the latest closed deals. Each member sees figures over their own records only.
+
+Files changed:
+- New: `packages/contracts/src/reports.ts`; `reports.ts` in Sales and Leads; `apps/api/src/analytics/{reports-controller,report-types}.ts`; `apps/web/features/reports/`; the `dashboard` route; `apps/api/tests/{reports,dashboard-browser}.test.mjs`.
+- Updated: Tenancy `scope`; Platform `query`; the Sales, Leads and Analytics modules; the navigation; the Deals page, which opens its form for "Create a deal"; the analytics contract and generated files.
+
+Migration: none. No dependency added.
+
+Checklists:
+- Implementation: contract first; each context adds up its own records; PostgreSQL adds money as decimals; days follow the workspace's clock, including clock changes.
+- Security: the visibility scope is part of every sum; a member outside it is 403; another workspace's pipeline is 404; 30 reports a minute for each member.
+- QA: every expected figure worked out by hand beside the fixture; the first and last moment of March; a clock change inside the period; reopened, archived and unassigned deals; no closed deals; sums past a JavaScript number; 366 and 367 days; a member who left; a restored deal in an archived stage; wrong addresses; loading, failure, too many requests; keyboard; the largest amounts from 320 to 1440 px.
+
+Checks:
+- `node --test apps/api/tests/reports.test.mjs` → all passed (TC-ANL-005 and 007; AC-ANL-018 to 026 and 029 to 031).
+- `node --test` on `dashboard-browser` (TC-ANL-008; AC-ANL-032, 033), `shell`, `board`, `deals`, `home` and `session-loading` browser tests → all passed, after the change below.
+- `pnpm lint`, `pnpm typecheck`, `pnpm architecture:check`, `pnpm api:lint`, `pnpm api:check`, `pnpm docs:check` → exit 0. `pnpm api:diff` → no breaking change.
+- Screenshots at 320, 1024 and 1440 px were looked at by hand.
+
+Changed test: `shell-browser` lists the navigation exactly, so it now expects "Dashboard".
+
+Manual test: open Dashboard, choose Last month, then a member. Switch the chart to Table. Press the mark beside a figure to read what it means.
+
+Not verified: speed with 100,000 records (M08-C04); screen readers; browsers other than Chromium.
+Next step: M08-C04.
