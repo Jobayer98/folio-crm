@@ -2866,3 +2866,32 @@ Checks after the fixes: `unassigned-tasks-browser` with cases for both → passe
 
 Not checked: screen readers; browsers other than Chromium; real phones; the emails in real mail programs. They are plain text with a link, without Folio's branding.
 Next step: M08-C01.
+
+### 2026-12-12 · M08-C01 Filters (with D91) · DONE, approved in advance by the owner (D84)
+
+Summary: Leads, Contacts, Companies and the Deals list have an "Add filter" button. It opens a builder with conditions and nested AND/OR groups. The filter is part of the address, so a link can be shared; each member sees only their own records through it.
+
+Files changed:
+- New: `packages/contracts/src/analytics.ts`; `apps/api/src/platform/query.ts`; `fields.ts` and `queries.ts` in Leads, Customers and Sales; `apps/api/src/analytics/`; `docs/openapi/modules/analytics/`; `apps/web/features/analytics/`; `apps/web/features/customers/company-choice.tsx`; `apps/api/tests/{query,filter-browser}.test.mjs`.
+- Updated: the four lists with their `api` and `filters` files; the shared list placeholder; generated contract files.
+
+Migration: none. No dependency added.
+
+Checklists:
+- Implementation: contract first; one compiler in Platform, which knows no business rule; each context keeps its fields and runs its own query; Analytics reads no table; the web app and the API check a filter with the same code.
+- Security: fields and operators come from a fixed list; every value is a parameter; workspace, visibility and the archived rule stand outside the member's conditions; a cursor is tied to workspace, filter and sort; queries need the Origin and CSRF proof; text from a link is shown as text.
+- QA: every limit and one past it; wrong types; hostile field names and text; equal and empty sort values; changed cursors; Rep and Manager scope; hidden companies; broken links; loading and failed fields; 20 conditions; three levels; a link that is too long; keyboard; 320 to 1440 px.
+
+Checks:
+- `node --test apps/api/tests/query.test.mjs` → 15/15 (TC-ANL-001, 002, 003, 007 and TC-PLT-011).
+- `node --test` on `filter-browser` (TC-ANL-008) and the `leads`, `contacts`, `companies`, `deals` and `loading-states` browser tests → 24/24.
+- `node --test` on the `leads`, `contacts`, `companies`, `deals`, `platform` and `workspace` tests → 80/80.
+- `pnpm lint`, `pnpm typecheck`, `pnpm architecture:check`, `pnpm api:lint`, `pnpm api:check`, `pnpm docs:check` → exit 0. `pnpm api:diff d666de6` → no breaking change.
+- Screenshots at 320 and 1440 px were looked at by hand.
+
+Found and fixed while testing: the loading placeholder of a list was wider than the screen at 768 px, so the page could scroll sideways until the records arrived.
+
+Manual test: open Leads as Owner, choose Add filter, set Status "is any of" New and Contacted, add a group with Source is Website or Owner is unassigned, then Apply. Copy the address into a Rep's browser: the same filter shows only that Rep's leads.
+
+Not verified: speed with 100,000 records (M08-C04 and M09-C04); screen readers; browsers other than Chromium.
+Next step: M08-C02.

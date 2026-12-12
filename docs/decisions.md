@@ -1580,3 +1580,27 @@ No change to any business rule.
 **Affected.** `platform/purges.ts`, `platform/queues.ts`, `auth/purge.ts`, migration 0032, [platform specification §2 and §9](modules/platform/specification.md), [identity specification](modules/identity/specification.md).
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D91 · Filters: M08-C01 interpretations · 2026-12-12
+
+**Context.** M08-C01 implements REQ-ANL-001, 002 and 007. The specification leaves the points below open. The report definitions of D05, which the plan asks to confirm before M08, are used as accepted in D64.
+
+**Choice.**
+1. **Paging.** A query also accepts `page` and `q`, and its answer includes `total`, as the lists already do (D57, D61). The cursor remains for clients that read everything.
+2. **Comparing text.** `eq` ignores case. A phone number also ignores spaces and punctuation.
+3. **A date on a timestamp field** (`createdAt gte 2026-01-01`) means that whole day in the workspace's time zone.
+4. **A company or member the viewer cannot see** matches nothing and raises no error. The builder keeps it as "Unavailable company" or "Another member".
+5. **Depth** counts groups, including the outermost one. The contract describes the three levels one by one instead of recursively.
+6. **Archived stages** can still be filtered by, marked "(archived)". What the per-stage reports do with them stays open until M08-C04 (D50).
+7. **429** is not documented for these operations yet, because the general rate limit arrives in M09.
+8. **In the web app** a filter from the builder replaces the list's quick filters. The builder starts from the quick filters in use. Search, sort and the archived switch keep working beside it.
+9. **The filter lives in the address** as JSON, at most 6,000 characters when encoded. Servers and proxies refuse much longer addresses.
+10. **The board** keeps its own pipeline and owner choices and has no filter builder.
+
+**Alternatives.** For item 8: combining the quick filters with the builder's filter, which can need a fourth level and shows one filter in two places. For item 9: saving filters on the server under a short link, which is a saved-views feature and outside the MVP.
+
+**Trade-offs.** A filter with many values can be too long for a link; the builder says so. A filtered deal list cannot be sorted by its last change, which no column offers.
+
+**Affected.** `packages/contracts/src/analytics.ts`, `platform/query.ts`, `fields.ts` and `queries.ts` in Leads, Customers and Sales, the Analytics context, `apps/web/features/analytics`, [analytics specification](modules/analytics/specification.md).
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.
