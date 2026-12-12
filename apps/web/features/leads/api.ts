@@ -1,3 +1,4 @@
+import { queryRecords } from "../analytics/public";
 import { personHintParams, type PersonHintInput } from "../customers/public";
 import { request, type Schema } from "../tenancy/public";
 
@@ -20,6 +21,8 @@ export interface LeadFilters {
   status: LeadStatus[];
   owner: string;
   source: LeadSource | "";
+  /** Nested conditions from the filter builder, as the address holds them; they replace the quick filters. */
+  filter: string;
   archived: "false" | "true" | "all";
   sort: "createdAt" | "updatedAt" | "name";
   direction: "asc" | "desc";
@@ -34,6 +37,11 @@ const one = (workspaceId: string, leadId: string) => `${base(workspaceId)}/${lea
 /** Leads through the shared workspace transport: CSRF, session restore, standard errors. */
 export const leadsApi = {
   list: (workspaceId: string, filters: LeadFilters, signal?: AbortSignal) => {
+    if (filters.filter) {
+      const { filter, q, archived, limit, page, sort, direction } = filters;
+      const keys = sort === "name" ? ["firstName", "lastName"] : [sort];
+      return queryRecords<LeadPage>(workspaceId, "leads", { filter, q, archived, limit, page, sort: keys.map((field) => ({ field, direction })) }, signal);
+    }
     const params = new URLSearchParams({
       limit: String(filters.limit),
       sort: filters.sort,

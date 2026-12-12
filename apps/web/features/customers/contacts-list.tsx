@@ -26,13 +26,15 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
 import { setUrl } from "../../lib/url";
+import { FilterButton, UnusableFilter, isUnusableFilter } from "../analytics/public";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
 import { pageSizes, type Contact, type ContactFilters } from "./api";
 import { CompanyPicker } from "./company-picker";
 import { ContactActionDialogs, contactActions, type ContactAction } from "./contact-actions";
 import { ContactCompany } from "./contact-company";
 import { ContactFormDialog } from "./contact-form";
-import { defaultContactFilters, isFiltered, readContactFilters, writeFilters } from "./filters";
+import { defaultContactFilters, isFiltered, quickConditions, readContactFilters, writeFilters } from "./filters";
+import { companyChoice } from "./company-choice";
 import { useOwnerOptions } from "./owners";
 import { useCompany, useContactPage } from "./queries";
 
@@ -205,7 +207,7 @@ export function ContactsList() {
           onValueChange={setSearch}
           className="min-w-0 flex-[1_1_16rem] md:max-w-sm"
         />
-        {showOwnerFilter && (
+        {showOwnerFilter && !filters.filter && (
           <ComboboxField
             id="contacts-owner"
             label="Owner"
@@ -218,7 +220,7 @@ export function ContactsList() {
             emptyText="No member matches."
           />
         )}
-        {companyFilterLoading ? (
+        {filters.filter ? null : companyFilterLoading ? (
           <div className="w-full md:w-56">
             <p role="status" className="sr-only">
               Loading the company filter…
@@ -241,6 +243,16 @@ export function ContactsList() {
             emptyLabel="Any company"
           />
         )}
+        <FilterButton
+          workspaceId={workspaceId}
+          entity="contacts"
+          value={filters.filter}
+          quick={quickConditions(filters)}
+          members={owners.options}
+          membersLoading={!owners.ready}
+          company={companyChoice}
+          onApply={(filter) => setFilters({ owner: "", companyId: "", filter })}
+        />
         <fieldset className="segmented">
           <legend className="sr-only">Status</legend>
           {(["active", "archived", "all"] as const).map((status) => (
@@ -270,7 +282,9 @@ export function ContactsList() {
       {failureScope(page) === "refresh" && (
         <RefreshFailure requestId={failureReference(page.error)} onRetry={() => void page.refetch()} />
       )}
-      {failureScope(page) === "load" ? (
+      {filters.filter && isUnusableFilter(page.error) ? (
+        <UnusableFilter onClear={() => setFilters({ filter: "" })} />
+      ) : failureScope(page) === "load" ? (
         <ErrorState
           message={failureMessage(page.error)}
           requestId={page.error instanceof ApiFailure ? page.error.requestId : undefined}

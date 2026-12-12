@@ -27,10 +27,11 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
 import { setUrl } from "../../lib/url";
+import { FilterButton, UnusableFilter, isUnusableFilter } from "../analytics/public";
 import { useOwnerOptions } from "../customers/public";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
 import { pageSizes, type Lead, type LeadFilters } from "./api";
-import { defaultFilters, isFiltered, readFilters, writeFilters } from "./filters";
+import { defaultFilters, isFiltered, noQuickFilters, quickConditions, readFilters, writeFilters } from "./filters";
 import { sourceLabel, sourceOptions, statusLabel, statusTone, statuses } from "./labels";
 import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
 import { LeadFormDialog } from "./lead-form";
@@ -190,23 +191,25 @@ export function LeadsList() {
       />
 
       <div className="grid gap-3">
-        <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
-          <legend className="sr-only">Filter by status</legend>
-          {statuses.map((status) => (
-            <button
-              key={status}
-              type="button"
-              aria-pressed={filters.status.includes(status)}
-              onClick={() => toggleStatus(status)}
-              className={cn(
-                "h-8 cursor-pointer rounded-control border border-border-subtle bg-surface px-3 font-sans text-meta font-medium text-ink-muted transition-colors duration-(--motion-fast) ease-standard hover:border-border hover:text-ink motion-reduce:transition-none max-md:h-10",
-                filters.status.includes(status) && "border-action bg-action-tint text-action-ink hover:border-action hover:text-action-ink",
-              )}
-            >
-              {statusLabel[status]}
-            </button>
-          ))}
-        </fieldset>
+        {!filters.filter && (
+          <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
+            <legend className="sr-only">Filter by status</legend>
+            {statuses.map((status) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={filters.status.includes(status)}
+                onClick={() => toggleStatus(status)}
+                className={cn(
+                  "h-8 cursor-pointer rounded-control border border-border-subtle bg-surface px-3 font-sans text-meta font-medium text-ink-muted transition-colors duration-(--motion-fast) ease-standard hover:border-border hover:text-ink motion-reduce:transition-none max-md:h-10",
+                  filters.status.includes(status) && "border-action bg-action-tint text-action-ink hover:border-action hover:text-action-ink",
+                )}
+              >
+                {statusLabel[status]}
+              </button>
+            ))}
+          </fieldset>
+        )}
         <search className="flex flex-wrap items-end gap-3" aria-label="Filter leads">
           <SearchInput
             id="leads-search"
@@ -216,7 +219,7 @@ export function LeadsList() {
             onValueChange={setSearch}
             className="min-w-0 flex-[1_1_16rem] md:max-w-sm"
           />
-          {showOwnerFilter && (
+          {showOwnerFilter && !filters.filter && (
             <ComboboxField
               id="leads-owner"
               label="Owner"
@@ -229,17 +232,28 @@ export function LeadsList() {
               emptyText="No member matches."
             />
           )}
-          <div className="w-full md:w-48">
-            <SelectField
-              id="leads-source"
-              label="Source"
-              hideLabel
-              emptyLabel="Any source"
-              value={filters.source}
-              options={sourceOptions}
-              onValueChange={(value) => setFilters({ source: value as LeadFilters["source"] })}
-            />
-          </div>
+          {!filters.filter && (
+            <div className="w-full md:w-48">
+              <SelectField
+                id="leads-source"
+                label="Source"
+                hideLabel
+                emptyLabel="Any source"
+                value={filters.source}
+                options={sourceOptions}
+                onValueChange={(value) => setFilters({ source: value as LeadFilters["source"] })}
+              />
+            </div>
+          )}
+          <FilterButton
+            workspaceId={workspaceId}
+            entity="leads"
+            value={filters.filter}
+            quick={quickConditions(filters)}
+            members={owners.options}
+            membersLoading={!owners.ready}
+            onApply={(filter) => setFilters({ ...noQuickFilters, filter })}
+          />
           <fieldset className="segmented">
             <legend className="sr-only">Archived</legend>
             {(["false", "true", "all"] as const).map((archived) => (
@@ -265,7 +279,9 @@ export function LeadsList() {
       {failureScope(page) === "refresh" && (
         <RefreshFailure requestId={failureReference(page.error)} onRetry={() => void page.refetch()} />
       )}
-      {failureScope(page) === "load" ? (
+      {filters.filter && isUnusableFilter(page.error) ? (
+        <UnusableFilter onClear={() => setFilters({ filter: "" })} />
+      ) : failureScope(page) === "load" ? (
         <ErrorState
           message={failureMessage(page.error)}
           requestId={page.error instanceof ApiFailure ? page.error.requestId : undefined}

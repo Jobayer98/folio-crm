@@ -25,11 +25,12 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
 import { setUrl } from "../../lib/url";
+import { FilterButton, UnusableFilter, isUnusableFilter } from "../analytics/public";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
 import { pageSizes, type Company, type CompanyFilters } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
 import { CompanyFormDialog } from "./company-form";
-import { defaultFilters, isFiltered, readFilters, writeFilters } from "./filters";
+import { defaultFilters, isFiltered, quickConditions, readFilters, writeFilters } from "./filters";
 import { useOwnerOptions } from "./owners";
 import { useCompanyPage } from "./queries";
 
@@ -188,7 +189,7 @@ export function CompaniesList() {
           onValueChange={setSearch}
           className="min-w-0 flex-[1_1_16rem] md:max-w-sm"
         />
-        {showOwnerFilter && (
+        {showOwnerFilter && !filters.filter && (
           <ComboboxField
             id="companies-owner"
             label="Owner"
@@ -201,6 +202,15 @@ export function CompaniesList() {
             emptyText="No member matches."
           />
         )}
+        <FilterButton
+          workspaceId={workspaceId}
+          entity="companies"
+          value={filters.filter}
+          quick={quickConditions(filters)}
+          members={owners.options}
+          membersLoading={!owners.ready}
+          onApply={(filter) => setFilters({ owner: "", filter })}
+        />
         <fieldset className="segmented">
           <legend className="sr-only">Status</legend>
           {(["active", "archived", "all"] as const).map((status) => (
@@ -225,7 +235,9 @@ export function CompaniesList() {
       {failureScope(page) === "refresh" && (
         <RefreshFailure requestId={failureReference(page.error)} onRetry={() => void page.refetch()} />
       )}
-      {failureScope(page) === "load" ? (
+      {filters.filter && isUnusableFilter(page.error) ? (
+        <UnusableFilter onClear={() => setFilters({ filter: "" })} />
+      ) : failureScope(page) === "load" ? (
         <ErrorState
           message={failureMessage(page.error)}
           requestId={page.error instanceof ApiFailure ? page.error.requestId : undefined}

@@ -14,6 +14,7 @@ export { hintsApi, personHintParams, type PersonHintInput } from "./api";
 export { useContactTotal, useDuplicateHints } from "./queries";
 // Pickers for records that link to companies and contacts (Sales: a deal's company and contacts).
 export { CompanyPicker } from "./company-picker";
+export { companyChoice } from "./company-choice";
 export { ContactPicker } from "./contact-picker";
 export { companyList } from "./company-columns";
 export { contactList } from "./contact-columns";

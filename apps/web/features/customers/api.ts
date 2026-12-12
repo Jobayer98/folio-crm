@@ -1,3 +1,4 @@
+import { queryRecords } from "../analytics/public";
 import { request, type Schema } from "../tenancy/public";
 
 export type Company = Schema["Company"];
@@ -9,6 +10,8 @@ export type UpdateCompanyBody = Schema["UpdateCompanyInput"];
 export interface CompanyFilters {
   q: string;
   owner: string;
+  /** Nested conditions from the filter builder, as the address holds them; they replace the quick filters. */
+  filter: string;
   status: "active" | "archived" | "all";
   sort: "name" | "createdAt" | "updatedAt";
   direction: "asc" | "desc";
@@ -22,9 +25,22 @@ export type PageSize = (typeof pageSizes)[number];
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/companies`;
 
+/** A filtered page in the query operations' terms; `names` are the fields that sorting by name means. */
+const recordPage = ({ filter, q, limit, page, status, sort, direction }: CompanyFilters, names: string[]) => ({
+  filter,
+  q,
+  limit,
+  page,
+  archived: ({ active: "false", archived: "true", all: "all" } as const)[status],
+  sort: (sort === "name" ? names : [sort]).map((field) => ({ field, direction })),
+});
+
 /** Companies through the shared workspace transport: CSRF, session restore, standard errors. */
 export const companiesApi = {
   list: (workspaceId: string, filters: CompanyFilters, signal?: AbortSignal) => {
+    if (filters.filter) {
+      return queryRecords<CompanyPage>(workspaceId, "companies", recordPage(filters, ["name"]), signal);
+    }
     const params = new URLSearchParams({
       limit: String(filters.limit),
       sort: filters.sort,
@@ -67,6 +83,9 @@ const contactsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}
 /** Contacts through the shared workspace transport: CSRF, session restore, standard errors. */
 export const contactsApi = {
   list: (workspaceId: string, filters: ContactFilters, signal?: AbortSignal) => {
+    if (filters.filter) {
+      return queryRecords<ContactPage>(workspaceId, "contacts", recordPage(filters, ["firstName", "lastName"]), signal);
+    }
     const params = new URLSearchParams({
       limit: String(filters.limit),
       sort: filters.sort,

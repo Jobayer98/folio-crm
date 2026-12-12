@@ -17,10 +17,11 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
-import { useOwnerOptions } from "../customers/public";
+import { FilterButton, UnusableFilter, isUnusableFilter } from "../analytics/public";
+import { companyChoice, useOwnerOptions } from "../customers/public";
 import { failureReference, failureScope, type Schema } from "../tenancy/public";
 import { pageSizes, type Deal, type DealFilters, type Pipeline } from "./api";
-import { defaultFilters, isFiltered, readFilters, writeFilters } from "./filters";
+import { defaultFilters, isFiltered, noQuickFilters, quickConditions, readFilters, writeFilters } from "./filters";
 import { categoryTone, dealFailure, dealStateLabel, formatMoney, stageLabel } from "./labels";
 import { useDealPage } from "./queries";
 
@@ -75,6 +76,13 @@ export function DealsList({
     ...owners.options.filter((o) => o.value !== me.membershipId),
     ...(owners.canUnassign ? [{ value: "unassigned", label: "Unassigned" }] : []),
   ];
+  const stageOptions = pipelines.flatMap((p) =>
+    p.stages.map((s) => ({
+      value: s.id,
+      label: s.archivedAt ? `${s.name} (archived)` : s.name,
+      ...(pipelines.length > 1 ? { detail: p.name } : {}),
+    })),
+  );
   const ownerLabel = (deal: Deal) =>
     deal.ownerName ? `${deal.ownerName}${deal.ownerMembershipId === me.membershipId ? " (you)" : ""}` : null;
   const sortBy = (sort: DealFilters["sort"]) =>
@@ -117,7 +125,7 @@ export function DealsList({
           onValueChange={setSearch}
           className="min-w-0 flex-[1_1_16rem] md:max-w-sm"
         />
-        {pipelines.length > 1 && (
+        {!filters.filter && pipelines.length > 1 && (
           <div className="w-full md:w-52">
             <SelectField
               id="deals-pipeline"
@@ -131,7 +139,7 @@ export function DealsList({
             />
           </div>
         )}
-        {(pipeline ?? (pipelines.length === 1 ? pipelines[0] : undefined)) && (
+        {!filters.filter && (pipeline ?? (pipelines.length === 1 ? pipelines[0] : undefined)) && (
           <div className="w-full md:w-52">
             <SelectField
               id="deals-stage"
@@ -144,18 +152,20 @@ export function DealsList({
             />
           </div>
         )}
-        <div className="w-full md:w-40">
-          <SelectField
-            id="deals-state"
-            label="State"
-            hideLabel
-            emptyLabel="Any state"
-            value={filters.state}
-            options={(["open", "won", "lost"] as const).map((state) => ({ value: state, label: dealStateLabel[state] }))}
-            onValueChange={(value) => setFilters({ state: value as DealFilters["state"] })}
-          />
-        </div>
-        {me.role !== "REP" && (
+        {!filters.filter && (
+          <div className="w-full md:w-40">
+            <SelectField
+              id="deals-state"
+              label="State"
+              hideLabel
+              emptyLabel="Any state"
+              value={filters.state}
+              options={(["open", "won", "lost"] as const).map((state) => ({ value: state, label: dealStateLabel[state] }))}
+              onValueChange={(value) => setFilters({ state: value as DealFilters["state"] })}
+            />
+          </div>
+        )}
+        {!filters.filter && me.role !== "REP" && (
           <ComboboxField
             id="deals-owner"
             label="Owner"
@@ -168,6 +178,18 @@ export function DealsList({
             emptyText="No member matches."
           />
         )}
+        <FilterButton
+          workspaceId={workspaceId}
+          entity="deals"
+          value={filters.filter}
+          quick={quickConditions(filters)}
+          members={owners.options}
+          membersLoading={!owners.ready}
+          pipelines={pipelines.map((p) => ({ value: p.id, label: p.name }))}
+          stages={stageOptions}
+          company={companyChoice}
+          onApply={(filter) => setFilters({ ...noQuickFilters, filter })}
+        />
         <fieldset className="segmented">
           <legend className="sr-only">Archived</legend>
           {(["false", "true", "all"] as const).map((archived) => (
@@ -190,7 +212,9 @@ export function DealsList({
       </search>
 
       {scope === "refresh" && <RefreshFailure requestId={failureReference(page.error)} onRetry={() => void page.refetch()} />}
-      {problem ? (
+      {filters.filter && isUnusableFilter(page.error) ? (
+        <UnusableFilter onClear={() => setFilters({ filter: "" })} />
+      ) : problem ? (
         <ErrorState message={problem.message} requestId={problem.requestId} onRetry={() => void page.refetch()} />
       ) : page.isPending ? (
         <div aria-busy="true">

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronsUpDown, Ellipsis, Search } from "lucide-react";
+import { ChevronLeft, ChevronsUpDown, Ellipsis, Plus, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { Skeleton } from "../ui/skeleton";
@@ -221,7 +221,7 @@ export function TableSkeleton({ columns, actions, rows = 6 }: TableShape & { row
   const amount = columns.some((column) => column.cell === "amount");
   return (
     <div aria-hidden="true" className="grid min-w-0 gap-6">
-      <div className={cn(card, "hidden min-w-0 md:block")}>
+      <div className={cn(card, "hidden min-w-0 overflow-hidden md:block")}>
         <table className="w-full border-separate border-spacing-0 text-left text-sm">
           <thead className="text-xs font-medium text-ink-muted [&_th]:shadow-[inset_0_-1px_0_var(--border-subtle)]">
             <tr>
@@ -312,6 +312,10 @@ export function ListToolbarSkeleton({ shape }: { shape: Pick<ListShape, "chips" 
         {shape.filters.map((filter) => (
           <ControlSkeleton key={filter} kind="select" text={filter} className="w-full md:w-52" />
         ))}
+        <span className="inline-flex h-(--control-height) items-center gap-2 rounded-control border border-dashed border-border bg-surface px-4 text-sm font-medium text-ink">
+          <Plus className="size-4" />
+          Add filter
+        </span>
         <SegmentsSkeleton labels={["Active", "Archived", "All"]} />
       </div>
     </div>

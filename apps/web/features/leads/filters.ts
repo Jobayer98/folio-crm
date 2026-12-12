@@ -1,4 +1,5 @@
 import { leadSources, leadStatuses } from "@folio/contracts/leads";
+import { ownerConditions, type FilterLeaf } from "../analytics/public";
 import { pageSizes, type LeadFilters, type LeadSource, type LeadStatus, type PageSize } from "./api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -9,12 +10,16 @@ export const defaultFilters: LeadFilters = {
   status: [],
   owner: "",
   source: "",
+  filter: "",
   archived: "false",
   sort: "createdAt",
   direction: "desc",
   limit: 20,
   page: 1,
 };
+
+/** The quick filters cleared: the builder's filter replaces them. */
+export const noQuickFilters = { status: [], owner: "", source: "" } satisfies Partial<LeadFilters>;
 
 /** Reads filters from the URL; anything unknown falls back to the default, so a pasted URL never breaks the page. */
 export function readFilters(params: URLSearchParams): LeadFilters {
@@ -25,7 +30,9 @@ export function readFilters(params: URLSearchParams): LeadFilters {
   const status = [...new Set(params.getAll("status"))].filter((value): value is LeadStatus =>
     (leadStatuses as readonly string[]).includes(value),
   );
+  const filter = params.get("filter") ?? "";
   return {
+    filter,
     q: q.trim() ? q : "",
     status: leadStatuses.filter((value) => status.includes(value)),
     owner: owner === "unassigned" || UUID.test(owner) ? owner.toLowerCase() : "",
@@ -35,6 +42,7 @@ export function readFilters(params: URLSearchParams): LeadFilters {
     direction: pick(params.get("direction"), ["asc", "desc"] as const, "desc"),
     limit: (pageSizes as readonly number[]).includes(Number(params.get("limit"))) ? (Number(params.get("limit")) as PageSize) : 20,
     page: /^[1-9][0-9]{0,4}$/.test(params.get("page") ?? "") ? Math.min(Number(params.get("page")), 10000) : 1,
+    ...(filter ? noQuickFilters : {}),
   };
 }
 
@@ -42,7 +50,7 @@ export function readFilters(params: URLSearchParams): LeadFilters {
 export function writeFilters(filters: LeadFilters): string {
   const params = new URLSearchParams();
   for (const status of filters.status) params.append("status", status);
-  for (const key of ["q", "owner", "source", "archived", "sort", "direction", "limit", "page"] as const) {
+  for (const key of ["q", "owner", "source", "filter", "archived", "sort", "direction", "limit", "page"] as const) {
     if (filters[key] && filters[key] !== defaultFilters[key]) params.set(key, String(filters[key]));
   }
   const text = params.toString();
@@ -50,4 +58,13 @@ export function writeFilters(filters: LeadFilters): string {
 }
 
 export const isFiltered = (filters: LeadFilters) =>
-  Boolean(filters.q || filters.owner || filters.source || filters.status.length);
+  Boolean(filters.q || filters.filter || filters.owner || filters.source || filters.status.length);
+
+/** The quick filters in use, as the filter builder's conditions. */
+export function quickConditions({ status, owner, source }: LeadFilters): FilterLeaf[] {
+  const conditions = ownerConditions(owner);
+  if (source) conditions.unshift({ field: "source", operator: "eq", value: source });
+  if (status.length === 1) conditions.unshift({ field: "status", operator: "eq", value: status[0] as string });
+  if (status.length > 1) conditions.unshift({ field: "status", operator: "in", value: [...status] });
+  return conditions;
+}

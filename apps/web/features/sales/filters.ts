@@ -1,3 +1,4 @@
+import { ownerConditions, type FilterLeaf } from "../analytics/public";
 import { pageSizes, type DealFilters, type PageSize } from "./api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -9,12 +10,16 @@ export const defaultFilters: DealFilters = {
   stageId: "",
   state: "",
   owner: "",
+  filter: "",
   archived: "false",
   sort: "createdAt",
   direction: "desc",
   limit: 20,
   page: 1,
 };
+
+/** The quick filters cleared: the builder's filter replaces them. */
+export const noQuickFilters = { pipelineId: "", stageId: "", state: "", owner: "" } satisfies Partial<DealFilters>;
 
 /** Reads filters from the URL; anything unknown falls back to the default, so a pasted URL never breaks the page. */
 export function readFilters(params: URLSearchParams): DealFilters {
@@ -24,7 +29,9 @@ export function readFilters(params: URLSearchParams): DealFilters {
   const owner = params.get("owner") ?? "";
   const q = (params.get("q") ?? "").slice(0, 100);
   const pipelineId = id(params.get("pipelineId"));
+  const filter = params.get("filter") ?? "";
   return {
+    filter,
     q: q.trim() ? q : "",
     pipelineId,
     // A stage only narrows a chosen pipeline.
@@ -36,13 +43,14 @@ export function readFilters(params: URLSearchParams): DealFilters {
     direction: pick(params.get("direction"), ["asc", "desc"] as const, "desc"),
     limit: (pageSizes as readonly number[]).includes(Number(params.get("limit"))) ? (Number(params.get("limit")) as PageSize) : 20,
     page: /^[1-9][0-9]{0,4}$/.test(params.get("page") ?? "") ? Math.min(Number(params.get("page")), 10000) : 1,
+    ...(filter ? noQuickFilters : {}),
   };
 }
 
 /** Writes only non-default filters, so the plain list has a plain URL. */
 export function writeFilters(filters: DealFilters): string {
   const params = new URLSearchParams();
-  for (const key of ["q", "pipelineId", "stageId", "state", "owner", "archived", "sort", "direction", "limit", "page"] as const) {
+  for (const key of ["q", "pipelineId", "stageId", "state", "owner", "filter", "archived", "sort", "direction", "limit", "page"] as const) {
     if (filters[key] && filters[key] !== defaultFilters[key]) params.set(key, String(filters[key]));
   }
   const text = params.toString();
@@ -50,4 +58,17 @@ export function writeFilters(filters: DealFilters): string {
 }
 
 export const isFiltered = (filters: DealFilters) =>
-  Boolean(filters.q || filters.pipelineId || filters.stageId || filters.state || filters.owner);
+  Boolean(filters.q || filters.filter || filters.pipelineId || filters.stageId || filters.state || filters.owner);
+
+/** The quick filters in use, as the filter builder's conditions. A stage already implies its pipeline. */
+export function quickConditions({ pipelineId, stageId, state, owner }: DealFilters): FilterLeaf[] {
+  return [
+    ...(stageId
+      ? [{ field: "stage", operator: "eq", value: stageId } as const]
+      : pipelineId
+        ? [{ field: "pipeline", operator: "eq", value: pipelineId } as const]
+        : []),
+    ...(state ? [{ field: "state", operator: "eq", value: state } as const] : []),
+    ...ownerConditions(owner),
+  ];
+}

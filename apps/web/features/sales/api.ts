@@ -1,3 +1,4 @@
+import { queryRecords } from "../analytics/public";
 import { request, type Schema } from "../tenancy/public";
 
 export type Pipeline = Schema["Pipeline"];
@@ -79,6 +80,8 @@ export interface DealFilters {
   stageId: string;
   state: "" | "open" | "won" | "lost";
   owner: string;
+  /** Nested conditions from the filter builder, as the address holds them; they replace the quick filters. */
+  filter: string;
   archived: "false" | "true" | "all";
   sort: "createdAt" | "updatedAt" | "title" | "amount";
   direction: "asc" | "desc";
@@ -93,6 +96,12 @@ const deal = (workspaceId: string, dealId: string) => `${deals(workspaceId)}/${d
 /** Deals through the shared workspace transport. Every command sends the deal's version. */
 export const dealsApi = {
   list: (workspaceId: string, filters: DealFilters, signal?: AbortSignal) => {
+    if (filters.filter) {
+      const { filter, q, archived, limit, page, sort, direction } = filters;
+      // Filtered deals cannot be sorted by their last change, which no column offers either.
+      const field = sort === "updatedAt" ? "createdAt" : sort;
+      return queryRecords<DealPage>(workspaceId, "deals", { filter, q, archived, limit, page, sort: [{ field, direction }] }, signal);
+    }
     const params = new URLSearchParams({
       limit: String(filters.limit),
       sort: filters.sort,
