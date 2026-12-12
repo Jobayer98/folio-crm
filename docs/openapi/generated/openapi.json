@@ -178,7 +178,7 @@
         ],
         "operationId": "register",
         "summary": "Create an unverified account and send a verification link",
-        "description": "Public and global. Requires the configured browser Origin and matching CSRF proof. JSON only, without query parameters. A successful request sends a local verification email. A pending account may retry with its original credentials, issuing a new challenge. Delivery failure may leave a recoverable pending account.",
+        "description": "Public and global. Requires the configured browser Origin and matching CSRF proof. JSON only, without query parameters. A successful request queues a verification email with a 24-hour single-use link; a failed delivery is retried. A pending account may retry with its original credentials, which sends a new link and ends the earlier one. Returns 503 where no email provider is configured.",
         "security": [
           {
             "csrfCookie": []
@@ -186,7 +186,7 @@
         ],
         "responses": {
           "201": {
-            "description": "Local verification email accepted.",
+            "description": "Account created or still pending; the verification email is being sent.",
             "content": {
               "application/json": {
                 "schema": {
@@ -626,7 +626,7 @@
         ],
         "operationId": "forgotPassword",
         "summary": "Request a password reset link",
-        "description": "Public global command. Normalize email by trimming and lowercasing, up to 254 bytes. Accept all valid addresses identically. Eligible verified accounts receive a local development email with a 30-minute single-use link. Another request may issue another link. Requires configured Origin and CSRF proof. Limit five attempts per hour per peer IP and per identifiable account for this operation. JSON only, no query parameters.",
+        "description": "Public global command. Normalize email by trimming and lowercasing, up to 254 bytes. Accept all valid addresses identically. Eligible verified accounts are sent an email with a 30-minute single-use link, which ends any earlier one. Returns 503 where no email provider is configured. Requires configured Origin and CSRF proof. Limit five attempts per hour per peer IP and per identifiable account for this operation. JSON only, no query parameters.",
         "security": [
           {
             "csrfCookie": []
