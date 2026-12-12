@@ -2849,3 +2849,20 @@ Changed test: the relay role may now delete from two tables (AC-PLT-023). The te
 Manual test: nothing to see in the product. The worker's log shows "Expired rows removed." with counts.
 
 Next step: M07 milestone check (full suite and browser walk-through, with M06's), then M08.
+
+### 2026-12-12 · M06 and M07 milestone check · DONE, approved in advance by the owner (D84)
+
+Full suite: `pnpm test` → database 4/4; API, browser and workspace 441/441. `reminders-browser`, which failed once in the M06 suite, passed. Its cause is still unknown.
+
+Browser walk-through on a disposable stack (API, web app and worker): in Chrome at 1280 px, and in Playwright's Chromium at 390 px.
+- Checked: sign-up and its email, verification, sign-in, creating a workspace, logging a call with and without a subject, adding a task, the reminder editor and its unsaved-changes guard, a reminder email (sent in the second it was due), closing a deal as won, its onboarding task, the Unassigned tab and the Assign dialog. At 390 px: My Tasks, task details, the new-task form and the deal page. None scrolls sideways.
+- Submitting the Assign dialog was confirmed by the browser test, not by hand.
+
+Found and fixed:
+- The owner's picture on a record showed "OY" for "Olga Owner (you)". It now shows "OO".
+- The deal page did not show the new onboarding task after a win until it was reloaded. The Tasks panel now reads its list once more after 2.5 seconds. If the worker is slower than that, a reload is still needed.
+
+Checks after the fixes: `unassigned-tasks-browser` with cases for both → passed; `tasks`, `reminders`, `deal-moves`, `deals` and `timeline` browser tests → passed; `pnpm typecheck` for the web app and `pnpm lint` → exit 0. The full suite ran before these two fixes and was not repeated.
+
+Not checked: screen readers; browsers other than Chromium; real phones; the emails in real mail programs. They are plain text with a link, without Folio's branding.
+Next step: M08-C01.
