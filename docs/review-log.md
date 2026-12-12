@@ -2819,3 +2819,33 @@ Manual test: with the worker running, win a deal as Owner. Within seconds its ow
 
 Not verified: screen readers; browsers other than Chromium.
 Next step: M07-C05.
+
+### 2026-12-12 · M07-C05 Daily purges (with D90) · DONE, approved in advance by the owner (D84)
+
+Summary: Every day at 03:00 UTC the worker removes technical rows that are no longer needed: sign-in sessions and emailed secrets 30 days after they stopped working, request keys after 24 hours, finished events and their markers after 30 days. Business records and audit entries are never touched.
+
+Files changed:
+- New: `apps/api/src/platform/purges.ts`, `apps/api/src/auth/purge.ts`, migration `0032_purge_rls`, `apps/api/tests/purge.test.mjs`.
+- Updated: Platform `queues`, `database`, `relay`, `module`, `public`; Identity `module`; `events.test.mjs`; Platform and Identity specifications.
+
+Migration: 0032 adds rights only. No table changes.
+
+Checklists:
+- Implementation: one transaction for each batch of 1,000; one owner's failure does not stop the others; stops between batches on shutdown; safe to repeat.
+- Security: the database itself refuses to remove a young request key, event or marker, whatever the job asks; the application still cannot delete events; logs carry names and counts only.
+- QA: 29, 30 and 31 days; expired against revoked; chains of replaced sessions, also with odd clocks; 2,300 rows; two purges at once; failed, half-finished, unpublished and unheard events; a failing purge; a worker that was away at 03:00.
+
+Checks:
+- `node --test apps/api/tests/purge.test.mjs` → all passed (AC-PLT-026, TC-PLT-010), together with `events`, `reminder-delivery` and `foundation`.
+- One batch against 1,000,000 sessions on a disposable PostgreSQL 16 → 0.3 to 0.7 seconds, so no index was added.
+- `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm docs:check` → exit 0. No API contract change.
+
+Found and fixed while testing:
+- A worker that was away at 03:00 skipped that day's purge, because registering the schedule again replaced the overdue run. It is now kept and runs on return.
+- Removing a marker while its event still waits for an operator would have made reconciliation run a finished handler a second time. A marker now stays as long as its event.
+
+Changed test: the relay role may now delete from two tables (AC-PLT-023). The test checks that it removes no young row there, and is still refused everywhere else.
+
+Manual test: nothing to see in the product. The worker's log shows "Expired rows removed." with counts.
+
+Next step: M07 milestone check (full suite and browser walk-through, with M06's), then M08.

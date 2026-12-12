@@ -54,7 +54,7 @@ Transaction-local settings, applied by the unit of work only from verified sourc
 | `app.user_id` | An authenticated user acts before or across memberships | `workspace_memberships` SELECT of their own rows; `workspaces` SELECT of workspaces they actively belong to; user-scoped idempotency rows |
 | `app.invitation_token_hash` | An invitee previews or accepts an invitation | `invitations` SELECT and UPDATE of the single row with that hash |
 | `app.event_id` | The worker processes a global event, which has no workspace (D86) | `outbox_events` SELECT, and that event's own `processed_events` and `event_handler_failures` rows, all with `workspace_id IS NULL`. Never combined with another setting |
-| `app.system_job` | A named background job looks for work across workspaces (D87). Only `due-reminders` exists | `reminders` SELECT of due Scheduled rows, nothing else. Never combined with another setting |
+| `app.system_job` | A named background job looks for work across workspaces (D87). `due-reminders` and `purge-expired` (D90) exist | `due-reminders`: `reminders` SELECT of due Scheduled rows. `purge-expired`: `idempotency_keys` SELECT and DELETE of rows older than 24 hours. Nothing else. Never combined with another setting |
 
 **D31 (accepted): bootstrap through context-keyed RLS policies.** The architecture currently calls for "narrowly scoped privileged operations" for the three pre-membership cases. Policies keyed on the settings above achieve the same without any privileged role or `SECURITY DEFINER` function:
 
@@ -126,7 +126,7 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 
 **Reconciliation.** Every 5 minutes (*settled by this specification, D35*), the relay re-adds jobs for `PUBLISHED` events older than 10 minutes that have a registered handler with neither a `processed_events` marker nor a failure row. Because the job ID is stable, a job still queued is not duplicated.
 
-**Roles and isolation.** The relay connects as a separate role `folio_relay` with SELECT and UPDATE on `outbox_events` and SELECT on `processed_events` and `event_handler_failures`, through policies granting that role cross-workspace access to those three tables only. It never reads business tables. Handlers run as `folio_app` under normal RLS. Global identity events (no workspace) are read by their handler through a context-keyed policy on the event ID, as in D31.
+**Roles and isolation.** The relay connects as a separate role `folio_relay` with SELECT and UPDATE on `outbox_events` and SELECT on `processed_events` and `event_handler_failures`, plus DELETE of finished events and markers older than 30 days (D90), through policies granting that role cross-workspace access to those three tables only. It never reads business tables. Handlers run as `folio_app` under normal RLS. Global identity events (no workspace) are read by their handler through a context-keyed policy on the event ID, as in D31.
 
 **Queues.** BullMQ on the existing Redis with AOF persistence and `noeviction`. Completed job records are kept for 24 hours so that duplicate job IDs are ignored; after that, `processed_events` prevents duplicate effects. Separate Redis connections for BullMQ (§1).
 
@@ -144,7 +144,7 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 ## 9. Scheduled work and purge jobs (REQ-PLT-012, M07)
 
 - **Scheduler.** `jobs.schedule({name, runAt, data, jobId})` adds a delayed BullMQ job; `jobs.repeat({name, cron})` registers a repeatable job. Owners own their handlers and their reconciliation (for example, Engagement re-schedules due reminders).
-- **Purges.** A daily job at 03:00 UTC (*settled by this specification, D35*) calls each owner's `purgeExpired` capability in batches of 1,000 rows per transaction. Periods (*settled by this specification, D35*):
+- **Purges.** A daily job at 03:00 UTC (*settled by this specification, D35*) calls each owner's registered `purgeExpired(limit)` in batches of 1,000 rows per transaction. Periods (*settled by this specification, D35*):
 
 | Data | Owner | Purged when |
 |---|---|---|
@@ -152,7 +152,7 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 | Auth sessions | IDN | 30 days after expiry or revocation |
 | Verification and reset tokens | IDN | 30 days after expiry or consumption |
 | Outbox events | PLT | 30 days after publication, once every registered handler has a marker |
-| Processed-event markers | PLT | 30 days after processing |
+| Processed-event markers | PLT | 30 days after processing, once their event is gone (D90) |
 | Handler failure rows | PLT | Never automatically; removed by replay or by operator decision |
 
 Audit entries, business records and history are never purged except by workspace erasure (§10).

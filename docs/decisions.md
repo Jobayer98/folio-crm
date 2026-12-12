@@ -1562,3 +1562,21 @@ No change to any business rule.
 **Affected.** Engagement `onboarding.ts` and `tasks.ts`, Sales `public.ts`, migration 0031, My Tasks, [engagement specification](modules/engagement/specification.md), [staging runbook](../infrastructure/staging/README.md).
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D90 · Daily purges: C05 interpretations · 2026-12-12
+
+**Context.** M07-C05 implements REQ-PLT-012. The periods were settled in D35. The points below were open.
+
+**Choice.**
+1. **Who deletes.** Identity and the request keys use the application role. Events and markers use the relay role, which already works on those tables across workspaces; the application still cannot delete an event.
+2. **The database enforces the periods** for request keys, events and markers through its access policies, so a mistake in the job cannot remove a young row.
+3. **A marker stays as long as its event.** The specification says 30 days. An event that waits for an operator can be older; without its markers, a handler that had finished would run again.
+4. **A session goes only after the one it replaced.** If clocks put them in the wrong order, the later one waits a day.
+5. **A missed run is made up.** If the worker is away at 03:00 UTC, the purge runs when it returns.
+6. **No audit entry** for a purge: no business data changes. The log has names and counts.
+
+**Alternatives.** For item 1: a third database role for the purge, which adds a password to manage for little gain; or a privileged database function, which D31 avoids.
+
+**Affected.** `platform/purges.ts`, `platform/queues.ts`, `auth/purge.ts`, migration 0032, [platform specification §2 and §9](modules/platform/specification.md), [identity specification](modules/identity/specification.md).
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.
