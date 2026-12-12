@@ -140,6 +140,8 @@ services:
       <<: *database
       NODE_ENV: production
       NODE_OPTIONS: --max-old-space-size=128
+      # Links in emails.
+      WEB_ORIGIN: ${WEB_ORIGIN:-https://${FOLIO_DOMAIN}}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
       RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?set RELAY_DB_PASSWORD}
       DB_POOL_MAX: "5"

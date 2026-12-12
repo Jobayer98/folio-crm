@@ -3,7 +3,7 @@ import { Injectable } from "@nestjs/common";
 /** Work run at a time chosen by its owner (`JobQueues.schedule`). It may run twice, and later than planned. */
 export interface JobHandler {
   name: string;
-  run(data: unknown, attempt: { number: number; last: boolean }): Promise<void>;
+  run(data: unknown): Promise<void>;
 }
 
 /** Work the worker repeats by itself every `everySeconds`, such as an owner's reconciliation. */

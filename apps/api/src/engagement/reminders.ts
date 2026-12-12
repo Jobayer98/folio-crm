@@ -61,7 +61,7 @@ export async function scheduleReminder(tx: Transaction, actor: AuditActor, taskI
   const [created] = await tx
     .insert(reminders)
     .values({ workspaceId: actor.workspaceId, taskId, remindAt: new Date(remindAt) })
-    .returning({ id: reminders.id, remindAt: reminders.remindAt });
+    .returning({ id: reminders.id, workspaceId: reminders.workspaceId, generation: reminders.generation, remindAt: reminders.remindAt });
   if (!created) throw new Error("Insert returned no row.");
   await append(tx, actor, {
     action: "reminder.scheduled",
@@ -69,6 +69,7 @@ export async function scheduleReminder(tx: Transaction, actor: AuditActor, taskI
     entityId: created.id,
     changes: { taskId, remindAt: created.remindAt.toISOString() },
   });
+  return created;
 }
 
 /**

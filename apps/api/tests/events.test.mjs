@@ -107,7 +107,7 @@ test("TC-PLT-007, TC-PLT-008 relay, consumers, failures and replay against Postg
   await t.test("AC-PLT-017: a relay that dies between queuing and marking repeats the event without a second effect", async () => {
     addTeam("test.crash", "test.crash");
     const id = await produce(a, "test.crash");
-    const dying = new OutboxRelay({ db: relay["database"].db }, handlers, {
+    const dying = new OutboxRelay({ db: relay.database.db }, handlers, {
       addEvent: async (data) => {
         await queues.addEvent(data);
         throw new Error("process killed");

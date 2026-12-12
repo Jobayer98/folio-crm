@@ -22,6 +22,8 @@ export interface TransactionContext {
   invitationTokenHash?: string;
   /** A global event (one without a workspace) whose own outbox row and records this work may reach. Never combined. */
   eventId?: string;
+  /** Background work across workspaces: shows only the rows the named job's own policy allows. Never combined. */
+  systemJob?: "due-reminders";
 }
 
 /** An error the unit of work rolls back and passes on as it is, instead of reporting the service unavailable. */
@@ -91,9 +93,11 @@ export class Database implements OnApplicationShutdown {
     if (context.eventId && (context.workspaceId || context.userId || context.invitationTokenHash)) {
       throw new Error("A global event runs without other context.");
     }
+    if (context.systemJob && Object.keys(context).length > 1) throw new Error("A system job runs without other context.");
     const outer = this.units.getStore();
     if (outer) {
       if (
+        (context.systemJob && context.systemJob !== outer.context.systemJob) ||
         (context.workspaceId && context.workspaceId !== outer.context.workspaceId) ||
         (context.userId && context.userId !== outer.context.userId) ||
         (context.invitationTokenHash && context.invitationTokenHash !== outer.context.invitationTokenHash) ||
@@ -113,6 +117,7 @@ export class Database implements OnApplicationShutdown {
             await tx.execute(sql`select set_config('app.invitation_token_hash', ${context.invitationTokenHash}, true)`);
           }
           if (context.eventId) await tx.execute(sql`select set_config('app.event_id', ${context.eventId}, true)`);
+          if (context.systemJob) await tx.execute(sql`select set_config('app.system_job', ${context.systemJob}, true)`);
           return this.units.run({ tx, context, afterCommit: callbacks }, () => work(tx));
         });
         for (const callback of callbacks) {

@@ -111,7 +111,7 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
     const started = Date.now();
     try {
       if (cron) await cron.run();
-      else await handler?.run(job.data, { number: job.attemptsMade + 1, last: job.attemptsMade + 1 >= (job.opts.attempts ?? ATTEMPTS) });
+      else await handler?.run(job.data);
       log.info("Job finished.", { ...about, durationMs: Date.now() - started });
     } catch (error) {
       const errorCode = failureCode(error);

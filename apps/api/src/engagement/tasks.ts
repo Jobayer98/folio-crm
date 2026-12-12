@@ -7,6 +7,7 @@ import { Database, apiError, notFound, type Transaction } from "../platform/publ
 import { MemberDirectory, memberActor, resolveActor, visibilityScope, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import { assertRemindAt, cancelScheduled, remindersOf, scheduleReminder, type ReminderView } from "./reminders.js";
+import { ReminderDelivery } from "./reminder-delivery.js";
 import { assertTargetVisible, describeTargets, targetColumns, targetOf, type RecordTarget, type TargetNames } from "./targets.js";
 
 const DEFAULT_PAGE = 25;
@@ -103,10 +104,10 @@ interface Surroundings {
 }
 
 /**
- * Tasks and their reminders (Engagement). Every statement runs in the workspace's unit of work, so RLS confines it to that workspace. A task
- * is visible to its assignee and to anyone who can see its target (BR-ENG-014); anyone else finds it missing (404).
- * Edit rights on every target record follow its visibility (Own, Scope, All), so whoever sees a task may edit,
- * complete, cancel and reopen it. Assignees follow BR-ENG-013. Nobody deletes a task. Every change writes its audit
+ * Tasks and their reminders (Engagement). Every statement runs in the workspace's unit of work, so RLS confines it to
+ * that workspace. A task is visible to its assignee and to anyone who can see its target (BR-ENG-014); anyone else
+ * finds it missing (404). Edit rights on every target record follow its visibility (Own, Scope, All), so whoever sees a
+ * task may edit, complete, cancel and reopen it. Assignees follow BR-ENG-013. Nobody deletes a task. Every change writes its audit
  * entry in the same transaction, with descriptions recorded as changed without their text.
  * Reminder changes take the task's row lock first, so they cannot cross a completion, a reassignment or each other.
  */
@@ -115,6 +116,7 @@ export class Tasks {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
+    @Inject(ReminderDelivery) private readonly delivery: ReminderDelivery,
   ) {}
 
   /**
@@ -225,7 +227,7 @@ export class Tasks {
       };
       if (created.description !== null) changes.description = { changed: true };
       await append(tx, member(caller), { action: "task.created", entityType: "task", entityId: created.id, changes });
-      for (const remindAt of input.reminders ?? []) await scheduleReminder(tx, member(caller), created.id, remindAt);
+      for (const remindAt of input.reminders ?? []) this.delivery.plan(await scheduleReminder(tx, member(caller), created.id, remindAt));
       return { row: created, around: await this.surroundings(tx, caller, [created]) };
     });
     return { data: (await this.views(actor, [row], around))[0] };
@@ -326,7 +328,7 @@ export class Tasks {
       if ((held?.count ?? 0) >= maxReminders) {
         throw apiError(409, "LIMIT_REACHED", `A task can have up to ${maxReminders} scheduled reminders.`);
       }
-      await scheduleReminder(tx, member(caller), task.id, input.remindAt);
+      this.delivery.plan(await scheduleReminder(tx, member(caller), task.id, input.remindAt));
       return true;
     });
   }
@@ -343,6 +345,7 @@ export class Tasks {
         .update(reminders)
         .set({ remindAt, generation: current.generation + 1, attempts: 0, updatedAt: sql`statement_timestamp()` })
         .where(eq(reminders.id, current.id));
+      this.delivery.plan({ id: current.id, workspaceId: caller.workspaceId, generation: current.generation + 1, remindAt });
       await append(tx, member(caller), {
         action: "reminder.rescheduled",
         entityType: "reminder",

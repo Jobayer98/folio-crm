@@ -77,7 +77,7 @@ export async function assertActiveMember(
  * for an unknown, foreign or inactive membership. Share-locks the membership like `isActiveMember`, so a concurrent
  * deactivation waits for the caller's commit or is seen by it.
  */
-export async function memberActor(tx: Transaction, actor: ActorContext, membershipId: string): Promise<ActorContext | null> {
+export async function memberActor(tx: Transaction, actor: Pick<ActorContext, "workspaceId">, membershipId: string): Promise<ActorContext | null> {
   const [row] = await tx
     .select({ id: memberships.id, userId: memberships.userId, role: memberships.role })
     .from(memberships)

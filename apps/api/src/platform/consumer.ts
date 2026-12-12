@@ -29,7 +29,9 @@ export function failureCode(error: unknown): string {
     const code = typeof body === "object" ? (body as { error?: { code?: unknown } }).error?.code : undefined;
     if (typeof code === "string") return code;
   }
-  return error instanceof Error && /^[A-Za-z]{1,60}$/.test(error.name) ? error.name : "UNKNOWN";
+  // Most error classes keep the name "Error"; their own class name says more.
+  const name = error instanceof Error ? (error.name === "Error" ? error.constructor.name : error.name) : "";
+  return /^[A-Za-z]{1,60}$/.test(name) ? name : "UNKNOWN";
 }
 
 /**

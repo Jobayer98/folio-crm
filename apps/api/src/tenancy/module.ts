@@ -3,6 +3,7 @@ import { AuthModule } from "../auth/module.js";
 import { TenancyController } from "./controller.js";
 import { InvitationAcceptanceController, InvitationsController } from "./invitations-controller.js";
 import { Invitations } from "./invitations.js";
+import { DeliveryAddresses } from "./delivery.js";
 import { MemberDirectory } from "./directory.js";
 import { Memberships } from "./memberships.js";
 import { WorkspacePipeline } from "./pipeline.js";
@@ -13,7 +14,7 @@ import { Workspaces } from "./workspaces.js";
 @Module({
   imports: [AuthModule],
   controllers: [TenancyController, InvitationsController, InvitationAcceptanceController, TeamsController],
-  providers: [Workspaces, Memberships, Invitations, Teams, WorkspacePipeline, MemberDirectory],
-  exports: [WorkspacePipeline, MemberDirectory],
+  providers: [Workspaces, Memberships, Invitations, Teams, WorkspacePipeline, MemberDirectory, DeliveryAddresses],
+  exports: [WorkspacePipeline, MemberDirectory, DeliveryAddresses],
 })
 export class TenancyModule {}

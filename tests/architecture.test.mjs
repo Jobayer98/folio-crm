@@ -232,6 +232,21 @@ test("production dependencies respect context, workspace and schema ownership", 
   assert.deepEqual(inspect(repo), []);
 });
 
+test("member addresses for delivery stay out of request handling", () => {
+  const users = [...sources(join(repo, "apps/api/src"))]
+    .filter((file) => /DeliveryAddresses|emailOf/.test(readFileSync(file, "utf8")))
+    .map((file) => relative(repo, file).split(sep).join("/"))
+    .sort();
+  // A new user of these is a decision: it must be delivery code that only the worker runs.
+  assert.deepEqual(users, [
+    "apps/api/src/auth/directory.ts",
+    "apps/api/src/engagement/reminder-delivery.ts",
+    "apps/api/src/tenancy/delivery.ts",
+    "apps/api/src/tenancy/module.ts",
+    "apps/api/src/tenancy/public.ts",
+  ]);
+});
+
 test("boundary rules accept public calls and reject private, cyclic and foreign schema dependencies", (t) => {
   const root = mkdtempSync(join(tmpdir(), "folio-boundaries-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));

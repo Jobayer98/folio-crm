@@ -3,6 +3,7 @@ import { readWorkerEnv } from "@folio/config/env";
 import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { AuthModule } from "./auth/module.js";
+import { webOrigin } from "./auth/public.js";
 import { CustomersModule } from "./customers/module.js";
 import { EngagementModule } from "./engagement/module.js";
 import { LeadsModule } from "./leads/module.js";
@@ -21,6 +22,11 @@ class WorkerModule {}
  */
 export async function startWorker(options: RuntimeOptions = {}) {
   readWorkerEnv(process.env);
+  try {
+    webOrigin(); // Emails carry links to the web app.
+  } catch {
+    throw new Error("WEB_ORIGIN must be the web app's https origin (http only for localhost outside production).");
+  }
   const app = await NestFactory.createApplicationContext(WorkerModule, { logger: ["error", "warn"] });
   const runtime = app.get(WorkerRuntime);
   try {

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { users } from "@folio/database/schema/auth";
 import { eq, inArray } from "drizzle-orm";
-import { Database } from "../platform/public.js";
+import { Database, type Transaction } from "../platform/public.js";
 
 export interface UserDescription {
   id: string;
@@ -10,8 +10,8 @@ export interface UserDescription {
 }
 
 /**
- * Identity's directory for Tenancy: `describeUsers` for member lists and `findUserByEmail` for invitations. Callers
- * decide who may see an email.
+ * Identity's directory for Tenancy: `describeUsers` for member lists, `findUserByEmail` for invitations and `emailOf`
+ * for delivery. Callers decide who may see an email.
  */
 @Injectable()
 export class IdentityDirectory {
@@ -24,6 +24,12 @@ export class IdentityDirectory {
       .from(users)
       .where(inArray(users.id, [...new Set(ids)]));
     return new Map(rows.map((row) => [row.id, row]));
+  }
+
+  /** An account's address, read in the caller's unit of work; null for an unknown ID. */
+  async emailOf(tx: Transaction, id: string): Promise<string | null> {
+    const [row] = await tx.select({ email: users.normalizedEmail }).from(users).where(eq(users.id, id));
+    return row?.email ?? null;
   }
 
   /** The account registered with this normalized email, if any. Callers pass an already normalized address. */
