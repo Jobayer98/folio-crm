@@ -38,6 +38,7 @@ export type Task = Schema["Task"];
 export type TaskPage = Schema["TaskListResponse"];
 export type CreateTaskBody = Schema["CreateTaskInput"];
 export type UpdateTaskBody = Omit<Schema["UpdateTaskInput"], "expectedVersion">;
+export type Reminder = Task["reminders"][number];
 export type TaskTransition = "complete" | "cancel" | "reopen";
 
 /** Which tasks a list shows: the member's own (My Tasks) or one record's (its Tasks panel). */
@@ -74,4 +75,55 @@ export const tasksApi = {
       method: "POST",
       body: { expectedVersion: task.version },
     }).then((r) => r.data),
+  addReminder: (workspaceId: string, task: Task, remindAt: string) =>
+    request<Schema["TaskResponse"]>(`${tasks(workspaceId)}/${task.id}/reminders`, {
+      method: "POST",
+      body: { expectedVersion: task.version, remindAt },
+    }).then((r) => r.data),
+  rescheduleReminder: (workspaceId: string, task: Task, reminderId: string, remindAt: string) =>
+    request<Schema["TaskResponse"]>(`${tasks(workspaceId)}/${task.id}/reminders/${reminderId}`, {
+      method: "PATCH",
+      body: { expectedVersion: task.version, remindAt },
+    }).then((r) => r.data),
+  cancelReminder: (workspaceId: string, task: Task, reminderId: string) =>
+    request<Schema["TaskResponse"]>(`${tasks(workspaceId)}/${task.id}/reminders/${reminderId}?expectedVersion=${task.version}`, {
+      method: "DELETE",
+    }).then((r) => r.data),
 };
+
+/** What an edit changes: task fields, and reminders to cancel, move and add. */
+export interface TaskEdit {
+  fields: UpdateTaskBody;
+  cancel: string[];
+  move: Array<{ id: string; remindAt: string }>;
+  add: string[];
+}
+
+/** Thrown when part of an edit was saved before `cause` stopped the rest. */
+export class PartlySaved extends Error {
+  constructor(readonly failure: unknown) {
+    super("Some of your changes were saved.");
+  }
+}
+
+/**
+ * Saves an edit: the fields first, then each reminder change, every step from the version the last one returned.
+ * Cancelling before adding keeps within the limit of five. A failure after the first step is a `PartlySaved`.
+ */
+export async function saveTaskEdit(workspaceId: string, task: Task, edit: TaskEdit): Promise<Task> {
+  const steps: Array<(current: Task) => Promise<Task>> = [
+    ...(Object.keys(edit.fields).length > 0 ? [(current: Task) => tasksApi.update(workspaceId, current, edit.fields)] : []),
+    ...edit.cancel.map((id) => (current: Task) => tasksApi.cancelReminder(workspaceId, current, id)),
+    ...edit.move.map(({ id, remindAt }) => (current: Task) => tasksApi.rescheduleReminder(workspaceId, current, id, remindAt)),
+    ...edit.add.map((remindAt) => (current: Task) => tasksApi.addReminder(workspaceId, current, remindAt)),
+  ];
+  let current = task;
+  for (const step of steps) {
+    try {
+      current = await step(current);
+    } catch (error) {
+      throw current === task ? error : new PartlySaved(error);
+    }
+  }
+  return current;
+}

@@ -15,6 +15,8 @@ type Props = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type" | 
   /** The first day that can be picked, `YYYY-MM-DD`. Typed values are the caller's to check. */
   min: string;
   withTime?: boolean;
+  /** Keeps the label for assistive technology only, where a group heading already names the fields. */
+  hideLabel?: boolean;
   hint?: ReactNode;
   error?: string | undefined;
   ref?: Ref<HTMLInputElement>;
@@ -75,7 +77,7 @@ function read(text: string): string {
  * A date, or a date and time, that can be typed or picked from a calendar. The text box is the field, so keyboard and
  * screen-reader users never need the calendar.
  */
-export function DateField({ id, label, value, onValueChange, min, withTime, hint, error, required, disabled, className, ref, ...props }: Props) {
+export function DateField({ id, label, value, onValueChange, min, withTime, hideLabel, hint, error, required, disabled, className, ref, ...props }: Props) {
   const [open, setOpen] = useState(false);
   const selected = toDate(value);
   const earliest = toDate(min);
@@ -94,7 +96,7 @@ export function DateField({ id, label, value, onValueChange, min, withTime, hint
   const describedBy = [hint && !error && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
     <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
-      <label htmlFor={id} className={cn("text-meta font-medium text-ink", required && "label-required")}>
+      <label htmlFor={id} className={cn("text-meta font-medium text-ink", required && "label-required", hideLabel && "sr-only")}>
         {label}
       </label>
       <div className="relative">
@@ -131,7 +133,7 @@ export function DateField({ id, label, value, onValueChange, min, withTime, hint
             <button
               type="button"
               disabled={disabled}
-              aria-label="Open calendar"
+              aria-label={hideLabel ? `Open calendar for ${label}` : "Open calendar"}
               className="absolute top-1/2 right-1 inline-grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-control border-0 bg-transparent p-0 text-ink-subtle hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed"
             >
               <CalendarDays className="size-4" aria-hidden="true" />

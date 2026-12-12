@@ -128,6 +128,11 @@ export function formatDueFull(iso: string, zone: string) {
   return formatWhen(iso, zone, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
+/** A reminder's time in a list of them: "9 Dec, 3:30 PM EST". */
+export function formatReminder(iso: string, zone: string) {
+  return formatWhen(iso, zone, { day: "numeric", month: "short" });
+}
+
 /** A date alone in the zone, such as "4 Dec 2026". */
 export function formatDay(iso: string, zone: string) {
   return formatter(zone, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));

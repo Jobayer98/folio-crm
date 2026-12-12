@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { Badge } from "../../components/ui/badge";
 import { Checkbox } from "../../components/ui/checkbox";
 import { cn } from "../../lib/cn";
-import type { Task } from "./api";
-import { formatDue, formatInZone } from "./time";
+import type { Reminder, Task } from "./api";
+import { formatDue, formatInZone, formatReminder } from "./time";
 
 export const recordIcon: Record<ActivityTargetType, LucideIcon> = { lead: Inbox, contact: UserRound, company: Building2, deal: KanbanSquare };
 const recordPath: Record<ActivityTargetType, string> = { lead: "leads", contact: "contacts", company: "companies", deal: "deals" };
@@ -85,6 +85,33 @@ export function PriorityBadge({ priority }: { priority: Task["priority"] }) {
   }
   if (priority === "LOW") return <Badge tone="outline">Low</Badge>;
   return null;
+}
+
+/** A reminder's state as a badge, its time, and why it was not sent when that needs someone's attention. */
+export function ReminderLine({ reminder, zone }: { reminder: Reminder; zone: string }) {
+  const state = {
+    SCHEDULED: <Badge tone="info">Scheduled</Badge>,
+    SENT: <Badge tone="success">Sent</Badge>,
+    FAILED: <Badge tone="danger">Failed</Badge>,
+    CANCELLED: <Badge tone="warning">Not sent</Badge>,
+  }[reminder.status];
+  const reason =
+    reminder.cancelReason === "assignee_inactive"
+      ? "The assignee is no longer active."
+      : reminder.cancelReason === "target_not_visible"
+        ? "The assignee can't see the record."
+        : reminder.status === "FAILED"
+          ? "The email could not be delivered."
+          : null;
+  return (
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      {state}
+      <time dateTime={reminder.remindAt} className="tabular-nums">
+        {formatReminder(reminder.remindAt, zone)}
+      </time>
+      {reason && <span className="basis-full text-meta text-ink-subtle">{reason}</span>}
+    </li>
+  );
 }
 
 /** The task's record as a quiet link with its kind's icon, or a plain note when the viewer can no longer see it. */

@@ -16,7 +16,7 @@ import { failureReference, failureScope, useMembership, useWorkspaceId, useWorks
 import { tasksApi, type Task, type TaskTransition } from "./api";
 import { useTaskCommand, useTasks } from "./queries";
 import { TaskDialog, taskFailure } from "./task-dialog";
-import { PriorityBadge, TaskCheck, TaskTarget, TaskWhen, isOverdue, useNow } from "./task-parts";
+import { PriorityBadge, ReminderLine, TaskCheck, TaskTarget, TaskWhen, isOverdue, useNow } from "./task-parts";
 import { dueGroup, formatDay, formatDueFull, zoneAbbreviation, type DueGroup } from "./time";
 
 const groups: ReadonlyArray<{ id: DueGroup; label: string }> = [
@@ -364,6 +364,10 @@ function TaskDetail({
       <dd className="m-0 text-sm text-ink [overflow-wrap:anywhere]">{value}</dd>
     </div>
   );
+  // Reminders a member removed, or that ended with the task, say nothing the status does not.
+  const reminders = task.reminders.filter(
+    (reminder) => reminder.status !== "CANCELLED" || reminder.cancelReason === "assignee_inactive" || reminder.cancelReason === "target_not_visible",
+  );
   const kind = { lead: "lead", contact: "contact", company: "company", deal: "deal" }[task.target.type];
   return (
     <div className="grid">
@@ -396,6 +400,15 @@ function TaskDetail({
           {fact("Assignee", <Person name={task.assigneeName} />)}
           {task.status !== "PENDING" && fact("Status", <TaskWhen task={task} zone={zone} now={now} />)}
           {task.description && fact("Description", <span className="whitespace-pre-line">{task.description}</span>)}
+          {reminders.length > 0 &&
+            fact(
+              "Reminders",
+              <ul className="m-0 grid list-none gap-2.5 p-0">
+                {reminders.map((reminder) => (
+                  <ReminderLine key={reminder.id} reminder={reminder} zone={zone} />
+                ))}
+              </ul>,
+            )}
           {fact("Created", `${formatDay(task.createdAt, zone)}${task.createdByName ? ` by ${task.createdByName}` : ""}`)}
         </dl>
         <div className="flex flex-wrap items-center gap-2">
