@@ -81,7 +81,7 @@ export class CompaniesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listCompanies", summary: "List visible companies" })
   @ApiOkResponse({ type: CompanyListResponse })
-  @errors(400, 401, 404, 503)
+  @errors(400, 401, 404, 429, 503)
   list(@Req() req: Request) {
     const query = listCompaniesQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -114,7 +114,7 @@ export class CompaniesController {
   @ApiOperation({ operationId: "createCompany", summary: "Create a company" })
   @ApiBody({ type: CreateCompanyInput })
   @ApiCreatedResponse({ type: CompanyResponse })
-  @errors(400, 401, 403, 404, 413, 503)
+  @errors(400, 401, 403, 404, 413, 429, 503)
   create(@Req() req: Request) {
     noQuery(req);
     const input = createCompanyInput.safeParse(req.body);
@@ -129,7 +129,7 @@ export class CompaniesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getCompany", summary: "Get a company" })
   @ApiOkResponse({ type: CompanyResponse })
-  @errors(400, 401, 404, 503)
+  @errors(400, 401, 404, 429, 503)
   get(@Req() req: Request) {
     const companyId = pathId(req, "companyId", "company");
     noQuery(req);
@@ -145,7 +145,7 @@ export class CompaniesController {
   @ApiOperation({ operationId: "updateCompany", summary: "Edit or reassign a company" })
   @ApiBody({ type: UpdateCompanyInput })
   @ApiOkResponse({ type: CompanyResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   update(@Req() req: Request) {
     const companyId = pathId(req, "companyId", "company");
     noQuery(req);
@@ -164,7 +164,7 @@ export class CompaniesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "archiveCompany", summary: "Archive a company" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 503)
+  @errors(400, 401, 403, 404, 409, 429, 503)
   async archive(@Req() req: Request) {
     const companyId = pathId(req, "companyId", "company");
     const query = archiveCompanyQuery.safeParse(req.query);
@@ -182,7 +182,7 @@ export class CompaniesController {
   @ApiOperation({ operationId: "restoreCompany", summary: "Restore an archived company" })
   @ApiBody({ type: RestoreCompanyInput })
   @ApiOkResponse({ type: CompanyResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   restore(@Req() req: Request) {
     const companyId = pathId(req, "companyId", "company");
     noQuery(req);
@@ -223,7 +223,7 @@ export class ContactsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listContacts", summary: "List visible contacts" })
   @ApiOkResponse({ type: ContactListResponse })
-  @errors(400, 401, 404, 503)
+  @errors(400, 401, 404, 429, 503)
   list(@Req() req: Request) {
     const query = listContactsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -257,7 +257,7 @@ export class ContactsController {
   @ApiOperation({ operationId: "createContact", summary: "Create a contact" })
   @ApiBody({ type: CreateContactInput })
   @ApiCreatedResponse({ type: ContactResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   create(@Req() req: Request) {
     noQuery(req);
     const input = createContactInput.safeParse(req.body);
@@ -272,7 +272,7 @@ export class ContactsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getContact", summary: "Get a contact" })
   @ApiOkResponse({ type: ContactResponse })
-  @errors(400, 401, 404, 503)
+  @errors(400, 401, 404, 429, 503)
   get(@Req() req: Request) {
     const contactId = pathId(req, "contactId", "contact");
     noQuery(req);
@@ -288,7 +288,7 @@ export class ContactsController {
   @ApiOperation({ operationId: "updateContact", summary: "Edit or reassign a contact" })
   @ApiBody({ type: UpdateContactInput })
   @ApiOkResponse({ type: ContactResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   update(@Req() req: Request) {
     const contactId = pathId(req, "contactId", "contact");
     noQuery(req);
@@ -307,7 +307,7 @@ export class ContactsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "archiveContact", summary: "Archive a contact" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 503)
+  @errors(400, 401, 403, 404, 409, 429, 503)
   async archive(@Req() req: Request) {
     const contactId = pathId(req, "contactId", "contact");
     const query = archiveContactQuery.safeParse(req.query);
@@ -325,7 +325,7 @@ export class ContactsController {
   @ApiOperation({ operationId: "restoreContact", summary: "Restore an archived contact" })
   @ApiBody({ type: RestoreContactInput })
   @ApiOkResponse({ type: ContactResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   restore(@Req() req: Request) {
     const contactId = pathId(req, "contactId", "contact");
     noQuery(req);

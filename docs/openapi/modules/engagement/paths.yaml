@@ -52,6 +52,8 @@ timeline:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 activities:
@@ -101,6 +103,8 @@ activities:
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 activity:
@@ -153,6 +157,8 @@ activity:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   delete:
@@ -192,6 +198,8 @@ activity:
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "409":
         $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 tasks:
@@ -277,6 +285,8 @@ tasks:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   post:
@@ -327,6 +337,8 @@ tasks:
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 task:
@@ -359,6 +371,8 @@ task:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   patch:
@@ -412,6 +426,8 @@ task:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 task-complete:
@@ -460,6 +476,8 @@ task-complete:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 task-cancel:
@@ -508,6 +526,8 @@ task-cancel:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 task-reopen:
@@ -556,6 +576,8 @@ task-reopen:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 task-reminders:
@@ -607,6 +629,8 @@ task-reminders:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 task-reminder:
@@ -660,6 +684,8 @@ task-reminder:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   delete:
@@ -708,5 +734,7 @@ task-reminder:
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "409":
         $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"

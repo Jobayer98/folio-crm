@@ -54,7 +54,7 @@ export class AuditController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listAuditEntries", summary: "List the workspace's audit entries, newest first" })
   @ApiOkResponse({ type: AuditListResponse })
-  @errors(400, 401, 403, 404, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   list(@Req() req: Request): Promise<AuditListResponse> {
     const query = listAuditQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);

@@ -22,6 +22,8 @@ workspaces:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   post:
@@ -98,6 +100,8 @@ workspace:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   patch:
@@ -146,6 +150,8 @@ workspace:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 myMembership:
@@ -175,6 +181,8 @@ myMembership:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 memberships:
@@ -225,6 +233,8 @@ memberships:
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 membership:
@@ -278,6 +288,8 @@ membership:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 invitations:
@@ -325,6 +337,8 @@ invitations:
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   post:
@@ -457,6 +471,8 @@ invitation:
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "409":
         $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 invitationPreview:
@@ -594,6 +610,8 @@ teams:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   post:
@@ -640,6 +658,8 @@ teams:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 team:
@@ -687,6 +707,8 @@ team:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   delete:
@@ -719,6 +741,8 @@ team:
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 teamMember:
@@ -768,6 +792,8 @@ teamMember:
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   delete:
@@ -801,5 +827,7 @@ teamMember:
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"

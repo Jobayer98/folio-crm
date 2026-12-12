@@ -33,6 +33,8 @@ pipelines:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   post:
@@ -83,6 +85,8 @@ pipelines:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 pipeline:
@@ -132,6 +136,8 @@ pipeline:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   delete:
@@ -173,6 +179,8 @@ pipeline:
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "409":
         $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 pipelineRestore:
@@ -222,6 +230,8 @@ pipelineRestore:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 stages:
@@ -273,6 +283,8 @@ stages:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 stage:
@@ -327,6 +339,8 @@ stage:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   delete:
@@ -371,6 +385,8 @@ stage:
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "409":
         $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 stageRestore:
@@ -422,6 +438,8 @@ stageRestore:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 
@@ -512,6 +530,8 @@ deals:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   post:
@@ -565,6 +585,8 @@ deals:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 deal:
@@ -599,6 +621,8 @@ deal:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   patch:
@@ -650,6 +674,8 @@ deal:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   delete:
@@ -689,6 +715,8 @@ deal:
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "409":
         $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 dealRestore:
@@ -738,6 +766,8 @@ dealRestore:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 dealMove:
@@ -800,6 +830,8 @@ dealMove:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 dealReopen:
@@ -852,6 +884,8 @@ dealReopen:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 dealReorder:
@@ -905,6 +939,8 @@ dealReorder:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 dealContact:
@@ -957,6 +993,8 @@ dealContact:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
   delete:
@@ -997,6 +1035,8 @@ dealContact:
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "409":
         $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 dealHistory:
@@ -1040,6 +1080,8 @@ dealHistory:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
 pipelineBoard:
@@ -1099,5 +1141,7 @@ pipelineBoard:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"

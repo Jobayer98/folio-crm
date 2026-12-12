@@ -107,6 +107,11 @@ export function readWorkerHealth(env: Environment) {
   return { host, port: env.WORKER_HEALTH_PORT === "0" ? 0 : integer(env, "WORKER_HEALTH_PORT", 65535, 3002) };
 }
 
+/** Requests one signed-in user may make per minute across all workspace routes, before 429. */
+export function readApiRateLimit(env: Environment) {
+  return integer(env, "API_RATE_LIMIT_PER_MINUTE", 100_000, 300);
+}
+
 /** Interface the API binds to: loopback by default; `0.0.0.0` inside a container behind the HTTPS proxy. */
 export function readApiHost(env: Environment) {
   const host = env.API_HOST ?? "127.0.0.1";

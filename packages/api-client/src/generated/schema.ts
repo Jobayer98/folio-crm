@@ -3696,6 +3696,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -3784,6 +3785,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -3830,6 +3832,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -3869,6 +3872,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -3919,6 +3923,7 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -3966,6 +3971,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4015,6 +4021,7 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4095,6 +4102,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4271,6 +4279,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4316,6 +4325,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4348,6 +4358,7 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4389,6 +4400,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4435,6 +4447,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4468,6 +4481,7 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4528,6 +4542,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4575,6 +4590,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4653,6 +4669,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4688,6 +4705,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4735,6 +4753,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4781,6 +4800,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4845,6 +4865,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4895,6 +4916,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -4974,6 +4996,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5009,6 +5032,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5056,6 +5080,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5102,6 +5127,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5141,6 +5167,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5190,6 +5217,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5269,6 +5297,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5304,6 +5333,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5351,6 +5381,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5398,6 +5429,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5446,6 +5478,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5492,6 +5525,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5559,6 +5593,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5589,6 +5624,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5651,6 +5687,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5687,6 +5724,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5734,6 +5772,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5780,6 +5819,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5830,6 +5870,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5867,6 +5908,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5915,6 +5957,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5962,6 +6005,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -5997,6 +6041,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6039,6 +6084,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6093,6 +6139,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6122,6 +6169,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6157,6 +6205,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6204,6 +6253,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6250,6 +6300,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6291,6 +6342,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6338,6 +6390,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6385,6 +6438,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6434,6 +6488,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6470,6 +6525,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6502,6 +6558,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6535,6 +6592,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6585,6 +6643,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6620,6 +6679,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6667,6 +6727,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6711,6 +6772,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6761,6 +6823,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6790,6 +6853,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6837,6 +6901,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6883,6 +6948,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6929,6 +6995,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -6975,6 +7042,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -7022,6 +7090,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -7062,6 +7131,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -7110,6 +7180,7 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -7139,6 +7210,7 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -7207,6 +7279,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -7265,6 +7338,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -7318,6 +7392,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -7382,6 +7457,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -7426,6 +7502,7 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };
@@ -7566,6 +7643,7 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };

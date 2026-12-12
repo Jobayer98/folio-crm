@@ -1,16 +1,33 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { Request } from "express";
+import type { Request, Response } from "express";
+import { readApiRateLimit } from "@folio/config/env";
+import { RateLimiter } from "../platform/public.js";
 import { assertBrowserCommand, sessionCookie } from "./http.js";
 import { Sessions } from "./sessions.js";
 
 /** Identity's `authenticate` capability for other contexts. */
 @Injectable()
 export class RequestAuthentication {
-  constructor(@Inject(Sessions) private readonly sessions: Sessions) {}
+  private readonly perMinute = readApiRateLimit(process.env);
 
-  /** Resolves the verified user behind the access cookie, or throws 401 UNAUTHORIZED. */
+  constructor(
+    @Inject(Sessions) private readonly sessions: Sessions,
+    @Inject(RateLimiter) private readonly limiter: RateLimiter,
+  ) {}
+
+  /**
+   * Resolves the verified user behind the access cookie, or throws 401 UNAUTHORIZED. Also counts the request against
+   * the user's general limit, over all their sessions and workspaces: 429 with Retry-After once it is used up. Without
+   * Redis the limit counts in this process, so signed-in work continues.
+   */
   async authenticate(req: Request): Promise<{ userId: string }> {
     const { data } = await this.sessions.current(sessionCookie(req, "access"));
+    await this.limiter.limit(req.res as Response, {
+      key: `api:user:${data.id}`,
+      max: this.perMinute,
+      windowSeconds: 60,
+      failClosed: false,
+    });
     return { userId: data.id };
   }
 

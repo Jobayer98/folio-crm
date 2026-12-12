@@ -64,7 +64,7 @@ export class DealsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listDeals", summary: "List visible deals" })
   @ApiOkResponse({ type: DealListResponse })
-  @errors(400, 401, 404, 503)
+  @errors(400, 401, 404, 429, 503)
   list(@Req() req: Request) {
     const query = listDealsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -78,7 +78,7 @@ export class DealsController {
   @ApiOperation({ operationId: "createDeal", summary: "Create a deal" })
   @ApiBody({ type: CreateDealInput })
   @ApiCreatedResponse({ type: DealResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   create(@Req() req: Request) {
     noQuery(req);
     const input = createDealInput.safeParse(req.body);
@@ -93,7 +93,7 @@ export class DealsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getDeal", summary: "Get a deal" })
   @ApiOkResponse({ type: DealResponse })
-  @errors(400, 401, 404, 503)
+  @errors(400, 401, 404, 429, 503)
   get(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     noQuery(req);
@@ -109,7 +109,7 @@ export class DealsController {
   @ApiOperation({ operationId: "updateDeal", summary: "Edit a deal" })
   @ApiBody({ type: UpdateDealInput })
   @ApiOkResponse({ type: DealResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   update(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     noQuery(req);
@@ -128,7 +128,7 @@ export class DealsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "archiveDeal", summary: "Archive a deal" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 503)
+  @errors(400, 401, 403, 404, 409, 429, 503)
   async archive(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     const query = dealVersionQuery.safeParse(req.query);
@@ -146,7 +146,7 @@ export class DealsController {
   @ApiOperation({ operationId: "restoreDeal", summary: "Restore an archived deal" })
   @ApiBody({ type: RestoreDealInput })
   @ApiOkResponse({ type: DealResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   restore(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     noQuery(req);
@@ -164,7 +164,7 @@ export class DealsController {
   @ApiOperation({ operationId: "moveDeal", summary: "Move a deal to another stage, or close it" })
   @ApiBody({ type: MoveDealInput })
   @ApiOkResponse({ type: DealResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   move(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     noQuery(req);
@@ -182,7 +182,7 @@ export class DealsController {
   @ApiOperation({ operationId: "reorderDeal", summary: "Reorder a deal within its stage" })
   @ApiBody({ type: ReorderDealInput })
   @ApiOkResponse({ type: DealResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   reorder(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     noQuery(req);
@@ -200,7 +200,7 @@ export class DealsController {
   @ApiOperation({ operationId: "reopenDeal", summary: "Reopen a closed deal" })
   @ApiBody({ type: ReopenDealInput })
   @ApiOkResponse({ type: DealResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   reopen(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     noQuery(req);
@@ -219,7 +219,7 @@ export class DealsController {
   @ApiOperation({ operationId: "putDealContact", summary: "Add a contact to a deal or change it" })
   @ApiBody({ type: PutDealContactInput })
   @ApiOkResponse({ type: DealResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   putContact(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     const contactId = pathId(req, "contactId", "contact");
@@ -240,7 +240,7 @@ export class DealsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "removeDealContact", summary: "Remove a contact from a deal" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 503)
+  @errors(400, 401, 403, 404, 409, 429, 503)
   async removeContact(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     const contactId = pathId(req, "contactId", "contact");
@@ -259,7 +259,7 @@ export class DealsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getDealHistory", summary: "Read a deal's lifecycle history" })
   @ApiOkResponse({ type: DealHistoryResponse })
-  @errors(400, 401, 404, 503)
+  @errors(400, 401, 404, 429, 503)
   history(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     const query = dealHistoryQuery.safeParse(req.query);

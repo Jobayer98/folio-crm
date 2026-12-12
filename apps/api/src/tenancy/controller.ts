@@ -50,6 +50,7 @@ const read = () =>
     ApiSecurity("accessCookie"),
     ApiBadRequestResponse({ type: ApiError }),
     ApiUnauthorizedResponse({ type: ApiError }),
+    ApiTooManyRequestsResponse({ type: ApiError }),
     ApiServiceUnavailableResponse({ type: ApiError }),
   );
 const command = () =>
@@ -62,6 +63,7 @@ const command = () =>
     ApiForbiddenResponse({ type: ApiError }),
     ApiConflictResponse({ type: ApiError }),
     ApiPayloadTooLargeResponse({ type: ApiError }),
+    ApiTooManyRequestsResponse({ type: ApiError }),
     ApiServiceUnavailableResponse({ type: ApiError }),
   );
 const inWorkspace = () =>
@@ -96,7 +98,6 @@ export class TenancyController {
   @ApiOperation({ operationId: "createWorkspace", summary: "Create a workspace and become its Owner" })
   @ApiBody({ type: CreateWorkspaceInput })
   @ApiCreatedResponse({ type: WorkspaceResponse })
-  @ApiTooManyRequestsResponse({ type: ApiError })
   async create(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     this.auth.assertBrowserCommand(req);
     const { userId } = await this.auth.authenticate(req);

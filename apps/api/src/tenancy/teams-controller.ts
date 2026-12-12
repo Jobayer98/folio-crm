@@ -19,7 +19,7 @@ export class TeamsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listTeams", summary: "List the workspace's teams and their members" })
   @ApiOkResponse({ type: TeamListResponse })
-  @errors(400, 401, 404, 503)
+  @errors(400, 401, 404, 429, 503)
   list(@Req() req: Request) {
     noQuery(req);
     return this.teams.list(actorOf(req));
@@ -32,7 +32,7 @@ export class TeamsController {
   @ApiOperation({ operationId: "createTeam", summary: "Create a team" })
   @ApiBody({ type: TeamNameInput })
   @ApiCreatedResponse({ type: TeamResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   create(@Req() req: Request) {
     noQuery(req);
     const input = teamNameInput.safeParse(req.body);
@@ -49,7 +49,7 @@ export class TeamsController {
   @ApiOperation({ operationId: "renameTeam", summary: "Rename a team" })
   @ApiBody({ type: TeamNameInput })
   @ApiOkResponse({ type: TeamResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   rename(@Req() req: Request) {
     const teamId = pathId(req, "teamId", "team");
     noQuery(req);
@@ -66,7 +66,7 @@ export class TeamsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "deleteTeam", summary: "Delete a team" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   async delete(@Req() req: Request) {
     const teamId = pathId(req, "teamId", "team");
     noQuery(req);
@@ -84,7 +84,7 @@ export class TeamsController {
   @ApiOperation({ operationId: "putTeamMember", summary: "Add a member to a team or set their team-manager flag" })
   @ApiBody({ type: TeamMemberInput })
   @ApiOkResponse({ type: TeamMemberResponse })
-  @errors(400, 401, 403, 404, 413, 503)
+  @errors(400, 401, 403, 404, 413, 429, 503)
   putMember(@Req() req: Request) {
     const teamId = pathId(req, "teamId", "team");
     const membershipId = pathId(req, "membershipId", "membership");
@@ -103,7 +103,7 @@ export class TeamsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "removeTeamMember", summary: "Remove a member from a team" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   async removeMember(@Req() req: Request) {
     const teamId = pathId(req, "teamId", "team");
     const membershipId = pathId(req, "membershipId", "membership");

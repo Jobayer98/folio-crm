@@ -64,6 +64,8 @@ export async function startStack(t, database, { mail: withMail = false } = {}) {
   Object.assign(process.env, credentials, {
     NODE_ENV: "test",
     WEB_ORIGIN: origin,
+    // Suites act much faster than a person; the limit has tests of its own with the real default.
+    API_RATE_LIMIT_PER_MINUTE: "100000",
     PGHOST: postgres.getHost(),
     PGPORT: String(postgres.getMappedPort(5432)),
     REDIS_HOST: redis.getHost(),

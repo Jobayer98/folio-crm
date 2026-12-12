@@ -31,6 +31,7 @@ export async function createApp() {
   app.disable("x-powered-by");
   const privateResponse: RequestHandler = (_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
     next();
   };
   const invalidJson: ErrorRequestHandler = (error, _req, res, _next) => {

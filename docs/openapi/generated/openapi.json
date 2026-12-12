@@ -811,6 +811,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -961,6 +964,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -1044,6 +1050,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -1107,6 +1116,9 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -1215,6 +1227,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -1304,6 +1319,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -1399,6 +1417,9 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -1545,6 +1566,9 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -1864,6 +1888,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -1947,6 +1974,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -2034,6 +2064,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -2086,6 +2119,9 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -2176,6 +2212,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -2231,6 +2270,9 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -2400,6 +2442,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -2483,6 +2528,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -2647,6 +2695,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -2735,6 +2786,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -2800,6 +2854,9 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -2889,6 +2946,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -3070,6 +3130,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -3158,6 +3221,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -3331,6 +3397,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -3419,6 +3488,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -3484,6 +3556,9 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -3573,6 +3648,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -3760,6 +3838,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -3845,6 +3926,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -4018,6 +4102,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -4106,6 +4193,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -4171,6 +4261,9 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -4261,6 +4354,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -4353,6 +4449,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -4441,6 +4540,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -4553,6 +4655,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -4622,6 +4727,9 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -4724,6 +4832,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -4814,6 +4925,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -4880,6 +4994,9 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -4969,6 +5086,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -5063,6 +5183,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -5156,6 +5279,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -5225,6 +5351,9 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -5317,6 +5446,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -5427,6 +5559,9 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -5625,6 +5760,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -5718,6 +5856,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -5777,6 +5918,9 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -5866,6 +6010,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -5931,6 +6078,9 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -6020,6 +6170,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -6123,6 +6276,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -6213,6 +6369,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -6302,6 +6461,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -6397,6 +6559,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -6465,6 +6630,9 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -6545,6 +6713,9 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -6646,6 +6817,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -6734,6 +6908,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -6825,6 +7002,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -6890,6 +7070,9 @@
           },
           "409": {
             "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -7060,6 +7243,9 @@
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -7147,6 +7333,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -7206,6 +7395,9 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -7294,6 +7486,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -7384,6 +7579,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -7472,6 +7670,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -7562,6 +7763,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -7651,6 +7855,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -7745,6 +7952,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -7830,6 +8040,9 @@
           "409": {
             "$ref": "#/components/responses/ApiConflict"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -7900,6 +8113,9 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -8008,6 +8224,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -8105,6 +8324,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -8196,6 +8418,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -8300,6 +8525,9 @@
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
           }
@@ -8382,6 +8610,9 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"
@@ -8787,6 +9018,9 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
           },
           "503": {
             "$ref": "#/components/responses/ApiUnavailable"

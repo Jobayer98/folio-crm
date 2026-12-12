@@ -38,7 +38,7 @@ export class InvitationsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listInvitations", summary: "List pending invitations" })
   @ApiOkResponse({ type: InvitationListResponse })
-  @errors(400, 401, 403, 404, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   async list(@Req() req: Request) {
     const query = listInvitationsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -84,7 +84,7 @@ export class InvitationsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "revokeInvitation", summary: "Revoke a pending invitation" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 503)
+  @errors(400, 401, 403, 404, 409, 429, 503)
   async revoke(@Req() req: Request) {
     const id = pathId(req, "invitationId", "invitation");
     noQuery(req);

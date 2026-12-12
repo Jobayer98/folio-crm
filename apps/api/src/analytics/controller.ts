@@ -31,7 +31,7 @@ export class AnalyticsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getFieldDescriptors", summary: "List the fields an entity can be filtered and sorted by" })
   @ApiOkResponse({ type: FieldDescriptorsResponse })
-  @errors(400, 401, 404, 503)
+  @errors(400, 401, 404, 429, 503)
   fields(@Req() req: Request): { data: FieldDescriptor[] } {
     noQuery(req);
     const fields: Record<FilterableEntity, FieldDescriptor[]> = {
@@ -53,7 +53,7 @@ export class AnalyticsController {
   @ApiOperation({ operationId: "queryLeads", summary: "Filter and sort visible leads" })
   @ApiBody({ type: RecordQueryInput })
   @ApiOkResponse({ type: LeadListResponse })
-  @errors(400, 401, 403, 404, 413, 503)
+  @errors(400, 401, 403, 404, 413, 429, 503)
   queryLeads(@Req() req: Request) {
     noQuery(req);
     return this.leads.query(actorOf(req), req.body);
@@ -67,7 +67,7 @@ export class AnalyticsController {
   @ApiOperation({ operationId: "queryContacts", summary: "Filter and sort visible contacts" })
   @ApiBody({ type: RecordQueryInput })
   @ApiOkResponse({ type: ContactListResponse })
-  @errors(400, 401, 403, 404, 413, 503)
+  @errors(400, 401, 403, 404, 413, 429, 503)
   queryContacts(@Req() req: Request) {
     noQuery(req);
     return this.customers.queryContacts(actorOf(req), req.body);
@@ -81,7 +81,7 @@ export class AnalyticsController {
   @ApiOperation({ operationId: "queryCompanies", summary: "Filter and sort visible companies" })
   @ApiBody({ type: RecordQueryInput })
   @ApiOkResponse({ type: CompanyListResponse })
-  @errors(400, 401, 403, 404, 413, 503)
+  @errors(400, 401, 403, 404, 413, 429, 503)
   queryCompanies(@Req() req: Request) {
     noQuery(req);
     return this.customers.queryCompanies(actorOf(req), req.body);
@@ -95,7 +95,7 @@ export class AnalyticsController {
   @ApiOperation({ operationId: "queryDeals", summary: "Filter and sort visible deals" })
   @ApiBody({ type: RecordQueryInput })
   @ApiOkResponse({ type: DealListResponse })
-  @errors(400, 401, 403, 404, 413, 503)
+  @errors(400, 401, 403, 404, 413, 429, 503)
   queryDeals(@Req() req: Request) {
     noQuery(req);
     return this.sales.query(actorOf(req), req.body);
@@ -109,7 +109,7 @@ export class AnalyticsController {
   @ApiOperation({ operationId: "searchRecords", summary: "Search visible leads, contacts, companies and deals" })
   @ApiBody({ type: SearchInput })
   @ApiOkResponse({ type: SearchResponse })
-  @errors(400, 401, 403, 404, 413, 503)
+  @errors(400, 401, 403, 404, 413, 429, 503)
   async search(@Req() req: Request): Promise<SearchResponse> {
     noQuery(req);
     const body: unknown = req.body;

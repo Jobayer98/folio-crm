@@ -82,7 +82,7 @@ export class LeadsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listLeads", summary: "List visible leads" })
   @ApiOkResponse({ type: LeadListResponse })
-  @errors(400, 401, 404, 503)
+  @errors(400, 401, 404, 429, 503)
   list(@Req() req: Request) {
     const query = listLeadsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -117,7 +117,7 @@ export class LeadsController {
   @ApiOperation({ operationId: "createLead", summary: "Capture a lead" })
   @ApiBody({ type: CreateLeadInput })
   @ApiCreatedResponse({ type: LeadResponse })
-  @errors(400, 401, 403, 404, 413, 503)
+  @errors(400, 401, 403, 404, 413, 429, 503)
   create(@Req() req: Request) {
     noQuery(req);
     const input = createLeadInput.safeParse(req.body);
@@ -132,7 +132,7 @@ export class LeadsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getLead", summary: "Get a lead" })
   @ApiOkResponse({ type: LeadResponse })
-  @errors(400, 401, 404, 503)
+  @errors(400, 401, 404, 429, 503)
   get(@Req() req: Request) {
     const leadId = pathId(req, "leadId", "lead");
     noQuery(req);
@@ -148,7 +148,7 @@ export class LeadsController {
   @ApiOperation({ operationId: "updateLead", summary: "Edit a lead" })
   @ApiBody({ type: UpdateLeadInput })
   @ApiOkResponse({ type: LeadResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   update(@Req() req: Request) {
     const leadId = pathId(req, "leadId", "lead");
     noQuery(req);
@@ -167,7 +167,7 @@ export class LeadsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "archiveLead", summary: "Archive a lead" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 503)
+  @errors(400, 401, 403, 404, 409, 429, 503)
   async archive(@Req() req: Request) {
     const leadId = pathId(req, "leadId", "lead");
     const query = archiveLeadQuery.safeParse(req.query);
@@ -185,7 +185,7 @@ export class LeadsController {
   @ApiOperation({ operationId: "assignLead", summary: "Assign or reassign a lead" })
   @ApiBody({ type: AssignLeadInput })
   @ApiOkResponse({ type: LeadResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   assign(@Req() req: Request) {
     const leadId = pathId(req, "leadId", "lead");
     noQuery(req);
@@ -203,7 +203,7 @@ export class LeadsController {
   @ApiOperation({ operationId: "transitionLead", summary: "Change a lead's status" })
   @ApiBody({ type: TransitionLeadInput })
   @ApiOkResponse({ type: LeadResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   transition(@Req() req: Request) {
     const leadId = pathId(req, "leadId", "lead");
     noQuery(req);
@@ -221,7 +221,7 @@ export class LeadsController {
   @ApiOperation({ operationId: "restoreLead", summary: "Restore an archived lead" })
   @ApiBody({ type: RestoreLeadInput })
   @ApiOkResponse({ type: LeadResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   restore(@Req() req: Request) {
     const leadId = pathId(req, "leadId", "lead");
     noQuery(req);
@@ -240,7 +240,7 @@ export class LeadsController {
   @ApiOperation({ operationId: "convertLead", summary: "Convert a qualified lead" })
   @ApiBody({ type: ConvertLeadInput })
   @ApiOkResponse({ type: LeadConversionResponse })
-  @errors(400, 401, 403, 404, 409, 413, 503)
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
   convert(@Req() req: Request) {
     const leadId = pathId(req, "leadId", "lead");
     noQuery(req);
