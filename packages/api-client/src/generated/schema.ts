@@ -1251,7 +1251,7 @@ export interface paths {
         put?: never;
         /**
          * Create a task
-         * @description Workspace-scoped command for tasks.create (every role, REQ-ENG-004). Creates a Pending task on exactly one record the caller can see; a missing, hidden or other workspace's target is 404 and nothing is saved. priority defaults to NORMAL and assigneeMembershipId to the caller. The assignee follows BR-ENG-013: Reps assign only themselves, Managers members in their scope, Owner and Admin any member; the assignee must be Active and able to see the target (BR-ENG-002). Any other choice is 400 ASSIGNEE_NOT_ALLOWED (AC-ENG-016, AC-ENG-017). A due time in the past is accepted; the task is then Overdue. Audited as task.created, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         * @description Workspace-scoped command for tasks.create (every role, REQ-ENG-004). Creates a Pending task on exactly one record the caller can see; a missing, hidden or other workspace's target is 404 and nothing is saved. priority defaults to NORMAL and assigneeMembershipId to the caller. The assignee follows BR-ENG-013: Reps assign only themselves, Managers members in their scope, Owner and Admin any member; the assignee must be Active and able to see the target (BR-ENG-002). Any other choice is 400 ASSIGNEE_NOT_ALLOWED (AC-ENG-016, AC-ENG-017). A due time in the past is accepted; the task is then Overdue. reminders adds up to 5 reminders in the same transaction, each audited as reminder.scheduled; a time less than 1 minute or more than 1 year ahead is 400 and nothing is saved (BR-ENG-017). Audited as task.created, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
          */
         post: operations["createTask"];
         delete?: never;
@@ -1279,7 +1279,7 @@ export interface paths {
         head?: never;
         /**
          * Edit or reassign a task
-         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). The assignee and anyone who can see the target edit the title, description, due time and priority (BR-ENG-014: edit rights on every target record follow its visibility); anyone else gets 404. A new assigneeMembershipId follows the same rules as createTask (400 ASSIGNEE_NOT_ALLOWED). The target and status never change here. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes (AC-ENG-021). A request whose values equal the stored ones returns the task without a new version or audit entry. Audited as task.updated for field changes and task.reassigned for an assignee change, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only.
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). The assignee and anyone who can see the target edit the title, description, due time and priority (BR-ENG-014: edit rights on every target record follow its visibility); anyone else gets 404. A new assigneeMembershipId follows the same rules as createTask (400 ASSIGNEE_NOT_ALLOWED). The target and status never change here. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes (AC-ENG-021). Reassigning cancels the task's Scheduled reminders (BR-ENG-017); changing the due time leaves them as they are. A request whose values equal the stored ones returns the task without a new version or audit entry. Audited as task.updated for field changes and task.reassigned for an assignee change, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only.
          */
         patch: operations["updateTask"];
         trace?: never;
@@ -1295,7 +1295,7 @@ export interface paths {
         put?: never;
         /**
          * Complete a task
-         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Completed and completedAt is set. Completing does not log an activity (BR-ENG-024). Any other status is 409 INVALID_TRANSITION. Audited as task.completed. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Completed and completedAt is set; its Scheduled reminders are cancelled (BR-ENG-017). Completing does not log an activity (BR-ENG-024). Any other status is 409 INVALID_TRANSITION. Audited as task.completed. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["completeTask"];
         delete?: never;
@@ -1315,7 +1315,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a task
-         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Cancelled and cancelledAt is set. Tasks are never deleted. Any other status is 409 INVALID_TRANSITION. Audited as task.cancelled. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Cancelled and cancelledAt is set; its Scheduled reminders are cancelled (BR-ENG-017). Tasks are never deleted. Any other status is 409 INVALID_TRANSITION. Audited as task.cancelled. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["cancelTask"];
         delete?: never;
@@ -1335,13 +1335,57 @@ export interface paths {
         put?: never;
         /**
          * Reopen a task
-         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Completed or Cancelled task becomes Pending again, with completedAt and cancelledAt cleared (BR-ENG-016, AC-ENG-019). A Pending task is 409 INVALID_TRANSITION (AC-ENG-020). Audited as task.reopened. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Completed or Cancelled task becomes Pending again, with completedAt and cancelledAt cleared (BR-ENG-016, AC-ENG-019); cancelled reminders are not restored. A Pending task is 409 INVALID_TRANSITION (AC-ENG-020). Audited as task.reopened. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["reopenTask"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a reminder to a task
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-007). Schedules an email to the task's assignee at remindAt, at least 1 minute and at most 1 year ahead (400 otherwise). A task that is not Pending is 409 TASK_NOT_PENDING; a sixth Scheduled reminder is 409 LIMIT_REACHED (AC-ENG-023). Audited as reminder.scheduled. Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["addReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tasks/{taskId}/reminders/{reminderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a reminder
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-007). A Scheduled reminder becomes Cancelled with the reason member and is not sent. One that is no longer Scheduled is 409 INVALID_TRANSITION; one that is not on this task is 404. Audited as reminder.cancelled. Returns the task, whose new version the next command needs. Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
+         */
+        delete: operations["cancelReminder"];
+        options?: never;
+        head?: never;
+        /**
+         * Move a reminder to another time
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-007). Moves a Scheduled reminder to remindAt, under the same time limits as addReminder, and replaces any delivery already planned for the old time (BR-ENG-017). A reminder that is no longer Scheduled is 409 INVALID_TRANSITION; one that is not on this task is 404. The stored time again changes nothing. Audited as reminder.rescheduled. Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
+         */
+        patch: operations["rescheduleReminder"];
         trace?: never;
     };
 }
@@ -2281,7 +2325,7 @@ export interface components {
              */
             occurredAt?: string;
         };
-        /** @description Something a member must do by a due time, on exactly one lead, contact, company or deal (Engagement §F, BR-ENG-015). Every value is plain text and is rendered as text by clients (AC-ENG-036). Overdue is not stored: a Pending task whose dueAt has passed. completedAt is set exactly while Completed and cancelledAt exactly while Cancelled. targetName is the record's display name (a lead's or contact's name, a company's name, a deal's title), or null when the caller cannot see the record, as an assignee who lost access still sees their task (BR-ENG-014). assigneeName and createdByName come from Tenancy (describeMembers) and stay for former members; createdBy is null for tasks the system creates. */
+        /** @description Something a member must do by a due time, on exactly one lead, contact, company or deal (Engagement §F, BR-ENG-015). Every value is plain text and is rendered as text by clients (AC-ENG-036). Overdue is not stored: a Pending task whose dueAt has passed. completedAt is set exactly while Completed and cancelledAt exactly while Cancelled. targetName is the record's display name (a lead's or contact's name, a company's name, a deal's title), or null when the caller cannot see the record, as an assignee who lost access still sees their task (BR-ENG-014). assigneeName and createdByName come from Tenancy (describeMembers) and stay for former members; createdBy is null for tasks the system creates. reminders holds every Scheduled reminder and the most recent others, at most 20, soonest remindAt first. */
         Task: {
             /** Format: uuid */
             id: string;
@@ -2305,6 +2349,7 @@ export interface components {
             /** Format: uuid */
             createdByMembershipId: string | null;
             createdByName: string | null;
+            reminders: components["schemas"]["Reminder"][];
             version: number;
             /** Format: date-time */
             createdAt: string;
@@ -2339,6 +2384,8 @@ export interface components {
              */
             assigneeMembershipId?: string;
             target: components["schemas"]["ActivityTarget"];
+            /** @description Times to email the assignee, each at least 1 minute and at most 1 year ahead (BR-ENG-017). Saved with the task or not at all. */
+            reminders?: string[];
         };
         UpdateTaskInput: {
             expectedVersion: number;
@@ -2356,6 +2403,28 @@ export interface components {
         };
         TaskTransitionInput: {
             expectedVersion: number;
+        };
+        /** @description An email to the task's assignee at remindAt (BR-ENG-017, BR-ENG-018). cancelReason is set exactly while Cancelled: member (a member removed it), reassigned (the task moved to someone else), task_finished (the task was completed or cancelled), assignee_inactive or target_not_visible (found when the reminder was about to be sent, BR-ENG-019). sentAt is set exactly while Sent. */
+        Reminder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            remindAt: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "SENT" | "CANCELLED" | "FAILED";
+            /** @enum {string|null} */
+            cancelReason: "member" | "reassigned" | "task_finished" | "assignee_inactive" | "target_not_visible" | null;
+            /** Format: date-time */
+            sentAt: string | null;
+        };
+        ReminderInput: {
+            /** @description The task's version. */
+            expectedVersion: number;
+            /**
+             * Format: date-time
+             * @description An ISO 8601 instant with its offset, at least 1 minute and at most 1 year ahead (BR-ENG-017).
+             */
+            remindAt: string;
         };
         /** @description A card on the board. Every value is plain text, rendered as text (AC-SAL-039). */
         BoardDeal: {
@@ -2669,7 +2738,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED or ACTIVITY_ARCHIVED. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED or TASK_NOT_PENDING. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -2779,6 +2848,7 @@ export interface components {
         DealId: string;
         ActivityId: string;
         TaskId: string;
+        ReminderId: string;
     };
     requestBodies: never;
     headers: {
@@ -6488,6 +6558,141 @@ export interface operations {
                  *     }
                  */
                 "application/json": components["schemas"]["TaskTransitionInput"];
+            };
+        };
+        responses: {
+            /** @description The task after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    addReminder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "remindAt": "2027-03-01T09:00:00-05:00"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ReminderInput"];
+            };
+        };
+        responses: {
+            /** @description The task with its new reminder. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    cancelReminder: {
+        parameters: {
+            query: {
+                /** @description The task's version. */
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                taskId: components["parameters"]["TaskId"];
+                reminderId: components["parameters"]["ReminderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    rescheduleReminder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                taskId: components["parameters"]["TaskId"];
+                reminderId: components["parameters"]["ReminderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "remindAt": "2027-03-01T10:00:00-05:00"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ReminderInput"];
             };
         };
         responses: {

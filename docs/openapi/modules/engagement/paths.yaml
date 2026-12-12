@@ -282,7 +282,9 @@ tasks:
       NORMAL and assigneeMembershipId to the caller. The assignee follows BR-ENG-013: Reps assign only themselves,
       Managers members in their scope, Owner and Admin any member; the assignee must be Active and able to see the
       target (BR-ENG-002). Any other choice is 400 ASSIGNEE_NOT_ALLOWED (AC-ENG-016, AC-ENG-017). A due time in the past
-      is accepted; the task is then Overdue. Audited as task.created, with the description recorded as changed without
+      is accepted; the task is then Overdue. reminders adds up to 5 reminders in the same transaction, each audited as
+      reminder.scheduled; a time less than 1 minute or more than 1 year ahead is 400 and nothing is saved (BR-ENG-017).
+      Audited as task.created, with the description recorded as changed without
       its text. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
     security:
       - csrfCookie: []
@@ -361,7 +363,8 @@ task:
       title, description, due time and priority (BR-ENG-014: edit rights on every target record follow its visibility);
       anyone else gets 404. A new assigneeMembershipId follows the same rules as createTask (400 ASSIGNEE_NOT_ALLOWED).
       The target and status never change here. Optimistic concurrency on expectedVersion: a stale version is 409
-      VERSION_CONFLICT and nothing changes (AC-ENG-021). A request whose values equal the stored ones returns the task
+      VERSION_CONFLICT and nothing changes (AC-ENG-021). Reassigning cancels the task's Scheduled reminders
+      (BR-ENG-017); changing the due time leaves them as they are. A request whose values equal the stored ones returns the task
       without a new version or audit entry. Audited as task.updated for field changes and task.reassigned for an
       assignee change, with the description recorded as changed without its text. Requires the configured Origin and
       CSRF proof. JSON only.
@@ -411,7 +414,7 @@ task-complete:
     summary: Complete a task
     description: >-
       Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see
-      its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Completed and completedAt is set. Completing does not log an activity (BR-ENG-024). Any other status is 409 INVALID_TRANSITION. Audited as task.completed. Optimistic concurrency on expectedVersion: a stale version is
+      its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Completed and completedAt is set; its Scheduled reminders are cancelled (BR-ENG-017). Completing does not log an activity (BR-ENG-024). Any other status is 409 INVALID_TRANSITION. Audited as task.completed. Optimistic concurrency on expectedVersion: a stale version is
       409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
     security:
       - csrfCookie: []
@@ -459,7 +462,7 @@ task-cancel:
     summary: Cancel a task
     description: >-
       Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see
-      its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Cancelled and cancelledAt is set. Tasks are never deleted. Any other status is 409 INVALID_TRANSITION. Audited as task.cancelled. Optimistic concurrency on expectedVersion: a stale version is
+      its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Cancelled and cancelledAt is set; its Scheduled reminders are cancelled (BR-ENG-017). Tasks are never deleted. Any other status is 409 INVALID_TRANSITION. Audited as task.cancelled. Optimistic concurrency on expectedVersion: a stale version is
       409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
     security:
       - csrfCookie: []
@@ -507,7 +510,7 @@ task-reopen:
     summary: Reopen a task
     description: >-
       Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see
-      its target (BR-ENG-014); anyone else gets 404. A Completed or Cancelled task becomes Pending again, with completedAt and cancelledAt cleared (BR-ENG-016, AC-ENG-019). A Pending task is 409 INVALID_TRANSITION (AC-ENG-020). Audited as task.reopened. Optimistic concurrency on expectedVersion: a stale version is
+      its target (BR-ENG-014); anyone else gets 404. A Completed or Cancelled task becomes Pending again, with completedAt and cancelledAt cleared (BR-ENG-016, AC-ENG-019); cancelled reminders are not restored. A Pending task is 409 INVALID_TRANSITION (AC-ENG-020). Audited as task.reopened. Optimistic concurrency on expectedVersion: a stale version is
       409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
     security:
       - csrfCookie: []
@@ -546,5 +549,157 @@ task-reopen:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+task-reminders:
+  post:
+    tags: [engagement]
+    operationId: addReminder
+    summary: Add a reminder to a task
+    description: >-
+      Workspace-scoped command for tasks.update (REQ-ENG-007). Schedules an email to the task's assignee at remindAt, at
+      least 1 minute and at most 1 year ahead (400 otherwise). A task that is not Pending is 409 TASK_NOT_PENDING; a
+      sixth Scheduled reminder is 409 LIMIT_REACHED (AC-ENG-023). Audited as reminder.scheduled.
+      Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404.
+      expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409
+      VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/TaskId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ReminderInput"}
+          example: {expectedVersion: 1, remindAt: "2027-03-01T09:00:00-05:00"}
+    responses:
+      "201":
+        description: The task with its new reminder.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/TaskResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+task-reminder:
+  patch:
+    tags: [engagement]
+    operationId: rescheduleReminder
+    summary: Move a reminder to another time
+    description: >-
+      Workspace-scoped command for tasks.update (REQ-ENG-007). Moves a Scheduled reminder to remindAt, under the same
+      time limits as addReminder, and replaces any delivery already planned for the old time (BR-ENG-017). A reminder
+      that is no longer Scheduled is 409 INVALID_TRANSITION; one that is not on this task is 404. The stored time again
+      changes nothing. Audited as reminder.rescheduled.
+      Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404.
+      expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409
+      VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/TaskId"
+      - $ref: "../../shared/parameters.yaml#/ReminderId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ReminderInput"}
+          example: {expectedVersion: 2, remindAt: "2027-03-01T10:00:00-05:00"}
+    responses:
+      "200":
+        description: The task after the change.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/TaskResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  delete:
+    tags: [engagement]
+    operationId: cancelReminder
+    summary: Cancel a reminder
+    description: >-
+      Workspace-scoped command for tasks.update (REQ-ENG-007). A Scheduled reminder becomes Cancelled with the reason
+      member and is not sent. One that is no longer Scheduled is 409 INVALID_TRANSITION; one that is not on this task is
+      404. Audited as reminder.cancelled. Returns the task, whose new version the next command needs.
+      Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404.
+      expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409
+      VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/TaskId"
+      - $ref: "../../shared/parameters.yaml#/ReminderId"
+      - name: expectedVersion
+        in: query
+        required: true
+        description: The task's version.
+        schema: {type: integer, minimum: 1, maximum: 2147483647}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "200":
+        description: The task after the change.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/TaskResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"

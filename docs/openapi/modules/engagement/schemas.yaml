@@ -113,8 +113,9 @@ Task:
     Cancelled. targetName is the record's display name (a lead's or contact's name, a company's name, a deal's title),
     or null when the caller cannot see the record, as an assignee who lost access still sees their task (BR-ENG-014).
     assigneeName and createdByName come from Tenancy (describeMembers) and stay for former members; createdBy is null
-    for tasks the system creates.
-  required: [id, title, description, dueAt, priority, status, completedAt, cancelledAt, target, targetName, assigneeMembershipId, assigneeName, createdByMembershipId, createdByName, version, createdAt, updatedAt]
+    for tasks the system creates. reminders holds every Scheduled reminder and the most recent others, at most 20,
+    soonest remindAt first.
+  required: [id, title, description, dueAt, priority, status, completedAt, cancelledAt, target, targetName, assigneeMembershipId, assigneeName, createdByMembershipId, createdByName, reminders, version, createdAt, updatedAt]
   properties:
     id: {type: string, format: uuid}
     title: {type: string, minLength: 1, maxLength: 200}
@@ -130,9 +131,27 @@ Task:
     assigneeName: {type: string, maxLength: 200}
     createdByMembershipId: {type: string, format: uuid, nullable: true}
     createdByName: {type: string, nullable: true, maxLength: 200}
+    reminders:
+      type: array
+      maxItems: 20
+      items: {$ref: "#/Reminder"}
     version: {type: integer, minimum: 1}
     createdAt: {type: string, format: date-time}
     updatedAt: {type: string, format: date-time}
+Reminder:
+  type: object
+  description: >-
+    An email to the task's assignee at remindAt (BR-ENG-017, BR-ENG-018). cancelReason is set exactly while Cancelled:
+    member (a member removed it), reassigned (the task moved to someone else), task_finished (the task was completed or
+    cancelled), assignee_inactive or target_not_visible (found when the reminder was about to be sent, BR-ENG-019).
+    sentAt is set exactly while Sent.
+  required: [id, remindAt, status, cancelReason, sentAt]
+  properties:
+    id: {type: string, format: uuid}
+    remindAt: {type: string, format: date-time}
+    status: {type: string, enum: [SCHEDULED, SENT, CANCELLED, FAILED]}
+    cancelReason: {type: string, nullable: true, enum: [member, reassigned, task_finished, assignee_inactive, target_not_visible, null]}
+    sentAt: {type: string, format: date-time, nullable: true}
 TaskResponse:
   type: object
   required: [data]
@@ -171,6 +190,13 @@ CreateTaskInput:
       format: uuid
       description: Omitted means the caller. Must be allowed by BR-ENG-013 and able to see the target.
     target: {$ref: "#/ActivityTarget"}
+    reminders:
+      type: array
+      maxItems: 5
+      description: >-
+        Times to email the assignee, each at least 1 minute and at most 1 year ahead (BR-ENG-017). Saved with the task
+        or not at all.
+      items: {type: string, format: date-time}
 UpdateTaskInput:
   type: object
   additionalProperties: false
@@ -189,3 +215,13 @@ TaskTransitionInput:
   required: [expectedVersion]
   properties:
     expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+ReminderInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, remindAt]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647, description: The task's version.}
+    remindAt:
+      type: string
+      format: date-time
+      description: An ISO 8601 instant with its offset, at least 1 minute and at most 1 year ahead (BR-ENG-017).

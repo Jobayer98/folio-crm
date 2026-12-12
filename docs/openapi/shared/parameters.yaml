@@ -104,3 +104,10 @@ TaskId:
   schema:
     type: "string"
     format: "uuid"
+ReminderId:
+  name: "reminderId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
