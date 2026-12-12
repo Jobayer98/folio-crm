@@ -75,8 +75,8 @@ export class Task {
   @ApiProperty(nullableInstant) cancelledAt!: string | null;
   @ApiProperty({ type: ActivityTarget }) target!: ActivityTarget;
   @ApiProperty({ type: String, nullable: true, maxLength: 401 }) targetName!: string | null;
-  @ApiProperty(uuid) assigneeMembershipId!: string;
-  @ApiProperty({ type: String, maxLength: 200 }) assigneeName!: string;
+  @ApiProperty({ type: String, format: "uuid", nullable: true }) assigneeMembershipId!: string | null;
+  @ApiProperty({ type: String, nullable: true, maxLength: 200 }) assigneeName!: string | null;
   @ApiProperty({ type: String, format: "uuid", nullable: true }) createdByMembershipId!: string | null;
   @ApiProperty({ type: String, nullable: true, maxLength: 200 }) createdByName!: string | null;
   @ApiProperty({ type: [Reminder], maxItems: 20 }) reminders!: Reminder[];

@@ -13,6 +13,6 @@ export { EventHandlers, type DeliveryHandler, type EffectHandler, type EventHand
 export { EventConsumer, EventNotFound, clearFailure, failureCode, type EventJob } from "./consumer.js";
 export { Jobs, type CronJob, type JobHandler, type PeriodicTask } from "./jobs.js";
 export { JobQueues, type ScheduledJob } from "./queues.js";
-export { OutboxRelay } from "./relay.js";
+export { OutboxRelay, RelayDatabase } from "./relay.js";
 export { WorkerRuntime, type RuntimeOptions } from "./runtime.js";
 export { log, type LogFields } from "./log.js";

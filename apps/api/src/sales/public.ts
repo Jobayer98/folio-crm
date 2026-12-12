@@ -9,6 +9,8 @@ export { assertVisible } from "./references.js";
 export { dealIdsFor, type DealRelation } from "./references.js";
 /** `summaries`: Engagement names a task's deal. */
 export { summaries, type DealSummary } from "./references.js";
+/** `wonDeal`: what Engagement needs for the onboarding task of a close. */
+export { wonDeal, type WonDeal } from "./references.js";
 
 /**
  * `EVT-sales.deal-won.v1`: written to the Platform outbox in every transaction that closes a deal as Won. Payload

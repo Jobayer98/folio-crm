@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { maxReminders, type CreateTaskInput, type ListTasksQuery, type TaskPriority, type TaskStatus, type UpdateTaskInput } from "@folio/contracts/engagement";
 import { reminders, tasks } from "@folio/database/schema/engagement";
-import { and, asc, eq, gte, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, memberActor, resolveActor, visibilityScope, type ActorContext } from "../tenancy/public.js";
@@ -25,8 +25,9 @@ export interface TaskView {
   target: RecordTarget;
   /** Null when the caller cannot see the record (an assignee may still see their task, BR-ENG-014). */
   targetName: string | null;
-  assigneeMembershipId: string;
-  assigneeName: string;
+  /** Null while an onboarding task waits to be assigned (BR-ENG-021). */
+  assigneeMembershipId: string | null;
+  assigneeName: string | null;
   createdByMembershipId: string | null;
   createdByName: string | null;
   /** Every Scheduled reminder and the most recent others, soonest first. */
@@ -49,7 +50,7 @@ interface TaskRow {
   contactId: string | null;
   companyId: string | null;
   dealId: string | null;
-  assigneeMembershipId: string;
+  assigneeMembershipId: string | null;
   createdByMembershipId: string | null;
   version: number;
   createdAt: Date;
@@ -97,6 +98,9 @@ const assigneeNotAllowed = (message: string) =>
 const reminderClosed = () => apiError(409, "INVALID_TRANSITION", "This reminder was already sent or cancelled.");
 const member = (caller: ActorContext): AuditActor => ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId });
 
+/** BR-ENG-021: only Owner and Admin see and assign a task nobody has. */
+const seesUnassigned = (actor: ActorContext) => actor.role === "OWNER" || actor.role === "ADMIN";
+
 /** What a task is shown with besides its row: its record's name and its reminders. */
 interface Surroundings {
   names: TargetNames;
@@ -121,7 +125,7 @@ export class Tasks {
 
   /**
    * REQ-ENG-006: the caller's own tasks (even on records they can no longer see, AC-ENG-018), the tasks on one record
-   * they can see, or, for Owner and Admin, any tasks. Soonest due first, then by ID; the cursor is bound to the
+   * they can see, or, for Owner and Admin, any tasks and the unassigned ones (BR-ENG-021). Soonest due first, then by ID; the cursor is bound to the
    * workspace and the filters.
    */
   async list(actor: ActorContext, query: ListTasksQuery) {
@@ -130,6 +134,7 @@ export class Tasks {
     const target: RecordTarget | undefined = query.targetType && query.targetId ? { type: query.targetType, id: query.targetId } : undefined;
     const filter = fingerprint({
       assignee,
+      unassigned: query.unassigned,
       status: query.status,
       priority: query.priority,
       dueFrom: query.dueFrom,
@@ -139,9 +144,13 @@ export class Tasks {
     });
     const position = query.cursor ? decodeCursor(query.cursor, actor.workspaceId, filter, isInstant) : undefined;
     const { rows, around } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const seesAll = seesUnassigned(actor);
+      if (query.unassigned && !seesAll) {
+        throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { unassigned: "Only Owners and Admins can list unassigned tasks." });
+      }
       if (target) {
         await assertTargetVisible(tx, actor, target);
-      } else if (assignee !== actor.membershipId && !(await visibilityScope(tx, actor)).all) {
+      } else if (assignee !== actor.membershipId && !seesAll) {
         // Only Owner and Admin see every record, so only they may list tasks that are neither theirs nor on one record.
         throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { assignee: "Choose your own tasks or a record." });
       }
@@ -161,6 +170,7 @@ export class Tasks {
           and(
             eq(tasks.workspaceId, actor.workspaceId),
             assignee ? eq(tasks.assigneeMembershipId, assignee) : undefined,
+            query.unassigned ? isNull(tasks.assigneeMembershipId) : seesAll ? undefined : isNotNull(tasks.assigneeMembershipId),
             target ? eq(targetColumn[target.type], target.id) : undefined,
             query.status ? eq(tasks.status, query.status) : undefined,
             query.priority ? eq(tasks.priority, query.priority) : undefined,
@@ -320,6 +330,9 @@ export class Tasks {
   addReminder(actor: ActorContext, taskId: string, input: { expectedVersion: number; remindAt: string }) {
     return this.changeReminders(actor, taskId, input.expectedVersion, async (tx, caller, task) => {
       if (task.status !== "PENDING") throw apiError(409, "TASK_NOT_PENDING", "Reopen this task to add a reminder.");
+      if (!task.assigneeMembershipId) {
+        throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { remindAt: "Assign this task first; reminders go to its assignee." });
+      }
       assertRemindAt(input.remindAt, "remindAt");
       const [held] = await tx
         .select({ count: sql<number>`count(*)::int` })
@@ -434,8 +447,9 @@ export class Tasks {
     }
   }
 
-  /** BR-ENG-014: the assignee, or anyone who can see the target. */
+  /** BR-ENG-014: the assignee, or anyone who can see the target; BR-ENG-021 for a task without an assignee. */
   private visibleTo(actor: ActorContext, row: TaskRow, names: TargetNames) {
+    if (!row.assigneeMembershipId && !seesUnassigned(actor)) return false;
     return row.assigneeMembershipId === actor.membershipId || names.visible(targetOf(row));
   }
 
@@ -453,7 +467,7 @@ export class Tasks {
       .from(tasks)
       .where(and(eq(tasks.workspaceId, caller.workspaceId), eq(tasks.id, taskId)))
       .for("update")) as TaskRow[];
-    if (!row) throw notFound();
+    if (!row || (!row.assigneeMembershipId && !seesUnassigned(caller))) throw notFound();
     if (row.assigneeMembershipId !== caller.membershipId) await assertTargetVisible(tx, caller, targetOf(row));
     return row;
   }
@@ -461,7 +475,7 @@ export class Tasks {
   private async views(actor: ActorContext, rows: TaskRow[], around: Surroundings): Promise<TaskView[]> {
     const people = await this.members.describeMembers(
       actor,
-      rows.flatMap((row) => [row.assigneeMembershipId, ...(row.createdByMembershipId ? [row.createdByMembershipId] : [])]),
+      rows.flatMap((row) => [row.assigneeMembershipId, row.createdByMembershipId]).filter((id) => id !== null),
     );
     return rows.map((row) => {
       const target = targetOf(row);
@@ -477,7 +491,7 @@ export class Tasks {
         target,
         targetName: around.names.nameOf(target),
         assigneeMembershipId: row.assigneeMembershipId,
-        assigneeName: people.get(row.assigneeMembershipId)?.name ?? "Unknown member",
+        assigneeName: row.assigneeMembershipId ? (people.get(row.assigneeMembershipId)?.name ?? "Unknown member") : null,
         createdByMembershipId: row.createdByMembershipId,
         createdByName: row.createdByMembershipId ? (people.get(row.createdByMembershipId)?.name ?? "Unknown member") : null,
         reminders: around.reminders.get(row.id) ?? [],

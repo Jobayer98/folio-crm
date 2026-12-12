@@ -1,4 +1,4 @@
-import { dealContacts, deals } from "@folio/database/schema/sales";
+import { dealContacts, dealHistory, deals } from "@folio/database/schema/sales";
 import { and, asc, desc, eq, exists, inArray, or, sql } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
 import { visibilityScope, type ActorContext } from "../tenancy/public.js";
@@ -96,4 +96,31 @@ export async function summaries(tx: Transaction, actor: ActorContext, dealIds: r
     );
   for (const row of rows) found.set(row.id, { id: row.id, restricted: false, title: row.title, archived: row.archivedAt !== null });
   return found;
+}
+
+/** A deal as one close as Won left it: the title and owner it has now, and when it was closed. */
+export interface WonDeal {
+  title: string;
+  ownerMembershipId: string | null;
+  closedAt: Date;
+}
+
+/**
+ * The close an `EVT-sales.deal-won.v1` event is about, or null when this workspace has no such close. For the system,
+ * which acts for nobody, so no visibility applies; the caller shows the result to no one.
+ */
+export async function wonDeal(tx: Transaction, workspaceId: string, dealId: string, historySequence: number): Promise<WonDeal | null> {
+  const [row] = await tx
+    .select({ title: deals.title, ownerMembershipId: deals.ownerMembershipId, closedAt: dealHistory.changedAt })
+    .from(dealHistory)
+    .innerJoin(deals, and(eq(deals.workspaceId, dealHistory.workspaceId), eq(deals.id, dealHistory.dealId)))
+    .where(
+      and(
+        eq(dealHistory.workspaceId, workspaceId),
+        eq(dealHistory.dealId, dealId),
+        eq(dealHistory.sequence, historySequence),
+        eq(dealHistory.kind, "WON"),
+      ),
+    );
+  return row ?? null;
 }

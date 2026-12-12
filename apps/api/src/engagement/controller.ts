@@ -126,6 +126,7 @@ export class EngagementController {
   @ApiQuery({ name: "dueFrom", required: false, schema: { type: "string", format: "date-time" } })
   @ApiQuery({ name: "priority", required: false, schema: { type: "string", enum: [...taskPriorities] } })
   @ApiQuery({ name: "status", required: false, schema: { type: "string", enum: [...taskStatuses] } })
+  @ApiQuery({ name: "unassigned", required: false, schema: { type: "string", enum: ["true"] } })
   @ApiQuery({ name: "assignee", required: false, schema: { type: "string", maxLength: 36 } })
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listTasks", summary: "List tasks" })

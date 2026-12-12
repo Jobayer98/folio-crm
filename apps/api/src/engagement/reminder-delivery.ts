@@ -147,7 +147,7 @@ export class ReminderDelivery implements OnModuleInit {
       return null;
     };
     if (task.status !== "PENDING") return cancel("task_finished");
-    const assignee = await memberActor(tx, { workspaceId }, task.assigneeMembershipId);
+    const assignee = task.assigneeMembershipId ? await memberActor(tx, { workspaceId }, task.assigneeMembershipId) : null;
     if (!assignee) return cancel("assignee_inactive");
     const target = targetOf(task);
     if (!(await describeTargets(tx, assignee, [target])).visible(target)) return cancel("target_not_visible");
