@@ -10,15 +10,16 @@
 
 	encode zstd gzip
 
-	# Security headers. A script CSP with nonces needs Next.js middleware support and is still open; this policy
-	# already blocks framing, plugins and foreign form targets.
+	# Security headers for answers that bring none of their own ("?"): the API's and Caddy's. The web app sends a
+	# stricter script policy with a nonce per page. One directive each: inside a shared block, one header already
+	# present would leave out all the others.
 	# HSTS is added for production after HTTPS is verified there.
+	header ?Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+	header ?X-Content-Type-Options "nosniff"
+	header ?Referrer-Policy "strict-origin-when-cross-origin"
+	header ?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	header ?Cross-Origin-Opener-Policy "same-origin"
 	header {
-		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
-		Cross-Origin-Opener-Policy "same-origin"
 		-Server
 		-X-Powered-By
 	}
@@ -35,8 +36,16 @@
 		reverse_proxy web:3000
 	}
 
+	# Access log without customer data: a list's search words are in the query string, and the Referer header repeats it.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp \?.* ""
+				request>headers delete
+				resp_headers delete
+			}
+		}
 	}
 }

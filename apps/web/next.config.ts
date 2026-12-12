@@ -4,8 +4,17 @@ import type { NextConfig } from "next";
 // build` and `next start`, including the browser tests, keep the default output.
 const standalone = process.env.NEXT_OUTPUT === "standalone";
 
+// The script policy needs a fresh nonce per response, so `proxy.ts` sets it; these are the same for every answer.
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+];
+
 const config: NextConfig = {
   poweredByHeader: false,
+  headers: async () => [{ source: "/:path*", headers: securityHeaders }],
   // Workspace pages are shells whose data the browser fetches, so a recently shown one can be reused at once; the
   // data keeps its own freshness rules. Without this every revisit waits for the server behind a skeleton.
   experimental: { staleTimes: { dynamic: 30 } },
