@@ -1773,3 +1773,25 @@ No change to any business rule.
 **Affected.** `apps/web` (`features/auth`, `features/setup`, onboarding and public pages), browser tests, `docs/ui-ux.md` §7, `apps/web/DESIGN.md`, WF-01 step 5.
 
 **Status.** Requested by the owner 2026-12-12; awaiting review.
+
+## D100 · Tuning by measurement, and what was left alone: M09-C04 · 2026-12-12
+
+**Context.** The requirements ask for 100 concurrent users and 100,000 records in a workspace, with standard calls under 300 ms at the 95th percentile. The specifications add targets of their own. All were proposals until measured.
+
+**Choice.**
+1. **The representative load** is 100 people with one action every 5 seconds each, about 25 requests a second, half of them in one full-size workspace. Reading makes three quarters of the actions. The mix is an assumption [OPEN until there are real users].
+2. **The audit log is read in exactly the order of its index** (`DESC NULLS LAST`). Before, PostgreSQL sorted the whole log for each page: 1.7 s with 1 million entries, now 0.04 s. No migration.
+3. **The context of a unit of work is set in one statement**, not one for each value.
+4. **The pool stays at 5 connections for each service.** Ten changed nothing at the representative load. They helped only at four times that load, where both missed the target, and each costs memory on a small server. `DB_POOL_MAX` can be raised without a release.
+5. **No index on the audit log's actor.** A member without any entry is the worst case and takes 0.12 s.
+6. **Search is not tuned further.** It is at its limit for an Owner of a full-size workspace (0.22 to 0.31 s). Indexes were tried in D94 and were not used.
+
+**Alternatives.** For item 2: a new index in the other direction, which every change would pay for. For item 4: 10 connections.
+
+**Trade-offs.** One process answers about 60 requests a second within the target on the measured laptop, twice the representative load. At 90 to 100 a second requests wait for one another.
+
+**Open.** All numbers are from a laptop that also ran the database, the load and other programs. They are measured again on the chosen server (D08). The 2 ms targets for the unit of work and the audit entry cannot be judged here, because one trip to PostgreSQL already takes 1.7 ms at the 95th percentile.
+
+**Affected.** Audit `list.ts`; Platform `database.ts`; `apps/api/benchmarks`.
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.

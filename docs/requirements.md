@@ -81,7 +81,7 @@ Sales keeps an append-only deal history with pipeline, stage, category, probabil
 
 ## Non-functional targets
 
-These are design targets, not yet measured. Load testing is in M09.
+Scale and speed were measured on a development laptop in M09 and met (D100); they are measured again on the production server. The others are design targets.
 
 | Area | Target |
 |---|---|

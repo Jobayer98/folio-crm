@@ -112,7 +112,7 @@ Settings → Audit log, Owner and Admin only. A table with time (workspace timez
 
 ## K. Non-functional
 
-Append adds one insert to the caller's transaction; proposed target under 2 ms p95. List: first page under 300 ms p95 for a workspace with 1 million entries (proposed; measured in M09).
+Append adds one insert to the caller's transaction; proposed target under 2 ms p95. List: first page under 300 ms p95 for a workspace with 1 million entries (proposed). Measured in M09 (D100): first page 37 ms; append 3.0 ms on a laptop where one trip to PostgreSQL takes 1.7 ms, to be judged on the production server.
 
 ## L. Testing
 

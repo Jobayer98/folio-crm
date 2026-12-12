@@ -115,7 +115,7 @@ Sales and lead conversion ([Sales](../modules/sales/specification.md), [Leads](.
 | TM-32 | T | Concurrent conversions or retries create two contacts or deals from one lead | Lead row lock, status check, scoped idempotency key | AC-LEA-019, AC-LEA-020 | Low |
 | TM-33 | T | A partial conversion leaves a contact without a converted lead, or an audit gap | One unit of work across Leads, Customers and Sales | AC-LEA-024, AC-SAL-032 | Low |
 | TM-34 | T | Concurrent moves or reorders corrupt history or board order | Lock order, version and neighbour checks, rebalance under lock | AC-SAL-020, AC-SAL-022, AC-SAL-023 | Low |
-| TM-35 | D | Lock contention or deadlocks on a busy pipeline block every member | Fixed lock order; bounded retry for safe operations; short lock timeout | AC-SAL-024 | Medium until load-tested in M09 |
+| TM-35 | D | Lock contention or deadlocks on a busy pipeline block every member | Fixed lock order; bounded retry for safe operations; short lock timeout | AC-SAL-024; load-tested in M09 (D100): 20 people moving deals on one board, no deadlock | Low |
 | TM-36 | T | A deal is pointed at another pipeline's stage, or a stage's category is changed to rewrite deal states | Composite foreign key; category immutable | AC-SAL-021, AC-SAL-004 | Low |
 | TM-37 | E | A Rep or Manager changes stage probabilities to inflate the forecast | `pipelines.manage` for Owner and Admin only | AC-SAL-005 | Low |
 | TM-38 | I | Board counts and sums reveal deals outside the viewer's scope | Aggregates over visible deals only | AC-SAL-027 | Low |
@@ -151,7 +151,7 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 | TM-54 | I | A tampered or replayed cursor reaches another workspace or filter | Cursor bound to workspace and fingerprint; scope re-applied each page | AC-ANL-012 | Low |
 | TM-55 | I | Search or report totals reveal hidden records | Owners apply scope; no counts in search; metrics over scope only | AC-ANL-016, AC-ANL-024 | Low |
 | TM-56 | E | A Manager reports on members outside their scope | Owner parameter checked against scope | AC-ANL-025 | Low |
-| TM-57 | D | Expensive filters, searches or long-period reports exhaust the server | Structural limits, 366-day periods, report rate limit, statement timeout | AC-ANL-003, AC-ANL-029, AC-ANL-030 | Medium until M09 load tests |
+| TM-57 | D | Expensive filters, searches or long-period reports exhaust the server | Structural limits, 366-day periods, report rate limit, statement timeout | AC-ANL-003, AC-ANL-029, AC-ANL-030; load-tested in M09 (D100) | Low; measured again on the production server |
 | TM-58 | I | A shared filter link shows the recipient someone else's data | Links carry the filter only; results use the recipient's scope | AC-ANL-013 | Low |
 
 ## 3e. Threats to workspace erasure

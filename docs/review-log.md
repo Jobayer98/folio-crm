@@ -3135,3 +3135,63 @@ Manual check: open `/register` and `/login` at full width and narrower than 900 
 Not verified: browsers other than Chromium; a real phone; screen readers.
 
 Manual check: register a new account, create a workspace and walk or skip the four steps; open `/forgot-password` and an invitation link.
+
+### 2026-12-12 · M09-C04 Load test and tuning, and the M09 milestone check (with D100) · DONE, approved in advance by the owner (D84)
+
+Built: `apps/api/benchmarks/load.mjs`, `platform.mjs` and the shared `dataset.mjs`. The TC-ANL-006 benchmark was run again.
+
+Measured on a laptop (Intel i5-8265U, 8 threads, 16 GB, Windows, PostgreSQL in Docker) that also ran the services, the load and other programs. One workspace held 100,000 records, 20,000 activities on one company, 5,000 open deals on one board and 1 million audit entries; 20 small workspaces stood beside it. Milliseconds.
+
+One person at a time, 30 rounds:
+
+| Question | p50 | p95 | p99 | Target (p95) |
+|---|---|---|---|---|
+| First page of leads, contacts, companies | 88, 96, 48 | 105, 123, 55 | 112, 243, 61 | 300 |
+| One lead, contact, company | 31, 37, 27 | 43, 56, 32 | 45, 68, 33 | 300 |
+| Contact duplicate hints | 27 | 33 | 35 | 150 |
+| Timeline of the busy company | 70 | 85 | 88 | 300 |
+| Board with 5,000 open deals | 78 | 107 | 108 | 500 |
+| Move a deal | 67 | 85 | 90 | 300 |
+| Convert a lead with a company and a deal | 68 | 79 | 79 | 500 |
+| Audit log, first page | 29 | 37 | 51 | 300 (was 1,702) |
+| Audit log, a member without entries | 99 | 124 | 129 | 300 |
+| Sign in | 118 | 157 | 167 | 1,000 |
+| Search as an Owner, three kinds of text | 223 to 258 | **299 to 306** | not recorded | 300 |
+| Dashboard, one year | 74 | 107 | not recorded | 800 |
+
+Many at once, 40 s each, alternating pool sizes on the same data, two rounds each:
+
+| Load | Requests a second | p95 with 5 connections | p95 with 10 |
+|---|---|---|---|
+| 100 people, an action every 5 s | 25 | 74, 70 | 83, 108 |
+| 100 people, an action every 2 s | 60 | 102, 89 | 323, 83 |
+| 200 people, an action every 2 s | 88 to 106 | 2,040, 1,173 | 771, 922 |
+
+No request failed in any of these runs. Twenty people moving deals on one board, one a second each: 355 moves and 4 version conflicts, p95 177 ms, no deadlock.
+
+Changed after measuring: the audit list uses its index; the transaction context takes one trip (empty unit of work p95 7.4 to 5.3 ms). The pool was left at 5.
+Missed: search for an Owner at the full size is at the limit (221 to 268 ms on a quieter machine in M08-C04). The 2 ms targets for the unit of work (5.3 ms) and the audit entry (3.0 ms) cannot be judged here, as one trip to PostgreSQL takes 1.7 ms.
+
+A first comparison of the pool sizes was thrown away: another session's tests ran at the same time and the machine became three times slower.
+
+**M09 milestone check**, at `076864d` in a clone of its own, because another session was changing files in this checkout:
+
+| Check | Result |
+|---|---|
+| Full suite, two files at a time | 589 of 589 (6 database, 583 others) |
+| `pnpm build`, `typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check` | Pass |
+| `pnpm audit --audit-level high` | 6 moderate, none high or critical |
+| Browser walk-through: 13 pages as Owner and Rep at 1440 and 375 px, a lead and a deal, sign in | No errors, no sideways scroll; a Rep sees own records only |
+
+Earlier runs of the suite failed and are explained: the other session replaced the web build during one; a clean-up tool deleted every empty file in the Windows Temp folder, where the clone then was, so the web app did not build in the next. Two failures were not environment only: the metrics test read readiness before the worker's first round had ended (test fixed), and the stop of a worker while Redis was frozen took longer than 12 s once. It then ended in 9.6 s in 10 of 10 tries; closing a queue now has a limit of its own. The 1-second phone skeleton passed in this run.
+
+After the suite, two visual fixes were made: list tables kept no border at their top corners, and a search hint was cut off in the middle of a letter. They were built and the corners were checked in the browser; the suite was not run again for them.
+
+Checklists:
+- Implementation: no dependency, migration or contract change. Each change has a measurement before and after.
+- Security: tenant context is still local to the transaction and set before any other statement (tenancy and platform suites pass). TM-35 and TM-57 are updated.
+- QA: a test reads the plan of the audit query and fails with the old order.
+
+Not verified: any number on a real server; a screen reader; browsers other than Chromium; a real mix of use, as the one tested is an assumption.
+
+Next step: M10-C01.
