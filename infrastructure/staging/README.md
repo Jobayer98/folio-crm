@@ -65,6 +65,20 @@ Images from before the worker became a service (M07) exit at once as `worker`: f
 
 If data was damaged, restore the pre-release dump with `pg_restore` (full procedure: deployment §6, rehearsed in M10).
 
+## Failed background work
+
+An event whose handler failed five times waits for an operator. On the server:
+
+```bash
+cd /opt/folio/infrastructure/staging
+sudo FOLIO_TAG=<sha> docker compose --env-file /etc/folio/staging.env exec worker \
+  node apps/api/dist/operations/events-command.js list
+sudo FOLIO_TAG=<sha> docker compose --env-file /etc/folio/staging.env exec worker \
+  node apps/api/dist/operations/events-command.js replay <event-id> <handler>
+```
+
+Fix the cause first, then replay. Replaying is safe to repeat and is recorded in the workspace's audit log.
+
 ## Known limits (M03-C05)
 
 - **Memory.** At idle the five containers used about 140 MiB in the local rehearsal; limits total 928 MiB plus 2 GiB swap. If the VM swaps heavily, move to `Standard_B2s` (4 GiB) by changing `SIZE` and recreating the VM, or resize it in the portal.

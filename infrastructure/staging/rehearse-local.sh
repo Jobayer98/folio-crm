@@ -119,6 +119,9 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 case "$delivered" in *new.person@example.test*) echo "verification email delivered" ;; *) echo "no verification email arrived"; compose logs --tail 20 worker; exit 1 ;; esac
+echo "== failed-event command in the worker container"
+compose exec -T worker node apps/api/dist/operations/events-command.js list | tee "$work/events"
+grep -q '^No failed events\.$' "$work/events"
 echo "== memory use"
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $(docker ps -q --filter "label=com.docker.compose.project=$project")
 echo "REHEARSAL PASSED"
