@@ -57,7 +57,19 @@ export async function startStack(t, database, { mail: withMail = false } = {}) {
   const stack = await environment.up();
   const cleanup = [() => stack.down({ removeVolumes: true })];
   t.after(async () => {
-    for (const step of cleanup.reverse()) await step();
+    // Every step runs, and one that never ends is named: otherwise the file would hang without a word.
+    const stuck = [];
+    for (const step of cleanup.reverse()) {
+      let timer;
+      const limit = new Promise((resolve) => {
+        timer = setTimeout(() => resolve("stuck"), 60_000);
+      });
+      const outcome = await Promise.race([Promise.resolve().then(step).catch((error) => error), limit]);
+      clearTimeout(timer);
+      if (outcome === "stuck") stuck.push(`never ended: ${step}`);
+      else if (outcome instanceof Error) stuck.push(`${step}: ${outcome.message}`);
+    }
+    if (stuck.length) throw new Error(`Cleanup failed. ${stuck.join("; ")}`);
   });
   const postgres = stack.getContainer("postgres-1");
   const redis = stack.getContainer("redis-1");
@@ -78,6 +90,8 @@ export async function startStack(t, database, { mail: withMail = false } = {}) {
     const client = new pg.Client({
       host: process.env.PGHOST, port: Number(process.env.PGPORT), database, user, password,
     });
+    // A test may cut connections on purpose; a query on a lost one still fails.
+    client.on("error", () => {});
     await client.connect();
     cleanup.push(() => client.end());
     return client;

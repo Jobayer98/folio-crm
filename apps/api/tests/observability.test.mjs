@@ -230,6 +230,8 @@ test("Logs, metrics and traces of the running services", async (t) => {
 
     process.env.WORKER_HEALTH_PORT = "0";
     const worker = await startWorker({ relayIntervalMs: 100, retryBaseMs: 10 });
+    // Also when a check below fails: a worker left running would keep this process alive for ever.
+    t.after(() => worker.close().catch(() => {}));
     const scrape = async () => (await fetch(`http://127.0.0.1:${worker.healthPort()}/metrics`)).text();
     let text = "";
     for (let i = 0; i < 100 && !/folio_outbox_pending\{service="worker"\} 0/.test(text); i += 1) {
@@ -241,6 +243,10 @@ test("Logs, metrics and traces of the running services", async (t) => {
     assert.match(text, /folio_queue_waiting\{[^}]*queue="events"[^}]*\} \d+/);
     assert.match(text, /folio_queue_oldest_waiting_seconds\{[^}]*queue="jobs"[^}]*\} 0/);
     assert.match(text, /folio_ready\{service="worker"\} 1/);
+    const handled = () => lines.find((l) => l.msg === "Event handled.");
+    for (let i = 0; i < 100 && !handled(); i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(handled()?.service, "worker", "the worker's lines name it");
+    assert.ok(handled().eventId);
     for (const handler of worker.get(EventHandlers).all()) assert.ok(text.includes(`handler="${handler.name}"`), `${handler.name} starts at zero`);
 
     // A gauge whose source fails has no value, instead of an old or a false one.
