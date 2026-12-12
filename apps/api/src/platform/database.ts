@@ -122,17 +122,21 @@ export class Database implements OnApplicationShutdown {
       }
       return work(outer.tx);
     }
+    // All values in one statement: every request pays for each trip to PostgreSQL.
+    const settings = (
+      [
+        ["app.workspace_id", context.workspaceId],
+        ["app.user_id", context.userId],
+        ["app.invitation_token_hash", context.invitationTokenHash],
+        ["app.event_id", context.eventId],
+        ["app.system_job", context.systemJob],
+      ] as const
+    ).flatMap(([name, value]) => (value ? [sql`set_config(${name}, ${value}, true)`] : []));
     for (let attempt = 1; ; attempt += 1) {
       const callbacks: Unit["afterCommit"] = [];
       try {
         const result = await this.pool.db.transaction(async (tx) => {
-          if (context.workspaceId) await tx.execute(sql`select set_config('app.workspace_id', ${context.workspaceId}, true)`);
-          if (context.userId) await tx.execute(sql`select set_config('app.user_id', ${context.userId}, true)`);
-          if (context.invitationTokenHash) {
-            await tx.execute(sql`select set_config('app.invitation_token_hash', ${context.invitationTokenHash}, true)`);
-          }
-          if (context.eventId) await tx.execute(sql`select set_config('app.event_id', ${context.eventId}, true)`);
-          if (context.systemJob) await tx.execute(sql`select set_config('app.system_job', ${context.systemJob}, true)`);
+          if (settings.length > 0) await tx.execute(sql`select ${sql.join(settings, sql`, `)}`);
           return this.units.run({ tx, context, afterCommit: callbacks }, () => work(tx));
         });
         for (const callback of callbacks) {

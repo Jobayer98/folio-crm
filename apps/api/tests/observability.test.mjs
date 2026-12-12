@@ -234,7 +234,9 @@ test("Logs, metrics and traces of the running services", async (t) => {
     t.after(() => worker.close().catch(() => {}));
     const scrape = async () => (await fetch(`http://127.0.0.1:${worker.healthPort()}/metrics`)).text();
     let text = "";
-    for (let i = 0; i < 100 && !/folio_outbox_pending\{service="worker"\} 0/.test(text); i += 1) {
+    // The worker counts as ready once the round that empties the outbox has ended, a moment after the outbox is empty.
+    const settled = () => /folio_outbox_pending\{service="worker"\} 0/.test(text) && /folio_ready\{service="worker"\} 1/.test(text);
+    for (let i = 0; i < 100 && !settled(); i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 100));
       text = await scrape();
     }
