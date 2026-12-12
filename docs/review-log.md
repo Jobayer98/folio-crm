@@ -2895,3 +2895,29 @@ Manual test: open Leads as Owner, choose Add filter, set Status "is any of" New 
 
 Not verified: speed with 100,000 records (M08-C04 and M09-C04); screen readers; browsers other than Chromium.
 Next step: M08-C02.
+
+### 2026-12-12 · M08-C02 Global search (with D92) · DONE, approved in advance by the owner (D84)
+
+Summary: The header has a search over leads, contacts, companies and deals. It opens with a click or Ctrl+K, shows at most 10 of each kind, and can be used with the keyboard alone. Each member finds only records they can see.
+
+Files changed:
+- New: `apps/web/features/analytics/global-search.tsx`, `apps/api/tests/{search,search-browser}.test.mjs`.
+- Updated: `search()` and the shared text match in Leads, Contacts, Companies and Deals; Platform `query`; Analytics `controller` and `types`; the analytics contract and generated files; the app header and its loading placeholder.
+
+Migration: none. No dependency added.
+
+Checklists:
+- Implementation: contract first; each context searches its own records; lists and global search use the same fields and the same matching.
+- Security: workspace and visibility come first; archived records are left out; no total and no sign of more; the text is sent in the body, so it does not reach addresses or access logs; `%`, `_` and `\` are literal; Origin and CSRF proof required.
+- QA: 1, 2, 100 and 101 characters; emoji; broken text; wrong types and extra fields; 15 matches of which 4 are visible; another workspace; archived records; loading, failure and retry; an older answer arriving after a newer one; markup; a form already open; 320 to 1440 px.
+
+Checks:
+- `node --test apps/api/tests/search.test.mjs` (TC-ANL-004, AC-ANL-014 to 017 and 035) with `query`, `leads`, `contacts`, `companies` and `deals` → 91/91.
+- `node --test` on `search-browser` (TC-ANL-008, AC-ANL-034), `shell`, `session-loading`, `loading-states`, `tenancy` and `home` browser tests → 57/57. After a last width change in the header, `search-browser` and `shell` passed again.
+- `pnpm lint`, `pnpm typecheck`, `pnpm architecture:check`, `pnpm api:lint`, `pnpm api:check`, `pnpm docs:check` → exit 0. `pnpm api:diff HEAD` → no breaking change.
+- Screenshots at 320, 768 and 1440 px were looked at by hand.
+
+Manual test: press Ctrl+K, type two letters of a name, move with the arrow keys and press Enter.
+
+Not verified: speed with 100,000 records (M08-C04); screen readers; ⌘K on a Mac.
+Next step: M08-C03.
