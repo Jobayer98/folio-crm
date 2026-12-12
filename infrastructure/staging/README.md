@@ -10,7 +10,7 @@ The owner runs every step here. Nothing deploys automatically, and each deploy a
 
 | File | Purpose |
 |---|---|
-| `compose.yaml` | PostgreSQL, Redis, API, web and Caddy on a private network; one-off `migrate`, `worker` and `operator` jobs (profile `tools`). Only Caddy publishes ports |
+| `compose.yaml` | PostgreSQL, Redis, API, worker, web and Caddy on a private network; one-off `migrate` and `operator` jobs (profile `tools`). Only Caddy publishes ports |
 | `Caddyfile` | HTTPS with automatic certificates, security headers, `/api` to the API, everything else to the web app |
 | `staging.env.example` | Every setting and secret. On the server it lives at `/etc/folio/staging.env` (root, mode 600) |
 | `cloud-init.yaml` | First boot: Docker, 2 GiB swap, key-only SSH, automatic security updates |
@@ -58,8 +58,10 @@ Redeploy the previous images. The schema is never rolled back (deployment §4):
 
 ```sh
 cd /opt/folio/infrastructure/staging
-sudo FOLIO_TAG=<previous sha> docker compose --env-file /etc/folio/staging.env up -d --wait api web caddy
+sudo FOLIO_TAG=<previous sha> docker compose --env-file /etc/folio/staging.env up -d --wait api worker web caddy
 ```
+
+Images from before the worker became a service (M07) exit at once as `worker`: for those, leave `worker` out and run `docker compose ... stop worker`.
 
 If data was damaged, restore the pre-release dump with `pg_restore` (full procedure: deployment §6, rehearsed in M10).
 
@@ -68,6 +70,6 @@ If data was damaged, restore the pre-release dump with `pg_restore` (full proced
 - **Memory.** At idle the five containers used about 140 MiB in the local rehearsal; limits total 928 MiB plus 2 GiB swap. If the VM swaps heavily, move to `Standard_B2s` (4 GiB) by changing `SIZE` and recreating the VM, or resize it in the portal.
 - **Backups.** Pre-release dumps stay on the server. Nightly encrypted off-site backups and the restore drill arrive in M10, after the backup storage is chosen (D48 open item).
 - **Email.** Sign-up and password reset are refused until the email provider (D11, M07), which is why the operator command exists.
-- **Worker.** It runs as a one-off start-up check until it has jobs (M07).
+- **Worker.** It runs as a service and is healthy only while its relay runs and PostgreSQL and Redis answer. A server set up before M07 needs `RELAY_DB_PASSWORD` in `/etc/folio/staging.env` before the next release; `deploy.sh` then creates the role.
 - **Content Security Policy.** It blocks framing, plugins and foreign form targets; a script policy with nonces is open for the M09 security review. HSTS is added for production.
 - **Build context.** The image build uses the working tree, including the uncommitted `pnpm-workspace.yaml`. `deploy.sh` refuses any other uncommitted change.

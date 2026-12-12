@@ -29,7 +29,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?set MIGRATION_PASSWORD}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
-    # Sized for 1 GiB: connection budget = API pool 5 + worker 5 + reserve 5, well under 30.
+      RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?set RELAY_DB_PASSWORD}
+    # Sized for 1 GiB: connection budget = API pool 5 + worker 5 + relay 2 + reserve 5, well under 30.
     command:
       - postgres
       - -c
@@ -45,6 +46,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ../postgres/init.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
+      - ../postgres/relay-role.sql:/docker-entrypoint-initdb.d/20-relay-role.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d \"$$POSTGRES_DB\""]
       interval: 5s
@@ -129,18 +131,17 @@ services:
       redis: { condition: service_healthy }
     mem_limit: 256m
 
-  # No jobs yet: the worker validates its configuration and exits 0, so it runs as a one-off start-up check
-  # (docker compose ... run --rm worker).
+  # Publishes outbox events and runs background jobs. Its health port stays on the internal network.
   worker:
     <<: *app
     image: folio-server:${FOLIO_TAG:?set FOLIO_TAG}
-    profiles: [tools]
-    restart: "no"
     command: ["node", "apps/worker/dist/main.js"]
     environment:
       <<: *database
       NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=128
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+      RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?set RELAY_DB_PASSWORD}
       DB_POOL_MAX: "5"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
@@ -148,7 +149,15 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    # Running jobs finish before the process stops.
+    stop_grace_period: 30s
+    mem_limit: 192m
 
   web:
     <<: *app

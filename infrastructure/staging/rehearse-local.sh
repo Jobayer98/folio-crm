@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Local rehearsal of the staging stack: the same images, Compose file and Caddyfile as staging, served at
-# https://localhost:8443 with Caddy's internal CA. Builds the images, migrates, runs the worker check, creates the
+# https://localhost:8443 with Caddy's internal CA. Builds the images, migrates, creates the
 # smoke account with the operator command, starts the stack, runs the smoke tests, and checks trusted-proxy handling through Caddy.
 # Uses throwaway secrets and removes everything afterwards (KEEP=1 keeps the stack running).
 set -euo pipefail
@@ -21,6 +21,7 @@ PGDATABASE=folio
 POSTGRES_PASSWORD=$(secret)
 MIGRATION_PASSWORD=$(secret)
 APP_DB_PASSWORD=$(secret)
+RELAY_DB_PASSWORD=$(secret)
 REDIS_PASSWORD=$(secret)
 SMOKE_NAME=Smoke Test
 SMOKE_EMAIL=smoke@example.test
@@ -38,17 +39,17 @@ docker build -q -f "$root/infrastructure/docker/Dockerfile" --target server -t f
 docker build -q -f "$root/infrastructure/docker/Dockerfile" --target web -t folio-web:rehearsal "$root" >/dev/null
 echo "== database and queue"
 compose up -d --wait postgres redis
+echo "== relay role again, as a release does on an existing database"
+compose exec -T postgres sh -c 'psql -q -U postgres -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/20-relay-role.sql'
 echo "== migrations (one-off job)"
 compose run --rm migrate
 echo "== migrations again (idempotent)"
 compose run --rm migrate
-echo "== worker start-up check"
-compose run --rm worker
 echo "== smoke account (operator command), twice"
 compose run --rm operator create-smoke-account
 compose run --rm operator create-smoke-account
-echo "== application and HTTPS front door"
-compose up -d --wait api web caddy
+echo "== application, worker and HTTPS front door"
+compose up -d --wait api worker web caddy
 compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$work/root.crt" >/dev/null
 echo "== published ports: only Caddy"
 published=$(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.Names}} {{.Ports}}' | grep -- '->' | awk '{print $1}' | tr '\n' ' ')
