@@ -23,7 +23,7 @@ import { leads } from "@folio/database/schema/leads";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { assertReusable, createForConversion, hintPhone } from "../customers/public.js";
-import { Database, apiError, compileQuery, idempotent, notFound, parseQuery, type Transaction } from "../platform/public.js";
+import { Database, apiError, compileQuery, idempotent, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { createDealForConversion } from "../sales/public.js";
 import {
   MemberDirectory,
@@ -144,16 +144,9 @@ const sortValue: Record<LeadSort, SQL<string>> = {
   updatedAt: sql<string>`to_char(${leads.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
 };
 
-/** `%`, `_` and `\` match literally (BR-ANL-006). */
-const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-const textSearch = (q: string): SQL | undefined =>
-  or(
-    sql`${leads.firstName} ilike ${likePattern(q)}`,
-    sql`${leads.lastName} ilike ${likePattern(q)}`,
-    sql`concat_ws(' ', ${leads.firstName}, ${leads.lastName}) ilike ${likePattern(q)}`,
-    sql`${leads.companyName} ilike ${likePattern(q)}`,
-    sql`${leads.email} ilike ${likePattern(q)}`,
-  );
+/** What a text search looks through. */
+const searched = [sql`${leads.firstName}`, sql`${leads.lastName}`, sql`concat_ws(' ', ${leads.firstName}, ${leads.lastName})`, sql`${leads.companyName}`, sql`${leads.email}`];
+const textSearch = (q: string): SQL => textMatch(q, searched).contains;
 
 /**
  * Leads. Every statement runs in the workspace's unit of work, so RLS confines it to that workspace; visibility follows
@@ -266,6 +259,27 @@ export class Leads {
       return { compiled, rows: found, total: counted?.total ?? 0 };
     });
     return { data: await this.views(actor, rows.slice(0, query.limit)), nextCursor: compiled.nextCursor(rows), total };
+  }
+
+  /**
+   * At most `limit` visible active leads matching the text: those where it starts a field first, then the most
+   * recently updated. No count, so a member never learns that there are others.
+   */
+  async search(actor: ActorContext, text: string, limit: number): Promise<SearchHit[]> {
+    const match = textMatch(text, searched);
+    const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      return tx
+        .select(columns)
+        .from(leads)
+        .where(and(eq(leads.workspaceId, actor.workspaceId), inScope(scope), isNull(leads.archivedAt), match.contains))
+        .orderBy(desc(match.starts), desc(leads.updatedAt), asc(leads.id))
+        .limit(limit);
+    });
+    return (rows as LeadRow[]).map((row) => {
+      const title = leadName(row);
+      return { id: row.id, title, detail: [row.companyName, row.email, row.phone].find((value) => value && value !== title) ?? null };
+    });
   }
 
   async get(actor: ActorContext, leadId: string) {

@@ -11,11 +11,11 @@ import {
 import { companies } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { Database, apiError, compileQuery, notFound, parseQuery, type Transaction } from "../platform/public.js";
+import { Database, apiError, compileQuery, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { companyFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
-import { chooseOwner, currentCaller, forbidden, likePattern, member, prefixPattern, storedPhone } from "./records.js";
+import { chooseOwner, currentCaller, forbidden, member, prefixPattern, storedPhone } from "./records.js";
 
 const DEFAULT_PAGE = 25;
 
@@ -77,8 +77,9 @@ const versionConflict = () =>
 const inScope = (scope: VisibilityScope): SQL | undefined =>
   scope.all ? undefined : inArray(companies.ownerMembershipId, scope.membershipIds);
 
-const textSearch = (q: string): SQL | undefined =>
-  or(sql`${companies.name} ilike ${likePattern(q)}`, sql`${companies.domain} ilike ${likePattern(q)}`);
+/** What a text search looks through. */
+const searched = [sql`${companies.name}`, sql`${companies.domain}`];
+const textSearch = (q: string): SQL => textMatch(q, searched).contains;
 
 const sortColumn: Record<CompanySort, SQL> = {
   name: sql`lower(${companies.name})`,
@@ -193,6 +194,24 @@ export class Companies {
       return { compiled, rows: found, total: counted?.total ?? 0 };
     });
     return { data: await this.views(actor, rows.slice(0, query.limit)), nextCursor: compiled.nextCursor(rows), total };
+  }
+
+  /**
+   * At most `limit` visible active companies matching the text: those where it starts a field first, then the most
+   * recently updated. No count, so a member never learns that there are others.
+   */
+  async search(actor: ActorContext, text: string, limit: number): Promise<SearchHit[]> {
+    const match = textMatch(text, searched);
+    const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      return tx
+        .select({ id: companies.id, title: companies.name, detail: companies.domain })
+        .from(companies)
+        .where(and(eq(companies.workspaceId, actor.workspaceId), inScope(scope), isNull(companies.archivedAt), match.contains))
+        .orderBy(desc(match.starts), desc(companies.updatedAt), asc(companies.id))
+        .limit(limit);
+    });
+    return rows;
   }
 
   async get(actor: ActorContext, companyId: string) {

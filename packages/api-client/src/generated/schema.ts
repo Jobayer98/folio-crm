@@ -1488,6 +1488,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search visible leads, contacts, companies and deals
+         * @description Workspace-scoped read for leads.read, contacts.read, companies.read and deals.read, sent as POST so that the text stays out of addresses and logs; it needs the configured Origin and CSRF proof. It changes nothing and can be repeated. q is 2 to 100 characters after trimming; case does not matter, and %, _ and \ match literally. Leads are searched by name, company name and email, contacts by name and email, companies by name and domain, deals by title. Each list holds at most 10 active records the viewer can see: those where q starts a field first, then the most recently updated. Nothing says whether there are more. detail tells records with the same title apart: a company name, email or domain, or a deal's stage.
+         */
+        post: operations["searchRecords"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2671,6 +2691,24 @@ export interface components {
              */
             archived: "false" | "true" | "all";
             q?: string;
+        };
+        SearchInput: {
+            q: string;
+        };
+        SearchResult: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            detail: string | null;
+        };
+        SearchResults: {
+            leads: components["schemas"]["SearchResult"][];
+            contacts: components["schemas"]["SearchResult"][];
+            companies: components["schemas"]["SearchResult"][];
+            deals: components["schemas"]["SearchResult"][];
+        };
+        SearchResponse: {
+            data: components["schemas"]["SearchResults"];
         };
     };
     responses: {
@@ -7141,6 +7179,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DealListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    searchRecords: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "q": "sam"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SearchInput"];
+            };
+        };
+        responses: {
+            /** @description The matches by kind. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

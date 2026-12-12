@@ -62,7 +62,7 @@ export function openapi(app: INestApplication) {
     .addTag("leads", "Leads: capture, assignment, status changes and conversion inside a workspace.")
     .addTag("sales", "Sales: pipelines, stages and deals inside a workspace.")
     .addTag("engagement", "Engagement: logged activities, record timelines, tasks and reminders inside a workspace.")
-    .addTag("analytics", "Analytics: filters over visible records inside a workspace.")
+    .addTag("analytics", "Analytics: filters and search over visible records inside a workspace.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -84,7 +84,7 @@ export function openapi(app: INestApplication) {
     "ConvertContactFields", "ConvertCompanyFields", "ConvertContactChoice", "ConvertCompanyChoice", "ConvertDealInput",
     "ConvertLeadInput", "ActivityTarget", "LogActivityInput", "UpdateActivityInput", "CreateTaskInput", "UpdateTaskInput",
     "TaskTransitionInput", "ReminderInput", "FilterLeaf", "FilterInnerGroup", "FilterMiddleGroup", "FilterGroup", "SortKey",
-    "RecordQueryInput",
+    "RecordQueryInput", "SearchInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;

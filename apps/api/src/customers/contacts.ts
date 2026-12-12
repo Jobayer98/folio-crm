@@ -14,7 +14,7 @@ import {
 import { companies, contacts } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { Database, apiError, compileQuery, notFound, parseQuery, referencedIds, type Transaction } from "../platform/public.js";
+import { Database, apiError, compileQuery, notFound, parseQuery, referencedIds, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { contactFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
@@ -24,7 +24,6 @@ import {
   databaseError,
   forbidden,
   hintPhone,
-  likePattern,
   member,
   storedPhone,
 } from "./records.js";
@@ -124,13 +123,9 @@ const sortValue: Record<ContactSort, SQL<string>> = {
   updatedAt: sql<string>`to_char(${contacts.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
 };
 
-const textSearch = (q: string): SQL | undefined =>
-  or(
-    sql`${contacts.firstName} ilike ${likePattern(q)}`,
-    sql`${contacts.lastName} ilike ${likePattern(q)}`,
-    sql`${fullName} ilike ${likePattern(q)}`,
-    sql`${contacts.email} ilike ${likePattern(q)}`,
-  );
+/** What a text search looks through. */
+const searched = [sql`${contacts.firstName}`, sql`${contacts.lastName}`, fullName, sql`${contacts.email}`];
+const textSearch = (q: string): SQL => textMatch(q, searched).contains;
 
 /** Runs a write and turns a race on the active-email index into 409 EMAIL_IN_USE. */
 async function guardEmail<T>(write: () => Promise<T>): Promise<T> {
@@ -252,6 +247,27 @@ export class Contacts {
       return { compiled, rows: found, total: counted?.total ?? 0, links };
     });
     return { data: await this.views(actor, rows.slice(0, query.limit), links), nextCursor: compiled.nextCursor(rows), total };
+  }
+
+  /**
+   * At most `limit` visible active contacts matching the text: those where it starts a field first, then the most
+   * recently updated. No count, so a member never learns that there are others.
+   */
+  async search(actor: ActorContext, text: string, limit: number): Promise<SearchHit[]> {
+    const match = textMatch(text, searched);
+    const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      return tx
+        .select({ id: contacts.id, firstName: contacts.firstName, lastName: contacts.lastName, email: contacts.email })
+        .from(contacts)
+        .where(and(eq(contacts.workspaceId, actor.workspaceId), inScope(scope), isNull(contacts.archivedAt), match.contains))
+        .orderBy(desc(match.starts), desc(contacts.updatedAt), asc(contacts.id))
+        .limit(limit);
+    });
+    return rows.map(({ id, email, ...name }) => {
+      const title = contactName(name);
+      return { id, title: title || email || "Unnamed contact", detail: title ? email : null };
+    });
   }
 
   async get(actor: ActorContext, contactId: string) {

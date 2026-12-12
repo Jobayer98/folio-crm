@@ -1,16 +1,16 @@
 import { Controller, Get, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import { ApiBody, ApiExtraModels, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
-import { filterableEntities, type FieldDescriptor, type FilterableEntity } from "@folio/contracts/analytics";
+import { filterableEntities, searchLimits, searchText, type FieldDescriptor, type FilterableEntity } from "@folio/contracts/analytics";
 import type { Request } from "express";
 import { CompanyListResponse, ContactListResponse, CustomerQueries } from "../customers/public.js";
 import { LeadListResponse, LeadQueries } from "../leads/public.js";
-import { commandOperation, errors, noQuery, notFound, readOperation, uuidParam } from "../platform/public.js";
+import { apiError, commandOperation, errors, noQuery, notFound, readOperation, uuidParam } from "../platform/public.js";
 import { DealListResponse, SalesQueries } from "../sales/public.js";
 import { RequirePermission, actorOf } from "../tenancy/public.js";
-import { FieldDescriptorsResponse, FilterInnerGroup, FilterLeaf, FilterMiddleGroup, RecordQueryInput } from "./types.js";
+import { FieldDescriptorsResponse, FilterInnerGroup, FilterLeaf, FilterMiddleGroup, RecordQueryInput, SearchInput, SearchResponse } from "./types.js";
 
 /**
- * Filters over records. Every route runs the workspace pipeline first; the queries are reads, sent as POST for their
+ * Filters over records, and search across them. Every route runs the workspace pipeline first; the queries are reads, sent as POST for their
  * body, so they need the Origin and CSRF proof like any POST. The owning context validates and runs each query inside
  * the member's visibility.
  */
@@ -99,5 +99,36 @@ export class AnalyticsController {
   queryDeals(@Req() req: Request) {
     noQuery(req);
     return this.sales.query(actorOf(req), req.body);
+  }
+
+  @Post("search")
+  @RequirePermission("leads.read", "contacts.read", "companies.read", "deals.read")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "searchRecords", summary: "Search visible leads, contacts, companies and deals" })
+  @ApiBody({ type: SearchInput })
+  @ApiOkResponse({ type: SearchResponse })
+  @errors(400, 401, 403, 404, 413, 503)
+  async search(@Req() req: Request): Promise<SearchResponse> {
+    noQuery(req);
+    const body: unknown = req.body;
+    const fields = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+    const text = Object.keys(fields).every((key) => key === "q") ? searchText(fields.q) : null;
+    if (text === null) {
+      const message = `Enter ${searchLimits.minLength} to ${searchLimits.maxLength} characters.`;
+      throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { q: message });
+    }
+    const actor = actorOf(req);
+    const { perType } = searchLimits;
+    // One after the other, so that one person typing holds a single database connection.
+    return {
+      data: {
+        leads: await this.leads.search(actor, text, perType),
+        contacts: await this.customers.searchContacts(actor, text, perType),
+        companies: await this.customers.searchCompanies(actor, text, perType),
+        deals: await this.sales.search(actor, text, perType),
+      },
+    };
   }
 }

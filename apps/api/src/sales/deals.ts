@@ -17,7 +17,7 @@ import { dealContacts, dealHistory, deals, pipelineStages, pipelines } from "@fo
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
 import { assertVisible, summaries, type CustomerSummary } from "../customers/public.js";
-import { Database, apiError, compileQuery, currentRequestId, notFound, outbox, parseQuery, referencedIds, type Transaction } from "../platform/public.js";
+import { Database, apiError, compileQuery, currentRequestId, notFound, outbox, parseQuery, referencedIds, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import {
   MemberDirectory,
   assertActiveMember,
@@ -132,9 +132,9 @@ const invalidInput = (field: string, message: string) =>
   apiError(400, "INVALID_INPUT", "Check the details and try again.", { [field]: message });
 const member = (caller: ActorContext): AuditActor => ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId });
 const now = sql`statement_timestamp()`;
-/** `%`, `_` and `\` match literally (BR-ANL-006). */
-const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-const textSearch = (q: string): SQL => sql`${deals.title} ilike ${likePattern(q)}`;
+/** What a text search looks through. */
+const searched = [sql`${deals.title}`];
+const textSearch = (q: string): SQL => textMatch(q, searched).contains;
 /** An amount as PostgreSQL stores it (numeric(18,2)), so "1500" and "1500.00" compare equal. */
 const storedAmount = (value: string) => {
   const [whole, fraction = ""] = value.split(".");
@@ -283,6 +283,25 @@ export class Deals {
       return { compiled, rows: found, total: counted?.total ?? 0, loaded: await this.load(tx, caller, found.slice(0, query.limit)) };
     });
     return { data: await this.views(actor, loaded), nextCursor: compiled.nextCursor(rows), total };
+  }
+
+  /**
+   * At most `limit` visible active deals matching the text: those where it starts a field first, then the most
+   * recently updated. No count, so a member never learns that there are others.
+   */
+  async search(actor: ActorContext, text: string, limit: number): Promise<SearchHit[]> {
+    const match = textMatch(text, searched);
+    const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await visibilityScope(tx, actor);
+      return tx
+        .select({ id: deals.id, title: deals.title, detail: pipelineStages.name })
+        .from(deals)
+        .innerJoin(pipelineStages, eq(pipelineStages.id, deals.stageId))
+        .where(and(eq(deals.workspaceId, actor.workspaceId), inScope(scope), isNull(deals.archivedAt), match.contains))
+        .orderBy(desc(match.starts), desc(deals.updatedAt), asc(deals.id))
+        .limit(limit);
+    });
+    return rows;
   }
 
   async get(actor: ActorContext, dealId: string) {

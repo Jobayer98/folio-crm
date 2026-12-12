@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { fieldTypes, filterLimits, filterOperators } from "@folio/contracts/analytics";
+import { fieldTypes, filterLimits, filterOperators, searchLimits } from "@folio/contracts/analytics";
 
 const text = { type: String } as const;
 
@@ -57,4 +57,23 @@ export class RecordQueryInput {
   @ApiPropertyOptional({ type: "integer", minimum: 1, maximum: 10000 }) page?: number;
   @ApiPropertyOptional({ type: String, enum: ["false", "true", "all"], default: "false" }) archived?: string;
   @ApiPropertyOptional({ type: String, minLength: 1, maxLength: 100 }) q?: string;
+}
+
+export class SearchInput {
+  @ApiProperty({ type: String, minLength: searchLimits.minLength, maxLength: searchLimits.maxLength }) q!: string;
+}
+export class SearchResult {
+  @ApiProperty({ type: String, format: "uuid" }) id!: string;
+  @ApiProperty(text) title!: string;
+  @ApiProperty({ type: String, nullable: true }) detail!: string | null;
+}
+const hits = { type: () => SearchResult, isArray: true, maxItems: searchLimits.perType } as const;
+export class SearchResults {
+  @ApiProperty(hits) leads!: SearchResult[];
+  @ApiProperty(hits) contacts!: SearchResult[];
+  @ApiProperty(hits) companies!: SearchResult[];
+  @ApiProperty(hits) deals!: SearchResult[];
+}
+export class SearchResponse {
+  @ApiProperty({ type: SearchResults }) data!: SearchResults;
 }

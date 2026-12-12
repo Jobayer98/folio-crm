@@ -242,3 +242,52 @@ queryDeals:
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+searchRecords:
+  post:
+    tags: [analytics]
+    operationId: searchRecords
+    summary: Search visible leads, contacts, companies and deals
+    description: >-
+      Workspace-scoped read for leads.read, contacts.read, companies.read and deals.read, sent as POST so that the text
+      stays out of addresses and logs; it needs the configured Origin and CSRF proof. It changes nothing and can be
+      repeated. q is 2 to 100 characters after trimming; case does not matter, and %, _ and \ match literally. Leads
+      are searched by name, company name and email, contacts by name and email, companies by name and domain, deals by
+      title. Each list holds at most 10 active records the viewer can see: those where q starts a field first, then
+      the most recently updated. Nothing says whether there are more. detail tells records with the same title apart:
+      a company name, email or domain, or a deal's stage.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SearchInput"}
+          example: {q: sam}
+    responses:
+      "200":
+        description: The matches by kind.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SearchResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

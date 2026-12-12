@@ -22,7 +22,9 @@ export {
   describeFields,
   parseQuery,
   referencedIds,
+  textMatch,
   type CompileContext,
   type CompiledQuery,
   type QueryField,
+  type SearchHit,
 } from "./query.js";

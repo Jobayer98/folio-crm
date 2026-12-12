@@ -101,3 +101,29 @@ RecordQueryInput:
     page: {type: integer, minimum: 1, maximum: 10000}
     archived: {type: string, enum: ["false", "true", all], default: "false"}
     q: {type: string, minLength: 1, maxLength: 100}
+SearchInput:
+  type: object
+  additionalProperties: false
+  required: [q]
+  properties:
+    q: {type: string, minLength: 2, maxLength: 100}
+SearchResult:
+  type: object
+  required: [id, title, detail]
+  properties:
+    id: {type: string, format: uuid}
+    title: {type: string}
+    detail: {type: string, nullable: true}
+SearchResults:
+  type: object
+  required: [leads, contacts, companies, deals]
+  properties:
+    leads: {type: array, maxItems: 10, items: {$ref: "#/SearchResult"}}
+    contacts: {type: array, maxItems: 10, items: {$ref: "#/SearchResult"}}
+    companies: {type: array, maxItems: 10, items: {$ref: "#/SearchResult"}}
+    deals: {type: array, maxItems: 10, items: {$ref: "#/SearchResult"}}
+SearchResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/SearchResults"}

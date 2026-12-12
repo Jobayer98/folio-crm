@@ -197,6 +197,16 @@ export function checkQuery(raw: unknown, fields: readonly FieldDescriptor[]): Re
   return { filter, sort, limit, cursor: raw.cursor, page, archived, q };
 }
 
+export const searchLimits = { minLength: 2, maxLength: 100, perType: 10 } as const;
+
+/** Text to search every kind of record for, trimmed; null when it is too short, too long or not plain text. */
+export function searchText(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const text = raw.trim();
+  const length = Array.from(text).length;
+  return length >= searchLimits.minLength && length <= searchLimits.maxLength && !/[\p{Cc}\p{Cs}]/u.test(text) ? text : null;
+}
+
 /** Every condition of a tree, in order. */
 export function leavesOf(node: FilterNode): FilterLeaf[] {
   return isGroup(node) ? node.children.flatMap(leavesOf) : [node];

@@ -23,4 +23,12 @@ export class CustomerQueries {
   queryContacts(actor: ActorContext, body: unknown) {
     return this.contacts.query(actor, body);
   }
+
+  searchCompanies(actor: ActorContext, text: string, limit: number) {
+    return this.companies.search(actor, text, limit);
+  }
+
+  searchContacts(actor: ActorContext, text: string, limit: number) {
+    return this.contacts.search(actor, text, limit);
+  }
 }

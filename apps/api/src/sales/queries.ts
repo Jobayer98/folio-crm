@@ -14,4 +14,8 @@ export class SalesQueries {
   query(actor: ActorContext, body: unknown) {
     return this.deals.query(actor, body);
   }
+
+  search(actor: ActorContext, text: string, limit: number) {
+    return this.deals.search(actor, text, limit);
+  }
 }

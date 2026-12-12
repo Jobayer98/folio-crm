@@ -12,8 +12,6 @@ export const member = (caller: ActorContext) =>
   ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
 
 const escapeLike = (q: string) => q.replace(/[\\%_]/g, (c) => `\\${c}`);
-/** `%`, `_` and `\` match literally (BR-ANL-006). */
-export const likePattern = (q: string) => `%${escapeLike(q)}%`;
 /** Starts with `q`, with `%`, `_` and `\` matched literally (duplicate company names). */
 export const prefixPattern = (q: string) => `${escapeLike(q)}%`;
 

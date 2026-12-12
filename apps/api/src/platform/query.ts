@@ -78,7 +78,23 @@ const POSITION: Record<FieldType, (value: string) => boolean> = {
   timestamp: (value) => instant.test(value) && isDay(value.slice(0, 10)) && !Number.isNaN(Date.parse(value)),
 };
 
-const pattern = (text: string) => `%${text.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+const literal = (text: string) => text.replace(/[\\%_]/g, (character) => `\\${character}`);
+const pattern = (text: string) => `%${literal(text)}%`;
+
+/** Whether any of the columns contains, or starts with, the text. Case does not matter; `%`, `_` and `\` are literal. */
+export function textMatch(text: string, columns: readonly SQL[]): { contains: SQL; starts: SQL } {
+  const any = (value: string) => sql`(${sql.join(columns.map((column) => sql`${column} ilike ${value}`), sql` or `)})`;
+  // An empty column makes the whole comparison unknown rather than false, which would sort first.
+  return { contains: any(pattern(text)), starts: sql`coalesce(${any(`${literal(text)}%`)}, false)` };
+}
+
+/** A record as the search over every kind of record shows it. */
+export interface SearchHit {
+  id: string;
+  title: string;
+  /** What tells it apart from records with the same title. */
+  detail: string | null;
+}
 
 const invalidCursor = () => apiError(400, "INVALID_CURSOR", "Start again from the first page.", { cursor: "Start again from the first page." });
 

@@ -14,4 +14,8 @@ export class LeadQueries {
   query(actor: ActorContext, body: unknown) {
     return this.leads.query(actor, body);
   }
+
+  search(actor: ActorContext, text: string, limit: number) {
+    return this.leads.search(actor, text, limit);
+  }
 }

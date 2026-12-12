@@ -42,7 +42,7 @@
     },
     {
       "name": "analytics",
-      "description": "Analytics: filters over visible records inside a workspace."
+      "description": "Analytics: filters and search over visible records inside a workspace."
     }
   ],
   "paths": {
@@ -8301,6 +8301,89 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/search": {
+      "post": {
+        "tags": [
+          "analytics"
+        ],
+        "operationId": "searchRecords",
+        "summary": "Search visible leads, contacts, companies and deals",
+        "description": "Workspace-scoped read for leads.read, contacts.read, companies.read and deals.read, sent as POST so that the text stays out of addresses and logs; it needs the configured Origin and CSRF proof. It changes nothing and can be repeated. q is 2 to 100 characters after trimming; case does not matter, and %, _ and \\ match literally. Leads are searched by name, company name and email, contacts by name and email, companies by name and domain, deals by title. Each list holds at most 10 active records the viewer can see: those where q starts a field first, then the most recently updated. Nothing says whether there are more. detail tells records with the same title apart: a company name, email or domain, or a deal's stage.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchInput"
+              },
+              "example": {
+                "q": "sam"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The matches by kind.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12567,6 +12650,91 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          }
+        }
+      },
+      "SearchInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "q"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          }
+        }
+      },
+      "SearchResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "detail"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "SearchResults": {
+        "type": "object",
+        "required": [
+          "leads",
+          "contacts",
+          "companies",
+          "deals"
+        ],
+        "properties": {
+          "leads": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            }
+          },
+          "contacts": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            }
+          },
+          "companies": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            }
+          },
+          "deals": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            }
+          }
+        }
+      },
+      "SearchResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SearchResults"
           }
         }
       }
