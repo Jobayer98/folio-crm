@@ -1739,3 +1739,20 @@ No change to any business rule.
 **Affected.** `packages/database/src/pool.ts`; Platform `runtime`, `queues`, `gauges`, `database`, `relay`, `log`; Identity `directory`, `http`, `sessions`, `registration`; the lists and shared page header in `apps/web`.
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D98 · Sign in and registration follow the owner's reference design · 2026-12-12
+
+**Context.** The owner judged the sign-in and registration screens poor and supplied a picture to follow exactly.
+
+**Choice.**
+1. The two screens use a two-part card (`AuthCard`) as drawn, without its shadow. Other screens before a workspace are unchanged.
+2. Parts of the picture that Folio does not have were removed on the owner's answer: social sign-in, "keep me signed in", the terms and privacy line, a three-part password rule (the rule stays 12 to 128 characters) and "Automate follow-ups", now "Set follow-up reminders".
+3. Registration no longer asks to confirm the password, as the picture shows one field. The visibility button and password reset cover a mistyped one. Reset still asks twice.
+
+**Alternatives.** Keeping the confirmation field, against the picture. Building social sign-in, which widens the MVP.
+
+**Trade-offs.** These two screens have their own face and colours. The illustrations are raster crops of the picture and can look soft on dense screens; the owner's right to use them, and original artwork, are not confirmed [OPEN].
+
+**Affected.** `apps/web` login and register pages, `features/auth`, `FormField` and `PasswordInput` (optional icon); auth tests; `docs/ui-ux.md` §7, `apps/web/DESIGN.md`.
+
+**Status.** Approved by the owner 2026-12-12.

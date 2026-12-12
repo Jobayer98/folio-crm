@@ -2,13 +2,15 @@
 import Link from "next/link";
 import type { components } from "@folio/contracts";
 import { loginInput } from "@folio/contracts/auth";
+import { Lock, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { SubmitButton } from "../../components/shared/submit-button";
-import { AuthFooter, AuthLayout } from "../../features/auth/auth-layout";
+import { AuthCard } from "../../features/auth/auth-card";
+import { AuthFooter } from "../../features/auth/auth-layout";
 import { fieldChecker, rules } from "../../features/auth/field-check";
 import { announceSessionChange, knownIdentity, loadSession, subscribeSession } from "../../features/auth/session";
 import { authMessage, authReference } from "../../features/auth/transport";
@@ -120,16 +122,11 @@ export default function Login() {
     return () => controller.abort();
   }, [signedIn, invitation, router]);
   return (
-    <AuthLayout
+    <AuthCard
       mode="login"
-      title="Sign in"
-      description={
-        invitation ? (
-          "Sign in to continue to your invitation."
-        ) : (
-          "Welcome back. Enter your details to continue to your workspace."
-        )
-      }
+      eyebrow="Welcome back"
+      title="Sign in to your account"
+      description={invitation ? "Sign in to continue to your invitation." : "Access your CRM and get back to your work."}
     >
       <form
         noValidate
@@ -155,7 +152,8 @@ export default function Login() {
         )}
         <FormField
           id="email"
-          label="Email"
+          label="Work email"
+          icon={<Mail aria-hidden="true" />}
           type="email"
           autoComplete="username"
           autoCapitalize="none"
@@ -167,6 +165,7 @@ export default function Login() {
         <FormField
           id="password"
           label="Password"
+          icon={<Lock aria-hidden="true" />}
           type="password"
           autoComplete="current-password"
           required
@@ -179,8 +178,8 @@ export default function Login() {
         </SubmitButton>
       </form>
       <AuthFooter>
-        New to Folio CRM? <Link href="/register">Create account</Link>
+        New to the platform? <Link href="/register">Create an account</Link>
       </AuthFooter>
-    </AuthLayout>
+    </AuthCard>
   );
 }

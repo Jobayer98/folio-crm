@@ -3115,3 +3115,13 @@ Not verified: the full suite after the metrics fix (it runs at the M09 milestone
 Manual check: start the services, stop Redis with `docker compose stop redis`, press Ctrl+C in the worker. It ends within about 25 seconds. Start Redis again; the API recovers by itself.
 
 Next step: M09-C04.
+
+### 2026-12-12 · Sign in and registration to the owner's reference design (D98) · REVIEW
+
+`/login` and `/register` use the new `AuthCard`; other screens before a workspace are unchanged. Registration no longer has "Confirm password", so the tests of that field were removed or rewritten for the one password field; the auth tests also follow the new labels, headings, control sizes and the 900 px breakpoint, and gained a check that the submit button is on screen at 1280 × 720.
+
+`pnpm test`: database 6/6; API, browser and workspace 578/580. The 2 lines are one check with its parent, "an event nobody relays makes the backlog grow old" in `observability.test.mjs` (`folio_ready{service="worker"} 1` not found). It fails the same way on its own; it does not use the web app, and this change touches no API or worker code. Not investigated further. `pnpm lint`, `typecheck`, `docs:check`, `architecture:check`: pass. Screenshots from Playwright Chromium were inspected at 375, 1280 × 720 and 1440 × 900.
+
+Not verified: browsers other than Chromium; a real phone; screen readers. Open: the illustrations are crops of the supplied picture (right to use them and original artwork unconfirmed); no terms or privacy documents exist.
+
+Manual check: open `/register` and `/login` at full width and narrower than 900 px; create an account and sign in.

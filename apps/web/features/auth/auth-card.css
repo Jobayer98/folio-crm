@@ -1,0 +1,115 @@
+/*
+ * Sign in and registration (AuthCard), built to the approved reference design: a bordered card with an illustrated
+ * panel beside the form from 900 px, the form card alone below it. The colours are this design's own and apply to
+ * these two screens only.
+ */
+.auth-screen.auth-card-screen {
+  --control-height: 2.875rem;
+  --action: #1657de;
+  --action-hover: #1149bd;
+  --action-active: #0e3c9c;
+  --ink: #0b1538;
+  --ink-muted: #454d66;
+  --surface: #ffffff;
+  --border: #c3cadc;
+  --border-subtle: #e3e7f0;
+  grid-template: auto / minmax(0, 1fr);
+  place-items: center;
+  padding: var(--space-6) var(--space-4);
+  background: #f0f4f9;
+  color: var(--ink);
+}
+.auth-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 30rem;
+  overflow: hidden;
+  border: 1px solid #e6ebf4;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.auth-card-form { display: grid; align-content: center; justify-items: center; padding: var(--space-8) var(--space-6); }
+.auth-card-panel { display: none; }
+
+.auth-card .auth-logo--compact { display: flex; margin-bottom: var(--space-8); }
+.auth-eyebrow, .auth-pill {
+  color: var(--action);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.auth-eyebrow { margin: 0 0 var(--space-3); }
+.auth-card .auth-content h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.022em; line-height: 1.3; }
+.auth-card .auth-content form { gap: var(--space-5); margin-top: var(--space-8); }
+.auth-card .field label { font-size: 0.875rem; font-weight: 700; }
+.auth-card .field-label-row a { font-weight: 700; }
+.auth-card .field input { border-radius: 9px; }
+.auth-card .field-control > svg {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  z-index: 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.auth-card .field-control:has(> svg) input { padding-inline-start: 3rem; }
+.auth-card .primary-action { height: 3rem; border-radius: 9px; font-size: 1rem; }
+.auth-card .password-rule--met { color: var(--action); }
+.auth-card .auth-footer { border-top: 0; font-size: 0.9375rem; color: var(--ink); }
+.auth-card .auth-footer a { font-weight: 700; }
+.auth-card--register .auth-footer { margin-top: var(--space-6); border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
+
+@media (width >= 56.25rem) {
+  .auth-card { grid-template-columns: 393px minmax(0, 1fr); grid-template-areas: "panel form"; max-width: 857px; min-height: 740px; }
+  .auth-card-form { grid-area: form; padding: var(--space-10) 36px var(--space-10) 41px; }
+  .auth-card .auth-logo--compact { display: none; }
+  .auth-card .auth-content h1 { font-size: 1.875rem; }
+  .auth-card-panel {
+    display: flex;
+    grid-area: panel;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 53px 0 44px 38px;
+    background: #f5f8fe;
+  }
+  .auth-pill { margin: 0; padding: 5px 13px; border-radius: 8px; background: #e7f0fe; line-height: 18px; }
+  .auth-card-title { margin: 29px 0 0; font-size: 34px; font-weight: 700; letter-spacing: -0.022em; line-height: 41px; }
+  .auth-card-body { max-width: 20rem; margin: 13px 0 0; color: var(--ink-muted); font-size: 15px; line-height: 22.5px; }
+  /* The picture's own edges fade into the panel, so its crop never shows. */
+  .auth-card-art {
+    height: auto;
+    margin: auto 0 0 -31px;
+    mask-image:
+      linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent),
+      linear-gradient(transparent, #000 16px, #000 calc(100% - 16px), transparent);
+    mask-composite: intersect;
+  }
+  .auth-card--register .auth-card-art { margin-left: -24px; }
+  .auth-card-points { display: grid; gap: 12px; margin: auto 0 0; padding: 0; list-style: none; color: #333b55; font-size: 15px; }
+  .auth-card-points li { display: flex; align-items: center; gap: 15px; }
+  .auth-card-points span {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: #e2edfe;
+    color: var(--action);
+  }
+  .auth-card-points svg { width: 13px; height: 13px; stroke-width: 3; }
+}
+/* Short laptop screens: a smaller picture and tighter spacing keep the card on one screen. */
+@media (width >= 56.25rem) and (height < 50rem) {
+  .auth-card { min-height: 0; }
+  .auth-card-form { padding-block: var(--space-6); }
+  .auth-card-panel { padding-block: 32px 28px; }
+  .auth-card-art { width: 290px; margin-left: 14px; }
+  .auth-card--register .auth-card-art { margin-left: 18px; }
+  .auth-card .auth-content form { gap: var(--space-4); margin-top: var(--space-5); }
+  .auth-card .auth-footer { margin-top: var(--space-5); }
+}

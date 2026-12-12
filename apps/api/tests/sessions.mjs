@@ -83,11 +83,10 @@ export async function checkSessions({ page, password, api, web, post, headers, s
   await page.goto(`${web.origin}/login`);
   await checkAuthLayout(page, "login");
   await page.setViewportSize({ width: 1828, height: 860 });
-  const brand = await page.locator(".auth-brand").boundingBox();
-  // From 1024 px the form column is 37.5rem (600 px) and the brand panel takes the rest of the width.
-  assert.ok(brand && Math.abs(brand.width - (1828 - 600)) < 1, `brand panel ${brand?.width} px at 1828`);
+  const card = await page.locator(".auth-card").boundingBox();
+  assert.ok(card && Math.abs(card.x + card.width / 2 - 1828 / 2) < 1, "the card is centred on a wide screen");
   await page.setViewportSize({ width: 320, height: 680 });
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Work email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(randomUUID());
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByRole("alert").getByText("Unable to authenticate with these credentials.").waitFor();

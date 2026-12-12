@@ -13,16 +13,6 @@ const brandMessages = {
     body: "Folio CRM keeps leads, contacts, companies and deals together, so your whole team works from the same picture.",
     highlights: true,
   },
-  login: {
-    title: "Pick up your pipeline where you left it.",
-    body: "Your leads, contacts and deals are waiting in your workspace.",
-    highlights: true,
-  },
-  register: {
-    title: "Bring your leads and deals into one place.",
-    body: "Create an account, then set up a workspace for your team.",
-    highlights: true,
-  },
   verify: {
     title: "One step before your workspace.",
     body: "Confirm your email to finish creating your account. You can sign in as soon as it is verified.",
@@ -58,7 +48,7 @@ const highlights = [
   "Workspaces with roles, teams and invitations",
 ];
 
-function Logo({ className }: { className: string }) {
+export function Logo({ className }: { className: string }) {
   return (
     <p className={className}>
       <span className="auth-mark-tile" aria-hidden="true">
@@ -122,8 +112,8 @@ function AuthFormContainer({
 }
 
 /**
- * The shared layout of every screen before a workspace: sign in, registration, verification, recovery, workspace
- * choice, onboarding and invitations. Pass `title` (and `description`) to have the layout render the page heading;
+ * The shared layout of the screens before a workspace other than sign in and registration (those use `AuthCard`):
+ * verification, recovery, workspace choice, onboarding and invitations. Pass `title` (and `description`) to have the layout render the page heading;
  * pages that render their own heading (status views, tenancy screens) omit it. The form comes first in the document,
  * so screen readers and keyboard users reach it before the brand panel, which is placed first visually.
  */

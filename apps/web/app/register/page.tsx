@@ -1,4 +1,5 @@
 "use client";
+import { Lock, Mail, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { registration } from "@folio/contracts/auth";
@@ -7,6 +8,7 @@ import Link from "next/link";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { SubmitButton } from "../../components/shared/submit-button";
+import { AuthCard } from "../../features/auth/auth-card";
 import { AuthFooter, AuthLayout } from "../../features/auth/auth-layout";
 import { fieldChecker, rules } from "../../features/auth/field-check";
 import { useAccountMutation } from "../../features/auth/mutation";
@@ -15,14 +17,12 @@ import { authMessage, authReference } from "../../features/auth/transport";
 import { VerificationPending } from "../../features/auth/verification-pending";
 
 type RegisterInput = components["schemas"]["RegisterInput"];
-type Fields = RegisterInput & { confirmPassword: string };
 export default function Register() {
-  const form = useForm<Fields>({ defaultValues: { name: "", email: "", password: "", confirmPassword: "" } });
+  const form = useForm<RegisterInput>({ defaultValues: { name: "", email: "", password: "" } });
   const {
     handleSubmit,
     setError,
     reset,
-    getValues,
     watch,
     formState: { errors },
   } = form;
@@ -43,7 +43,7 @@ export default function Register() {
           input={sent}
           onChangeEmail={() => {
             // Back to the form with the name and password kept; the earlier address is not reused.
-            reset({ name: sent.name, email: "", password: sent.password, confirmPassword: sent.password });
+            reset({ name: sent.name, email: "", password: sent.password });
             mutation.reset();
             setSent(null);
             setChangingEmail(true);
@@ -52,14 +52,15 @@ export default function Register() {
       </AuthLayout>
     );
   return (
-    <AuthLayout
+    <AuthCard
       mode="register"
+      eyebrow="Create account"
       title="Create your account"
-      description="Start organizing your leads, contacts and deals with your team."
+      description="It only takes a minute to get started."
     >
       <form
         noValidate
-        onSubmit={handleSubmit(({ confirmPassword, ...values }) => {
+        onSubmit={handleSubmit((values) => {
           const result = registration.safeParse(values);
           if (!result.success) {
             result.error.issues.forEach((issue, i) => {
@@ -67,10 +68,6 @@ export default function Register() {
               if (key === "name" || key === "email" || key === "password")
                 setError(key, { message: issue.message }, { shouldFocus: i === 0 });
             });
-            return;
-          }
-          if (values.password !== confirmPassword) {
-            setError("confirmPassword", { message: "Passwords must match." }, { shouldFocus: true });
             return;
           }
           mutation.mutate(
@@ -87,7 +84,8 @@ export default function Register() {
         {mutation.isError && <ErrorState message={authMessage(mutation.error)} requestId={authReference(mutation.error)} />}
         <FormField
           id="name"
-          label="Name"
+          label="Full name"
+          icon={<UserRound aria-hidden="true" />}
           autoComplete="name"
           required
           {...checked("name", rules.name)}
@@ -95,7 +93,8 @@ export default function Register() {
         />
         <FormField
           id="email"
-          label="Email"
+          label="Work email"
+          icon={<Mail aria-hidden="true" />}
           type="email"
           autoComplete="email"
           autoCapitalize="none"
@@ -107,24 +106,13 @@ export default function Register() {
         <FormField
           id="password"
           label="Password"
+          icon={<Lock aria-hidden="true" />}
           type="password"
           autoComplete="new-password"
           required
           hint={<PasswordRequirements value={watch("password")} />}
           {...checked("password", rules.newPassword)}
           error={errors.password?.message}
-        />
-        <FormField
-          id="confirm-password"
-          label="Confirm password"
-          type="password"
-          autoComplete="new-password"
-          required
-          {...checked(
-            "confirmPassword",
-            rules.matches(() => getValues("password")),
-          )}
-          error={errors.confirmPassword?.message}
         />
         <SubmitButton
           pending={mutation.isPending}
@@ -137,6 +125,6 @@ export default function Register() {
       <AuthFooter>
         Already have an account? <Link href="/login">Sign in</Link>
       </AuthFooter>
-    </AuthLayout>
+    </AuthCard>
   );
 }

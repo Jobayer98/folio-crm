@@ -48,9 +48,9 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
 
   await t.test("sign in: label row, tab order, focus ring and password-manager attributes", async () => {
     await page.goto(`${web.origin}/login`);
-    const email = page.getByLabel("Email", { exact: true });
+    const email = page.getByLabel("Work email", { exact: true });
     await email.waitFor();
-    await page.getByRole("heading", { level: 1, name: "Sign in" }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "Sign in to your account" }).waitFor();
     await snap("login-1440");
     // "Forgot password?" sits on the password label's row, at its end.
     const label = await page.locator("label[for=password]").boundingBox();
@@ -68,7 +68,7 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
       await page.keyboard.press("Tab");
       order.push(await focused());
     }
-    assert.deepEqual(order, ["Forgot password?", "password", "Show password", "Sign in", "Create account"]);
+    assert.deepEqual(order, ["Forgot password?", "password", "Show password", "Sign in", "Create an account"]);
     // A visible focus indicator on keyboard focus.
     await page.keyboard.press("Shift+Tab");
     const outline = await page
@@ -82,7 +82,7 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     assert.equal(await page.locator("#password").getAttribute("autocomplete"), "current-password");
     assert.equal(await page.locator("#password").getAttribute("name"), "password");
     // Registration is one link away, and back.
-    await page.getByRole("link", { name: "Create account" }).click();
+    await page.getByRole("link", { name: "Create an account" }).click();
     await page.waitForURL(/\/register$/);
     await page.getByRole("heading", { level: 1, name: "Create your account" }).waitFor();
     await page.getByRole("link", { name: "Sign in", exact: true }).click();
@@ -91,7 +91,7 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
 
   await t.test("blur validation shows, links and clears field errors", async () => {
     await page.goto(`${web.origin}/login`);
-    const email = page.getByLabel("Email", { exact: true });
+    const email = page.getByLabel("Work email", { exact: true });
     await email.fill("not-an-email");
     await email.press("Tab");
     const message = page.getByText("Enter a valid email address.");
@@ -113,15 +113,13 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     assert.ok(await page.locator("#password").evaluate((el) => document.activeElement === el));
   });
 
-  await t.test("registration: requirement hint, independent toggles and matching passwords", async () => {
+  await t.test("registration: requirement hint and the password toggle", async () => {
     await page.goto(`${web.origin}/register`);
     const password = page.locator("#password");
-    const confirmation = page.locator("#confirm-password");
     const hint = page.locator("#password-hint");
     assert.equal(await hint.textContent(), "Requirement: Use 12 to 128 characters.");
     assert.equal(await password.getAttribute("aria-describedby"), "password-hint");
     assert.equal(await password.getAttribute("autocomplete"), "new-password");
-    assert.equal(await confirmation.getAttribute("autocomplete"), "new-password");
     await password.fill("x".repeat(11));
     assert.equal(await hint.textContent(), "Requirement: Use 12 to 128 characters.");
     assert.equal(await hint.locator(".password-rule--met").count(), 0);
@@ -134,28 +132,21 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     await password.fill("correct horse battery");
     assert.equal(await hint.textContent(), "Requirement met: Use 12 to 128 characters.");
     await snap("register-requirement-1440");
-    // Each toggle controls its own field and says what it will do.
-    const showConfirmation = page.getByRole("button", { name: "Show confirm password" });
-    assert.equal(await showConfirmation.getAttribute("aria-controls"), "confirm-password");
-    await showConfirmation.click();
-    assert.equal(await confirmation.getAttribute("type"), "text");
+    // The toggle controls the field and says what it will do; registration asks for the password once.
+    const show = page.getByRole("button", { name: "Show password" });
+    assert.equal(await show.getAttribute("aria-controls"), "password");
+    await show.click();
+    assert.equal(await password.getAttribute("type"), "text");
+    await page.getByRole("button", { name: "Hide password" }).click();
     assert.equal(await password.getAttribute("type"), "password");
-    await page.getByRole("button", { name: "Hide confirm password" }).click();
-    assert.equal(await confirmation.getAttribute("type"), "password");
-    // A mismatch shows when the user leaves the field, and clears as they fix it.
-    await confirmation.fill("correct horse batter");
-    await confirmation.press("Tab");
-    await page.getByText("Passwords must match.").waitFor();
-    await confirmation.fill("correct horse battery");
-    await page.getByText("Passwords must match.").waitFor({ state: "detached" });
+    assert.equal(await page.locator("input[type=password]").count(), 1);
   });
 
   await t.test("registration submits once, then the outcome takes focus", async () => {
     await page.goto(`${web.origin}/register`);
-    await page.getByLabel("Name", { exact: true }).fill("Zoë Example");
-    await page.getByLabel("Email", { exact: true }).fill(`zoe.${randomUUID().slice(0, 8)}@example.test`);
+    await page.getByLabel("Full name", { exact: true }).fill("Zoë Example");
+    await page.getByLabel("Work email", { exact: true }).fill(`zoe.${randomUUID().slice(0, 8)}@example.test`);
     await page.locator("#password").fill("correct horse battery");
-    await page.locator("#confirm-password").fill("correct horse battery");
     let calls = 0;
     let release;
     const gate = new Promise((resolve) => {
@@ -176,8 +167,8 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     assert.equal(calls, 1);
     await submitForm();
     await submit.dblclick().catch(() => {});
-    await page.locator("#confirm-password").press("Enter").catch(() => {});
-    await page.locator("#confirm-password").press("Enter").catch(() => {});
+    await page.locator("#password").press("Enter").catch(() => {});
+    await page.locator("#password").press("Enter").catch(() => {});
     try {
       await page.getByRole("button", { name: "Creating account…" }).waitFor();
       assert.ok(await page.getByRole("button", { name: "Creating account…" }).isDisabled());
@@ -207,10 +198,9 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
       });
       await tab.goto(`${web.origin}/register`);
       const address = `a.very.long.address.${"x".repeat(40)}@example.test`; // 60-character local part
-      await tab.getByLabel("Name", { exact: true }).fill("Sam Lee");
-      await tab.getByLabel("Email", { exact: true }).fill(address);
+      await tab.getByLabel("Full name", { exact: true }).fill("Sam Lee");
+      await tab.getByLabel("Work email", { exact: true }).fill(address);
       await tab.locator("#password").fill("correct horse battery");
-      await tab.locator("#confirm-password").fill("correct horse battery");
       await tab.getByRole("button", { name: "Create account", exact: true }).click();
       await tab.getByRole("heading", { level: 1, name: "Check your email" }).waitFor();
       await tab.locator(".auth-recipient").getByText(address, { exact: true }).waitFor();
@@ -256,11 +246,11 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
 
       // A different address: back to the form, name and password kept, email empty and focused.
       await tab.getByRole("button", { name: "Use a different email address" }).click();
-      const email = tab.getByLabel("Email", { exact: true });
+      const email = tab.getByLabel("Work email", { exact: true });
       await email.waitFor();
       assert.equal(await email.inputValue(), "");
       assert.ok(await email.evaluate((el) => document.activeElement === el));
-      assert.equal(await tab.getByLabel("Name", { exact: true }).inputValue(), "Sam Lee");
+      assert.equal(await tab.getByLabel("Full name", { exact: true }).inputValue(), "Sam Lee");
       assert.equal(await tab.locator("#password").inputValue(), "correct horse battery");
       assert.equal(await tab.locator("main").getByRole("alert").count(), 0, "the resend errors are gone");
       answer = () => json(201, { data: { status: "verification_required" } });
@@ -297,7 +287,7 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
 
   await t.test("rate limit says how long to wait; server failures show a reference", async () => {
     await page.goto(`${web.origin}/login`);
-    await page.getByLabel("Email", { exact: true }).fill("sam@example.test");
+    await page.getByLabel("Work email", { exact: true }).fill("sam@example.test");
     await page.locator("#password").fill("correct horse battery");
     const limited = randomUUID();
     await page.route("**/api/v1/auth/login", (route) => route.fulfill(json(429, failure("RATE_LIMITED", limited), { "Retry-After": "840" })), { times: 1 });
@@ -366,7 +356,7 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
       for (const route of ["login", "register", "forgot-password"]) {
         await page.goto(`${web.origin}/${route}`);
         await page.getByRole("heading", { level: 1 }).waitFor();
-        assert.ok(!(await page.locator(".auth-brand").isVisible()));
+        assert.ok(!(await page.locator(".auth-brand, .auth-card-panel").isVisible()));
         const logo = await page.locator(".auth-logo--compact").boundingBox();
         const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
         assert.ok(logo.y + logo.height <= heading.y, `${route} logo above the heading at ${width}`);
@@ -378,6 +368,24 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     await page.goto(`${web.origin}/register`);
     await page.getByRole("heading", { level: 1 }).waitFor();
     await snap("register-768");
+  });
+
+  await t.test("sign in and registration: panel from 900 px, on one screen at laptop height, logo below", async () => {
+    for (const route of ["login", "register"]) {
+      for (const [width, height, panel] of [[899, 900, false], [900, 900, true], [1280, 720, true], [1440, 900, true]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`${web.origin}/${route}`);
+        await page.getByRole("heading", { level: 1 }).waitFor();
+        assert.equal(await page.locator(".auth-card-panel").isVisible(), panel, `${route} panel at ${width}`);
+        assert.equal(await page.locator(".auth-logo--compact").isVisible(), !panel, `${route} logo at ${width}`);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} at ${width}`);
+        if (panel) {
+          const submit = await page.locator("button[type=submit]").boundingBox();
+          assert.ok(submit.y + submit.height <= height, `${route} submit on screen at ${width}x${height}`);
+        }
+        await snap(`${route}-${width}x${height}`);
+      }
+    }
   });
 
   assert.deepEqual(errors, []);

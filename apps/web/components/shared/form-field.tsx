@@ -11,8 +11,10 @@ type Props = ComponentProps<"input"> & {
   hint?: ReactNode;
   /** A link or button on the label's row, end-aligned (such as "Forgot password?"). It follows the label in tab order. */
   labelAction?: ReactNode;
+  /** A decorative icon inside the input, at its start. */
+  icon?: ReactNode;
 };
-export function FormField({ id, label, error, hint, labelAction, type, ...props }: Props) {
+export function FormField({ id, label, error, hint, labelAction, icon, type, ...props }: Props) {
   const describedBy =
     [props["aria-describedby"], hint && !error && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") ||
     undefined;
@@ -32,9 +34,10 @@ export function FormField({ id, label, error, hint, labelAction, type, ...props 
         labelElement
       )}
       {type === "password" ? (
-        <PasswordInput {...props} id={id} label={label} aria-invalid={Boolean(error)} aria-describedby={describedBy} />
+        <PasswordInput {...props} icon={icon} id={id} label={label} aria-invalid={Boolean(error)} aria-describedby={describedBy} />
       ) : (
         <div className="field-control">
+          {icon}
           <Input {...props} id={id} type={type} aria-invalid={Boolean(error)} aria-describedby={describedBy} />
         </div>
       )}

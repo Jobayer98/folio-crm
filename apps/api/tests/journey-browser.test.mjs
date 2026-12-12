@@ -46,16 +46,15 @@ test("From sign-up to a won deal, with two people", async (t) => {
   const password = "correct horse battery";
   const signUp = async (page, name, address) => {
     await page.goto(`${web.origin}/register`);
-    await page.getByLabel("Name", { exact: true }).fill(name);
-    await page.getByLabel("Email", { exact: true }).fill(address);
+    await page.getByLabel("Full name", { exact: true }).fill(name);
+    await page.getByLabel("Work email", { exact: true }).fill(address);
     await page.locator("#password").fill(password);
-    await page.locator("#confirm-password").fill(password);
     await page.getByRole("button", { name: "Create account", exact: true }).click();
     await page.goto(linkIn(await email(address, /^Verify/), "/verify#token="));
     await page.getByRole("button", { name: "Verify email address" }).click();
     await page.getByText(/verified/i).first().waitFor();
     await page.goto(`${web.origin}/login`);
-    await page.getByLabel("Email", { exact: true }).fill(address);
+    await page.getByLabel("Work email", { exact: true }).fill(address);
     await page.locator("#password").fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.waitForURL((url) => !url.pathname.startsWith("/login"));
