@@ -10,6 +10,17 @@ work=$(mktemp -d)
 project=folio-rehearsal
 secret() { node -e "console.log(require('node:crypto').randomBytes(24).toString('base64url'))"; }
 smoke_password=$(secret)
+tls=$work/tls
+if command -v cygpath >/dev/null; then tls=$(cygpath -m "$tls"); fi # Docker on Windows needs a drive path.
+mkdir -p "$tls"
+node --input-type=module -e '
+  import { writeFileSync } from "node:fs";
+  import { pathToFileURL } from "node:url";
+  const { selfSignedCertificate } = await import(pathToFileURL(process.argv[1]));
+  const { certificate, key } = selfSignedCertificate("mailpit");
+  writeFileSync(`${process.argv[2]}/tls.crt`, certificate);
+  writeFileSync(`${process.argv[2]}/tls.key`, key);
+' "$root/apps/api/tests/certificate.mjs" "$tls"
 cat > "$work/env" <<ENV
 FOLIO_DOMAIN=localhost
 CADDY_TLS=tls internal
@@ -23,11 +34,17 @@ MIGRATION_PASSWORD=$(secret)
 APP_DB_PASSWORD=$(secret)
 RELAY_DB_PASSWORD=$(secret)
 REDIS_PASSWORD=$(secret)
+SMTP_HOST=mailpit
+SMTP_PORT=1025
+SMTP_USER=folio
+SMTP_PASSWORD=$(secret)
+MAIL_FROM_ADDRESS=crm@example.test
+REHEARSAL_TLS=$tls
 SMOKE_NAME=Smoke Test
 SMOKE_EMAIL=smoke@example.test
 SMOKE_PASSWORD=$smoke_password
 ENV
-compose() { docker compose -p "$project" --env-file "$work/env" -f compose.yaml "$@"; }
+compose() { docker compose -p "$project" --env-file "$work/env" -f compose.yaml -f rehearsal.compose.yaml "$@"; }
 cleanup() {
   if [ "${KEEP:-0}" != "1" ]; then compose --profile tools down --volumes --remove-orphans >/dev/null 2>&1 || true; fi
   rm -rf "$work"
@@ -49,7 +66,7 @@ echo "== smoke account (operator command), twice"
 compose run --rm operator create-smoke-account
 compose run --rm operator create-smoke-account
 echo "== application, worker and HTTPS front door"
-compose up -d --wait api worker web caddy
+compose up -d --wait mailpit api worker web caddy
 compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$work/root.crt" >/dev/null
 echo "== published ports: only Caddy"
 published=$(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.Names}} {{.Ports}}' | grep -- '->' | awk '{print $1}' | tr '\n' ' ')
@@ -81,6 +98,27 @@ echo "rate-limit keys: $(echo "$keys" | tr '\n' ' ')"
 echo "$keys" | grep -v '^auth:public:login:203\.0\.113\.5$' | grep -qE '^auth:public:login:[0-9a-f.:]+$' || { echo "expected a key for the real peer"; exit 1; }
 # The API trusts Caddy (172.30.0.10), so the key is the client Caddy saw, never Caddy's own address.
 if echo "$keys" | grep -q '^auth:public:login:172\.30\.0\.10$'; then echo "the API keyed on the proxy, not the client"; exit 1; fi
+echo "== email: a sign-up through HTTPS reaches the mail server over an encrypted connection"
+NODE_EXTRA_CA_CERTS="$work/root.crt" node --input-type=module -e '
+  const base = "https://localhost:8443";
+  const csrf = await fetch(`${base}/api/v1/auth/csrf`);
+  const cookie = csrf.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  const token = (await csrf.json()).data.token;
+  const res = await fetch(`${base}/api/v1/auth/register`, {
+    method: "POST",
+    headers: { Cookie: cookie, Origin: base, "Content-Type": "application/json", "X-CSRF-Token": token },
+    body: JSON.stringify({ name: "New Person", email: "new.person@example.test", password: crypto.randomUUID() }),
+  });
+  console.log(`sign-up answered ${res.status}`);
+  if (res.status !== 201) process.exit(1);
+'
+delivered=""
+for _ in $(seq 1 30); do
+  delivered=$(compose exec -T mailpit wget -qO- http://127.0.0.1:8025/api/v1/messages)
+  case "$delivered" in *new.person@example.test*) break ;; esac
+  sleep 1
+done
+case "$delivered" in *new.person@example.test*) echo "verification email delivered" ;; *) echo "no verification email arrived"; compose logs --tail 20 worker; exit 1 ;; esac
 echo "== memory use"
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $(docker ps -q --filter "label=com.docker.compose.project=$project")
 echo "REHEARSAL PASSED"

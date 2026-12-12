@@ -69,7 +69,7 @@ If data was damaged, restore the pre-release dump with `pg_restore` (full proced
 
 - **Memory.** At idle the five containers used about 140 MiB in the local rehearsal; limits total 928 MiB plus 2 GiB swap. If the VM swaps heavily, move to `Standard_B2s` (4 GiB) by changing `SIZE` and recreating the VM, or resize it in the portal.
 - **Backups.** Pre-release dumps stay on the server. Nightly encrypted off-site backups and the restore drill arrive in M10, after the backup storage is chosen (D48 open item).
-- **Email.** Sign-up and password reset are refused until the email provider (D11, M07), which is why the operator command exists.
+- **Email.** The stack needs an SMTP provider (D11): `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM_ADDRESS` in `staging.env`. Compose refuses to start without them. The rehearsal uses a local mail server in its place (`rehearsal.compose.yaml`).
 - **Worker.** It runs as a service and is healthy only while its relay runs and PostgreSQL and Redis answer. A server set up before M07 needs `RELAY_DB_PASSWORD` in `/etc/folio/staging.env` before the next release; `deploy.sh` then creates the role.
 - **Content Security Policy.** It blocks framing, plugins and foreign form targets; a script policy with nonces is open for the M09 security review. HSTS is added for production.
 - **Build context.** The image build uses the working tree, including the uncommitted `pnpm-workspace.yaml`. `deploy.sh` refuses any other uncommitted change.

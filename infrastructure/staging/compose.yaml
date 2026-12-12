@@ -124,6 +124,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
       # Overridden only by the local rehearsal, which publishes HTTPS on another port.
       WEB_ORIGIN: ${WEB_ORIGIN:-https://${FOLIO_DOMAIN}}
+      # Tells the API that sign-up and recovery emails are really sent.
+      MAIL_TRANSPORT: smtp
       # Only Caddy's fixed address on the internal network is trusted for X-Forwarded-For.
       TRUSTED_PROXIES: 172.30.0.10
     depends_on:
@@ -142,6 +144,13 @@ services:
       NODE_OPTIONS: --max-old-space-size=128
       # Links in emails.
       WEB_ORIGIN: ${WEB_ORIGIN:-https://${FOLIO_DOMAIN}}
+      # The email provider. Only the worker holds its login.
+      MAIL_TRANSPORT: smtp
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:?set SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?set SMTP_PASSWORD}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?set MAIL_FROM_ADDRESS}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
       RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?set RELAY_DB_PASSWORD}
       DB_POOL_MAX: "5"
