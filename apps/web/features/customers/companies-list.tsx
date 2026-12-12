@@ -274,7 +274,7 @@ export function CompaniesList() {
             )}
           >
             <table className="w-full border-separate border-spacing-0 text-left text-sm">
-              <thead className="text-xs font-medium text-ink-subtle [&_th]:sticky [&_th]:top-(--header-height) [&_th]:z-[1] [&_th]:bg-surface [&_th]:shadow-[inset_0_-1px_0_var(--border-subtle)] [&_th:first-child]:rounded-tl-control [&_th:last-child]:rounded-tr-control">
+              <thead className="text-xs font-medium text-ink-subtle [&_th]:sticky [&_th]:top-(--header-height) [&_th]:z-[1] [&_th]:bg-surface [&_th]:shadow-[inset_0_-1px_0_var(--border-subtle)] [&_th:first-child]:rounded-tl-surface [&_th:last-child]:rounded-tr-surface">
                 <tr>
                   {sortHeader("name", "Name")}
                   <th scope="col" className="hidden px-4 py-2.5 font-medium lg:table-cell">

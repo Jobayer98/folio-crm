@@ -32,7 +32,7 @@ export function SearchInput({
         placeholder={placeholder}
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
-        className="pl-9"
+        className="text-ellipsis pl-9"
       />
     </div>
   );
