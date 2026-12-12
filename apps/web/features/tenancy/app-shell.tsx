@@ -2,6 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
+  ChartColumn,
   ChevronRight,
   ChevronsUpDown,
   House,
@@ -70,6 +71,7 @@ const navigation: readonly NavGroup[] = [
     label: "Workspace",
     items: [
       { href: "", label: "Home", icon: House },
+      { href: "/dashboard", label: "Dashboard", icon: ChartColumn, permission: "deals.read" },
       { href: "/tasks", label: "My tasks", icon: ListChecks, permission: "tasks.read" },
     ],
   },

@@ -4,4 +4,6 @@ export { ActivityCardSkeleton, ActivityTimeline } from "./activity-timeline";
 export { useTimeline } from "./queries";
 // My Tasks, and the Tasks panel on each record page.
 export { MyTasks, MyTasksSkeleton } from "./my-tasks";
+// Days on the workspace's clock.
+export { formatDay, zoneAbbreviation, zonedDay } from "./time";
 export { TasksPanel, TasksPanelSkeleton } from "./tasks-panel";

@@ -3,7 +3,7 @@ import { Columns3, List, Plus, Settings2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState } from "../../components/shared/error-state";
 import { PageHeader } from "../../components/shared/page-header";
@@ -63,6 +63,13 @@ export function DealsBoard() {
     [pipelines.data],
   );
   const canCreateDeal = Boolean(membership.data?.permissions.includes("deals.create")) && startable.length > 0;
+  // `?new=1` (the dashboard's "Create a deal") opens the form once, then leaves the address.
+  const asked = params.get("new") === "1";
+  useEffect(() => {
+    if (!asked || !canCreateDeal) return;
+    setCreatingDeal(true);
+    setUrl(pathname, "replace");
+  }, [asked, canCreateDeal, pathname]);
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6">
