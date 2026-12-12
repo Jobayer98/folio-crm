@@ -1,5 +1,5 @@
 "use client";
-import { TableSkeleton } from "../../components/shared/skeletons";
+import { ControlSkeleton, TableSkeleton } from "../../components/shared/skeletons";
 import { companyList } from "./company-columns";
 import { PageSizeSelect } from "../../components/shared/page-size-select";
 import { SearchInput } from "../../components/shared/search-input";
@@ -187,14 +187,19 @@ export function CompaniesList() {
           placeholder="Search name or domain"
           value={search}
           onValueChange={setSearch}
-          className="min-w-0 flex-[1_1_16rem] md:max-w-sm"
+          className="min-w-0 flex-[1_1_14rem] md:max-w-sm"
         />
+        {membership.isPending && !filters.filter && (
+          <div aria-hidden="true" className="w-full md:w-48">
+            <ControlSkeleton kind="select" text="Any owner" />
+          </div>
+        )}
         {showOwnerFilter && !filters.filter && (
           <ComboboxField
             id="companies-owner"
             label="Owner"
             hideLabel
-            className="w-full md:w-56"
+            className="w-full md:w-48"
             value={filters.owner}
             onChange={(owner) => setFilters({ owner })}
             options={ownerOptions}

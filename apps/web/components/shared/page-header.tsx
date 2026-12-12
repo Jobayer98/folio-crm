@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
+import { cn } from "../../lib/cn";
 
 /**
  * A page's title row: the heading and one line of context on the left, the page's actions on the right. `level` 2 is
  * for a section that sits under its own page heading, such as a settings tab under "Settings".
+ * A page title keeps a button's height, so an action that appears once the person's permissions are known moves nothing.
  */
 export function PageHeader({
   title,
@@ -17,7 +19,7 @@ export function PageHeader({
 }) {
   const Heading = level === 1 ? "h1" : "h2";
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+    <div className={cn("flex flex-wrap items-end justify-between gap-x-4 gap-y-3", level === 1 && "min-h-(--control-height)")}>
       <div className="grid min-w-0 gap-1">
         <Heading
           className={

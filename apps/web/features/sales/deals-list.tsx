@@ -123,10 +123,10 @@ export function DealsList({
           placeholder="Search deal titles"
           value={search}
           onValueChange={setSearch}
-          className="min-w-0 flex-[1_1_16rem] md:max-w-sm"
+          className="min-w-0 flex-[1_1_14rem] md:max-w-sm"
         />
         {!filters.filter && pipelines.length > 1 && (
-          <div className="w-full md:w-52">
+          <div className="w-full md:w-48">
             <SelectField
               id="deals-pipeline"
               label="Pipeline"
@@ -140,7 +140,7 @@ export function DealsList({
           </div>
         )}
         {!filters.filter && (pipeline ?? (pipelines.length === 1 ? pipelines[0] : undefined)) && (
-          <div className="w-full md:w-52">
+          <div className="w-full md:w-48">
             <SelectField
               id="deals-stage"
               label="Stage"
@@ -170,7 +170,7 @@ export function DealsList({
             id="deals-owner"
             label="Owner"
             hideLabel
-            className="w-full md:w-56"
+            className="w-full md:w-48"
             value={filters.owner}
             onChange={(owner) => setFilters({ owner })}
             options={ownerOptions}

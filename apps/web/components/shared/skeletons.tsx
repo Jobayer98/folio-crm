@@ -308,9 +308,9 @@ export function ListToolbarSkeleton({ shape }: { shape: Pick<ListShape, "chips" 
         </div>
       )}
       <div className="flex flex-wrap items-end gap-3">
-        <ControlSkeleton kind="search" text={shape.search} className="w-full flex-[1_1_16rem] md:max-w-sm" />
+        <ControlSkeleton kind="search" text={shape.search} className="w-full flex-[1_1_14rem] md:max-w-sm" />
         {shape.filters.map((filter) => (
-          <ControlSkeleton key={filter} kind="select" text={filter} className="w-full md:w-52" />
+          <ControlSkeleton key={filter} kind="select" text={filter} className="w-full md:w-48" />
         ))}
         <span className="inline-flex h-(--control-height) items-center gap-2 rounded-control border border-dashed border-border bg-surface px-4 text-sm font-medium text-ink">
           <Plus className="size-4" />

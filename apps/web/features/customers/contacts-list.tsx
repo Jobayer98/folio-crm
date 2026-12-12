@@ -205,14 +205,19 @@ export function ContactsList() {
           placeholder="Search name or email"
           value={search}
           onValueChange={setSearch}
-          className="min-w-0 flex-[1_1_16rem] md:max-w-sm"
+          className="min-w-0 flex-[1_1_14rem] md:max-w-sm"
         />
+        {membership.isPending && !filters.filter && (
+          <div aria-hidden="true" className="w-full md:w-48">
+            <ControlSkeleton kind="select" text="Any owner" />
+          </div>
+        )}
         {showOwnerFilter && !filters.filter && (
           <ComboboxField
             id="contacts-owner"
             label="Owner"
             hideLabel
-            className="w-full md:w-56"
+            className="w-full md:w-48"
             value={filters.owner}
             onChange={(owner) => setFilters({ owner })}
             options={ownerOptions}
@@ -221,7 +226,7 @@ export function ContactsList() {
           />
         )}
         {filters.filter ? null : companyFilterLoading ? (
-          <div className="w-full md:w-56">
+          <div className="w-full md:w-48">
             <p role="status" className="sr-only">
               Loading the company filter…
             </p>
@@ -233,7 +238,7 @@ export function ContactsList() {
             id="contacts-company"
             label="Company"
             hideLabel
-            className="w-full md:w-56"
+            className="w-full md:w-48"
             value={filters.companyId}
             selectedLabel={companyFilterLabel}
             onChange={(companyId, name) => {
