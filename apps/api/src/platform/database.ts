@@ -4,6 +4,10 @@ import { HttpException, Injectable, type OnApplicationShutdown } from "@nestjs/c
 import { createDatabase } from "@folio/database";
 import { sql } from "drizzle-orm";
 import { unavailable } from "./errors.js";
+import { failureCode } from "./failure.js";
+import { log } from "./log.js";
+import { observeQuery } from "./queries.js";
+import { inSpan } from "./tracing.js";
 
 type Connection = ReturnType<typeof createDatabase>;
 export type Transaction = Parameters<Parameters<Connection["db"]["transaction"]>[0]>[0];
@@ -68,8 +72,13 @@ export class Database implements OnApplicationShutdown {
   private readonly units = new AsyncLocalStorage<Unit>();
 
   private get pool() {
-    this.connection ??= createDatabase(process.env);
+    this.connection ??= createDatabase(process.env, "runtime", observeQuery);
     return this.connection;
+  }
+
+  /** The pool's connections, or undefined before its first use. */
+  connections() {
+    return this.connection?.connections();
   }
 
   /** Statements outside any unit of work, for data without tenant context (Identity's global tables). */
@@ -82,7 +91,13 @@ export class Database implements OnApplicationShutdown {
     return this.pool.ping();
   }
 
-  async run<T>(context: TransactionContext, work: (tx: Transaction) => Promise<T>, options: RunOptions = {}): Promise<T> {
+  run<T>(context: TransactionContext, work: (tx: Transaction) => Promise<T>, options: RunOptions = {}): Promise<T> {
+    // Joining a running transaction is not a new one.
+    if (this.units.getStore()) return this.execute(context, work, options);
+    return inSpan("db.transaction", { "db.system.name": "postgresql" }, () => this.execute(context, work, options));
+  }
+
+  private async execute<T>(context: TransactionContext, work: (tx: Transaction) => Promise<T>, options: RunOptions): Promise<T> {
     for (const value of [context.workspaceId, context.userId, context.eventId]) {
       if (value !== undefined && !uuid.test(value)) throw new Error("Transaction context must be a UUID.");
     }
@@ -124,7 +139,7 @@ export class Database implements OnApplicationShutdown {
           // Post-commit work never undoes the commit; its own failure is reported, not rethrown.
           await Promise.resolve()
             .then(callback)
-            .catch(() => console.error("A post-commit callback failed."));
+            .catch((error: unknown) => log.error("A post-commit callback failed.", { errorCode: failureCode(error) }));
         }
         return result;
       } catch (error) {

@@ -8,7 +8,7 @@ import { CustomersModule } from "./customers/module.js";
 import { EngagementModule } from "./engagement/module.js";
 import { LeadsModule } from "./leads/module.js";
 import { PlatformModule } from "./platform/module.js";
-import { WorkerRuntime, type RuntimeOptions } from "./platform/public.js";
+import { WorkerRuntime, frameworkLog, nameMetrics, nameService, startTracing, type RuntimeOptions } from "./platform/public.js";
 import { SalesModule } from "./sales/module.js";
 import { TenancyModule } from "./tenancy/module.js";
 
@@ -27,7 +27,10 @@ export async function startWorker(options: RuntimeOptions = {}) {
   } catch {
     throw new Error("WEB_ORIGIN must be the web app's https origin (http only for localhost outside production).");
   }
-  const app = await NestFactory.createApplicationContext(WorkerModule, { logger: ["error", "warn"] });
+  nameService("worker");
+  nameMetrics("worker");
+  const stopTracing = await startTracing(process.env, "worker");
+  const app = await NestFactory.createApplicationContext(WorkerModule, { logger: frameworkLog });
   const runtime = app.get(WorkerRuntime);
   try {
     await runtime.start(options);
@@ -41,6 +44,9 @@ export async function startWorker(options: RuntimeOptions = {}) {
     /** Resolves a service by its class, for tests. */
     get: app.get.bind(app),
     enableShutdownHooks: () => app.enableShutdownHooks(),
-    close: () => app.close(),
+    close: async () => {
+      await app.close();
+      await stopTracing();
+    },
   };
 }

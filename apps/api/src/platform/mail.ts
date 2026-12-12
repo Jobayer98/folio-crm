@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { readMailEnv, type MailSettings } from "@folio/config/env";
 import { createTransport } from "nodemailer";
+import { mailFailures } from "./metrics.js";
 
 export interface MailMessage {
   to: string;
@@ -8,6 +9,8 @@ export interface MailMessage {
   /** Both parts come from `mailBody`, which escapes every variable in the HTML. */
   text: string;
   html: string;
+  /** Which kind of email this is, as a metric label; the handler that sends it. */
+  purpose?: string;
   /** The same for every attempt at one message, so a provider that recognises repeats can drop them. */
   idempotencyKey?: string;
 }
@@ -32,7 +35,12 @@ const TIMEOUT_MS = 10_000;
 export class MailSender {
   async send(message: MailMessage): Promise<{ providerMessageId: string | null }> {
     const settings = readMailEnv(process.env);
-    return settings.transport === "smtp" ? sendSmtp(settings, message) : sendMailpit(settings, message);
+    try {
+      return await (settings.transport === "smtp" ? sendSmtp(settings, message) : sendMailpit(settings, message));
+    } catch (error) {
+      mailFailures.inc({ purpose: message.purpose ?? "other" });
+      throw error;
+    }
   }
 }
 

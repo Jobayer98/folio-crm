@@ -1,7 +1,7 @@
 import { Inject, Injectable, type BeforeApplicationShutdown, type OnModuleInit } from "@nestjs/common";
 import { idempotencyKeys, outboxEvents, processedEvents } from "@folio/database/schema/platform";
 import { and, eq, inArray, notExists, sql, type SQL } from "drizzle-orm";
-import { failureCode } from "./consumer.js";
+import { failureCode } from "./failure.js";
 import { Database } from "./database.js";
 import { EventHandlers } from "./events.js";
 import { Jobs } from "./jobs.js";

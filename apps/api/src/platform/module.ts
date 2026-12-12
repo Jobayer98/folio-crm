@@ -2,6 +2,7 @@ import { Global, Module } from "@nestjs/common";
 import { EventConsumer } from "./consumer.js";
 import { Database } from "./database.js";
 import { EventHandlers } from "./events.js";
+import { ServiceGauges } from "./gauges.js";
 import { Jobs } from "./jobs.js";
 import { MailSender } from "./mail.js";
 import { Purges } from "./purges.js";
@@ -12,7 +13,7 @@ import { OutboxRelay, RelayDatabase } from "./relay.js";
 import { WorkerRuntime } from "./runtime.js";
 
 const services = [
-  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Purges, WorkerRuntime,
+  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Purges, WorkerRuntime, ServiceGauges,
 ];
 
 /**

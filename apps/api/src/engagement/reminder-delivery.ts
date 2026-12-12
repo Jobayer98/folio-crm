@@ -3,7 +3,7 @@ import type { ReminderCancelReason } from "@folio/contracts/engagement";
 import { reminders, tasks } from "@folio/database/schema/engagement";
 import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
 import { webOrigin } from "../auth/public.js";
-import { Database, JobQueues, Jobs, MailSender, WorkRefused, failureCode, log, mailBody, type MailMessage, type ScheduledJob, type Transaction } from "../platform/public.js";
+import { Database, JobQueues, Jobs, MailSender, WorkRefused, failureCode, log, mailBody, mailFailures, reminderLag, type MailMessage, type ScheduledJob, type Transaction } from "../platform/public.js";
 import { DeliveryAddresses, memberActor, workspaceSettings } from "../tenancy/public.js";
 import { cancelScheduled } from "./reminders.js";
 import { describeTargets, targetOf } from "./targets.js";
@@ -55,6 +55,7 @@ export class ReminderDelivery implements OnModuleInit {
   ) {}
 
   onModuleInit() {
+    mailFailures.inc({ purpose: JOB }, 0);
     this.jobs.handle({ name: JOB, run: (data) => this.deliver(data) });
     this.jobs.every({ name: "engagement.reminder-reconciliation", everySeconds: RECONCILE_SECONDS, run: () => this.reconcile() });
   }
@@ -87,7 +88,7 @@ export class ReminderDelivery implements OnModuleInit {
       eq(reminders.status, "SCHEDULED"),
     );
     try {
-      await this.mail.send({ ...prepared.message, idempotencyKey: `${reminderId}.${generation}` });
+      await this.mail.send({ ...prepared.message, purpose: JOB, idempotencyKey: `${reminderId}.${generation}` });
     } catch (error) {
       if (prepared.attempt >= MAX_ATTEMPTS) {
         await this.database.run({ workspaceId }, (tx) =>
@@ -97,6 +98,7 @@ export class ReminderDelivery implements OnModuleInit {
       }
       throw error;
     }
+    reminderLag.observe(Math.max(0, (Date.now() - prepared.remindAt.getTime()) / 1000));
     // Matches nothing if a member cancelled or moved the reminder while it was being sent; their change stands.
     await this.database.run({ workspaceId }, (tx) =>
       tx.update(reminders).set({ status: "SENT", sentAt: sql`statement_timestamp()`, updatedAt: sql`statement_timestamp()` }).where(current),
@@ -130,6 +132,7 @@ export class ReminderDelivery implements OnModuleInit {
         status: reminders.status,
         generation: reminders.generation,
         attempts: reminders.attempts,
+        remindAt: reminders.remindAt,
         due: sql<boolean>`${reminders.remindAt} <= statement_timestamp()`,
       })
       .from(reminders)
@@ -156,7 +159,7 @@ export class ReminderDelivery implements OnModuleInit {
 
     const attempt = reminder.attempts + 1;
     await tx.update(reminders).set({ attempts: attempt }).where(eq(reminders.id, reminderId));
-    return { attempt, message: reminderMessage({ to, title: task.title, due: formatDue(task.dueAt, settings.timezone), workspaceId }) };
+    return { attempt, remindAt: reminder.remindAt, message: reminderMessage({ to, title: task.title, due: formatDue(task.dueAt, settings.timezone), workspaceId }) };
   }
 
   /**

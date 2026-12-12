@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { readApiRateLimit } from "@folio/config/env";
-import { RateLimiter } from "../platform/public.js";
+import { RateLimiter, describeRequest } from "../platform/public.js";
 import { assertBrowserCommand, sessionCookie } from "./http.js";
 import { Sessions } from "./sessions.js";
 
@@ -22,7 +22,9 @@ export class RequestAuthentication {
    */
   async authenticate(req: Request): Promise<{ userId: string }> {
     const { data } = await this.sessions.current(sessionCookie(req, "access"));
+    describeRequest({ userId: data.id });
     await this.limiter.limit(req.res as Response, {
+      name: "api-user",
       key: `api:user:${data.id}`,
       max: this.perMinute,
       windowSeconds: 60,

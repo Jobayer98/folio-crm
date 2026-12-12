@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { sql } from "drizzle-orm";
+import { logTo } from "../dist/platform/log.js";
 import { Database, EventHandlers, JobQueues, Jobs, OutboxRelay, Purges, RelayDatabase } from "../dist/platform/public.js";
 import { startWorker } from "../dist/worker.js";
 import { startStack } from "./stack.mjs";
@@ -183,16 +184,17 @@ test("TC-PLT-010 daily purge of expired rows", async (t) => {
     let failing = true;
     purges.purges.unshift({ name: "test.broken", purgeExpired: async () => { if (failing) throw new Error(secret); return 0; } });
     const lines = [];
-    const original = console.error;
-    console.error = (line) => lines.push(line);
+    logTo({ write: (line) => lines.push(line) });
     try {
       await assert.rejects(purges.run());
     } finally {
-      console.error = original;
+      logTo();
     }
     assert.deepEqual(await left("auth_sessions", [first]), []);
-    assert.equal(lines.length, 1);
-    assert.ok(lines[0].includes('"handler":"test.broken"') && !lines[0].includes(secret), lines[0]);
+    const failures = lines.filter((line) => line.includes('"level":"error"'));
+    assert.equal(failures.length, 1);
+    assert.ok(failures[0].includes('"handler":"test.broken"'), failures[0]);
+    assert.ok(!lines.join("").includes(secret));
     failing = false;
     assert.throws(() => purges.register({ name: "identity.sessions", purgeExpired: async () => 0 }), /registered twice/);
   });

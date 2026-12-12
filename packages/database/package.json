@@ -24,14 +24,15 @@
   },
   "dependencies": {
     "@folio/config": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
     "@types/node": "22.20.7",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11",
-    "testcontainers": "11.14.0"
+    "testcontainers": "11.14.0",
+    "typescript": "5.9.3"
   }
 }

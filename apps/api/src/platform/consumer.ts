@@ -1,10 +1,11 @@
-import { HttpException, Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { eventHandlerFailures, outboxEvents, processedEvents } from "@folio/database/schema/platform";
 import { and, eq, sql } from "drizzle-orm";
 import { Database, WorkRefused, type Transaction, type TransactionContext } from "./database.js";
 import { EventHandlers, type EventHandler, type StoredEvent } from "./events.js";
+import { failureCode } from "./failure.js";
 import { MailSender } from "./mail.js";
-import { runWithRequestId } from "./request-context.js";
+import { runAs } from "./request-context.js";
 
 /** What a queue job carries: which event, for which handler. Never trusted for content or tenancy. */
 export interface EventJob {
@@ -17,22 +18,6 @@ export interface EventJob {
 export class EventNotFound extends WorkRefused {}
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** A short code for a failure record or a log line: never a message, which could carry data. */
-export function failureCode(error: unknown): string {
-  for (let current = error; current && typeof current === "object"; current = (current as { cause?: unknown }).cause) {
-    const code = (current as { code?: unknown }).code;
-    if (typeof code === "string" && /^[A-Za-z0-9_]{1,60}$/.test(code)) return code.toUpperCase();
-  }
-  if (error instanceof HttpException) {
-    const body = error.getResponse();
-    const code = typeof body === "object" ? (body as { error?: { code?: unknown } }).error?.code : undefined;
-    if (typeof code === "string") return code;
-  }
-  // Most error classes keep the name "Error"; their own class name says more.
-  const name = error instanceof Error ? (error.name === "Error" ? error.constructor.name : error.name) : "";
-  return /^[A-Za-z]{1,60}$/.test(name) ? name : "UNKNOWN";
-}
 
 /**
  * Runs one handler for one event, at least once and with one effect. The job's workspace ID only selects the tenant
@@ -57,16 +42,16 @@ export class EventConsumer {
       await this.database.run(context, async (tx) => {
         const event = await this.read(tx, job, handler);
         // The marker goes in first: a second delivery at the same moment waits on it, then finds it taken.
-        if (await this.mark(tx, event, handler.name)) await runWithRequestId(event.correlationId, () => handler.handle(tx, event));
+        if (await this.mark(tx, event, handler.name)) await runAs(handler.name, event.correlationId, () => handler.handle(tx, event));
       });
       return;
     }
     const message = await this.database.run(context, async (tx) => {
       const event = await this.read(tx, job, handler);
       if (await this.processed(tx, event.id, handler.name)) return null;
-      return runWithRequestId(event.correlationId, () => handler.prepare(tx, event));
+      return runAs(handler.name, event.correlationId, () => handler.prepare(tx, event));
     });
-    if (message) await this.mail.send({ ...message, idempotencyKey: `${job.eventId}.${handler.name}` });
+    if (message) await this.mail.send({ ...message, purpose: handler.name, idempotencyKey: `${job.eventId}.${handler.name}` });
     await this.database.run(context, async (tx) => {
       await this.mark(tx, await this.read(tx, job, handler), handler.name);
     });

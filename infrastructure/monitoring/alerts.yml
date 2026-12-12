@@ -1,0 +1,112 @@
+# Alert rules of the observability standard. Thresholds are starting values, to tune after launch.
+# Tested by alerts.test.yml; run it as README.md describes.
+groups:
+  - name: folio
+    interval: 1m
+    rules:
+      - alert: ApiErrors
+        expr: >-
+          sum(rate(folio_http_requests_total{status_class="5xx"}[5m])) / sum(rate(folio_http_requests_total[5m])) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "More than 2 % of API requests fail"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: ApiSlow
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(folio_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "The slowest 5 % of API requests take over 1 second"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: ApiDown
+        expr: >-
+          up{job="api"} == 0 or folio_ready{job="api"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "The API is down or cannot reach PostgreSQL or Redis"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: PoolStarvation
+        expr: >-
+          folio_db_pool_connections{state="waiting"} > 0
+        for: 5m
+        labels: { severity: warn }
+        annotations:
+          summary: "Requests wait for a database connection"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: OutboxStuck
+        expr: >-
+          folio_outbox_oldest_pending_seconds > 300
+        labels: { severity: page }
+        annotations:
+          summary: "Events have waited over 5 minutes to be queued"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: OutboxStuck
+        expr: >-
+          up{job="worker"} == 0 or folio_ready{job="worker"} == 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "The worker is down: no emails, reminders or other background work"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: HandlerFailures
+        expr: >-
+          increase(folio_handler_failures_total[10m]) > 0
+        labels: { severity: warn }
+        annotations:
+          summary: "An event handler gave up; the event needs a replay"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: RemindersLate
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(folio_reminder_send_lag_seconds_bucket[15m]))) > 600
+        for: 15m
+        labels: { severity: warn }
+        annotations:
+          summary: "Reminders go out more than 10 minutes late"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: EmailFailing
+        expr: >-
+          sum(increase(folio_email_send_failures_total[10m])) > 5
+        labels: { severity: warn }
+        annotations:
+          summary: "The email provider refuses messages"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: BackupMissed
+        expr: >-
+          time() - folio_backup_last_success_timestamp_seconds > 26 * 3600 or absent(folio_backup_last_success_timestamp_seconds)
+        labels: { severity: page }
+        annotations:
+          summary: "No successful backup for 26 hours, or none known"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: DiskFilling
+        expr: >-
+          1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} > 0.8
+        for: 5m
+        labels: { severity: warn }
+        annotations:
+          summary: "The disk is over 80 % full"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: DiskAlmostFull
+        expr: >-
+          1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} > 0.9
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "The disk is over 90 % full"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: CertificateExpiring
+        expr: >-
+          probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        labels: { severity: warn }
+        annotations:
+          summary: "The HTTPS certificate expires within 14 days"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: AuthAbuse
+        expr: >-
+          sum(rate(folio_auth_failures_total[10m])) > 10 * sum(rate(folio_auth_failures_total[7d])) and sum(increase(folio_auth_failures_total[10m])) > 20
+        labels: { severity: warn }
+        annotations:
+          summary: "Sign-in failures are ten times the usual rate"
+          runbook: "docs/architecture/deployment.md#10-runbooks"

@@ -1,17 +1,28 @@
 import "reflect-metadata";
-import { readApiHost, readApiPort, readRuntimeEnv, readTrustedProxies } from "@folio/config/env";
+import { readApiHost, readApiPort, readMetricsServer, readRuntimeEnv, readTrustedProxies } from "@folio/config/env";
 import { SwaggerModule } from "@nestjs/swagger";
 import { createApp, openapi } from "./app.js";
+import { ServiceGauges, failureCode, log, nameMetrics, nameService, serveMetrics, startTracing } from "./platform/public.js";
 
 async function bootstrap() {
   readRuntimeEnv(process.env);
   readTrustedProxies(process.env);
+  const metrics = readMetricsServer(process.env);
+  nameService("api");
+  nameMetrics("api");
+  const stopTracing = await startTracing(process.env, "api");
   const app = await createApp();
   if (process.env.NODE_ENV === "development") {
     SwaggerModule.setup("api/docs", app, openapi(app));
   }
   app.enableShutdownHooks();
   await app.listen(readApiPort(process.env), readApiHost(process.env));
+  app.get(ServiceGauges).api();
+  const scraped = await serveMetrics(metrics.host, metrics.port, (error) => log.error("The metrics port could not be opened.", { errorCode: failureCode(error) }));
+  app.getHttpServer().once("close", () => {
+    scraped?.close();
+    void stopTracing();
+  });
   console.log(`API listening at ${await app.getUrl()}`);
 }
 

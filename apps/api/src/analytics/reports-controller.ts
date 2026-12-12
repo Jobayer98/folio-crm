@@ -99,6 +99,7 @@ export class ReportsController {
   /** BR-ANL-013: one budget for all reports of a member. Without Redis they stay open; they reveal nothing new. */
   private limit(res: Response, actor: ActorContext) {
     return this.limiter.limit(res, {
+      name: "reports",
       key: `reports:${actor.workspaceId}:${actor.membershipId}`,
       max: reportLimits.perMinute,
       windowSeconds: 60,

@@ -2,9 +2,12 @@ import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Response } from "express";
 import { apiError, unavailable } from "./errors.js";
+import { limitRejections } from "./metrics.js";
 import { RedisConnection } from "./redis.js";
 
 export interface LimitRule {
+  /** Short fixed name, as a metric label: lowercase words and hyphens. */
+  name: string;
   /** Namespaced by the caller (for example `tenancy:` or `auth:`). Personal data goes in `hashed`. */
   key: string;
   hashed?: string;
@@ -42,6 +45,7 @@ export class RateLimiter {
     if (!shared && rule.failClosed) throw unavailable();
     const { count, ttl } = shared ?? this.localWindow(key, rule.windowSeconds);
     if (count > rule.max) {
+      limitRejections.inc({ limit: rule.name });
       res.setHeader("Retry-After", String(Math.max(1, ttl)));
       throw apiError(429, "RATE_LIMITED", "Too many attempts. Try again later.");
     }

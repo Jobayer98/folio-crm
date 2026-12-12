@@ -129,6 +129,14 @@ export class JobQueues implements OnApplicationShutdown {
     await queue.upsertJobScheduler(name, { pattern: cron, tz: "UTC" }, { name, data: {} });
   }
 
+  /** Jobs that are due and not started, and how long the oldest has waited. Delayed jobs are not late. */
+  async backlog(name: QueueName): Promise<{ waiting: number; oldestSeconds: number }> {
+    const queue = await this.connected(name);
+    const [waiting, [oldest]] = await Promise.all([queue.getWaitingCount(), queue.getWaiting(0, 0)]);
+    const since = oldest ? oldest.timestamp + (oldest.delay ?? 0) : undefined;
+    return { waiting, oldestSeconds: since ? Math.max(0, (Date.now() - since) / 1000) : 0 };
+  }
+
   /** False while the job still has a run ahead of it. */
   private async clearFinished(queue: Queue, jobId: string): Promise<boolean> {
     const existing = await queue.getJob(jobId);

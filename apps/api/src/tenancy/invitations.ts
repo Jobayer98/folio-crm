@@ -324,12 +324,12 @@ export class Invitations {
 
   private async limitIssue(actor: ActorContext, res: Response) {
     // BR-TEN-024: per workspace and per inviting user across workspaces; both fail closed.
-    await this.limiter.limit(res, { key: `tenancy:invite:workspace:${actor.workspaceId}`, ...ISSUE_LIMIT, failClosed: true });
-    await this.limiter.limit(res, { key: `tenancy:invite:user:${actor.userId}`, ...ISSUE_LIMIT, failClosed: true });
+    await this.limiter.limit(res, { name: "invite-workspace", key: `tenancy:invite:workspace:${actor.workspaceId}`, ...ISSUE_LIMIT, failClosed: true });
+    await this.limiter.limit(res, { name: "invite-user", key: `tenancy:invite:user:${actor.userId}`, ...ISSUE_LIMIT, failClosed: true });
   }
 
   private async limitLookup(userId: string, res: Response) {
-    await this.limiter.limit(res, { key: `tenancy:invitation-lookup:${userId}`, ...LOOKUP_LIMIT, failClosed: true });
+    await this.limiter.limit(res, { name: "invitation-lookup", key: `tenancy:invitation-lookup:${userId}`, ...LOOKUP_LIMIT, failClosed: true });
   }
 
   /** Bootstrap lookup: the only row visible under this hash, or the generic invalid-link error. */

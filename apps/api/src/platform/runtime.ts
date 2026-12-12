@@ -2,13 +2,19 @@ import { createServer, type Server } from "node:http";
 import { Inject, Injectable, type BeforeApplicationShutdown } from "@nestjs/common";
 import { readWorkerHealth } from "@folio/config/env";
 import { UnrecoverableError, Worker, type Job } from "bullmq";
-import { EventConsumer, EventNotFound, failureCode, type EventJob } from "./consumer.js";
+import { EventConsumer, EventNotFound, type EventJob } from "./consumer.js";
 import { Database } from "./database.js";
+import { EventHandlers } from "./events.js";
+import { failureCode } from "./failure.js";
+import { ServiceGauges } from "./gauges.js";
 import { Jobs } from "./jobs.js";
 import { log } from "./log.js";
+import { answerMetrics, handlerFailures, mailFailures } from "./metrics.js";
 import { ATTEMPTS, EVENT_QUEUE, JOB_QUEUE, JobQueues, RETRY_BASE_MS, queueConnection, retryDelay } from "./queues.js";
 import { RedisConnection } from "./redis.js";
 import { OutboxRelay, RelayDatabase } from "./relay.js";
+import { runAs } from "./request-context.js";
+import { inSpan } from "./tracing.js";
 
 /** Timings, for tests; production uses the defaults. */
 export interface RuntimeOptions {
@@ -44,6 +50,8 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
     @Inject(EventConsumer) private readonly consumer: EventConsumer,
     @Inject(JobQueues) private readonly queues: JobQueues,
     @Inject(Jobs) private readonly jobs: Jobs,
+    @Inject(EventHandlers) private readonly handlers: EventHandlers,
+    @Inject(ServiceGauges) private readonly gauges: ServiceGauges,
   ) {}
 
   async start(options: RuntimeOptions = {}) {
@@ -57,8 +65,14 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
       instance.on("error", () => {}); // Connection trouble: the client reconnects, and readiness reports it.
       this.workers.push(instance);
     };
-    worker(EVENT_QUEUE, (job) => this.runEvent(job));
-    worker(JOB_QUEUE, (job) => this.runJob(job));
+    worker(EVENT_QUEUE, (job) => runAs(job.name, null, () => inSpan(`event ${job.name}`, { "folio.event_id": String((job.data as EventJob).eventId) }, () => this.runEvent(job))));
+    worker(JOB_QUEUE, (job) => runAs(job.name, null, () => inSpan(`job ${job.name}`, {}, () => this.runJob(job))));
+    this.gauges.worker(() => this.ready());
+    // A counter that appears with its first failure shows no increase, so every one starts at zero.
+    for (const handler of this.handlers.all()) {
+      handlerFailures.inc({ handler: handler.name }, 0);
+      if ("prepare" in handler) mailFailures.inc({ purpose: handler.name }, 0);
+    }
 
     const reconcileEvery = options.reconcileIntervalMs ?? RECONCILE_INTERVAL_MS;
     this.loop(options.relayIntervalMs ?? RELAY_INTERVAL_MS, async () => {
@@ -73,7 +87,7 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
       if (added > 0) log.warn("Events queued again by reconciliation.", { count: added });
     }, "Reconciliation failed.");
     for (const task of this.jobs.tasks.values()) {
-      this.loop(task.everySeconds * 1000, () => task.run(), `Periodic task failed: ${task.name}`);
+      this.loop(task.everySeconds * 1000, () => runAs(task.name, null, () => task.run()), "Periodic task failed.", task.name);
     }
     await this.listen();
   }
@@ -93,6 +107,7 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
       }
       if (job.attemptsMade + 1 >= (job.opts.attempts ?? ATTEMPTS)) {
         log.error("Event handler gave up.", { ...about, errorCode });
+        handlerFailures.inc({ handler: data.handler });
         // If this write fails too, reconciliation finds neither a marker nor a failure and queues the event again.
         await this.consumer.recordFailure(data, job.attemptsMade + 1, error);
       } else {
@@ -121,14 +136,14 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
   }
 
   /** Runs `step`, waits, and repeats until shutdown. A failure is reported and the next round tries again. */
-  private loop(intervalMs: number, step: () => Promise<void>, failure: string) {
+  private loop(intervalMs: number, step: () => Promise<void>, failure: string, handler?: string) {
     const { signal } = this.wake;
     const run = async () => {
       while (!signal.aborted) {
         try {
           await step();
         } catch (error) {
-          log.error(failure, { errorCode: failureCode(error) });
+          log.error(failure, { handler, errorCode: failureCode(error) });
         }
         await new Promise<void>((resolve) => {
           if (signal.aborted) return resolve();
@@ -159,6 +174,10 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
   private async listen() {
     const { host, port } = readWorkerHealth(process.env);
     const server = createServer(async (req, res) => {
+      if (req.url === "/metrics") {
+        await answerMetrics(req.method === "GET", res);
+        return;
+      }
       const live = req.url === "/health/live";
       const known = req.method === "GET" && (live || req.url === "/health/ready");
       const ok = known && (live || (await this.ready()));

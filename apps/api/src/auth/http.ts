@@ -103,23 +103,23 @@ export class AuthRequests {
   async check(req: Request, res: Response, action: "register" | "verify" | "login" | "refresh" | "logout" | "forgot" | "reset") {
     assertBrowserCommand(req);
     if (action === "forgot" || action === "reset") {
-      await this.limit(res, `auth:public:${action}:${clientAddress(req)}`, 5, 3600);
+      await this.limit(res, `${action}-address`, `auth:public:${action}:${clientAddress(req)}`, 5, 3600);
       return;
     }
-    await this.limit(res, `auth:public:${action}:${clientAddress(req)}`, action === "login" ? 10 : 20);
+    await this.limit(res, `${action}-address`, `auth:public:${action}:${clientAddress(req)}`, action === "login" ? 10 : 20);
   }
   async loginAccount(res: Response, email: string) {
-    await this.limit(res, `auth:account:${createHash("sha256").update(email).digest("hex")}`, 10);
+    await this.limit(res, "login-account", `auth:account:${createHash("sha256").update(email).digest("hex")}`, 10);
   }
   async recoveryAccount(res: Response, action: "forgot" | "reset", account: string) {
     const key = createHash("sha256").update(account).digest("hex");
-    await this.limit(res, `auth:${action}:account:${key}`, 5, 3600);
+    await this.limit(res, `${action}-account`, `auth:${action}:account:${key}`, 5, 3600);
   }
   async identity(res: Response, id: string) {
-    await this.limit(res, `auth:identity:${id}`, 120, 60);
+    await this.limit(res, "identity", `auth:identity:${id}`, 120, 60);
   }
   /** Identity limits on the shared limiter: fail closed; Retry-After is the remaining window. */
-  private async limit(res: Response, key: string, max: number, windowSeconds = 900) {
-    await this.limiter.limit(res, { key, max, windowSeconds, failClosed: true });
+  private async limit(res: Response, name: string, key: string, max: number, windowSeconds = 900) {
+    await this.limiter.limit(res, { name, key, max, windowSeconds, failClosed: true });
   }
 }

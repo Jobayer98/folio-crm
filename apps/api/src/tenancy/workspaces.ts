@@ -79,7 +79,7 @@ export class Workspaces {
     key: string,
     input: CreateWorkspaceInput,
   ): Promise<IdempotentResult<{ data: WorkspaceView }>> {
-    await this.limiter.limit(res, { key: `tenancy:workspace-create:${userId}`, ...CREATION_LIMIT, failClosed: true });
+    await this.limiter.limit(res, { name: "workspace-create", key: `tenancy:workspace-create:${userId}`, ...CREATION_LIMIT, failClosed: true });
     const workspaceId = randomUUID();
     return this.database.run({ userId, workspaceId }, (tx) =>
       idempotent(tx, { scope: { kind: "USER", id: userId }, operation: "createWorkspace", key, input }, async () => {

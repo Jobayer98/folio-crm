@@ -7,6 +7,7 @@ import { createApp } from "../dist/app.js";
 import { ReminderDelivery, reminderMessage } from "../dist/engagement/reminder-delivery.js";
 import { formatDue } from "../dist/engagement/when.js";
 import { Database, JobQueues, MailSender } from "../dist/platform/public.js";
+import { metrics } from "../dist/platform/metrics.js";
 import { startWorker } from "../dist/worker.js";
 import { client, startStack } from "./stack.mjs";
 
@@ -99,6 +100,8 @@ test("TC-ENG-005 reminder delivery", async (t) => {
     const row = await status(id, "SENT");
     assert.ok(row.sent_at);
     assert.equal(row.attempts, 1);
+    const lag = (await metrics.getSingleMetric("folio_reminder_send_lag_seconds").get()).values.find((v) => v.metricName?.endsWith("_count"));
+    assert.ok(lag.value >= 1, "its delay is measured");
     const [message, ...more] = await until("the email", async () => { const found = await mailFor(title); return found.length > 0 && found; });
     assert.equal(more.length, 0);
     assert.equal(message.Text.replaceAll("\r\n", "\n").trim(), [

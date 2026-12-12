@@ -44,7 +44,7 @@ test("API starts and rejects an unknown route", async (t) => {
   const origin = await startServer(t, ["dist/main.js"], "apps/api", /API listening at http:\/\/127\.0\.0\.1:\d+/, { ...env, API_PORT: "0", NODE_ENV: "production", TRUSTED_PROXIES: "127.0.0.1" });
   const response = await fetch(`${origin}/unmapped`);
   assert.equal(response.status, 404);
-  assert.equal((await response.json()).statusCode, 404);
+  assert.equal((await response.json()).error.code, "NOT_FOUND");
   assert.equal((await fetch(`${origin}/api/docs-json`)).status, 404);
   assert.equal((await fetch(`${origin}/api/docs`)).status, 404);
 });

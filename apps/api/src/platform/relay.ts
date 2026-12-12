@@ -3,6 +3,7 @@ import { createDatabase } from "@folio/database";
 import { eventHandlerFailures, outboxEvents, processedEvents } from "@folio/database/schema/platform";
 import { and, eq, inArray, notExists, sql } from "drizzle-orm";
 import { EventHandlers } from "./events.js";
+import { observeQuery } from "./queries.js";
 import { JobQueues } from "./queues.js";
 
 const BATCH = 100;
@@ -18,12 +19,17 @@ export class RelayDatabase implements OnApplicationShutdown {
   private connection?: ReturnType<typeof createDatabase>;
 
   get db() {
-    this.connection ??= createDatabase(process.env, "relay");
+    this.connection ??= createDatabase(process.env, "relay", observeQuery);
     return this.connection.db;
   }
 
+  /** The pool's connections, or undefined before its first use. */
+  connections() {
+    return this.connection?.connections();
+  }
+
   ping() {
-    this.connection ??= createDatabase(process.env, "relay");
+    this.connection ??= createDatabase(process.env, "relay", observeQuery);
     return this.connection.ping();
   }
 
@@ -79,6 +85,18 @@ export class OutboxRelay {
         .where(and(eq(outboxEvents.id, event.id), eq(outboxEvents.status, "PENDING")));
     }
     return claimed.length;
+  }
+
+  /** Events not queued yet, and how long the oldest has waited; a few during a round are normal. */
+  async backlog(): Promise<{ pending: number; oldestSeconds: number }> {
+    const [row] = await this.database.db
+      .select({
+        pending: sql<number>`count(*)::int`,
+        oldestSeconds: sql<number>`coalesce(extract(epoch from now() - min(${outboxEvents.occurredAt})), 0)::float8`,
+      })
+      .from(outboxEvents)
+      .where(eq(outboxEvents.status, "PENDING"));
+    return row ?? { pending: 0, oldestSeconds: 0 };
   }
 
   /**

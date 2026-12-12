@@ -15,7 +15,7 @@ import { SalesModule } from "./sales/module.js";
 import { EngagementModule } from "./engagement/module.js";
 import { AnalyticsModule } from "./analytics/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
-import { assignRequestId, errorReference } from "./platform/public.js";
+import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, observeRequests } from "./platform/public.js";
 
 @Module({
   imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule],
@@ -23,7 +23,8 @@ import { assignRequestId, errorReference } from "./platform/public.js";
 class ApiModule {}
 
 export async function createApp() {
-  const app = await NestFactory.create<NestExpressApplication>(ApiModule);
+  const app = await NestFactory.create<NestExpressApplication>(ApiModule, { logger: frameworkLog });
+  app.useGlobalFilters(new ErrorResponses());
   // Believe X-Forwarded-For only from the listed proxies; `req.ip` is then the client, else the socket peer.
   // An empty list sets `trust proxy` to false, so forwarding headers are ignored entirely.
   const proxies = readTrustedProxies(process.env);
@@ -36,15 +37,18 @@ export async function createApp() {
   };
   const invalidJson: ErrorRequestHandler = (error, _req, res, _next) => {
     const large = error.type === "entity.too.large";
+    const code = large ? "PAYLOAD_TOO_LARGE" : "INVALID_INPUT";
+    describeRequest({ errorCode: code });
     res.status(large ? 413 : 400).json({
       error: {
-        code: large ? "PAYLOAD_TOO_LARGE" : "INVALID_INPUT",
+        code,
         message: "Invalid request body.",
         requestId: errorReference(),
       },
     });
   };
   app.use(assignRequestId);
+  app.use(observeRequests);
   app.use("/api/v1/auth", privateResponse, json({ limit: "256kb" }), invalidJson);
   app.use("/api/v1/workspaces", privateResponse, json({ limit: "256kb" }), invalidJson);
   app.use("/api/v1/invitations", privateResponse, json({ limit: "256kb" }), invalidJson);

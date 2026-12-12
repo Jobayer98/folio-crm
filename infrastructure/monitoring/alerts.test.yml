@@ -1,0 +1,332 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+
+tests:
+  - name: 3 % of requests fail, then none
+    interval: 1m
+    input_series:
+      - series: 'folio_http_requests_total{status_class="2xx"}'
+        values: '0+97x40'
+      - series: 'folio_http_requests_total{status_class="5xx"}'
+        values: '0+3x20 60x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ApiErrors
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ApiErrors
+        exp_alerts:
+          - exp_labels: {severity: "page"}
+            exp_annotations:
+              summary: "More than 2 % of API requests fail"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+      - eval_time: 35m
+        alertname: ApiErrors
+        exp_alerts: []
+
+  - name: 1 % of requests fail
+    interval: 1m
+    input_series:
+      - series: 'folio_http_requests_total{status_class="2xx"}'
+        values: '0+99x30'
+      - series: 'folio_http_requests_total{status_class="5xx"}'
+        values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ApiErrors
+        exp_alerts: []
+
+  - name: a tenth of the requests take between 1 and 2.5 seconds
+    interval: 1m
+    input_series:
+      - series: 'folio_http_request_duration_seconds_bucket{le="1"}'
+        values: '0+90x30'
+      - series: 'folio_http_request_duration_seconds_bucket{le="2.5"}'
+        values: '0+100x30'
+      - series: 'folio_http_request_duration_seconds_bucket{le="+Inf"}'
+        values: '0+100x30'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ApiSlow
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ApiSlow
+        exp_alerts:
+          - exp_labels: {severity: "warn"}
+            exp_annotations:
+              summary: "The slowest 5 % of API requests take over 1 second"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: all requests are quick
+    interval: 1m
+    input_series:
+      - series: 'folio_http_request_duration_seconds_bucket{le="0.1"}'
+        values: '0+100x30'
+      - series: 'folio_http_request_duration_seconds_bucket{le="1"}'
+        values: '0+100x30'
+      - series: 'folio_http_request_duration_seconds_bucket{le="+Inf"}'
+        values: '0+100x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ApiSlow
+        exp_alerts: []
+
+  - name: the API stops and returns
+    interval: 1m
+    input_series:
+      - series: 'up{job="api"}'
+        values: '1x5 0x10 1x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ApiDown
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: {severity: "page", job: "api"}
+            exp_annotations:
+              summary: "The API is down or cannot reach PostgreSQL or Redis"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+      - eval_time: 20m
+        alertname: ApiDown
+        exp_alerts: []
+
+  - name: the API runs without its database
+    interval: 1m
+    input_series:
+      - series: 'up{job="api"}'
+        values: '1x20'
+      - series: 'folio_ready{job="api"}'
+        values: '1x5 0x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: {severity: "page", job: "api"}
+            exp_annotations:
+              summary: "The API is down or cannot reach PostgreSQL or Redis"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: requests wait for a connection, briefly and then for long
+    interval: 1m
+    input_series:
+      - series: 'folio_db_pool_connections{state="waiting"}'
+        values: '0 2 0x9 3x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: PoolStarvation
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: PoolStarvation
+        exp_alerts:
+          - exp_labels: {severity: "warn", state: "waiting"}
+            exp_annotations:
+              summary: "Requests wait for a database connection"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: an event waits while the worker runs
+    interval: 1m
+    input_series:
+      - series: 'folio_outbox_oldest_pending_seconds'
+        values: '0x5 0+60x10'
+      - series: 'up{job="worker"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: OutboxStuck
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: OutboxStuck
+        exp_alerts:
+          - exp_labels: {severity: "page"}
+            exp_annotations:
+              summary: "Events have waited over 5 minutes to be queued"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: the worker is stopped
+    interval: 1m
+    input_series:
+      - series: 'up{job="worker"}'
+        values: '1x5 0x20'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: OutboxStuck
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: OutboxStuck
+        exp_alerts:
+          - exp_labels: {severity: "page", job: "worker"}
+            exp_annotations:
+              summary: "The worker is down: no emails, reminders or other background work"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: a handler gives up for the first time
+    interval: 1m
+    input_series:
+      - series: 'folio_handler_failures_total{handler="a.b"}'
+        values: '0x10 1x30'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: HandlerFailures
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: HandlerFailures
+        exp_alerts:
+          - exp_labels: {severity: "warn", handler: "a.b"}
+            exp_annotations:
+              summary: "An event handler gave up; the event needs a replay"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+      - eval_time: 30m
+        alertname: HandlerFailures
+        exp_alerts: []
+
+  - name: reminders go out half an hour late
+    interval: 1m
+    input_series:
+      - series: 'folio_reminder_send_lag_seconds_bucket{le="600"}'
+        values: '0x60'
+      - series: 'folio_reminder_send_lag_seconds_bucket{le="1800"}'
+        values: '0+5x60'
+      - series: 'folio_reminder_send_lag_seconds_bucket{le="+Inf"}'
+        values: '0+5x60'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RemindersLate
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: RemindersLate
+        exp_alerts:
+          - exp_labels: {severity: "warn"}
+            exp_annotations:
+              summary: "Reminders go out more than 10 minutes late"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: emails fail
+    interval: 1m
+    input_series:
+      - series: 'folio_email_send_failures_total{purpose="a"}'
+        values: '0x5 0+1x20'
+      - series: 'folio_email_send_failures_total{purpose="b"}'
+        values: '0x5 0+1x20'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: EmailFailing
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: EmailFailing
+        exp_alerts:
+          - exp_labels: {severity: "warn"}
+            exp_annotations:
+              summary: "The email provider refuses messages"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: the last backup is a day old, then too old
+    interval: 1m
+    input_series:
+      - series: 'folio_backup_last_success_timestamp_seconds'
+        values: '0x2000'
+    alert_rule_test:
+      - eval_time: 25h
+        alertname: BackupMissed
+        exp_alerts: []
+      - eval_time: 26h10m
+        alertname: BackupMissed
+        exp_alerts:
+          - exp_labels: {severity: "page"}
+            exp_annotations:
+              summary: "No successful backup for 26 hours, or none known"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: no backup is known
+    interval: 1m
+    input_series:
+      - series: 'up{job="api"}'
+        values: '1x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: BackupMissed
+        exp_alerts:
+          - exp_labels: {severity: "page"}
+            exp_annotations:
+              summary: "No successful backup for 26 hours, or none known"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: the disk fills
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{mountpoint="/"}'
+        values: '100x60'
+      - series: 'node_filesystem_avail_bytes{mountpoint="/"}'
+        values: '30x10 15x20 5x30'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: DiskFilling
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: DiskFilling
+        exp_alerts:
+          - exp_labels: {severity: "warn", mountpoint: "/"}
+            exp_annotations:
+              summary: "The disk is over 80 % full"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+      - eval_time: 20m
+        alertname: DiskAlmostFull
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: DiskAlmostFull
+        exp_alerts:
+          - exp_labels: {severity: "page", mountpoint: "/"}
+            exp_annotations:
+              summary: "The disk is over 90 % full"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: the certificate runs out in 13 days
+    interval: 1m
+    input_series:
+      - series: 'probe_ssl_earliest_cert_expiry'
+        values: '1123200x5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CertificateExpiring
+        exp_alerts:
+          - exp_labels: {severity: "warn"}
+            exp_annotations:
+              summary: "The HTTPS certificate expires within 14 days"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: the certificate is valid for 60 days
+    interval: 1m
+    input_series:
+      - series: 'probe_ssl_earliest_cert_expiry'
+        values: '5184000x5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CertificateExpiring
+        exp_alerts: []
+
+  - name: a burst of failed sign-ins after two quiet days
+    interval: 1m
+    input_series:
+      - series: 'folio_auth_failures_total{reason="unauthorized"}'
+        values: '0+0.05x2880 144+20x30'
+    alert_rule_test:
+      - eval_time: 47h
+        alertname: AuthAbuse
+        exp_alerts: []
+      - eval_time: 48h15m
+        alertname: AuthAbuse
+        exp_alerts:
+          - exp_labels: {severity: "warn"}
+            exp_annotations:
+              summary: "Sign-in failures are ten times the usual rate"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+
+  - name: a few failures in a new workspace are not an attack
+    interval: 1m
+    input_series:
+      - series: 'folio_auth_failures_total{reason="unauthorized"}'
+        values: '0x1000 0+1x10'
+    alert_rule_test:
+      - eval_time: 16h50m
+        alertname: AuthAbuse
+        exp_alerts: []

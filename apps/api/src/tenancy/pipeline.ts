@@ -13,7 +13,7 @@ import { workspaceMemberships as memberships, workspaces } from "@folio/database
 import { and, eq } from "drizzle-orm";
 import type { Request } from "express";
 import { RequestAuthentication } from "../auth/public.js";
-import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
+import { Database, apiError, describeRequest, notFound, type Transaction } from "../platform/public.js";
 import { can, type Permission } from "./permissions.js";
 
 /** The resolved caller of a workspace request. Never taken from the client. */
@@ -96,6 +96,7 @@ export class WorkspacePipeline implements CanActivate {
     const { userId } = await this.auth.authenticate(req);
     const id = workspaceId.toLowerCase();
     const actor = await this.database.run({ workspaceId: id }, (tx) => resolveActor(tx, userId, id));
+    describeRequest({ workspaceId: actor.workspaceId, membershipId: actor.membershipId });
     if (!allowed.some((permission) => can(actor.role, permission))) {
       throw apiError(403, "FORBIDDEN", "You do not have permission to do this.");
     }

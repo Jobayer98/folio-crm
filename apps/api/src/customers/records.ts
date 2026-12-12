@@ -21,6 +21,7 @@ export const prefixPattern = (q: string) => `${escapeLike(q)}%`;
  */
 export async function limitDuplicateHints(limiter: RateLimiter, res: Response, actor: ActorContext) {
   await limiter.limit(res, {
+    name: "duplicate-hints",
     key: `duplicate-hints:${actor.workspaceId}:${actor.membershipId}`,
     max: 60,
     windowSeconds: 60,

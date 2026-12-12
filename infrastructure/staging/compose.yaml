@@ -117,6 +117,8 @@ services:
       NODE_OPTIONS: --max-old-space-size=160
       API_HOST: 0.0.0.0
       API_PORT: "3001"
+      # Metrics for a scraper on the internal network. The port is not published and Caddy does not know it.
+      METRICS_HOST: 0.0.0.0
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
       DB_POOL_MAX: "5"
       REDIS_HOST: redis
@@ -142,6 +144,8 @@ services:
       <<: *database
       NODE_ENV: production
       NODE_OPTIONS: --max-old-space-size=128
+      # Health and metrics, for the internal network only.
+      WORKER_HEALTH_HOST: 0.0.0.0
       # Links in emails.
       WEB_ORIGIN: ${WEB_ORIGIN:-https://${FOLIO_DOMAIN}}
       # The email provider. Only the worker holds its login.

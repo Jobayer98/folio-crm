@@ -107,6 +107,13 @@ export function readWorkerHealth(env: Environment) {
   return { host, port: env.WORKER_HEALTH_PORT === "0" ? 0 : integer(env, "WORKER_HEALTH_PORT", 65535, 3002) };
 }
 
+/** Where the API serves its metrics, apart from the public port. Port zero lets the system pick one, for tests. */
+export function readMetricsServer(env: Environment) {
+  const host = env.METRICS_HOST ?? "127.0.0.1";
+  if (host !== "127.0.0.1" && host !== "0.0.0.0") throw new Error("METRICS_HOST must be 127.0.0.1 or 0.0.0.0");
+  return { host, port: env.METRICS_PORT === "0" ? 0 : integer(env, "METRICS_PORT", 65535, 9464) };
+}
+
 /** Requests one signed-in user may make per minute across all workspace routes, before 429. */
 export function readApiRateLimit(env: Environment) {
   return integer(env, "API_RATE_LIMIT_PER_MINUTE", 100_000, 300);
