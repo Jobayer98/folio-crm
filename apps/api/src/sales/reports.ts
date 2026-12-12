@@ -118,7 +118,8 @@ export class SalesReports {
       const { timezone } = await workspaceSettings(tx, actor.workspaceId);
       const scope = await reportScope(tx, actor, query.ownerMembershipId);
       const pipeline = await this.pipeline(tx, actor, query.pipelineId);
-      // The next entry is looked up before the period is applied: a visit may well end after the period does.
+      // The next entry is looked up before the period's end is applied: a visit may well end later. Older entries cannot
+      // matter and leave early, which saves sorting them; the day's margin allows for entries a moment out of order.
       const moves = tx
         .select({
           stageId: dealHistory.toStageId,
@@ -131,6 +132,7 @@ export class SalesReports {
           and(
             eq(dealHistory.workspaceId, actor.workspaceId),
             ne(dealHistory.kind, "AMOUNT_CHANGED"),
+            gte(dealHistory.changedAt, sql`${startOfDay(query.from, timezone)} - interval '1 day'`),
             eq(deals.pipelineId, pipeline.id),
             isNull(deals.archivedAt),
             inScope(scope),
