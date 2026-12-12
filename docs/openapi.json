@@ -9956,6 +9956,17 @@
             }
           },
           {
+            "name": "unassigned",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -15017,10 +15028,12 @@
           },
           "assigneeMembershipId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
           "assigneeName": {
             "type": "string",
+            "nullable": true,
             "maxLength": 200
           },
           "createdByMembershipId": {

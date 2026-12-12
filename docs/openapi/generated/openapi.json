@@ -6896,7 +6896,7 @@
         ],
         "operationId": "listTasks",
         "summary": "List tasks",
-        "description": "Workspace-scoped read for tasks.read (every role, REQ-ENG-006). A task is visible to its assignee and to anyone who can see its target record (BR-ENG-014), so the list is one of: the caller's own tasks (assignee=me, or the caller's membership ID), the tasks on one record the caller can see (targetType and targetId together; a missing, hidden or other workspace's record is 404), or, for Owner and Admin, who see every record, any tasks. Managers and Reps who name neither themselves nor a record get 400 (details.assignee). A task assigned to the caller is listed even when they can no longer see its target (AC-ENG-018); its targetName is then null. Optional filters: status, priority, and dueFrom and dueTo (inclusive instants). Soonest due first, then by ID. Pages of 25 by default, at most 100; cursor is valid only for the same workspace and filters (400 otherwise). Overdue, Today and Upcoming are not stored: clients group Pending tasks by dueAt in the workspace time zone (BR-ENG-015).",
+        "description": "Workspace-scoped read for tasks.read (every role, REQ-ENG-006). A task is visible to its assignee and to anyone who can see its target record (BR-ENG-014), so the list is one of: the caller's own tasks (assignee=me, or the caller's membership ID), the tasks on one record the caller can see (targetType and targetId together; a missing, hidden or other workspace's record is 404), or, for Owner and Admin, who see every record, any tasks. Managers and Reps who name neither themselves nor a record get 400 (details.assignee). A task assigned to the caller is listed even when they can no longer see its target (AC-ENG-018); its targetName is then null. unassigned=true lists the onboarding tasks nobody has yet, for Owner and Admin only (400 for others, details.unassigned); no other list shows them to anyone else (BR-ENG-021). Optional filters: status, priority, and dueFrom and dueTo (inclusive instants). Soonest due first, then by ID. Pages of 25 by default, at most 100; cursor is valid only for the same workspace and filters (400 otherwise). Overdue, Today and Upcoming are not stored: clients group Pending tasks by dueAt in the workspace time zone (BR-ENG-015).",
         "security": [
           {
             "accessCookie": []
@@ -6914,6 +6914,18 @@
             "schema": {
               "type": "string",
               "maxLength": 36
+            }
+          },
+          {
+            "name": "unassigned",
+            "in": "query",
+            "required": false,
+            "description": "Owner and Admin. Not together with assignee.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           },
           {
@@ -11156,7 +11168,7 @@
       },
       "Task": {
         "type": "object",
-        "description": "Something a member must do by a due time, on exactly one lead, contact, company or deal (Engagement §F, BR-ENG-015). Every value is plain text and is rendered as text by clients (AC-ENG-036). Overdue is not stored: a Pending task whose dueAt has passed. completedAt is set exactly while Completed and cancelledAt exactly while Cancelled. targetName is the record's display name (a lead's or contact's name, a company's name, a deal's title), or null when the caller cannot see the record, as an assignee who lost access still sees their task (BR-ENG-014). assigneeName and createdByName come from Tenancy (describeMembers) and stay for former members; createdBy is null for tasks the system creates. reminders holds every Scheduled reminder and the most recent others, at most 20, soonest remindAt first.",
+        "description": "Something a member must do by a due time, on exactly one lead, contact, company or deal (Engagement §F, BR-ENG-015). Every value is plain text and is rendered as text by clients (AC-ENG-036). Overdue is not stored: a Pending task whose dueAt has passed. completedAt is set exactly while Completed and cancelledAt exactly while Cancelled. targetName is the record's display name (a lead's or contact's name, a company's name, a deal's title), or null when the caller cannot see the record, as an assignee who lost access still sees their task (BR-ENG-014). assigneeName and createdByName come from Tenancy (describeMembers) and stay for former members; createdBy is null for tasks the system creates. The assignee is null only for an onboarding task that waits to be assigned; Owner and Admin alone see such a task (BR-ENG-020, BR-ENG-021). reminders holds every Scheduled reminder and the most recent others, at most 20, soonest remindAt first.",
         "required": [
           "id",
           "title",
@@ -11232,10 +11244,12 @@
           },
           "assigneeMembershipId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
           "assigneeName": {
             "type": "string",
+            "nullable": true,
             "maxLength": 200
           },
           "createdByMembershipId": {

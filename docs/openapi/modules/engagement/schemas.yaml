@@ -113,7 +113,8 @@ Task:
     Cancelled. targetName is the record's display name (a lead's or contact's name, a company's name, a deal's title),
     or null when the caller cannot see the record, as an assignee who lost access still sees their task (BR-ENG-014).
     assigneeName and createdByName come from Tenancy (describeMembers) and stay for former members; createdBy is null
-    for tasks the system creates. reminders holds every Scheduled reminder and the most recent others, at most 20,
+    for tasks the system creates. The assignee is null only for an onboarding task that waits to be assigned; Owner and
+    Admin alone see such a task (BR-ENG-020, BR-ENG-021). reminders holds every Scheduled reminder and the most recent others, at most 20,
     soonest remindAt first.
   required: [id, title, description, dueAt, priority, status, completedAt, cancelledAt, target, targetName, assigneeMembershipId, assigneeName, createdByMembershipId, createdByName, reminders, version, createdAt, updatedAt]
   properties:
@@ -127,8 +128,8 @@ Task:
     cancelledAt: {type: string, format: date-time, nullable: true}
     target: {$ref: "#/ActivityTarget"}
     targetName: {type: string, nullable: true, maxLength: 401}
-    assigneeMembershipId: {type: string, format: uuid}
-    assigneeName: {type: string, maxLength: 200}
+    assigneeMembershipId: {type: string, format: uuid, nullable: true}
+    assigneeName: {type: string, nullable: true, maxLength: 200}
     createdByMembershipId: {type: string, format: uuid, nullable: true}
     createdByName: {type: string, nullable: true, maxLength: 200}
     reminders:

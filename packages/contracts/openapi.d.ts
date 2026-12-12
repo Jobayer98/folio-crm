@@ -2027,8 +2027,8 @@ export interface components {
             target: components["schemas"]["ActivityTarget"];
             targetName: string | null;
             /** Format: uuid */
-            assigneeMembershipId: string;
-            assigneeName: string;
+            assigneeMembershipId: string | null;
+            assigneeName: string | null;
             /** Format: uuid */
             createdByMembershipId: string | null;
             createdByName: string | null;
@@ -7965,6 +7965,7 @@ export interface operations {
         parameters: {
             query?: {
                 assignee?: string;
+                unassigned?: "true";
                 status?: "PENDING" | "COMPLETED" | "CANCELLED";
                 priority?: "LOW" | "NORMAL" | "HIGH";
                 dueFrom?: string;
