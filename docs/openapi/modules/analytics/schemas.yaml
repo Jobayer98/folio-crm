@@ -127,3 +127,93 @@ SearchResponse:
   required: [data]
   properties:
     data: {$ref: "#/SearchResults"}
+ReportPeriod:
+  type: object
+  required: [from, to, timezone]
+  properties:
+    from: {type: string, format: date}
+    to: {type: string, format: date}
+    timezone: {type: string}
+CountedValue:
+  type: object
+  required: [value, count]
+  properties:
+    value: {type: string, pattern: "^[0-9]+\\.[0-9]{2}$"}
+    count: {type: integer, minimum: 0}
+ForecastMetric:
+  type: object
+  required: [value]
+  properties:
+    value: {type: string, pattern: "^[0-9]+\\.[0-9]{2}$"}
+WinRateMetric:
+  type: object
+  required: [value, won, lost]
+  properties:
+    value: {type: number, minimum: 0, maximum: 1, nullable: true}
+    won: {type: integer, minimum: 0}
+    lost: {type: integer, minimum: 0}
+AverageMetric:
+  type: object
+  required: [value]
+  properties:
+    value: {type: string, pattern: "^[0-9]+\\.[0-9]{2}$", nullable: true}
+SalesCycleMetric:
+  type: object
+  required: [days]
+  properties:
+    days: {type: number, minimum: 0, nullable: true}
+LeadConversionMetric:
+  type: object
+  required: [value, created, converted]
+  properties:
+    value: {type: number, minimum: 0, maximum: 1, nullable: true}
+    created: {type: integer, minimum: 0}
+    converted: {type: integer, minimum: 0}
+Dashboard:
+  type: object
+  required: [period, currency, hasDeals, openPipelineValue, weightedForecast, wonValue, winRate, averageDealSize, salesCycle, leadConversion]
+  properties:
+    period: {$ref: "#/ReportPeriod"}
+    currency: {type: string}
+    hasDeals: {type: boolean}
+    openPipelineValue: {$ref: "#/CountedValue"}
+    weightedForecast: {$ref: "#/ForecastMetric"}
+    wonValue: {$ref: "#/CountedValue"}
+    winRate: {$ref: "#/WinRateMetric"}
+    averageDealSize: {$ref: "#/AverageMetric"}
+    salesCycle: {$ref: "#/SalesCycleMetric"}
+    leadConversion: {$ref: "#/LeadConversionMetric"}
+DashboardResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/Dashboard"}
+ReportPipeline:
+  type: object
+  required: [id, name]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+FunnelStage:
+  type: object
+  required: [stageId, name, archived, probability, count, value, weightedValue]
+  properties:
+    stageId: {type: string, format: uuid}
+    name: {type: string}
+    archived: {type: boolean}
+    probability: {type: integer, minimum: 0, maximum: 100}
+    count: {type: integer, minimum: 0}
+    value: {type: string, pattern: "^[0-9]+\\.[0-9]{2}$"}
+    weightedValue: {type: string, pattern: "^[0-9]+\\.[0-9]{2}$"}
+Funnel:
+  type: object
+  required: [currency, pipeline, stages]
+  properties:
+    currency: {type: string}
+    pipeline: {$ref: "#/ReportPipeline"}
+    stages: {type: array, items: {$ref: "#/FunnelStage"}}
+FunnelResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/Funnel"}

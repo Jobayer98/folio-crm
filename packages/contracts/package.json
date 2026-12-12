@@ -13,7 +13,8 @@
     "./leads": "./dist/leads.js",
     "./sales": "./dist/sales.js",
     "./engagement": "./dist/engagement.js",
-    "./analytics": "./dist/analytics.js"
+    "./analytics": "./dist/analytics.js",
+    "./reports": "./dist/reports.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

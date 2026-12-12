@@ -20,8 +20,10 @@ export { log, type LogFields } from "./log.js";
 export {
   compileQuery,
   describeFields,
+  endOfDay,
   parseQuery,
   referencedIds,
+  startOfDay,
   textMatch,
   type CompileContext,
   type CompiledQuery,

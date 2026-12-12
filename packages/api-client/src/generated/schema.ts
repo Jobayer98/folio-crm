@@ -1508,6 +1508,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reports/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the dashboard figures for a period
+         * @description Workspace-scoped read for deals.read and leads.read. from and to are whole days in the workspace time zone, both included, at most 366 days (400 otherwise). Every figure covers only active records the viewer can see now, as they are now: a reopened deal leaves the won and lost figures. Open pipeline value and weighted forecast are snapshots of this moment and ignore the period. pipelineId narrows the deal figures; leads have no pipeline, so lead conversion ignores it. ownerMembershipId narrows everything to one member, who must be inside the viewer's scope (403). An unknown pipeline is 404. Money is an exact decimal string in the workspace currency; shares are between 0 and 1; a figure whose divisor is zero is null. hasDeals says whether the viewer can see any active deal at all. Reports allow 30 requests per minute per member together; 429 with Retry-After beyond that.
+         */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reports/funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the open deals of a pipeline by stage
+         * @description Workspace-scoped read for deals.read. Each Open stage of the pipeline in board order, with the number, the value and the probability-weighted value of the open, active deals the viewer can see in it now. An archived stage is listed, marked archived, only while such a deal is still in it. ownerMembershipId narrows to one member inside the viewer's scope (403). An unknown pipeline is 404. Counts against the 30 report requests per minute per member.
+         */
+        get: operations["getFunnel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2709,6 +2749,74 @@ export interface components {
         };
         SearchResponse: {
             data: components["schemas"]["SearchResults"];
+        };
+        ReportPeriod: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            timezone: string;
+        };
+        CountedValue: {
+            value: string;
+            count: number;
+        };
+        ForecastMetric: {
+            value: string;
+        };
+        WinRateMetric: {
+            value: number | null;
+            won: number;
+            lost: number;
+        };
+        AverageMetric: {
+            value: string | null;
+        };
+        SalesCycleMetric: {
+            days: number | null;
+        };
+        LeadConversionMetric: {
+            value: number | null;
+            created: number;
+            converted: number;
+        };
+        Dashboard: {
+            period: components["schemas"]["ReportPeriod"];
+            currency: string;
+            hasDeals: boolean;
+            openPipelineValue: components["schemas"]["CountedValue"];
+            weightedForecast: components["schemas"]["ForecastMetric"];
+            wonValue: components["schemas"]["CountedValue"];
+            winRate: components["schemas"]["WinRateMetric"];
+            averageDealSize: components["schemas"]["AverageMetric"];
+            salesCycle: components["schemas"]["SalesCycleMetric"];
+            leadConversion: components["schemas"]["LeadConversionMetric"];
+        };
+        DashboardResponse: {
+            data: components["schemas"]["Dashboard"];
+        };
+        ReportPipeline: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        FunnelStage: {
+            /** Format: uuid */
+            stageId: string;
+            name: string;
+            archived: boolean;
+            probability: number;
+            count: number;
+            value: string;
+            weightedValue: string;
+        };
+        Funnel: {
+            currency: string;
+            pipeline: components["schemas"]["ReportPipeline"];
+            stages: components["schemas"]["FunnelStage"][];
+        };
+        FunnelResponse: {
+            data: components["schemas"]["Funnel"];
         };
     };
     responses: {
@@ -7230,6 +7338,74 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                pipelineId?: string;
+                ownerMembershipId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures of the period. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getFunnel: {
+        parameters: {
+            query: {
+                pipelineId: string;
+                ownerMembershipId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open stages with their deals. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FunnelResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
     };

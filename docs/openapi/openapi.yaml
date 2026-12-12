@@ -30,7 +30,7 @@ tags:
     description: "Engagement: logged activities, record timelines, tasks and reminders inside a workspace."
   -
     name: "analytics"
-    description: "Analytics: filters and search over visible records inside a workspace."
+    description: "Analytics: filters, search and reports over visible records inside a workspace."
 security: []
 paths:
   "/api/v1/health/live":
@@ -173,6 +173,10 @@ paths:
     $ref: "./modules/analytics/paths.yaml#/queryDeals"
   "/api/v1/workspaces/{workspaceId}/search":
     $ref: "./modules/analytics/paths.yaml#/searchRecords"
+  "/api/v1/workspaces/{workspaceId}/reports/dashboard":
+    $ref: "./modules/analytics/paths.yaml#/dashboard"
+  "/api/v1/workspaces/{workspaceId}/reports/funnel":
+    $ref: "./modules/analytics/paths.yaml#/funnel"
 components:
   schemas:
     ErrorDetail:

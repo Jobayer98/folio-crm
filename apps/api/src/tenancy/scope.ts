@@ -1,7 +1,7 @@
-import { teamMembers } from "@folio/database/schema/tenancy";
+import { teamMembers, workspaceMemberships } from "@folio/database/schema/tenancy";
 import { and, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import type { Transaction } from "../platform/public.js";
+import { apiError, type Transaction } from "../platform/public.js";
 import type { ActorContext } from "./pipeline.js";
 
 /** Which records' owners an actor may see (BR-TEN-010). */
@@ -34,4 +34,23 @@ export async function visibilityScope(tx: Transaction, actor: ActorContext): Pro
     .where(and(eq(teamMembers.workspaceId, actor.workspaceId), inArray(teamMembers.teamId, teams)));
   const ids = new Set([actor.membershipId, ...rows.map((row) => row.membershipId)]);
   return { all: false, membershipIds: [...ids].sort() };
+}
+
+/**
+ * The scope of a report (BR-ANL-009): the actor's own, or only one member's records. A member outside the actor's scope,
+ * or one who is not in the workspace, is 403. The member may be deactivated: their records still count.
+ */
+export async function reportScope(tx: Transaction, actor: ActorContext, ownerMembershipId: string | undefined): Promise<VisibilityScope> {
+  const scope = await visibilityScope(tx, actor);
+  if (!ownerMembershipId) return scope;
+  const allowed = scope.all
+    ? (
+        await tx
+          .select({ id: workspaceMemberships.id })
+          .from(workspaceMemberships)
+          .where(and(eq(workspaceMemberships.workspaceId, actor.workspaceId), eq(workspaceMemberships.id, ownerMembershipId)))
+      ).length > 0
+    : scope.membershipIds.includes(ownerMembershipId);
+  if (!allowed) throw apiError(403, "FORBIDDEN", "You can only report on members whose records you can see.");
+  return { all: false, membershipIds: [ownerMembershipId] };
 }

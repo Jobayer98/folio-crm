@@ -291,3 +291,105 @@ searchRecords:
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+dashboard:
+  get:
+    tags: [analytics]
+    operationId: getDashboard
+    summary: Read the dashboard figures for a period
+    description: >-
+      Workspace-scoped read for deals.read and leads.read. from and to are whole days in the workspace time zone, both
+      included, at most 366 days (400 otherwise). Every figure covers only active records the viewer can see now, as they
+      are now: a reopened deal leaves the won and lost figures. Open pipeline value and weighted forecast are snapshots
+      of this moment and ignore the period. pipelineId narrows the deal figures; leads have no pipeline, so lead
+      conversion ignores it. ownerMembershipId narrows everything to one member, who must be inside the viewer's scope
+      (403). An unknown pipeline is 404. Money is an exact decimal string in the workspace currency; shares are between
+      0 and 1; a figure whose divisor is zero is null. hasDeals says whether the viewer can see any active deal at all.
+      Reports allow 30 requests per minute per member together; 429 with Retry-After beyond that.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: from
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      - name: pipelineId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: ownerMembershipId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+    responses:
+      "200":
+        description: The figures of the period.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/DashboardResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+funnel:
+  get:
+    tags: [analytics]
+    operationId: getFunnel
+    summary: Read the open deals of a pipeline by stage
+    description: >-
+      Workspace-scoped read for deals.read. Each Open stage of the pipeline in board order, with the number, the value and
+      the probability-weighted value of the open, active deals the viewer can see in it now. An archived stage is listed,
+      marked archived, only while such a deal is still in it. ownerMembershipId narrows to one member inside the viewer's
+      scope (403). An unknown pipeline is 404. Counts against the 30 report requests per minute per member.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: pipelineId
+        in: query
+        required: true
+        schema: {type: string, format: uuid}
+      - name: ownerMembershipId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+    responses:
+      "200":
+        description: The open stages with their deals.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/FunnelResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

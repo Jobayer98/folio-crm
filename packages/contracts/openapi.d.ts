@@ -1223,6 +1223,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reports/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the dashboard figures for a period */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reports/funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the open deals of a pipeline by stage */
+        get: operations["getFunnel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2257,6 +2291,74 @@ export interface components {
         };
         SearchResponse: {
             data: components["schemas"]["SearchResults"];
+        };
+        ReportPeriod: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            timezone: string;
+        };
+        CountedValue: {
+            value: string;
+            count: number;
+        };
+        ForecastMetric: {
+            value: string;
+        };
+        WinRateMetric: {
+            value: number | null;
+            won: number;
+            lost: number;
+        };
+        AverageMetric: {
+            value: string | null;
+        };
+        SalesCycleMetric: {
+            days: number | null;
+        };
+        LeadConversionMetric: {
+            value: number | null;
+            created: number;
+            converted: number;
+        };
+        Dashboard: {
+            period: components["schemas"]["ReportPeriod"];
+            currency: string;
+            hasDeals: boolean;
+            openPipelineValue: components["schemas"]["CountedValue"];
+            weightedForecast: components["schemas"]["ForecastMetric"];
+            wonValue: components["schemas"]["CountedValue"];
+            winRate: components["schemas"]["WinRateMetric"];
+            averageDealSize: components["schemas"]["AverageMetric"];
+            salesCycle: components["schemas"]["SalesCycleMetric"];
+            leadConversion: components["schemas"]["LeadConversionMetric"];
+        };
+        DashboardResponse: {
+            data: components["schemas"]["Dashboard"];
+        };
+        ReportPipeline: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        FunnelStage: {
+            /** Format: uuid */
+            stageId: string;
+            name: string;
+            archived: boolean;
+            probability: number;
+            count: number;
+            value: string;
+            weightedValue: string;
+        };
+        Funnel: {
+            currency: string;
+            pipeline: components["schemas"]["ReportPipeline"];
+            stages: components["schemas"]["FunnelStage"][];
+        };
+        FunnelResponse: {
+            data: components["schemas"]["Funnel"];
         };
     };
     responses: never;
@@ -9366,6 +9468,152 @@ export interface operations {
                 };
             };
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                pipelineId?: string;
+                ownerMembershipId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getFunnel: {
+        parameters: {
+            query: {
+                pipelineId: string;
+                ownerMembershipId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FunnelResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

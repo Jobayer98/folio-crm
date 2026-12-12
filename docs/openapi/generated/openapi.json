@@ -42,7 +42,7 @@
     },
     {
       "name": "analytics",
-      "description": "Analytics: filters and search over visible records inside a workspace."
+      "description": "Analytics: filters, search and reports over visible records inside a workspace."
     }
   ],
   "paths": {
@@ -8384,6 +8384,186 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/reports/dashboard": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "operationId": "getDashboard",
+        "summary": "Read the dashboard figures for a period",
+        "description": "Workspace-scoped read for deals.read and leads.read. from and to are whole days in the workspace time zone, both included, at most 366 days (400 otherwise). Every figure covers only active records the viewer can see now, as they are now: a reopened deal leaves the won and lost figures. Open pipeline value and weighted forecast are snapshots of this moment and ignore the period. pipelineId narrows the deal figures; leads have no pipeline, so lead conversion ignores it. ownerMembershipId narrows everything to one member, who must be inside the viewer's scope (403). An unknown pipeline is 404. Money is an exact decimal string in the workspace currency; shares are between 0 and 1; a figure whose divisor is zero is null. hasDeals says whether the viewer can see any active deal at all. Reports allow 30 requests per minute per member together; 429 with Retry-After beyond that.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "pipelineId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ownerMembershipId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figures of the period.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reports/funnel": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "operationId": "getFunnel",
+        "summary": "Read the open deals of a pipeline by stage",
+        "description": "Workspace-scoped read for deals.read. Each Open stage of the pipeline in board order, with the number, the value and the probability-weighted value of the open, active deals the viewer can see in it now. An archived stage is listed, marked archived, only while such a deal is still in it. ownerMembershipId narrows to one member inside the viewer's scope (403). An unknown pipeline is 404. Counts against the 30 report requests per minute per member.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "pipelineId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ownerMembershipId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The open stages with their deals.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FunnelResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12735,6 +12915,278 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/SearchResults"
+          }
+        }
+      },
+      "ReportPeriod": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "timezone"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        }
+      },
+      "CountedValue": {
+        "type": "object",
+        "required": [
+          "value",
+          "count"
+        ],
+        "properties": {
+          "value": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]{2}$"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ForecastMetric": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]{2}$"
+          }
+        }
+      },
+      "WinRateMetric": {
+        "type": "object",
+        "required": [
+          "value",
+          "won",
+          "lost"
+        ],
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "won": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lost": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "AverageMetric": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]{2}$",
+            "nullable": true
+          }
+        }
+      },
+      "SalesCycleMetric": {
+        "type": "object",
+        "required": [
+          "days"
+        ],
+        "properties": {
+          "days": {
+            "type": "number",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "LeadConversionMetric": {
+        "type": "object",
+        "required": [
+          "value",
+          "created",
+          "converted"
+        ],
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "converted": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Dashboard": {
+        "type": "object",
+        "required": [
+          "period",
+          "currency",
+          "hasDeals",
+          "openPipelineValue",
+          "weightedForecast",
+          "wonValue",
+          "winRate",
+          "averageDealSize",
+          "salesCycle",
+          "leadConversion"
+        ],
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/ReportPeriod"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "hasDeals": {
+            "type": "boolean"
+          },
+          "openPipelineValue": {
+            "$ref": "#/components/schemas/CountedValue"
+          },
+          "weightedForecast": {
+            "$ref": "#/components/schemas/ForecastMetric"
+          },
+          "wonValue": {
+            "$ref": "#/components/schemas/CountedValue"
+          },
+          "winRate": {
+            "$ref": "#/components/schemas/WinRateMetric"
+          },
+          "averageDealSize": {
+            "$ref": "#/components/schemas/AverageMetric"
+          },
+          "salesCycle": {
+            "$ref": "#/components/schemas/SalesCycleMetric"
+          },
+          "leadConversion": {
+            "$ref": "#/components/schemas/LeadConversionMetric"
+          }
+        }
+      },
+      "DashboardResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Dashboard"
+          }
+        }
+      },
+      "ReportPipeline": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "FunnelStage": {
+        "type": "object",
+        "required": [
+          "stageId",
+          "name",
+          "archived",
+          "probability",
+          "count",
+          "value",
+          "weightedValue"
+        ],
+        "properties": {
+          "stageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "probability": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "value": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]{2}$"
+          },
+          "weightedValue": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]{2}$"
+          }
+        }
+      },
+      "Funnel": {
+        "type": "object",
+        "required": [
+          "currency",
+          "pipeline",
+          "stages"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "pipeline": {
+            "$ref": "#/components/schemas/ReportPipeline"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FunnelStage"
+            }
+          }
+        }
+      },
+      "FunnelResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Funnel"
           }
         }
       }

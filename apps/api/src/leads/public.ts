@@ -7,3 +7,5 @@ export { summaries, type LeadSummary } from "./references.js";
 // Analytics runs filters over visible leads through `LeadQueries`, and answers with the list's own response shape.
 export { LeadQueries } from "./queries.js";
 export { LeadListResponse } from "./types.js";
+/** Lead conversion for the dashboard. */
+export { LeadReports } from "./reports.js";

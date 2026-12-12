@@ -88,6 +88,10 @@ export function textMatch(text: string, columns: readonly SQL[]): { contains: SQ
   return { contains: any(pattern(text)), starts: sql`coalesce(${any(`${literal(text)}%`)}, false)` };
 }
 
+/** When a calendar day begins in a time zone, and when the next one does, as instants (clock changes included). */
+export const startOfDay = (day: string, timeZone: string): SQL => sql`(${day}::date::timestamp at time zone ${timeZone}::text)`;
+export const endOfDay = (day: string, timeZone: string): SQL => sql`((${day}::date + 1)::timestamp at time zone ${timeZone}::text)`;
+
 /** A record as the search over every kind of record shows it. */
 export interface SearchHit {
   id: string;
@@ -143,7 +147,7 @@ export function compileQuery(fields: readonly QueryField[], id: SQL, query: Reco
     const from = leaf.operator === "gte";
     if (field.type === "timestamp" && isDay(value)) {
       // The whole day counts: from its first moment, or up to the first moment of the next one.
-      const edge = sql`((${value}::date + ${from ? 0 : 1}::int)::timestamp at time zone ${context.timeZone}::text)`;
+      const edge = from ? startOfDay(value, context.timeZone) : endOfDay(value, context.timeZone);
       return from ? sql`${field.column} >= ${edge}` : sql`${field.column} < ${edge}`;
     }
     return from ? sql`${field.column} >= ${value}::${cast}` : sql`${field.column} <= ${value}::${cast}`;

@@ -5,10 +5,11 @@ import { LeadsModule } from "../leads/module.js";
 import { SalesModule } from "../sales/module.js";
 import { TenancyModule } from "../tenancy/module.js";
 import { AnalyticsController } from "./controller.js";
+import { ReportsController } from "./reports-controller.js";
 
-/** Analytics: filters over the record owners' data. It owns no tables and reads only through the owners. */
+/** Analytics: filters, search and reports over the record owners' data. It owns no tables and reads only through the owners. */
 @Module({
   imports: [AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule],
-  controllers: [AnalyticsController],
+  controllers: [AnalyticsController, ReportsController],
 })
 export class AnalyticsModule {}

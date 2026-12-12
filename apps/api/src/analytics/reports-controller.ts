@@ -1,0 +1,87 @@
+import { Controller, Get, Inject, Req, Res } from "@nestjs/common";
+import { ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
+import { dashboardQuery, funnelQuery, reportLimits } from "@folio/contracts/reports";
+import type { Request, Response } from "express";
+import { LeadReports } from "../leads/public.js";
+import { RateLimiter, errors, invalid, readOperation, uuidParam } from "../platform/public.js";
+import { SalesReports } from "../sales/public.js";
+import { RequirePermission, actorOf, type ActorContext } from "../tenancy/public.js";
+import { DashboardResponse, FunnelResponse } from "./report-types.js";
+
+const day = { type: "string", format: "date" } as const;
+const uuid = { type: "string", format: "uuid" } as const;
+/** A share of a whole to four decimals, or null when the whole is empty. */
+const rate = (part: number, whole: number) => (whole === 0 ? null : Number((part / whole).toFixed(4)));
+
+/** Reports over what the member can see now. Each owner computes its own figures; the share of two counts is made here. */
+@ApiTags("analytics")
+@Controller("api/v1/workspaces/:workspaceId/reports")
+export class ReportsController {
+  constructor(
+    @Inject(LeadReports) private readonly leads: LeadReports,
+    @Inject(SalesReports) private readonly sales: SalesReports,
+    @Inject(RateLimiter) private readonly limiter: RateLimiter,
+  ) {}
+
+  @Get("dashboard")
+  @RequirePermission("deals.read", "leads.read")
+  @readOperation()
+  @ApiQuery({ name: "ownerMembershipId", required: false, schema: uuid })
+  @ApiQuery({ name: "pipelineId", required: false, schema: uuid })
+  @ApiQuery({ name: "to", required: true, schema: day })
+  @ApiQuery({ name: "from", required: true, schema: day })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getDashboard", summary: "Read the dashboard figures for a period" })
+  @ApiOkResponse({ type: DashboardResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  async dashboard(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<DashboardResponse> {
+    const actor = actorOf(req);
+    await this.limit(res, actor);
+    const parsed = dashboardQuery.safeParse(req.query);
+    if (!parsed.success) throw invalid(parsed.error);
+    const query = parsed.data;
+    const { currency, timezone, hasDeals, ...deals } = await this.sales.aggregates(actor, query);
+    const leads = await this.leads.conversionCohort(actor, query);
+    return {
+      data: {
+        period: { from: query.from, to: query.to, timezone },
+        currency,
+        hasDeals,
+        openPipelineValue: { value: deals.openValue, count: deals.openCount },
+        weightedForecast: { value: deals.weightedForecast },
+        wonValue: { value: deals.wonValue, count: deals.wonCount },
+        winRate: { value: rate(deals.wonCount, deals.wonCount + deals.lostCount), won: deals.wonCount, lost: deals.lostCount },
+        averageDealSize: { value: deals.averageDealSize },
+        salesCycle: { days: deals.salesCycleDays },
+        leadConversion: { value: rate(leads.converted, leads.created), ...leads },
+      },
+    };
+  }
+
+  @Get("funnel")
+  @RequirePermission("deals.read")
+  @readOperation()
+  @ApiQuery({ name: "ownerMembershipId", required: false, schema: uuid })
+  @ApiQuery({ name: "pipelineId", required: true, schema: uuid })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getFunnel", summary: "Read the open deals of a pipeline by stage" })
+  @ApiOkResponse({ type: FunnelResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  async funnel(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<FunnelResponse> {
+    const actor = actorOf(req);
+    await this.limit(res, actor);
+    const query = funnelQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return { data: await this.sales.funnel(actor, query.data) };
+  }
+
+  /** BR-ANL-013: one budget for all reports of a member. Without Redis they stay open; they reveal nothing new. */
+  private limit(res: Response, actor: ActorContext) {
+    return this.limiter.limit(res, {
+      key: `reports:${actor.workspaceId}:${actor.membershipId}`,
+      max: reportLimits.perMinute,
+      windowSeconds: 60,
+      failClosed: false,
+    });
+  }
+}
