@@ -54,6 +54,7 @@ Transaction-local settings, applied by the unit of work only from verified sourc
 | `app.user_id` | An authenticated user acts before or across memberships | `workspace_memberships` SELECT of their own rows; `workspaces` SELECT of workspaces they actively belong to; user-scoped idempotency rows |
 | `app.invitation_token_hash` | An invitee previews or accepts an invitation | `invitations` SELECT and UPDATE of the single row with that hash |
 | `app.event_id` | The worker processes a global event, which has no workspace (D86) | `outbox_events` SELECT, and that event's own `processed_events` and `event_handler_failures` rows, all with `workspace_id IS NULL`. Never combined with another setting |
+| `app.system_job` | A named background job looks for work across workspaces (D87). Only `due-reminders` exists | `reminders` SELECT of due Scheduled rows, nothing else. Never combined with another setting |
 
 **D31 (accepted): bootstrap through context-keyed RLS policies.** The architecture currently calls for "narrowly scoped privileged operations" for the three pre-membership cases. Policies keyed on the settings above achieve the same without any privileged role or `SECURITY DEFINER` function:
 

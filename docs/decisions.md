@@ -100,6 +100,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D84 | Autonomous delivery for M06 to M11 | Every remaining chore is approved in advance; the agent commits locally by purpose, may add non-architectural dependencies, and checks its own work; the owner reviews the whole product at the end. Stop list: production, spending, push, destructive data changes, legal questions, architecture changes | Owner instruction 2026-12-12; overrides the review gate in AGENTS.md until withdrawn. See [autonomous delivery](governance/autonomous-delivery.md) | Accepted by the owner 2026-12-12 |
 | D85 | Reminders: C04 interpretations | Reminder commands return the task; a reminder cancelled by a member or by reassignment has its own reason; a due-time change leaves reminders alone; a task shows at most 20 reminders; My Tasks explains reminders that were not sent | Fills points the specification leaves open; WF-08 step 3 corrected to match BR-ENG-017 | Accepted under the standing approval 2026-12-12 (D84) |
 | D86 | Background processing: C01 interpretations | The worker starts the API package's modules through one exported entry; job IDs use `.`; global events have their own database context; the relay role cannot read payloads; `bullmq` 6.7.13 added | Accepted under D84, 2026-12-12 |
+| D87 | Reminder delivery: C02 interpretations | Finding overdue reminders uses a narrow cross-workspace policy; attempts are counted in the database; the email links to My Tasks; a workspace waiting for erasure sends nothing | Accepted under D84, 2026-12-12 |
 
 ## Adding a decision
 
@@ -1495,5 +1496,25 @@ No change to any business rule.
 **Trade-offs.** The worker loads all modules, so it uses more memory than a minimal one (57 MiB idle in the rehearsal). Reconciliation runs one query per handler every 5 minutes.
 
 **Affected.** `apps/api/src/platform`, `apps/api/src/worker.ts`, `apps/worker`, migrations 0027 and 0028, Compose files, [platform specification §2 and §7](modules/platform/specification.md), [deployment](architecture/deployment.md).
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D87 · Reminder delivery: C02 interpretations · 2026-12-12
+
+**Context.** M07-C02 implements REQ-ENG-008. The specification leaves the points below open.
+
+**Choice.**
+1. **Finding overdue reminders.** Reconciliation looks in every workspace, but RLS confines the application to one, and the relay role may not read business tables (AC-PLT-023). A database setting used only by this job shows Scheduled reminders that are due, read-only.
+2. **Attempts** are counted on the reminder, five for each generation. Losing the queue job does not start the count again. A database failure before sending is not an attempt.
+3. **Scheduling never delays the member.** The response does not wait for Redis. If queuing fails, reconciliation sends the reminder 2 to 7 minutes late.
+4. **The link** opens My Tasks. There is no page for a single task.
+5. **Changes during a send stand.** No lock is held while the provider works. A reminder cancelled or moved in that moment keeps the member's change, although one email has gone out.
+6. **A workspace waiting for erasure** sends nothing, and its reminders stay Scheduled. If the request is withdrawn, overdue ones are sent late. `[OPEN]` Confirm with M11, when erasure requests exist.
+7. **Automatic cancellation** is audited as a system action and does not raise the task's version, so an open edit dialog is not refused.
+8. **Late reminders are always sent,** however late, as AC-ENG-030 requires.
+
+**Alternatives.** For item 1: giving the relay role access to reminders, which breaks its limit; or a job list kept only in Redis, which can be lost.
+
+**Affected.** Engagement `reminder-delivery.ts`, Tenancy `deliveryAddress`, migration 0029, [platform specification §2](modules/platform/specification.md).
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.

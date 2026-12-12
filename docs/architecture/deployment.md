@@ -50,7 +50,7 @@ All configuration comes from environment variables validated at start-up by `pac
 | Erasure role password | Erasure runner | New role (Platform §10) |
 | `WORKER_HEALTH_HOST`, `WORKER_HEALTH_PORT` | Worker | `127.0.0.1` and `3002` by default; `/health/live` and `/health/ready` |
 | `REDIS_PASSWORD` | API, worker | Existing |
-| `WEB_ORIGIN` | API (CSRF and Origin checks) | Existing; HTTPS in production |
+| `WEB_ORIGIN` | API (CSRF and Origin checks), worker (links in emails) | Existing; HTTPS in production |
 | `TRUSTED_PROXIES` | API | D23 (accepted, D48): IPs or CIDR ranges of at least /8, comma-separated; empty list refused in production. Staging: Caddy's fixed address `172.30.0.10` |
 | `API_HOST` | API | `127.0.0.1` locally; `0.0.0.0` in the container behind Caddy |
 | `SMOKE_EMAIL`, `SMOKE_PASSWORD`, `SMOKE_NAME` | Operator command (D48) | Smoke-test account on staging, created once over SSH |

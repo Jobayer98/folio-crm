@@ -2732,3 +2732,30 @@ Manual test: run `pnpm --filter @folio/worker start`, open `http://127.0.0.1:300
 Not verified: the full suite after this chore (it runs once, at the end of M07); a real server; graceful stop by signal on Linux (the in-process stop is tested); shutdown while Redis is away.
 Local changes: the development database has the new role and migrations 0025 to 0028, and `.env` has `RELAY_DB_PASSWORD`.
 Next step: M07-C02.
+
+### 2026-12-12 · M07-C02 Reminder delivery (with D87) · DONE, approved in advance by the owner (D84)
+
+Summary: A due reminder is emailed to the task's assignee. Just before sending, the worker checks again that the reminder is current, the task is open, and the assignee is active and can still see the record. Otherwise it cancels the reminder with a reason. A failing provider is retried five times, then the reminder shows as Failed. Reminders lost from the queue are found again within minutes.
+
+Files changed:
+- New: `apps/api/src/engagement/{reminder-delivery,when}.ts`, `apps/api/src/tenancy/delivery.ts`, migration `0029_reminder_delivery_rls`, `apps/api/tests/reminder-delivery.test.mjs`.
+- Updated: Engagement `tasks`, `reminders`, `module`; Tenancy `directory`, `module`, `public`; Identity `directory`; Platform `database`, `consumer`, `jobs`, `runtime`; `worker.ts`; staging Compose file; architecture and foundation tests.
+
+Migration: 0029 adds one read-only policy on `reminders`. Additive.
+
+Checklists:
+- Implementation: task locked before reminder, as in every reminder command; nothing held open during the send; stable job ID for each generation; attempts stored.
+- Security: tenant context in every delivery; the cross-workspace setting shows due reminders only and cannot write; member addresses are reachable from the delivery code alone, which an architecture test enforces; the email carries the title, due time and link only.
+- QA: rescheduled twice; old generations; finished and reopened task; inactive assignee; lost sight of the record; provider down for good and for a while; a change during the send; early, forged and malformed jobs; ten minutes without a worker; all Redis data lost; a workspace waiting for erasure; daylight-saving times.
+
+Checks:
+- `node --test` on `reminder-delivery`, `reminders`, `tasks`, `events`, `reminders-browser` → 70 passed, 0 failed. This covers AC-ENG-024 to 031 and the email part of AC-ENG-036. One reminder ran on the real clock.
+- `pnpm --filter @folio/database test` → 4/4. `tests/workspace.test.mjs` → 5/5. `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check` (3/3), `pnpm docs:check` → exit 0.
+- `bash infrastructure/staging/rehearse-local.sh` → REHEARSAL PASSED.
+
+Found and fixed: a job that ran early reported "service unavailable" instead of its own reason.
+
+Manual test: start Mailpit (`--profile mail`), the API, the web app and the worker. Add a task with a reminder two minutes ahead, then open `http://127.0.0.1:58025`: the email arrives at that time, and the task details show "Sent".
+
+Not verified: delivery through a real provider (M07-C03 and D11). In production mode the local mail adapter refuses to send, so on staging every reminder would end as Failed until a provider is set up.
+Next step: M07-C03.
