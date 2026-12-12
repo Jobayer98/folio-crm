@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { outboxEvents } from "@folio/database/schema/platform";
 import { sql } from "drizzle-orm";
 import type { Transaction } from "./database.js";
@@ -17,14 +18,16 @@ export interface OutboxEvent {
 
 /**
  * `outbox.add` inserts a PENDING event in the producer's unit of work. The workspace comes from the transaction's
- * tenant context (so RLS refuses a row for another workspace) and the correlation ID from the current request. If the
- * transaction rolls back, the event never existed. The worker's relay publishes it after the commit.
+ * tenant context, so RLS refuses a row for another workspace; only Identity's events may have none. The correlation ID
+ * comes from the current request. If the transaction rolls back, the event never existed. The worker's relay publishes it after the commit.
  */
 export const outbox = {
   async add(tx: Transaction, event: OutboxEvent): Promise<string> {
-    const [row] = await tx
+    const id = randomUUID();
+    await tx
       .insert(outboxEvents)
       .values({
+        id,
         workspaceId: sql`nullif(current_setting('app.workspace_id', true), '')::uuid`,
         type: event.type,
         version: event.version,
@@ -33,9 +36,7 @@ export const outbox = {
         correlationId: currentRequestId() ?? null,
         payload: event.payload,
         availableAt: sql`statement_timestamp()`,
-      })
-      .returning({ id: outboxEvents.id });
-    if (!row) throw new Error("The outbox insert returned no row.");
-    return row.id;
+      });
+    return id;
   },
 };

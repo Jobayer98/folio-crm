@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type { CreateInvitationInput, InvitationRole, ListInvitationsQuery } from "@folio/contracts/tenancy";
 import {
@@ -10,9 +10,10 @@ import {
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Response } from "express";
 import { append } from "../audit/public.js";
-import { IdentityDirectory, webOrigin } from "../auth/public.js";
-import { Database, MailSender, RateLimiter, apiError, notFound, type Transaction } from "../platform/public.js";
+import { IdentityDirectory } from "../auth/public.js";
+import { Database, RateLimiter, apiError, notFound, type Transaction } from "../platform/public.js";
 import { after, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
+import { requestInvitationMail } from "./invitation-mail.js";
 import { can } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
 
@@ -89,7 +90,6 @@ export class Invitations {
     @Inject(Database) private readonly database: Database,
     @Inject(IdentityDirectory) private readonly identity: IdentityDirectory,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
-    @Inject(MailSender) private readonly mail: MailSender,
   ) {}
 
   /** Pending invitations, including expired ones that can still be resent. */
@@ -171,7 +171,7 @@ export class Invitations {
         entityId: row.id,
         changes: { email: row.email, role: row.role, replaced: !row.inserted },
       });
-      this.database.afterCommit(() => this.deliver(actor.workspaceId, row.id));
+      await requestInvitationMail(tx, row.id, caller.membershipId);
       return { row, caller };
     });
     const people = await this.identity.describeUsers([result.caller.userId]);
@@ -199,7 +199,7 @@ export class Invitations {
         entityId: current.id,
         changes: { expiresAt: { old: current.expiresAt.toISOString(), new: updated.expiresAt.toISOString() } },
       });
-      this.database.afterCommit(() => this.deliver(actor.workspaceId, current.id));
+      await requestInvitationMail(tx, current.id, caller.membershipId);
       const [inviterRow] = await tx
         .select({ userId: memberships.userId })
         .from(memberships)
@@ -320,42 +320,6 @@ export class Invitations {
       return id;
     });
     return { data: { workspaceId, membershipId } };
-  }
-
-  /**
-   * Delivery, after the issuing transaction committed. Step 1: a short transaction mints the secret by storing its
-   * hash, which voids any earlier link. Step 2: the send, outside any transaction. A failure is reported by the unit of
-   * work without its details; the invitation stays Pending and can be resent.
-   */
-  async deliver(workspaceId: string, invitationId: string) {
-    const token = randomBytes(32).toString("base64url");
-    const target = await this.database.run({ workspaceId }, async (tx) => {
-      const [row] = await tx
-        .update(invitations)
-        .set({ tokenHash: digest(token) })
-        .where(and(eq(invitations.workspaceId, workspaceId), eq(invitations.id, invitationId), eq(invitations.status, "PENDING")))
-        .returning({ email: invitations.email, role: invitations.role, invitedBy: invitations.invitedBy });
-      if (!row) return undefined;
-      const [workspace] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, workspaceId));
-      const [inviterRow] = await tx
-        .select({ userId: memberships.userId })
-        .from(memberships)
-        .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.id, row.invitedBy)));
-      return { ...row, workspaceName: workspace?.name ?? "", inviterUserId: inviterRow?.userId };
-    });
-    if (!target) return;
-    const people = await this.identity.describeUsers(target.inviterUserId ? [target.inviterUserId] : []);
-    const inviterName = (target.inviterUserId && people.get(target.inviterUserId)?.name) || "A workspace admin";
-    const role = { ADMIN: "an Admin", MANAGER: "a Manager", REP: "a Rep" }[target.role];
-    const link = `${webOrigin()}/invitations/accept#token=${token}`;
-    await this.mail.send({
-      to: target.email,
-      subject: "You are invited to a Folio CRM workspace",
-      text:
-        `${inviterName} invited you to join the workspace "${target.workspaceName}" on Folio CRM as ${role}.\n\n` +
-        `Sign in or create an account with this email address, then open this link within 7 days:\n\n${link}\n\n` +
-        "If you were not expecting this invitation, ignore this email.",
-    });
   }
 
   private async limitIssue(actor: ActorContext, res: Response) {

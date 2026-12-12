@@ -1,46 +1,102 @@
 import { Injectable } from "@nestjs/common";
+import { readMailEnv, type MailSettings } from "@folio/config/env";
+import { createTransport } from "nodemailer";
 
 export interface MailMessage {
   to: string;
   subject: string;
-  /** Plain text only: no markup, so no escaping is needed. */
+  /** Both parts come from `mailBody`, which escapes every variable in the HTML. */
   text: string;
-  /** The same for every attempt at one message, so a provider that supports it can drop duplicates. */
+  html: string;
+  /** The same for every attempt at one message, so a provider that recognises repeats can drop them. */
   idempotencyKey?: string;
 }
 
-/** Thrown when a message could not be handed to the mail catcher. Carries no message content. */
-export class MailFailed extends Error {}
+/** A message could not be handed over. Carries a short code, never the address or content. */
+export class MailFailed extends Error {
+  constructor(
+    message: string,
+    readonly code = "MAIL_FAILED",
+  ) {
+    super(message);
+  }
+}
+
+const TIMEOUT_MS = 10_000;
 
 /**
- * Local email adapter: sends through Mailpit's HTTP API on the loopback interface, with a timeout and no redirects.
- * Refuses to run in production, which has no provider adapter yet. Callers send only after their transaction commits
- * (BR-PLT-002), never inside one.
+ * Hands messages to the configured transport: a provider over SMTP, or, outside production only, the local mail catcher.
+ * Callers send outside any transaction (BR-PLT-002) and retry on `MailFailed`.
  */
 @Injectable()
 export class MailSender {
-  async send(message: MailMessage): Promise<void> {
-    if (process.env.NODE_ENV === "production") throw new MailFailed("The local mail adapter is disabled in production.");
-    const port = Number(process.env.MAILPIT_PORT ?? 58025);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new MailFailed("Invalid MAILPIT_PORT.");
-    let response: Response;
-    try {
-      response = await fetch(`http://127.0.0.1:${port}/api/v1/send`, {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(4000),
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          From: { Email: "accounts@folio.test", Name: "Folio CRM" },
-          To: [{ Email: message.to }],
-          Subject: message.subject,
-          Text: message.text,
-        }),
-      });
-      await response.body?.cancel();
-    } catch {
-      throw new MailFailed("The mail catcher is unreachable.");
-    }
-    if (!response.ok) throw new MailFailed("The mail catcher refused the message.");
+  async send(message: MailMessage): Promise<{ providerMessageId: string | null }> {
+    const settings = readMailEnv(process.env);
+    return settings.transport === "smtp" ? sendSmtp(settings, message) : sendMailpit(settings, message);
   }
+}
+
+async function sendSmtp(settings: Extract<MailSettings, { transport: "smtp" }>, message: MailMessage) {
+  const transport = createTransport({
+    host: settings.host,
+    port: settings.port,
+    secure: settings.tls === "implicit",
+    requireTLS: settings.tls === "starttls",
+    ignoreTLS: settings.tls === "none",
+    ...(settings.user ? { auth: { user: settings.user, pass: settings.password } } : {}),
+    connectionTimeout: TIMEOUT_MS,
+    greetingTimeout: TIMEOUT_MS,
+    socketTimeout: TIMEOUT_MS,
+    disableFileAccess: true,
+    disableUrlAccess: true,
+  });
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const sending = transport.sendMail({
+      from: { name: settings.fromName, address: settings.fromAddress },
+      // An object, so the address is used as it is and never parsed as a list.
+      to: { name: "", address: message.to },
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+      ...(message.idempotencyKey ? { messageId: `<${message.idempotencyKey}@${settings.fromAddress.split("@")[1]}>` } : {}),
+    });
+    const tooLong = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new MailFailed("The mail provider did not answer in time.", "MAIL_TIMEOUT")), TIMEOUT_MS);
+    });
+    const result = await Promise.race([sending, tooLong]);
+    return { providerMessageId: result.messageId ?? null };
+  } catch (error) {
+    if (error instanceof MailFailed) throw error;
+    // The library's codes (EAUTH, ECONNECTION, EENVELOPE) say what failed; its messages can repeat the address.
+    const code = (error as { code?: unknown } | null)?.code;
+    throw new MailFailed("The mail provider refused the message.", typeof code === "string" && /^[A-Z_]{1,40}$/.test(code) ? `MAIL_${code}` : undefined);
+  } finally {
+    clearTimeout(timer);
+    transport.close();
+  }
+}
+
+async function sendMailpit(settings: Extract<MailSettings, { transport: "mailpit" }>, message: MailMessage) {
+  let response: Response;
+  try {
+    response = await fetch(`http://127.0.0.1:${settings.port}/api/v1/send`, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        From: { Email: settings.fromAddress, Name: settings.fromName },
+        To: [{ Email: message.to }],
+        Subject: message.subject,
+        Text: message.text,
+        HTML: message.html,
+      }),
+    });
+    await response.body?.cancel();
+  } catch {
+    throw new MailFailed("The mail catcher is unreachable.");
+  }
+  if (!response.ok) throw new MailFailed("The mail catcher refused the message.");
+  return { providerMessageId: null };
 }

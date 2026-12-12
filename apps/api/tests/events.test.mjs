@@ -275,13 +275,13 @@ test("TC-PLT-007, TC-PLT-008 relay, consumers, failures and replay against Postg
     try {
       handlers.register({
         name: "test.mail", type: "test.mail", version: 1,
-        prepare: async (_tx, event) => (event.payload.skip ? null : { to: "sam@example.test", subject: "Hello", text: event.id }),
+        prepare: async (_tx, event) => (event.payload.skip ? null : { to: "sam@example.test", subject: "Hello", text: event.id, html: "" }),
       });
       const id = await produce(a, "test.mail");
       const skipped = await produce(a, "test.mail", { skip: true });
       await relay.relayOnce();
       await until("both markers", async () => (await markers(id)) === 1 && (await markers(skipped)) === 1);
-      assert.deepEqual(sent, [{ to: "sam@example.test", subject: "Hello", text: id, idempotencyKey: `${id}.test.mail` }]);
+      assert.deepEqual(sent, [{ to: "sam@example.test", subject: "Hello", text: id, html: "", idempotencyKey: `${id}.test.mail` }]);
       await consumer.consume({ eventId: id, handler: "test.mail", workspaceId: a.id });
       assert.equal(sent.length, 1);
     } finally {

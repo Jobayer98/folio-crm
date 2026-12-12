@@ -3,6 +3,7 @@ export { Database, WorkRefused, type RunOptions, type Transaction, type Transact
 export { ApiError, ApiErrorDetail, apiError, notFound, unavailable } from "./errors.js";
 export { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "./http.js";
 export { MailFailed, MailSender, type MailMessage } from "./mail.js";
+export { mailBody, type MailBlock } from "./mail-content.js";
 export { idempotent, idempotencyKeyRequired, type IdempotencyScope, type IdempotentResult } from "./idempotency.js";
 export { RateLimiter, type LimitRule } from "./rate-limit.js";
 export { RedisConnection } from "./redis.js";

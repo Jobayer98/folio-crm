@@ -17,9 +17,10 @@ export interface UserDescription {
 export class IdentityDirectory {
   constructor(@Inject(Database) private readonly database: Database) {}
 
-  async describeUsers(ids: readonly string[]): Promise<Map<string, UserDescription>> {
+  /** Pass `tx` inside a unit of work, so it does not wait for a second connection. */
+  async describeUsers(ids: readonly string[], tx?: Transaction): Promise<Map<string, UserDescription>> {
     if (ids.length === 0) return new Map();
-    const rows = await this.database.db
+    const rows = await (tx ?? this.database.db)
       .select({ id: users.id, name: users.name, email: users.normalizedEmail })
       .from(users)
       .where(inArray(users.id, [...new Set(ids)]));

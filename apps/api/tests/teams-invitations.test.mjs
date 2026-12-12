@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { createApp } from "../dist/app.js";
+import { startWorker } from "../dist/worker.js";
 import { Database } from "../dist/platform/database.js";
 import { maskEmail } from "../dist/tenancy/invitations.js";
 import { visibilityScope } from "../dist/tenancy/scope.js";
@@ -40,6 +41,9 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
   const app = await createApp();
   await app.listen(0, "127.0.0.1");
   cleanup.push(() => app.close());
+  process.env.WORKER_HEALTH_PORT = "0";
+  const worker = await startWorker({ relayIntervalMs: 50, retryBaseMs: 200 });
+  cleanup.push(() => worker.close());
   const database = app.get(Database);
   const call = await client(await app.getUrl());
   const tokens = [];
@@ -258,8 +262,8 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
     }
   });
 
-  // Delivery runs after commit (D26): a failed send leaves a Pending invitation that a resend repairs (WF-02).
-  await t.test("TC-TEN-006 a failed delivery keeps the invitation and a resend sends a new link", async () => {
+  // The worker delivers (D26): a failed send is tried again by itself, and a resend still replaces the link (WF-02).
+  await t.test("TC-TEN-006 a failed delivery is retried and a resend sends a new link", async () => {
     const owner = await user("Dee Owner");
     const later = await user("Lou Later");
     const ws = await workspace("Delivery Co", [{ user: owner, role: "OWNER" }]);
@@ -272,10 +276,13 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
     }
     assert.equal(created.status, 201);
     assert.equal((await invitation(created.body.data.invitationId)).status, "PENDING");
-    assert.ok(logged.includes("A post-commit callback failed."));
+    const first = await token(later.email);
     const resent = await call("POST", T.resend, at(T.resend, { workspaceId: ws.id, invitationId: created.body.data.invitationId }, { as: owner }));
     assert.equal(resent.status, 202);
-    assert.equal((await accept(later, await token(later.email))).status, 200);
+    const second = await token(later.email, 1);
+    assert.notEqual(second, first);
+    assert.equal((await accept(later, first)).status, 400, "the earlier link is void");
+    assert.equal((await accept(later, second)).status, 200);
   });
 
   // AC-TEN-034 and AC-TEN-049: limits answer 429 with Retry-After; Redis or PostgreSQL failures leave nothing behind.
@@ -475,6 +482,7 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
     const teamA = (await call("POST", T.teams, at(T.teams, { workspaceId: wsA.id }, { as: a, body: { name: "A team" } }))).body.data.teamId;
     const teamB = (await call("POST", T.teams, at(T.teams, { workspaceId: wsB.id }, { as: b, body: { name: "B team" } }))).body.data.teamId;
     const invB = (await invite(wsB.id, b, { email: "beta.invitee@example.test", role: "REP" })).body.data.invitationId;
+    await token("beta.invitee@example.test"); // Delivered, so the link's hash is stored.
     const hashB = (await invitation(invB)).token_hash;
 
     // AC-TEN-021: B's team, invitation and membership IDs under A's workspace path are 404; nothing changes.
@@ -627,16 +635,22 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
     assert.equal((await invitation(inv)).status, "PENDING");
   });
 
-  // TC-TEN-006 AC-TEN-040 (WF-02.AC6): no link secret outside the email. There are no events, outbox or queues yet
-  // the stores that exist are searched: audit, every invitation column, Redis and the API's log output.
+  // TC-TEN-006 AC-TEN-040 (WF-02.AC6): no link secret outside the email: audit, every invitation column, events, Redis with
+  // its queues, and the log output of the API and the worker.
   await t.test("TC-TEN-006 link secrets never reach audit, storage, Redis or logs", async () => {
     assert.ok(tokens.length >= 8, "the suite delivered several links");
     const { rows: auditRows } = await admin.query("select changes::text as text from audit_logs");
     const { rows: invitationRows } = await admin.query("select row_to_json(i)::text as text from invitations i");
+    const { rows: eventRows } = await admin.query("select row_to_json(e)::text as text from outbox_events e");
+    assert.ok(eventRows.length >= tokens.length);
     const { stdout: redisKeys } = await redisCommand("--scan");
+    const { stdout: jobs } = await redisCommand("EVAL", `local out = {} for _, key in ipairs(redis.call('KEYS', 'bull:*')) do
+      if redis.call('TYPE', key).ok == 'hash' then for _, value in ipairs(redis.call('HGETALL', key)) do out[#out + 1] = value end end
+      end return out`, "0");
+    assert.ok(jobs.includes("tenancy.invitation-email"), "the jobs are there to be searched");
     for (const secret of tokens) {
-      for (const row of [...auditRows, ...invitationRows]) assert.ok(!row.text.includes(secret));
-      assert.ok(!redisKeys.includes(secret));
+      for (const row of [...auditRows, ...invitationRows, ...eventRows]) assert.ok(!row.text.includes(secret));
+      assert.ok(!redisKeys.includes(secret) && !jobs.includes(secret));
       assert.ok(!logged.some((line) => line.includes(secret)));
     }
     const hashes = new Set(invitationRows.map((row) => JSON.parse(row.text).token_hash));

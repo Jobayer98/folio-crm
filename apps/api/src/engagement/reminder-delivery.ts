@@ -3,7 +3,7 @@ import type { ReminderCancelReason } from "@folio/contracts/engagement";
 import { reminders, tasks } from "@folio/database/schema/engagement";
 import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
 import { webOrigin } from "../auth/public.js";
-import { Database, JobQueues, Jobs, MailSender, WorkRefused, failureCode, log, type MailMessage, type ScheduledJob, type Transaction } from "../platform/public.js";
+import { Database, JobQueues, Jobs, MailSender, WorkRefused, failureCode, log, mailBody, type MailMessage, type ScheduledJob, type Transaction } from "../platform/public.js";
 import { DeliveryAddresses, memberActor, workspaceSettings } from "../tenancy/public.js";
 import { cancelScheduled } from "./reminders.js";
 import { describeTargets, targetOf } from "./targets.js";
@@ -194,10 +194,11 @@ export function reminderMessage(about: { to: string; title: string; due: string;
   return {
     to: about.to,
     subject: `Reminder: ${about.title}`,
-    text:
-      `Reminder: ${about.title}\n\n` +
-      `Due ${about.due}\n\n` +
-      `Open your tasks: ${webOrigin()}/w/${about.workspaceId}/tasks\n\n` +
+    ...mailBody([
+      `Reminder: ${about.title}`,
+      `Due ${about.due}`,
+      { label: "Open your tasks", url: `${webOrigin()}/w/${about.workspaceId}/tasks` },
       "You get this email because the task is assigned to you in Folio CRM.",
+    ]),
   };
 }

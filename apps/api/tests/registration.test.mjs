@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createRequire } from "node:module";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { registration } from "@folio/contracts/auth";
@@ -15,6 +16,7 @@ import { checkRecovery } from "./recovery.mjs";
 import { checkSessions } from "./sessions.mjs";
 import { checkAuthLayout } from "./auth-layout.mjs";
 import { createApp } from "../dist/app.js";
+import { startWorker } from "../dist/worker.js";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const exec = promisify(execFile);
@@ -106,12 +108,15 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
     await exec(process.execPath, ["packages/database/dist/migrate.js"], { cwd: root });
     const storage = createDatabase(process.env);
     const app = await createApp();
+    let worker;
     try {
       await app.listen(0, "127.0.0.1");
       const base = await app.getUrl();
       const web = await startWeb(new URL(base).port);
       try {
         process.env.WEB_ORIGIN = web.origin;
+        process.env.WORKER_HEALTH_PORT = "0";
+        worker = await startWorker({ relayIntervalMs: 50, retryBaseMs: 200 });
         const api = `${base}/api/v1/auth/`;
         const csrf = await fetch(`${api}csrf`);
         assert.equal(csrf.headers.get("cache-control"), "no-store");
@@ -149,22 +154,34 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
           ).rows;
         assert.equal((await users()).length, 0);
         const catcher = `http://127.0.0.1:${process.env.MAILPIT_PORT}`;
+        const seen = new Set();
+        /** The link in the next verification email to `recipient` that this test has not read yet. */
         async function latestLink(recipient = "sam+crm@example.test") {
-          const messages = await (await fetch(`${catcher}/api/v1/messages`)).json();
-          const message = await (await fetch(`${catcher}/api/v1/message/${messages.messages[0].ID}`)).json();
-          assert.equal(message.To[0].Address, recipient);
-          const link = message.Text.match(/http:\/\/[^\s]+/)[0];
-          assert.equal(new URL(link).origin, web.origin);
-          return link;
+          for (let i = 0; i < 400; i++) {
+            const { messages } = await (await fetch(`${catcher}/api/v1/messages`)).json();
+            const found = messages.find((m) => !seen.has(m.ID) && m.Subject === "Verify your Folio CRM email" && m.To[0].Address === recipient);
+            if (found) {
+              seen.add(found.ID);
+              const message = await (await fetch(`${catcher}/api/v1/message/${found.ID}`)).json();
+              const link = message.Text.match(/http:\/\/[^\s]+/)[0];
+              assert.equal(new URL(link).origin, web.origin);
+              assert.ok(message.HTML.includes(`href="${link}"`), "both parts carry the link");
+              return link;
+            }
+            await delay(50);
+          }
+          assert.fail(`No verification email reached ${recipient}`);
         }
 
-        // A failed delivery leaves a recoverable pending account and no session.
+        // Mail being away neither fails the sign-up nor loses the email: it arrives once mail is back. No session starts.
         await exec("docker", ["pause", mail.getId()]);
         try {
-          assert.equal((await post("register", example)).status, 503);
+          assert.equal((await post("register", example)).status, 201);
+          await delay(500);
         } finally {
           await exec("docker", ["unpause", mail.getId()]);
         }
+        const firstLink = await latestLink();
         assert.equal((await post("register", { ...example, password: randomUUID() })).status, 409);
 
         const deniedLogin = await post("login", { email: example.email, password: example.password });
@@ -251,6 +268,9 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
           const tokenOf = (link) => new URLSearchParams(new URL(link).hash.slice(1)).get("token");
           const digest = (token) => createHash("sha256").update(token).digest("hex");
           const expired = tokenOf(await latestLink());
+          // The newer email ended the first link, though nobody had used it.
+          assert.equal((await post("verify", { token: tokenOf(firstLink) })).status, 400);
+          assert.equal((await users())[0].verified_at, null);
           const expiredHash = digest(expired);
           const challenge = await storage.db.execute(
             sql`SELECT expires_at - created_at = interval '24 hours' AS valid FROM email_verification_tokens WHERE token_hash = ${expiredHash}`,
@@ -294,6 +314,9 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
             sql`SELECT count(*)::int AS count FROM email_verification_tokens WHERE consumed_at IS NOT NULL`,
           );
           assert.deepEqual(consumed.rows, [{ count: 1 }]);
+          // Nothing but the email holds a link: the events name the account, and the tokens are hashes.
+          const events = (await storage.db.execute(sql`SELECT count(*)::int AS count FROM outbox_events`)).rows[0];
+          assert.equal(events.count, 0, "the application cannot read the events back");
           assert.equal((await post("register", example)).status, 409);
           const sessions = await storage.db.execute(sql`SELECT count(*)::int AS count FROM auth_sessions`);
           assert.deepEqual(sessions.rows, [{ count: 0 }]);
@@ -335,6 +358,7 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
         await web.close();
       }
     } finally {
+      await worker?.close();
       await app.close();
       await storage.close();
     }

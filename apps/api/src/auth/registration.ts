@@ -1,12 +1,12 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
-import type { OnApplicationShutdown } from "@nestjs/common";
 import { authSessions, emailVerificationTokens as tokens, passwordResetTokens as resets, users } from "@folio/database/schema/auth";
 import { and, eq, gt, isNull, isNotNull, sql } from "drizzle-orm";
+import { mailReady } from "@folio/config/env";
 import { Database } from "../platform/public.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { authError, unavailable } from "./http.js";
-import { LocalMail } from "./local-mail.js";
+import { requestResetMail, requestVerificationMail } from "./identity-mail.js";
 import type { RegisterInput } from "./types.js";
 
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -16,39 +16,22 @@ const invalidLink = () =>
 const invalidReset = () => authError(400, "INVALID_RESET", "This reset link is invalid, expired, or already used.");
 
 @Injectable()
-export class Registration implements OnApplicationShutdown {
-  private readonly deliveries = new Set<Promise<void>>();
-  constructor(
-    @Inject(LocalMail) private readonly mail: LocalMail,
-    @Inject(Database) private readonly database: Database,
-  ) {}
+export class Registration {
+  constructor(@Inject(Database) private readonly database: Database) {}
   // Global Identity tables: plain statements use the shared pool; transactions use the unit of work.
   private get db() {
     return this.database.db;
   }
-  async onApplicationShutdown() {
-    await Promise.all(this.deliveries);
-  }
 
+  /** Answers the same whether or not the account exists; only a verified one gets an email, sent by the worker. */
   async forgot(email: string) {
-    if (process.env.NODE_ENV === "production") throw unavailable();
-    const token = randomBytes(32).toString("base64url");
+    if (!mailReady(process.env)) throw unavailable();
     try {
-      const issued = await this.database.run({}, async (tx) => {
+      await this.database.run({}, async (tx) => {
         const [account] = await tx.select({ id: users.id }).from(users)
           .where(and(eq(users.normalizedEmail, email), isNotNull(users.verifiedAt))).for("share");
-        if (!account) return false;
-        await tx.insert(resets).values({ userId: account.id, tokenHash: digest(token),
-          expiresAt: sql`now() + interval '30 minutes'` });
-        return true;
+        if (account) await requestResetMail(tx, account.id);
       });
-      if (issued) {
-        // Local delivery is post-commit. Its latency and outcome must not disclose account existence.
-        const delivery = this.mail.sendReset(email, token)
-          .catch(() => console.warn("Local password recovery email delivery failed."))
-          .finally(() => this.deliveries.delete(delivery));
-        this.deliveries.add(delivery);
-      }
     } catch { throw unavailable(); }
   }
 
@@ -91,8 +74,7 @@ export class Registration implements OnApplicationShutdown {
   }
 
   async register(input: RegisterInput) {
-    if (process.env.NODE_ENV === "production") throw unavailable();
-    const token = randomBytes(32).toString("base64url");
+    if (!mailReady(process.env)) throw unavailable();
     try {
       // A pending account can request another delivery with its original credentials.
       const [existing] = await this.db.select().from(users).where(eq(users.normalizedEmail, input.email));
@@ -118,19 +100,12 @@ export class Registration implements OnApplicationShutdown {
               .onConflictDoNothing({ target: users.normalizedEmail })
               .returning({ id: users.id });
         if (!account) throw duplicate();
-        await tx
-          .insert(tokens)
-          .values({
-            userId: account.id,
-            tokenHash: digest(token),
-            expiresAt: sql`now() + interval '24 hours'`,
-          });
+        await requestVerificationMail(tx, account.id);
       });
     } catch (error) {
       if (error instanceof HttpException) throw error;
       throw unavailable();
     }
-    await this.mail.sendVerification(input.email, token);
     return { data: { status: "verification_required" as const } };
   }
 

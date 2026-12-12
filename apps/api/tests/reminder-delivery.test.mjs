@@ -106,9 +106,10 @@ test("TC-ENG-005 reminder delivery", async (t) => {
       `Open your tasks: ${process.env.WEB_ORIGIN}/w/${ws.id}/tasks`, "",
       "You get this email because the task is assigned to you in Folio CRM.",
     ].join("\n"));
-    assert.equal(message.HTML, "", "no HTML part for the title to act in");
+    assert.ok(message.HTML.includes("Reminder: Call &lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;b&gt;Bo&lt;/b&gt;"), message.HTML);
+    assert.ok(!/<script|<b>/i.test(message.HTML), "the title is text in the HTML part");
     assert.deepEqual(message.To.map((to) => to.Address), [rep.email]);
-    for (const secret of ["Brightside", "Private description", "Olga", "Reminders Co"]) assert.ok(!message.Text.includes(secret), secret);
+    for (const secret of ["Brightside", "Private description", "Olga", "Reminders Co"]) assert.ok(!message.Text.includes(secret) && !message.HTML.includes(secret), secret);
     const shown = (await send("GET", T.task, { taskId: task.id })).reminders[0];
     assert.equal(shown.status, "SENT");
     assert.ok(shown.sentAt);
@@ -230,7 +231,7 @@ test("TC-ENG-005 reminder delivery", async (t) => {
     let release;
     let entered;
     const sending = new Promise((resolve) => { entered = resolve; });
-    workerMail().send = async () => { entered(); await new Promise((resolve) => { release = resolve; }); };
+    workerMail().send = async () => { entered(); await new Promise((resolve) => { release = resolve; }); return { providerMessageId: null }; };
     try {
       const id = await fire(task);
       await sending;
@@ -351,5 +352,5 @@ test("TC-ENG-005 reminder delivery", async (t) => {
 test("the message keeps to the title, the due time and the link", () => {
   process.env.WEB_ORIGIN = "http://127.0.0.1:3000";
   const message = reminderMessage({ to: "a@example.test", title: "T", due: "D", workspaceId: "w" });
-  assert.deepEqual(Object.keys(message).sort(), ["subject", "text", "to"]);
+  assert.deepEqual(Object.keys(message).sort(), ["html", "subject", "text", "to"]);
 });

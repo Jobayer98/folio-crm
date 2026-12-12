@@ -1,28 +1,91 @@
-import { Inject, Injectable } from "@nestjs/common";
-import { MailSender } from "../platform/public.js";
-import { unavailable, webOrigin } from "./http.js";
+import { createHash, randomBytes } from "node:crypto";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
+import { emailVerificationTokens, passwordResetTokens, users } from "@folio/database/schema/auth";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { EventHandlers, mailBody, outbox, type MailMessage, type StoredEvent, type Transaction } from "../platform/public.js";
+import { webOrigin } from "./http.js";
 
+const verificationRequested = { type: "identity.verification-requested", version: 1 } as const;
+const resetRequested = { type: "identity.password-reset-requested", version: 1 } as const;
+
+/** Asks for an email in the caller's transaction. The event names the account only: the link is made when it is sent. */
+export const requestVerificationMail = (tx: Transaction, userId: string) =>
+  outbox.add(tx, { ...verificationRequested, payload: { userId }, actorMembershipId: null });
+export const requestResetMail = (tx: Transaction, userId: string) =>
+  outbox.add(tx, { ...resetRequested, payload: { userId }, actorMembershipId: null });
+
+/**
+ * Sends verification and password-reset links. Each send makes a new secret, stores only its hash and ends the
+ * account's earlier links of the same kind, so the latest email is the one that works. Runs in the worker.
+ */
 @Injectable()
-export class LocalMail {
-  constructor(@Inject(MailSender) private readonly sender: MailSender) {}
+export class IdentityMail implements OnModuleInit {
+  constructor(@Inject(EventHandlers) private readonly handlers: EventHandlers) {}
 
-  async sendVerification(email: string, token: string) {
-    const link = `${webOrigin()}/verify#token=${token}`;
-    await this.send(email, "Verify your Folio CRM email",
-      `Confirm your Folio CRM registration within 24 hours:\n\n${link}\n\nIf you did not register, ignore this email.`);
+  onModuleInit() {
+    this.handlers.register({ name: "identity.verification-email", ...verificationRequested, prepare: (tx, event) => this.verification(tx, event) });
+    this.handlers.register({ name: "identity.reset-email", ...resetRequested, prepare: (tx, event) => this.reset(tx, event) });
   }
 
-  async sendReset(email: string, token: string) {
-    const link = `${webOrigin()}/reset-password#token=${token}`;
-    await this.send(email, "Reset your Folio CRM password",
-      `Choose a new password within 30 minutes:\n\n${link}\n\nIf you did not request this change, ignore this email.`);
+  private async verification(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
+    const account = await lockAccount(tx, event);
+    if (!account || account.verifiedAt) return null;
+    const token = await issue(tx, emailVerificationTokens, account.id, "24 hours");
+    return {
+      to: account.email,
+      subject: "Verify your Folio CRM email",
+      ...mailBody([
+        "Confirm your Folio CRM registration within 24 hours.",
+        { label: "Verify your email", url: `${webOrigin()}/verify#token=${token}` },
+        "If you did not register, ignore this email.",
+      ]),
+    };
   }
 
-  private async send(email: string, subject: string, message: string) {
-    try {
-      await this.sender.send({ to: email, subject, text: message });
-    } catch {
-      throw unavailable();
-    }
+  private async reset(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
+    const account = await lockAccount(tx, event);
+    if (!account?.verifiedAt) return null;
+    const token = await issue(tx, passwordResetTokens, account.id, "30 minutes");
+    return {
+      to: account.email,
+      subject: "Reset your Folio CRM password",
+      ...mailBody([
+        "Choose a new password within 30 minutes.",
+        { label: "Reset your password", url: `${webOrigin()}/reset-password#token=${token}` },
+        "If you did not request this change, ignore this email.",
+      ]),
+    };
   }
+}
+
+/** The event's account, locked so that two deliveries for it follow each other. */
+async function lockAccount(tx: Transaction, event: StoredEvent) {
+  const userId = (event.payload as { userId?: unknown } | null)?.userId;
+  if (typeof userId !== "string") return undefined;
+  const [account] = await tx
+    .select({ id: users.id, email: users.normalizedEmail, verifiedAt: users.verifiedAt })
+    .from(users)
+    .where(eq(users.id, userId))
+    .for("update");
+  return account;
+}
+
+async function issue(
+  tx: Transaction,
+  table: typeof emailVerificationTokens | typeof passwordResetTokens,
+  userId: string,
+  lifetime: "24 hours" | "30 minutes",
+): Promise<string> {
+  // Ended, not consumed: a consumed link is one somebody used.
+  await tx
+    .update(table)
+    .set({ expiresAt: sql`statement_timestamp()` })
+    .where(and(eq(table.userId, userId), isNull(table.consumedAt), gt(table.expiresAt, sql`statement_timestamp()`)));
+  const token = randomBytes(32).toString("base64url");
+  await tx.insert(table).values({
+    userId,
+    tokenHash: createHash("sha256").update(token).digest("hex"),
+    expiresAt: sql`now() + ${lifetime}::interval`,
+  });
+  return token;
 }
