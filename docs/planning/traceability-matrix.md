@@ -144,7 +144,7 @@ Every feature traces back to a business objective and forward to the tests that 
 | REQ-ENG-003 | R09 | OBJ-03 | AC-ENG-008–013 | M06-C02 | TC-ENG-002, TC-ENG-007 |
 | REQ-ENG-004 | R10 | OBJ-03 | AC-ENG-014–017, AC-ENG-036, AC-ENG-038 | M06-C03, C04; M07-C02 | TC-ENG-003, TC-ENG-007–008 |
 | REQ-ENG-005 | R10 | OBJ-03 | AC-ENG-016–017, AC-ENG-019–021, AC-ENG-038 | M06-C03, C04 | TC-ENG-003, TC-ENG-007 |
-| REQ-ENG-006 | R10 | OBJ-03 | AC-ENG-018, AC-ENG-022 | M06-C03 | TC-ENG-003, TC-ENG-005 |
+| REQ-ENG-006 | R10 | OBJ-03 | AC-ENG-018, AC-ENG-022 | M06-C03 | TC-ENG-003, TC-ENG-008 |
 | REQ-ENG-007 | R11 | OBJ-03 | AC-ENG-023–024, AC-ENG-026, AC-ENG-038 | M06-C04; M07-C02 | TC-ENG-004–005, TC-ENG-007 |
 | REQ-ENG-008 | R11 | OBJ-03 | AC-ENG-024–031, AC-ENG-036 | M07-C02 | TC-ENG-005, TC-ENG-008 |
 | REQ-ENG-009 | R11 | OBJ-03 | AC-ENG-032–035 | M07-C04 | TC-ENG-006 |
@@ -183,8 +183,8 @@ The reverse view, one row per chore that owns criteria. Identity criteria (AC-ID
 | M05-C05 | REQ-SAL-001–008, 012 | AC-SAL-022–024, 027, 034–038, 040, 042, 050 (12) | TC-SAL-004–005, 007–008 |
 | M06-C01 | REQ-ENG-001–002, 010 | AC-ENG-001–007, 037 (8) | TC-ENG-001 (`apps/api/tests/activities.test.mjs`); also TC-ENG-007 for the activity operations and TC-ENG-008 for the activity part of AC-ENG-036 (`activities.test.mjs`, `activities-browser.test.mjs`, `tenancy-permissions.test.mjs`) |
 | M06-C02 | REQ-ENG-003; REQ-LEA-010 | AC-ENG-008–013 (6) | TC-ENG-002 and TC-ENG-007 for `getTimeline` (`apps/api/tests/timeline.test.mjs`, including the TA-2 reads `contactIdsForCompany`, `dealIdsFor` and `convertedLeadsFor`); TC-ENG-008 for the composed timeline (`timeline-browser.test.mjs`) |
-| M06-C03 | REQ-ENG-004–006 | AC-ENG-014–022 (9) | TC-ENG-003, 005 |
-| M06-C04 | REQ-ENG-001–002, 004–005, 007 | AC-ENG-023, 038 (2) | TC-ENG-004, 007 |
+| M06-C03 | REQ-ENG-004–006 | AC-ENG-014–022 (9) | TC-ENG-003 (`tasks.test.mjs`); TC-ENG-008 for AC-ENG-022 (`tasks-browser.test.mjs`) |
+| M06-C04 | REQ-ENG-001–002, 004–005, 007 | AC-ENG-023, 038 (2) | TC-ENG-004 and 007 (`reminders.test.mjs`); TC-ENG-008 for the reminder dialog and details (`reminders-browser.test.mjs`) |
 | M07-C01 | REQ-PLT-010 | AC-PLT-016–023 (8) | TC-PLT-007–008 |
 | M07-C02 | REQ-ENG-001, 004, 007–008 | AC-ENG-024–031, 036 (9) | TC-ENG-005, 008 |
 | M07-C03 | REQ-PLT-011 | AC-PLT-024–025 (2) | TC-PLT-009 |

@@ -95,9 +95,10 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D79 | Sign-in opens a workspace; QA and slow-network fixes | Sign-in opens the workspace last used in this browser, otherwise the first; onboarding only with none. A finished getting-started checklist leaves Home. List state changes the URL in the browser, and typed input is confirmed before it is discarded | Owner reports 2026-12-11. Replaces D68 item 3 (the choice among several) and D74 (the checklist stays). No API, schema, permission or business rule | Proposed 2026-12-11 at the owner's request, applied for review |
 | D80 | Earliest date for activities and expected close dates | An activity's time and a deal's expected close date are 1 January 2000 or later; earlier is 400. Stored values are kept | Owner decision 2026-12-11; amends BR-ENG-010 and BR-SAL-015 | Accepted by the owner 2026-12-11; implementation in review |
 | D81 | shadcn controls, mockup skeletons, drag-and-drop library | Every form control is a shadcn component; loading states follow the mockups; the board drags with `@dnd-kit/core`; dates use `react-day-picker` | Owner request 2026-12-11. Two new web dependencies. No API, schema, permission or business rule | Proposed 2026-12-11 at the owner's request, applied for review |
-| D82 | Tasks: C03 interpretations | Edit rights on a task follow target visibility; `listTasks` lists the caller's own tasks, one visible record's, or (Owner, Admin) any, else 400; `priority` filter added; reminders (M06-C04) and the Unassigned tab (M07-C04) left to their chores; a combined edit writes `task.updated` and `task.reassigned`; Tenancy gains `memberActor`, Leads and Sales `summaries`; AC-ENG-022 proven in the browser | M06-C03 needed choices the Engagement specification leaves open; the specification wins over the mockup. None changes a stated business rule | Proposed 2026-12-11, awaiting the owner |
-| D83 | 12-hour times, as in the mockups | Times show as "4:00 PM EST" (12-hour clock, capital AM/PM, US zone short name where one exists, else "GMT+6"); dates stay day-first; the date-and-time field shows and accepts 12-hour times and still accepts 24-hour typing | Owner request 2026-12-11. No API, schema, permission or business rule | Requested by the owner 2026-12-11; applied for review |
+| D82 | Tasks: C03 interpretations | Edit rights on a task follow target visibility; `listTasks` lists the caller's own tasks, one visible record's, or (Owner, Admin) any, else 400; `priority` filter added; reminders (M06-C04) and the Unassigned tab (M07-C04) left to their chores; a combined edit writes `task.updated` and `task.reassigned`; Tenancy gains `memberActor`, Leads and Sales `summaries`; AC-ENG-022 proven in the browser | M06-C03 needed choices the Engagement specification leaves open; the specification wins over the mockup. None changes a stated business rule | Accepted under the standing approval 2026-12-12 (D84) |
+| D83 | 12-hour times, as in the mockups | Times show as "4:00 PM EST" (12-hour clock, capital AM/PM, US zone short name where one exists, else "GMT+6"); dates stay day-first; the date-and-time field shows and accepts 12-hour times and still accepts 24-hour typing | Owner request 2026-12-11. No API, schema, permission or business rule | Accepted under the standing approval 2026-12-12 (D84) |
 | D84 | Autonomous delivery for M06 to M11 | Every remaining chore is approved in advance; the agent commits locally by purpose, may add non-architectural dependencies, and checks its own work; the owner reviews the whole product at the end. Stop list: production, spending, push, destructive data changes, legal questions, architecture changes | Owner instruction 2026-12-12; overrides the review gate in AGENTS.md until withdrawn. See [autonomous delivery](governance/autonomous-delivery.md) | Accepted by the owner 2026-12-12 |
+| D85 | Reminders: C04 interpretations | Reminder commands return the task; a reminder cancelled by a member or by reassignment has its own reason; a due-time change leaves reminders alone; a task shows at most 20 reminders; My Tasks explains reminders that were not sent | Fills points the specification leaves open; WF-08 step 3 corrected to match BR-ENG-017 | Accepted under the standing approval 2026-12-12 (D84) |
 
 ## Adding a decision
 
@@ -1451,3 +1452,24 @@ No change to any business rule.
 **Affected.** AGENTS.md (execution contract), docs/progress.md status rules, docs/governance/session-handoff.md.
 
 **Status.** Accepted by the owner 2026-12-12.
+
+## D85 · Reminders: C04 interpretations · 2026-12-12
+
+**Context.** M06-C04 implements REQ-ENG-007. The specification leaves a few points open, and two documents disagree.
+
+**Choice.**
+1. **Cancel reasons.** BR-ENG-019 names three reasons found at delivery (`task_finished`, `assignee_inactive`, `target_not_visible`), but §F requires a reason on every Cancelled reminder and BR-ENG-017 also cancels on a member's request and on reassignment. Two reasons are added: `member` and `reassigned`.
+2. **Due-time changes.** WF-08 step 3 said a due-time change raises the reminder's generation. BR-ENG-017 says only rescheduling does, and it is the owning rule. A reminder keeps its own time when the due time changes; the email reads the due time when it is sent. WF-08 is corrected.
+3. **Response of reminder commands.** `addReminder`, `rescheduleReminder` and `cancelReminder` return the task, `cancelReminder` with 200 instead of the 204 other deletions use. Every reminder command raises the task's version, and the next command needs it.
+4. **Refusals.** A reminder that is no longer Scheduled: 409 `INVALID_TRANSITION`. More than five in `createTask`: 400, because nothing is stored yet. A sixth through `addReminder`: 409 `LIMIT_REACHED`.
+5. **What a task shows.** `reminders` holds every Scheduled reminder and the most recent others, 20 at most, so a task with a long history stays small.
+6. **Audit.** Each reminder has its own entries (`entityType` `reminder`), including one `reminder.cancelled` for each reminder that a completion, cancellation or reassignment cancels.
+7. **Editing in the dialog.** One press of Save sends the field changes, then each reminder change. If one fails after others were saved, the dialog says "Some of your changes were saved" and shows the latest version. One combined command would be atomic, but the specification defines separate operations.
+
+**Alternatives.** For item 3: 204 and a second read, one more request for each change. For item 5: every reminder ever made, unbounded.
+
+**Consequences.** Reminders are stored and shown from this chore. Nothing sends them until M07-C02.
+
+**Affected.** Engagement API, contract, `reminders` table, the task dialog and details; [WF-08](workflows/engagement-lifecycle.md).
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.

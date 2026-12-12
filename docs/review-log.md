@@ -2661,3 +2661,39 @@ Not verified:
 Uncommitted: yes, all of the above.
 
 Next proposed step: owner review of M06-C03 with D82 and D83; then M06-C04 (reminders).
+
+### 2026-12-12 · M06-C03 · DONE
+
+Approved in advance by the owner (D84), with D82 and D83. Evidence is in the entry above.
+
+### 2026-12-12 · M06-C04 Reminders, generations, limits (with D85) · DONE, approved in advance by the owner (D84)
+
+Summary: An open task carries up to 5 scheduled reminders. Members add them with a new task or later, move them and remove them. Completing, cancelling or reassigning a task cancels its scheduled reminders with a reason. Each reschedule raises the reminder's generation, which delivery (M07-C02) will check. Nothing sends reminders yet.
+
+Files changed:
+- New: `apps/api/src/engagement/reminders.ts`; `packages/database/migrations/{0025_reminders,0026_reminders_rls}.sql`; `apps/api/tests/{reminders,reminders-browser}.test.mjs`.
+- Updated, API and data: Engagement `tasks.ts`, `controller.ts`, `types.ts`; `app.ts`; `packages/database/src/schema/engagement.ts`; `packages/contracts/src/engagement.ts`.
+- Updated, contract: `addReminder`, `rescheduleReminder`, `cancelReminder`; `reminders` on `Task` and `CreateTaskInput`; `TASK_NOT_PENDING`. Regenerated files by command.
+- Updated, web: task dialog, My Tasks details, `date-field.tsx` (`hideLabel`), `lib/cn.ts`.
+- Updated, docs: D85, WF-08 step 3, Engagement §F and §N, AC-ENG-022's test (TC-ENG-008, D82 item 10), traceability matrix.
+
+Migrations: `0025_reminders` creates the table with a composite key to its task and checks for status, reason, sent time and generation. `0026_reminders_rls` adds the fail-closed tenant policy and removes DELETE and TRUNCATE from the app role. Forward-only; existing tables are untouched.
+
+Checklists:
+- Implementation: contract first; task row locked before reminders; task version raised by each change; limits checked by the server clock; one audit entry per reminder change; reminders saved with the task in one transaction.
+- Security: tenant filter plus RLS; another workspace's task cannot carry a reminder; hidden tasks are 404; 401 without a session; CSRF and Origin on the three commands; strict input; no text in audit entries.
+- QA: both time limits and just inside them; the sixth reminder; concurrent additions; stale version; sent, cancelled, foreign and unknown reminders; wrong callers; malformed input; failed audit writes; the 20-item bound; dialog errors with nothing sent; a partly saved edit; 320 to 1440 px.
+
+Checks:
+- `pnpm api:lint`, `api:bundle`, `api:generate`, `api:check` → exit 0. `pnpm api:diff HEAD` (base `8c217bc`) → no breaking changes.
+- `pnpm typecheck` (9/9), `pnpm lint`, `pnpm architecture:check` (2/2), `pnpm docs:check`, `pnpm build` → exit 0.
+- `node --test apps/api/tests/reminders.test.mjs apps/api/tests/tasks.test.mjs` → 33/33.
+- `node --test` on `reminders-browser`, `tasks-browser`, `tenancy-permissions` → 11/11. `pnpm --filter @folio/database test` → 4/4.
+
+Found and fixed: the small primary button ("Complete" on My Tasks) showed dark text on blue since M06-C03. The class helper `cn` took the `text-meta` size for a colour and dropped the white label. Fixed in `lib/cn.ts`, with a browser assertion.
+
+Security and performance notes: reading a page of tasks costs one more query for its reminders. Rate limits on workspace routes are still missing (SEC-05, M09).
+Not verified: screen readers; browsers other than Chromium; the Swagger UI by hand.
+Uncommitted: no.
+Next step: M06 milestone check (full suite and browser walk-through), then M07-C01.
+

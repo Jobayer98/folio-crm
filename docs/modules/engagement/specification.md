@@ -101,7 +101,7 @@ All tables: `workspace_id`, unique `(workspace_id, id)`, RLS, timestamps.
 | | `remind_at` | timestamptz | no | |
 | | `generation` | integer | no | Starts at 1 |
 | | `status` | text | no | `SCHEDULED`, `SENT`, `CANCELLED`, `FAILED` |
-| | `cancel_reason` | text | yes | Set exactly when `CANCELLED` |
+| | `cancel_reason` | text | yes | Set exactly when `CANCELLED`: `member`, `reassigned`, `task_finished`, `assignee_inactive`, `target_not_visible` (D85) |
 | | `sent_at`, `attempts` | timestamptz, smallint | yes, no | |
 
 **Indexes.** Activities: one per target column `(workspace_id, <target>, occurred_at DESC, id) WHERE <target> IS NOT NULL AND archived_at IS NULL`. Tasks: `(workspace_id, assignee_membership_id, status, due_at)`; one per target column. Reminders: `(status, remind_at) WHERE status = 'SCHEDULED'` for reconciliation; `(workspace_id, task_id)`.
@@ -210,4 +210,4 @@ Proposed targets (measured in M09): timeline first page p95 under 300 ms for a c
 - [x] Platform §7–9 approved (D35)
 - [ ] D06 and D07 accepted
 - [x] Threat model M06–M07 section accepted (D35)
-- [ ] M05 complete
+- [x] M05 complete

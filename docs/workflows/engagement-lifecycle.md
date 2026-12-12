@@ -75,7 +75,7 @@ sequenceDiagram
 
 1. On any record, the member chooses "Add task": title, optional description, assignee (default self), due date and time (workspace timezone), priority (default Normal) and an optional reminder time.
 2. Engagement checks the assignee is Active and can see the target, then saves the task (Pending) and its reminder (Scheduled, generation 1).
-3. Rescheduling the reminder or changing the due date increments the generation. Completing or cancelling the task cancels its scheduled reminders. Reassigning the task re-checks the new assignee.
+3. Rescheduling the reminder increments its generation; changing the due date leaves reminders as they are (D85). Completing, cancelling or reassigning the task cancels its scheduled reminders. Reassigning also re-checks the new assignee.
 4. At the reminder time, the worker delivers it only after the checks in the diagram. The reminder email goes to the assignee (BR-ENG-018) and contains the task title and a link, not customer details.
 5. My Tasks shows the member's tasks grouped as Overdue, Today and Upcoming, using the workspace timezone.
 

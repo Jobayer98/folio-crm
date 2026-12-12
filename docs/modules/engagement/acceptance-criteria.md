@@ -44,7 +44,7 @@ These checks prove that every logged interaction lands on exactly one record, th
 | AC-ENG-019 | Given a Completed task, when reopened, then it is Pending with `completed_at` cleared and no reminders recreated | 005 | — | TC-ENG-003 | S |
 | AC-ENG-020 | Given a Pending task, when reopened, then 409 `INVALID_TRANSITION` | 005 | — | TC-ENG-003 | X |
 | AC-ENG-021 | Given two edits from the same version, then one gets 409 | 005 | — | TC-ENG-003 | C |
-| AC-ENG-022 | Given a workspace on `America/New_York` and a task due at 23:30 local, when My Tasks is viewed at 23:45 the same local day, then it is Overdue; tasks due on the next local day are Upcoming, including across a daylight-saving change | 006 | WF-08.AC4 | TC-ENG-005 | B |
+| AC-ENG-022 | Given a workspace on `America/New_York` and a task due at 23:30 local, when My Tasks is viewed at 23:45 the same local day, then it is Overdue; tasks due on the next local day are Upcoming, including across a daylight-saving change | 006 | WF-08.AC4 | TC-ENG-008 | B |
 
 ## Reminders
 
