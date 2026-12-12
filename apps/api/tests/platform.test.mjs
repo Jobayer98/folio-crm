@@ -23,7 +23,7 @@ test("Platform pool, unit of work and fail-closed tenant context against Postgre
     PGDATABASE: "folio_platform_test",
     POSTGRES_PASSWORD: randomUUID(),
     MIGRATION_PASSWORD: randomUUID(),
-    APP_DB_PASSWORD: randomUUID(),
+    APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(),
     REDIS_PASSWORD: randomUUID(),
   };
   const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")

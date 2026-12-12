@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { char, check, index, integer, jsonb, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { char, check, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 // Platform-owned idempotency records. Row-level security and grants are in migration 0003_tenancy_rls.sql. No foreign
 // key to workspaces: Platform holds no business references.
@@ -31,8 +31,8 @@ export const idempotencyKeys = pgTable(
 /**
  * The transactional outbox. A producer inserts a PENDING row in its own unit of work (`outbox.add`), so the event
  * exists exactly when the change that caused it commits. The relay claims, publishes and marks rows; it connects as its
- * own role. Row-level security and grants are in migration 0020_outbox_rls.sql. No foreign key to workspaces: Platform
- * holds no business references.
+ * own role. Row-level security and grants are in migrations 0020_outbox_rls.sql and 0028_event_processing_rls.sql. No
+ * foreign key to workspaces: Platform holds no business references.
  */
 export const outboxEvents = pgTable(
   "outbox_events",
@@ -61,5 +61,45 @@ export const outboxEvents = pgTable(
     check("outbox_events_payload_object", sql`jsonb_typeof(${t.payload}) = 'object'`),
     // IDs and minimal facts only, at most 16 KiB.
     check("outbox_events_payload_size", sql`octet_length(${t.payload}::text) <= 16384`),
+  ],
+);
+
+/**
+ * Which handler has processed which event. Written in the handler's own transaction, so a repeated delivery finds the
+ * marker and does nothing. No foreign key: the outbox row may be purged first. Row-level security and grants are in
+ * migration 0028_event_processing_rls.sql.
+ */
+export const processedEvents = pgTable(
+  "processed_events",
+  {
+    eventId: uuid("event_id").notNull(),
+    handler: text("handler").notNull(),
+    workspaceId: uuid("workspace_id"),
+    processedAt: timestamp("processed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "processed_events_pk", columns: [t.eventId, t.handler] }),
+    check("processed_events_handler", sql`${t.handler} ~ '^[a-z]+[.][a-z][a-z-]{0,62}$'`),
+    index("processed_events_processed_at").on(t.processedAt),
+  ],
+);
+
+/** One row for each handler that used up its attempts on an event; an operator's replay removes it. */
+export const eventHandlerFailures = pgTable(
+  "event_handler_failures",
+  {
+    eventId: uuid("event_id").notNull(),
+    handler: text("handler").notNull(),
+    workspaceId: uuid("workspace_id"),
+    attempts: smallint("attempts").notNull(),
+    // A short code, never an error message: messages can carry data.
+    lastErrorCode: text("last_error_code").notNull(),
+    failedAt: timestamp("failed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "event_handler_failures_pk", columns: [t.eventId, t.handler] }),
+    check("event_handler_failures_handler", sql`${t.handler} ~ '^[a-z]+[.][a-z][a-z-]{0,62}$'`),
+    check("event_handler_failures_attempts", sql`${t.attempts} >= 1`),
+    check("event_handler_failures_code", sql`${t.lastErrorCode} ~ '^[A-Za-z0-9_]{1,64}$'`),
   ],
 );

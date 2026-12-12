@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { test } from "node:test";
-import { readApiHost, readDatabaseEnv, readRuntimeEnv, readTrustedProxies } from "@folio/config/env";
+import { readApiHost, readDatabaseEnv, readRuntimeEnv, readTrustedProxies, readWorkerEnv, readWorkerHealth } from "@folio/config/env";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
@@ -15,12 +15,12 @@ const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const env = {
   PGHOST: "127.0.0.1", PGDATABASE: "folio_test", PGPORT: "5432",
-  POSTGRES_PASSWORD: randomUUID(), APP_DB_PASSWORD: randomUUID(), MIGRATION_PASSWORD: randomUUID(),
+  POSTGRES_PASSWORD: randomUUID(), APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(), MIGRATION_PASSWORD: randomUUID(),
   REDIS_HOST: "127.0.0.1", REDIS_PORT: "6379", REDIS_PASSWORD: randomUUID(),
 };
 
 test("runtime validates required settings, role and pool bounds", () => {
-  const { MIGRATION_PASSWORD, POSTGRES_PASSWORD, ...runtime } = env;
+  const { MIGRATION_PASSWORD, POSTGRES_PASSWORD, RELAY_DB_PASSWORD, ...runtime } = env;
   assert.equal(readRuntimeEnv(runtime).postgres.user, "folio_app");
   assert.equal(readRuntimeEnv(runtime).postgres.max, 5);
   for (const key of Object.keys(runtime)) {
@@ -30,6 +30,14 @@ test("runtime validates required settings, role and pool bounds", () => {
     assert.throws(() => readRuntimeEnv({ ...runtime, [key]: value }), new RegExp(key));
   }
   assert.throws(() => readDatabaseEnv(runtime, "migration"), /MIGRATION_PASSWORD/);
+  // The worker needs the relay's credentials as well; the API starts without them.
+  assert.throws(() => readWorkerEnv(runtime), /RELAY_DB_PASSWORD/);
+  const worker = readWorkerEnv({ ...runtime, RELAY_DB_PASSWORD });
+  assert.deepEqual([worker.relay.user, worker.relay.max, worker.postgres.user], ["folio_relay", 2, "folio_app"]);
+  assert.deepEqual(readWorkerHealth({}), { host: "127.0.0.1", port: 3002 });
+  for (const [key, value] of [["WORKER_HEALTH_HOST", "10.0.0.5"], ["WORKER_HEALTH_PORT", "65536"], ["WORKER_HEALTH_PORT", "x"]]) {
+    assert.throws(() => readWorkerHealth({ [key]: value }), new RegExp(key));
+  }
 });
 
 // D23 (D48): the API believes forwarding headers only from explicitly listed proxies; production needs the list.
@@ -67,11 +75,12 @@ test("Compose roles, migration journal, seed and Redis configuration", async (t)
   const owner = new pg.Client(readDatabaseEnv(settings, "migration"));
   await owner.connect();
   try {
-    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 27);
+    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 29);
     const tables = await owner.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
     assert.deepEqual(tables.rows.map((row) => row.tablename), [
-      "activities", "audit_logs", "auth_sessions", "companies", "contacts", "deal_contacts", "deal_history", "deals", "email_verification_tokens", "idempotency_keys",
-      "invitations", "leads", "outbox_events", "password_reset_tokens", "pipeline_stages", "pipelines", "reminders", "tasks", "team_members", "teams", "users", "workspace_memberships",
+      "activities", "audit_logs", "auth_sessions", "companies", "contacts", "deal_contacts", "deal_history", "deals", "email_verification_tokens",
+      "event_handler_failures", "idempotency_keys", "invitations", "leads", "outbox_events", "password_reset_tokens", "pipeline_stages", "pipelines",
+      "processed_events", "reminders", "tasks", "team_members", "teams", "users", "workspace_memberships",
       "workspaces",
     ]);
     await owner.query("CREATE TABLE public.fixture (id integer PRIMARY KEY)");

@@ -190,6 +190,20 @@
       "when": 1797043897274,
       "tag": "0026_reminders_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797045547609,
+      "tag": "0027_event_processing",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797045553691,
+      "tag": "0028_event_processing_rls",
+      "breakpoints": true
     }
   ]
 }

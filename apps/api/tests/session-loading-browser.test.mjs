@@ -38,7 +38,7 @@ test("session loading: sign in, sign out and background checks in Chromium", asy
     PGDATABASE: "folio_session_ui_test",
     POSTGRES_PASSWORD: randomUUID(),
     MIGRATION_PASSWORD: randomUUID(),
-    APP_DB_PASSWORD: randomUUID(),
+    APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(),
     REDIS_PASSWORD: randomUUID(),
   };
   const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")

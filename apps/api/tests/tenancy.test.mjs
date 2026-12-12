@@ -48,7 +48,7 @@ test("Tenancy workspaces, idempotency, rate limits and bootstrap RLS against Pos
     PGDATABASE: "folio_tenancy_test",
     POSTGRES_PASSWORD: randomUUID(),
     MIGRATION_PASSWORD: randomUUID(),
-    APP_DB_PASSWORD: randomUUID(),
+    APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(),
     REDIS_PASSWORD: randomUUID(),
   };
   const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")

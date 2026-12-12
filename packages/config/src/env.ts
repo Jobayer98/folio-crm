@@ -16,18 +16,29 @@ function integer(env: Environment, key: string, max: number, fallback?: number) 
   return value;
 }
 
-export function readDatabaseEnv(env: Environment, role: "runtime" | "migration") {
+const databaseRoles = {
+  runtime: { user: "folio_app", password: "APP_DB_PASSWORD" },
+  migration: { user: "folio_migrator", password: "MIGRATION_PASSWORD" },
+  relay: { user: "folio_relay", password: "RELAY_DB_PASSWORD" },
+} as const;
+
+export function readDatabaseEnv(env: Environment, role: keyof typeof databaseRoles) {
   return {
     host: required(env, "PGHOST"),
     port: integer(env, "PGPORT", 65535),
     database: required(env, "PGDATABASE"),
-    user: role === "runtime" ? "folio_app" : "folio_migrator",
-    password: required(env, role === "runtime" ? "APP_DB_PASSWORD" : "MIGRATION_PASSWORD"),
+    user: databaseRoles[role].user,
+    password: required(env, databaseRoles[role].password),
   };
 }
 
 export function readPoolEnv(env: Environment) {
   return { ...readDatabaseEnv(env, "runtime"), max: integer(env, "DB_POOL_MAX", 20, 5) };
+}
+
+/** The outbox relay's pool: one connection for its loop and one for reconciliation and replays. */
+export function readRelayEnv(env: Environment) {
+  return { ...readDatabaseEnv(env, "relay"), max: 2 };
 }
 
 export function readApiPort(env: Environment) {
@@ -44,6 +55,18 @@ export function readRuntimeEnv(env: Environment) {
       password: required(env, "REDIS_PASSWORD"),
     },
   };
+}
+
+/** Everything the worker needs before it starts. */
+export function readWorkerEnv(env: Environment) {
+  return { ...readRuntimeEnv(env), relay: readRelayEnv(env), health: readWorkerHealth(env) };
+}
+
+/** Where the worker answers health checks. Port zero lets the system pick one, for tests. */
+export function readWorkerHealth(env: Environment) {
+  const host = env.WORKER_HEALTH_HOST ?? "127.0.0.1";
+  if (host !== "127.0.0.1" && host !== "0.0.0.0") throw new Error("WORKER_HEALTH_HOST must be 127.0.0.1 or 0.0.0.0");
+  return { host, port: env.WORKER_HEALTH_PORT === "0" ? 0 : integer(env, "WORKER_HEALTH_PORT", 65535, 3002) };
 }
 
 /** Interface the API binds to: loopback by default; `0.0.0.0` inside a container behind the HTTPS proxy. */
