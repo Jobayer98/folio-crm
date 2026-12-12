@@ -176,6 +176,20 @@
       "when": 1797003930445,
       "tag": "0024_tasks_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797043895609,
+      "tag": "0025_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797043897274,
+      "tag": "0026_reminders_rls",
+      "breakpoints": true
     }
   ]
 }

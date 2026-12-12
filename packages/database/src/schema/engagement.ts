@@ -1,13 +1,13 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { check, foreignKey, index, integer, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { companies, contacts } from "./customers.js";
 import { leads } from "./leads.js";
 import { deals } from "./sales.js";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Engagement-owned tables. Row-level security and the app-role grants (no DELETE: activities are archived and tasks
-// cancelled, never removed, BR-ENG-012) live in the hand-written migrations 0022_activities_rls.sql and
-// 0024_tasks_rls.sql. Foreign keys to Tenancy, Customers, Leads and Sales grant integrity, never access: visibility is
+// cancelled, never removed, BR-ENG-012) live in the hand-written migrations 0022_activities_rls.sql,
+// 0024_tasks_rls.sql and 0026_reminders_rls.sql. Foreign keys to Tenancy, Customers, Leads and Sales grant integrity, never access: visibility is
 // checked through each owner's public interface.
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -166,5 +166,50 @@ export const tasks = pgTable(
     index("tasks_contact_due").on(t.workspaceId, t.contactId, t.dueAt, t.id).where(sql`${t.contactId} is not null`),
     index("tasks_company_due").on(t.workspaceId, t.companyId, t.dueAt, t.id).where(sql`${t.companyId} is not null`),
     index("tasks_deal_due").on(t.workspaceId, t.dealId, t.dueAt, t.id).where(sql`${t.dealId} is not null`),
+  ],
+);
+
+export const reminderStatuses = ["SCHEDULED", "SENT", "CANCELLED", "FAILED"] as const;
+/** Why a reminder was not sent: a member or a task change cancelled it, or the check before sending refused it. */
+export const reminderCancelReasons = ["member", "reassigned", "task_finished", "assignee_inactive", "target_not_visible"] as const;
+
+export const reminders = pgTable(
+  "reminders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    taskId: uuid("task_id").notNull(),
+    remindAt: instant("remind_at").notNull(),
+    // Rises with every reschedule, so a delivery planned for an earlier time finds itself out of date.
+    generation: integer("generation").notNull().default(1),
+    status: text("status", { enum: reminderStatuses }).notNull().default("SCHEDULED"),
+    cancelReason: text("cancel_reason", { enum: reminderCancelReasons }),
+    sentAt: instant("sent_at"),
+    attempts: smallint("attempts").notNull().default(0),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("reminders_tenant_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "reminders_task_fk",
+      columns: [t.workspaceId, t.taskId],
+      foreignColumns: [tasks.workspaceId, tasks.id],
+    }).onDelete("restrict"),
+    check("reminders_status", sql`${t.status} in ('SCHEDULED', 'SENT', 'CANCELLED', 'FAILED')`),
+    check("reminders_cancel_reason", sql`(${t.status} = 'CANCELLED') = (${t.cancelReason} is not null)`),
+    check(
+      "reminders_cancel_reason_value",
+      sql`${t.cancelReason} in ('member', 'reassigned', 'task_finished', 'assignee_inactive', 'target_not_visible')`,
+    ),
+    check("reminders_sent_at", sql`(${t.status} = 'SENT') = (${t.sentAt} is not null)`),
+    check("reminders_generation_positive", sql`${t.generation} >= 1`),
+    check("reminders_attempts", sql`${t.attempts} >= 0`),
+    // A task's reminders.
+    index("reminders_task").on(t.workspaceId, t.taskId),
+    // Reminders that are due, for delivery.
+    index("reminders_due").on(t.status, t.remindAt).where(sql`${t.status} = 'SCHEDULED'`),
   ],
 );
