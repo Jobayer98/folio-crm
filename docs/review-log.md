@@ -2790,3 +2790,32 @@ Manual test: start Mailpit, the API, the web app and the worker. Register, then 
 Not verified: a real provider, its spam handling and its limits (needs D11); the email's look in real mail programs.
 Still open before production, for the owner: D11, I-1 (registration reveals that an address has an account) and I-2 (check against leaked passwords).
 Next step: M07-C04.
+
+### 2026-12-12 · M07-C04 Onboarding task and failed-event replay (with D89) · DONE, approved in advance by the owner (D84)
+
+Summary: When a deal is first won, its owner gets one task, "Onboard: {deal title}", due seven days later. If the deal has no active owner, the task waits in a new Unassigned tab of My Tasks, where an Owner or Admin assigns it. An operator can list events whose handling failed and run one again.
+
+Files changed:
+- New: `apps/api/src/engagement/onboarding.ts`, `apps/api/src/operations/events-command.ts`, `apps/web/components/shared/tabs.tsx`, `apps/web/features/engagement/{unassigned-tasks,my-tasks-skeleton}.tsx`, migration `0031_onboarding_tasks`, `apps/api/tests/{onboarding,unassigned-tasks-browser}.test.mjs`.
+- Updated: Engagement `tasks`, `types`, `controller`, `module`, `reminder-delivery`; Sales `references`, `public`; My Tasks, the task dialog, the record's Tasks panel, the deal page (shared tabs); the engagement contract and generated files.
+
+Migration: 0031 adds `source` and `source_deal_id` to `tasks` and lets `assignee_membership_id` be empty for onboarding tasks only. Nothing is dropped or rewritten.
+
+Checklists:
+- Implementation: contract first; the unique source deal makes the handler safe to repeat; the owner's membership is locked while the task is created; audited as the system with the closing request's ID.
+- Security: unassigned tasks are 404 for Manager and Rep, and missing from their record lists; the `unassigned` filter is refused for them; an event can only reach a close in its own workspace; the command prints IDs and codes only.
+- QA: repeated event, win-reopen-win, two events at once, no owner, deactivated owner, worker stopped, titles at 200 characters and emoji, broken payloads, wrong command usage, assigning to a wrong member, edit conflict, failed load, empty list, keyboard, 320 and 1440 px.
+
+Checks:
+- `node --test apps/api/tests/onboarding.test.mjs apps/api/tests/unassigned-tasks-browser.test.mjs` → 10/10 (AC-ENG-032 to 035, TC-ENG-006).
+- `node --test` on the task, reminder, deal, timeline, event, mail, health, database and workspace tests → 149 passed, 0 failed.
+- `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:check`, `pnpm docs:check` → exit 0.
+- `pnpm api:diff HEAD` → reports one intended breaking change: a task's `assigneeMembershipId` and `assigneeName` may now be empty. BR-ENG-021 requires it. The web app is the only client and is updated in the same change. The contract step in CI will fail on the first push that contains this commit.
+- `bash infrastructure/staging/rehearse-local.sh` → REHEARSAL PASSED, now including the `list` command inside the worker container.
+
+Found and fixed while testing: the tab's count had no space before it, so screen readers announced "Unassigned2".
+
+Manual test: with the worker running, win a deal as Owner. Within seconds its owner sees "Onboard: …" in My Tasks. For the unassigned case, deactivate a deal's owner, win the deal, then open My Tasks as Owner and choose Unassigned, Assign.
+
+Not verified: screen readers; browsers other than Chromium.
+Next step: M07-C05.

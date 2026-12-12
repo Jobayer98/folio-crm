@@ -1541,3 +1541,24 @@ No change to any business rule.
 **Affected.** `apps/api/src/platform/{mail,mail-content,outbox}.ts`, `auth/identity-mail.ts`, `tenancy/invitation-mail.ts`, `packages/config`, migration 0030, staging files, [platform specification §8](modules/platform/specification.md).
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12. D11 still needs the owner's choice of provider.
+
+## D89 · Onboarding tasks and replay: C04 interpretations · 2026-12-12
+
+**Context.** M07-C04 implements REQ-ENG-009 and the operator's replay command. The specification leaves the points below open.
+
+**Choice.**
+1. **A task may have no assignee** in the API, for onboarding tasks only. This is a breaking change for `assigneeMembershipId` and `assigneeName`. The web app is the only client and changes with it, so there is no second API version.
+2. **Who sees an unassigned task:** Owner and Admin only. A Manager who can see the deal does not see the task in its Tasks panel.
+3. **No reminders before somebody is assigned.** There is nobody to email. The title, due date and priority can be edited.
+4. **The close time** comes from the deal's history, not from the deal, because a reopen clears it there.
+5. **A finished onboarding task stays finished.** Winning the deal again creates nothing.
+6. **Where they are assigned:** an Unassigned tab in My Tasks.
+7. **The command** runs in the worker's container: `events-command.js list` and `replay <event-id> <handler>`. It prints IDs and error codes, never event contents.
+
+**Alternatives.** For item 1: a separate list with its own response type, which avoids the break but describes one task in two ways. For item 2: also showing them to Managers, which BR-ENG-021 does not allow.
+
+**Trade-offs.** The contract check in CI fails on the first push that contains item 1, and passes after that.
+
+**Affected.** Engagement `onboarding.ts` and `tasks.ts`, Sales `public.ts`, migration 0031, My Tasks, [engagement specification](modules/engagement/specification.md), [staging runbook](../infrastructure/staging/README.md).
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.

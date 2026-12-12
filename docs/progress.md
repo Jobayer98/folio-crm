@@ -6,10 +6,10 @@ Status: Living document. Last updated 2026-12-12.
 
 | | |
 |---|---|
-| **Current milestone** | M07 Background jobs: M07-C01 to C03 done; M07-C04 (onboarding task, replay command) next. M06 has all chores done and its browser walk-through left. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
+| **Current milestone** | M07 Background jobs: M07-C01 to C04 done; M07-C05 (daily purges) next. M06 has all chores done and its browser walk-through left. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M07-C04. Still waiting on the owner: the email provider (D11), without which nothing can be deployed; review of D68 with its session-loading finding R-1 |
-| **Overall** | 5 of 11 milestones complete. 28 of 45 chores DONE |
+| **Next chore** | M07-C05. Still waiting on the owner: the email provider (D11), without which nothing can be deployed; review of D68 with its session-loading finding R-1 |
+| **Overall** | 5 of 11 milestones complete. 29 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
 What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page; and work the Deals board: deal cards per stage with counts and totals, drag or arrow keys to reorder and move them, drop on Won or Lost to close, and see deals closed in the last 30 days; and log calls, emails, meetings and notes on a lead, contact, company or deal, see them newest first on that record, edit their own and (Owner, Admin) archive any; and see on a contact the history of the lead it came from, on a deal its lead's history, and on a company the activities of its contacts and deals, each once and only where visible; and add tasks with a due time, priority and assignee on any record they can see, complete, cancel, reopen and edit them from the record's Tasks panel, and plan their day on My Tasks, grouped Overdue, Today and Upcoming in the workspace time zone (M06-C03). Contact, company and lead forms suggest possible duplicates while typing.
@@ -20,10 +20,10 @@ Updated at every large step so that a new session can continue without guessing.
 
 | | |
 |---|---|
-| **Active chore** | M07-C04: onboarding task from a won deal, failed-event replay command |
-| **Done so far** | M07-C01 to C03 committed. M06 full suite: 382 of 383; the one failure (`reminders-browser`) did not return in 9 repeats and is unexplained |
-| **Left** | M07-C04 and C05. M06 browser walk-through at desktop and mobile size, together with M07's, then both milestone reports |
-| **Then** | M07-C05: daily purges, then the M07 full suite and walk-through |
+| **Active chore** | M07-C05: daily purges; Identity `purgeExpired` |
+| **Done so far** | M07-C01 to C04 committed. M06 full suite: 382 of 383; the one failure (`reminders-browser`) did not return in 9 repeats and is unexplained |
+| **Left** | M07-C05. M06 browser walk-through at desktop and mobile size, together with M07's, then both milestone reports |
+| **Then** | The M07 full suite and walk-through, then M08 |
 
 ## Milestones
 
@@ -35,7 +35,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M04 Customers & leads | Companies, contacts, leads | ✅ Done (M04-C04 approved 2026-12-07, D63) |
 | M05 Sales | Pipelines, deals, Kanban, lead conversion | ✅ Done (M05-C01 to M05-C04 done) |
 | M06 Engagement | Activity timeline, tasks, reminders | Chores done; browser walk-through left |
-| M07 Background jobs | Reliable reminders and emails, purges | In progress (M07-C01 to C03 done) |
+| M07 Background jobs | Reliable reminders and emails, purges | In progress (M07-C01 to C04 done) |
 | M08 Search & analytics | Filters, search, dashboard, reports | Not started |
 | M09 Hardening | Security review, monitoring, load test | Not started |
 | M10 Release | Deployment, backups, demo data | Not started |
@@ -77,7 +77,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M07-C01 | Outbox relay, consumers, failure records, reconciliation | DONE | Approved in advance by the owner (D84), with D86. See the [review log](review-log.md) |
 | M07-C02 | Reminder delivery | DONE | Approved in advance by the owner (D84), with D87. See the [review log](review-log.md) |
 | M07-C03 | Email provider adapter; production registration and recovery | DONE | Approved in advance by the owner (D84), with D88. Works with any SMTP provider; the provider (D11) is still to be chosen. See the [review log](review-log.md) |
-| M07-C04 | Onboarding task handler; failed-event replay CLI | NOT_STARTED | — |
+| M07-C04 | Onboarding task handler; failed-event replay CLI | DONE | Approved in advance by the owner (D84), with D89. See the [review log](review-log.md) |
 | M07-C05 | Daily purges; Identity `purgeExpired` | NOT_STARTED | — |
 | M08-C01 | Query compiler, owner descriptors, filter builder | NOT_STARTED | — |
 | M08-C02 | Owner search; global search | NOT_STARTED | — |
@@ -101,7 +101,7 @@ Design program: complete (D42). Phases 0–8 were approved on 2026-12-04 and 202
 
 ## Known limitations today
 
-- Email is delivered only to the local mail catcher (Mailpit). Real email delivery arrives in M07 (decision D11).
+- Email goes to the local mail catcher (Mailpit) until a provider is chosen (D11). The SMTP adapter for it is built (D88).
 - Performance targets have not been measured. Load testing is in M09.
 - Browser testing covers Chromium only. Screen readers and other browsers have not been tested.
 - `pnpm audit` reports six moderate advisories, all in development tooling, and no high or critical ones.
