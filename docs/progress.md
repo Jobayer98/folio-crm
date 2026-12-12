@@ -8,7 +8,7 @@ Status: Living document. Last updated 2026-12-12.
 |---|---|
 | **Current milestone** | M10 Release preparation is next. M06 to M09 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M10-C01. Still waiting on the owner: hosting (D08) and the email provider (D11), without which nothing can be deployed; review of D68 with its session-loading finding R-1 |
+| **Next chore** | M10-C01. Still waiting on the owner: the go-ahead for the first Azure deployment (D48, D49) and the email provider (D11); review of D68 with its session-loading finding R-1 |
 | **Overall** | 9 of 11 milestones complete. 38 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
