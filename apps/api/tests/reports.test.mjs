@@ -266,6 +266,132 @@ test("TC-ANL-005 dashboard and funnel", async (t) => {
     assert.equal((await ask("dashboard", march, { cookie: "" })).status, 401);
   });
 
+  // TC-ANL-005: stage duration. A pipeline of its own, so that its visits are the only ones. The period is March in New
+  // York, from 05:00 UTC on the 1st to 04:00 UTC on 1 April.
+  await t.test("AC-ANL-027, 028: how long deals stay in each stage", async () => {
+    const line = await pipeline(owner, ws.id, "Durations", [["New", 10], ["Proposal", 50], ["Review", 75]]);
+    const probability = { New: 10, Proposal: 50, Review: 75, Won: 100, Lost: 0 };
+    const category = { Won: "WON", Lost: "LOST" };
+    /** A deal and its entries: `[kind, stage, time]`. */
+    const story = async (owned, entries, extra = {}) => {
+      const last = entries.at(-1);
+      const done = ["WON", "LOST"].includes(last[0]) ? { closing_amount: "10.00", closed_at: last[2] } : {};
+      const deal = await open(line, last[1], "10.00", owned, { created_at: entries[0][2], ...done, ...extra });
+      let from = null;
+      for (const [i, [kind, stage, at]] of entries.entries()) {
+        await insert("deal_history", {
+          deal_id: deal, sequence: i + 1, kind, pipeline_id: line.id, to_stage_id: line.stage[stage], to_category: category[stage] ?? "OPEN",
+          to_probability: probability[stage], amount: "10.00", changed_at: at,
+          from_stage_id: ["CREATED", "AMOUNT_CHANGED"].includes(kind) ? null : line.stage[from],
+          previous_amount: kind === "AMOUNT_CHANGED" ? "5.00" : null,
+          closing_amount: ["WON", "LOST"].includes(kind) ? "10.00" : null,
+          lost_reason: kind === "LOST" ? "Price" : null,
+        });
+        from = stage;
+      }
+      return deal;
+    };
+    const report = async (query = {}, as) => {
+      const res = await ask("stage-duration", { pipelineId: line.id, ...march, ...query }, as);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      return res.body.data;
+    };
+    const brief = ({ stages }) => Object.fromEntries(stages.map((s) => [s.name, [s.visits, s.inProgress, s.averageHours, s.medianHours]]));
+    const none = [0, 0, null, null];
+
+    const empty = await report();
+    assert.deepEqual(empty, {
+      period: { ...march, timezone: "America/New_York" },
+      pipeline: { id: line.id, name: "Durations" },
+      stages: ["New", "Proposal", "Review"].map((name) => ({ stageId: line.stage[name], name, archived: false, visits: 0, inProgress: 0, averageHours: null, medianHours: null })),
+    });
+
+    // New 24 h; Proposal 48 h, back to New for 12 h, Proposal again for 6 h, then won. A changed amount ends no visit.
+    await story(repId, [
+      ["CREATED", "New", "2026-03-02T12:00:00Z"], ["STAGE_CHANGED", "Proposal", "2026-03-03T12:00:00Z"], ["AMOUNT_CHANGED", "Proposal", "2026-03-04T12:00:00Z"],
+      ["STAGE_CHANGED", "New", "2026-03-05T12:00:00Z"], ["STAGE_CHANGED", "Proposal", "2026-03-06T00:00:00Z"], ["WON", "Won", "2026-03-06T06:00:00Z"],
+    ]);
+    assert.deepEqual(brief(await report()), { New: [2, 0, 18, 18], Proposal: [2, 0, 27, 27], Review: none });
+
+    // Began a moment before March: only its Proposal visit counts, which lasts 100 h and is lost, then reopened into
+    // Review for 30 minutes and lost for good. The time it was lost belongs to no stage.
+    await story(managerId, [
+      ["CREATED", "New", "2026-03-01T04:59:59Z"], ["STAGE_CHANGED", "Proposal", "2026-03-10T00:00:00Z"], ["LOST", "Lost", "2026-03-14T04:00:00Z"],
+      ["REOPENED", "Review", "2026-03-20T00:00:00Z"], ["LOST", "Lost", "2026-03-20T00:30:00Z"],
+    ]);
+    // Exactly the first moment counts, the first moment of April does not, and a visit may end long after the period.
+    await story(rivalId, [["CREATED", "New", "2026-03-01T05:00:00Z"], ["STAGE_CHANGED", "Review", "2026-04-01T04:00:00Z"], ["WON", "Won", "2026-04-01T05:00:00Z"]]);
+    await story(null, [["CREATED", "New", "2026-04-01T03:59:59Z"], ["LOST", "Lost", "2026-04-01T13:59:59Z"]]);
+    // Archived deals count nowhere.
+    await story(repId, [["CREATED", "New", "2026-03-02T12:00:00Z"]], { archived_at: "2026-03-03T00:00:00Z" });
+    // By hand. New: 24, 12, 743, 10: average 197.25, median 18. Proposal: 48, 6, 100: average 51.33, median 48.
+    assert.deepEqual(brief(await report()), { New: [4, 0, 197.25, 18], Proposal: [3, 0, 51.33, 48], Review: [1, 0, 0.5, 0.5] });
+    assert.deepEqual(brief(await report({ from: "2026-04-01", to: "2026-04-01" })), { New: none, Proposal: none, Review: [1, 0, 1, 1] });
+
+    // Whose deals: a Manager's team, a Rep's own, and one chosen member.
+    assert.deepEqual(brief(await report({}, manager)), { New: [2, 0, 18, 18], Proposal: [3, 0, 51.33, 48], Review: [1, 0, 0.5, 0.5] });
+    assert.deepEqual(brief(await report({}, rep)), { New: [2, 0, 18, 18], Proposal: [2, 0, 27, 27], Review: none });
+    assert.deepEqual(brief(await report({ ownerMembershipId: rivalId })), { New: [1, 0, 743, 743], Proposal: none, Review: none });
+    for (const [as, ownerMembershipId] of [[manager, rivalId], [rep, managerId], [owner, other.memberships[0]]]) {
+      assert.equal((await ask("stage-duration", { pipelineId: line.id, ...march, ownerMembershipId }, as)).status, 403);
+    }
+
+    // An unfinished visit ends now; one whose next entry carries an earlier time lasts no time rather than less.
+    const hoursAgo = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const around = { from: hoursAgo(96).slice(0, 10), to: hoursAgo(-48).slice(0, 10) };
+    await story(repId, [["CREATED", "New", hoursAgo(5)], ["STAGE_CHANGED", "Proposal", hoursAgo(3)]]);
+    const live = await report(around);
+    const proposal = live.stages.find((stage) => stage.name === "Proposal");
+    assert.deepEqual([proposal.visits, proposal.inProgress], [1, 1]);
+    assert.ok(proposal.averageHours >= 3 && proposal.averageHours < 3.1, `${proposal.averageHours} hours so far`);
+    await story(repId, [["CREATED", "Review", hoursAgo(2)], ["STAGE_CHANGED", "New", hoursAgo(2.5)], ["LOST", "Lost", hoursAgo(2)]]);
+    assert.deepEqual(brief(await report(around)).Review, [1, 0, 0, 0]);
+
+    // Archived stages: listed and marked while they have visits in the period, left out otherwise.
+    await admin.query("update pipeline_stages set archived_at = now() where id = $1", [line.stage.Review]);
+    assert.deepEqual((await report()).stages.map((stage) => [stage.name, stage.archived]), [["New", false], ["Proposal", false], ["Review", true]]);
+    assert.deepEqual((await report({ from: "2025-03-01", to: "2025-03-31" })).stages.map((stage) => stage.name), ["New", "Proposal"]);
+
+    for (const pipelineId of [foreign.id, randomUUID()]) assert.equal((await ask("stage-duration", { pipelineId, ...march })).status, 404);
+    assert.equal((await ask("stage-duration", { pipelineId: foreign.id, ...march }, owner, other.id)).status, 404, "not a member");
+    for (const [query, field] of [
+      [march, "pipelineId"], [{ pipelineId: line.id, from: "2026-03-01" }, "to"], [{ pipelineId: line.id, from: "2028-01-01", to: "2029-01-01" }, "to"],
+      [{ pipelineId: line.id, from: "2026-03-02", to: "2026-03-01" }, "to"], [{ pipelineId: line.id, ...march, stageId: line.stage.New }, null],
+    ]) {
+      const res = await ask("stage-duration", query);
+      assert.equal(res.status, 400, JSON.stringify(query));
+      if (field) assert.ok(res.body.error.details[field], `names ${field}`);
+    }
+    assert.equal((await ask("stage-duration", { pipelineId: line.id, ...march }, { cookie: "" })).status, 401);
+  });
+
+  // TC-ANL-005 through the product itself: the entries that moving, closing and reopening a deal write are the visits.
+  await t.test("a deal moved in the product makes the visits the report counts", async () => {
+    const line = await pipeline(owner, ws.id, "Lived", [["New", 10], ["Proposal", 50]]);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
+    const around = { from: today.format(Date.now() - 86_400_000), to: today.format(Date.now() + 86_400_000) };
+    const post = async (path, template, body) => {
+      const res = await call("POST", `${W}${template}`, { path: `/api/v1/workspaces/${ws.id}${path}`, as: owner, body });
+      assert.ok([200, 201].includes(res.status), JSON.stringify(res.body));
+      return res.body.data;
+    };
+    let deal = await post("/deals", "/deals", { title: "Lived", amount: "10.00", pipelineId: line.id, stageId: line.stage.New });
+    const step = async (action, body) => {
+      deal = await post(`/deals/${deal.id}/${action}`, `/deals/{dealId}/${action}`, { expectedVersion: deal.version, ...body });
+    };
+    const counts = async () => {
+      const res = await ask("stage-duration", { pipelineId: line.id, ...around });
+      return res.body.data.stages.map((stage) => [stage.visits, stage.inProgress]);
+    };
+    assert.deepEqual(await counts(), [[1, 1], [0, 0]]);
+    await step("move", { targetStageId: line.stage.Proposal });
+    assert.deepEqual(await counts(), [[1, 0], [1, 1]]);
+    await step("move", { targetStageId: line.stage.Won });
+    assert.deepEqual(await counts(), [[1, 0], [1, 0]]);
+    await step("reopen", { targetStageId: line.stage.Proposal });
+    assert.deepEqual(await counts(), [[1, 0], [2, 1]]);
+  });
+
   await t.test("AC-ANL-030: 30 reports a minute for each member, whichever they are", async () => {
     await redisCommand("FLUSHALL");
     const send = (n, as = rep) =>

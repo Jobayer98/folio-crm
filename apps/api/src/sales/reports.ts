@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { DashboardQuery, FunnelQuery } from "@folio/contracts/reports";
-import { deals, pipelineStages, pipelines } from "@folio/database/schema/sales";
-import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import type { DashboardQuery, FunnelQuery, StageDurationQuery } from "@folio/contracts/reports";
+import { dealHistory, deals, pipelineStages, pipelines } from "@folio/database/schema/sales";
+import { and, asc, eq, gte, inArray, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 import { Database, endOfDay, notFound, startOfDay, type Transaction } from "../platform/public.js";
 import { reportScope, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 
@@ -105,6 +105,65 @@ export class SalesReports {
         .having(sql`${pipelineStages.archivedAt} is null or count(${deals.id}) > 0`)
         .orderBy(asc(pipelineStages.position), asc(pipelineStages.id));
       return { currency, pipeline, stages };
+    });
+  }
+
+  /**
+   * How long deals stay in each open stage, for visits that began in the period (BR-ANL-012). Every visit counts on its
+   * own and ends with the deal's next entry that changes its stage; the last one is measured up to now. Closed stages
+   * are left out, because a won or lost deal no longer waits. An archived stage appears only when it has visits.
+   */
+  stageDurations(actor: ActorContext, query: StageDurationQuery) {
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const { timezone } = await workspaceSettings(tx, actor.workspaceId);
+      const scope = await reportScope(tx, actor, query.ownerMembershipId);
+      const pipeline = await this.pipeline(tx, actor, query.pipelineId);
+      // The next entry is looked up before the period is applied: a visit may well end after the period does.
+      const moves = tx
+        .select({
+          stageId: dealHistory.toStageId,
+          startedAt: dealHistory.changedAt,
+          endedAt: sql<Date | null>`lead(${dealHistory.changedAt}) over (partition by ${dealHistory.dealId} order by ${dealHistory.sequence})`.as("ended_at"),
+        })
+        .from(dealHistory)
+        .innerJoin(deals, and(eq(deals.workspaceId, dealHistory.workspaceId), eq(deals.id, dealHistory.dealId)))
+        .where(
+          and(
+            eq(dealHistory.workspaceId, actor.workspaceId),
+            ne(dealHistory.kind, "AMOUNT_CHANGED"),
+            eq(deals.pipelineId, pipeline.id),
+            isNull(deals.archivedAt),
+            inScope(scope),
+          ),
+        )
+        .as("moves");
+      // Entries carry the time their transaction began, so two racing changes can be a moment out of order.
+      const length = sql`greatest(extract(epoch from coalesce(${moves.endedAt}, now()) - ${moves.startedAt}), 0) / 3600`;
+      const visits = sql<number>`count(${moves.stageId})::int`;
+      const stages = await tx
+        .select({
+          stageId: pipelineStages.id,
+          name: pipelineStages.name,
+          archived: sql<boolean>`${pipelineStages.archivedAt} is not null`,
+          visits,
+          inProgress: sql<number>`(count(${moves.stageId}) filter (where ${moves.endedAt} is null))::int`,
+          averageHours: sql<number | null>`round((avg(${length}) filter (where ${moves.stageId} is not null))::numeric, 2)::float8`,
+          medianHours: sql<number | null>`round((percentile_cont(0.5) within group (order by ${length}) filter (where ${moves.stageId} is not null))::numeric, 2)::float8`,
+        })
+        .from(pipelineStages)
+        .leftJoin(
+          moves,
+          and(
+            eq(moves.stageId, pipelineStages.id),
+            gte(moves.startedAt, startOfDay(query.from, timezone)),
+            lt(moves.startedAt, endOfDay(query.to, timezone)),
+          ),
+        )
+        .where(and(eq(pipelineStages.workspaceId, actor.workspaceId), eq(pipelineStages.pipelineId, pipeline.id), eq(pipelineStages.category, "OPEN")))
+        .groupBy(pipelineStages.id)
+        .having(sql`${pipelineStages.archivedAt} is null or count(${moves.stageId}) > 0`)
+        .orderBy(asc(pipelineStages.position), asc(pipelineStages.id));
+      return { timezone, pipeline, stages };
     });
   }
 

@@ -1257,6 +1257,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reports/stage-duration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read how long deals stay in each stage of a pipeline */
+        get: operations["getStageDuration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2359,6 +2376,24 @@ export interface components {
         };
         FunnelResponse: {
             data: components["schemas"]["Funnel"];
+        };
+        StageVisits: {
+            /** Format: uuid */
+            stageId: string;
+            name: string;
+            archived: boolean;
+            visits: number;
+            inProgress: number;
+            averageHours: number | null;
+            medianHours: number | null;
+        };
+        StageDuration: {
+            period: components["schemas"]["ReportPeriod"];
+            pipeline: components["schemas"]["ReportPipeline"];
+            stages: components["schemas"]["StageVisits"][];
+        };
+        StageDurationResponse: {
+            data: components["schemas"]["StageDuration"];
         };
     };
     responses: never;
@@ -9579,6 +9614,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FunnelResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getStageDuration: {
+        parameters: {
+            query: {
+                pipelineId: string;
+                from: string;
+                to: string;
+                ownerMembershipId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageDurationResponse"];
                 };
             };
             400: {

@@ -177,6 +177,8 @@ paths:
     $ref: "./modules/analytics/paths.yaml#/dashboard"
   "/api/v1/workspaces/{workspaceId}/reports/funnel":
     $ref: "./modules/analytics/paths.yaml#/funnel"
+  "/api/v1/workspaces/{workspaceId}/reports/stage-duration":
+    $ref: "./modules/analytics/paths.yaml#/stageDuration"
 components:
   schemas:
     ErrorDetail:

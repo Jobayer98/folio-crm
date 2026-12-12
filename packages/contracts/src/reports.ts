@@ -22,6 +22,11 @@ export function periodProblem(from: string, to: string): string | null {
   return periodDays(from, to) > reportLimits.days ? `Choose a period of at most ${reportLimits.days} days.` : null;
 }
 
+const checkPeriod = ({ from, to }: { from: string; to: string }, ctx: z.RefinementCtx) => {
+  const problem = periodProblem(from, to);
+  if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["to"] });
+};
+
 /** `getDashboard`: whole days in the workspace time zone, both included, with an optional pipeline and owner. */
 export const dashboardQuery = z
   .strictObject({
@@ -30,10 +35,7 @@ export const dashboardQuery = z
     pipelineId: id("Choose a pipeline.").optional(),
     ownerMembershipId: id("Choose a member.").optional(),
   })
-  .superRefine(({ from, to }, ctx) => {
-    const problem = periodProblem(from, to);
-    if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["to"] });
-  });
+  .superRefine(checkPeriod);
 export type DashboardQuery = z.infer<typeof dashboardQuery>;
 
 /** `getFunnel`: the open deals of one pipeline, as they are now. */
@@ -42,3 +44,14 @@ export const funnelQuery = z.strictObject({
   ownerMembershipId: id("Choose a member.").optional(),
 });
 export type FunnelQuery = z.infer<typeof funnelQuery>;
+
+/** `getStageDuration`: the visits to a pipeline's stages that began in the period. */
+export const stageDurationQuery = z
+  .strictObject({
+    pipelineId: id("Choose a pipeline."),
+    from: day,
+    to: day,
+    ownerMembershipId: id("Choose a member.").optional(),
+  })
+  .superRefine(checkPeriod);
+export type StageDurationQuery = z.infer<typeof stageDurationQuery>;

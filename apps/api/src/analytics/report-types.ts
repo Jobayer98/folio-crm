@@ -70,3 +70,22 @@ export class Funnel {
 export class FunnelResponse {
   @ApiProperty({ type: Funnel }) data!: Funnel;
 }
+
+const hours = { type: "number", minimum: 0, nullable: true } as const;
+export class StageVisits {
+  @ApiProperty({ type: String, format: "uuid" }) stageId!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: Boolean }) archived!: boolean;
+  @ApiProperty(count) visits!: number;
+  @ApiProperty(count) inProgress!: number;
+  @ApiProperty(hours) averageHours!: number | null;
+  @ApiProperty(hours) medianHours!: number | null;
+}
+export class StageDuration {
+  @ApiProperty({ type: ReportPeriod }) period!: ReportPeriod;
+  @ApiProperty({ type: ReportPipeline }) pipeline!: ReportPipeline;
+  @ApiProperty({ type: [StageVisits] }) stages!: StageVisits[];
+}
+export class StageDurationResponse {
+  @ApiProperty({ type: StageDuration }) data!: StageDuration;
+}

@@ -393,3 +393,60 @@ funnel:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+stageDuration:
+  get:
+    tags: [analytics]
+    operationId: getStageDuration
+    summary: Read how long deals stay in each stage of a pipeline
+    description: >-
+      Workspace-scoped read for deals.read. Each Open stage of the pipeline in board order, with the visits that began
+      in the period: how many, how many of them are still going on, and their average and median length in hours. A deal
+      that enters a stage twice makes two visits. A visit ends when the deal moves on, is won or is lost; one still
+      going on is measured up to now. Only active deals the viewer can see now count. An archived stage is listed,
+      marked archived, only when it has visits. A stage without visits has null lengths. from and to are whole days in
+      the workspace time zone, both included, at most 366 days (400 otherwise). ownerMembershipId narrows to one member
+      inside the viewer's scope (403). An unknown pipeline is 404. Counts against the 30 report requests per minute per
+      member.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: pipelineId
+        in: query
+        required: true
+        schema: {type: string, format: uuid}
+      - name: from
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      - name: ownerMembershipId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+    responses:
+      "200":
+        description: The open stages with their visits.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/StageDurationResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

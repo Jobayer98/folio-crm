@@ -1,12 +1,12 @@
 import { Controller, Get, Inject, Req, Res } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
-import { dashboardQuery, funnelQuery, reportLimits } from "@folio/contracts/reports";
+import { dashboardQuery, funnelQuery, reportLimits, stageDurationQuery } from "@folio/contracts/reports";
 import type { Request, Response } from "express";
 import { LeadReports } from "../leads/public.js";
 import { RateLimiter, errors, invalid, readOperation, uuidParam } from "../platform/public.js";
 import { SalesReports } from "../sales/public.js";
 import { RequirePermission, actorOf, type ActorContext } from "../tenancy/public.js";
-import { DashboardResponse, FunnelResponse } from "./report-types.js";
+import { DashboardResponse, FunnelResponse, StageDurationResponse } from "./report-types.js";
 
 const day = { type: "string", format: "date" } as const;
 const uuid = { type: "string", format: "uuid" } as const;
@@ -73,6 +73,27 @@ export class ReportsController {
     const query = funnelQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
     return { data: await this.sales.funnel(actor, query.data) };
+  }
+
+  @Get("stage-duration")
+  @RequirePermission("deals.read")
+  @readOperation()
+  @ApiQuery({ name: "ownerMembershipId", required: false, schema: uuid })
+  @ApiQuery({ name: "to", required: true, schema: day })
+  @ApiQuery({ name: "from", required: true, schema: day })
+  @ApiQuery({ name: "pipelineId", required: true, schema: uuid })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getStageDuration", summary: "Read how long deals stay in each stage of a pipeline" })
+  @ApiOkResponse({ type: StageDurationResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  async stageDuration(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<StageDurationResponse> {
+    const actor = actorOf(req);
+    await this.limit(res, actor);
+    const query = stageDurationQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    const { from, to } = query.data;
+    const { timezone, ...report } = await this.sales.stageDurations(actor, query.data);
+    return { data: { period: { from, to, timezone }, ...report } };
   }
 
   /** BR-ANL-013: one budget for all reports of a member. Without Redis they stay open; they reveal nothing new. */

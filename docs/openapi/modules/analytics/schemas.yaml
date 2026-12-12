@@ -217,3 +217,26 @@ FunnelResponse:
   required: [data]
   properties:
     data: {$ref: "#/Funnel"}
+StageVisits:
+  type: object
+  required: [stageId, name, archived, visits, inProgress, averageHours, medianHours]
+  properties:
+    stageId: {type: string, format: uuid}
+    name: {type: string}
+    archived: {type: boolean}
+    visits: {type: integer, minimum: 0}
+    inProgress: {type: integer, minimum: 0}
+    averageHours: {type: number, minimum: 0, nullable: true}
+    medianHours: {type: number, minimum: 0, nullable: true}
+StageDuration:
+  type: object
+  required: [period, pipeline, stages]
+  properties:
+    period: {$ref: "#/ReportPeriod"}
+    pipeline: {$ref: "#/ReportPipeline"}
+    stages: {type: array, items: {$ref: "#/StageVisits"}}
+StageDurationResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/StageDuration"}
