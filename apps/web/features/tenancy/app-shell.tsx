@@ -12,6 +12,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Settings,
   UsersRound,
   type LucideIcon,
@@ -347,8 +348,8 @@ function useCollapsedPreference() {
   return [collapsed, toggle] as const;
 }
 
-/** Authenticated shell for one workspace: sidebar, header, user menu and mobile drawer. */
-export function AppShell({ children }: { children: ReactNode }) {
+/** Authenticated shell for one workspace: sidebar, header with the given search, user menu and mobile drawer. */
+export function AppShell({ search, children }: { search?: ReactNode; children: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();
   const client = useQueryClient();
@@ -464,6 +465,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </SheetContent>
             </Sheet>
             <Breadcrumb pathname={pathname} workspaceId={workspaceId} />
+            <div inert={switching}>{search}</div>
             <UserMenu />
           </header>
           <main className="min-w-0 flex-1 px-4 pt-6 pb-12 md:px-6 lg:px-8 lg:pt-7">
@@ -541,6 +543,10 @@ export function ShellSkeleton({ children }: { children: ReactNode }) {
           <Menu className="size-4 shrink-0 text-border md:hidden" />
           <div className="min-w-0 flex-1">
             <TextSkeleton className="w-40" />
+          </div>
+          <div className="flex h-8 items-center gap-2 rounded-control border border-border-subtle bg-surface-subtle px-3 text-meta text-ink-subtle max-md:size-10 max-md:justify-center max-md:border-transparent max-md:bg-transparent max-md:p-0 md:w-40 lg:w-80">
+            <Search className="size-4 shrink-0" />
+            <span className="max-md:hidden">Search records</span>
           </div>
           <Skeleton className="size-8 shrink-0 rounded-full" />
         </div>

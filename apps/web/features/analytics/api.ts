@@ -7,6 +7,12 @@ export const fieldsApi = (workspaceId: string, entity: FilterableEntity, signal?
     (r) => r.data as FieldDescriptor[],
   );
 
+/** Up to 10 visible active records of each kind that match the text. */
+export const searchApi = (workspaceId: string, q: string, signal?: AbortSignal) =>
+  request<Schema["SearchResponse"]>(`/api/v1/workspaces/${workspaceId}/search`, { method: "POST", body: { q }, ...(signal ? { signal } : {}) }).then(
+    (r) => r.data,
+  );
+
 interface RecordPage {
   /** The filter as it stands in the address. */
   filter: string;
