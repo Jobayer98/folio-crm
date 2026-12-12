@@ -335,7 +335,10 @@ test("TC-PLT-007, TC-PLT-008 relay, consumers, failures and replay against Postg
       assert.ok(rows.length > 20);
       for (const { tablename } of rows) {
         if (!allowed.includes(tablename)) await denied(`select 1 from "${tablename}" limit 1`);
-        await denied(`delete from "${tablename}"`);
+        // The daily purge removes old finished events and markers; its policies leave every younger row alone.
+        if (["outbox_events", "processed_events"].includes(tablename)) {
+          assert.equal((await client.query(`delete from "${tablename}"`)).rowCount, 0, tablename);
+        } else await denied(`delete from "${tablename}"`);
         await denied(`insert into "${tablename}" default values`);
       }
       await denied("select payload from outbox_events");

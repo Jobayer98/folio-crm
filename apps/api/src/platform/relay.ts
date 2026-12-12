@@ -11,7 +11,7 @@ const RECONCILE_BATCH = 500;
 
 /**
  * The relay's own connection, as `folio_relay`. That role reads the outbox and its processing records across
- * workspaces and may only change publishing state; it has no right to any business table.
+ * workspaces and may only change publishing state and remove old finished rows; it has no right to any business table.
  */
 @Injectable()
 export class RelayDatabase implements OnApplicationShutdown {

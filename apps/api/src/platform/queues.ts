@@ -115,9 +115,18 @@ export class JobQueues implements OnApplicationShutdown {
     return true;
   }
 
-  /** Registers work that repeats on a UTC cron expression; registering it again changes nothing. */
+  /**
+   * Registers work that repeats on a UTC cron expression; registering it again changes nothing. A run that came due
+   * while no worker was there is kept and runs late: BullMQ would replace it with the next one.
+   */
   async repeat(name: string, cron: string): Promise<void> {
-    await (await this.connected(JOB_QUEUE)).upsertJobScheduler(name, { pattern: cron, tz: "UTC" }, { name, data: {} });
+    const queue = await this.connected(JOB_QUEUE);
+    const known = await queue.getJobScheduler(name);
+    if (known?.next && known.next <= Date.now() && known.pattern === cron) {
+      const state = await (await queue.getJob(`repeat:${name}:${known.next}`))?.getState();
+      if (state === "delayed" || state === "waiting" || state === "active") return;
+    }
+    await queue.upsertJobScheduler(name, { pattern: cron, tz: "UTC" }, { name, data: {} });
   }
 
   /** False while the job still has a run ahead of it. */

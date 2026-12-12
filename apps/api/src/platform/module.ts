@@ -4,6 +4,7 @@ import { Database } from "./database.js";
 import { EventHandlers } from "./events.js";
 import { Jobs } from "./jobs.js";
 import { MailSender } from "./mail.js";
+import { Purges } from "./purges.js";
 import { JobQueues } from "./queues.js";
 import { RateLimiter } from "./rate-limit.js";
 import { RedisConnection } from "./redis.js";
@@ -11,7 +12,7 @@ import { OutboxRelay, RelayDatabase } from "./relay.js";
 import { WorkerRuntime } from "./runtime.js";
 
 const services = [
-  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, WorkerRuntime,
+  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Purges, WorkerRuntime,
 ];
 
 /**

@@ -12,6 +12,7 @@ export { assignRequestId, currentRequestId, errorReference } from "./request-con
 export { EventHandlers, type DeliveryHandler, type EffectHandler, type EventHandler, type StoredEvent } from "./events.js";
 export { EventConsumer, EventNotFound, clearFailure, failureCode, type EventJob } from "./consumer.js";
 export { Jobs, type CronJob, type JobHandler, type PeriodicTask } from "./jobs.js";
+export { Purges, type Purge } from "./purges.js";
 export { JobQueues, type ScheduledJob } from "./queues.js";
 export { OutboxRelay, RelayDatabase } from "./relay.js";
 export { WorkerRuntime, type RuntimeOptions } from "./runtime.js";

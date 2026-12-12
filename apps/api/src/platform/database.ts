@@ -23,7 +23,7 @@ export interface TransactionContext {
   /** A global event (one without a workspace) whose own outbox row and records this work may reach. Never combined. */
   eventId?: string;
   /** Background work across workspaces: shows only the rows the named job's own policy allows. Never combined. */
-  systemJob?: "due-reminders";
+  systemJob?: "due-reminders" | "purge-expired";
 }
 
 /** An error the unit of work rolls back and passes on as it is, instead of reporting the service unavailable. */
