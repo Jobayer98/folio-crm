@@ -57,9 +57,47 @@ export function readRuntimeEnv(env: Environment) {
   };
 }
 
+export type MailSettings = { fromAddress: string; fromName: string } & (
+  | { transport: "mailpit"; port: number }
+  | { transport: "smtp"; host: string; port: number; tls: "implicit" | "starttls" | "none"; user?: string; password?: string }
+);
+
+/**
+ * How email leaves: `smtp` for a provider, `mailpit` for the local catcher. Production accepts only a provider, with a
+ * login and an encrypted connection.
+ */
+export function readMailEnv(env: Environment): MailSettings {
+  const production = env.NODE_ENV === "production";
+  const transport = env.MAIL_TRANSPORT ?? "mailpit";
+  const fromName = env.MAIL_FROM_NAME ?? "Folio CRM";
+  if (/[\r\n]/.test(fromName)) throw new Error("MAIL_FROM_NAME must be a single line");
+  if (transport === "mailpit") {
+    if (production) throw new Error("MAIL_TRANSPORT must be smtp in production; the local mail catcher delivers nothing");
+    return { transport, port: integer(env, "MAILPIT_PORT", 65535, 58025), fromAddress: "accounts@folio.test", fromName };
+  }
+  if (transport !== "smtp") throw new Error("MAIL_TRANSPORT must be smtp or mailpit");
+  const fromAddress = required(env, "MAIL_FROM_ADDRESS");
+  if (!/^[^\s@<>,;"]+@[^\s@<>,;"]+$/.test(fromAddress)) throw new Error("MAIL_FROM_ADDRESS must be one email address");
+  const port = integer(env, "SMTP_PORT", 65535, 587);
+  const tls = env.SMTP_TLS ?? (port === 465 ? "implicit" : "starttls");
+  if (tls !== "implicit" && tls !== "starttls" && tls !== "none") throw new Error("SMTP_TLS must be implicit, starttls or none");
+  if (production && tls === "none") throw new Error("SMTP_TLS must not be none in production");
+  const login =
+    production || env.SMTP_USER || env.SMTP_PASSWORD ? { user: required(env, "SMTP_USER"), password: required(env, "SMTP_PASSWORD") } : {};
+  return { transport, host: required(env, "SMTP_HOST"), port, tls, ...login, fromAddress, fromName };
+}
+
+/**
+ * Whether this environment sends real email, for the API, which holds no mail credentials: without it, sign-up and
+ * recovery are refused instead of promising an email nobody sends.
+ */
+export function mailReady(env: Environment) {
+  return env.NODE_ENV !== "production" || env.MAIL_TRANSPORT === "smtp";
+}
+
 /** Everything the worker needs before it starts. */
 export function readWorkerEnv(env: Environment) {
-  return { ...readRuntimeEnv(env), relay: readRelayEnv(env), health: readWorkerHealth(env) };
+  return { ...readRuntimeEnv(env), mail: readMailEnv(env), relay: readRelayEnv(env), health: readWorkerHealth(env) };
 }
 
 /** Where the worker answers health checks. Port zero lets the system pick one, for tests. */
