@@ -63,6 +63,7 @@ export function openapi(app: INestApplication) {
     .addTag("sales", "Sales: pipelines, stages and deals inside a workspace.")
     .addTag("engagement", "Engagement: logged activities, record timelines, tasks and reminders inside a workspace.")
     .addTag("analytics", "Analytics: filters, search and reports over visible records inside a workspace.")
+    .addTag("audit", "Audit: who changed what in a workspace, for its Owners and Admins.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },

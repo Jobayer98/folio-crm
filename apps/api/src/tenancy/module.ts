@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/module.js";
+import { AuditController } from "./audit-controller.js";
+import { AuditLog } from "./audit-log.js";
 import { TenancyController } from "./controller.js";
 import { InvitationAcceptanceController, InvitationsController } from "./invitations-controller.js";
 import { InvitationMail } from "./invitation-mail.js";
@@ -14,8 +16,8 @@ import { Workspaces } from "./workspaces.js";
 
 @Module({
   imports: [AuthModule],
-  controllers: [TenancyController, InvitationsController, InvitationAcceptanceController, TeamsController],
-  providers: [Workspaces, Memberships, Invitations, InvitationMail, Teams, WorkspacePipeline, MemberDirectory, DeliveryAddresses],
+  controllers: [TenancyController, InvitationsController, InvitationAcceptanceController, TeamsController, AuditController],
+  providers: [Workspaces, Memberships, Invitations, InvitationMail, Teams, AuditLog, WorkspacePipeline, MemberDirectory, DeliveryAddresses],
   exports: [WorkspacePipeline, MemberDirectory, DeliveryAddresses],
 })
 export class TenancyModule {}

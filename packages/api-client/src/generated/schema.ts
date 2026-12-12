@@ -1568,6 +1568,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace's audit entries, newest first
+         * @description Workspace-scoped read for audit.read (Owner and Admin). Filters narrow by the kind of record, by one record (entityId needs entityType), by the member who acted, and by whole days in the workspace time zone, from and to both included. changes holds what the writing module recorded, either a value or {old, new}; free text appears only as {changed true}. Names are the members' current ones; system actions have no member. nextCursor continues the same filters and is null on the last page; a cursor of another workspace or other filters is 400.
+         */
+        get: operations["listAuditEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2855,6 +2875,36 @@ export interface components {
         };
         StageDurationResponse: {
             data: components["schemas"]["StageDuration"];
+        };
+        AuditActor: {
+            /** @enum {string} */
+            type: "MEMBER" | "SYSTEM";
+            /** Format: uuid */
+            membershipId: string | null;
+            name: string | null;
+            deactivated: boolean;
+        };
+        AuditEntity: {
+            type: string;
+            /** Format: uuid */
+            id: string;
+        };
+        AuditLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            actor: components["schemas"]["AuditActor"];
+            action: string;
+            entity: components["schemas"]["AuditEntity"];
+            changes: {
+                [key: string]: unknown;
+            };
+            requestId: string | null;
+        };
+        AuditListResponse: {
+            data: components["schemas"]["AuditLogEntry"][];
+            nextCursor: string | null;
         };
     };
     responses: {
@@ -7479,6 +7529,43 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listAuditEntries: {
+        parameters: {
+            query?: {
+                entityType?: string;
+                entityId?: string;
+                actorMembershipId?: string;
+                from?: string;
+                to?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of entries. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             503: components["responses"]["ApiUnavailable"];
         };
     };

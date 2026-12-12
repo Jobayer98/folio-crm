@@ -3,7 +3,7 @@
   "info": {
     "title": "Folio CRM API",
     "version": "1.0.0",
-    "description": "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, logged activities with record timelines, tasks with their reminders, and filters over records. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+    "description": "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, logged activities with record timelines, tasks with their reminders, filters, search and reports over records, and the audit log. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
   },
   "servers": [
     {
@@ -43,6 +43,10 @@
     {
       "name": "analytics",
       "description": "Analytics: filters, search and reports over visible records inside a workspace."
+    },
+    {
+      "name": "audit",
+      "description": "Audit: who changed what in a workspace, for its Owners and Admins."
     }
   ],
   "paths": {
@@ -8663,6 +8667,132 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/audit": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "operationId": "listAuditEntries",
+        "summary": "List the workspace's audit entries, newest first",
+        "description": "Workspace-scoped read for audit.read (Owner and Admin). Filters narrow by the kind of record, by one record (entityId needs entityType), by the member who acted, and by whole days in the workspace time zone, from and to both included. changes holds what the writing module recorded, either a value or {old, new}; free text appears only as {changed true}. Names are the members' current ones; system actions have no member. nextCursor continues the same filters and is null on the last page; a cursor of another workspace or other filters is 400.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 50,
+              "pattern": "^[a-z]+(-[a-z]+)*$"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "actorMembershipId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of entries.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -13361,6 +13491,110 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/StageDuration"
+          }
+        }
+      },
+      "AuditActor": {
+        "type": "object",
+        "required": [
+          "type",
+          "membershipId",
+          "name",
+          "deactivated"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "SYSTEM"
+            ]
+          },
+          "membershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "deactivated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AuditEntity": {
+        "type": "object",
+        "required": [
+          "type",
+          "id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "AuditLogEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "occurredAt",
+          "actor",
+          "action",
+          "entity",
+          "changes",
+          "requestId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditActor"
+          },
+          "action": {
+            "type": "string"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/AuditEntity"
+          },
+          "changes": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "requestId": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "AuditListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditLogEntry"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
           }
         }
       }

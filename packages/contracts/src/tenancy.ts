@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isCalendarDay } from "./analytics.js";
 import { registration } from "./auth.js";
 
 // Browser-safe wire validation for Tenancy (BR-TEN-020, BR-TEN-021).
@@ -122,6 +123,33 @@ const limit = z
   .regex(/^[1-9][0-9]{0,2}$/, "Use a whole number from 1 to 100.")
   .transform(Number)
   .refine((value) => value <= 100, "Use a whole number from 1 to 100.");
+
+const auditId = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Use a valid ID.")
+  .transform((value) => value.toLowerCase());
+const auditDay = z.string().refine(isCalendarDay, "Enter a date.");
+
+/** `listAuditEntries` query string. Days are whole days in the workspace time zone, both included. */
+export const listAuditQuery = z
+  .strictObject({
+    entityType: z
+      .string()
+      .max(50)
+      .regex(/^[a-z]+(-[a-z]+)*$/, "Use a kind of record.")
+      .optional(),
+    entityId: auditId.optional(),
+    actorMembershipId: auditId.optional(),
+    from: auditDay.optional(),
+    to: auditDay.optional(),
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: limit.optional(),
+  })
+  .superRefine(({ entityType, entityId, from, to }, ctx) => {
+    if (entityId && !entityType) ctx.addIssue({ code: "custom", message: "Name the kind of record too.", path: ["entityType"] });
+    if (from && to && from > to) ctx.addIssue({ code: "custom", message: "Choose an end date on or after the start date.", path: ["to"] });
+  });
+export type ListAuditQuery = z.infer<typeof listAuditQuery>;
 
 /** Invitations grant Admin, Manager or Rep, never Owner (BR-TEN-012). */
 export const invitationRoles = ["ADMIN", "MANAGER", "REP"] as const;

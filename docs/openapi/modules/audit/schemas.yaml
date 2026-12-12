@@ -1,0 +1,31 @@
+AuditActor:
+  type: object
+  required: [type, membershipId, name, deactivated]
+  properties:
+    type: {type: string, enum: [MEMBER, SYSTEM]}
+    membershipId: {type: string, format: uuid, nullable: true}
+    name: {type: string, nullable: true}
+    deactivated: {type: boolean}
+AuditEntity:
+  type: object
+  required: [type, id]
+  properties:
+    type: {type: string}
+    id: {type: string, format: uuid}
+AuditLogEntry:
+  type: object
+  required: [id, occurredAt, actor, action, entity, changes, requestId]
+  properties:
+    id: {type: string, format: uuid}
+    occurredAt: {type: string, format: date-time}
+    actor: {$ref: "#/AuditActor"}
+    action: {type: string}
+    entity: {$ref: "#/AuditEntity"}
+    changes: {type: object, additionalProperties: true}
+    requestId: {type: string, nullable: true}
+AuditListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data: {type: array, items: {$ref: "#/AuditLogEntry"}}
+    nextCursor: {type: string, nullable: true}
