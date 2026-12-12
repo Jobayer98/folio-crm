@@ -48,7 +48,9 @@ All configuration comes from environment variables validated at start-up by `pac
 | `APP_DB_PASSWORD`, `MIGRATION_PASSWORD` | API and worker; migration job | Existing |
 | `RELAY_DB_PASSWORD` | Worker relay | Role `folio_relay`, created by `infrastructure/postgres/relay-role.sql` (D86) |
 | Erasure role password | Erasure runner | New role (Platform §10) |
-| `WORKER_HEALTH_HOST`, `WORKER_HEALTH_PORT` | Worker | `127.0.0.1` and `3002` by default; `/health/live` and `/health/ready` |
+| `WORKER_HEALTH_HOST`, `WORKER_HEALTH_PORT` | Worker | `127.0.0.1` and `3002` by default; `/health/live`, `/health/ready` and `/metrics`. Never published |
+| `METRICS_HOST`, `METRICS_PORT` | API | `127.0.0.1` and `9464` by default; `/metrics` on a port of its own. Never published |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | API, worker | Optional. The trace collector's address; without it no trace is recorded |
 | `REDIS_PASSWORD` | API, worker | Existing |
 | `WEB_ORIGIN` | API (CSRF and Origin checks), worker (links in emails) | Existing; HTTPS in production |
 | `TRUSTED_PROXIES` | API | D23 (accepted, D48): IPs or CIDR ranges of at least /8, comma-separated; empty list refused in production. Staging: Caddy's fixed address `172.30.0.10` |

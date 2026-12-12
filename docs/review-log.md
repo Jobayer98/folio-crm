@@ -3051,3 +3051,33 @@ Manual test: as an Owner open Settings → Audit log, filter by a member and ope
 
 Not checked: the criteria of the other threats, which run with the full suite at the end of M09; a penetration test by someone else; the server, its secrets and backups (M10); HSTS (M10); browsers other than Chromium.
 Next step: M09-C02.
+
+### 2026-12-12 · M09-C02 Logs, metrics, traces and alert rules (with D96) · DONE, approved in advance by the owner (D84)
+
+Summary: The API and the worker write one JSON line per request, event and job, count and time what matters, and can send traces. Alert rules are ready to load once hosting is chosen. None of it holds customer data.
+
+Files changed:
+- New in Platform: `failure.ts`, `gauges.ts`, `metrics.ts`, `observe.ts`, `queries.ts`, `trace-export.ts`, `tracing.ts`; `infrastructure/monitoring`; `apps/api/tests/observability.test.mjs`.
+- Updated: Platform `log`, `request-context`, `database`, `relay`, `queues`, `runtime`, `mail`, `rate-limit`; `packages/database/src/pool.ts`; `main.ts`, `worker.ts`, `app.ts`; the tenancy pipeline; the staging compose file.
+
+Migration: none. Dependencies added: pino 10.4.0, @prometheus-io/client 0.16.1, @opentelemetry/api 1.10.0, sdk-trace and resources and context-async-hooks 3.1.2, exporter-trace-otlp-http 0.302.0. `pnpm audit --audit-level high`: no high or critical finding.
+
+Checklists:
+- Implementation: one place each for lines, numbers and spans; tracing is loaded only when a collector is set; gauges are taken out before the connections they read are closed.
+- Security: fields and values are filtered by the logger itself; errors by code only; metric labels are fixed words; the metrics port is not published.
+- QA: see below, including a failing source, a taken port, an absent collector and the real process.
+
+Checks:
+- `observability.test.mjs` → 13 of 13. A password, a token, an email, a name and a note sent through ten requests are in no line, metric or span. The request ID is the same in the browser's answer, the line, the audit entry and the trace (AC-PLT-013).
+- `promtool test rules` in Prometheus 3.5.0 → all alert rules fire when they should and stay quiet when they should not.
+- `reminder-delivery`, `events`, `purge`, `mail`, `platform`, `health`, `registration`, `onboarding`, `proxy-operator`, `security`, `duplicate-hints`, `reports`, `teams-invitations`, `tenancy`, `password`, `workspace` and architecture tests → pass, after the changes below.
+- `pnpm lint`, `pnpm typecheck`, `pnpm api:check`, `pnpm docs:check` → exit 0.
+
+Found while testing and fixed: the metrics' own readiness check was counted as a request waiting for a connection, which would have raised "Pool starvation" for ever; and a scrape after shutdown opened new Redis connections.
+
+Changed tests: `purge` reads the log through its new destination and still expects exactly one error line. `events` expects the new `purpose` on an email. `workspace` expects an unknown address to answer in the standard form.
+
+Manual test: start the API, open http://127.0.0.1:9464/metrics, sign in with a wrong password and reload: `folio_auth_failures_total` went up.
+
+Not verified: a real Prometheus and alert channel (D08); the alert rules for disk, certificate and backup against a real host (M10); logs of the Next.js process, which holds no customer data and keeps its own format.
+Next step: M09-C03.

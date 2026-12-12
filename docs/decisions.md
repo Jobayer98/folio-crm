@@ -1693,3 +1693,28 @@ No change to any business rule.
 **Affected.** Audit `list.ts`; Tenancy `audit-log.ts` and `audit-controller.ts`; Identity `access.ts`; Platform `rate-limit.ts`; every workspace operation, which now documents 429; `apps/web/proxy.ts`, `next.config.ts` and the root layout; the staging Caddyfile; `apps/web/features/audit`.
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12. Item 6 changes an approved starting value and is listed for the owner's final review.
+
+## D96 · Logs, metrics, traces and alert rules: M09-C02 · 2026-12-12
+
+**Context.** The [observability standard](standards/observability.md) (D39) fixes what is recorded and what never is. M09-C02 builds it. Where the numbers go waits for hosting (D08).
+
+**Choice.**
+1. **Dependencies.** `pino` writes log lines without holding up requests. `@prometheus-io/client` keeps the metrics; it is the Prometheus project's successor of `prom-client`, which is deprecated. `@opentelemetry/api`, `sdk-trace`, `resources`, `context-async-hooks` and `exporter-trace-otlp-http` send traces. The API is also named in `packages/database`, so that one copy of Drizzle is installed.
+2. **The logger decides what is written**, not the caller: an allowlist of fields, and values that look like identifiers or codes. Errors are logged by code. Their text can quote customer data, so it is shown only on a developer's machine.
+3. **Spans are written by hand** around requests, transactions, statements, events and jobs. The ready-made instrumentation records full addresses and SQL, which the standard forbids.
+4. **Nothing of tracing is loaded without a collector.** An unreachable one costs spans, never a request.
+5. **The worker's metrics are on its health port**; the API has a separate port (9464). A taken port is reported and stops nothing.
+6. **A defect answers 500 in the standard envelope**, with the request ID. Before, it was the framework's own format. An unknown path answers 404 the same way.
+7. **A stopped worker raises "Outbox stuck"** too. Only the worker can read the outbox, so without it there is no age to measure.
+8. **"Auth abuse" also needs more than 20 failures in 10 minutes.** In a new installation ten times almost nothing is one typing mistake.
+9. **Health probes are measured but not logged.**
+
+**Alternatives.** For item 3: the ready-made packages with the fields removed afterwards, which fails open when a package adds a field. For item 5: one port for both, behind a rule in the proxy; a mistake there would publish the numbers.
+
+**Trade-offs.** A hand-written span covers only what was thought of. Without the error's text, a rare defect may need to be repeated on a developer's machine to be understood.
+
+**Open.** Where Prometheus runs, who is alerted and through which channel (D08). The disk, certificate and backup rules wait for the host's exporter and the backup job (M10), the erasure rule for M11, the runbooks for M10.
+
+**Affected.** Platform (`log`, `metrics`, `gauges`, `observe`, `tracing`, `trace-export`, `request-context`), `packages/database/src/pool.ts`, `main.ts`, `worker.ts`, the staging compose file and Caddyfile, `infrastructure/monitoring`.
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.
