@@ -81,9 +81,9 @@ Audit is the workspace's tamper-resistant record of who changed what, and when. 
 
 | Operation ID | Method and path | Permission | Query | Success | Errors |
 |---|---|---|---|---|---|
-| `listAuditEntries` | GET `/api/v1/workspaces/{workspaceId}/audit` | `audit.read` (Owner, Admin) | `cursor`, `limit` (25, max 100), `entityType`, `entityId`, `actorMembershipId`, `from`, `to` (workspace-local dates, half-open) | 200 `{data: AuditEntry[], nextCursor}` | 400, 403, 404 |
+| `listAuditEntries` | GET `/api/v1/workspaces/{workspaceId}/audit` | `audit.read` (Owner, Admin) | `cursor`, `limit` (25, max 100), `entityType`, `entityId`, `actorMembershipId`, `from`, `to` (workspace-local dates, both included, D95) | 200 `{data: AuditEntry[], nextCursor}` | 400, 401, 403, 404, 429, 503 |
 
-`AuditEntry`: `id`, `occurredAt`, `actor` (`{type, membershipId?}`), `action`, `entity` (`{type, id}`), `changes`, `requestId`. Member names come from Tenancy's `describeMembers`; record names are not included.
+`AuditEntry`: `id`, `occurredAt`, `actor` (`{type, membershipId, name, deactivated}`, empty for the system), `action`, `entity` (`{type, id}`), `changes`, `requestId`. The route is in Tenancy, which checks `audit.read` and adds the members' current names; Audit offers the query `listEntries` (D95). `entityId` needs `entityType`. Record names are not included.
 
 ## H. Cross-module contracts
 
@@ -108,7 +108,7 @@ Tamper evidence against a database administrator (hash chains, external copies) 
 
 ## J. UI and UX (M09-C01)
 
-Settings → Audit log, Owner and Admin only. A table with time (workspace timezone), actor (name, or "System"; "(deactivated)" when applicable), action as a readable label, record type with a link to the record if the viewer can open it, and an expandable change list (old → new). Filters for record, member and date range, kept in the URL. Empty state: "No activity recorded yet." Loading skeleton, error with retry. Long values wrap in the expanded view.
+Settings → Audit log, Owner and Admin only. A table with time (workspace timezone), actor (name, or "System"; "(deactivated)" when applicable), action as a readable label, record type with a link to the record if the viewer can open it, and an expandable change list (old → new). Filters for record, member and date range, kept in the URL. Empty state: "No activity recorded yet." Loading skeleton, error with retry. Long values wrap in the expanded view. Below 1024 px each entry is a card. A record is shown by name only when the entry or a list the page already loads holds its name (D95).
 
 ## K. Non-functional
 

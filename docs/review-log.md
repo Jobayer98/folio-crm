@@ -3008,3 +3008,46 @@ Browser walk-through on a disposable stack: in Chrome at 1280 px as an Owner, an
 
 Not checked: screen readers; browsers other than Chromium; real phones; many users at once (M09-C04).
 Next step: M09-C01.
+
+### 2026-12-12 · M09-C01 Audit log and security review (with D95) · DONE, approved in advance by the owner (D84)
+
+Summary: Owners and Admins can read who changed what, under Settings → Audit log, with filters by kind of record, member and dates. A security review of the whole product found two missing controls and one incomplete one; all three are fixed.
+
+Files changed:
+- Audit log: Audit `list.ts`; Tenancy `audit-log.ts` and `audit-controller.ts`; `docs/openapi/modules/audit`; `apps/web/features/audit` and its route; the settings navigation; `audit.test.mjs` and `audit-browser.test.mjs`.
+- Security: Identity `access.ts`; Platform `rate-limit.ts`; `apps/web/proxy.ts`, `next.config.ts`, the root layout; the staging Caddyfile; 429 in the contract of every workspace operation; `security.test.mjs` and `security-browser.test.mjs`.
+
+Migration: none. No dependency added.
+
+Checklists:
+- Implementation: contract first; the list is one tenant-scoped query with a cursor; the general limit sits where a session is recognized; every page is rendered per request, so it can carry its nonce.
+- Security: see the review below.
+- QA: paging with 120 entries; a local day across the change to summer time; each role; filters that match nothing; every audited action has a readable sentence; long values; loading and failure; 320 to 1440 px. Limit: the 300th and 301st request, two users, two workspaces, Redis away.
+
+Security review. Scope: all 85 or so workspace operations, sign-in, background work, the web app and the staging proxy, read against `docs/security.md` and threats TM-01 to TM-64.
+
+| Finding | Where | Severity | What could happen | Result |
+|---|---|---|---|---|
+| No general request limit | Workspace routes; only `/auth/me` had one | Medium | One account floods the API for everybody | Fixed, tested at the boundary |
+| Limits without `failClosed` were off while Redis was away | `rate-limit.ts` | Low | Reports could be asked for without limit during an outage | Fixed: counted in the process |
+| No script policy; other headers only in the staging proxy | Web app | Medium | A future mistake that lets script into a page would have no second barrier | Fixed, tested in Chromium |
+| The proxy's access log kept whole addresses | Staging Caddyfile | Medium | Search words, which can be names or emails, in logs | Fixed, checked against a real Caddy |
+
+Checked by test over every workspace operation in the contract: no session, an unknown session, another workspace's Owner, a deactivated Admin, a malformed workspace ID, a missing or wrong CSRF token, a foreign origin, a body over 256 KiB, broken JSON, another content type, and fields only the server may set. Every table with a workspace enforces row security and shows the app role nothing without a workspace.
+Checked by reading: no raw HTML rendering or `eval`; every raw SQL fragment is a fixed text; secrets are stored as hashes; links accept only http and https. `pnpm audit`: 6 moderate findings, all in the test-only `testcontainers`; none high or critical.
+Already known and waiting for the owner: sign-up reveals whether an account exists (I-1); no check against leaked passwords (I-2).
+
+Checks:
+- All browser suites plus `platform`, `health`, `registration`, `reports`, `duplicate-hints`, `tenancy`, `tenancy-permissions` and `security` → 210 of 210.
+- `audit.test.mjs` → passed (AC-AUD-009 to 012).
+- `pnpm lint`, `pnpm typecheck`, `pnpm architecture:check`, `pnpm api:lint`, `pnpm api:check`, `pnpm docs:check` → exit 0. `pnpm api:diff` → no breaking change.
+- The Caddyfile in a real Caddy with stand-in services: each header arrives once, and a search word, a cookie and a referring address are not in its log.
+
+Changed tests: `tenancy-permissions` counts 16 Tenancy routes instead of 15. The shared test stack raises the general limit; `security.test.mjs` tests the real value.
+
+Watch: `loading-states-browser` failed once in a busy run because a lead was not on the list within 30 seconds. It passed in three repeats and in the run above. The cause is unknown.
+
+Manual test: as an Owner open Settings → Audit log, filter by a member and open an entry. As a Manager the tab is not there, and its address shows no entries.
+
+Not checked: the criteria of the other threats, which run with the full suite at the end of M09; a penetration test by someone else; the server, its secrets and backups (M10); HSTS (M10); browsers other than Chromium.
+Next step: M09-C02.

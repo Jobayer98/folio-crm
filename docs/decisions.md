@@ -1669,3 +1669,27 @@ No change to any business rule.
 **Affected.** `stageDurations` in Sales, `getStageDuration`, the Reports page, `apps/api/benchmarks/analytics.mjs`.
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D95 · Audit log page, general request limit and script policy: M09-C01 · 2026-12-12
+
+**Context.** M09-C01 builds the audit log (REQ-AUD-004) and reviews security. The review found two controls that [security](security.md#input-and-output) asks for and the code did not have: the general limit on API requests covered only `/auth/me`, and the web app sent no script policy.
+
+**Choice.**
+1. **The audit route lives in Tenancy**, which holds the permission check and the members' names. Audit keeps the table and the query and sits below Tenancy, so it cannot check either itself.
+2. **`from` and `to` are both included**, as in reports (D93, item 1). The specification had said the end day is left out.
+3. **`entityId` needs `entityType`**, because the index for a record's history starts with the type.
+4. **The actor carries their current name** and whether they are deactivated. Names of records are not returned: the page shows one only when the entry or a list the page already loads holds it.
+5. **No index on the actor.** The list with 1 million entries is measured in M09-C04.
+6. **The general limit is 300 requests a minute for each user**, over all their sessions and workspaces, not the 120 first written down. Measured on the built app: a full page load makes 6 to 9 requests, opening a record 3 or 4, changing a list 1. At 120, opening 15 to 20 records in new tabs would lock a person out. `API_RATE_LIMIT_PER_MINUTE` changes it without a release.
+7. **The limit is checked where a session is recognized**, so a new route cannot forget it. Requests that end in 403 or 404 count too.
+8. **Without Redis, limits that do not fail closed count inside the API process.** Before, they were off during an outage.
+9. **The script policy uses a nonce per page.** Only scripts of the page itself run. Every page is therefore rendered per request; the sign-in pages were built ahead of time before.
+10. **Inline styles stay allowed.** The overlay code adds style elements that cannot carry a nonce. Injected styles can change how a page looks but cannot run code.
+
+**Alternatives.** For item 6: keep 120, which risks blocking normal work to stop a load that the API handles easily. For item 9: hashes of the scripts, which the framework does not offer for its changing inline data.
+
+**Trade-offs.** A script can read up to 300 pages a minute with a stolen session. The limit protects the server; what a session may read is decided by role and scope. Rendering sign-in pages per request costs a little server time.
+
+**Affected.** Audit `list.ts`; Tenancy `audit-log.ts` and `audit-controller.ts`; Identity `access.ts`; Platform `rate-limit.ts`; every workspace operation, which now documents 429; `apps/web/proxy.ts`, `next.config.ts` and the root layout; the staging Caddyfile; `apps/web/features/audit`.
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12. Item 6 changes an approved starting value and is listed for the owner's final review.

@@ -87,7 +87,7 @@ STRIDE: **S** spoofing, **T** tampering, **R** repudiation, **I** information di
 | TM-18 | D | A stolen Owner session erases the workspace | Password re-entry, typed name, waiting period with cancel, notice email (W10) | WF-17.AC1–AC4 (erasure chore) | Low once built; not in M03 |
 | TM-19 | T | Currency changed after deals exist, corrupting amounts | Currency lock set in the first deal's transaction (D27) | AC-TEN-012 | Low |
 | TM-20 | I | Reps harvest member email addresses | Emails visible to Owner and Admin only (REQ-TEN-011) | AC-TEN-015 | Low |
-| TM-21 | I, E | Script in a workspace, team or member name runs in another member's browser (stored XSS) | React escaping, no raw HTML rendering, CSP ([security](../security.md#input-and-output)) | AC-TEN-051 (P-2) | Low |
+| TM-21 | I, E | Script in a workspace, team or member name runs in another member's browser (stored XSS) | React escaping, no raw HTML rendering, CSP with a nonce per page ([security](../security.md#input-and-output), D95) | AC-TEN-051 (P-2); `security-browser` | Low |
 | TM-22 | T, E | A compromised or vulnerable dependency | Pinned lockfile, `pnpm audit` and secret scanning in CI, reviewed upgrades | CI | Medium: 5 moderate advisories open ([progress](../progress.md#known-limitations-today)) |
 
 ## 3a. Threats in M04 scope
@@ -101,7 +101,7 @@ Customers and Leads ([specifications](../modules/README.md)).
 | TM-25 | I | Unique contact emails reveal that an invisible contact exists (create, edit, restore, conversion) | Conflict body carries no details | AC-CUS-008, AC-CUS-021, AC-LEA-026 | Accepted (W8, §5) |
 | TM-26 | E | An Owner or Admin claims unassigned leads or records for themselves | BR-LEA-016 and the Customers reassign rule | AC-LEA-011, AC-CUS-017 | Low |
 | TM-27 | T, I | A contact is linked to a company in another workspace or one the member cannot see | Composite foreign key plus `assertVisible` | AC-CUS-011, AC-CUS-012 | Low |
-| TM-28 | D | Text search with wildcards or very long strings forces expensive scans | Wildcards escaped; 100-character limit; cursor paging; general rate limit | AC-CUS-024 | Medium until M08 indexes are measured |
+| TM-28 | D | Text search with wildcards or very long strings forces expensive scans | Wildcards escaped; 100-character limit; cursor paging; general rate limit | AC-CUS-024 | Low at the target size: at most 268 ms at the 95th percentile with 100,000 records (D94) |
 | TM-29 | I, E | Stored script in names, job titles, addresses, reasons or website links | Rendered as text; only http and https links, with `noopener` | AC-CUS-006, AC-CUS-026, AC-LEA-031 | Low |
 | TM-30 | T | A finished lead is edited to rewrite history | BR-LEA-015 | AC-LEA-013 | Low |
 | TM-31 | I | Free-text reasons and addresses copied into the audit trail keep personal text for the workspace's life | Recorded as changed without values (BR-AUD-003) | AC-CUS-029, AC-LEA-032 | Low |

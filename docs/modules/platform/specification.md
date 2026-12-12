@@ -91,6 +91,8 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 - `Retry-After` is the key's remaining time to live, not the full window (fixes Identity gap I-4).
 - Keys containing personal data (emails) are hashed with SHA-256 before use.
 - `failClosed: true` returns 503 when Redis is unavailable; abuse-sensitive operations (auth, workspace creation, invitations, erasure) must use it.
+- `failClosed: false` keeps the same limit while Redis is unavailable, counted inside the process (at most 10,000 windows).
+- The general limit, `API_RATE_LIMIT_PER_MINUTE` (300), counts every signed-in request of a user where Identity recognizes the session (D95).
 - Client address for per-address limits comes from the trusted-proxy rule (D23); before D23 is implemented, the socket address is used, as today.
 - Identity moves onto this limiter when convenient; no behaviour change except accurate `Retry-After`.
 
