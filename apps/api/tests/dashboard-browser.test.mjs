@@ -198,7 +198,9 @@ test("TC-ANL-008 the dashboard in Chromium", async (t) => {
     await figure(other, "Open pipeline value", "£1,000.00", "1 open deal, now");
     await figure(other, "Won value", "£700.00", "1 deal won");
     assert.equal(await other.getByRole("button", { name: "Owner", exact: true }).count(), 0);
-    assert.equal(await other.getByRole("region", { name: "Closed in this period" }).getByRole("listitem").count(), 2);
+    const closed = other.getByRole("region", { name: "Closed in this period" });
+    await closed.getByRole("link", { name: "March loss" }).waitFor();
+    assert.equal(await closed.getByRole("listitem").count(), 2);
     await other.context().close();
     await page.goto(`${custom}&owner=${randomUUID()}`);
     await page.getByText("You can only see figures of members whose records you can see.").waitFor();

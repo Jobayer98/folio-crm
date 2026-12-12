@@ -82,3 +82,13 @@ export function DashboardPageSkeleton() {
     </PageSkeleton>
   );
 }
+
+export function ReportsPageSkeleton() {
+  return (
+    <PageSkeleton>
+      <PageHeader title="Reports" description="Where deals are now, and how long they stay in each stage." />
+      <ToolbarSkeleton />
+      <ChartSkeleton title="Open pipeline by stage" />
+    </PageSkeleton>
+  );
+}

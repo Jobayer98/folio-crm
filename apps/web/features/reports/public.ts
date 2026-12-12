@@ -1,3 +1,4 @@
 // Reports' public interface for routes.
 export { Dashboard } from "./dashboard";
-export { DashboardPageSkeleton } from "./dashboard-skeleton";
+export { DashboardPageSkeleton, ReportsPageSkeleton } from "./dashboard-skeleton";
+export { Reports } from "./reports";

@@ -5,6 +5,7 @@ import {
   ChartColumn,
   ChevronRight,
   ChevronsUpDown,
+  History,
   House,
   Inbox,
   KanbanSquare,
@@ -89,6 +90,7 @@ const navigation: readonly NavGroup[] = [
     items: [
       { href: "/leads", label: "Leads", icon: Inbox, permission: "leads.read", record: "Lead" },
       { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", record: "Deal" },
+      { href: "/reports", label: "Reports", icon: History, permission: "deals.read" },
     ],
   },
   {

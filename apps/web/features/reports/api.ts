@@ -3,6 +3,7 @@ import { request, type Schema } from "../tenancy/public";
 
 export type DashboardData = Schema["Dashboard"];
 export type FunnelData = Schema["Funnel"];
+export type StageDurationData = Schema["StageDuration"];
 export type ClosedDeals = Schema["DealListResponse"];
 /** What a report covers. An empty pipeline or owner means all that the viewer can see. */
 export interface ReportQuery {
@@ -20,6 +21,8 @@ export const reportsApi = {
     request<Schema["DashboardResponse"]>(path(workspaceId, "dashboard", { from, to, pipelineId, ownerMembershipId: owner }), { signal }).then((r) => r.data),
   funnel: (workspaceId: string, pipelineId: string, owner: string, signal?: AbortSignal) =>
     request<Schema["FunnelResponse"]>(path(workspaceId, "funnel", { pipelineId, ownerMembershipId: owner }), { signal }).then((r) => r.data),
+  stageDuration: (workspaceId: string, { from, to, pipelineId, owner }: ReportQuery, signal?: AbortSignal) =>
+    request<Schema["StageDurationResponse"]>(path(workspaceId, "stage-duration", { pipelineId, from, to, ownerMembershipId: owner }), { signal }).then((r) => r.data),
   /** The latest deals closed in the period. */
   closed: (workspaceId: string, query: ReportQuery, signal?: AbortSignal) =>
     queryRecords<ClosedDeals>(

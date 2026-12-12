@@ -54,8 +54,24 @@ export function useReportFilters(workspaceId: string) {
 }
 export type ReportFilters = Extract<ReturnType<typeof useReportFilters>, { state: "ready" }>;
 
-/** The controls above a report. */
-export function ReportToolbar({ workspaceId, filters }: { workspaceId: string; filters: ReportFilters }) {
+/** The pipeline a report of one pipeline shows: the chosen one, or the first. Empty without any. */
+export const shownPipeline = ({ query, pipelines }: ReportFilters) => query.pipelineId || (pipelines[0]?.id ?? "");
+
+/**
+ * The controls above a report. `onePipeline` for a report that always shows a single pipeline; `now` for one that shows
+ * things as they are, which no period changes.
+ */
+export function ReportToolbar({
+  workspaceId,
+  filters,
+  onePipeline = false,
+  now = false,
+}: {
+  workspaceId: string;
+  filters: ReportFilters;
+  onePipeline?: boolean;
+  now?: boolean;
+}) {
   const { period, query, set, me, pipelines, currency, zone } = filters;
   const owners = useOwnerOptions(workspaceId);
   const [custom, setCustom] = useState(false);
@@ -63,20 +79,22 @@ export function ReportToolbar({ workspaceId, filters }: { workspaceId: string; f
   return (
     <div className="grid gap-3">
       <search className="flex flex-wrap items-start gap-3" aria-label="Report settings">
-        <div className="w-full md:w-44">
-          <SelectField
-            id="report-period"
-            label="Period"
-            hideLabel
-            value={editing ? "custom" : period.preset}
-            options={[...Object.entries(presets).map(([value, label]) => ({ value, label })), { value: "custom", label: "Custom dates" }]}
-            onValueChange={(value) => {
-              setCustom(value === "custom");
-              if (value !== "custom") set({ period: value === "this-month" ? "" : value, from: "", to: "" });
-            }}
-          />
-        </div>
-        {editing && (
+        {!now && (
+          <div className="w-full md:w-44">
+            <SelectField
+              id="report-period"
+              label="Period"
+              hideLabel
+              value={editing ? "custom" : period.preset}
+              options={[...Object.entries(presets).map(([value, label]) => ({ value, label })), { value: "custom", label: "Custom dates" }]}
+              onValueChange={(value) => {
+                setCustom(value === "custom");
+                if (value !== "custom") set({ period: value === "this-month" ? "" : value, from: "", to: "" });
+              }}
+            />
+          </div>
+        )}
+        {!now && editing && (
           <CustomDates
             period={period}
             onApply={(from, to) => {
@@ -91,8 +109,8 @@ export function ReportToolbar({ workspaceId, filters }: { workspaceId: string; f
               id="report-pipeline"
               label="Pipeline"
               hideLabel
-              emptyLabel="All pipelines"
-              value={query.pipelineId}
+              emptyLabel={onePipeline ? undefined : "All pipelines"}
+              value={onePipeline ? shownPipeline(filters) : query.pipelineId}
               options={pipelines.map((one) => ({ value: one.id, label: one.name }))}
               onValueChange={(pipeline) => set({ pipeline })}
             />
@@ -114,7 +132,13 @@ export function ReportToolbar({ workspaceId, filters }: { workspaceId: string; f
         )}
       </search>
       <p className="m-0 text-meta text-ink-muted">
-        <span className="font-medium text-ink">{formatPeriod(period)}</span>. Amounts in {currency}. Dates in {zoneAbbreviation(zone)}.
+        {now ? (
+          `As things are now. Amounts in ${currency}.`
+        ) : (
+          <>
+            <span className="font-medium text-ink">{formatPeriod(period)}</span>. {!onePipeline && `Amounts in ${currency}. `}Dates in {zoneAbbreviation(zone)}.
+          </>
+        )}
       </p>
     </div>
   );

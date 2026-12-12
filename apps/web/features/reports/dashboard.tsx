@@ -11,12 +11,15 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/pop
 import { cn } from "../../lib/cn";
 import { formatDay } from "../engagement/public";
 import { formatMoney } from "../sales/public";
-import { ApiFailure, failureMessage, failureReference, failureScope, useWorkspaceId } from "../tenancy/public";
+import { failureMessage, failureReference, failureScope, useWorkspaceId } from "../tenancy/public";
 import { closedFilter, type ClosedDeals, type DashboardData } from "./api";
-import { ChartSkeleton, ClosedSkeleton, DashboardContentSkeleton, ToolbarSkeleton } from "./dashboard-skeleton";
-import { useClosedDeals, useDashboard, useFunnel } from "./queries";
+import { ClosedSkeleton, DashboardContentSkeleton, ToolbarSkeleton } from "./dashboard-skeleton";
+import { FunnelReport } from "./funnel";
+import { formatDays } from "./period";
+import { useClosedDeals, useDashboard } from "./queries";
+import { ReportError } from "./report-error";
 import { ReportToolbar, useReportFilters, type ReportFilters } from "./report-toolbar";
-import { FunnelPanel, dealCount } from "./stage-chart";
+import { dealCount } from "./stage-chart";
 
 /**
  * Dashboard: the seven defined figures for a period, pipeline and owner kept in the address, the open pipeline by
@@ -51,19 +54,7 @@ function Content({ workspaceId, filters }: { workspaceId: string; filters: Repor
   const { query } = filters;
   const dashboard = useDashboard(workspaceId, query);
   const scope = failureScope(dashboard);
-  const failure = <ErrorState message={failureMessage(dashboard.error)} requestId={failureReference(dashboard.error)} onRetry={() => void dashboard.refetch()} />;
-  if (scope === "load") {
-    // A link may name a member this viewer may not report on. Trying again cannot help; choosing everyone does.
-    if (!query.owner || !(dashboard.error instanceof ApiFailure) || dashboard.error.status !== 403) return failure;
-    return (
-      <div role="alert" className="grid justify-items-start gap-2 rounded-control bg-warning-tint px-4 py-3">
-        <p className="m-0 text-sm text-ink">You can only see figures of members whose records you can see.</p>
-        <Button size="sm" onClick={() => filters.set({ owner: "" })}>
-          Show everyone you can see
-        </Button>
-      </div>
-    );
-  }
+  if (scope === "load") return <ReportError error={dashboard.error} filters={filters} onRetry={() => void dashboard.refetch()} />;
   if (!dashboard.data) {
     return (
       <div aria-busy="true">
@@ -80,7 +71,7 @@ function Content({ workspaceId, filters }: { workspaceId: string; filters: Repor
         <>
           <Figures data={data} filtered={Boolean(query.pipelineId)} busy={dashboard.isPlaceholderData} />
           <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            <Funnel workspaceId={workspaceId} filters={filters} />
+            <FunnelReport workspaceId={workspaceId} filters={filters} />
             <Closed workspaceId={workspaceId} filters={filters} />
           </div>
         </>
@@ -92,7 +83,6 @@ function Content({ workspaceId, filters }: { workspaceId: string; filters: Repor
 }
 
 const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 1 });
-const days = (value: number) => `${value >= 10 ? Math.round(value) : value} ${value === 1 ? "day" : "days"}`;
 
 /** What each figure means, as the written report definitions say it. */
 const definitions = {
@@ -132,7 +122,7 @@ function Figures({ data, filtered, busy }: { data: DashboardData; filtered: bool
         <Figure
           label="Sales cycle"
           definition={definitions.salesCycle}
-          value={cycle.days === null ? null : days(cycle.days)}
+          value={cycle.days === null ? null : formatDays(cycle.days)}
           note={cycle.days === null ? noneWon : "From creation to win, on average"}
         />
         <LeadConversion data={data.leadConversion} note={filtered ? ", all pipelines" : ""} />
@@ -190,32 +180,6 @@ function Figure({ label, definition, value, note }: { label: string; definition:
         )}
       </dd>
       <dd className="m-0 text-xs text-ink-subtle">{note}</dd>
-    </div>
-  );
-}
-
-function Funnel({ workspaceId, filters }: { workspaceId: string; filters: ReportFilters }) {
-  const { query, pipelines } = filters;
-  const pipelineId = query.pipelineId || (pipelines[0]?.id ?? "");
-  const funnel = useFunnel(workspaceId, pipelineId, query.owner, Boolean(pipelineId));
-  // Deals may all belong to archived pipelines; then there is no active one to chart.
-  if (!pipelineId) return null;
-  const scope = failureScope(funnel);
-  if (scope === "load") return <ErrorState message={failureMessage(funnel.error)} requestId={failureReference(funnel.error)} onRetry={() => void funnel.refetch()} />;
-  if (!funnel.data) {
-    return (
-      <div aria-busy="true">
-        <LoadingStatus label="Loading the pipeline" />
-        <ChartSkeleton title="Open pipeline by stage" />
-      </div>
-    );
-  }
-  const stageHref = (stageId: string) =>
-    `/w/${workspaceId}/deals?${new URLSearchParams({ pipelineId, stageId, state: "open", ...(query.owner ? { owner: query.owner } : {}) })}`;
-  return (
-    <div className="grid min-w-0 gap-3">
-      {scope === "refresh" && <RefreshFailure requestId={failureReference(funnel.error)} onRetry={() => void funnel.refetch()} />}
-      <FunnelPanel funnel={funnel.data} busy={funnel.isPlaceholderData} stageHref={stageHref} />
     </div>
   );
 }

@@ -29,6 +29,15 @@ export function useFunnel(workspaceId: string, pipelineId: string, owner: string
   });
 }
 
+export function useStageDuration(workspaceId: string, query: ReportQuery) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: key(identity.id, workspaceId, "stage-duration", query),
+    queryFn: ({ signal }) => reportsApi.stageDuration(workspaceId, query, signal),
+    ...shown,
+  });
+}
+
 export function useClosedDeals(workspaceId: string, query: ReportQuery) {
   const { identity } = useSession();
   return useQuery({

@@ -60,3 +60,15 @@ export function formatPeriod({ from, to }: { from: string; to: string }): string
   if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))} to ${show(to)}`;
   return `${from.slice(0, 4) === to.slice(0, 4) ? show(from).slice(0, -5) : show(from)} to ${show(to)}`;
 }
+
+/** "6.2 days", "14 days", "1 day": a decimal only where it says something. */
+export const formatDays = (value: number) => unit(value, "day");
+/** Hours in words: under two days in hours, longer in days. */
+export function formatHours(hours: number): string {
+  if (hours < 1) return "Under 1 hour";
+  return hours < 48 ? unit(hours, "hour") : unit(hours / 24, "day");
+}
+function unit(value: number, name: string) {
+  const shown = value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
+  return `${shown} ${name}${shown === 1 ? "" : "s"}`;
+}

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { formatMoney } from "../sales/public";
-import type { FunnelData } from "./api";
+import type { FunnelData, StageDurationData } from "./api";
+import { formatHours } from "./period";
 
 export interface BarRow {
   id: string;
@@ -63,27 +64,42 @@ export function ChartPanel({ title, chart, table, busy }: { title: string; chart
           ))}
         </fieldset>
       </div>
-      {view === "chart" ? chart : <div className="min-w-0 overflow-x-auto">{table}</div>}
+      {view === "chart" ? (
+        chart
+      ) : (
+        <section
+          aria-label="Table"
+          className="relative min-w-0 overflow-x-auto"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard (WCAG 2.1.1).
+          tabIndex={0}
+        >
+          {table}
+        </section>
+      )}
     </section>
   );
 }
 
 export const dealCount = (count: number) => `${count} ${count === 1 ? "deal" : "deals"}`;
 export const tableStyle =
-  "w-full border-separate border-spacing-0 text-left text-sm [&_td]:border-t [&_td]:border-border-subtle [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2 [&_th]:text-xs [&_th]:font-medium [&_th]:text-ink-subtle [&_.num]:text-right [&_.num]:tabular-nums";
+  "w-full border-separate border-spacing-0 text-left text-sm [&_td]:border-t [&_td]:border-border-subtle [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2 [&_th]:text-xs [&_th]:font-medium [&_th]:text-ink-subtle [&_.num]:text-right [&_td.num]:whitespace-nowrap [&_.num]:tabular-nums";
 export const stageName = (stage: { name: string; archived: boolean }) => (stage.archived ? `${stage.name} (archived)` : stage.name);
+
+function NothingToDraw({ title, text }: { title: string; text: string }) {
+  return (
+    <section aria-label={title} className="grid content-start gap-2 rounded-surface border border-border-subtle bg-surface p-5">
+      <h2 className="m-0 text-sm font-semibold text-ink [overflow-wrap:anywhere]">{title}</h2>
+      <p className="m-0 text-sm text-ink-muted">{text}</p>
+    </section>
+  );
+}
 
 /** Open deals by stage, as they are now. `stageHref` opens the deals behind a stage. */
 export function FunnelPanel({ funnel, busy, stageHref }: { funnel: FunnelData; busy?: boolean; stageHref: (stageId: string) => string }) {
   const money = (amount: string) => formatMoney(amount, funnel.currency);
   const title = `Open pipeline by stage: ${funnel.pipeline.name}`;
   if (funnel.stages.every((stage) => stage.count === 0)) {
-    return (
-      <section aria-label={title} className="grid content-start gap-2 rounded-surface border border-border-subtle bg-surface p-5">
-        <h2 className="m-0 text-sm font-semibold text-ink [overflow-wrap:anywhere]">{title}</h2>
-        <p className="m-0 text-sm text-ink-muted">No open deals in this pipeline.</p>
-      </section>
-    );
+    return <NothingToDraw title={title} text="No open deals in this pipeline." />;
   }
   return (
     <ChartPanel
@@ -121,7 +137,7 @@ export function FunnelPanel({ funnel, busy, stageHref }: { funnel: FunnelData; b
           <tbody>
             {funnel.stages.map((stage) => (
               <tr key={stage.stageId}>
-                <td className="[overflow-wrap:anywhere]">
+                <td className="min-w-36 [overflow-wrap:anywhere]">
                   <Link href={stageHref(stage.stageId)} className="record-link">
                     {stageName(stage)}
                   </Link>
@@ -130,6 +146,72 @@ export function FunnelPanel({ funnel, busy, stageHref }: { funnel: FunnelData; b
                 <td className="num">{stage.count}</td>
                 <td className="num">{money(stage.value)}</td>
                 <td className="num">{money(stage.weightedValue)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      }
+    />
+  );
+}
+
+const visitCount = (count: number) => (count === 0 ? "No visits" : `${count} ${count === 1 ? "visit" : "visits"}`);
+/** A length in words, or a dash that assistive technology reads as "No figure". */
+function Length({ hours }: { hours: number | null }) {
+  if (hours !== null) return formatHours(hours);
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">No figure.</span>
+    </>
+  );
+}
+
+/** How long deals stayed in each open stage, for the visits that began in the period. */
+export function StageDurationPanel({ report, busy }: { report: StageDurationData; busy?: boolean }) {
+  const title = `Time in each stage: ${report.pipeline.name}`;
+  if (report.stages.every((stage) => stage.visits === 0)) return <NothingToDraw title={title} text="No deals entered a stage of this pipeline in this period." />;
+  return (
+    <ChartPanel
+      title={title}
+      busy={busy}
+      chart={
+        <Bars
+          label="Average time in stage"
+          rows={report.stages.map((stage) => ({
+            id: stage.stageId,
+            label: stageName(stage),
+            text: stage.averageHours === null ? `${stageName(stage)} no visits` : `${stageName(stage)} ${formatHours(stage.averageHours)}, ${visitCount(stage.visits)}`,
+            size: stage.averageHours ?? 0,
+            value: stage.averageHours === null ? "—" : formatHours(stage.averageHours),
+            detail: visitCount(stage.visits),
+          }))}
+        />
+      }
+      table={
+        <table className={tableStyle}>
+          <thead>
+            <tr>
+              <th scope="col">Stage</th>
+              {["Average", "Median", "Visits", "Still in stage"].map((name) => (
+                <th key={name} scope="col" className="num">
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {report.stages.map((stage) => (
+              <tr key={stage.stageId}>
+                <td className="min-w-36 [overflow-wrap:anywhere]">{stageName(stage)}</td>
+                <td className="num">
+                  <Length hours={stage.averageHours} />
+                </td>
+                <td className="num">
+                  <Length hours={stage.medianHours} />
+                </td>
+                <td className="num">{stage.visits}</td>
+                <td className="num">{stage.inProgress}</td>
               </tr>
             ))}
           </tbody>
