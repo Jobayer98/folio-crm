@@ -19,8 +19,8 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D03 | Unique active contact email; one currency | Two active contacts cannot share an email in a workspace; one currency per workspace | Shared addresses and multi-currency deferred | Accepted by the owner 2026-12-05 (D52) |
 | D04 | Same-origin cookie sign-in with rotating opaque refresh token | Sessions live in secure cookies, never readable by page scripts | Requires CSRF protection and serialized refresh | Proposed (implemented in M02) |
 | D05 | Current-state reports; explicit stage probabilities | Reports reflect deals as they are now; each open stage has a set win probability | Reopening a deal changes past period totals | Accepted by the owner 2026-12-07 with constraints (D64); confirm the report definitions again before M08 |
-| D06 | Onboarding task created once per deal | Winning a deal creates one onboarding task | Re-winning does not create another | Proposed — confirm before M07 |
-| D07 | PostgreSQL outbox plus BullMQ with reconciliation | Background work survives crashes | At-least-once: an external email may occasionally be sent twice | Proposed |
+| D06 | Onboarding task created once per deal | Winning a deal creates one onboarding task | Re-winning does not create another | Accepted under D84, 2026-12-12; for the owner's final review |
+| D07 | PostgreSQL outbox plus BullMQ with reconciliation | Background work survives crashes | At-least-once: an external email may occasionally be sent twice | Accepted under D84, 2026-12-12; for the owner's final review |
 | D08 | Single server (VPS), no high availability | Affordable hosting | A single point of failure; downtime during outages | Accepted by the owner 2026-12-05 (D48): Azure `Standard_B2ats_v2`, Southeast Asia (Singapore), `staging-f.jocode.live`, on the owner's free credits; backup storage and alert channel open |
 | D09 | "Folio" provisional brand, restrained UI | Name and look can change | User can revise visual tokens | Proposed |
 | D10 | One chore per agent turn, human review gate | Every change is reviewed before the next | Slower, but easier to learn and test | Proposed — in daily use |
@@ -99,6 +99,7 @@ The owner decisions still open, in the order each one blocks work, are listed on
 | D83 | 12-hour times, as in the mockups | Times show as "4:00 PM EST" (12-hour clock, capital AM/PM, US zone short name where one exists, else "GMT+6"); dates stay day-first; the date-and-time field shows and accepts 12-hour times and still accepts 24-hour typing | Owner request 2026-12-11. No API, schema, permission or business rule | Accepted under the standing approval 2026-12-12 (D84) |
 | D84 | Autonomous delivery for M06 to M11 | Every remaining chore is approved in advance; the agent commits locally by purpose, may add non-architectural dependencies, and checks its own work; the owner reviews the whole product at the end. Stop list: production, spending, push, destructive data changes, legal questions, architecture changes | Owner instruction 2026-12-12; overrides the review gate in AGENTS.md until withdrawn. See [autonomous delivery](governance/autonomous-delivery.md) | Accepted by the owner 2026-12-12 |
 | D85 | Reminders: C04 interpretations | Reminder commands return the task; a reminder cancelled by a member or by reassignment has its own reason; a due-time change leaves reminders alone; a task shows at most 20 reminders; My Tasks explains reminders that were not sent | Fills points the specification leaves open; WF-08 step 3 corrected to match BR-ENG-017 | Accepted under the standing approval 2026-12-12 (D84) |
+| D86 | Background processing: C01 interpretations | The worker starts the API package's modules through one exported entry; job IDs use `.`; global events have their own database context; the relay role cannot read payloads; `bullmq` 6.7.13 added | Accepted under D84, 2026-12-12 |
 
 ## Adding a decision
 
@@ -314,7 +315,7 @@ These record decisions the project has followed since the start. Writing them do
 
 **Trade-offs.** Re-winning creates nothing. Assignee, title and due date are not yet specified ([event catalog](architecture/event-catalog.md#evt-salesdeal-wonv1)).
 
-**Affected modules.** SAL (event), ENG (task). **Status.** Proposed — confirm before M07.
+**Affected modules.** SAL (event), ENG (task). **Status.** Accepted under the standing approval (D84) 2026-12-12, listed for the owner's final review.
 
 ## D07 · PostgreSQL outbox plus BullMQ, with reconciliation
 
@@ -326,7 +327,7 @@ These record decisions the project has followed since the start. Writing them do
 
 **Trade-offs.** Two stores to run and monitor. External effects such as email are at least once, not exactly once. A PostgreSQL-only queue would remove Redis from the job path; that was not chosen, and is worth revisiting only if Redis's operating cost becomes a problem.
 
-**Affected modules.** PLT, ENG, TEN, IDN. **Status.** Proposed.
+**Affected modules.** PLT, ENG, TEN, IDN. **Status.** Accepted under the standing approval (D84) 2026-12-12, listed for the owner's final review.
 
 ## D08 · Single server, no high availability
 
@@ -1471,5 +1472,28 @@ No change to any business rule.
 **Consequences.** Reminders are stored and shown from this chore. Nothing sends them until M07-C02.
 
 **Affected.** Engagement API, contract, `reminders` table, the task dialog and details; [WF-08](workflows/engagement-lifecycle.md).
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D86 · Background processing: C01 interpretations · 2026-12-12
+
+**Context.** M07-C01 implements REQ-PLT-010: the outbox relay, consumers, failure records, reconciliation and replay. The specification leaves the points below open.
+
+**Choice.**
+1. **Worker entry point.** `apps/worker` starts the API's modules, without HTTP, through one exported entry (`@folio/api/worker`). This is the "bounded workspace entry point" of the [architecture](architecture.md#module-boundaries). Each handler stays in the code of the context that owns it. The architecture check allows this one import and refuses every other.
+2. **Job IDs** are `<eventId>.<handler>`. The specification wrote `:`, which BullMQ refuses.
+3. **Global events** (Identity's, without a workspace) run under a setting of their own, `app.event_id`, which reaches that one event's rows only.
+4. **The relay role** `folio_relay` reads events of every workspace, but not their payload, and changes the publishing state only. It is created by `infrastructure/postgres/relay-role.sql`: automatically on a new volume, by hand or by `deploy.sh` on an existing one.
+5. **Failures keep codes, not messages**, in the failure table, the logs and Redis, because an error message can carry personal data.
+6. **A refused job** (unknown event, wrong workspace, unknown handler) fails at once, is logged, and writes no failure row: no handler failed, and repeating it cannot help.
+7. **Health.** The worker answers `/health/live` and `/health/ready` on port 3002 (loopback by default). Ready means that the relay finished a round in the last 30 seconds and that PostgreSQL and Redis answer.
+8. **Replay while Redis is away** clears the failure and reports `deferred`; reconciliation queues the event.
+9. **New dependency:** `bullmq` 6.7.13 (MIT), the queue chosen in D07. `pnpm audit --audit-level high` reports nothing for it. Its optional native helper is not built; the JavaScript version is used.
+
+**Alternatives.** For item 1: a shared package holding every context's services, which would move domain code out of its owner; or copies of the logic in the worker. For item 3: letting the application read every global event.
+
+**Trade-offs.** The worker loads all modules, so it uses more memory than a minimal one (57 MiB idle in the rehearsal). Reconciliation runs one query per handler every 5 minutes.
+
+**Affected.** `apps/api/src/platform`, `apps/api/src/worker.ts`, `apps/worker`, migrations 0027 and 0028, Compose files, [platform specification §2 and §7](modules/platform/specification.md), [deployment](architecture/deployment.md).
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.

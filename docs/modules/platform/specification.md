@@ -53,6 +53,7 @@ Transaction-local settings, applied by the unit of work only from verified sourc
 | `app.workspace_id` | A request or job acts inside a workspace | Every tenant table: `workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::uuid` |
 | `app.user_id` | An authenticated user acts before or across memberships | `workspace_memberships` SELECT of their own rows; `workspaces` SELECT of workspaces they actively belong to; user-scoped idempotency rows |
 | `app.invitation_token_hash` | An invitee previews or accepts an invitation | `invitations` SELECT and UPDATE of the single row with that hash |
+| `app.event_id` | The worker processes a global event, which has no workspace (D86) | `outbox_events` SELECT, and that event's own `processed_events` and `event_handler_failures` rows, all with `workspace_id IS NULL`. Never combined with another setting |
 
 **D31 (accepted): bootstrap through context-keyed RLS policies.** The architecture currently calls for "narrowly scoped privileged operations" for the three pre-membership cases. Policies keyed on the settings above achieve the same without any privileged role or `SECURITY DEFINER` function:
 
@@ -115,7 +116,7 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 **Relaying.** A relay loop in the worker, every second (*settled by this specification, D35*):
 
 1. In a short transaction, claim up to 100 rows `WHERE status = 'PENDING' AND available_at <= now() AND (lease_until IS NULL OR lease_until < now())`, ordered by `occurred_at`, `FOR UPDATE SKIP LOCKED`, setting `lease_until = now() + 30 s`; commit.
-2. For each row and each handler registered for its type, add a BullMQ job with ID `<eventId>:<handler>` and data `{eventId, handler, workspaceId}`. BullMQ ignores a job ID it already holds.
+2. For each row and each handler registered for its type, add a BullMQ job with ID `<eventId>.<handler>` (BullMQ refuses `:` in a job ID, D86) and data `{eventId, handler, workspaceId}`. BullMQ ignores a job ID it already holds.
 3. Mark the row `PUBLISHED`. If publishing fails (Redis down), leave the row; the lease expires and step 1 picks it up again. `publish_attempts` is counted for monitoring only.
 
 **Consuming.** A handler job: (1) opens a unit of work with `app.workspace_id` from the job data; (2) re-reads the outbox row by event ID **under RLS**, so a tampered workspace ID finds nothing and the job ends as failed (tenant context comes from the persisted row, [architecture](../../architecture.md#tenant-isolation-in-the-database)); (3) if `(eventId, handler)` is already in `processed_events`, ends successfully; (4) otherwise runs the handler's effect and inserts the marker in the same transaction. A handler that needs a network call (email) follows §8 and never holds the transaction open across the call.
@@ -136,7 +137,7 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 - **Content.** The owning module composes the message from its own template: a plain-text part and a simple HTML part with every variable HTML-escaped. No tracking pixels or link rewriting (CAP-021). The sender address comes from configuration.
 - **Timeouts.** 10-second request timeout; failures throw and the job retries (§7).
 - **Secret-bearing mail (D26).** The owner's delivery handler runs three steps, never holding a transaction during the send: (1) a short transaction mints the secret, stores its hash and invalidates earlier links for the same purpose; (2) the send; (3) a short transaction records the `processed_events` marker. A failure between (2) and (3) causes a retry, a second email with a newer link, and an invalid first link (accepted under D26).
-- **Provider idempotency.** When the provider supports an idempotency key, the adapter passes `<eventId>:<handler>:<attempt-independent key>`; otherwise duplicates are possible (D07).
+- **Provider idempotency.** When the provider supports an idempotency key, the adapter passes `<eventId>.<handler>`, the same for every attempt; otherwise duplicates are possible (D07).
 - **Bounces and complaints.** Not handled in the MVP; recorded as a Post-MVP item with CAP-053.
 
 ## 9. Scheduled work and purge jobs (REQ-PLT-012, M07)

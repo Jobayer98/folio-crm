@@ -2697,3 +2697,38 @@ Not verified: screen readers; browsers other than Chromium; the Swagger UI by ha
 Uncommitted: no.
 Next step: M06 milestone check (full suite and browser walk-through), then M07-C01.
 
+### 2026-12-12 · M06 full test suite
+
+`pnpm test` on the M06 build: database 4/4; API, browser and workspace 378/379. The failure was `reminders-browser`: after a page load, "Sent" never appeared in the task details within 30 seconds. It passed in 9 repeats (4 alone, 4 at once, 1 with `next typegen` running beside it). The cause is unknown; other work was running on the machine at the time, but that is not shown to be the reason. The test now prints what the page shows when it fails. Watch for it in the M07 suite.
+
+### 2026-12-12 · M07-C01 Relay, consumers, failure records, reconciliation (with D86) · DONE, approved in advance by the owner (D84)
+
+Summary: Events saved with a change now reach their handlers. The worker is a running service: it relays the outbox every second, runs handlers with retries, records the ones that give up, and repairs lost jobs every 5 minutes. No product feature uses it yet; reminders (M07-C02) are the first.
+
+Files changed:
+- New: `apps/api/src/platform/{events,consumer,relay,queues,jobs,log,runtime}.ts`, `apps/api/src/worker.ts`, `apps/api/src/operations/replay.ts`, migrations `0027_event_processing` and `0028_event_processing_rls`, `infrastructure/postgres/relay-role.sql`, `apps/api/tests/events.test.mjs`.
+- Updated: Platform `database`, `errors`, `mail`, `module`, `outbox`, `public`, `request-context`; `packages/config/src/env.ts`; `packages/database/src/{pool,schema/platform}.ts`; `apps/worker`; Compose files, staging scripts and example settings; the architecture, workspace and foundation tests; documents listed in D86.
+
+Migrations: 0027 creates `processed_events` and `event_handler_failures`. 0028 adds tenant policies, the global-event policies and the relay's narrow rights; it stops with instructions when the role is missing. Both are additive.
+
+Checklists:
+- Implementation: lease and `SKIP LOCKED`; marker inserted before the effect in one transaction; email sent outside any transaction; stable job IDs; bounded waits on Redis; clean shutdown.
+- Security: tenant context plus RLS on every read; a job naming another workspace finds nothing; the relay role is refused on every business table and on payloads; codes only in logs, failures and Redis; the health port is loopback by default and unpublished in staging.
+- QA: crash between queue and mark; three deliveries at once; a handler failing halfway; malformed and forged jobs; five attempts with growing delays; two replays at once; replay and relay while Redis is away, from a cold start; lost Redis data; shutdown during a job; missing credentials.
+
+Checks:
+- `node --test apps/api/tests/events.test.mjs` → exit 0: all 17 scenarios, covering AC-PLT-016 to 023.
+- `pnpm --filter @folio/database test` → 4/4. `tests/workspace.test.mjs` → 5/5. `health` and `platform` tests → pass. `reminders-browser` → pass.
+- `pnpm typecheck` (10/10), `pnpm lint`, `pnpm architecture:check` (2/2), `pnpm docs:check`, `pnpm api:check` → exit 0. The API contract is unchanged.
+- `pnpm audit --audit-level high` → no high or critical advisory (6 moderate, all in test and build tools that were already there).
+- `bash infrastructure/staging/rehearse-local.sh` → REHEARSAL PASSED, worker healthy at 57 MiB of 192.
+
+Found and fixed: the first version of the queue client sent a command before its connection was open and then never recovered, so nothing would have been published. The connection is now awaited for at most 2.5 seconds, and a queue whose setup failed is replaced.
+
+Changed tests: the workspace test that expected the worker to exit now expects it to stay running and answer its health check, because that is the new behaviour.
+
+Manual test: run `pnpm --filter @folio/worker start`, open `http://127.0.0.1:3002/health/ready` (200), stop Redis and open it again (503 within seconds), start Redis (200). Win a deal and look at `outbox_events`: the row turns `PUBLISHED`.
+
+Not verified: the full suite after this chore (it runs once, at the end of M07); a real server; graceful stop by signal on Linux (the in-process stop is tested); shutdown while Redis is away.
+Local changes: the development database has the new role and migrations 0025 to 0028, and `.env` has `RELAY_DB_PASSWORD`.
+Next step: M07-C02.

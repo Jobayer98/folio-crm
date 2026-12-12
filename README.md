@@ -1,6 +1,6 @@
 # Folio CRM
 
-The foundation includes a Next.js web app, a Nest API, a worker bootstrap, PostgreSQL and Redis. The API exposes public operational probes. CRM records and seed accounts arrive in later milestones.
+The foundation includes a Next.js web app, a Nest API, a background worker, PostgreSQL and Redis. The API exposes public operational probes. CRM records and seed accounts arrive in later milestones.
 
 ## Start from a fresh clone
 
@@ -19,9 +19,15 @@ Use Node 22.15.0, pnpm 12.14.0, Git and Docker with Compose and Linux containers
    pnpm build
    ```
 
+   A database volume created before 2026-12-12 has no relay role, and `pnpm db:migrate` says so. Add `RELAY_DB_PASSWORD=local-relay-only` to `.env`, run `docker compose --env-file .env --env-file .env.infra up -d --wait`, then once:
+
+   ```powershell
+   docker compose --env-file .env --env-file .env.infra exec postgres sh -c 'psql -U postgres -d $POSTGRES_DB -f /docker-entrypoint-initdb.d/20-relay-role.sql'
+   ```
+
    Expect healthy containers, a current migration journal, a successful connection with zero seed fixtures, and a successful workspace build.
 
-3. In one terminal run `$env:NODE_ENV='development'` and `pnpm --filter @folio/api start`. In a second terminal run `pnpm --filter @folio/web start`. Open `http://127.0.0.1:3000/` for the Folio CRM page. To exercise the worker, run `pnpm --filter @folio/worker start`. Its bootstrap exits after initialization.
+3. In one terminal run `$env:NODE_ENV='development'` and `pnpm --filter @folio/api start`. In a second terminal run `pnpm --filter @folio/web start`. Open `http://127.0.0.1:3000/` for the Folio CRM page. In a third terminal run `pnpm --filter @folio/worker start`: it publishes events and runs background jobs until you stop it (health: `http://127.0.0.1:3002/health/ready`).
 4. Request the probes from a third terminal. Both return HTTP 200 and `{"data":{"status":"ok"}}` when dependencies are healthy.
 
    ```powershell

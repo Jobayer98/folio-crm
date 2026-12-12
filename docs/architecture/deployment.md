@@ -46,7 +46,9 @@ All configuration comes from environment variables validated at start-up by `pac
 | Secret or setting | Used by | Notes |
 |---|---|---|
 | `APP_DB_PASSWORD`, `MIGRATION_PASSWORD` | API and worker; migration job | Existing |
-| Relay and erasure role passwords | Worker relay; erasure runner | New roles (Platform §7, §10) |
+| `RELAY_DB_PASSWORD` | Worker relay | Role `folio_relay`, created by `infrastructure/postgres/relay-role.sql` (D86) |
+| Erasure role password | Erasure runner | New role (Platform §10) |
+| `WORKER_HEALTH_HOST`, `WORKER_HEALTH_PORT` | Worker | `127.0.0.1` and `3002` by default; `/health/live` and `/health/ready` |
 | `REDIS_PASSWORD` | API, worker | Existing |
 | `WEB_ORIGIN` | API (CSRF and Origin checks) | Existing; HTTPS in production |
 | `TRUSTED_PROXIES` | API | D23 (accepted, D48): IPs or CIDR ranges of at least /8, comma-separated; empty list refused in production. Staging: Caddy's fixed address `172.30.0.10` |
