@@ -112,7 +112,7 @@ Workspace-scoped; session, CSRF and Origin (POST queries are reads, but use POST
 |---|---|---|---|---|
 | `getFieldDescriptors` | GET `/metadata/{entity}/fields` (`leads`, `contacts`, `companies`, `deals`) | — | 200 descriptors | 404 unknown entity |
 | `queryLeads`, `queryContacts`, `queryCompanies`, `queryDeals` | POST `/leads/query`, `/contacts/query`, `/companies/query`, `/deals/query` | BR-ANL-001 body plus `archived`, `q` and `page` (D91) | 200 `{data, nextCursor, total}` | 400 `INVALID_FILTER` (with node path), 400 `INVALID_CURSOR`; 429 with the general limit (M09) |
-| `searchRecords` | POST `/search` | `{q}` | 200 `{leads, contacts, companies, deals}` (summaries only) | 400, 429 |
+| `searchRecords` | POST `/search` | `{q}` | 200 `{leads, contacts, companies, deals}` (summaries only: ID, title, detail) | 400; 429 with the general limit (M09) |
 | `getDashboard` | GET `/reports/dashboard` | `from`, `to` (dates), `pipelineId?`, `ownerMembershipId?` | 200 metrics with definitions' IDs, currency, period echoed | 400, 403 (owner out of scope), 429 |
 | `getFunnel` | GET `/reports/funnel` | `pipelineId`, `ownerMembershipId?` | 200 per-stage count and value | 400, 404, 429 |
 | `getStageDuration` | GET `/reports/stage-duration` | `pipelineId`, `from`, `to`, `ownerMembershipId?` | 200 per-stage count, average and median hours | 400, 404, 429 |
@@ -147,7 +147,7 @@ Analytics offers nothing to other modules. Prohibited: Analytics reading owner t
 | Element | Where | Contents |
 |---|---|---|
 | Filter builder | Every list page | Built from descriptors; groups (AND/OR) up to depth 3; value inputs per type (shared `MoneyInput`, `DateField`, member and reference pickers); "Clear"; filter, sort and archived state encoded in the URL so links can be shared. Opens with the quick filters in use and replaces them once applied; a link whose filter cannot be used says so (D91) |
-| Global search | App header | Debounced 300 ms; grouped results by type; keyboard navigation; "No results" state |
+| Global search | App header | Opens with a click or Ctrl+K (D92). Debounced 300 ms; grouped results by type; keyboard navigation; "No results" state |
 | Dashboard | `/w/{workspaceId}/dashboard` | Period picker (this month default), pipeline and owner filters, metric cards each with a definition popover, charts loaded lazily, each with a table alternative; zero denominators shown as "—" with an explanation |
 | Reports | `/w/{workspaceId}/reports` | Funnel and stage-duration views with chart and table |
 

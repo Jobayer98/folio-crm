@@ -1604,3 +1604,22 @@ No change to any business rule.
 **Affected.** `packages/contracts/src/analytics.ts`, `platform/query.ts`, `fields.ts` and `queries.ts` in Leads, Customers and Sales, the Analytics context, `apps/web/features/analytics`, [analytics specification](modules/analytics/specification.md).
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D92 · Global search: M08-C02 interpretations · 2026-12-12
+
+**Context.** M08-C02 implements REQ-ANL-003. The specification leaves the points below open.
+
+**Choice.**
+1. **What is searched.** The same fields as each list's own search: leads by name, company name and email; contacts by name and email; companies by name and domain; deals by title. Phone numbers are not searched.
+2. **What a result shows:** a title and one line that tells it apart (company name, email, domain or a deal's stage).
+3. **Converted leads** are active records, so they are found.
+4. **The four searches run one after the other** on the server, so one person typing holds one database connection. M08-C04 measures them on large data.
+5. **The shortcut is Ctrl+K** (⌘K on a Mac), not the `/` in the mockup. A single-letter shortcut fails WCAG 2.1.4 unless it can be turned off.
+6. **A kind without matches is left out** of the results. The mockup shows "No leads match" for each.
+7. **The search says** that at most 10 of each kind are listed. It never says whether there are more.
+
+**Alternatives.** For item 4: four searches at once, which is faster for one person but takes four connections for each pause in typing.
+
+**Affected.** `search()` in Leads, Contacts, Companies and Deals, `platform/query.ts`, the Analytics context, `apps/web/features/analytics/global-search.tsx`, the app header.
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.
