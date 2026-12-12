@@ -6,9 +6,9 @@ Status: Living document. Last updated 2026-12-12.
 
 | | |
 |---|---|
-| **Current milestone** | M09 Hardening: M09-C01 and C02 are done; M09-C03 (concurrency, recovery, memory) is in progress. M06, M07 and M08 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
+| **Current milestone** | M09 Hardening: M09-C01 to C03 are done; M09-C04 (load test) is in progress. M06, M07 and M08 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M09-C03. Still waiting on the owner: the email provider (D11), without which nothing can be deployed; review of D68 with its session-loading finding R-1 |
+| **Next chore** | M09-C04. Still waiting on the owner: the email provider (D11), without which nothing can be deployed; review of D68 with its session-loading finding R-1 |
 | **Overall** | 8 of 11 milestones complete. 36 of 45 chores DONE |
 | **Deployed anywhere?** | No. Everything runs locally and in CI. First deployment is staging in M03-C05, once hosting is chosen (D08); production in M10 ([roadmap](MVP-IMPLEMENTATION-PLAN.md)) |
 
@@ -20,10 +20,10 @@ Updated at every large step so that a new session can continue without guessing.
 
 | | |
 |---|---|
-| **Active chore** | M09-C03: concurrency, failure recovery, end to end and memory |
+| **Active chore** | M09-C04: load test and tuning by evidence |
 | **Done so far** | M08 complete: D91 to D94, full suite 512 of 512 and a browser walk-through on 2026-12-12. M06 and M07 complete: full suite 445 of 445 on 2026-12-12, then two small web fixes with their own tests. The single M06 failure of `reminders-browser` did not return and is unexplained |
-| **Left** | Run and record `resilience.test.mjs` and `memory-browser.test.mjs`; one full journey in the browser; erasure criteria (AC-PLT-028 to 031) belong to M11 |
-| **Then** | M09-C04 (load test), then the M09 milestone check |
+| **Left** | Run `apps/api/benchmarks/load.mjs` and `analytics.mjs` (both uncommitted with `dataset.mjs`), compare with the targets, tune, record |
+| **Then** | The M09 milestone check (full suite, browser walk-through), then M10. Erasure criteria (AC-PLT-028 to 031) belong to M11 |
 
 ## Milestones
 
@@ -85,8 +85,8 @@ Updated at every large step so that a new session can continue without guessing.
 | M08-C04 | Funnel, stage duration, EXPLAIN benchmarks | DONE | Approved in advance by the owner (D84), with D94. See the [review log](review-log.md) |
 | M09-C01 | Security review; audit list UI | DONE | Approved in advance by the owner (D84), with D95. See the [review log](review-log.md) |
 | M09-C02 | Logs, metrics, traces, alerts | DONE | Approved in advance by the owner (D84), with D96. See the [review log](review-log.md) |
-| M09-C03 | Concurrency, failure-recovery, end-to-end and memory-profile suites | IN_PROGRESS | — |
-| M09-C04 | Load test and evidence-based tuning | NOT_STARTED | — |
+| M09-C03 | Concurrency, failure-recovery, end-to-end and memory-profile suites | DONE | Approved in advance by the owner (D84), with D97. See the [review log](review-log.md) |
+| M09-C04 | Load test and evidence-based tuning | IN_PROGRESS | — |
 | M10-C01 | Production images and pipeline | NOT_STARTED | — |
 | M10-C02 | Backups, restore drill, alerts, runbooks | NOT_STARTED | — |
 | M10-C03 | Fictional demo data, README and documentation | NOT_STARTED | — |

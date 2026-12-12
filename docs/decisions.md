@@ -1718,3 +1718,24 @@ No change to any business rule.
 **Affected.** Platform (`log`, `metrics`, `gauges`, `observe`, `tracing`, `trace-export`, `request-context`), `packages/database/src/pool.ts`, `main.ts`, `worker.ts`, the staging compose file and Caddyfile, `infrastructure/monitoring`.
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D97 · Surviving and ending cleanly when a service drops out: M09-C03 · 2026-12-12
+
+**Context.** The failure tests of M09-C03 cut PostgreSQL and Redis while 12 clients work, and stop processes at bad moments. They found faults that only show then.
+
+**Choice.**
+1. **Platform's database package takes and returns the connection of every transaction itself.** Drizzle 0.45.4 sends `BEGIN` outside its `try … finally`. A connection lost at that moment never returned to the pool. With the default pool of 5, five such moments would have stopped the API until a restart.
+2. **A connection lost inside a transaction ends that transaction, not the process.** It is logged.
+3. **A stopping worker waits 15 seconds for running work**, then cuts its Redis connections. The staging container is given 30 seconds. An interrupted job runs again elsewhere, and handlers are safe to repeat.
+4. **A queue that cannot say goodbye to Redis is disconnected**, and nothing reconnects after a stop.
+5. **An outage of PostgreSQL always answers 503** with the cause in the log; two user lookups had answered 500.
+6. **Gauges that describe one thing take one reading**, so one scrape cannot contradict itself.
+7. **List filters keep the Owner filter's place until the role is known**, and are narrow enough for one row at 1280 px.
+
+**Alternatives.** For item 1: a patched Drizzle, which must be repeated with every upgrade. For item 3: no limit, where the platform kills the process; or a forced stop at once, which repeats more work.
+
+**Trade-offs.** A job longer than 15 seconds is interrupted by a deployment and starts again. On a first page load a Rep sees the place of a filter that then goes away.
+
+**Affected.** `packages/database/src/pool.ts`; Platform `runtime`, `queues`, `gauges`, `database`, `relay`, `log`; Identity `directory`, `http`, `sessions`, `registration`; the lists and shared page header in `apps/web`.
+
+**Status.** Accepted under the standing approval (D84) 2026-12-12.

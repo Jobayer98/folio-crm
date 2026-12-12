@@ -3081,3 +3081,37 @@ Manual test: start the API, open http://127.0.0.1:9464/metrics, sign in with a w
 
 Not verified: a real Prometheus and alert channel (D08); the alert rules for disk, certificate and backup against a real host (M10); logs of the Next.js process, which holds no customer data and keeps its own format.
 Next step: M09-C03.
+
+### 2026-12-12 · M09-C03 Concurrency, failure recovery, end to end and memory (with D97) · DONE, approved in advance by the owner (D84)
+
+Built: `resilience.test.mjs` (12 clients at random work while Redis and PostgreSQL drop out; a longer outage; a killed worker; closing and stopping during an outage), `journey-browser.test.mjs` (one customer journey), `memory-browser.test.mjs` (memory and page speed), `pool.test.mjs` (a server that hangs up at `BEGIN`). Every criterion of categories C and R has a test, except AC-PLT-028 to 031 (erasure, M11).
+
+Faults found and fixed:
+- **A PostgreSQL connection lost at `BEGIN` never returned to the pool.** The pool of 5 could run empty until a restart, and shutdown waited for ever. Shown by a test with a pool of 2: the third request waited 5 s.
+- A connection lost inside a transaction ended the whole API or worker process.
+- A worker told to stop while Redis did not answer never ended (8 of 8 tries). Now at most about 22 s.
+- A queue connection that failed to close stayed open, at shutdown and while running.
+- Two user lookups answered 500 instead of 503 during an outage. 503s had no cause in the logs. Worker log lines named the API as their service.
+- One metrics scrape could report no waiting events and an old one.
+- Leads and Contacts moved while loading (layout shift 0.371 and 0.345; the limit is 0.1). Now 0.
+
+Checklists:
+- Implementation: each fix is in the one place that owns the resource; waits at shutdown are bounded; no dependency added.
+- Security: a lost connection is logged without data; transactions still set tenant context in the same place; no permission or contract change.
+- QA: seeded conversions and reopenings, so the checks do not depend on chance; after the disturbance every accepted record, history, audit entry and automatic task is checked; a cleanup step that never ends now fails by name.
+
+| Check | Result |
+|---|---|
+| `resilience.test.mjs` | 4 of 4 runs pass after the last fix, and each process ends by itself. The last run before it failed: `app.close()` never ended |
+| `pool.test.mjs` | 2 of 2; the `BEGIN` case failed before the fix |
+| Full suite, 100 files and groups | 574 of 578. The 4 lines are 2 checks with their parents: the metrics fault above (fixed; `observability` then 4 of 4 runs) and the phone skeleton in `loading-states-browser`, not shown within 1 s |
+| `loading-states-browser` alone | 5 of 5 complete runs. One more was invalid: the computer slept in the middle of it |
+| Page speed | Largest paint 0.5 to 1.4 s, interaction 32 to 48 ms, layout shift 0 on 7 pages at 1280 px |
+| Memory after 20 workspace switches | Elements and listeners flat, heap +0.6 to 0.8 MB |
+| `pnpm lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check` | Pass |
+
+Not verified: the full suite after the metrics fix (it runs at the M09 milestone check); a stop by signal on Linux; layout shift for a Rep and on phones; browsers other than Chromium. The 1-second limit of the phone skeleton was missed once with three files running at the same time. That the load caused it is likely, not shown.
+
+Manual check: start the services, stop Redis with `docker compose stop redis`, press Ctrl+C in the worker. It ends within about 25 seconds. Start Redis again; the API recovers by itself.
+
+Next step: M09-C04.
