@@ -36,7 +36,7 @@ export default function ResetPassword() {
     return () => window.removeEventListener("hashchange", readLink);
   }, []);
   return (
-    <AuthLayout mode="recovery">
+    <AuthLayout>
       {complete ? (
         <AuthStatusView
           tone="success"

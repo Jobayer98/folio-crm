@@ -1756,3 +1756,20 @@ No change to any business rule.
 **Affected.** `apps/web` login and register pages, `features/auth`, `FormField` and `PasswordInput` (optional icon); auth tests; `docs/ui-ux.md` §7, `apps/web/DESIGN.md`.
 
 **Status.** Approved by the owner 2026-12-12.
+
+## D99 · The other screens before a workspace, and setup steps · 2026-12-12
+
+**Context.** After D98 the owner asked for the other pages to follow the same design, as mocked up in `design/mockups/v2/onboarding.html`.
+
+**Choice.**
+1. `AuthLayout` is the logo above one card, in the face and colours of sign in. The brand panel and its board capture are gone.
+2. A user's first workspace is followed by steps for sales stages (BR-SAL-022 template, stages renamed or removed), invitations and one lead, then a summary. Each can be skipped. Another workspace opens straight away.
+3. The steps use the existing create operations; no API, schema or permission change.
+
+**Left as before.** Currency is still offered, not preselected, because it locks with the first deal. An invited person still signs in or registers first: the preview needs a session. Screen wording is unchanged where it was already accurate.
+
+**Trade-offs.** A reload during the steps drops the remaining ones; the Home page still lists them.
+
+**Affected.** `apps/web` (`features/auth`, `features/setup`, onboarding and public pages), browser tests, `docs/ui-ux.md` §7, `apps/web/DESIGN.md`, WF-01 step 5.
+
+**Status.** Requested by the owner 2026-12-12; awaiting review.

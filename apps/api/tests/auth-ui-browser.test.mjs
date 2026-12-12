@@ -350,14 +350,14 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     await snap("reset-invalid-1440");
   });
 
-  await t.test("mobile: logo above the form, no brand panel, no sideways scroll", async () => {
+  await t.test("mobile: logo above the form, no side panel, no sideways scroll", async () => {
     for (const width of [320, 375]) {
       await page.setViewportSize({ width, height: 740 });
       for (const route of ["login", "register", "forgot-password"]) {
         await page.goto(`${web.origin}/${route}`);
         await page.getByRole("heading", { level: 1 }).waitFor();
-        assert.ok(!(await page.locator(".auth-brand, .auth-card-panel").isVisible()));
-        const logo = await page.locator(".auth-logo--compact").boundingBox();
+        assert.equal(await page.locator(".auth-card-panel:visible").count(), 0);
+        const logo = await page.locator(".auth-logo").boundingBox();
         const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
         assert.ok(logo.y + logo.height <= heading.y, `${route} logo above the heading at ${width}`);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route} at ${width}`);

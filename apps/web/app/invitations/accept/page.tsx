@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Join a workspace · Folio CRM" };
 
 export default function AcceptInvitationPage() {
   return (
-    <AuthLayout mode="invitation">
+    <AuthLayout>
       <InvitationAccept />
     </AuthLayout>
   );

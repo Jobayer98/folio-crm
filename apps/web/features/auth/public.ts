@@ -7,4 +7,4 @@ export {
   type SessionAction,
 } from "./session";
 export { submitAuth, checkResponse, authMessage, authReference } from "./transport";
-export { AuthLayout } from "./auth-layout";
+export { AuthLayout, SetupSteps } from "./auth-layout";

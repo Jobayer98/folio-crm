@@ -3125,3 +3125,13 @@ Next step: M09-C04.
 Not verified: browsers other than Chromium; a real phone; screen readers. Open: the illustrations are crops of the supplied picture (right to use them and original artwork unconfirmed); no terms or privacy documents exist.
 
 Manual check: open `/register` and `/login` at full width and narrower than 900 px; create an account and sign in.
+
+### 2026-12-12 · Other screens before a workspace, and setup steps (D99) · REVIEW
+
+`AuthLayout` is now the logo above one card in the sign-in style. A first workspace is followed by optional steps (stages, invitations, one lead) and a summary, using the existing create operations. New `setup-browser.test.mjs`; `tenancy-browser` and `journey-browser` skip through the steps; the auth layout checks no longer expect the brand panel.
+
+`pnpm test`: database 6/6; API, browser and workspace 583/583. After it, one layout fix (invitation rows stack on phones): build, lint and `setup-browser` run again, pass. `typecheck`, `architecture:check`, `docs:check`: pass. Playwright screenshots inspected at 320 and 1440.
+
+Not verified: browsers other than Chromium; a real phone; screen readers.
+
+Manual check: register a new account, create a workspace and walk or skip the four steps; open `/forgot-password` and an invitation link.

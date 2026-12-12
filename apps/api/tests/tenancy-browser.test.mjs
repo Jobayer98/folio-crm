@@ -148,8 +148,7 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   const useSuggested = page.getByRole("button", { name: "Use GBP" });
   await page.getByText("Suggested from your browser settings: GBP · British Pound.").waitFor();
   // First workspace: the progress shows the verified account and the current step.
-  const steps = page.getByRole("list", { name: "Setup progress" });
-  assert.equal(await steps.locator("[aria-current=step]").textContent(), "2Workspace setup");
+  await page.getByText("Step 1 of 4: workspace").waitFor();
   assert.equal(await page.getByLabel("Workspace name").getAttribute("placeholder"), "e.g. Northwind Studio");
   await snap("onboarding-1440");
   await createButton.click();
@@ -167,6 +166,11 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   await page.getByLabel("Workspace name").fill("Northwind Studio");
   await choose(page, page, "Currency", "eur", /^EUR · Euro$/);
   await createButton.click();
+  // A first workspace is followed by the optional setup steps (covered in setup-browser.test.mjs).
+  await page.getByRole("button", { name: "Set up later" }).click();
+  await page.getByRole("button", { name: "I’m working alone for now" }).click();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await page.getByRole("link", { name: "Open your workspace" }).click();
   await page.waitForURL(/\/w\/[0-9a-f-]{36}$/);
   const alpha = page.url().split("/").at(-1);
   // The home page names the workspace and the caller's role in it.

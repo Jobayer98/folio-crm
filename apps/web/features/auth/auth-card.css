@@ -1,7 +1,7 @@
 /*
- * Sign in and registration (AuthCard), built to the approved reference design: a bordered card with an illustrated
- * panel beside the form from 900 px, the form card alone below it. The colours are this design's own and apply to
- * these two screens only.
+ * The look of the screens before a workspace, from the approved reference design. Sign in and registration (AuthCard)
+ * are a bordered card with an illustrated panel beside the form from 900 px; every other screen (AuthLayout) is the
+ * logo above one card. The colours are this design's own and apply before a workspace only.
  */
 .auth-screen.auth-card-screen {
   --control-height: 2.875rem;
@@ -43,9 +43,8 @@
 .auth-eyebrow { margin: 0 0 var(--space-3); }
 .auth-card .auth-content h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.022em; line-height: 1.3; }
 .auth-card .auth-content form { gap: var(--space-5); margin-top: var(--space-8); }
-.auth-card .field label { font-size: 0.875rem; font-weight: 700; }
 .auth-card .field-label-row a { font-weight: 700; }
-.auth-card .field input { border-radius: 9px; }
+.auth-card-screen .field input { border-radius: 9px; }
 .auth-card .field-control > svg {
   position: absolute;
   top: 50%;
@@ -57,11 +56,27 @@
   pointer-events: none;
 }
 .auth-card .field-control:has(> svg) input { padding-inline-start: 3rem; }
-.auth-card .primary-action { height: 3rem; border-radius: 9px; font-size: 1rem; }
+.auth-card-screen .primary-action { min-height: 3rem; border-radius: 9px; font-size: 1rem; }
+.auth-card-screen :is(button, input) { font-family: inherit; }
+.auth-card-screen label { font-size: 0.875rem; font-weight: 700; }
 .auth-card .password-rule--met { color: var(--action); }
 .auth-card .auth-footer { border-top: 0; font-size: 0.9375rem; color: var(--ink); }
 .auth-card .auth-footer a { font-weight: 700; }
 .auth-card--register .auth-footer { margin-top: var(--space-6); border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
+
+.auth-screen.auth-solo { grid-template-rows: auto auto; align-content: center; justify-items: center; gap: var(--space-6); }
+.auth-solo .auth-content h1 { font-weight: 700; letter-spacing: -0.02em; }
+.auth-solo-card {
+  width: 100%;
+  max-width: 28rem;
+  min-width: 0;
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid #e6ebf4;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.auth-solo-card--wide { max-width: 34rem; }
+.auth-solo-card .auth-content { max-width: none; }
 
 @media (width >= 56.25rem) {
   .auth-card { grid-template-columns: 393px minmax(0, 1fr); grid-template-areas: "panel form"; max-width: 857px; min-height: 740px; }

@@ -24,7 +24,7 @@ export default function ForgotPassword() {
   if (mutation.isSuccess)
     // The same answer for every address (verified, unverified or unknown), so this page never reveals an account.
     return (
-      <AuthLayout mode="recovery">
+      <AuthLayout>
         <AuthStatusView
           tone="info"
           title="Check your inbox"
@@ -40,7 +40,7 @@ export default function ForgotPassword() {
     );
   return (
     <AuthLayout
-      mode="recovery"
+      
       title="Forgot your password?"
       description="Enter the email address you use for Folio CRM and we’ll send you a link to reset your password."
     >

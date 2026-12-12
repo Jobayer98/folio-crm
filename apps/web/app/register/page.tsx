@@ -38,7 +38,7 @@ export default function Register() {
   }, [changingEmail, form]);
   if (sent)
     return (
-      <AuthLayout mode="verify">
+      <AuthLayout>
         <VerificationPending
           input={sent}
           onChangeEmail={() => {

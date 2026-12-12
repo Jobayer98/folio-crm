@@ -1,7 +1,6 @@
 "use client";
 import { callingCode } from "@folio/contracts/customers";
 import { createWorkspaceInput } from "@folio/contracts/tenancy";
-import { Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +9,7 @@ import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { SubmitButton } from "../../components/shared/submit-button";
-import { AuthLayout } from "../auth/public";
+import { AuthLayout, SetupSteps } from "../auth/public";
 import { ApiFailure, failureMessage } from "./api";
 import {
   browserRegion,
@@ -37,7 +36,7 @@ const fields = ["name", "currency", "timezone", "defaultPhoneRegion"] as const;
  * Locale suggestions are applied (time zone, phone country) or offered (currency, which locks with the first deal) and
  * can always be changed.
  */
-export function Onboarding() {
+export function Onboarding({ onFirstWorkspace }: { onFirstWorkspace: (workspace: { id: string; name: string }) => void }) {
   const router = useRouter();
   const { identity, signOut } = useSession();
   const workspaces = useWorkspaces();
@@ -96,6 +95,11 @@ export function Onboarding() {
       { input: parsed.data, key: key.current },
       {
         onSuccess: (workspace) => {
+          // Setup steps follow the first workspace only; someone adding another goes straight into it.
+          if (firstWorkspace) {
+            onFirstWorkspace({ id: workspace.id, name: workspace.name });
+            return;
+          }
           setCreated(workspace.name);
           router.replace(`/w/${workspace.id}`);
         },
@@ -115,7 +119,7 @@ export function Onboarding() {
 
   if (created)
     return (
-      <AuthLayout mode="onboarding">
+      <AuthLayout>
         <div className="auth-actions">
           <p role="status">Workspace created. Opening {created}…</p>
           <div className="auth-loading" aria-hidden="true">
@@ -126,23 +130,8 @@ export function Onboarding() {
     );
 
   return (
-    <AuthLayout mode="onboarding">
-      {firstWorkspace && (
-        <ol className="onboarding-steps" aria-label="Setup progress">
-          <li className="onboarding-step onboarding-step--done">
-            <span className="onboarding-step-mark" aria-hidden="true">
-              <Check />
-            </span>
-            Account verified
-          </li>
-          <li className="onboarding-step onboarding-step--current" aria-current="step">
-            <span className="onboarding-step-mark" aria-hidden="true">
-              2
-            </span>
-            Workspace setup
-          </li>
-        </ol>
-      )}
+    <AuthLayout>
+      {firstWorkspace && <SetupSteps step={1} label="workspace" />}
       <h1>Create your workspace</h1>
       <p className="auth-intro">
         Your team&apos;s customers, deals and activity stay private to this workspace. You will be its Owner.

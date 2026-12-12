@@ -1,16 +1,17 @@
-import type { Metadata } from "next";
+"use client";
+import { useState } from "react";
 import { ButtonSkeleton, FieldSkeleton } from "../../components/shared/skeletons";
 import { AuthLayout } from "../../features/auth/auth-layout";
 import { Onboarding } from "../../features/tenancy/onboarding";
+import { WorkspaceSetup } from "../../features/setup/public";
 import { SignedIn } from "../../features/tenancy/session";
 
-export const metadata: Metadata = { title: "Create a workspace · Folio CRM" };
-
 export default function OnboardingPage() {
+  const [first, setFirst] = useState<{ id: string; name: string } | null>(null);
   return (
     <SignedIn
       fallback={
-        <AuthLayout mode="onboarding">
+        <AuthLayout>
           <div className="auth-actions">
             <p role="status" className="sr-only">
               Loading…
@@ -27,7 +28,7 @@ export default function OnboardingPage() {
         </AuthLayout>
       }
     >
-      <Onboarding />
+      {first ? <WorkspaceSetup workspace={first} /> : <Onboarding onFirstWorkspace={setFirst} />}
     </SignedIn>
   );
 }

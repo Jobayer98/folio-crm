@@ -8,11 +8,12 @@ export async function checkAuthLayout(page, route) {
     const main = page.getByRole("main");
     await main.waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    // The side panel shows from 768 px (sign in and registration: from 900 px); below it, the logo tops the form.
+    // Sign in and registration show their illustrated panel from 900 px, with the logo above the form below that.
+    // Every other screen is one centred card under the logo at every width.
     const card = route === "login" || route === "register";
-    const panel = width >= (card ? 900 : 768);
-    assert.equal(await page.locator(card ? ".auth-card-panel" : ".auth-brand").isVisible(), panel, `${route} panel at ${width}`);
-    assert.equal(await page.locator(".auth-logo--compact").isVisible(), !panel, `${route} compact logo at ${width}`);
+    const panel = card && width >= 900;
+    if (card) assert.equal(await page.locator(".auth-card-panel").isVisible(), panel, `${route} panel at ${width}`);
+    assert.equal(await page.locator(".auth-logo").isVisible(), !panel, `${route} logo at ${width}`);
     // Form column at most 26rem (416 px); page heading 28 to 32 px.
     assert.ok((await page.locator(".auth-content").boundingBox()).width <= 416.5, `${route} form width at ${width}`);
     const heading = await page.locator("h1").evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));

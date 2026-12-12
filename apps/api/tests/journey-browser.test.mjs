@@ -69,6 +69,11 @@ test("From sign-up to a won deal, with two people", async (t) => {
     await sam.getByLabel("Workspace name").fill("Northwind Studio");
     await choose(sam, sam, "Currency", "eur", /^EUR · Euro$/);
     await sam.getByRole("button", { name: "Create workspace" }).click();
+    // The setup steps are optional; this journey does that work from inside the workspace.
+    await sam.getByRole("button", { name: "Set up later" }).click();
+    await sam.getByRole("button", { name: "I’m working alone for now" }).click();
+    await sam.getByRole("button", { name: "Skip" }).click();
+    await sam.getByRole("link", { name: "Open your workspace" }).click();
     await sam.waitForURL(/\/w\/[0-9a-f-]{36}$/);
     home = sam.url();
     await sam.goto(`${home}/deals`);

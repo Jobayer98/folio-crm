@@ -25,7 +25,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
  */
 export function WorkspacesLoading() {
   return (
-    <AuthLayout mode="workspaces">
+    <AuthLayout>
       <div className="auth-actions">
         <p role="status" className="sr-only">
           Loading your workspaces…
@@ -55,7 +55,7 @@ export function WorkspaceEntry() {
   const scope = failureScope(workspaces);
   if (scope === "load") {
     return (
-      <AuthLayout mode="workspaces">
+      <AuthLayout>
         <h1>Your workspaces</h1>
         <div className="mt-6">
           <ErrorState
@@ -69,7 +69,7 @@ export function WorkspaceEntry() {
   }
   if (!list || list.length === 0 || only) return <WorkspacesLoading />;
   return (
-    <AuthLayout mode="workspaces">
+    <AuthLayout>
       <h1>Choose a workspace</h1>
       <p className="auth-intro">You are a member of {list.length} workspaces.</p>
       {scope === "refresh" && (

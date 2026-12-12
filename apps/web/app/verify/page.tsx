@@ -23,7 +23,7 @@ export default function Verify() {
     return () => window.removeEventListener("hashchange", readLink);
   }, []);
   return (
-    <AuthLayout mode="verify">
+    <AuthLayout>
       {token === null ? (
         <>
           <h1>Verify your email address</h1>

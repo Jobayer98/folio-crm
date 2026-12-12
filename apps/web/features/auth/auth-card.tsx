@@ -1,15 +1,9 @@
 import { Check } from "lucide-react";
-import { Noto_Sans } from "next/font/google";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import signInArt from "./artwork/sign-in.webp";
 import signUpArt from "./artwork/sign-up.webp";
-import { Logo } from "./auth-layout";
-import "./split-screen.css";
-import "./auth-card.css";
-
-// The face of the approved design; used by these two screens only. Self-hosted at build time like the app's own.
-const noto = Noto_Sans({ subsets: ["latin", "latin-ext"], display: "swap" });
+import { authFont, Logo } from "./auth-layout";
 
 /** Says only what ships: nothing here may promise a feature the product does not have. */
 const panels = {
@@ -49,7 +43,7 @@ export function AuthCard({
 }) {
   const panel = panels[mode];
   return (
-    <div className={`auth-screen auth-card-screen ${noto.className}`}>
+    <div className={`auth-screen auth-card-screen ${authFont.className}`}>
       <div className={`auth-card auth-card--${mode}`}>
         <main className="auth-card-form">
           <div className="auth-content">
