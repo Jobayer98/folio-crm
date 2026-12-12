@@ -5,6 +5,8 @@ export interface MailMessage {
   subject: string;
   /** Plain text only: no markup, so no escaping is needed. */
   text: string;
+  /** The same for every attempt at one message, so a provider that supports it can drop duplicates. */
+  idempotencyKey?: string;
 }
 
 /** Thrown when a message could not be handed to the mail catcher. Carries no message content. */

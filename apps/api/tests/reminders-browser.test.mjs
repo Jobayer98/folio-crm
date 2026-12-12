@@ -57,7 +57,7 @@ test("TC-ENG-008 task reminders in Chromium", async (t) => {
   page.on("pageerror", (error) => errors.push(error.message));
   // A timeout says only what was missing; what the page showed instead is the evidence.
   cleanup.push(async () => {
-    if (t.error) console.error(`On screen at ${page.url()}:\n${await page.locator("body").innerText().catch(() => "(page closed)")}`);
+    if (t.error) console.error(`On screen at ${page.url()}:\n${await page.locator("main").textContent().catch(() => "(page closed)")}`);
   });
   const snap = async (name) => {
     if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });

@@ -20,7 +20,12 @@ export interface TransactionContext {
    * context.
    */
   invitationTokenHash?: string;
+  /** A global event (one without a workspace) whose own outbox row and records this work may reach. Never combined. */
+  eventId?: string;
 }
+
+/** An error the unit of work rolls back and passes on as it is, instead of reporting the service unavailable. */
+export class WorkRefused extends Error {}
 
 export interface RunOptions {
   /**
@@ -76,19 +81,23 @@ export class Database implements OnApplicationShutdown {
   }
 
   async run<T>(context: TransactionContext, work: (tx: Transaction) => Promise<T>, options: RunOptions = {}): Promise<T> {
-    for (const value of [context.workspaceId, context.userId]) {
+    for (const value of [context.workspaceId, context.userId, context.eventId]) {
       if (value !== undefined && !uuid.test(value)) throw new Error("Transaction context must be a UUID.");
     }
     if (context.invitationTokenHash !== undefined) {
       if (!sha256.test(context.invitationTokenHash)) throw new Error("Invitation lookup context must be a SHA-256 hex digest.");
       if (context.workspaceId || context.userId) throw new Error("The invitation lookup runs without other context.");
     }
+    if (context.eventId && (context.workspaceId || context.userId || context.invitationTokenHash)) {
+      throw new Error("A global event runs without other context.");
+    }
     const outer = this.units.getStore();
     if (outer) {
       if (
         (context.workspaceId && context.workspaceId !== outer.context.workspaceId) ||
         (context.userId && context.userId !== outer.context.userId) ||
-        (context.invitationTokenHash && context.invitationTokenHash !== outer.context.invitationTokenHash)
+        (context.invitationTokenHash && context.invitationTokenHash !== outer.context.invitationTokenHash) ||
+        (context.eventId && context.eventId !== outer.context.eventId)
       ) {
         throw new Error("A nested unit of work cannot change the transaction context.");
       }
@@ -103,6 +112,7 @@ export class Database implements OnApplicationShutdown {
           if (context.invitationTokenHash) {
             await tx.execute(sql`select set_config('app.invitation_token_hash', ${context.invitationTokenHash}, true)`);
           }
+          if (context.eventId) await tx.execute(sql`select set_config('app.event_id', ${context.eventId}, true)`);
           return this.units.run({ tx, context, afterCommit: callbacks }, () => work(tx));
         });
         for (const callback of callbacks) {
@@ -113,12 +123,12 @@ export class Database implements OnApplicationShutdown {
         }
         return result;
       } catch (error) {
-        if (error instanceof HttpException) throw error;
+        if (error instanceof HttpException || error instanceof WorkRefused) throw error;
         if (options.retrySafe && attempt < MAX_ATTEMPTS && retryable.has(sqlState(error) ?? "")) {
           await sleep(10 * 2 ** attempt + Math.random() * 20);
           continue;
         }
-        throw unavailable();
+        throw unavailable(error);
       }
     }
   }

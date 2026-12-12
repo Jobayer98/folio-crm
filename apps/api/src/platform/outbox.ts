@@ -18,7 +18,7 @@ export interface OutboxEvent {
 /**
  * `outbox.add` inserts a PENDING event in the producer's unit of work. The workspace comes from the transaction's
  * tenant context (so RLS refuses a row for another workspace) and the correlation ID from the current request. If the
- * transaction rolls back, the event never existed. No relay publishes events yet.
+ * transaction rolls back, the event never existed. The worker's relay publishes it after the commit.
  */
 export const outbox = {
   async add(tx: Transaction, event: OutboxEvent): Promise<string> {

@@ -1,0 +1,134 @@
+import { HttpException, Inject, Injectable } from "@nestjs/common";
+import { eventHandlerFailures, outboxEvents, processedEvents } from "@folio/database/schema/platform";
+import { and, eq, sql } from "drizzle-orm";
+import { Database, WorkRefused, type Transaction, type TransactionContext } from "./database.js";
+import { EventHandlers, type EventHandler, type StoredEvent } from "./events.js";
+import { MailSender } from "./mail.js";
+import { runWithRequestId } from "./request-context.js";
+
+/** What a queue job carries: which event, for which handler. Never trusted for content or tenancy. */
+export interface EventJob {
+  eventId: string;
+  handler: string;
+  workspaceId: string | null;
+}
+
+/** The job names no event its tenant context can read, or no known handler. Repeating it cannot help. */
+export class EventNotFound extends WorkRefused {}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A short code for a failure record or a log line: never a message, which could carry data. */
+export function failureCode(error: unknown): string {
+  for (let current = error; current && typeof current === "object"; current = (current as { cause?: unknown }).cause) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && /^[A-Za-z0-9_]{1,60}$/.test(code)) return code.toUpperCase();
+  }
+  if (error instanceof HttpException) {
+    const body = error.getResponse();
+    const code = typeof body === "object" ? (body as { error?: { code?: unknown } }).error?.code : undefined;
+    if (typeof code === "string") return code;
+  }
+  return error instanceof Error && /^[A-Za-z]{1,60}$/.test(error.name) ? error.name : "UNKNOWN";
+}
+
+/**
+ * Runs one handler for one event, at least once and with one effect. The job's workspace ID only selects the tenant
+ * context; the event itself is read back under row-level security, so a job naming another workspace finds nothing.
+ */
+@Injectable()
+export class EventConsumer {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(EventHandlers) private readonly handlers: EventHandlers,
+    @Inject(MailSender) private readonly mail: MailSender,
+  ) {}
+
+  /** Throws when the attempt failed and should be repeated, or `EventNotFound` when it should not. */
+  async consume(job: EventJob): Promise<void> {
+    const handler = this.handlers.named(job.handler);
+    if (!handler || !uuid.test(job.eventId) || (job.workspaceId !== null && !uuid.test(job.workspaceId))) {
+      throw new EventNotFound("The job names no known handler or event.");
+    }
+    const context = contextOf(job);
+    if ("handle" in handler) {
+      await this.database.run(context, async (tx) => {
+        const event = await this.read(tx, job, handler);
+        // The marker goes in first: a second delivery at the same moment waits on it, then finds it taken.
+        if (await this.mark(tx, event, handler.name)) await runWithRequestId(event.correlationId, () => handler.handle(tx, event));
+      });
+      return;
+    }
+    const message = await this.database.run(context, async (tx) => {
+      const event = await this.read(tx, job, handler);
+      if (await this.processed(tx, event.id, handler.name)) return null;
+      return runWithRequestId(event.correlationId, () => handler.prepare(tx, event));
+    });
+    if (message) await this.mail.send({ ...message, idempotencyKey: `${job.eventId}.${handler.name}` });
+    await this.database.run(context, async (tx) => {
+      await this.mark(tx, await this.read(tx, job, handler), handler.name);
+    });
+  }
+
+  /** Records that a handler used up its attempts, so an operator can see it and replay the event. */
+  async recordFailure(job: EventJob, attempts: number, error: unknown): Promise<void> {
+    await this.database.run(contextOf(job), async (tx) => {
+      await tx
+        .insert(eventHandlerFailures)
+        .values({ eventId: job.eventId, handler: job.handler, workspaceId: job.workspaceId, attempts, lastErrorCode: failureCode(error) })
+        .onConflictDoUpdate({
+          target: [eventHandlerFailures.eventId, eventHandlerFailures.handler],
+          set: { attempts, lastErrorCode: failureCode(error), failedAt: sql`statement_timestamp()` },
+        });
+    });
+  }
+
+  private async read(tx: Transaction, job: EventJob, handler: EventHandler): Promise<StoredEvent & { correlationId: string | null }> {
+    const [event] = await tx
+      .select({
+        id: outboxEvents.id,
+        type: outboxEvents.type,
+        version: outboxEvents.version,
+        workspaceId: outboxEvents.workspaceId,
+        occurredAt: outboxEvents.occurredAt,
+        correlationId: outboxEvents.correlationId,
+        payload: outboxEvents.payload,
+      })
+      .from(outboxEvents)
+      .where(and(eq(outboxEvents.id, job.eventId), eq(outboxEvents.type, handler.type), eq(outboxEvents.version, handler.version)));
+    if (!event) throw new EventNotFound("No such event in this context.");
+    return event;
+  }
+
+  private async processed(tx: Transaction, eventId: string, handler: string) {
+    const [row] = await tx
+      .select({ eventId: processedEvents.eventId })
+      .from(processedEvents)
+      .where(and(eq(processedEvents.eventId, eventId), eq(processedEvents.handler, handler)));
+    return Boolean(row);
+  }
+
+  /** True for the one transaction that gets to process the event. */
+  private async mark(tx: Transaction, event: StoredEvent, handler: string) {
+    const rows = await tx
+      .insert(processedEvents)
+      .values({ eventId: event.id, handler, workspaceId: event.workspaceId })
+      .onConflictDoNothing()
+      .returning({ eventId: processedEvents.eventId });
+    return rows.length > 0;
+  }
+}
+
+/** A workspace event runs in its workspace; a global one sees only its own row. */
+export function contextOf(job: EventJob): TransactionContext {
+  return job.workspaceId === null ? { eventId: job.eventId } : { workspaceId: job.workspaceId };
+}
+
+/** Removes a handler's failure record; false when there is none. */
+export async function clearFailure(tx: Transaction, eventId: string, handler: string): Promise<boolean> {
+  const rows = await tx
+    .delete(eventHandlerFailures)
+    .where(and(eq(eventHandlerFailures.eventId, eventId), eq(eventHandlerFailures.handler, handler)))
+    .returning({ eventId: eventHandlerFailures.eventId });
+  return rows.length > 0;
+}

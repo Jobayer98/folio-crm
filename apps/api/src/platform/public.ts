@@ -1,5 +1,5 @@
 // Platform's public interface. Contexts import only from here.
-export { Database, type RunOptions, type Transaction, type TransactionContext } from "./database.js";
+export { Database, WorkRefused, type RunOptions, type Transaction, type TransactionContext } from "./database.js";
 export { ApiError, ApiErrorDetail, apiError, notFound, unavailable } from "./errors.js";
 export { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "./http.js";
 export { MailFailed, MailSender, type MailMessage } from "./mail.js";
@@ -8,3 +8,10 @@ export { RateLimiter, type LimitRule } from "./rate-limit.js";
 export { RedisConnection } from "./redis.js";
 export { outbox, type OutboxEvent } from "./outbox.js";
 export { assignRequestId, currentRequestId, errorReference } from "./request-context.js";
+export { EventHandlers, type DeliveryHandler, type EffectHandler, type EventHandler, type StoredEvent } from "./events.js";
+export { EventConsumer, EventNotFound, clearFailure, failureCode, type EventJob } from "./consumer.js";
+export { Jobs, type CronJob, type JobHandler, type PeriodicTask } from "./jobs.js";
+export { JobQueues, type ScheduledJob } from "./queues.js";
+export { OutboxRelay } from "./relay.js";
+export { WorkerRuntime, type RuntimeOptions } from "./runtime.js";
+export { log, type LogFields } from "./log.js";

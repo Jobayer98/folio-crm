@@ -19,6 +19,11 @@ export const assignRequestId: RequestHandler = (_req, res, next) => {
   store.run({ requestId }, next);
 };
 
+/** Runs work under an earlier request's ID, so what it audits and logs traces back to that request. */
+export function runWithRequestId<T>(requestId: string | null, work: () => T): T {
+  return requestId ? store.run({ requestId }, work) : work();
+}
+
 /** The current request's ID, or undefined outside a request. */
 export function currentRequestId(): string | undefined {
   return store.getStore()?.requestId;

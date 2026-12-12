@@ -1,13 +1,26 @@
 import { Global, Module } from "@nestjs/common";
+import { EventConsumer } from "./consumer.js";
 import { Database } from "./database.js";
+import { EventHandlers } from "./events.js";
+import { Jobs } from "./jobs.js";
 import { MailSender } from "./mail.js";
+import { JobQueues } from "./queues.js";
 import { RateLimiter } from "./rate-limit.js";
 import { RedisConnection } from "./redis.js";
+import { OutboxRelay, RelayDatabase } from "./relay.js";
+import { WorkerRuntime } from "./runtime.js";
 
-/** Process-wide technical services. Global so every context injects the same pool and client. */
+const services = [
+  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, WorkerRuntime,
+];
+
+/**
+ * Process-wide technical services. Global so every context injects the same pool and client. Connections open on first
+ * use: an API process never opens the relay's, and `WorkerRuntime` does nothing until the worker starts it.
+ */
 @Global()
 @Module({
-  providers: [Database, RedisConnection, RateLimiter, MailSender],
-  exports: [Database, RedisConnection, RateLimiter, MailSender],
+  providers: services,
+  exports: services,
 })
 export class PlatformModule {}

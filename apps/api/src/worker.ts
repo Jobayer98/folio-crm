@@ -1,0 +1,40 @@
+import "reflect-metadata";
+import { readWorkerEnv } from "@folio/config/env";
+import { Module } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { AuthModule } from "./auth/module.js";
+import { CustomersModule } from "./customers/module.js";
+import { EngagementModule } from "./engagement/module.js";
+import { LeadsModule } from "./leads/module.js";
+import { PlatformModule } from "./platform/module.js";
+import { WorkerRuntime, type RuntimeOptions } from "./platform/public.js";
+import { SalesModule } from "./sales/module.js";
+import { TenancyModule } from "./tenancy/module.js";
+
+/** The same modules as the API, without HTTP: each owner's event and job handlers run in its own code. */
+@Module({ imports: [PlatformModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule] })
+class WorkerModule {}
+
+/**
+ * The worker's entry point, and the only part of this package other workspaces may import. Starts the background
+ * runtime and returns a handle to stop it; refuses to start with missing configuration.
+ */
+export async function startWorker(options: RuntimeOptions = {}) {
+  readWorkerEnv(process.env);
+  const app = await NestFactory.createApplicationContext(WorkerModule, { logger: ["error", "warn"] });
+  const runtime = app.get(WorkerRuntime);
+  try {
+    await runtime.start(options);
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+  return {
+    ready: () => runtime.ready(),
+    healthPort: () => runtime.healthPort(),
+    /** Resolves a service by its class, for tests. */
+    get: app.get.bind(app),
+    enableShutdownHooks: () => app.enableShutdownHooks(),
+    close: () => app.close(),
+  };
+}

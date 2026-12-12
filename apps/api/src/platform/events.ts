@@ -1,0 +1,64 @@
+import { Injectable } from "@nestjs/common";
+import type { MailMessage } from "./mail.js";
+import type { Transaction } from "./database.js";
+
+/** An event as its handler receives it, read back from the outbox under the event's own tenant context. */
+export interface StoredEvent {
+  id: string;
+  type: string;
+  version: number;
+  /** Null only for Identity's global events. */
+  workspaceId: string | null;
+  occurredAt: Date;
+  payload: unknown;
+}
+
+interface Subscription {
+  /** `<context>.<what it does>`. It is stored with every processed event, so it never changes once released. */
+  name: string;
+  type: string;
+  version: number;
+}
+
+/** A handler whose whole effect is in the database. It commits together with the mark that the event was processed. */
+export interface EffectHandler extends Subscription {
+  handle(tx: Transaction, event: StoredEvent): Promise<void>;
+}
+
+/**
+ * A handler that sends one email. `prepare` runs in a short transaction of its own (where it may mint a secret) and
+ * returns the message, or null when there is nothing to send any more. The send happens outside any transaction, and
+ * the mark follows it: a crash in between sends a second email, never none.
+ */
+export interface DeliveryHandler extends Subscription {
+  prepare(tx: Transaction, event: StoredEvent): Promise<MailMessage | null>;
+}
+
+export type EventHandler = EffectHandler | DeliveryHandler;
+
+/**
+ * Which handlers run for which event. Contexts register theirs when their module starts; Platform knows the names only.
+ * Handlers must be correct in any order and when repeated.
+ */
+@Injectable()
+export class EventHandlers {
+  private readonly handlers = new Map<string, EventHandler>();
+
+  register(handler: EventHandler) {
+    if (!/^[a-z]+[.][a-z][a-z-]{0,62}$/.test(handler.name)) throw new Error(`Invalid handler name: ${handler.name}`);
+    if (this.handlers.has(handler.name)) throw new Error(`Handler registered twice: ${handler.name}`);
+    this.handlers.set(handler.name, handler);
+  }
+
+  named(name: string): EventHandler | undefined {
+    return this.handlers.get(name);
+  }
+
+  for(type: string, version: number): EventHandler[] {
+    return this.all().filter((handler) => handler.type === type && handler.version === version);
+  }
+
+  all(): EventHandler[] {
+    return [...this.handlers.values()];
+  }
+}

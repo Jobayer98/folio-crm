@@ -1,0 +1,136 @@
+import { Injectable, type OnApplicationShutdown } from "@nestjs/common";
+import { readRuntimeEnv } from "@folio/config/env";
+import { Queue, type RedisOptions } from "bullmq";
+import type { EventJob } from "./consumer.js";
+
+export const EVENT_QUEUE = "events";
+export const JOB_QUEUE = "jobs";
+type QueueName = typeof EVENT_QUEUE | typeof JOB_QUEUE;
+const CONNECT_LIMIT_MS = 2_500;
+/** Retries of a failed job: 5 s doubling up to 5 minutes, plus up to a fifth of jitter so retries spread out. */
+export const ATTEMPTS = 5;
+export const RETRY_BASE_MS = 5_000;
+const RETRY_CAP_MS = 5 * 60_000;
+
+export function retryDelay(attemptsMade: number, baseMs = RETRY_BASE_MS) {
+  const delay = Math.min(RETRY_CAP_MS, baseMs * 2 ** Math.max(0, attemptsMade - 1));
+  return Math.round(delay * (1 + Math.random() * 0.2));
+}
+
+/** BullMQ blocks on some commands, so it gets connections of its own, never the shared command client. */
+export function queueConnection(role: "producer" | "worker"): RedisOptions {
+  const { host, port, password } = readRuntimeEnv(process.env).redis;
+  const shared = { host, port, password, connectTimeout: 2000, retryStrategy: (times: number) => Math.min(times * 200, 2000) };
+  return role === "worker"
+    ? { ...shared, maxRetriesPerRequest: null }
+    : // A producer fails fast while Redis is away: the outbox and reconciliation queue the work again later.
+      { ...shared, maxRetriesPerRequest: 1, enableOfflineQueue: false, commandTimeout: 2500 };
+}
+
+/** One piece of scheduled work. `jobId` is stable, so asking twice for the same work queues it once. */
+export interface ScheduledJob {
+  name: string;
+  jobId: string;
+  runAt: Date;
+  data: Record<string, string | number>;
+}
+
+const keep = {
+  attempts: ATTEMPTS,
+  backoff: { type: "custom" },
+  // Completed jobs stay a day so a repeated job ID is ignored; processed markers take over after that.
+  removeOnComplete: { age: 24 * 60 * 60 },
+  // Failed jobs stay visible to operators.
+  removeOnFail: false,
+} as const;
+
+/** Adds work to the queues. Every method throws when Redis is away; callers rely on reconciliation, not on retries here. */
+@Injectable()
+export class JobQueues implements OnApplicationShutdown {
+  private readonly queues = new Map<string, Queue>();
+
+  queue(name: QueueName) {
+    let queue = this.queues.get(name);
+    if (!queue) {
+      queue = new Queue(name, {
+        connection: queueConnection("producer"),
+        defaultJobOptions: keep,
+      });
+      queue.on("error", () => {}); // Command failures surface to each caller.
+      this.queues.set(name, queue);
+    }
+    return queue;
+  }
+
+  /**
+   * The queue once it is connected. BullMQ waits for a first connection without limit, so the wait is bounded here; it
+   * goes on in the background and a later call finds the connection made.
+   */
+  private async connected(name: QueueName): Promise<Queue> {
+    const queue = this.queue(name);
+    let timer: NodeJS.Timeout | undefined;
+    const tooLong = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(Object.assign(new Error("The queue is not connected."), { code: "QUEUE_UNAVAILABLE" })), CONNECT_LIMIT_MS);
+    });
+    const ready = queue.waitUntilReady().catch((error: unknown) => {
+      // A queue whose setup failed never recovers by itself: the next call starts a new one.
+      if (this.queues.get(name) === queue) {
+        this.queues.delete(name);
+        void queue.close().catch(() => {});
+      }
+      throw error;
+    });
+    try {
+      await Promise.race([ready, tooLong]);
+      return queue;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Queues a handler for an event; the same event and handler again are ignored while the job is known. */
+  async addEvent(job: EventJob): Promise<void> {
+    await (await this.connected(EVENT_QUEUE)).add(job.handler, job, { jobId: `${job.eventId}.${job.handler}` });
+  }
+
+  /**
+   * Queues the job unless it is still waiting, delayed or running. A finished one is replaced: the caller knows from
+   * the database that its work was not done. Returns whether it was queued.
+   */
+  async restoreEvent(job: EventJob): Promise<boolean> {
+    const queue = await this.connected(EVENT_QUEUE);
+    if (!(await this.clearFinished(queue, `${job.eventId}.${job.handler}`))) return false;
+    await this.addEvent(job);
+    return true;
+  }
+
+  async schedule(job: ScheduledJob): Promise<void> {
+    await (await this.connected(JOB_QUEUE)).add(job.name, job.data, { jobId: job.jobId, delay: Math.max(0, job.runAt.getTime() - Date.now()) });
+  }
+
+  /** `schedule`, but only when the job is not already waiting, delayed or running. */
+  async restore(job: ScheduledJob): Promise<boolean> {
+    if (!(await this.clearFinished(await this.connected(JOB_QUEUE), job.jobId))) return false;
+    await this.schedule(job);
+    return true;
+  }
+
+  /** Registers work that repeats on a UTC cron expression; registering it again changes nothing. */
+  async repeat(name: string, cron: string): Promise<void> {
+    await (await this.connected(JOB_QUEUE)).upsertJobScheduler(name, { pattern: cron, tz: "UTC" }, { name, data: {} });
+  }
+
+  /** False while the job still has a run ahead of it. */
+  private async clearFinished(queue: Queue, jobId: string): Promise<boolean> {
+    const existing = await queue.getJob(jobId);
+    if (!existing) return true;
+    const state = await existing.getState();
+    if (state !== "completed" && state !== "failed" && state !== "unknown") return false;
+    await existing.remove();
+    return true;
+  }
+
+  async onApplicationShutdown() {
+    await Promise.all([...this.queues.values()].map((queue) => queue.close().catch(() => {})));
+  }
+}

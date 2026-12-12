@@ -103,8 +103,10 @@ function inspect(root) {
       units.set(pkg.name ?? `@folio/${entry.name}`, { unit, dir, pkg });
     }
   }
-  function workspacePolicy(from, dest, report) {
-    if (dest.startsWith("apps/")) report("application internals are private");
+  function workspacePolicy(from, dest, report, subpath) {
+    // The worker runs the owners' handlers through one entry point of the API package; nothing else crosses.
+    const workerEntry = from === "apps/worker" && dest === "apps/api" && (!subpath || subpath === "worker");
+    if (dest.startsWith("apps/") && !workerEntry) report("application internals are private");
     if (
       ["apps/web", "packages/api-client", "packages/contracts", "packages/events"].includes(from) &&
       ["packages/database", "packages/config"].includes(dest)
@@ -143,7 +145,7 @@ function inspect(root) {
       const owner = context(from);
       if (
         owner === "api:bootstrap" &&
-        !["main.ts", "app.ts", "generate-openapi.ts"].includes(from.split("/").at(-1))
+        !["main.ts", "app.ts", "generate-openapi.ts", "worker.ts"].includes(from.split("/").at(-1))
       ) {
         errors.push(`${from}: place production code inside its owning context`);
       }
@@ -156,7 +158,7 @@ function inspect(root) {
             report("unknown workspace package");
             continue;
           }
-          workspacePolicy(unit, target.unit, report);
+          workspacePolicy(unit, target.unit, report, subpath ?? ".");
           if (from.endsWith("/public.ts") && name === "@folio/database")
             report("persistence import in public interface");
           // BR-PLT-001 (D22): only Platform creates the process's pool; contexts receive it by injection.
@@ -175,12 +177,12 @@ function inspect(root) {
         }
         if (
           ["apps/web", "packages/contracts", "packages/api-client", "packages/events"].includes(unit) &&
-          /^(?:@nestjs\/|pg$|drizzle-orm(?:\/|$)|ioredis$|node:)/.test(spec)
+          /^(?:@nestjs\/|pg$|drizzle-orm(?:\/|$)|ioredis$|bullmq$|node:)/.test(spec)
         )
           report("server dependency in browser-safe code");
         if (from.endsWith("/public.ts") && /^(?:pg$|drizzle-orm(?:\/|$))/.test(spec))
           report("persistence import in public interface");
-        if (/^(?:pg|ioredis)$/.test(spec) && /^(api|worker):/.test(owner) && !owner.endsWith(":platform"))
+        if (/^(?:pg|ioredis|bullmq)$/.test(spec) && /^(api|worker):/.test(owner) && !owner.endsWith(":platform"))
           report("connection pool outside Platform");
         const resolved = ts.resolveModuleName(spec, file, options, ts.sys).resolvedModule?.resolvedFileName;
         if (!resolved && !spec.startsWith(".")) continue;
@@ -205,7 +207,7 @@ function inspect(root) {
             const publicFile = /^apps\/api\/src\/[^/]+\/public\.ts$/.test(to);
             const wiring =
               /^apps\/api\/src\/[^/]+\/module\.ts$/.test(to) &&
-              (from === "apps/api/src/app.ts" || from.endsWith("/module.ts"));
+              (["apps/api/src/app.ts", "apps/api/src/worker.ts"].includes(from) || from.endsWith("/module.ts"));
             if (!publicFile && !wiring) report("private API context import");
           }
           if (owner.startsWith("web:") && dest.startsWith("web:") && !to.endsWith("/public.ts"))
@@ -263,6 +265,18 @@ test("boundary rules accept public calls and reject private, cyclic and foreign 
   put("apps/api/src/auth/pool.ts", "import 'ioredis'; import 'pg'; import '@folio/database';");
   assert.equal(inspect(root).filter((v) => v.includes("connection pool outside Platform")).length, 3);
   rmSync(join(root, "apps/api/src/auth/pool.ts"));
+  // The worker starts through the API package's one exported entry; any other path into it is refused.
+  put("apps/api/package.json", JSON.stringify({ name: "@folio/api", exports: { "./worker": "./dist/worker.js", "./other": "./dist/other.js" } }));
+  put("apps/worker/package.json", JSON.stringify({ name: "@folio/worker", dependencies: { "@folio/api": "workspace:*" } }));
+  put("apps/worker/src/main.ts", "import './relay/module.js'; import '@folio/api/worker';");
+  assert.deepEqual(inspect(root), []);
+  put("apps/worker/src/extra.ts", "import '@folio/api/other'; import '@folio/api';");
+  put("apps/web/lib/server.ts", "import '@folio/api/worker';");
+  put("apps/api/src/auth/queue.ts", "import 'bullmq';");
+  const crossings = inspect(root);
+  assert.equal(crossings.filter((v) => v.includes("application internals are private")).length, 3, crossings.join("\n"));
+  assert.equal(crossings.filter((v) => v.includes("connection pool outside Platform")).length, 1);
+  for (const path of ["apps/worker/src/extra.ts", "apps/web/lib/server.ts", "apps/api/src/auth/queue.ts"]) rmSync(join(root, path));
   put("apps/worker/src/mail/handler.ts", "import '../relay/private.js';");
   put("apps/worker/src/relay/private.ts", "export const id = 1;");
   put("apps/api/src/auth/public.ts", "export { users } from '@folio/database/schema/auth';");

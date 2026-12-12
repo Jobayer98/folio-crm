@@ -1,0 +1,187 @@
+import { createServer, type Server } from "node:http";
+import { Inject, Injectable, type BeforeApplicationShutdown } from "@nestjs/common";
+import { readWorkerHealth } from "@folio/config/env";
+import { UnrecoverableError, Worker, type Job } from "bullmq";
+import { EventConsumer, EventNotFound, failureCode, type EventJob } from "./consumer.js";
+import { Database } from "./database.js";
+import { Jobs } from "./jobs.js";
+import { log } from "./log.js";
+import { ATTEMPTS, EVENT_QUEUE, JOB_QUEUE, JobQueues, RETRY_BASE_MS, queueConnection, retryDelay } from "./queues.js";
+import { RedisConnection } from "./redis.js";
+import { OutboxRelay, RelayDatabase } from "./relay.js";
+
+/** Timings, for tests; production uses the defaults. */
+export interface RuntimeOptions {
+  relayIntervalMs?: number;
+  retryBaseMs?: number;
+  reconcileIntervalMs?: number;
+  /** How long after publication an event without a result is queued again. */
+  reconcileAfterSeconds?: number;
+}
+
+const RELAY_INTERVAL_MS = 1_000;
+const RECONCILE_INTERVAL_MS = 5 * 60_000;
+const HEARTBEAT_LIMIT_MS = 30_000;
+const CONCURRENCY = 5;
+
+/**
+ * The background process: the relay loop, the queue consumers, the owners' periodic tasks and a health endpoint. It
+ * starts only when told to, so the API can hold the same modules without doing any of this.
+ */
+@Injectable()
+export class WorkerRuntime implements BeforeApplicationShutdown {
+  private readonly workers: Worker[] = [];
+  private readonly loops: Array<Promise<void>> = [];
+  private readonly wake = new AbortController();
+  private health: Server | undefined;
+  private lastRelay = 0;
+
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(RelayDatabase) private readonly relayDatabase: RelayDatabase,
+    @Inject(RedisConnection) private readonly redis: RedisConnection,
+    @Inject(OutboxRelay) private readonly relay: OutboxRelay,
+    @Inject(EventConsumer) private readonly consumer: EventConsumer,
+    @Inject(JobQueues) private readonly queues: JobQueues,
+    @Inject(Jobs) private readonly jobs: Jobs,
+  ) {}
+
+  async start(options: RuntimeOptions = {}) {
+    const retryBaseMs = options.retryBaseMs ?? RETRY_BASE_MS;
+    const worker = (name: string, run: (job: Job) => Promise<void>) => {
+      const instance = new Worker(name, run, {
+        connection: queueConnection("worker"),
+        concurrency: CONCURRENCY,
+        settings: { backoffStrategy: (attemptsMade: number) => retryDelay(attemptsMade, retryBaseMs) },
+      });
+      instance.on("error", () => {}); // Connection trouble: the client reconnects, and readiness reports it.
+      this.workers.push(instance);
+    };
+    worker(EVENT_QUEUE, (job) => this.runEvent(job));
+    worker(JOB_QUEUE, (job) => this.runJob(job));
+
+    const reconcileEvery = options.reconcileIntervalMs ?? RECONCILE_INTERVAL_MS;
+    this.loop(options.relayIntervalMs ?? RELAY_INTERVAL_MS, async () => {
+      // A full batch means more are waiting.
+      while (!this.wake.signal.aborted && (await this.relay.relayOnce()) >= 100);
+      this.lastRelay = Date.now();
+    }, "Outbox relay failed.");
+    this.loop(reconcileEvery, async () => {
+      // Registered again every round, so schedules come back after Redis loses its data.
+      for (const job of this.jobs.crons.values()) await this.queues.repeat(job.name, job.cron);
+      const added = await this.relay.reconcile(options.reconcileAfterSeconds);
+      if (added > 0) log.warn("Events queued again by reconciliation.", { count: added });
+    }, "Reconciliation failed.");
+    for (const task of this.jobs.tasks.values()) {
+      this.loop(task.everySeconds * 1000, () => task.run(), `Periodic task failed: ${task.name}`);
+    }
+    await this.listen();
+  }
+
+  private async runEvent(job: Job) {
+    const data = job.data as EventJob;
+    const about = { eventId: data.eventId, handler: data.handler, workspaceId: data.workspaceId ?? undefined, attempt: job.attemptsMade + 1 };
+    const started = Date.now();
+    try {
+      await this.consumer.consume(data);
+      log.info("Event handled.", { ...about, durationMs: Date.now() - started });
+    } catch (error) {
+      const errorCode = failureCode(error);
+      if (error instanceof EventNotFound) {
+        log.error("Event job refused: it matches no event.", { ...about, errorCode: "EVENT_NOT_FOUND" });
+        throw new UnrecoverableError("EVENT_NOT_FOUND");
+      }
+      if (job.attemptsMade + 1 >= (job.opts.attempts ?? ATTEMPTS)) {
+        log.error("Event handler gave up.", { ...about, errorCode });
+        // If this write fails too, reconciliation finds neither a marker nor a failure and queues the event again.
+        await this.consumer.recordFailure(data, job.attemptsMade + 1, error);
+      } else {
+        log.warn("Event handler failed; it will be retried.", { ...about, errorCode });
+      }
+      // Only the code: the queue keeps a failed job's message, and errors can carry data.
+      throw new Error(errorCode);
+    }
+  }
+
+  private async runJob(job: Job) {
+    const handler = this.jobs.handlers.get(job.name);
+    const cron = this.jobs.crons.get(job.name);
+    const about = { jobId: job.id, handler: job.name, attempt: job.attemptsMade + 1 };
+    if (!handler && !cron) throw new UnrecoverableError("UNKNOWN_JOB");
+    const started = Date.now();
+    try {
+      if (cron) await cron.run();
+      else await handler?.run(job.data, { number: job.attemptsMade + 1, last: job.attemptsMade + 1 >= (job.opts.attempts ?? ATTEMPTS) });
+      log.info("Job finished.", { ...about, durationMs: Date.now() - started });
+    } catch (error) {
+      const errorCode = failureCode(error);
+      log.warn("Job failed.", { ...about, errorCode });
+      throw new Error(errorCode);
+    }
+  }
+
+  /** Runs `step`, waits, and repeats until shutdown. A failure is reported and the next round tries again. */
+  private loop(intervalMs: number, step: () => Promise<void>, failure: string) {
+    const { signal } = this.wake;
+    const run = async () => {
+      while (!signal.aborted) {
+        try {
+          await step();
+        } catch (error) {
+          log.error(failure, { errorCode: failureCode(error) });
+        }
+        await new Promise<void>((resolve) => {
+          if (signal.aborted) return resolve();
+          const timer = setTimeout(done, intervalMs);
+          function done() {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", done);
+            resolve();
+          }
+          signal.addEventListener("abort", done);
+        });
+      }
+    };
+    this.loops.push(run());
+  }
+
+  /** Ready: the relay completed a round in the last 30 seconds, and PostgreSQL and Redis answer. */
+  async ready(): Promise<boolean> {
+    if (Date.now() - this.lastRelay > HEARTBEAT_LIMIT_MS) return false;
+    try {
+      await Promise.all([this.database.ping(), this.relayDatabase.ping(), this.redis.client.ping()]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async listen() {
+    const { host, port } = readWorkerHealth(process.env);
+    const server = createServer(async (req, res) => {
+      const live = req.url === "/health/live";
+      const known = req.method === "GET" && (live || req.url === "/health/ready");
+      const ok = known && (live || (await this.ready()));
+      res.writeHead(ok ? 200 : known ? 503 : 404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ data: { status: ok ? "ok" : "unavailable" } }));
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, host, resolve);
+    });
+    this.health = server;
+  }
+
+  /** The health endpoint's address, for tests that let the system pick a port. */
+  healthPort(): number | undefined {
+    const address = this.health?.address();
+    return address && typeof address === "object" ? address.port : undefined;
+  }
+
+  /** Runs before the pools close: stops taking work and lets running jobs finish. */
+  async beforeApplicationShutdown() {
+    this.wake.abort();
+    await Promise.all([...this.loops, ...this.workers.map((worker) => worker.close())]);
+    await new Promise<void>((resolve) => (this.health ? this.health.close(() => resolve()) : resolve()));
+  }
+}

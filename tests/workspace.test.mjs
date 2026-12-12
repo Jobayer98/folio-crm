@@ -83,6 +83,17 @@ test("development Swagger serves the generated contract", async (t) => {
   assert.deepEqual(await spec.json(), JSON.parse(readFileSync(new URL("../docs/openapi.json", import.meta.url), "utf8")));
 });
 
-test("worker initializes its application context and exits cleanly", () => {
-  execFileSync(process.execPath, ["dist/main.js"], { cwd: "apps/worker", env, timeout: 15000 });
+test("worker starts, answers its health check and stays running", async (t) => {
+  // Liveness needs neither PostgreSQL nor Redis, so a restart loop cannot follow from their outage.
+  const origin = await startServer(t, ["dist/main.js"], "apps/worker", /health checks at http:\/\/127\.0\.0\.1:\d+/, { ...env, WORKER_HEALTH_PORT: "0" });
+  assert.equal((await fetch(`${origin}/health/live`)).status, 200);
+  assert.equal((await fetch(`${origin}/anything`)).status, 404);
+});
+
+test("worker refuses to start without the relay's credentials", () => {
+  const { RELAY_DB_PASSWORD, ...incomplete } = env;
+  assert.throws(
+    () => execFileSync(process.execPath, ["dist/main.js"], { cwd: "apps/worker", env: incomplete, timeout: 15000, stdio: "pipe" }),
+    (error) => error.status === 1 && /RELAY_DB_PASSWORD/.test(error.stderr.toString()),
+  );
 });
