@@ -32,7 +32,7 @@ export class Registration {
           .where(and(eq(users.normalizedEmail, email), isNotNull(users.verifiedAt))).for("share");
         if (account) await requestResetMail(tx, account.id);
       });
-    } catch { throw unavailable(); }
+    } catch (error) { throw unavailable(error); }
   }
 
   async findReset(token: string) {
@@ -43,7 +43,7 @@ export class Registration {
       return challenge;
     } catch (error) {
       if (error instanceof HttpException) throw error;
-      throw unavailable();
+      throw unavailable(error);
     }
   }
 
@@ -69,7 +69,7 @@ export class Registration {
       });
     } catch (error) {
       if (error instanceof HttpException) throw error;
-      throw unavailable();
+      throw unavailable(error);
     }
   }
 
@@ -104,7 +104,7 @@ export class Registration {
       });
     } catch (error) {
       if (error instanceof HttpException) throw error;
-      throw unavailable();
+      throw unavailable(error);
     }
     return { data: { status: "verification_required" as const } };
   }
@@ -133,7 +133,7 @@ export class Registration {
       });
     } catch (error) {
       if (error instanceof HttpException) throw error;
-      throw unavailable();
+      throw unavailable(error);
     }
     return { data: { status: "verified" as const } };
   }

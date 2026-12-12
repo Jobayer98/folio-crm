@@ -23,12 +23,29 @@ export interface RuntimeOptions {
   reconcileIntervalMs?: number;
   /** How long after publication an event without a result is queued again. */
   reconcileAfterSeconds?: number;
+  /** How long a stop waits for running work. */
+  stopLimitMs?: number;
 }
 
 const RELAY_INTERVAL_MS = 1_000;
 const RECONCILE_INTERVAL_MS = 5 * 60_000;
 const HEARTBEAT_LIMIT_MS = 30_000;
 const CONCURRENCY = 5;
+/** Shorter than the time the platform gives a stopping container, so the process ends by itself. */
+const STOP_LIMIT_MS = 15_000;
+
+/** Whether `work` ended, well or not, before the limit. */
+async function endsWithin(work: Promise<unknown>, limitMs: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), limitMs);
+  });
+  try {
+    return await Promise.race([work.then(() => true, () => true), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * The background process: the relay loop, the queue consumers, the owners' periodic tasks and a health endpoint. It
@@ -41,6 +58,8 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
   private readonly wake = new AbortController();
   private health: Server | undefined;
   private lastRelay = 0;
+  private stopLimitMs = STOP_LIMIT_MS;
+  private stopped = false;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -56,9 +75,10 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
 
   async start(options: RuntimeOptions = {}) {
     const retryBaseMs = options.retryBaseMs ?? RETRY_BASE_MS;
+    this.stopLimitMs = options.stopLimitMs ?? STOP_LIMIT_MS;
     const worker = (name: string, run: (job: Job) => Promise<void>) => {
       const instance = new Worker(name, run, {
-        connection: queueConnection("worker"),
+        connection: queueConnection("worker", () => this.stopped),
         concurrency: CONCURRENCY,
         settings: { backoffStrategy: (attemptsMade: number) => retryDelay(attemptsMade, retryBaseMs) },
       });
@@ -197,10 +217,19 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
     return address && typeof address === "object" ? address.port : undefined;
   }
 
-  /** Runs before the pools close: stops taking work and lets running jobs finish. */
+  /**
+   * Runs before the pools close: stops taking work and lets running jobs finish, within a limit. A queue consumer waits
+   * for Redis without end, so one that Redis no longer answers is cut off; its job runs again elsewhere.
+   */
   async beforeApplicationShutdown() {
     this.wake.abort();
-    await Promise.all([...this.loops, ...this.workers.map((worker) => worker.close())]);
+    const stopped = Promise.all([...this.loops, ...this.workers.map((worker) => worker.close())]);
+    const ended = await endsWithin(stopped, this.stopLimitMs);
+    this.stopped = true;
+    if (!ended) {
+      log.warn("Stopped before all work had finished.");
+      await endsWithin(Promise.all(this.workers.map((worker) => worker.disconnect())), 2_000);
+    }
     await new Promise<void>((resolve) => (this.health ? this.health.close(() => resolve()) : resolve()));
   }
 }

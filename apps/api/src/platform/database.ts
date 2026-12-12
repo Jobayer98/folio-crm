@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { unavailable } from "./errors.js";
 import { failureCode } from "./failure.js";
 import { log } from "./log.js";
-import { observeQuery } from "./queries.js";
+import { observers } from "./queries.js";
 import { inSpan } from "./tracing.js";
 
 type Connection = ReturnType<typeof createDatabase>;
@@ -72,7 +72,7 @@ export class Database implements OnApplicationShutdown {
   private readonly units = new AsyncLocalStorage<Unit>();
 
   private get pool() {
-    this.connection ??= createDatabase(process.env, "runtime", observeQuery);
+    this.connection ??= createDatabase(process.env, "runtime", observers);
     return this.connection;
   }
 

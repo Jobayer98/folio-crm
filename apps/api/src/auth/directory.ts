@@ -20,10 +20,12 @@ export class IdentityDirectory {
   /** Pass `tx` inside a unit of work, so it does not wait for a second connection. */
   async describeUsers(ids: readonly string[], tx?: Transaction): Promise<Map<string, UserDescription>> {
     if (ids.length === 0) return new Map();
-    const rows = await (tx ?? this.database.db)
-      .select({ id: users.id, name: users.name, email: users.normalizedEmail })
-      .from(users)
-      .where(inArray(users.id, [...new Set(ids)]));
+    const read = (from: Transaction) =>
+      from
+        .select({ id: users.id, name: users.name, email: users.normalizedEmail })
+        .from(users)
+        .where(inArray(users.id, [...new Set(ids)]));
+    const rows = await (tx ? read(tx) : this.database.run({}, read));
     return new Map(rows.map((row) => [row.id, row]));
   }
 
@@ -35,10 +37,9 @@ export class IdentityDirectory {
 
   /** The account registered with this normalized email, if any. Callers pass an already normalized address. */
   async findUserByEmail(normalizedEmail: string): Promise<string | undefined> {
-    const [row] = await this.database.db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.normalizedEmail, normalizedEmail));
+    const [row] = await this.database.run({}, (tx) =>
+      tx.select({ id: users.id }).from(users).where(eq(users.normalizedEmail, normalizedEmail)),
+    );
     return row?.id;
   }
 }

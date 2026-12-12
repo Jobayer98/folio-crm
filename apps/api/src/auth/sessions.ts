@@ -20,7 +20,7 @@ async function databaseCall<T>(operation: () => Promise<T>) {
     return await operation();
   } catch (error) {
     if (error instanceof HttpException) throw error;
-    throw unavailable();
+    throw unavailable(error);
   }
 }
 

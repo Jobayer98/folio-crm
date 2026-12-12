@@ -57,7 +57,9 @@ export function logTo(destination: DestinationStream = pino.destination({ dest: 
       base: undefined,
       level: process.env.NODE_ENV === "production" ? "info" : "debug",
       timestamp: pino.stdTimeFunctions.isoTime,
-      formatters: { level: (level) => ({ level, service }) },
+      formatters: { level: (level) => ({ level }) },
+      // Read for every line: the name is set after the logger exists.
+      mixin: () => ({ service }),
     },
     destination,
   );

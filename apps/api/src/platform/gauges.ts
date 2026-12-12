@@ -5,6 +5,20 @@ import { EVENT_QUEUE, JOB_QUEUE, JobQueues } from "./queues.js";
 import { RedisConnection } from "./redis.js";
 import { OutboxRelay, RelayDatabase } from "./relay.js";
 
+/**
+ * Gauges that describe one thing from two sides take both values from one reading. Two readings a moment apart could
+ * report no waiting events and an old one in the same scrape.
+ */
+function sharedRead<T>(read: () => Promise<T>): () => Promise<T> {
+  let running: Promise<T> | undefined;
+  return () => {
+    running ??= read().finally(() => {
+      running = undefined;
+    });
+    return running;
+  };
+}
+
 /** The values read when the metrics are scraped. Each process registers its own once it has started. */
 @Injectable()
 export class ServiceGauges implements BeforeApplicationShutdown {
@@ -27,14 +41,15 @@ export class ServiceGauges implements BeforeApplicationShutdown {
 
   worker(ready: () => Promise<boolean>) {
     this.shared(ready);
-    this.gauge("folio_outbox_pending", "Events committed and not queued yet", [], async (g) => g.set((await this.relay.backlog()).pending));
-    this.gauge("folio_outbox_oldest_pending_seconds", "Age of the oldest event not queued yet", [], async (g) => g.set((await this.relay.backlog()).oldestSeconds));
-    const queues = [EVENT_QUEUE, JOB_QUEUE] as const;
+    const outbox = sharedRead(() => this.relay.backlog());
+    this.gauge("folio_outbox_pending", "Events committed and not queued yet", [], async (g) => g.set((await outbox()).pending));
+    this.gauge("folio_outbox_oldest_pending_seconds", "Age of the oldest event not queued yet", [], async (g) => g.set((await outbox()).oldestSeconds));
+    const queues = ([EVENT_QUEUE, JOB_QUEUE] as const).map((queue) => ({ queue, read: sharedRead(() => this.queues.backlog(queue)) }));
     this.gauge("folio_queue_waiting", "Due jobs no worker has started", ["queue"], async (g) => {
-      for (const queue of queues) g.set({ queue }, (await this.queues.backlog(queue)).waiting);
+      for (const { queue, read } of queues) g.set({ queue }, (await read()).waiting);
     });
     this.gauge("folio_queue_oldest_waiting_seconds", "How long the oldest due job has waited", ["queue"], async (g) => {
-      for (const queue of queues) g.set({ queue }, (await this.queues.backlog(queue)).oldestSeconds);
+      for (const { queue, read } of queues) g.set({ queue }, (await read()).oldestSeconds);
     });
   }
 

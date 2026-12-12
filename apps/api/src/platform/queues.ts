@@ -17,10 +17,14 @@ export function retryDelay(attemptsMade: number, baseMs = RETRY_BASE_MS) {
   return Math.round(delay * (1 + Math.random() * 0.2));
 }
 
-/** BullMQ blocks on some commands, so it gets connections of its own, never the shared command client. */
-export function queueConnection(role: "producer" | "worker"): RedisOptions {
+/**
+ * BullMQ blocks on some commands, so it gets connections of its own, never the shared command client. Once `stopped`
+ * says so they no longer reconnect: a connection closed while it was reconnecting would go on for ever and keep the
+ * process alive.
+ */
+export function queueConnection(role: "producer" | "worker", stopped: () => boolean): RedisOptions {
   const { host, port, password } = readRuntimeEnv(process.env).redis;
-  const shared = { host, port, password, connectTimeout: 2000, retryStrategy: (times: number) => Math.min(times * 200, 2000) };
+  const shared = { host, port, password, connectTimeout: 2000, retryStrategy: (times: number) => (stopped() ? null : Math.min(times * 200, 2000)) };
   return role === "worker"
     ? { ...shared, maxRetriesPerRequest: null }
     : // A producer fails fast while Redis is away: the outbox and reconciliation queue the work again later.
@@ -44,16 +48,25 @@ const keep = {
   removeOnFail: false,
 } as const;
 
+/** Closes the queue. A Redis that does not answer the goodbye would leave the connection open for ever, so it is cut. */
+async function closeQueue(queue: Queue): Promise<void> {
+  await queue
+    .close()
+    .catch(() => queue.disconnect())
+    .catch(() => {});
+}
+
 /** Adds work to the queues. Every method throws when Redis is away; callers rely on reconciliation, not on retries here. */
 @Injectable()
 export class JobQueues implements OnApplicationShutdown {
   private readonly queues = new Map<string, Queue>();
+  private stopped = false;
 
   queue(name: QueueName) {
     let queue = this.queues.get(name);
     if (!queue) {
       queue = new Queue(name, {
-        connection: queueConnection("producer"),
+        connection: queueConnection("producer", () => this.stopped),
         defaultJobOptions: keep,
       });
       queue.on("error", () => {}); // Command failures surface to each caller.
@@ -76,7 +89,7 @@ export class JobQueues implements OnApplicationShutdown {
       // A queue whose setup failed never recovers by itself: the next call starts a new one.
       if (this.queues.get(name) === queue) {
         this.queues.delete(name);
-        void queue.close().catch(() => {});
+        void closeQueue(queue);
       }
       throw error;
     });
@@ -148,6 +161,7 @@ export class JobQueues implements OnApplicationShutdown {
   }
 
   async onApplicationShutdown() {
-    await Promise.all([...this.queues.values()].map((queue) => queue.close().catch(() => {})));
+    this.stopped = true;
+    await Promise.all([...this.queues.values()].map(closeQueue));
   }
 }

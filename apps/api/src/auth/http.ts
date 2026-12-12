@@ -3,11 +3,12 @@ import { HttpException, Inject, Injectable } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { RateLimiter, errorReference } from "../platform/public.js";
 
-export function authError(status: number, code: string, message: string, details?: Record<string, string>) {
-  return new HttpException({ error: { code, message, requestId: errorReference(), details } }, status);
+export function authError(status: number, code: string, message: string, details?: Record<string, string>, cause?: unknown) {
+  return new HttpException({ error: { code, message, requestId: errorReference(), details } }, status, cause === undefined ? {} : { cause });
 }
-export const unavailable = () =>
-  authError(503, "UNAVAILABLE", "Service temporarily unavailable. Please try again.");
+/** `cause` is for logs only; it never reaches the response. */
+export const unavailable = (cause?: unknown) =>
+  authError(503, "UNAVAILABLE", "Service temporarily unavailable. Please try again.", undefined, cause);
 
 export function webOrigin() {
   const origin = new URL(process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000");

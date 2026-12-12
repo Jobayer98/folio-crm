@@ -3,7 +3,7 @@ import { createDatabase } from "@folio/database";
 import { eventHandlerFailures, outboxEvents, processedEvents } from "@folio/database/schema/platform";
 import { and, eq, inArray, notExists, sql } from "drizzle-orm";
 import { EventHandlers } from "./events.js";
-import { observeQuery } from "./queries.js";
+import { observers } from "./queries.js";
 import { JobQueues } from "./queues.js";
 
 const BATCH = 100;
@@ -19,7 +19,7 @@ export class RelayDatabase implements OnApplicationShutdown {
   private connection?: ReturnType<typeof createDatabase>;
 
   get db() {
-    this.connection ??= createDatabase(process.env, "relay", observeQuery);
+    this.connection ??= createDatabase(process.env, "relay", observers);
     return this.connection.db;
   }
 
@@ -29,7 +29,7 @@ export class RelayDatabase implements OnApplicationShutdown {
   }
 
   ping() {
-    this.connection ??= createDatabase(process.env, "relay", observeQuery);
+    this.connection ??= createDatabase(process.env, "relay", observers);
     return this.connection.ping();
   }
 
