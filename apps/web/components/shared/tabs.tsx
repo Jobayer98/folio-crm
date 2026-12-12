@@ -1,0 +1,67 @@
+"use client";
+import type { KeyboardEvent } from "react";
+import { cn } from "../../lib/cn";
+
+export interface TabItem<T extends string> {
+  id: T;
+  label: string;
+  /** Shown after the label once known, such as how many tasks wait. */
+  count?: string | undefined;
+}
+
+/**
+ * WAI-ARIA tabs: arrow keys move between them. The panels are the caller's: each needs `role="tabpanel"`, the ID
+ * `{idPrefix}-panel-{id}` and `aria-labelledby="{idPrefix}-tab-{id}"`.
+ */
+export function Tabs<T extends string>({
+  idPrefix,
+  label,
+  tabs,
+  value,
+  onChange,
+}: {
+  idPrefix: string;
+  label: string;
+  tabs: readonly TabItem<T>[];
+  value: T;
+  onChange: (tab: T) => void;
+}) {
+  const onKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const next = tabs[(tabs.findIndex((tab) => tab.id === value) + step + tabs.length) % tabs.length];
+    if (!next) return;
+    onChange(next.id);
+    document.getElementById(`${idPrefix}-tab-${next.id}`)?.focus();
+  };
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-1 border-b border-border-subtle">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          id={`${idPrefix}-tab-${tab.id}`}
+          type="button"
+          role="tab"
+          aria-selected={value === tab.id}
+          aria-controls={`${idPrefix}-panel-${tab.id}`}
+          tabIndex={value === tab.id ? 0 : -1}
+          onKeyDown={onKey}
+          onClick={() => onChange(tab.id)}
+          className={cn(
+            "-mb-px h-10 cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-3 font-sans text-sm font-medium text-ink-muted hover:text-ink",
+            value === tab.id && "border-action text-ink",
+          )}
+        >
+          {tab.label}
+          {tab.count !== undefined && (
+            <>
+              {/* A real space, so the tab is announced as "Unassigned 2". */ " "}
+              <span className="ml-0.5 font-normal text-ink-subtle tabular-nums">{tab.count}</span>
+            </>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}

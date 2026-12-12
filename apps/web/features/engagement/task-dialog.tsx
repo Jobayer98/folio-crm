@@ -155,7 +155,7 @@ export function TaskDialog({
             description: task.description ?? "",
             due: toZonedInput(new Date(task.dueAt), zone),
             priority: task.priority,
-            assignee: task.assigneeMembershipId,
+            assignee: task.assigneeMembershipId ?? "",
           }
         : { title: "", description: "", due: nextHour(zone), priority: "NORMAL", assignee: me?.membershipId ?? "" },
     );
@@ -179,16 +179,19 @@ export function TaskDialog({
     setFields((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
-  const reassigned = Boolean(task && fields.assignee !== task.assigneeMembershipId);
+  const reassigned = Boolean(task && fields.assignee !== (task.assigneeMembershipId ?? ""));
+  // An onboarding task may wait without an assignee (BR-ENG-021), and can be edited while it does.
+  const mayWait = Boolean(task && task.assigneeMembershipId === null);
   // Reassigning cancels what was scheduled, so only reminders added here still count.
   const rows = reassigned ? reminders.filter((row) => !row.id) : reminders;
-  const takesReminders = !task || task.status === "PENDING";
+  // Reminders go to the assignee, so a task without one takes none.
+  const takesReminders = (!task || task.status === "PENDING") && !(mayWait && !fields.assignee);
   const fixedTarget = task ? undefined : target;
   const chooseRecord = !task && !target;
   // The current assignee stays listed when editing, even if the caller could not choose them now.
   const options = [...owners.options];
-  if (task && !options.some((option) => option.value === task.assigneeMembershipId)) {
-    options.unshift({ value: task.assigneeMembershipId, label: task.assigneeName });
+  if (task?.assigneeMembershipId && !options.some((option) => option.value === task.assigneeMembershipId)) {
+    options.unshift({ value: task.assigneeMembershipId, label: task.assigneeName ?? "Unknown member" });
   }
   const fieldProblem = save.error && Object.keys(serverErrors(save.error)).length === 0 ? taskFailure(save.error) : null;
 
@@ -201,7 +204,7 @@ export function TaskDialog({
     if (!description.success) found.description = description.error.issues[0]?.message ?? "Use up to 5,000 characters.";
     const dueAt = fromZonedInput(fields.due, zone);
     if (!dueAt) found.due = dueAtMessage;
-    if (!fields.assignee) found.assignee = "Choose an assignee.";
+    if (!fields.assignee && !mayWait) found.assignee = "Choose an assignee.";
     if (chooseRecord && !record) found.record = "Choose the record this task is about.";
     setErrors(found);
     // A saved reminder left as it is needs no check: it may be due within the minute.
@@ -226,7 +229,7 @@ export function TaskDialog({
         ...(descriptionText !== (task.description ?? "") ? { description: descriptionText || null } : {}),
         ...(Date.parse(dueAt) !== Date.parse(task.dueAt) ? { dueAt } : {}),
         ...(fields.priority !== task.priority ? { priority: fields.priority } : {}),
-        ...(fields.assignee !== task.assigneeMembershipId ? { assigneeMembershipId: fields.assignee } : {}),
+        ...(reassigned ? { assigneeMembershipId: fields.assignee } : {}),
       };
       const edit: TaskEdit = {
         fields: changes,
@@ -322,7 +325,8 @@ export function TaskDialog({
             <SelectField
               id="task-assignee"
               label="Assignee"
-              required
+              required={!mayWait}
+              emptyLabel={mayWait ? "Unassigned" : undefined}
               value={fields.assignee}
               onValueChange={(value) => set("assignee", value)}
               options={options}

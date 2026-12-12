@@ -34,7 +34,7 @@ export function useActivityCommand<I, O>(workspaceId: string, run: (input: I) =>
   });
 }
 
-/** Tasks, soonest due first, 100 at a time: the member's own or one record's. */
+/** Tasks, soonest due first, 100 at a time: the member's own, those nobody has, or one record's. */
 export function useTasks(workspaceId: string, filter: TaskFilter, enabled = true) {
   const { identity } = useSession();
   return useInfiniteQuery({

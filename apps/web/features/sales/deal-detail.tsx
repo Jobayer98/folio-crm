@@ -5,10 +5,11 @@ import { dealContactLimit } from "@folio/contracts/sales";
 import { Archive, ChevronLeft, Ellipsis, Star, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
+import { Tabs, type TabItem } from "../../components/shared/tabs";
 import { Toast } from "../../components/shared/toast";
 import { Fact, RecordColumns } from "../../components/shared/record-layout";
 import { Person } from "../../components/shared/person";
@@ -43,6 +44,10 @@ const formatDay = (day: string) => dateFormat.format(new Date(`${day}T12:00:00Z`
 
 type Action = "edit" | "reassign" | "archive" | "restore" | StageMode;
 type Tab = "overview" | "history";
+const sections: ReadonlyArray<TabItem<Tab>> = [
+  { id: "overview", label: "Overview" },
+  { id: "history", label: "History" },
+];
 
 /**
  * Deal detail: summary and edit, owner, company and contacts with the primary marker, archive and restore, the stage
@@ -209,7 +214,7 @@ export function DealDetail() {
         </div>
       </div>
 
-      <Tabs value={tab} onChange={showTab} />
+      <Tabs idPrefix="deal" label="Deal sections" tabs={sections} value={tab} onChange={showTab} />
 
       {tab === "overview" ? (
         <div id="deal-panel-overview" role="tabpanel" aria-labelledby="deal-tab-overview" className="grid gap-5">
@@ -347,44 +352,6 @@ function StageBadge({ stage }: { stage: Deal["stage"] }) {
       {stageLabel(stage)}
       {stage.archived && " (archived)"}
     </Badge>
-  );
-}
-
-/** Overview and History (WAI-ARIA tabs: arrow keys move between tabs, the URL keeps the choice). */
-function Tabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void }) {
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "overview", label: "Overview" },
-    { id: "history", label: "History" },
-  ];
-  const onKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-    event.preventDefault();
-    const next = value === "overview" ? "history" : "overview";
-    onChange(next);
-    document.getElementById(`deal-tab-${next}`)?.focus();
-  };
-  return (
-    <div role="tablist" aria-label="Deal sections" className="flex gap-1 border-b border-border-subtle">
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          id={`deal-tab-${tab.id}`}
-          type="button"
-          role="tab"
-          aria-selected={value === tab.id}
-          aria-controls={`deal-panel-${tab.id}`}
-          tabIndex={value === tab.id ? 0 : -1}
-          onKeyDown={onKey}
-          onClick={() => onChange(tab.id)}
-          className={cn(
-            "-mb-px h-10 cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-3 font-sans text-sm font-medium text-ink-muted hover:text-ink",
-            value === tab.id && "border-action text-ink",
-          )}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
   );
 }
 

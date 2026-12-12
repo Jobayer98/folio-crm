@@ -6,6 +6,7 @@ import { LoadingStatus } from "../../components/shared/loading-status";
 import { TextSkeleton, times, widthAt } from "../../components/shared/skeletons";
 import { Toast } from "../../components/shared/toast";
 import { Avatar } from "../../components/ui/avatar";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { Skeleton } from "../../components/ui/skeleton";
@@ -21,7 +22,8 @@ const finishedAt = (task: Task) => Date.parse(task.completedAt ?? task.cancelled
 /**
  * A record's Tasks panel (BR-ENG-023, BR-ENG-024): open tasks first, soonest due first, each with its complete checkbox,
  * due time with an Overdue badge, priority and assignee; finished tasks after them, struck through, most recent first.
- * Every task on the record is shown to whoever can see the record (BR-ENG-014) and they may act on it.
+ * Every task on the record is shown to whoever can see the record (BR-ENG-014) and they may act on it; a task without an
+ * assignee only to Owner and Admin (BR-ENG-021).
  */
 export function TasksPanel({ target, targetName }: { target: ActivityTarget; targetName: string }) {
   const workspaceId = useWorkspaceId();
@@ -118,10 +120,14 @@ export function TasksPanel({ target, targetName }: { target: ActivityTarget; tar
                   </span>
                 </div>
                 <span className="flex items-center gap-1">
-                  <span title={task.assigneeName}>
-                    <Avatar name={task.assigneeName} size="xs" />
-                    <span className="sr-only">Assigned to {task.assigneeName}</span>
-                  </span>
+                  {task.assigneeName ? (
+                    <span title={task.assigneeName}>
+                      <Avatar name={task.assigneeName} size="xs" />
+                      <span className="sr-only">Assigned to {task.assigneeName}</span>
+                    </span>
+                  ) : (
+                    <Badge>Unassigned</Badge>
+                  )}
                   {canUpdate && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

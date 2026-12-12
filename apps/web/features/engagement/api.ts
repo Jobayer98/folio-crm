@@ -41,9 +41,10 @@ export type UpdateTaskBody = Omit<Schema["UpdateTaskInput"], "expectedVersion">;
 export type Reminder = Task["reminders"][number];
 export type TaskTransition = "complete" | "cancel" | "reopen";
 
-/** Which tasks a list shows: the member's own (My Tasks) or one record's (its Tasks panel). */
+/** Which tasks a list shows: the member's own (My Tasks), those nobody has, or one record's (its Tasks panel). */
 export type TaskFilter =
   | { assignee: "me"; status?: TaskStatus | undefined; priority?: TaskPriority | undefined }
+  | { unassigned: true; status?: TaskStatus | undefined }
   | { target: ActivityTarget; status?: TaskStatus | undefined };
 
 const tasks = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/tasks`;
@@ -55,6 +56,8 @@ export const tasksApi = {
     if ("assignee" in filter) {
       params.set("assignee", filter.assignee);
       if (filter.priority) params.set("priority", filter.priority);
+    } else if ("unassigned" in filter) {
+      params.set("unassigned", "true");
     } else {
       params.set("targetType", filter.target.type);
       params.set("targetId", filter.target.id);
