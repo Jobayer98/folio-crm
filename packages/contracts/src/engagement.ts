@@ -172,11 +172,12 @@ export const taskTransitionInput = z.strictObject({ expectedVersion: version });
 
 /**
  * `listTasks` query string. `assignee` is `me` or a membership ID; a target is named by both `targetType` and
- * `targetId` or by neither. Soonest due first.
+ * `targetId` or by neither. `unassigned=true` lists the onboarding tasks nobody has yet. Soonest due first.
  */
 export const listTasksQuery = z
   .strictObject({
     assignee: z.union([z.literal("me"), uuid("Use me or a member ID.")], { error: "Use me or a member ID." }).optional(),
+    unassigned: z.literal("true", { error: "Use true or leave it out." }).optional(),
     status: z.enum(taskStatuses, { error: "Choose pending, completed or cancelled." }).optional(),
     priority: priority.optional(),
     dueFrom: z.iso.datetime({ offset: true, error: "Enter a date and time." }).optional(),
@@ -189,6 +190,10 @@ export const listTasksQuery = z
   .refine((query) => (query.targetType === undefined) === (query.targetId === undefined), {
     message: "Name both the record type and the record.",
     path: ["targetId"],
+  })
+  .refine((query) => !(query.unassigned && query.assignee), {
+    message: "Ask for unassigned tasks or for one member's, not both.",
+    path: ["unassigned"],
   })
   .refine((query) => !(query.dueFrom && query.dueTo && Date.parse(query.dueFrom) > Date.parse(query.dueTo)), {
     message: "The start must not be after the end.",

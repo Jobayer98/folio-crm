@@ -91,6 +91,8 @@ export const activities = pgTable(
 export const taskPriorities = ["LOW", "NORMAL", "HIGH"] as const;
 export const taskStatuses = ["PENDING", "COMPLETED", "CANCELLED"] as const;
 
+export const taskSources = ["MANUAL", "ONBOARDING"] as const;
+
 export const tasks = pgTable(
   "tasks",
   {
@@ -109,9 +111,13 @@ export const tasks = pgTable(
     contactId: uuid("contact_id"),
     companyId: uuid("company_id"),
     dealId: uuid("deal_id"),
-    assigneeMembershipId: uuid("assignee_membership_id").notNull(),
+    // Null only while an onboarding task waits for someone to assign it (BR-ENG-021).
+    assigneeMembershipId: uuid("assignee_membership_id"),
     // Null only for tasks the system creates.
     createdByMembershipId: uuid("created_by_membership_id"),
+    source: text("source", { enum: taskSources }).notNull().default("MANUAL"),
+    // The won deal an onboarding task came from.
+    sourceDealId: uuid("source_deal_id"),
     version: integer("version").notNull().default(1),
     createdAt: instant("created_at").defaultNow().notNull(),
     updatedAt: instant("updated_at").defaultNow().notNull(),
@@ -150,6 +156,16 @@ export const tasks = pgTable(
     }).onDelete("restrict"),
     // BR-ENG-001: exactly one target, in the task's own workspace (the composite keys above).
     check("tasks_one_target", sql`num_nonnulls(${t.leadId}, ${t.contactId}, ${t.companyId}, ${t.dealId}) = 1`),
+    // BR-ENG-003: at most one onboarding task for each deal, ever.
+    unique("tasks_source_deal").on(t.workspaceId, t.sourceDealId),
+    foreignKey({
+      name: "tasks_source_deal_fk",
+      columns: [t.workspaceId, t.sourceDealId],
+      foreignColumns: [deals.workspaceId, deals.id],
+    }).onDelete("restrict"),
+    check("tasks_source", sql`${t.source} in ('MANUAL', 'ONBOARDING')`),
+    check("tasks_source_deal_set", sql`(${t.source} = 'ONBOARDING') = (${t.sourceDealId} is not null)`),
+    check("tasks_assignee_set", sql`${t.assigneeMembershipId} is not null or ${t.source} = 'ONBOARDING'`),
     check("tasks_priority", sql`${t.priority} in ('LOW', 'NORMAL', 'HIGH')`),
     check("tasks_status", sql`${t.status} in ('PENDING', 'COMPLETED', 'CANCELLED')`),
     // Each finishing time is set exactly while the task has that status.
