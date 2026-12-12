@@ -44,6 +44,7 @@ test("TC-ENG-006 unassigned onboarding tasks in Chromium", async (t) => {
   };
   const late = await waiting("Tote bag <b>reorder</b>", "-2 days");
   await waiting("Warehouse signage kit", "5 days");
+  const open = await make("deals", { title: "Spring catalogue", amount: "900", pipelineId: pipeline.id, stageId: pipeline.stages[0].id, ownerMembershipId: ownerId });
   const web = await startWeb(new URL(await app.getUrl()).port);
   cleanup.push(() => web.close());
   process.env.WEB_ORIGIN = web.origin;
@@ -121,6 +122,23 @@ test("TC-ENG-006 unassigned onboarding tasks in Chromium", async (t) => {
   await edit.getByRole("button", { name: "Save task" }).click();
   await edit.waitFor({ state: "detached" });
   assert.deepEqual((await admin.query("select title, assignee_membership_id from tasks where id = $1", [other.id])).rows, [{ title: "Welcome call", assignee_membership_id: null }]);
+
+  // A deal won while its page is open: the worker adds the onboarding task a moment later, and the panel shows it.
+  await page.goto(`${web.origin}/w/${ws.id}/deals/${open.id}`);
+  await tasks.getByText("No open tasks").waitFor();
+  assert.equal(await page.getByText("SY", { exact: true }).count(), 0, "\"(you)\" gives no initial");
+  assert.ok((await page.getByText("SL", { exact: true }).count()) >= 2, "the account menu and the deal's owner");
+  await page.getByRole("button", { name: "Close…" }).click();
+  const closing = page.getByRole("dialog", { name: "Close deal" });
+  await closing.getByRole("radio", { name: /Won/ }).click();
+  await closing.getByRole("button", { name: "Close deal" }).click();
+  await closing.waitFor({ state: "detached" });
+  const { rows: [added] } = await admin.query(
+    "insert into tasks (workspace_id, title, due_at, deal_id, source, source_deal_id, assignee_membership_id) values ($1, 'Onboard: Spring catalogue', now() + interval '7 days', $2, 'ONBOARDING', $2, $3) returning id",
+    [ws.id, open.id, ownerId],
+  );
+  await tasks.getByText("Onboard: Spring catalogue", { exact: true }).waitFor({ timeout: 10_000 });
+  await admin.query("delete from tasks where id = $1", [added.id]);
 
   // Phone width, then a failed first load, then nothing left to assign.
   await page.setViewportSize({ width: 320, height: 800 });

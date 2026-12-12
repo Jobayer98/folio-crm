@@ -5,7 +5,8 @@ import { Badge } from "../ui/badge";
 export function Person({ name }: { name: string }) {
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-2 align-middle">
-      <Avatar name={name} size="xs" />
+      {/* Callers add "(you)" for the reader; it is not part of the name. */}
+      <Avatar name={name.replace(/ \(you\)$/, "")} size="xs" />
       <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
     </span>
   );

@@ -254,7 +254,7 @@ export function DealDetail() {
                     <Fact label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Fact>
                   </dl>
                 </section>
-                {can("tasks.read") && <TasksPanel target={{ type: "deal", id: data.id }} targetName={data.title} />}
+                {can("tasks.read") && <TasksPanel target={{ type: "deal", id: data.id }} targetName={data.title} wonAt={data.stage.category === "WON" ? data.closedAt : null} />}
                 <DealContacts workspaceId={workspaceId} deal={data} canEdit={can("deals.update")} onToast={setToast} />
               </>
             }

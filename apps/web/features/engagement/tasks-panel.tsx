@@ -1,6 +1,6 @@
 "use client";
 import { Ellipsis, ListChecks, Plus } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { TextSkeleton, times, widthAt } from "../../components/shared/skeletons";
@@ -17,19 +17,31 @@ import { useTaskCommand, useTasks } from "./queries";
 import { TaskDialog, taskFailure } from "./task-dialog";
 import { PriorityBadge, TaskCheck, TaskWhen, useNow } from "./task-parts";
 
+/** The worker picks up new events every second. */
+const WORKER_DELAY_MS = 2_500;
 const finishedAt = (task: Task) => Date.parse(task.completedAt ?? task.cancelledAt ?? task.updatedAt);
 
 /**
  * A record's Tasks panel (BR-ENG-023, BR-ENG-024): open tasks first, soonest due first, each with its complete checkbox,
  * due time with an Overdue badge, priority and assignee; finished tasks after them, struck through, most recent first.
  * Every task on the record is shown to whoever can see the record (BR-ENG-014) and they may act on it; a task without an
- * assignee only to Owner and Admin (BR-ENG-021).
+ * assignee only to Owner and Admin (BR-ENG-021). When `wonAt` changes while the page is open, the list is read once
+ * more a moment later, because the worker adds the deal's onboarding task after the close (BR-ENG-020).
  */
-export function TasksPanel({ target, targetName }: { target: ActivityTarget; targetName: string }) {
+export function TasksPanel({ target, targetName, wonAt = null }: { target: ActivityTarget; targetName: string; wonAt?: string | null }) {
   const workspaceId = useWorkspaceId();
   const membership = useMembership(workspaceId);
   const settings = useWorkspaceSettings(workspaceId);
   const list = useTasks(workspaceId, { target });
+  const { refetch } = list;
+  const seenWonAt = useRef(wonAt);
+  useEffect(() => {
+    if (wonAt === seenWonAt.current) return;
+    seenWonAt.current = wonAt;
+    if (!wonAt) return;
+    const timer = setTimeout(() => void refetch(), WORKER_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [wonAt, refetch]);
   const now = useNow();
   const [toast, setToast] = useState<string | null>(null);
   const dismiss = useCallback(() => setToast(null), []);
