@@ -1,11 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { CreateTaskInput, ListTasksQuery, TaskPriority, TaskStatus, UpdateTaskInput } from "@folio/contracts/engagement";
-import { tasks } from "@folio/database/schema/engagement";
+import { maxReminders, type CreateTaskInput, type ListTasksQuery, type TaskPriority, type TaskStatus, type UpdateTaskInput } from "@folio/contracts/engagement";
+import { reminders, tasks } from "@folio/database/schema/engagement";
 import { and, asc, eq, gte, lte, or, sql } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, memberActor, resolveActor, visibilityScope, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
+import { assertRemindAt, cancelScheduled, remindersOf, scheduleReminder, type ReminderView } from "./reminders.js";
 import { assertTargetVisible, describeTargets, targetColumns, targetOf, type RecordTarget, type TargetNames } from "./targets.js";
 
 const DEFAULT_PAGE = 25;
@@ -27,6 +28,8 @@ export interface TaskView {
   assigneeName: string;
   createdByMembershipId: string | null;
   createdByName: string | null;
+  /** Every Scheduled reminder and the most recent others, soonest first. */
+  reminders: ReminderView[];
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -90,14 +93,22 @@ const transitions: Record<Transition, { from: readonly TaskStatus[]; to: TaskSta
 const versionConflict = () => apiError(409, "VERSION_CONFLICT", "This task changed since you loaded it. Reload and try again.");
 const assigneeNotAllowed = (message: string) =>
   apiError(400, "ASSIGNEE_NOT_ALLOWED", message, { assigneeMembershipId: message });
+const reminderClosed = () => apiError(409, "INVALID_TRANSITION", "This reminder was already sent or cancelled.");
 const member = (caller: ActorContext): AuditActor => ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId });
 
+/** What a task is shown with besides its row: its record's name and its reminders. */
+interface Surroundings {
+  names: TargetNames;
+  reminders: Map<string, ReminderView[]>;
+}
+
 /**
- * Tasks (Engagement). Every statement runs in the workspace's unit of work, so RLS confines it to that workspace. A task
+ * Tasks and their reminders (Engagement). Every statement runs in the workspace's unit of work, so RLS confines it to that workspace. A task
  * is visible to its assignee and to anyone who can see its target (BR-ENG-014); anyone else finds it missing (404).
  * Edit rights on every target record follow its visibility (Own, Scope, All), so whoever sees a task may edit,
  * complete, cancel and reopen it. Assignees follow BR-ENG-013. Nobody deletes a task. Every change writes its audit
  * entry in the same transaction, with descriptions recorded as changed without their text.
+ * Reminder changes take the task's row lock first, so they cannot cross a completion, a reassignment or each other.
  */
 @Injectable()
 export class Tasks {
@@ -125,7 +136,7 @@ export class Tasks {
       targetId: target?.id,
     });
     const position = query.cursor ? decodeCursor(query.cursor, actor.workspaceId, filter, isInstant) : undefined;
-    const { rows, names } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+    const { rows, around } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       if (target) {
         await assertTargetVisible(tx, actor, target);
       } else if (assignee !== actor.membershipId && !(await visibilityScope(tx, actor)).all) {
@@ -159,33 +170,34 @@ export class Tasks {
         .orderBy(asc(tasks.dueAt), asc(tasks.id))
         .limit(limit + 1)) as Array<TaskRow & { position: string }>;
       const page = rows.slice(0, limit);
-      return { rows, names: await describeTargets(tx, actor, page.map(targetOf)) };
+      return { rows, around: await this.surroundings(tx, actor, page) };
     });
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     return {
-      data: await this.views(actor, page, names),
+      data: await this.views(actor, page, around),
       nextCursor: rows.length > limit && last ? encodeCursor(actor.workspaceId, filter, { value: last.position, id: last.id }) : null,
     };
   }
 
   async get(actor: ActorContext, taskId: string) {
-    const { row, names } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+    const { row, around } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const [row] = (await tx
         .select(columns)
         .from(tasks)
         .where(and(eq(tasks.workspaceId, actor.workspaceId), eq(tasks.id, taskId)))) as TaskRow[];
       if (!row) throw notFound();
-      const names = await describeTargets(tx, actor, [targetOf(row)]);
-      if (!this.visibleTo(actor, row, names)) throw notFound();
-      return { row, names };
+      const around = await this.surroundings(tx, actor, [row]);
+      if (!this.visibleTo(actor, row, around.names)) throw notFound();
+      return { row, around };
     });
-    return { data: (await this.views(actor, [row], names))[0] };
+    return { data: (await this.views(actor, [row], around))[0] };
   }
 
-  /** REQ-ENG-004: a Pending task on one record the caller can see, assigned per BR-ENG-013. */
+  /** A Pending task on one record the caller can see, assigned per BR-ENG-013, saved together with its reminders. */
   async create(actor: ActorContext, input: CreateTaskInput) {
-    const { row, names } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+    for (const remindAt of input.reminders ?? []) assertRemindAt(remindAt, "reminders");
+    const { row, around } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       await assertTargetVisible(tx, caller, input.target);
       const assignee = input.assigneeMembershipId ?? caller.membershipId;
@@ -213,14 +225,15 @@ export class Tasks {
       };
       if (created.description !== null) changes.description = { changed: true };
       await append(tx, member(caller), { action: "task.created", entityType: "task", entityId: created.id, changes });
-      return { row: created, names: await describeTargets(tx, caller, [input.target]) };
+      for (const remindAt of input.reminders ?? []) await scheduleReminder(tx, member(caller), created.id, remindAt);
+      return { row: created, around: await this.surroundings(tx, caller, [created]) };
     });
-    return { data: (await this.views(actor, [row], names))[0] };
+    return { data: (await this.views(actor, [row], around))[0] };
   }
 
   /** REQ-ENG-005: field edits and reassignment, each audited as its own action. */
   async update(actor: ActorContext, taskId: string, input: UpdateTaskInput) {
-    const { row, names } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+    const { row, around } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       const current = await this.lockVisible(tx, caller, taskId);
       if (current.version !== input.expectedVersion) throw versionConflict();
@@ -234,8 +247,7 @@ export class Tasks {
           ? input.assigneeMembershipId
           : undefined;
       if (reassignTo) await this.assertAssignable(tx, caller, reassignTo, targetOf(current));
-      const target = targetOf(current);
-      if (Object.keys(next).length === 0 && !reassignTo) return { row: current, names: await describeTargets(tx, caller, [target]) };
+      if (Object.keys(next).length === 0 && !reassignTo) return { row: current, around: await this.surroundings(tx, caller, [current]) };
       const [updated] = (await tx
         .update(tasks)
         .set({
@@ -262,16 +274,17 @@ export class Tasks {
           entityId: current.id,
           changes: { assigneeMembershipId: { old: current.assigneeMembershipId, new: reassignTo } },
         });
+        await cancelScheduled(tx, member(caller), current.id, "reassigned");
       }
-      return { row: updated, names: await describeTargets(tx, caller, [target]) };
+      return { row: updated, around: await this.surroundings(tx, caller, [updated]) };
     });
-    return { data: (await this.views(actor, [row], names))[0] };
+    return { data: (await this.views(actor, [row], around))[0] };
   }
 
   /** Complete, cancel or reopen (BR-ENG-016); any other move is 409 INVALID_TRANSITION. Completing logs no activity. */
   async transition(actor: ActorContext, taskId: string, expectedVersion: number, kind: Transition) {
     const rule = transitions[kind];
-    const { row, names } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+    const { row, around } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       const current = await this.lockVisible(tx, caller, taskId);
       if (current.version !== expectedVersion) throw versionConflict();
@@ -294,9 +307,106 @@ export class Tasks {
         entityId: current.id,
         changes: { status: { old: current.status, new: updated.status } },
       });
-      return { row: updated, names: await describeTargets(tx, caller, [targetOf(updated)]) };
+      // BR-ENG-017: reopening finds none Scheduled, and restores none (BR-ENG-016).
+      if (rule.to !== "PENDING") await cancelScheduled(tx, member(caller), current.id, "task_finished");
+      return { row: updated, around: await this.surroundings(tx, caller, [updated]) };
     });
-    return { data: (await this.views(actor, [row], names))[0] };
+    return { data: (await this.views(actor, [row], around))[0] };
+  }
+
+  /** One more reminder on a Pending task, at most five Scheduled at a time (BR-ENG-017). */
+  addReminder(actor: ActorContext, taskId: string, input: { expectedVersion: number; remindAt: string }) {
+    return this.changeReminders(actor, taskId, input.expectedVersion, async (tx, caller, task) => {
+      if (task.status !== "PENDING") throw apiError(409, "TASK_NOT_PENDING", "Reopen this task to add a reminder.");
+      assertRemindAt(input.remindAt, "remindAt");
+      const [held] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(reminders)
+        .where(and(eq(reminders.workspaceId, caller.workspaceId), eq(reminders.taskId, task.id), eq(reminders.status, "SCHEDULED")));
+      if ((held?.count ?? 0) >= maxReminders) {
+        throw apiError(409, "LIMIT_REACHED", `A task can have up to ${maxReminders} scheduled reminders.`);
+      }
+      await scheduleReminder(tx, member(caller), task.id, input.remindAt);
+      return true;
+    });
+  }
+
+  /** Moves a Scheduled reminder; its new generation makes any delivery planned for the old time do nothing. */
+  rescheduleReminder(actor: ActorContext, taskId: string, reminderId: string, input: { expectedVersion: number; remindAt: string }) {
+    return this.changeReminders(actor, taskId, input.expectedVersion, async (tx, caller, task) => {
+      const current = await this.lockReminder(tx, caller, task.id, reminderId);
+      if (current.status !== "SCHEDULED") throw reminderClosed();
+      const remindAt = new Date(input.remindAt);
+      if (remindAt.getTime() === current.remindAt.getTime()) return false;
+      assertRemindAt(input.remindAt, "remindAt");
+      await tx
+        .update(reminders)
+        .set({ remindAt, generation: current.generation + 1, attempts: 0, updatedAt: sql`statement_timestamp()` })
+        .where(eq(reminders.id, current.id));
+      await append(tx, member(caller), {
+        action: "reminder.rescheduled",
+        entityType: "reminder",
+        entityId: current.id,
+        changes: { taskId: task.id, remindAt: { old: current.remindAt.toISOString(), new: remindAt.toISOString() } },
+      });
+      return true;
+    });
+  }
+
+  cancelReminder(actor: ActorContext, taskId: string, reminderId: string, expectedVersion: number) {
+    return this.changeReminders(actor, taskId, expectedVersion, async (tx, caller, task) => {
+      const current = await this.lockReminder(tx, caller, task.id, reminderId);
+      if (current.status !== "SCHEDULED") throw reminderClosed();
+      await cancelScheduled(tx, member(caller), task.id, "member", current.id);
+      return true;
+    });
+  }
+
+  /**
+   * Runs one reminder change under the task's row lock and its optimistic version. `change` returns whether anything
+   * changed; if so the task gets its next version.
+   */
+  private async changeReminders(
+    actor: ActorContext,
+    taskId: string,
+    expectedVersion: number,
+    change: (tx: Transaction, caller: ActorContext, task: TaskRow) => Promise<boolean>,
+  ) {
+    const { row, around } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await this.caller(tx, actor);
+      const current = await this.lockVisible(tx, caller, taskId);
+      if (current.version !== expectedVersion) throw versionConflict();
+      let row = current;
+      if (await change(tx, caller, current)) {
+        const [updated] = (await tx
+          .update(tasks)
+          .set({ version: current.version + 1, updatedAt: sql`statement_timestamp()` })
+          .where(eq(tasks.id, current.id))
+          .returning(columns)) as TaskRow[];
+        if (!updated) throw notFound();
+        row = updated;
+      }
+      return { row, around: await this.surroundings(tx, caller, [row]) };
+    });
+    return { data: (await this.views(actor, [row], around))[0] };
+  }
+
+  /** Locks a reminder of this task, or 404. */
+  private async lockReminder(tx: Transaction, caller: ActorContext, taskId: string, reminderId: string) {
+    const [row] = await tx
+      .select({ id: reminders.id, remindAt: reminders.remindAt, generation: reminders.generation, status: reminders.status })
+      .from(reminders)
+      .where(and(eq(reminders.workspaceId, caller.workspaceId), eq(reminders.taskId, taskId), eq(reminders.id, reminderId)))
+      .for("update");
+    if (!row) throw notFound();
+    return row;
+  }
+
+  private async surroundings(tx: Transaction, actor: ActorContext, rows: TaskRow[]): Promise<Surroundings> {
+    return {
+      names: await describeTargets(tx, actor, rows.map(targetOf)),
+      reminders: await remindersOf(tx, actor.workspaceId, rows.map((row) => row.id)),
+    };
   }
 
   /**
@@ -345,7 +455,7 @@ export class Tasks {
     return row;
   }
 
-  private async views(actor: ActorContext, rows: TaskRow[], names: TargetNames): Promise<TaskView[]> {
+  private async views(actor: ActorContext, rows: TaskRow[], around: Surroundings): Promise<TaskView[]> {
     const people = await this.members.describeMembers(
       actor,
       rows.flatMap((row) => [row.assigneeMembershipId, ...(row.createdByMembershipId ? [row.createdByMembershipId] : [])]),
@@ -362,11 +472,12 @@ export class Tasks {
         completedAt: row.completedAt ? row.completedAt.toISOString() : null,
         cancelledAt: row.cancelledAt ? row.cancelledAt.toISOString() : null,
         target,
-        targetName: names.nameOf(target),
+        targetName: around.names.nameOf(target),
         assigneeMembershipId: row.assigneeMembershipId,
         assigneeName: people.get(row.assigneeMembershipId)?.name ?? "Unknown member",
         createdByMembershipId: row.createdByMembershipId,
         createdByName: row.createdByMembershipId ? (people.get(row.createdByMembershipId)?.name ?? "Unknown member") : null,
+        reminders: around.reminders.get(row.id) ?? [],
         version: row.version,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),

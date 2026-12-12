@@ -3,9 +3,11 @@ import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOp
 import {
   activityTargetTypes,
   archiveActivityQuery,
+  cancelReminderQuery,
   createTaskInput,
   listTasksQuery,
   logActivityInput,
+  reminderInput,
   taskPriorities,
   taskStatuses,
   taskTransitionInput,
@@ -22,6 +24,7 @@ import {
   ActivityResponse,
   CreateTaskInput,
   LogActivityInput,
+  ReminderInput,
   TaskListResponse,
   TaskResponse,
   TaskTransitionInput,
@@ -31,7 +34,7 @@ import {
 } from "./types.js";
 
 /**
- * Activities, record timelines and tasks. Every route runs the workspace pipeline first (authentication, active
+ * Activities, record timelines, tasks and reminders. Every route runs the workspace pipeline first (authentication, active
  * membership, role permission); the services recheck rights under their transaction and enforce target visibility,
  * authorship, task visibility and the assignee policy.
  */
@@ -221,6 +224,64 @@ export class EngagementController {
   @errors(400, 401, 403, 404, 409, 413, 503)
   reopenTask(@Req() req: Request) {
     return this.transition(req, "reopen");
+  }
+
+  @Post("tasks/:taskId/reminders")
+  @RequirePermission("tasks.update")
+  @commandOperation()
+  @uuidParam("taskId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "addReminder", summary: "Add a reminder to a task" })
+  @ApiBody({ type: ReminderInput })
+  @ApiCreatedResponse({ type: TaskResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  addReminder(@Req() req: Request) {
+    const taskId = pathId(req, "taskId", "task");
+    noQuery(req);
+    const input = reminderInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.tasks.addReminder(actorOf(req), taskId, input.data);
+  }
+
+  @Patch("tasks/:taskId/reminders/:reminderId")
+  @RequirePermission("tasks.update")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("reminderId")
+  @uuidParam("taskId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "rescheduleReminder", summary: "Move a reminder to another time" })
+  @ApiBody({ type: ReminderInput })
+  @ApiOkResponse({ type: TaskResponse })
+  @errors(400, 401, 403, 404, 409, 413, 503)
+  rescheduleReminder(@Req() req: Request) {
+    const taskId = pathId(req, "taskId", "task");
+    const reminderId = pathId(req, "reminderId", "reminder");
+    noQuery(req);
+    const input = reminderInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.tasks.rescheduleReminder(actorOf(req), taskId, reminderId, input.data);
+  }
+
+  @Delete("tasks/:taskId/reminders/:reminderId")
+  @RequirePermission("tasks.update")
+  @AcceptsCommandQuery("expectedVersion")
+  @HttpCode(200)
+  @commandOperation()
+  @ApiQuery({ name: "expectedVersion", required: true, schema: { type: "integer", minimum: 1, maximum: 2147483647 } })
+  @uuidParam("reminderId")
+  @uuidParam("taskId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "cancelReminder", summary: "Cancel a reminder" })
+  @ApiOkResponse({ type: TaskResponse })
+  @errors(400, 401, 403, 404, 409, 503)
+  cancelReminder(@Req() req: Request) {
+    const taskId = pathId(req, "taskId", "task");
+    const reminderId = pathId(req, "reminderId", "reminder");
+    const query = cancelReminderQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    noBody(req);
+    return this.tasks.cancelReminder(actorOf(req), taskId, reminderId, query.data.expectedVersion);
   }
 
   private transition(req: Request, kind: "complete" | "cancel" | "reopen") {

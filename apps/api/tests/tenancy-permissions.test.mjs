@@ -264,8 +264,8 @@ test("TC-ENG-007 every Engagement route declares permissions that exist in the t
     }
   }
   assert.deepEqual(declared.sort(), [
-    "archive:activities.archive?expectedVersion", "cancelTask:tasks.update", "completeTask:tasks.update", "createTask:tasks.create",
-    "getTask:tasks.read", "listTasks:tasks.read", "log:activities.log", "reopenTask:tasks.update", "timeline:activities.read",
+    "addReminder:tasks.update", "archive:activities.archive?expectedVersion", "cancelReminder:tasks.update?expectedVersion", "cancelTask:tasks.update", "completeTask:tasks.update", "createTask:tasks.create",
+    "getTask:tasks.read", "listTasks:tasks.read", "log:activities.log", "reopenTask:tasks.update", "rescheduleReminder:tasks.update", "timeline:activities.read",
     "update:activities.update", "updateTask:tasks.update",
   ]);
 });

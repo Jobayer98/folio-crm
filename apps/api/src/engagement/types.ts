@@ -1,4 +1,4 @@
-import { activityTargetTypes, activityTypes, taskPriorities, taskStatuses } from "@folio/contracts/engagement";
+import { activityTargetTypes, activityTypes, reminderCancelReasons, reminderStatuses, taskPriorities, taskStatuses } from "@folio/contracts/engagement";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 // Swagger mirrors of docs/openapi/modules/engagement/schemas.yaml for the migration bridge (pnpm api:check).
@@ -57,6 +57,13 @@ export class UpdateActivityInput {
 
 const title = { type: String, minLength: 1, maxLength: 200 } as const;
 const priority = { type: String, enum: [...taskPriorities] } as const;
+export class Reminder {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(instant) remindAt!: string;
+  @ApiProperty({ type: String, enum: [...reminderStatuses] }) status!: string;
+  @ApiProperty({ type: String, nullable: true, enum: [...reminderCancelReasons, null] }) cancelReason!: string | null;
+  @ApiProperty(nullableInstant) sentAt!: string | null;
+}
 export class Task {
   @ApiProperty(uuid) id!: string;
   @ApiProperty(title) title!: string;
@@ -72,6 +79,7 @@ export class Task {
   @ApiProperty({ type: String, maxLength: 200 }) assigneeName!: string;
   @ApiProperty({ type: String, format: "uuid", nullable: true }) createdByMembershipId!: string | null;
   @ApiProperty({ type: String, nullable: true, maxLength: 200 }) createdByName!: string | null;
+  @ApiProperty({ type: [Reminder], maxItems: 20 }) reminders!: Reminder[];
   @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
   @ApiProperty(instant) createdAt!: string;
   @ApiProperty(instant) updatedAt!: string;
@@ -90,6 +98,7 @@ export class CreateTaskInput {
   @ApiPropertyOptional(priority) priority?: string;
   @ApiPropertyOptional(uuid) assigneeMembershipId?: string;
   @ApiProperty({ type: ActivityTarget }) target!: ActivityTarget;
+  @ApiPropertyOptional({ type: "array", maxItems: 5, items: { type: "string", format: "date-time" } }) reminders?: string[];
 }
 export class UpdateTaskInput {
   @ApiProperty(version) expectedVersion!: number;
@@ -101,4 +110,8 @@ export class UpdateTaskInput {
 }
 export class TaskTransitionInput {
   @ApiProperty(version) expectedVersion!: number;
+}
+export class ReminderInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty(instant) remindAt!: string;
 }

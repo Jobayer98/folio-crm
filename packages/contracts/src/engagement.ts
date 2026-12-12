@@ -111,6 +111,34 @@ const title = requiredText(200, "a title");
 const dueAt = z.iso.datetime({ offset: true, error: dueAtMessage });
 const assigneeMembershipId = uuid("Choose an assignee.");
 
+// Reminders (BR-ENG-017). The clock decides the limits, so the API applies them; forms use the same function.
+
+export const reminderStatuses = ["SCHEDULED", "SENT", "CANCELLED", "FAILED"] as const;
+export type ReminderStatus = (typeof reminderStatuses)[number];
+export const reminderCancelReasons = ["member", "reassigned", "task_finished", "assignee_inactive", "target_not_visible"] as const;
+export type ReminderCancelReason = (typeof reminderCancelReasons)[number];
+/** BR-ENG-017: a task holds at most this many Scheduled reminders. */
+export const maxReminders = 5;
+export const remindAtMessage = "Enter a date and time for the reminder.";
+export const remindTooSoonMessage = "Choose a time at least 1 minute from now.";
+export const remindTooLateMessage = "Choose a time within the next year.";
+
+/** What is wrong with a reminder time at `now`, or null: at least 1 minute and at most 1 calendar year ahead. */
+export function remindAtProblem(remindAt: Date, now: Date): string | null {
+  if (remindAt.getTime() < now.getTime() + 60_000) return remindTooSoonMessage;
+  const latest = new Date(now);
+  latest.setUTCFullYear(latest.getUTCFullYear() + 1);
+  return remindAt.getTime() > latest.getTime() ? remindTooLateMessage : null;
+}
+
+const remindAt = z.iso.datetime({ offset: true, error: remindAtMessage });
+
+/** `addReminder` and `rescheduleReminder`; expectedVersion is the task's version. */
+export const reminderInput = z.strictObject({ expectedVersion: version, remindAt });
+
+/** `cancelReminder` query string; expectedVersion is the task's version. */
+export const cancelReminderQuery = archiveCompanyQuery;
+
 /** Single-field rules for inline validation in the task dialog. */
 export const taskFieldRules = { title, description };
 
@@ -122,6 +150,7 @@ export const createTaskInput = z.strictObject({
   priority: priority.optional(),
   assigneeMembershipId: assigneeMembershipId.optional(),
   target,
+  reminders: z.array(remindAt).max(maxReminders, `Add up to ${maxReminders} reminders.`).optional(),
 });
 export type CreateTaskInput = z.infer<typeof createTaskInput>;
 
