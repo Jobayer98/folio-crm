@@ -1,5 +1,5 @@
 import { auditLogs } from "@folio/database/schema/audit";
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { endOfDay, startOfDay, type Transaction } from "../platform/public.js";
 
 /** Where a page ended: the entry's time with microseconds, then its ID. */
@@ -48,7 +48,8 @@ export async function listEntries(tx: Transaction, workspaceId: string, filter: 
         position ? sql`(${auditLogs.occurredAt}, ${auditLogs.id}) < (${position.at}::timestamptz, ${position.id}::uuid)` : undefined,
       ),
     )
-    .orderBy(desc(auditLogs.occurredAt), desc(auditLogs.id))
+    // Word for word the order of the index. A plain "desc" means nulls first, and every entry would be read and sorted.
+    .orderBy(sql`${auditLogs.occurredAt} desc nulls last`, sql`${auditLogs.id} desc nulls last`)
     .limit(limit + 1);
   const page = rows.slice(0, limit);
   const last = page.at(-1);

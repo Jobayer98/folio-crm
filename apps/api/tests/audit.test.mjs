@@ -2,7 +2,9 @@ import "reflect-metadata";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { drizzle } from "drizzle-orm/pg-proxy";
 import { createApp } from "../dist/app.js";
+import { listEntries } from "../dist/audit/list.js";
 import { client, startStack } from "./stack.mjs";
 
 const AUDIT = "/api/v1/workspaces/{workspaceId}/audit";
@@ -122,6 +124,29 @@ test("TC-AUD-004 the audit log", async (t) => {
     assert.equal(entry.actor.membershipId, repId);
     assert.equal(entry.changes.name, "<b>Harbor</b>");
     assert.equal(entry.requestId, res.headers.get("x-request-id"));
+  });
+
+  await t.test("a page is read from the index in its order, so its cost does not grow with the log", async () => {
+    let asked;
+    const listener = drizzle(async (text, params) => {
+      asked = { text, params };
+      return { rows: [] };
+    });
+    const at = { at: "2026-05-01T00:00:00.000000Z", id: randomUUID() };
+    for (const position of [undefined, at]) {
+      await listEntries(listener, ws.id, { timezone: "UTC" }, 25, position);
+      await admin.query("begin");
+      try {
+        // The test's log is small, so a full read would be chosen for that alone. A sort would still be needed if the
+        // index had another order than the query.
+        await admin.query("set local enable_seqscan = off; set local enable_bitmapscan = off");
+        const plan = (await admin.query(`explain ${asked.text}`, asked.params)).rows.map((row) => row["QUERY PLAN"]).join("\n");
+        assert.match(plan, /Index Scan using audit_logs_recent/);
+        assert.doesNotMatch(plan, /Sort/);
+      } finally {
+        await admin.query("rollback");
+      }
+    }
   });
 
   await t.test("parameters that cannot be used", async () => {
