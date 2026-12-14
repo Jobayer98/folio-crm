@@ -1,0 +1,40 @@
+/* Dark theme: the same token names as ../../assets/tokens.css, so every component follows without changes.
+   Only colours change; nothing here may affect layout. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #131418;
+  --surface: #191b20;
+  --sunken: #25272e;
+  --hover: #22242b;
+  --line: #2b2e36;
+  --line-strong: #6a6f7d;
+  --ink: #edeef2;
+  --ink-2: #bcbfc9;
+  --ink-3: #969aa7;
+  --ink-inverse: #fcfdff;
+  --accent: #3d66dd;
+  --accent-hover: #4a73e8;
+  --accent-active: #3459c4;
+  --accent-tint: #1d2846;
+  --accent-ink: #adc2ff;
+  --info: #6fc6d8;    --info-tint: #14303a;
+  --success: #6fd0a6; --success-tint: #14321f;
+  --warning: #e6b566; --warning-tint: #37290f;
+  --danger: #f0929b;  --danger-tint: #3d1a1f;
+  --neutral-tint: #272a31;
+  --focus: #8fb0f2;
+  --scrim: rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.45);
+}
+:root[data-theme="dark"] a { color: var(--accent-ink); }
+:root[data-theme="dark"] .btn-primary,
+:root[data-theme="dark"] .btn-primary:hover { color: var(--ink-inverse); }
+:root[data-theme="dark"] .btn-danger { background: #b8333f; color: #fff; }
+:root[data-theme="dark"] .toast { background: #edeef2; color: #16171b; }
+
+/* The Folio logo keeps its own colours in every theme. */
+:root {
+  --logo-tile: #0a1d39;
+  --brand-mark: #1178ff;
+  --brand-paper: #e7f1ff;
+}
