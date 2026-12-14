@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Sign in · Folio Platform Admin</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="../assets/css/tokens.css">
+  <link rel="stylesheet" href="../assets/css/base.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/pages.css">
+  <link rel="stylesheet" href="../assets/css/responsive.css">
+</head>
+<body data-page="login">
+  <div class="auth">
+    <header class="auth-bar">
+      <span class="auth-brand"><span class="logo-tile" aria-hidden="true"><span class="logo-mark"></span></span><span class="sb-name"><strong>Folio CRM</strong><span><i data-icon="shield"></i>Platform Admin</span></span></span>
+      <span class="env-tag"><i data-icon="lock"></i><span>Privileged · Demo</span></span>
+    </header>
+    <main class="auth-main">
+      <div class="auth-card">
+        <h1>Sign in to Platform Admin</h1>
+        <p class="auth-sub">Administrator accounts are created by invitation. There is no public registration.</p>
+        <div data-alert></div>
+        <form class="stack" novalidate>
+          <div class="field"><label for="email">Work email<span class="req" aria-hidden="true">*</span></label><input class="input" id="email" name="email" type="email" required autocomplete="username"></div>
+          <div class="field"><label for="password">Password<span class="req" aria-hidden="true">*</span></label><div class="input-group"><input class="input" id="password" name="password" type="password" required autocomplete="current-password" minlength="8"><button type="button" class="btn btn-icon addon-btn" data-reveal="password" aria-pressed="false" aria-label="Show password"><i data-icon="eye"></i></button></div></div>
+          <div class="row between"><span></span><a class="small" href="forgot-password.html">Forgot password?</a></div>
+          <button type="submit" class="btn btn-primary btn-block">Continue</button>
+        </form>
+        <p class="demo-hint"><strong>Demo:</strong> amara.okafor@folio.example with any 8 characters. <span class="mono">locked@folio.example</span> shows the locked state. Do not type a real password.</p>
+      </div>
+      <p class="auth-note">Restricted to Folio platform staff. Sign-ins and actions are recorded.<br>Looking for your business workspace? Use the CRM sign-in instead.</p>
+    </main>
+  </div>
+  <script type="module" src="../assets/js/auth.js"></script>
+</body>
+</html>
