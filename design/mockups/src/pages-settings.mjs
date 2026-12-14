@@ -2,9 +2,9 @@
 import { members, invitations, teams, stages } from "./data.mjs";
 import { ic, av, person, roleBadge, region, emptyState, errorState, skelTable, skelList, dialog, field, select, appPage } from "./kit.mjs";
 
-const SNAV = [["sliders", "General", "settings-general.html"], ["users", "Members", "settings-members.html"], ["user-plus", "Teams", "settings-teams.html"], ["kanban", "Pipelines", "settings-pipelines.html"], ["shield", "Audit log", "settings-audit.html"]];
+const SNAV = [["sliders", "General", "settings-general.html"], ["users", "Members", "settings-members.html"], ["lock", "Roles & permissions", "settings-roles.html"], ["user-plus", "Teams", "settings-teams.html"], ["kanban", "Pipelines", "settings-pipelines.html"], ["shield", "Audit log", "settings-audit.html"]];
 
-const settingsPage = ({ title, file, body, dialogs = "", desc }) => appPage({
+export const settingsPage = ({ title, file, body, dialogs = "", desc }) => appPage({
   title: `Settings: ${title}`, nav: "Settings", crumbs: [["Settings", "settings-general.html"], [title]], wide: "page-work",
   body: `
 <div class="page-head" style="margin-bottom:var(--s-3)"><div><h1>Settings</h1><p>${desc || "Lantern Bay Supply. Everyone can read these; Owners and Admins can change them."}</p></div></div>
