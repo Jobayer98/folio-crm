@@ -2697,6 +2697,13 @@ Not verified: screen readers; browsers other than Chromium; the Swagger UI by ha
 Uncommitted: no.
 Next step: M06 milestone check (full suite and browser walk-through), then M07-C01.
 
+
+### 2026-12-12 · Root web development script · REVIEW
+
+Added the root `pnpm dev` shortcut in `package.json`. Run it from the checkout root and edit a web component to see Fast Refresh. The API runs separately.
+
+Verified `pnpm.cmd dev --port 3197` reached Next.js Ready and stopped the test server manually. Browser refresh was not exercised. No dependencies, migrations or application logic changed. The script and this entry are ready for review.
+
 ### 2026-12-12 · M06 full test suite
 
 `pnpm test` on the M06 build: database 4/4; API, browser and workspace 378/379. The failure was `reminders-browser`: after a page load, "Sent" never appeared in the task details within 30 seconds. It passed in 9 repeats (4 alone, 4 at once, 1 with `next typegen` running beside it). The cause is unknown; other work was running on the machine at the time, but that is not shown to be the reason. The test now prints what the page shows when it fails. Watch for it in the M07 suite.

@@ -6,6 +6,7 @@
     "node": ">=22.15.0 <23"
   },
   "scripts": {
+    "dev": "pnpm --filter @folio/web dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "db:generate": "pnpm --filter @folio/database generate",
