@@ -34,7 +34,7 @@ Priority: Must unless noted. Release: M03 unless noted.
 | REQ-TEN-004 | R02 | Sales locks the currency when the first deal is created (D27) | BR-TEN-005 |
 | REQ-TEN-005 | R02 | Owner and Admin invite an address with role Admin, Manager or Rep, within BR-TEN-004 | BR-TEN-012–015 |
 | REQ-TEN-006 | R02 | Owner and Admin list, resend and revoke pending invitations | BR-TEN-013, 014 |
-| REQ-TEN-007 | R02 | A signed-in user previews and accepts an invitation addressed to their verified email; acceptance creates or reactivates the membership (W5) | BR-TEN-003, 012, 016 |
+| REQ-TEN-007 | R02 | A person holding an invitation link sees which workspace invites them; acceptance by a signed-in user whose verified email matches, or a new account for that address, creates or reactivates the membership (W5, D101) | BR-TEN-003, 012, 016 |
 | REQ-TEN-008 | R02, R03 | Owner and Admin change a member's role within BR-TEN-004; removing Manager removes team-manager flags (W6) | BR-TEN-001, 004, 017 |
 | REQ-TEN-009 | R02 | Owner and Admin deactivate a member; never the last active Owner; Admins never an Owner | BR-TEN-001, 004, 018 |
 | REQ-TEN-010 | R03 | Owner and Admin create, rename and delete teams, add and remove active members, and set team-manager flags on Manager-role members | BR-TEN-006, 017, 019 |
@@ -75,7 +75,7 @@ Rules BR-TEN-001 to 011 are defined in the [domain model](../../architecture/dom
 | BR-TEN-013 | At most one Pending invitation per normalized email per workspace; resending replaces its secret and restarts its 7-day expiry | W4, API contracts |
 | BR-TEN-014 | Only Owner and Admin may invite, resend or revoke; only the Owner role may invite as Admin, and so only the Owner role may resend an Admin invitation (D47). Owner and Admin may revoke any Pending invitation | BR-TEN-004 |
 | BR-TEN-015 | An address with an Active membership cannot be invited | WF-02 |
-| BR-TEN-016 | Preview and acceptance require a signed-in user whose verified normalized email equals the invitation's | W4 |
+| BR-TEN-016 | Acceptance requires a signed-in user whose verified normalized email equals the invitation's, or, when that address has no verified account, creating the account from the link (name and password; verified at once). Preview needs only the link; a signed-in user with another address is refused (D101) | W4, D101 |
 | BR-TEN-017 | The team-manager flag exists only on Manager-role memberships; changing the role away from Manager clears it in the same transaction, and so does reactivating a Deactivated member through an invitation with another role (D47) | W6 |
 | BR-TEN-018 | Deactivation keeps record ownership and team membership; a Deactivated membership cannot be set as owner or assignee (BR-TEN-011) | W7 |
 | BR-TEN-019 | Deleting a team deletes its team-member rows only; members and records are untouched (*settled by this specification, D30*) | — |
@@ -160,7 +160,8 @@ Conventions from [API contracts](../../api-contracts.md#conventions). Workspace-
 | `createInvitation` | POST `/{workspaceId}/invitations` | `invitations.manage` | `{email, role}` | 201 (replaces an existing pending one) | 400, 403, 409 `ALREADY_MEMBER`, 429 |
 | `resendInvitation` | POST `/{workspaceId}/invitations/{invitationId}/resend` | `invitations.manage` | — | 202 | 404, 409 `INVITATION_NOT_PENDING`, 429 |
 | `revokeInvitation` | DELETE `/{workspaceId}/invitations/{invitationId}` | `invitations.manage` | — | 204 | 404, 409 `INVITATION_NOT_PENDING` |
-| `previewInvitation` | POST `/api/v1/invitations/preview` | Signed-in, matching email | `{token}` | 200 `{workspaceName, role, invitedByName}` | 400 `INVITATION_INVALID`, 403 `INVITATION_EMAIL_MISMATCH`, 429 |
+| `previewInvitation` | POST `/api/v1/invitations/preview` | Link holder | `{token}` | 200 `{workspaceName, role, invitedByName, email, hasAccount}` | 400 `INVITATION_INVALID`, 403 `INVITATION_EMAIL_MISMATCH` (signed in), 429 |
+| `joinInvitation` | POST `/api/v1/invitations/join` | Link holder, no verified account | `{token, name, password}` | 200 `{workspaceId, membershipId}` | 400 `INVITATION_INVALID`, `INVALID_INPUT`, 409 `ACCOUNT_EXISTS`, 429 |
 | `acceptInvitation` | POST `/api/v1/invitations/accept` | Signed-in, matching email | `{token}` | 200 `{workspaceId, membershipId}` | 400 `INVITATION_INVALID`, 403 `INVITATION_EMAIL_MISMATCH`, 429 |
 | `listTeams` | GET `/{workspaceId}/teams` | `teams.read` | — | 200 teams with members | — |
 | `createTeam` | POST `/{workspaceId}/teams` | `teams.manage` | `{name}` | 201 | 400, 409 `DUPLICATE_NAME` |
@@ -245,7 +246,7 @@ Sensitive data: member emails (restricted), invitation secrets (never stored in 
 | Settings → Members | `/w/{workspaceId}/settings/members` | All | Table: name, role badge, status, teams; email column for Owner, Admin; role change and deactivate actions with confirmation dialogs |
 | Settings → Invitations | Section of Members | Owner, Admin | Pending list with expiry, Resend, Revoke |
 | Settings → Teams | `/w/{workspaceId}/settings/teams` | All read; Owner, Admin edit | Team list, member picker (active members), manager toggle shown only for Manager-role members |
-| Accept invitation | `/invitations/accept#token` | Invitee | Sign-in prompt if needed; preview card; Join button; mismatch message names the invited address only partly (`s***@example.test`) |
+| Accept invitation | `/invitations/accept#token` | Invitee | Workspace, inviter and role at once; Accept button when signed in; sign-in link when the address has an account; name and password form when it has none; mismatch message names the invited address only partly (`s***@example.test`) |
 | Erase workspace | `/w/{workspaceId}/settings/erase` | Owner | Pre-customer chore |
 
 States: loading skeletons, empty states with the next action (for example "No teams yet. Create one."), error with retry, success toast after server confirmation, 409 conflict messages that reload current data. Destructive actions (deactivate, revoke, delete team, demote) use a confirmation dialog naming the effect. Limits: names 200 code points with counter near the limit; long names truncate with full text in a tooltip and on the detail view. Accessibility and layout follow [UI/UX](../../ui-ux.md). Hidden actions are a convenience; the server enforces section I.

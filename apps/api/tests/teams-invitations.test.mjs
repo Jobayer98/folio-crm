@@ -14,6 +14,7 @@ const T = {
   resend: "/api/v1/workspaces/{workspaceId}/invitations/{invitationId}/resend",
   preview: "/api/v1/invitations/preview",
   accept: "/api/v1/invitations/accept",
+  join: "/api/v1/invitations/join",
   teams: "/api/v1/workspaces/{workspaceId}/teams",
   team: "/api/v1/workspaces/{workspaceId}/teams/{teamId}",
   teamMember: "/api/v1/workspaces/{workspaceId}/teams/{teamId}/members/{membershipId}",
@@ -132,7 +133,7 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
     // US-TEN-005: the invitee sees which workspace, which role and who invited them.
     const shown = await preview(invitee, secret);
     assert.equal(shown.status, 200);
-    assert.deepEqual(shown.body.data, { workspaceName: "Invite Co", role: "REP", invitedByName: "Ada Admin" });
+    assert.deepEqual(shown.body.data, { workspaceName: "Invite Co", role: "REP", invitedByName: "Ada Admin", email: invitee.email, hasAccount: true });
 
     // AC-TEN-033: two concurrent accepts create one membership; a later accept with the same link is 400.
     const both = await Promise.all([accept(invitee, secret), accept(invitee, secret)]);
@@ -159,6 +160,76 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
     assert.equal((await preview(invitee, "A".repeat(43))).body.error.code, "INVITATION_INVALID");
     assert.equal((await preview(invitee, "short")).body.error.code, "INVALID_INPUT");
     assert.equal((await call("POST", T.accept, { body: { token: secret } })).status, 401);
+    // A link that is used up answers nothing without a session either.
+    assert.equal((await call("POST", T.preview, { body: { token: secret } })).body.error.code, "INVITATION_INVALID");
+  });
+
+  await t.test("an invited person with no account sees the invitation and joins from the link", async () => {
+    const owner = await user("Jo Owner");
+    const known = await user("Kim Known");
+    const ws = await workspace("Join Co", [{ user: owner, role: "OWNER" }]);
+    const email = "new.hire@example.test";
+    const password = "a long enough password";
+    const look = (value) => call("POST", T.preview, { body: { token: value } });
+    const join = (body) => call("POST", T.join, { body });
+    const accounts = () => count("select count(*) from users where normalized_email = $1", [email]);
+
+    // Someone registered this address but never verified it: their password must not survive the join.
+    await admin.query("insert into users (normalized_email, name, password_hash) values ($1, 'Squatter', $2)", [email, "$argon2id$v=19$m=65536,t=2,p=1$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaA"]);
+    const created = await invite(ws.id, owner, { email, role: "MANAGER" });
+    const secret = await token(email);
+    const shown = await look(secret);
+    assert.equal(shown.status, 200);
+    assert.deepEqual(shown.body.data, { workspaceName: "Join Co", role: "MANAGER", invitedByName: "Jo Owner", email, hasAccount: false });
+
+    // Bad input and forged requests change nothing.
+    for (const body of [
+      { token: secret, name: "", password },
+      { token: secret, name: "New Hire", password: "short" },
+      { token: secret, name: "New Hire" },
+      { token: secret, name: "New Hire", password, email: "other@example.test" },
+    ]) assert.equal((await join(body)).body.error.code, "INVALID_INPUT", JSON.stringify(Object.keys(body)));
+    for (const headers of [{ "X-CSRF-Token": "wrong" }, { Origin: "https://evil.example" }]) {
+      assert.equal((await call("POST", T.join, { body: { token: secret, name: "New Hire", password }, headers })).status, 403);
+    }
+    assert.equal((await join({ token: "A".repeat(43), name: "New Hire", password })).body.error.code, "INVITATION_INVALID");
+    assert.equal((await invitation(created.body.data.invitationId)).status, "PENDING");
+
+    // Two submissions at once: one joins, one finds the link used.
+    const both = await Promise.all([1, 2].map(() => join({ token: secret, name: "New Hire", password })));
+    assert.deepEqual(both.map((r) => r.status).sort(), [200, 400]);
+    const { rows } = await admin.query("select name, password_hash, verified_at from users where normalized_email = $1", [email]);
+    assert.deepEqual([rows.length, rows[0].name], [1, "New Hire"]);
+    assert.ok(rows[0].verified_at && rows[0].password_hash.startsWith("$argon2id$"));
+    const joined = both.find((r) => r.status === 200).body.data;
+    assert.equal(joined.workspaceId, ws.id);
+    assert.equal(await count("select count(*) from workspace_memberships where id = $1 and role = 'MANAGER' and status = 'ACTIVE'", [joined.membershipId]), 1);
+    assert.equal((await audit(ws.id, "invitation.accepted")).length, 1);
+    assert.equal((await call("POST", "/api/v1/auth/login", { body: { email, password } })).status, 200);
+    assert.equal((await look(secret)).body.error.code, "INVITATION_INVALID");
+    assert.equal(await accounts(), 1);
+
+    // A verified account is never touched: it is told to sign in.
+    await invite(ws.id, owner, { email: known.email, role: "REP" });
+    const theirs = await token(known.email);
+    assert.equal((await look(theirs)).body.data.hasAccount, true);
+    const before = (await admin.query("select name, password_hash from users where id = $1", [known.id])).rows[0];
+    const refused = await join({ token: theirs, name: "Intruder", password });
+    assert.deepEqual([refused.status, refused.body.error.code], [409, "ACCOUNT_EXISTS"]);
+    assert.deepEqual((await admin.query("select name, password_hash from users where id = $1", [known.id])).rows[0], before);
+    assert.equal(await count("select count(*) from workspace_memberships where workspace_id = $1 and user_id = $2", [ws.id, known.id]), 0);
+
+    // A revoked link creates no account.
+    const gone = await invite(ws.id, owner, { email: "revoked.hire@example.test", role: "REP" });
+    const dead = await token("revoked.hire@example.test");
+    await call("DELETE", T.invitation, at(T.invitation, { workspaceId: ws.id, invitationId: gone.body.data.invitationId }, { as: owner }));
+    assert.equal((await join({ token: dead, name: "Late", password })).body.error.code, "INVITATION_INVALID");
+    assert.equal(await count("select count(*) from users where normalized_email = 'revoked.hire@example.test'"), 0);
+
+    // Without a session the limit is per link.
+    await redisCommand("SET", `tenancy:invitation-link:${digest(theirs)}`, "20", "EX", "900");
+    assert.equal((await look(theirs)).status, 429);
+    assert.equal((await join({ token: theirs, name: "Kim", password })).status, 429);
   });
 
   // TC-TEN-006: AC-TEN-037, 038, 039, 041 and the pending list.
@@ -616,6 +687,7 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
       ["POST", T.resend, { workspaceId: ws.id, invitationId: inv }, undefined],
       ["DELETE", T.invitation, { workspaceId: ws.id, invitationId: inv }, undefined],
       ["POST", T.preview, {}, { token: "A".repeat(43) }],
+      ["POST", T.join, {}, { token: "A".repeat(43), name: "Forged", password: "a long enough password" }],
       ["POST", T.accept, {}, { token: "A".repeat(43) }],
       ["POST", T.teams, { workspaceId: ws.id }, { name: "Forged" }],
       ["PATCH", T.team, { workspaceId: ws.id, teamId: team }, { name: "Forged" }],

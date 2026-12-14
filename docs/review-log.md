@@ -3195,3 +3195,13 @@ Checklists:
 Not verified: any number on a real server; a screen reader; browsers other than Chromium; a real mix of use, as the one tested is an assumption.
 
 Next step: M10-C01.
+
+### 2026-12-14 · Joining from the invitation link (D101) · REVIEW
+
+The preview answers the link holder without a session; a new `joinInvitation` creates a verified account and the membership in one transaction; the invitation page shows the workspace, inviter and role at once. The web proxy forwards the new route (the browser test found it missing). BR-TEN-016, REQ-TEN-007, the operations table and WF-02 updated.
+
+Contract: `api:lint`, `api:bundle`, `api:generate`, `openapi`, `api:check` pass; `api:diff HEAD` reports no breaking change. `typecheck`, `lint`, `architecture:check`, `docs:check`: pass. `pnpm test`: database 6/6; API, browser and workspace 577/584. The 7 lines were the journey test (old sign-up-first path) and the list of routes outside a workspace (lacked `join`); both updated and then passed alone. The full suite was not run again after that. In Chrome: sent an invitation, opened the emailed link, set a name and password, landed in the workspace as Rep.
+
+Security notes: a forwarded link shows the invited address and, for an address with no account, lets its holder create it. Without a session the limits are per link and per client address; the address is shared behind the proxy unless trusted proxies are set.
+
+Not verified: Swagger UI by hand; browsers other than Chromium and Chrome; no numbered acceptance criterion was added for the join path.

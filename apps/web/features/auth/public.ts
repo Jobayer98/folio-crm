@@ -8,3 +8,5 @@ export {
 } from "./session";
 export { submitAuth, checkResponse, authMessage, authReference } from "./transport";
 export { AuthLayout, SetupSteps } from "./auth-layout";
+export { fieldChecker, rules } from "./field-check";
+export { PasswordRequirements } from "./password-requirements";

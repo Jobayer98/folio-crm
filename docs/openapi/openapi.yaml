@@ -76,6 +76,8 @@ paths:
     $ref: "./modules/tenancy/paths.yaml#/invitationResend"
   "/api/v1/invitations/preview":
     $ref: "./modules/tenancy/paths.yaml#/invitationPreview"
+  "/api/v1/invitations/join":
+    $ref: "./modules/tenancy/paths.yaml#/invitationJoin"
   "/api/v1/invitations/accept":
     $ref: "./modules/tenancy/paths.yaml#/invitationAccept"
   "/api/v1/workspaces/{workspaceId}/teams":

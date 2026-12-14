@@ -481,15 +481,17 @@ invitationPreview:
     operationId: previewInvitation
     summary: Show which workspace an invitation is for
     description: >-
-      Pre-membership read for a signed-in user, keyed by the link secret (the token travels in the URL fragment and
-      is posted here). The invitation is found through its hash only (D31). A token that is unknown, expired,
-      revoked, replaced or already used returns 400 INVITATION_INVALID. A valid invitation for another address
-      returns 403 INVITATION_EMAIL_MISMATCH, with details.email naming the invited address only partly (for example
-      s***@example.test); the invitation stays Pending. Limited to 20 per 15 minutes per user, failing closed.
-      Requires the configured Origin and CSRF proof. JSON only.
+      Pre-membership read keyed by the link secret (the token travels in the URL fragment and is posted here), with or
+      without a session. The invitation is found through its hash only (D31). A token that is unknown, expired,
+      revoked, replaced or already used returns 400 INVITATION_INVALID. A signed-in caller with another address gets
+      403 INVITATION_EMAIL_MISMATCH, with details.email naming the invited address only partly (for example
+      s***@example.test); the invitation stays Pending. Limited to 20 per 15 minutes per signed-in user; without a
+      session, 20 per link and 100 per client address. Limits fail closed. Requires the configured Origin and CSRF
+      proof. JSON only.
     security:
       - csrfCookie: []
         accessCookie: []
+      - csrfCookie: []
     parameters:
       - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
       - $ref: "../../shared/parameters.yaml#/CsrfHeader"
@@ -510,13 +512,55 @@ invitationPreview:
           application/json:
             schema: {$ref: "./schemas.yaml#/InvitationPreviewResponse"}
             example:
-              data: {workspaceName: "Northwind Studio", role: REP, invitedByName: "Priya Nair"}
+              data: {workspaceName: "Northwind Studio", role: REP, invitedByName: "Priya Nair", email: "sam@example.test", hasAccount: false}
       "400":
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
-      "401":
-        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+invitationJoin:
+  post:
+    tags: [tenancy]
+    operationId: joinInvitation
+    summary: Create an account for the invited address and join
+    description: >-
+      For an invited person with no account. No session: the link secret proves the person reads the invited address, so
+      one transaction creates a verified account for it, the membership and the audit entry. The address comes from
+      the invitation. A registration that was never verified is replaced; a verified account returns 409
+      ACCOUNT_EXISTS. No session is started: the client signs in with login. Limited to 20 per 15 minutes per link and
+      100 per client address, failing closed. Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/JoinInvitationInput"}
+    responses:
+      "200":
+        description: Joined.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/InvitationAcceptanceResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
       "429":

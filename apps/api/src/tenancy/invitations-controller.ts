@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
+import { Controller, Delete, Get, HttpCode, HttpException, Inject, Post, Req, Res } from "@nestjs/common";
 import {
   ApiAcceptedResponse,
   ApiBody,
@@ -9,10 +9,21 @@ import {
   ApiQuery,
   ApiTags,
 } from "@nestjs/swagger";
-import { createInvitationInput, invitationTokenInput, listInvitationsQuery } from "@folio/contracts/tenancy";
+import { createInvitationInput, invitationTokenInput, joinInvitationInput, listInvitationsQuery } from "@folio/contracts/tenancy";
 import type { Request, Response } from "express";
 import { RequestAuthentication } from "../auth/public.js";
-import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
+import {
+  commandOperation,
+  errors,
+  invalid,
+  noBody,
+  noQuery,
+  optionalSessionOperation,
+  pathId,
+  publicCommandOperation,
+  readOperation,
+  uuidParam,
+} from "../platform/public.js";
 import { Invitations } from "./invitations.js";
 import { RequirePermission, actorOf } from "./pipeline.js";
 import {
@@ -22,6 +33,7 @@ import {
   InvitationPreviewResponse,
   InvitationResponse,
   InvitationTokenInput,
+  JoinInvitationInput,
 } from "./types.js";
 
 /** Invitation management inside a workspace. Every route runs the workspace pipeline first. */
@@ -107,14 +119,29 @@ export class InvitationAcceptanceController {
 
   @Post("preview")
   @HttpCode(200)
-  @commandOperation()
+  @optionalSessionOperation()
   @ApiOperation({ operationId: "previewInvitation", summary: "Show which workspace an invitation is for" })
   @ApiBody({ type: InvitationTokenInput })
   @ApiOkResponse({ type: InvitationPreviewResponse })
-  @errors(400, 401, 403, 413, 429, 503)
+  @errors(400, 403, 413, 429, 503)
   async preview(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const { userId, token } = await this.caller(req);
-    return this.invitations.preview(res, userId, token);
+    const token = this.command(req);
+    return this.invitations.preview(res, { userId: await this.signedIn(req), address: address(req) }, token);
+  }
+
+  @Post("join")
+  @HttpCode(200)
+  @publicCommandOperation()
+  @ApiOperation({ operationId: "joinInvitation", summary: "Create an account for the invited address and join" })
+  @ApiBody({ type: JoinInvitationInput })
+  @ApiOkResponse({ type: InvitationAcceptanceResponse })
+  @errors(400, 403, 409, 413, 429, 503)
+  async join(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    this.auth.assertBrowserCommand(req);
+    noQuery(req);
+    const input = joinInvitationInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.invitations.join(res, address(req), input.data);
   }
 
   @Post("accept")
@@ -129,12 +156,32 @@ export class InvitationAcceptanceController {
     return this.invitations.accept(res, userId, token);
   }
 
-  private async caller(req: Request) {
+  private command(req: Request) {
     this.auth.assertBrowserCommand(req);
-    const { userId } = await this.auth.authenticate(req);
     noQuery(req);
     const input = invitationTokenInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
-    return { userId, token: input.data.token };
+    return input.data.token;
   }
+
+  private async caller(req: Request) {
+    this.auth.assertBrowserCommand(req);
+    const { userId } = await this.auth.authenticate(req);
+    return { userId, token: this.command(req) };
+  }
+
+  /** The signed-in user, or null: the preview answers without a session too. Other failures still fail. */
+  private async signedIn(req: Request) {
+    try {
+      return (await this.auth.authenticate(req)).userId;
+    } catch (error) {
+      if (error instanceof HttpException && error.getStatus() === 401) return null;
+      throw error;
+    }
+  }
+}
+
+/** The client address: the socket peer, or the forwarded client behind a trusted proxy. */
+function address(req: Request) {
+  return req.ip ?? req.socket.remoteAddress ?? "unknown";
 }

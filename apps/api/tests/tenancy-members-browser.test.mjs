@@ -196,12 +196,14 @@ test("TC-TEN-009 members, invitations, teams and acceptance in Chromium", async 
   const secret = randomBytes(32).toString("base64url");
   await admin.query("update invitations set token_hash = $1 where email = $2 and status = 'PENDING'", [digest(secret), invitee.email]);
   const link = `${web.origin}/invitations/accept#token=${secret}`;
-  // Signed out: asked to sign in, with the token carried in a fragment only.
+  // Signed out, with an account: the invitation shows, and signing in carries the token in a fragment only.
   const anonymous = await open(null);
   await anonymous.goto(link);
-  await anonymous.getByRole("heading", { name: "Sign in to see your invitation" }).waitFor();
-  assert.equal(await anonymous.getByRole("link", { name: "Sign in" }).getAttribute("href"), `/login#invitation=${secret}`);
-  await anonymous.getByRole("link", { name: "Sign in" }).click();
+  await anonymous.getByRole("heading", { name: `Join Northwind ${xss}` }).waitFor();
+  await anonymous.getByText("Sam Lee invited you to work with the team.").waitFor();
+  const signInLink = anonymous.getByRole("link", { name: "Sign in to accept" });
+  assert.equal(await signInLink.getAttribute("href"), `/login#invitation=${secret}`);
+  await signInLink.click();
   await anonymous.waitForURL(/\/login#invitation=/);
   // Signed in with another address: told so, with the invited address partly hidden.
   const other = await open(adminUser);
@@ -213,9 +215,10 @@ test("TC-TEN-009 members, invitations, teams and acceptance in Chromium", async 
   const ivy = await open(invitee);
   await ivy.goto(link);
   await ivy.getByRole("heading", { name: `Join Northwind ${xss}` }).waitFor();
-  await ivy.getByText("Sam Lee invited you to join").waitFor();
+  await ivy.getByText("Sam Lee invited you to work with the team.").waitFor();
+  await ivy.getByText("Your role: Rep").waitFor();
   await noOverflow(ivy, "acceptance", "accept");
-  await ivy.getByRole("button", { name: "Join workspace" }).click();
+  await ivy.getByRole("button", { name: "Accept invitation" }).click();
   await ivy.waitForURL(new RegExp(`/w/${ws.id}$`));
   await ivy.getByRole("button", { name: /Switch workspace/ }).click();
   await ivy.getByRole("menuitem", { name: new RegExp(`Northwind ${xss.replace(/[()]/g, "\\$&")}`) }).waitFor();
@@ -226,6 +229,27 @@ test("TC-TEN-009 members, invitations, teams and acceptance in Chromium", async 
   await ivy.goto(`${web.origin}/login#invitation=${secret}`);
   await ivy.waitForURL(`${web.origin}/invitations/accept#token=${secret}`);
   await ivy.getByRole("heading", { name: "This invitation is no longer valid" }).waitFor();
+
+  // Someone with no account joins from the link alone and lands in the workspace, signed in.
+  const freshSecret = randomBytes(32).toString("base64url");
+  await admin.query(
+    `insert into invitations (workspace_id, email, role, token_hash, expires_at, invited_by)
+     select workspace_id, 'new.hire@example.test', 'REP', $1, now() + interval '7 days', invited_by
+     from invitations where workspace_id = $2 limit 1`,
+    [digest(freshSecret), ws.id],
+  );
+  const hire = await open(null);
+  await hire.goto(`${web.origin}/invitations/accept#token=${freshSecret}`);
+  await hire.getByRole("heading", { name: `Join Northwind ${xss}` }).waitFor();
+  assert.equal(await hire.getByLabel("Email").inputValue(), "new.hire@example.test");
+  assert.equal(await hire.getByLabel("Email").getAttribute("readonly"), "");
+  await hire.getByRole("button", { name: "Create account and join" }).click();
+  await hire.getByText("Enter your name.").waitFor();
+  await noOverflow(hire, "join", "join");
+  await hire.getByLabel(/^Full name/).fill("Nia New");
+  await hire.locator("#password").fill("correct horse battery");
+  await hire.getByRole("button", { name: "Create account and join" }).click();
+  await hire.waitForURL(new RegExp(`/w/${ws.id}$`));
 
   assert.deepEqual(dialogs, [], "no script from a name ran");
   assert.deepEqual(errors, []);

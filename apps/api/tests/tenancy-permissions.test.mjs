@@ -104,7 +104,7 @@ test("TC-TEN-001 every workspace route declares permissions that exist in the ta
   }
   assert.equal(workspaceRoutes, 16);
   assert.deepEqual(outside.sort(), [
-    "InvitationAcceptanceController.accept", "InvitationAcceptanceController.preview",
+    "InvitationAcceptanceController.accept", "InvitationAcceptanceController.join", "InvitationAcceptanceController.preview",
     "TenancyController.create", "TenancyController.list",
   ]);
 });

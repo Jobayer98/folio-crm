@@ -10,7 +10,7 @@ import {
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Response } from "express";
 import { append } from "../audit/public.js";
-import { IdentityDirectory } from "../auth/public.js";
+import { IdentityDirectory, InvitedAccounts } from "../auth/public.js";
 import { Database, RateLimiter, apiError, notFound, type Transaction } from "../platform/public.js";
 import { after, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { requestInvitationMail } from "./invitation-mail.js";
@@ -23,6 +23,8 @@ const LIFETIME = sql`statement_timestamp() + interval '7 days'`;
 /** Initial limits (BR-TEN-024), to be tuned from observed traffic. */
 const ISSUE_LIMIT = { max: 50, windowSeconds: 3600 };
 const LOOKUP_LIMIT = { max: 20, windowSeconds: 900 };
+/** Without a session: per link, and per client address (which many people can share behind one proxy). */
+const ADDRESS_LIMIT = { max: 100, windowSeconds: 900 };
 
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 const forbidden = () => apiError(403, "FORBIDDEN", "You do not have permission to do this.");
@@ -89,6 +91,7 @@ export class Invitations {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(IdentityDirectory) private readonly identity: IdentityDirectory,
+    @Inject(InvitedAccounts) private readonly accounts: InvitedAccounts,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
   ) {}
 
@@ -226,28 +229,35 @@ export class Invitations {
     });
   }
 
-  /** Which workspace is inviting, before joining. Only for the invited address. */
-  async preview(res: Response, userId: string, token: string) {
-    await this.limitLookup(userId, res);
+  /**
+   * Which workspace is inviting, and for which address. Anyone holding the link's secret may ask (it was sent to that
+   * address); a signed-in caller with another address is told so instead.
+   */
+  async preview(res: Response, caller: { userId: string | null; address: string }, token: string) {
     const hash = digest(token);
+    if (caller.userId) await this.limitLookup(caller.userId, res);
+    else await this.limitAnonymous(caller.address, hash, res);
     const workspaceId = await this.find(hash);
-    const email = await this.callerEmail(userId);
+    const email = caller.userId ? await this.callerEmail(caller.userId) : null;
     const found = await this.database.run({ workspaceId }, async (tx) => {
       const row = await this.usable(tx, workspaceId, hash, false);
-      if (row.email !== email) throw mismatch(row.email);
+      if (email !== null && row.email !== email) throw mismatch(row.email);
       const [workspace] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, workspaceId));
       const [inviterRow] = await tx
         .select({ userId: memberships.userId })
         .from(memberships)
         .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.id, row.invitedBy)));
-      return { role: row.role, workspaceName: workspace?.name ?? "", inviterUserId: inviterRow?.userId };
+      return { email: row.email, role: row.role, workspaceName: workspace?.name ?? "", inviterUserId: inviterRow?.userId };
     });
+    const accountId = await this.identity.findUserByEmail(found.email);
     const people = await this.identity.describeUsers(found.inviterUserId ? [found.inviterUserId] : []);
     return {
       data: {
         workspaceName: found.workspaceName,
         role: found.role,
         invitedByName: (found.inviterUserId && people.get(found.inviterUserId)?.name) || "A workspace admin",
+        email: found.email,
+        hasAccount: accountId !== undefined && (await this.accounts.isVerified(accountId)),
       },
     };
   }
@@ -265,61 +275,83 @@ export class Invitations {
     const membershipId = await this.database.run({ workspaceId }, async (tx) => {
       const row = await this.usable(tx, workspaceId, hash, true);
       if (row.email !== email) throw mismatch(row.email);
-      const [existing] = await tx
-        .select({ id: memberships.id, status: memberships.status, version: memberships.version })
-        .from(memberships)
-        .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.userId, userId)))
-        .for("update");
-      // An Active member cannot hold a usable invitation (BR-TEN-015 at issue time); refuse rather than change roles.
-      if (existing?.status === "ACTIVE") throw invalidLink();
-      let id: string;
-      let cleared: string[] = [];
-      if (existing) {
-        await tx
-          .update(memberships)
-          .set({ status: "ACTIVE", deactivatedAt: null, role: row.role, version: existing.version + 1 })
-          .where(eq(memberships.id, existing.id));
-        id = existing.id;
-        // BR-TEN-017: team-manager flags kept through deactivation (BR-TEN-018) survive only for a Manager.
-        if (row.role !== "MANAGER") {
-          const rows = await tx
-            .update(teamMembers)
-            .set({ isManager: false })
-            .where(and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.membershipId, id), eq(teamMembers.isManager, true)))
-            .returning({ teamId: teamMembers.teamId });
-          cleared = rows.map((entry) => entry.teamId).sort();
-        }
-      } else {
-        const [created] = await tx
-          .insert(memberships)
-          .values({ workspaceId, userId, role: row.role })
-          .returning({ id: memberships.id });
-        if (!created) throw new Error("Membership insert returned no row.");
-        id = created.id;
-      }
-      await tx
-        .update(invitations)
-        .set({ status: "ACCEPTED", acceptedMembershipId: id })
-        .where(eq(invitations.id, row.id));
-      await append(
-        tx,
-        { type: "MEMBER", workspaceId, membershipId: id },
-        {
-          action: "invitation.accepted",
-          entityType: "invitation",
-          entityId: row.id,
-          changes: {
-            status: { old: "PENDING", new: "ACCEPTED" },
-            membershipId: id,
-            role: row.role,
-            reactivated: Boolean(existing),
-            ...(cleared.length ? { managerFlagsCleared: cleared } : {}),
-          },
-        },
-      );
-      return id;
+      return this.enrol(tx, workspaceId, row, userId);
     });
     return { data: { workspaceId, membershipId } };
+  }
+
+  /**
+   * Accept without a session, for an address with no verified account: one transaction creates the account and the
+   * membership, so a link that stops being usable leaves neither behind. The caller signs in afterwards.
+   */
+  async join(res: Response, address: string, input: { token: string; name: string; password: string }) {
+    const hash = digest(input.token);
+    await this.limitAnonymous(address, hash, res);
+    const workspaceId = await this.find(hash);
+    const passwordHash = await this.accounts.hash(input.password);
+    const membershipId = await this.database.run({ workspaceId }, async (tx) => {
+      const row = await this.usable(tx, workspaceId, hash, true);
+      const userId = await this.accounts.claim(tx, row.email, input.name, passwordHash);
+      return this.enrol(tx, workspaceId, row, userId);
+    });
+    return { data: { workspaceId, membershipId } };
+  }
+
+  /** The membership, the consumed invitation and the audit entry, in the transaction that holds the invitation. */
+  private async enrol(tx: Transaction, workspaceId: string, row: InvitationRow, userId: string): Promise<string> {
+    const [existing] = await tx
+      .select({ id: memberships.id, status: memberships.status, version: memberships.version })
+      .from(memberships)
+      .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.userId, userId)))
+      .for("update");
+    // An Active member cannot hold a usable invitation (BR-TEN-015 at issue time); refuse rather than change roles.
+    if (existing?.status === "ACTIVE") throw invalidLink();
+    let id: string;
+    let cleared: string[] = [];
+    if (existing) {
+      await tx
+        .update(memberships)
+        .set({ status: "ACTIVE", deactivatedAt: null, role: row.role, version: existing.version + 1 })
+        .where(eq(memberships.id, existing.id));
+      id = existing.id;
+      // BR-TEN-017: team-manager flags kept through deactivation (BR-TEN-018) survive only for a Manager.
+      if (row.role !== "MANAGER") {
+        const rows = await tx
+          .update(teamMembers)
+          .set({ isManager: false })
+          .where(and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.membershipId, id), eq(teamMembers.isManager, true)))
+          .returning({ teamId: teamMembers.teamId });
+        cleared = rows.map((entry) => entry.teamId).sort();
+      }
+    } else {
+      const [created] = await tx
+        .insert(memberships)
+        .values({ workspaceId, userId, role: row.role })
+        .returning({ id: memberships.id });
+      if (!created) throw new Error("Membership insert returned no row.");
+      id = created.id;
+    }
+    await tx
+      .update(invitations)
+      .set({ status: "ACCEPTED", acceptedMembershipId: id })
+      .where(eq(invitations.id, row.id));
+    await append(
+      tx,
+      { type: "MEMBER", workspaceId, membershipId: id },
+      {
+        action: "invitation.accepted",
+        entityType: "invitation",
+        entityId: row.id,
+        changes: {
+          status: { old: "PENDING", new: "ACCEPTED" },
+          membershipId: id,
+          role: row.role,
+          reactivated: Boolean(existing),
+          ...(cleared.length ? { managerFlagsCleared: cleared } : {}),
+        },
+      },
+    );
+    return id;
   }
 
   private async limitIssue(actor: ActorContext, res: Response) {
@@ -330,6 +362,11 @@ export class Invitations {
 
   private async limitLookup(userId: string, res: Response) {
     await this.limiter.limit(res, { name: "invitation-lookup", key: `tenancy:invitation-lookup:${userId}`, ...LOOKUP_LIMIT, failClosed: true });
+  }
+
+  private async limitAnonymous(address: string, hash: string, res: Response) {
+    await this.limiter.limit(res, { name: "invitation-address", key: `tenancy:invitation-address:${address}`, ...ADDRESS_LIMIT, failClosed: true });
+    await this.limiter.limit(res, { name: "invitation-link", key: `tenancy:invitation-link:${hash}`, ...LOOKUP_LIMIT, failClosed: true });
   }
 
   /** Bootstrap lookup: the only row visible under this hash, or the generic invalid-link error. */

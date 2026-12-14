@@ -81,7 +81,7 @@ export function openapi(app: INestApplication) {
   for (const name of [
     "RegisterInput", "VerifyInput", "LoginInput", "ForgotPasswordInput", "ResetPasswordInput", "SessionCommand",
     "CreateWorkspaceInput", "UpdateWorkspaceInput", "UpdateMembershipInput", "CreateInvitationInput",
-    "InvitationTokenInput", "TeamNameInput", "TeamMemberInput", "CreateCompanyInput", "UpdateCompanyInput",
+    "InvitationTokenInput", "JoinInvitationInput", "TeamNameInput", "TeamMemberInput", "CreateCompanyInput", "UpdateCompanyInput",
     "RestoreCompanyInput", "CreateContactInput", "UpdateContactInput", "RestoreContactInput", "CreateLeadInput",
     "UpdateLeadInput", "AssignLeadInput", "TransitionLeadInput", "RestoreLeadInput", "StageInput",
     "CreatePipelineInput", "UpdatePipelineInput", "RestorePipelineInput", "CreateStageInput", "UpdateStageInput",

@@ -48,11 +48,19 @@ export const errors = (...statuses: number[]) =>
 
 export const readOperation = () => ApiSecurity("accessCookie");
 
-export const commandOperation = () =>
+const browserHeaders = () =>
   applyDecorators(
-    ApiSecurity({ csrfCookie: [], accessCookie: [] }),
     ApiHeader({ name: "Origin", required: true, description: "Configured web origin." }),
     ApiHeader({ name: "X-CSRF-Token", required: true, description: "Token returned by GET /auth/csrf." }),
   );
+
+export const commandOperation = () => applyDecorators(ApiSecurity({ csrfCookie: [], accessCookie: [] }), browserHeaders());
+
+/** A browser command that needs no session: Origin and CSRF proof only. */
+export const publicCommandOperation = () => applyDecorators(ApiSecurity({ csrfCookie: [] }), browserHeaders());
+
+/** A browser command that answers with or without a session. */
+export const optionalSessionOperation = () =>
+  applyDecorators(ApiSecurity({ csrfCookie: [], accessCookie: [] }), ApiSecurity({ csrfCookie: [] }), browserHeaders());
 
 export const uuidParam = (name: string) => ApiParam({ name, required: true, schema: { type: "string", format: "uuid" } });

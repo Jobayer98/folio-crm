@@ -84,7 +84,7 @@ test("From sign-up to a won deal, with two people", async (t) => {
     await dialog.waitFor({ state: "detached" });
   });
 
-  await t.test("a colleague is invited by email, signs up and joins", async () => {
+  await t.test("a colleague is invited by email and joins from the link", async () => {
     await sam.goto(`${home}/settings/members`);
     await sam.getByRole("button", { name: "Invite member" }).click();
     const invite = sam.getByRole("dialog", { name: "Invite a member" });
@@ -92,9 +92,10 @@ test("From sign-up to a won deal, with two people", async (t) => {
     await invite.getByRole("button", { name: "Send invitation" }).click();
     await sam.getByText("Invitation sent to rae@northwind.test.").waitFor();
     const link = linkIn(await email("rae@northwind.test", /invite|join/i), "/invitations/accept#token=");
-    await signUp(rae, "Rae Rep", "rae@northwind.test");
     await rae.goto(link);
-    await rae.getByRole("button", { name: "Join workspace" }).click();
+    await rae.getByLabel(/^Full name/).fill("Rae Rep");
+    await rae.locator("#password").fill(password);
+    await rae.getByRole("button", { name: "Create account and join" }).click();
     await rae.waitForURL(home);
   });
 

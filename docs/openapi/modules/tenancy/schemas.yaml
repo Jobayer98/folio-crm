@@ -206,14 +206,26 @@ InvitationTokenInput:
       type: string
       pattern: "^[A-Za-z0-9_-]{43}$"
       description: The secret from the invitation link's URL fragment. Never logged or stored; only its SHA-256 hash is kept.
+JoinInvitationInput:
+  type: object
+  additionalProperties: false
+  required: [token, name, password]
+  properties:
+    token:
+      type: string
+      pattern: "^[A-Za-z0-9_-]{43}$"
+    name: {type: string, maxLength: 200}
+    password: {type: string, format: password, minLength: 12, maxLength: 128}
 InvitationPreview:
   type: object
-  required: [workspaceName, role, invitedByName]
+  required: [workspaceName, role, invitedByName, email, hasAccount]
   properties:
     workspaceName: {type: string, maxLength: 200}
     role:
       allOf: [{$ref: "./schemas.yaml#/InvitationRole"}]
     invitedByName: {type: string, maxLength: 200}
+    email: {type: string, maxLength: 254}
+    hasAccount: {type: boolean}
 InvitationPreviewResponse:
   type: object
   required: [data]

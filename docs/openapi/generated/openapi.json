@@ -1659,11 +1659,14 @@
         ],
         "operationId": "previewInvitation",
         "summary": "Show which workspace an invitation is for",
-        "description": "Pre-membership read for a signed-in user, keyed by the link secret (the token travels in the URL fragment and is posted here). The invitation is found through its hash only (D31). A token that is unknown, expired, revoked, replaced or already used returns 400 INVITATION_INVALID. A valid invitation for another address returns 403 INVITATION_EMAIL_MISMATCH, with details.email naming the invited address only partly (for example s***@example.test); the invitation stays Pending. Limited to 20 per 15 minutes per user, failing closed. Requires the configured Origin and CSRF proof. JSON only.",
+        "description": "Pre-membership read keyed by the link secret (the token travels in the URL fragment and is posted here), with or without a session. The invitation is found through its hash only (D31). A token that is unknown, expired, revoked, replaced or already used returns 400 INVITATION_INVALID. A signed-in caller with another address gets 403 INVITATION_EMAIL_MISMATCH, with details.email naming the invited address only partly (for example s***@example.test); the invitation stays Pending. Limited to 20 per 15 minutes per signed-in user; without a session, 20 per link and 100 per client address. Limits fail closed. Requires the configured Origin and CSRF proof. JSON only.",
         "security": [
           {
             "csrfCookie": [],
             "accessCookie": []
+          },
+          {
+            "csrfCookie": []
           }
         ],
         "parameters": [
@@ -1709,7 +1712,9 @@
                   "data": {
                     "workspaceName": "Northwind Studio",
                     "role": "REP",
-                    "invitedByName": "Priya Nair"
+                    "invitedByName": "Priya Nair",
+                    "email": "sam@example.test",
+                    "hasAccount": false
                   }
                 }
               }
@@ -1718,11 +1723,84 @@
           "400": {
             "$ref": "#/components/responses/ApiBadRequest"
           },
-          "401": {
-            "$ref": "#/components/responses/ApiUnauthorized"
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/invitations/join": {
+      "post": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "joinInvitation",
+        "summary": "Create an account for the invited address and join",
+        "description": "For an invited person with no account. No session: the link secret proves the person reads the invited address, so one transaction creates a verified account for it, the membership and the audit entry. The address comes from the invitation. A registration that was never verified is replaced; a verified account returns 409 ACCOUNT_EXISTS. No session is started: the client signs in with login. Limited to 20 per 15 minutes per link and 100 per client address, failing closed. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinInvitationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Joined.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationAcceptanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
@@ -9862,7 +9940,9 @@
         "required": [
           "workspaceName",
           "role",
-          "invitedByName"
+          "invitedByName",
+          "email",
+          "hasAccount"
         ],
         "properties": {
           "workspaceName": {
@@ -9879,6 +9959,13 @@
           "invitedByName": {
             "type": "string",
             "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "hasAccount": {
+            "type": "boolean"
           }
         }
       },
@@ -12689,6 +12776,31 @@
             "type": "string",
             "format": "date-time",
             "description": "An ISO 8601 instant with its offset, at least 1 minute and at most 1 year ahead (BR-ENG-017)."
+          }
+        }
+      },
+      "JoinInvitationInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token",
+          "name",
+          "password"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 12,
+            "maxLength": 128
           }
         }
       },

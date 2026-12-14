@@ -76,7 +76,7 @@ Decisions these flows need are marked **W1–W11** and listed in the [index](REA
 | Trigger | Inviter submits an email address and role; invitee opens the link |
 | Preconditions | Inviter has an Active membership with permission to invite |
 | Modules | TEN (invitation, membership, teams), IDN (user lookup, sign-in), AUD, PLT (delivery) |
-| Authorization | Owner and Admin may invite. Invitations grant Admin, Manager or Rep, never Owner (W4). Only the Owner role may invite or promote someone as Admin (BR-TEN-004). Accepting requires a signed-in user whose verified email matches the invitation (W4) |
+| Authorization | Owner and Admin may invite. Invitations grant Admin, Manager or Rep, never Owner (W4). Only the Owner role may invite or promote someone as Admin (BR-TEN-004). Accepting requires a signed-in user whose verified email matches the invitation (W4). An invitee with no verified account may create it from the link and join at once (D101) |
 | Transactions | Issue: invitation row + audit. Delivery: separate, after commit (D26). Accept: consume invitation + create or reactivate membership + audit |
 | Events | `EVT-tenancy.invitation-issued.v1` from M07; before M07 a post-commit local send ([event catalog](../architecture/event-catalog.md#evt-tenancyinvitation-issuedv1)) |
 | Audit | `invitation.issued`, `invitation.resent`, `invitation.revoked`, `invitation.accepted`, `membership.role-changed` |
@@ -106,8 +106,8 @@ sequenceDiagram
 1. The inviter opens Settings → Members, enters an email and a role.
 2. Tenancy normalizes the email and checks the inviter's permission and the role rule. If the address already has an Active membership here, it stops with 409. If a Pending invitation exists for that address, it is replaced: the earlier link stops working (W4).
 3. Tenancy saves the invitation (Pending, expires in 7 days) and the audit entry, then delivery sends the email (D26).
-4. The invitee opens the link. If not signed in, they sign in or register and verify with the invited address, then return to the acceptance page.
-5. On "Join workspace", Tenancy consumes the invitation and creates an Active membership with the invited role. If the address belongs to a Deactivated membership, that membership is reactivated with the new role instead (W5).
+4. The invitee opens the link and sees the invitation. With an account they sign in; without one they set a name and password there (D101).
+5. On "Accept invitation" or "Create account and join", Tenancy consumes the invitation and creates an Active membership with the invited role. If the address belongs to a Deactivated membership, that membership is reactivated with the new role instead (W5).
 6. The member lands in the workspace with their role's view.
 
 **Changing a member's role.** Owner and Admin change roles in Settings → Members within BR-TEN-004. Promoting to Owner is done only by an Owner, on an existing member. Demoting the last Active Owner fails. Removing the Manager role removes that member's team-manager flags in the same transaction (W6).
@@ -126,7 +126,7 @@ sequenceDiagram
 | Two accept requests at once | One succeeds; the other returns the invalid-link error (D47) | One membership |
 | Invitation revoked (W4) | Pending → Revoked; link stops working | Removed from the pending list |
 | Email delivery fails | Retried; inviter can resend | Pending invitation with "Resend" |
-| Invitee's account does not exist yet | Registration, then acceptance. The invitation does not create a user | Sign-up page with the email pre-filled |
+| Invitee's account does not exist yet | Name and password on the invitation page create a verified account and the membership (D101) | Join form with the invited email filled in |
 
 **Acceptance criteria**
 

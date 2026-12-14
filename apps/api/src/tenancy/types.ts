@@ -114,10 +114,16 @@ export class InvitationListResponse {
 export class InvitationTokenInput {
   @ApiProperty({ type: String, pattern: "^[A-Za-z0-9_-]{43}$" }) token!: string;
 }
+export class JoinInvitationInput extends InvitationTokenInput {
+  @ApiProperty({ type: String, maxLength: 200 }) name!: string;
+  @ApiProperty({ type: String, format: "password", minLength: 12, maxLength: 128 }) password!: string;
+}
 export class InvitationPreview {
   @ApiProperty({ type: String, maxLength: 200 }) workspaceName!: string;
   @ApiProperty(invitationRole) role!: InvitationRole;
   @ApiProperty({ type: String, maxLength: 200 }) invitedByName!: string;
+  @ApiProperty({ type: String, maxLength: 254 }) email!: string;
+  @ApiProperty({ type: Boolean }) hasAccount!: boolean;
 }
 export class InvitationPreviewResponse {
   @ApiProperty({ type: InvitationPreview }) data!: InvitationPreview;

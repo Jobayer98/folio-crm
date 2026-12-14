@@ -26,6 +26,7 @@ const messages: Record<string, string> = {
   PAYLOAD_TOO_LARGE: "The request is too large.",
   LAST_OWNER: "A workspace needs at least one active Owner. Promote someone else first.",
   MEMBERSHIP_DEACTIVATED: "This member is deactivated. Invite them again to restore access.",
+  ACCOUNT_EXISTS: "You already have an account. Sign in to accept the invitation.",
   ALREADY_MEMBER: "This person is already a member of the workspace.",
   INVITATION_NOT_PENDING: "This invitation was already accepted or revoked. The list has been refreshed.",
   INVITATION_INVALID: "This invitation is no longer valid. Ask for a new one.",
@@ -174,6 +175,8 @@ export const tenancyApi = {
       body: { token },
       signal,
     }).then((r) => r.data),
+  joinInvitation: (input: Schema["JoinInvitationInput"]) =>
+    request<Schema["InvitationAcceptanceResponse"]>("/api/v1/invitations/join", { method: "POST", body: input }).then((r) => r.data),
   acceptInvitation: (token: string) =>
     request<Schema["InvitationAcceptanceResponse"]>("/api/v1/invitations/accept", { method: "POST", body: { token } }).then(
       (r) => r.data,

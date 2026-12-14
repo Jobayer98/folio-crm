@@ -172,6 +172,13 @@ export type ListInvitationsQuery = z.infer<typeof listInvitationsQuery>;
 /** `previewInvitation` and `acceptInvitation`: the 256-bit link secret, base64url (43 characters). */
 export const invitationTokenInput = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
 
+/** `joinInvitation`: a new account for the invited address. The address comes from the invitation, never the request. */
+export const joinInvitationInput = invitationTokenInput.extend({
+  name: registration.shape.name,
+  password: registration.shape.password,
+});
+export type JoinInvitationInput = z.infer<typeof joinInvitationInput>;
+
 /** `createTeam` and `renameTeam`: same name rule as workspaces (BR-TEN-021). */
 export const teamNameInput = z.strictObject({ name });
 export type TeamNameInput = z.infer<typeof teamNameInput>;

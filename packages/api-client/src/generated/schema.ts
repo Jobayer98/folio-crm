@@ -407,9 +407,29 @@ export interface paths {
         put?: never;
         /**
          * Show which workspace an invitation is for
-         * @description Pre-membership read for a signed-in user, keyed by the link secret (the token travels in the URL fragment and is posted here). The invitation is found through its hash only (D31). A token that is unknown, expired, revoked, replaced or already used returns 400 INVITATION_INVALID. A valid invitation for another address returns 403 INVITATION_EMAIL_MISMATCH, with details.email naming the invited address only partly (for example s***@example.test); the invitation stays Pending. Limited to 20 per 15 minutes per user, failing closed. Requires the configured Origin and CSRF proof. JSON only.
+         * @description Pre-membership read keyed by the link secret (the token travels in the URL fragment and is posted here), with or without a session. The invitation is found through its hash only (D31). A token that is unknown, expired, revoked, replaced or already used returns 400 INVITATION_INVALID. A signed-in caller with another address gets 403 INVITATION_EMAIL_MISMATCH, with details.email naming the invited address only partly (for example s***@example.test); the invitation stays Pending. Limited to 20 per 15 minutes per signed-in user; without a session, 20 per link and 100 per client address. Limits fail closed. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["previewInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an account for the invited address and join
+         * @description For an invited person with no account. No session: the link secret proves the person reads the invited address, so one transaction creates a verified account for it, the membership and the audit entry. The address comes from the invitation. A registration that was never verified is replaced; a verified account returns 409 ACCOUNT_EXISTS. No session is started: the client signs in with login. Limited to 20 per 15 minutes per link and 100 per client address, failing closed. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["joinInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1843,6 +1863,8 @@ export interface components {
             workspaceName: string;
             role: components["schemas"]["InvitationRole"];
             invitedByName: string;
+            email: string;
+            hasAccount: boolean;
         };
         InvitationPreviewResponse: {
             data: components["schemas"]["InvitationPreview"];
@@ -2625,6 +2647,12 @@ export interface components {
              * @description An ISO 8601 instant with its offset, at least 1 minute and at most 1 year ahead (BR-ENG-017).
              */
             remindAt: string;
+        };
+        JoinInvitationInput: {
+            token: string;
+            name: string;
+            /** Format: password */
+            password: string;
         };
         /** @description A card on the board. Every value is plain text, rendered as text (AC-SAL-039). */
         BoardDeal: {
@@ -4174,7 +4202,9 @@ export interface operations {
                      *       "data": {
                      *         "workspaceName": "Northwind Studio",
                      *         "role": "REP",
-                     *         "invitedByName": "Priya Nair"
+                     *         "invitedByName": "Priya Nair",
+                     *         "email": "sam@example.test",
+                     *         "hasAccount": false
                      *       }
                      *     }
                      */
@@ -4182,8 +4212,44 @@ export interface operations {
                 };
             };
             400: components["responses"]["ApiBadRequest"];
-            401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    joinInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinInvitationInput"];
+            };
+        };
+        responses: {
+            /** @description Joined. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationAcceptanceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            403: components["responses"]["ApiForbidden"];
+            409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];

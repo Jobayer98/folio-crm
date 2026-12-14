@@ -1795,3 +1795,22 @@ No change to any business rule.
 **Affected.** Audit `list.ts`; Platform `database.ts`; `apps/api/benchmarks`.
 
 **Status.** Accepted under the standing approval (D84) 2026-12-12.
+
+## D101 · Joining straight from the invitation link · 2026-12-14
+
+**Context.** An invited person with no account only saw "Sign in to see your invitation", then had to register, verify and open the link again. The owner asked for the invitation on the first click and chose joining from the link.
+
+**Choice.**
+1. The preview answers anyone holding the link, with the invited address and whether it has a verified account.
+2. With no verified account, `joinInvitation` creates one and the membership in one transaction. The link is the proof of the address, so no verification email follows. A registration nobody verified is replaced, password and name included. A verified account is never changed.
+3. The client then signs in with the ordinary login.
+
+**Alternatives.** Showing details only and keeping registration and verification.
+
+**Trade-offs.** Whoever holds a forwarded link sees the workspace, inviter, role and invited address, and can create the account first if the address has none. The link is single-use, expires after 7 days and can be revoked.
+
+**Limits.** Without a session: 20 per link and 100 per client address per 15 minutes, failing closed. Behind the web proxy the address is shared unless trusted proxies are set (D23).
+
+**Affected.** Tenancy `invitations` and its controller; Identity `invited-accounts`; OpenAPI; `apps/web` invitation page and proxy routes; BR-TEN-016, REQ-TEN-007.
+
+**Status.** Approved by the owner 2026-12-14.
