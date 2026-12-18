@@ -12,7 +12,7 @@ node init-env.mjs                      # once; add --domain crm.example.com on a
 docker compose up -d --build --wait
 ```
 
-Open https://localhost. Mail is caught at http://localhost:8025. Server setup, releases, backups and restore: [infrastructure/release/README.md](infrastructure/release/README.md).
+Open https://localhost. Mail is caught at http://localhost:8025. `docker compose run --rm demo` loads a fictional demo workspace; sign in with `DEMO_EMAIL` and `DEMO_PASSWORD` from `infrastructure/release/.env`. Server setup, releases, backups and restore: [infrastructure/release/README.md](infrastructure/release/README.md).
 
 The rest of this file is for development.
 

@@ -3230,3 +3230,18 @@ Not verified: a real domain with automatic certificates (needs DNS and an open p
 Security notes: same images, hardening (read-only root, no capabilities, no-new-privileges, non-root apps) and Caddyfile rules as staging. The API trusts X-Forwarded-For only from Caddy's fixed address 172.29.10.10. `.env` is written with mode 600 and ignored by git. The local Mailpit key stays on a private volume.
 
 Open for the owner: the email provider (D11); where backups are copied off the server; the alert channel. M10-C03 (demo data) is not started.
+
+### 2026-12-18 · Fictional demo data (M10-C03, D103) · DONE
+
+`docker compose run --rm demo` creates the verified demo Owner with the new operator command `create-demo-account`, then `infrastructure/release/demo-data.mjs` loads "Fernhill & Wren" through the API. On the local stack three teammates join through their invitation emails in Mailpit. Changed: `apps/api/src/auth/operator-command.ts`, `apps/api/tests/proxy-operator.test.mjs`, `infrastructure/release/{demo-data.mjs,compose.yaml,compose.local.yaml,init-env.mjs,README.md}`, README, D103. No migration, no contract change (the loader uses existing operations only).
+
+Verified:
+- Fresh volumes, `docker compose up -d --wait`, then `docker compose run --rm demo`: exit 0 in 30 s. The Owner was created; 3 teammates joined through invitation links; 2 teams; pipeline "New business"; 12 companies; 22 contacts; 15 deals (4 won, 2 lost) plus 2 from conversions; 12 leads (2 converted, 2 disqualified); 75 activities; 19 tasks. A second run printed "already exists ... Nothing was changed" and exited 0.
+- Without MAILPIT_URL (owner only, run from the host against https://localhost): the same counts, no invitations. Missing API_URL: exit 2 with "Set API_URL."
+- A first run found a real rule: only a member with the Manager role may manage a team (400 `NOT_MANAGER_ROLE`). The loader now makes the Manager manage both teams.
+- Browser (Playwright, Chromium, release build at https://localhost): as the Owner, desktop 1440×900: home, dashboard, deals, leads, contacts, companies, My tasks, reports, members, teams, audit log and a deal page; mobile 390×844: dashboard, deals, My tasks. As Tomás Reyes (Rep): the same pages; his My tasks shows 4 overdue and 4 upcoming, and the audit log page says only owners and admins can see it. The only failed requests on either run were the expected 401s from the session check on the login page before signing in. Screenshots checked by eye: dashboard figures (open pipeline £95,150, win rate 66.7%), deal timeline with past-dated activities by the deal owner, overdue task badges, and the worker-created onboarding tasks for won deals.
+- `node --test apps/api/tests/proxy-operator.test.mjs`: 5 passed, including the new test (DEMO_ values only, empty name falls back, existing account unchanged, no password in output). `pnpm typecheck`: 10 of 10. `pnpm lint`: clean. `pnpm architecture:check`: 3 passed. `pnpm docs:check`: no problems.
+
+Not verified: the loader against a server with a real email provider (owner-only mode was run locally); screen readers; browsers other than Chromium; the full `pnpm test` suite was not rerun (only the operator test file changed in application code).
+
+Known limits: created and closed dates are the load time, so the sales cycle and stage durations show 0 days. A run that fails part-way leaves a partial workspace; start over with fresh volumes.

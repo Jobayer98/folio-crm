@@ -1832,3 +1832,22 @@ No change to any business rule.
 **Affected.** `infrastructure/release/*`, `.gitignore`, `.dockerignore`, README.
 
 **Status.** Accepted under the standing approval (D84) 2026-12-18. Hosting (D08) is now the owner's own choice of Docker host.
+
+## D103 · Demo data loaded through the API · 2026-12-18
+
+**Context.** M10-C03 asks for fictional demo data with a working walkthrough. The owner deploys the Docker release stack (D102) and asked for the demo data.
+
+**Choice.**
+1. `infrastructure/release/demo-data.mjs` creates the demo workspace "Fernhill & Wren" through the public API, so every record passes the same validation, permissions, audit, history, outbox and background jobs as one made by hand. It has no dependencies and runs inside the stack with `docker compose run --rm demo`.
+2. The demo Owner is created verified by a new operator command, `create-demo-account`. It is the same code path as `create-smoke-account` (D48) and reads `DEMO_NAME`, `DEMO_EMAIL` and `DEMO_PASSWORD` from the environment only.
+3. Teammates (one Manager, two Reps) are invited and join through the ordinary invitation links (D101). The loader reads the links from the local mail catcher only. With a real email provider it sends no invitations, because they would go to invented addresses, and the Owner holds every record.
+4. Every name, address, email domain (`.example`, reserved) and phone number (the Ofcom drama range 020 7946 0xxx) is invented. No reminders are created, because they send email.
+5. The loader stops without changes when the Owner already has the demo workspace.
+
+**Alternatives.** A SQL seed with back-dated rows, which would bypass the owning contexts' rules, audit and outbox. An operator command that adds members without an invitation, which would be a new way into a workspace (a tenancy change).
+
+**Trade-offs.** Records are created at load time. Activity times and due dates are spread over weeks, but created and closed dates are today, so the average sales cycle and stage durations read 0 days. A run that fails part-way leaves a partial workspace; the remedy on a demo-only stack is fresh volumes.
+
+**Affected.** `apps/api/src/auth/operator-command.ts` and its test; `infrastructure/release/` (`demo-data.mjs`, `compose.yaml`, `compose.local.yaml`, `init-env.mjs`, README); README.
+
+**Status.** Accepted under the standing approval (D84) 2026-12-18.
