@@ -56,6 +56,8 @@ over the last eight weeks, and tasks that are overdue, due today and upcoming. S
 
 ## On a server
 
+Step by step for Azure, AWS, Google Cloud and other hosts, with troubleshooting: [DEPLOY.md](../../DEPLOY.md). In short:
+
 1. Point a DNS A record (for example `crm.example.com`) at the server, and open ports 80 and 443. Caddy needs both to
    obtain the certificate.
 2. Copy this repository to the server (for example `git clone` into `/opt/folio`).

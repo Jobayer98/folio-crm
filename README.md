@@ -27,7 +27,7 @@ docker compose run --rm demo           # optional: load a fictional demo workspa
 | Mail catcher | http://localhost:8025 |
 | Demo sign-in | `DEMO_EMAIL` and `DEMO_PASSWORD` in `infrastructure/release/.env` |
 
-Deploying to a server, releases, backups and restore are covered in the [release runbook](infrastructure/release/README.md).
+To put it on a server (Azure, AWS, Google Cloud or any Linux host), follow the [deployment guide](DEPLOY.md). Day-to-day operations are in the [release runbook](infrastructure/release/README.md).
 
 ## Development
 
