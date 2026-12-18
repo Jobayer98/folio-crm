@@ -1,0 +1,126 @@
+# Release stack (Docker)
+
+Folio runs as one Docker Compose stack: PostgreSQL, Redis, the API, the background worker, the web app and Caddy
+(HTTPS). The same files run on your own machine and on a server. Only Caddy publishes ports; the database and queue
+are reachable only inside the stack.
+
+Requirements: Docker with Compose v2.20 or later, and Node 22 to run `init-env.mjs` (or write `.env` by hand from it).
+A server needs about 2 GiB of memory and 10 GiB of disk.
+
+Run every command below from this directory (`infrastructure/release`).
+
+## On your machine
+
+```sh
+node init-env.mjs                      # once: writes .env with fresh random passwords
+docker compose up -d --build --wait    # build images, run migrations, start everything
+```
+
+Then open **https://localhost**, register, and confirm the email from the mail catcher at **http://localhost:8025**.
+
+- If ports 80 or 443 are already in use, start over with `node init-env.mjs --force --https-port 8443 --http-port 8080`
+  and open https://localhost:8443.
+- The browser warns about the certificate because it comes from Caddy's own local authority. Either accept the warning,
+  or trust that authority once:
+  ```sh
+  docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt
+  # Windows:  certutil -addstore -user Root caddy-root.crt
+  # macOS:    sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain caddy-root.crt
+  # Linux:    sudo cp caddy-root.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates
+  ```
+- Stop with `docker compose down` (data is kept). `docker compose down --volumes` deletes all data.
+
+## On a server
+
+1. Point a DNS A record (for example `crm.example.com`) at the server, and open ports 80 and 443. Caddy needs both to
+   obtain the certificate.
+2. Copy this repository to the server (for example `git clone` into `/opt/folio`).
+3. `node init-env.mjs --domain crm.example.com`. Then edit `.env` and fill in the email provider: `SMTP_HOST`,
+   `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM_ADDRESS`. Sign-up and password reset send email, so the
+   stack refuses to start without them. Set `chmod 600 .env` and keep a copy of the passwords in a password manager.
+4. `docker compose up -d --build --wait`, then open `https://crm.example.com`.
+5. When HTTPS works, set `FOLIO_HSTS=max-age=31536000` in `.env` and run `docker compose up -d caddy`.
+6. Schedule backups (below) and copy them off the server.
+
+To build somewhere else instead of on the server, build the images there, then move them with `docker save` and
+`docker load` or a registry. Tag them with the value of `FOLIO_TAG`:
+
+```sh
+docker build -f infrastructure/docker/Dockerfile --target server -t folio-server:<tag> .   # from the repository root
+docker build -f infrastructure/docker/Dockerfile --target web    -t folio-web:<tag> .
+```
+
+## Settings
+
+All settings are in `.env`, written by `init-env.mjs`. Each process checks its settings at start and refuses to run
+with missing or invalid values; `docker compose logs <service>` says which.
+
+| Setting | Meaning |
+|---|---|
+| `FOLIO_DOMAIN`, `WEB_ORIGIN` | The host name, and the exact URL people open (with the port when it is not 443) |
+| `CADDY_TLS` | Empty for automatic certificates; `tls internal` for localhost |
+| `HTTPS_PORT`, `HTTP_PORT` | Ports published on the host |
+| `FOLIO_HSTS` | `max-age=0` until HTTPS is confirmed, then `max-age=31536000` |
+| `FOLIO_TAG` | Image tag. Use the commit (`git rev-parse --short HEAD`) so that the previous images stay for a rollback |
+| `POSTGRES_PASSWORD`, `MIGRATION_PASSWORD`, `APP_DB_PASSWORD`, `RELAY_DB_PASSWORD`, `REDIS_PASSWORD` | Generated. The database keeps the values it was created with: changing them here alone locks the apps out (see "Change a password") |
+| `SMTP_*`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Email provider. Port 587 uses STARTTLS and 465 TLS; unencrypted email is refused |
+| `COMPOSE_FILE` | Which Compose files run. On your machine it adds `compose.local.yaml` (the mail catcher) |
+
+## Releasing a new version
+
+```sh
+git pull                                   # or check out the release commit
+bash backup.sh                             # backup before every release
+# set FOLIO_TAG in .env to the new commit, e.g. FOLIO_TAG=$(git rev-parse --short HEAD)
+docker compose up -d --build --wait        # migrations run before the apps restart
+```
+
+Migrations only add to the schema, so the previous version still runs on the new schema.
+
+**Rollback:** set `FOLIO_TAG` back to the previous tag and run `docker compose up -d --wait` (no `--build`). The
+schema is never rolled back. If data was damaged, restore a backup.
+
+## Backups and restore
+
+```sh
+bash backup.sh                               # writes backups/folio-<time>.dump; deletes backups older than 30 days
+bash restore.sh backups/folio-<time>.dump    # replaces ALL data; asks you to type "restore"
+```
+
+- Nightly on Linux (`crontab -e`): `15 2 * * * cd /opt/folio/infrastructure/release && bash backup.sh`
+- Copy `backups/` off the server (object storage, another machine). Set `BACKUP_AGE_RECIPIENT` to an
+  [age](https://age-encryption.org) public key to encrypt each backup, and keep the private key elsewhere.
+- `restore.sh` stops the apps, makes a safety backup of the current data, restores in one transaction (a failure
+  changes nothing), runs migrations, and starts everything again. Practise a restore before you rely on it.
+- Redis is not backed up: pending background work is kept in PostgreSQL and re-queued when the worker starts.
+
+## Everyday operations
+
+| Task | Command |
+|---|---|
+| Status | `docker compose ps` |
+| Logs | `docker compose logs -f api worker` |
+| Restart one service | `docker compose restart api` |
+| Failed background work | `docker compose exec worker node apps/api/dist/operations/events-command.js list`, then `... replay <event-id> <handler>` after fixing the cause |
+| Smoke test | `docker compose run --rm operator create-smoke-account` once, then from the repository root `SMOKE_EMAIL=... SMOKE_PASSWORD=... node infrastructure/staging/smoke.mjs https://<host>` (values from `.env`; on localhost add `NODE_EXTRA_CA_CERTS=infrastructure/release/caddy-root.crt`) |
+| Database shell | `docker compose exec postgres sh -c 'psql -U postgres -d "$POSTGRES_DB"'` |
+
+### Change a password
+
+Database role passwords live inside the database. Change both places, then restart:
+
+```sh
+docker compose exec postgres sh -c 'psql -U postgres -d "$POSTGRES_DB" -c "ALTER ROLE folio_app PASSWORD '"'"'<new>'"'"'"'
+# put the same value in APP_DB_PASSWORD in .env, then:
+docker compose up -d --wait
+```
+
+The roles are `folio_app` (`APP_DB_PASSWORD`), `folio_migrator` (`MIGRATION_PASSWORD`) and `folio_relay`
+(`RELAY_DB_PASSWORD`). `REDIS_PASSWORD` and the SMTP values need only the `.env` change and `docker compose up -d`.
+
+## Known limits
+
+- One server, so a release or restart briefly interrupts users.
+- Metrics (API port 9464, worker port 3002) are on the internal network only; nothing scrapes them unless you add a
+  Prometheus container (rules in `infrastructure/monitoring`).
+- Workspace erasure is not built yet.

@@ -1,0 +1,52 @@
+# HTTPS front door. A real domain gets automatic certificates (ports 80 and 443 must reach this host, and DNS must
+# point at it). CADDY_TLS="tls internal" uses Caddy's own local CA instead, for https://localhost. Caddy replaces any
+# client-supplied X-Forwarded-For with the real peer, and the API trusts that header from this container's address only.
+{
+	admin off
+}
+
+{$FOLIO_DOMAIN} {
+	{$CADDY_TLS}
+
+	encode zstd gzip
+
+	# Security headers for answers that bring none of their own ("?"): the API's and Caddy's. The web app sends a
+	# stricter script policy with a nonce per page. One directive each: inside a shared block, one header already
+	# present would leave out all the others.
+	header ?Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+	header ?X-Content-Type-Options "nosniff"
+	header ?Referrer-Policy "strict-origin-when-cross-origin"
+	header ?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	header ?Cross-Origin-Opener-Policy "same-origin"
+	# max-age=0 until HTTPS is confirmed on the real domain; then set FOLIO_HSTS=max-age=31536000 in .env.
+	header Strict-Transport-Security "{$FOLIO_HSTS}"
+	header {
+		-Server
+		-X-Powered-By
+	}
+
+	# Swagger is development-only; refuse its paths here too.
+	@docs path /api/docs /api/docs/* /api/docs-json
+	handle @docs {
+		respond 404
+	}
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+
+	# Access log without customer data: a list's search words are in the query string, and the Referer header repeats it.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp \?.* ""
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+}

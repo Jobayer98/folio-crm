@@ -1,0 +1,46 @@
+# On your machine only: a mail catcher in place of an email provider. It speaks SMTP with STARTTLS and a login, as a
+# provider does, so the production images run unchanged. Read the mail at http://localhost:8025.
+services:
+  # Makes the mail catcher's certificate once, into a volume the worker trusts. Kept on later runs.
+  mail-cert:
+    # Built by the server services in compose.yaml; never pulled.
+    image: folio-server:${FOLIO_TAG:-local}
+    pull_policy: never
+    restart: "no"
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: none
+    entrypoint: ["node", "/tools/local-mail-cert.mjs", "/tls"]
+    volumes:
+      - ./local-mail-cert.mjs:/tools/local-mail-cert.mjs:ro
+      - local-mail-tls:/tls
+
+  mailpit:
+    image: axllent/mailpit:v1.27.9@sha256:b004cc0672d0692f097ba8ab9e5956ae08eeafee3d0a6bf2ab239750101ac538
+    restart: unless-stopped
+    environment:
+      MP_SMTP_TLS_CERT: /tls/tls.crt
+      MP_SMTP_TLS_KEY: /tls/tls.key
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+      MP_SMTP_AUTH: "${SMTP_USER}:${SMTP_PASSWORD}"
+    volumes:
+      - local-mail-tls:/tls:ro
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    depends_on:
+      mail-cert: { condition: service_completed_successfully }
+    networks: [internal]
+    mem_limit: 96m
+
+  worker:
+    environment:
+      NODE_EXTRA_CA_CERTS: /tls/tls.crt
+    volumes:
+      - local-mail-tls:/tls:ro
+    depends_on:
+      mailpit: { condition: service_started }
+
+volumes:
+  local-mail-tls:

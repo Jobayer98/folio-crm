@@ -13,5 +13,6 @@
 !.env.infra.example
 docs
 infrastructure/staging
+infrastructure/release
 **/tests
 **/*.test.mjs
