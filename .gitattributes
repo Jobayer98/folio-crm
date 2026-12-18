@@ -1,2 +1,3 @@
 docs/openapi/generated/openapi.json text eol=lf
 packages/api-client/src/generated/schema.ts text eol=lf
+*.sh text eol=lf
