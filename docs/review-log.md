@@ -3212,3 +3212,21 @@ Contract: `api:lint`, `api:bundle`, `api:generate`, `openapi`, `api:check` pass;
 Security notes: a forwarded link shows the invited address and, for an address with no account, lets its holder create it. Without a session the limits are per link and per client address; the address is shared behind the proxy unless trusted proxies are set.
 
 Not verified: Swagger UI by hand; browsers other than Chromium and Chrome; no numbered acceptance criterion was added for the join path.
+
+### 2026-12-18 · Self-hosted Docker release stack (M10-C01, M10-C02, D102) · M10-C01 DONE, M10-C02 REVIEW
+
+The owner will deploy the release on a host of their choice and asked for a release that runs locally in Docker. New `infrastructure/release/`: `compose.yaml` (builds the existing images, migration job before the apps, Caddy the only published service), `compose.local.yaml` (Mailpit with STARTTLS and a login, plus a certificate job), `Caddyfile` (as staging plus a configurable HSTS header), `init-env.mjs`, `local-mail-cert.mjs`, `backup.sh`, `restore.sh`, `README.md`. Also `.gitignore`, `.dockerignore`, README and D102.
+
+Verified on Windows 11, Docker 29.10.1, Compose v5.8.1:
+- `node init-env.mjs`: writes `.env`; a second run exits 1 without overwriting it.
+- `docker compose up -d --build --wait`: exit 0 in 4 min 28 s from no images. `migrate` and `mail-cert` exited 0; postgres, redis, api, worker, web and mailpit healthy. Published ports: Caddy 80 and 443 only, plus Mailpit's web page on 127.0.0.1:8025 (local file only).
+- `docker compose run --rm operator create-smoke-account`, then `node infrastructure/staging/smoke.mjs https://localhost` with Caddy's root CA: all 22 checks passed, again after the restore.
+- Sign-up through https://localhost answered 201. The verification email ("Verify your Folio CRM email") reached Mailpit over STARTTLS with a login. `http://localhost/` answered 308 to HTTPS. HSTS is sent as `max-age=0`.
+- Restore drill: `bash backup.sh` (140 KB dump, checked with `pg_restore --list`); registered a user after the backup; `CONFIRM=restore bash restore.sh <dump>` finished in 36 s with every service healthy. The user registered after the backup is gone, and the safety backup taken by the restore contains it.
+- Server mode (`--domain crm.example.com` in a scratch copy): `COMPOSE_FILE=compose.yaml`, `CADDY_TLS` empty, and `docker compose config` refuses to start with "required variable SMTP_USER is missing a value".
+
+Not verified: a real domain with automatic certificates (needs DNS and an open port 80/443); a real email provider; age encryption of backups (age is not installed here); an image vulnerability scan of these builds; Linux and macOS hosts; a browser walk-through of the release build (the HTTP flows were checked by the smoke tests and the sign-up script).
+
+Security notes: same images, hardening (read-only root, no capabilities, no-new-privileges, non-root apps) and Caddyfile rules as staging. The API trusts X-Forwarded-For only from Caddy's fixed address 172.29.10.10. `.env` is written with mode 600 and ignored by git. The local Mailpit key stays on a private volume.
+
+Open for the owner: the email provider (D11); where backups are copied off the server; the alert channel. M10-C03 (demo data) is not started.

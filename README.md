@@ -1,6 +1,20 @@
 # Folio CRM
 
-The foundation includes a Next.js web app, a Nest API, a background worker, PostgreSQL and Redis. The API exposes public operational probes. CRM records and seed accounts arrive in later milestones.
+Multi-tenant CRM for small businesses: a Next.js web app, a Nest API, a background worker, PostgreSQL and Redis.
+
+## Run the release in Docker
+
+To run Folio as it ships, with no Node toolchain beyond Node 22 for the setup script:
+
+```sh
+cd infrastructure/release
+node init-env.mjs                      # once; add --domain crm.example.com on a server
+docker compose up -d --build --wait
+```
+
+Open https://localhost. Mail is caught at http://localhost:8025. Server setup, releases, backups and restore: [infrastructure/release/README.md](infrastructure/release/README.md).
+
+The rest of this file is for development.
 
 ## Start from a fresh clone
 

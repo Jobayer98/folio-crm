@@ -1814,3 +1814,21 @@ No change to any business rule.
 **Affected.** Tenancy `invitations` and its controller; Identity `invited-accounts`; OpenAPI; `apps/web` invitation page and proxy routes; BR-TEN-016, REQ-TEN-007.
 
 **Status.** Approved by the owner 2026-12-14.
+
+## D102 · Self-hosted release stack in Docker · 2026-12-18
+
+**Context.** The owner will deploy Folio themselves and asked for a release that runs locally and stays in Docker. The staging files are tied to one Azure VM (D48) and need images built and tagged by `deploy.sh`.
+
+**Choice.**
+1. `infrastructure/release/` holds one Compose stack for any Docker host: PostgreSQL, Redis, a migration job, API, worker, web and Caddy. It builds the existing images from `infrastructure/docker/Dockerfile`. `docker compose up -d --build --wait` builds, migrates and starts everything. The apps start only after the migrations succeed.
+2. `init-env.mjs` writes `.env` with random secrets. Without arguments it targets `https://localhost` (Caddy's internal CA) and adds `compose.local.yaml`, a Mailpit mail catcher with STARTTLS and a login, so the production images run unchanged locally (production refuses the mailpit transport). With `--domain` it targets a server with automatic certificates and leaves the SMTP lines empty, so Compose refuses to start until they are filled in. It never overwrites an existing `.env` without `--force`.
+3. `backup.sh` takes a verified custom-format dump with 30-day retention and optional age encryption. `restore.sh` stops the apps, takes a safety backup, restores in one transaction, migrates and restarts.
+4. HSTS is sent with `max-age=0` until the owner sets `FOLIO_HSTS` after HTTPS works on the real domain.
+
+**Alternatives.** Reusing the staging Compose file with a wrapper script (it requires pre-tagged images and a 1 GiB layout). A development-mode worker for local email (it would not be the production image's behaviour).
+
+**Trade-offs.** Images are built on the target host unless the owner moves them with `docker save` or a registry. Off-site copies of backups, the alert channel and a Prometheus container are left to the owner. One server means brief interruptions on release.
+
+**Affected.** `infrastructure/release/*`, `.gitignore`, `.dockerignore`, README.
+
+**Status.** Accepted under the standing approval (D84) 2026-12-18. Hosting (D08) is now the owner's own choice of Docker host.
