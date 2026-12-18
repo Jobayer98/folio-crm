@@ -30,6 +30,30 @@ Then open **https://localhost**, register, and confirm the email from the mail c
   ```
 - Stop with `docker compose down` (data is kept). `docker compose down --volumes` deletes all data.
 
+## Demo data
+
+```sh
+docker compose run --rm demo
+```
+
+This loads **Fernhill & Wren**, a fictional London design agency, in about 30 seconds: 12 companies, 22 contacts,
+12 leads (two converted, two disqualified), 17 deals across the pipeline (four won, two lost), about 75 activities
+over the last eight weeks, and tasks that are overdue, due today and upcoming. Sign in with `DEMO_EMAIL` and
+`DEMO_PASSWORD` from `.env` (by default `alex.morgan@fernhillwren.example`, the Owner).
+
+- On your machine three teammates also join, through the invitation emails that Mailpit catches: Priya Nandakumar
+  (Manager), Tomás Reyes and Hannah Becker (Reps), in two teams. They sign in with the same password, so you can see
+  what each role sees.
+- On a server with a real email provider no invitations are sent (they would go to invented addresses), and the Owner
+  holds every record.
+- Everything goes through the API, so the audit log, deal history, reports and background jobs show it like any other
+  work. All records are created at the moment you load them: activities and due dates are spread over weeks, but
+  "created" dates are today and the average sales cycle shows 0 days.
+- Every name, address, email domain (`.example`) and phone number (the UK drama range 020 7946 0xxx) is invented.
+- Running it again changes nothing once the workspace exists. To start over on a demo-only stack:
+  `docker compose down --volumes`, `docker compose up -d --wait`, then run the demo again.
+- Keep demo data off an instance that real customers use.
+
 ## On a server
 
 1. Point a DNS A record (for example `crm.example.com`) at the server, and open ports 80 and 443. Caddy needs both to

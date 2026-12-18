@@ -34,6 +34,11 @@ services:
     networks: [internal]
     mem_limit: 96m
 
+  # Demo teammates join through the invitation emails the mail catcher holds.
+  demo:
+    environment:
+      MAILPIT_URL: http://mailpit:8025
+
   worker:
     environment:
       NODE_EXTRA_CA_CERTS: /tls/tls.crt

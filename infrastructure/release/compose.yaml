@@ -120,6 +120,28 @@ services:
       postgres: { condition: service_healthy }
     mem_limit: 192m
 
+  # Fictional demo workspace, never started by `up`: docker compose run --rm demo
+  # Creates the verified demo Owner (DEMO_EMAIL, DEMO_PASSWORD), then loads the records through the API.
+  demo:
+    <<: [*app, *server-image]
+    profiles: [tools]
+    restart: "no"
+    entrypoint: ["sh", "-c", "node apps/api/dist/auth/operator-command.js create-demo-account && node /tools/demo-data.mjs"]
+    environment:
+      <<: [*database, *redis]
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+      DB_POOL_MAX: "1"
+      API_URL: http://api:3001
+      WEB_ORIGIN: ${WEB_ORIGIN:?set WEB_ORIGIN}
+      DEMO_NAME: ${DEMO_NAME:-Alex Morgan}
+      DEMO_EMAIL: ${DEMO_EMAIL:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    volumes:
+      - ./demo-data.mjs:/tools/demo-data.mjs:ro
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 192m
+
   api:
     <<: [*app, *server-image]
     environment:

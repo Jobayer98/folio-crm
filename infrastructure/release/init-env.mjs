@@ -91,6 +91,12 @@ const lines = [
   `SMOKE_EMAIL=smoke@${domain ?? "example.test"}`,
   `SMOKE_PASSWORD=${secret()}`,
   "",
+  "# Optional fictional demo workspace: docker compose run --rm demo",
+  "# Sign in with DEMO_EMAIL and DEMO_PASSWORD. Locally, the demo teammates use the same password.",
+  'DEMO_NAME="Alex Morgan"',
+  "DEMO_EMAIL=alex.morgan@fernhillwren.example",
+  `DEMO_PASSWORD=${randomBytes(15).toString("base64url")}`,
+  "",
 ];
 
 writeFileSync(target, lines.join("\n"), { mode: 0o600 });
