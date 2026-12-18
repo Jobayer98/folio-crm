@@ -47,6 +47,27 @@ test("Operator smoke account and trusted-proxy client addresses", async (t) => {
     assert.equal(Number((await admin.query("select count(*) from users")).rows[0].count), 1);
   });
 
+  await t.test("the demo-account command reads only DEMO_ values and leaves existing accounts alone", async () => {
+    const demoEmail = `demo.${randomUUID().slice(0, 8)}@example.test`;
+    const demoPassword = `demo-${randomUUID()}`;
+    const demo = (env) => command(env, ["create-demo-account"]);
+    // SMOKE_ values are ignored: without DEMO_EMAIL and DEMO_PASSWORD the input is invalid.
+    const missing = await demo({ SMOKE_EMAIL: `x.${demoEmail}`, SMOKE_PASSWORD: demoPassword });
+    assert.equal(missing.code, 1);
+    assert.match(missing.stderr, /Invalid email, password\./);
+    const created = await demo({ DEMO_EMAIL: demoEmail, DEMO_PASSWORD: demoPassword, DEMO_NAME: "" });
+    assert.equal(created.code, 0, created.stderr);
+    assert.match(created.stdout, /^Demo account created and verified\./);
+    const { rows: [row] } = await admin.query("select name, verified_at from users where normalized_email = $1", [demoEmail]);
+    assert.equal(row.name, "Demo Owner", "an empty name falls back to the default");
+    assert.ok(row.verified_at);
+    const again = await demo({ DEMO_EMAIL: demoEmail, DEMO_PASSWORD: `other-${randomUUID()}` });
+    assert.equal(again.code, 0);
+    assert.match(again.stdout, /already exists; nothing was changed/);
+    for (const output of [created, again]) assert.ok(!`${output.stdout}${output.stderr}`.includes(demoPassword));
+    await admin.query("delete from users where normalized_email = $1", [demoEmail]);
+  });
+
   // The created account signs in through the API, as the staging smoke test does.
   const start = async (trusted) => {
     process.env.TRUSTED_PROXIES = trusted;
