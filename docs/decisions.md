@@ -2596,3 +2596,15 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 4. **Mapping editor.** The dialog edits the incoming field of each Folio field, and the phone country. New rules get default clean-up steps (trim, single spaces, lowercase for email). A rule keeps any saved steps, including value tables, defaults and length limits, which only the API sets for now.
 
 **Status.** Accepted. Acquisition §G and §J apply as written. Item 4 is a UI simplification and is listed in the review log.
+
+## D155 · Lead capture processing: ledger-only outcomes and reject attention · 2026-12-22
+
+**Context.** M13-C07 needs four details that Acquisition §E, §F and §H leave open.
+
+**Choice** (agent, under D84 and D151).
+1. **Ledger-only outcomes.** Some outcomes are recorded only on the delivery, with no submission: `SOURCE_NOT_CONFIGURED`, `SOURCE_NOT_ACTIVE`, `PERMISSION_MISSING` (the connection's ceiling lacks `leads.create`, or `leads.assign` with an owner) and `PAYLOAD_MISSING` (the content is past its retention). Because nothing is written on the source, a replay after the cause is fixed can still create the lead.
+2. **Mapping rejects attention.** `MAPPING_REJECTS` is set when more than 10 of the source's last 20 submissions were rejected, and cleared when that is no longer so. `ASSIGNEE_INACTIVE` takes precedence. Attention changes do not change the source's version.
+3. **Purge order.** Integrations' erasure purger runs after `acquisition.workspace`, because sources name connections. Submissions name leads, so Leads' purger (M11-C02) must run after it too.
+4. **Duplicate lookup timing.** Duplicates are looked up before the lead is created, so the new lead is never among them.
+
+**Status.** Accepted. Acquisition §H applies as written.

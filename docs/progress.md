@@ -8,7 +8,7 @@ Status: Living document. Last updated 2026-12-18.
 |---|---|
 | **Current milestone** | M10 Release preparation: the Docker release stack, backups, restore and demo data are done (D102, D103). M06 to M09 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M13-C07, toward M14 to M20 (D151). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
+| **Next chore** | M14-C01, toward M14 to M20 (D151). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
 | **Overall** | 9 of 11 milestones complete. 41 of 45 chores DONE, 1 in REVIEW |
 | **Deployed anywhere?** | No. The production stack runs locally in Docker at https://localhost ([release runbook](../infrastructure/release/README.md)); the owner deploys it to a host of their choice (D102) |
 
@@ -20,7 +20,7 @@ Updated at every large step so that a new session can continue without guessing.
 
 | | |
 |---|---|
-| **Active chore** | M13-C07 (submission processing, lead panel, end to end). M12 and M13-C01 to C06 done. Target M14 to M20 (D151) |
+| **Active chore** | M14-C01 (next in the plan). M12 and M13 done. Target M14 to M20 (D151) |
 | **Done so far** | M09 complete: D95 to D97 and D100, full suite 589 of 589 and a browser walk-through on 2026-12-12. M06 to M08 complete the same day. The single M06 failure of `reminders-browser` did not return and is unexplained |
 | **Left** | M10-C04 is the owner's own deployment |
 | **Then** | M12-C01 to C07, M13-C01 to C07, M14 to M20. Then M11-C02 and M24 (D151). The owner tests once M20 is done |
@@ -41,8 +41,8 @@ Updated at every large step so that a new session can continue without guessing.
 | M10 Release | Deployment, backups, demo data | In progress (D102) |
 | M11 Customer readiness | Workspace erasure; export only if legal review requires it | In progress |
 | M12 | Post-MVP foundation: principals, participants, public guard, vault, safe HTTP, blob store, conditions | Done (D151); blob erasure participant with M11-C02 |
-| M13 | Integrations and lead capture | In progress (D151) |
-| M14 | Customization: option sets, custom fields, tags, saved views | Not started (D151 target) |
+| M13 | Integrations and lead capture | Done (D151); real provider adapters wait for the owner's app registrations; acquisition erasure runs with M11-C02 |
+| M14 | Customization: option sets, custom fields, tags, saved views | In progress (D151) |
 | M15 | Import and export | Not started (D151 target) |
 | M16 | Merge, bulk reassignment, departments, custom roles, sharing | Not started (D151 target) |
 | M17 | Files, live signals and notifications | Not started (D151 target) |
@@ -116,7 +116,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M13-C04 | Health, deliveries list, replay, sync-run records, erasure | DONE | Approved in advance (D84, D150, D151). See the [review log](review-log.md) |
 | M13-C05 | Leads `createFromIntegration` and `duplicateLeadIds`; Customers `duplicateContactIds` | DONE | Approved in advance (D84, D150, D151). See the [review log](review-log.md) |
 | M13-C06 | Capture sources, mappings, grammar, test operation; Lead capture section and dialogs | DONE | Approved in advance (D84, D150, D151). See the [review log](review-log.md) |
-| M13-C07 | Delivery processing, submissions, default owner and duplicates, the lead's capture history panel, erasure; custom webhook end to end | NOT_STARTED | — |
+| M13-C07 | Delivery processing, submissions, default owner and duplicates, the lead's capture history panel, erasure; custom webhook end to end | DONE | Approved in advance (D84, D150, D151). See the [review log](review-log.md) |
 | M14-C01 | Option sets with seeds; lead source as an option set; lifecycle stage on contacts and companies | NOT_STARTED | — |
 | M14-C02 | Custom field definitions; Settings → Customization | NOT_STARTED | — |
 | M14-C03 | Custom values on leads, contacts, companies and deals; forms and record pages | NOT_STARTED | — |

@@ -3603,3 +3603,88 @@ Manual test steps: as an Owner, open a custom webhook's connection page, then:
 2. Edit mapping: enter `name` and `email`, then Test first with `{"name":"Jo Price","email":"jo@example.com"}`. Expected: "A lead would be created".
 3. Back, then Save mapping. Expected: a "version 1" toast and the table.
 4. Activate. Expected: the Active badge.
+
+### 2026-12-22 · M13-C07 Delivery processing, submissions, owner and duplicates, capture history, erasure · DONE (D84, D150, D151)
+
+Summary: Acquisition registers as Integrations' `lead-source` consumer and handles `integrations.delivery-received` v1 (`acquisition.lead-capture`). In the event's unit of work, each notice of a delivery goes through these steps:
+1. **Find the source.** The connection's live source is used, or the form's. With none, or none active, the outcome is recorded on the delivery only (D155).
+2. **Skip a repeat.** A submission already recorded for the source and external ID ends processing (BR-ACQ-005). Concurrent runs meet the unique key, and the retry finds the row.
+3. **Map.** The current mapping version runs with the workspace's phone region. A grammar error is a `REJECTED` submission holding only its code and field.
+4. **Owner and duplicates.** The default owner applies if still active. Otherwise the lead is unassigned, the submission says `UNASSIGNED_INACTIVE_OWNER`, and the source gets `ASSIGNEE_INACTIVE`. Duplicates by email or E.164 phone (up to 5 leads and 5 contacts) are looked up before the lead exists.
+5. **Create the lead.** `createFromIntegration` creates it as the connection's principal, and a `CREATED` submission is written with the version, attribution and sent time. A Leads refusal maps to the closed list of codes.
+6. **Record the outcome.** The delivery ends `PROCESSED`, or `REJECTED` with the first code when every notice was rejected.
+
+Further behaviour:
+- **Reject attention.** `MAPPING_REJECTS` follows the last 20 submissions.
+- **Reads.** `listSourceSubmissions` (`integrations.read`) pages newest first with an outcome filter, names only leads the caller can see, and counts only visible duplicates. `listLeadSubmissions` (`leads.read`) returns 404 unless the lead is visible. It returns the source, provider, times, attribution and visible duplicate leads and contacts.
+- **Erasure.** The `acquisition.workspace` purger deletes submissions, then mappings, then sources. Integrations' purger now runs after it.
+- **Web.**
+  - The Lead capture section adds Recent submissions: a linked lead, "possible duplicate", or the rejection in words, plus Show more.
+  - The lead page shows "How this lead arrived": source, provider, received and sent times, campaign details, a test badge, and possible duplicates with links. The route page passes it in, because Leads cannot depend on Acquisition.
+  - The Deliveries list gives lead capture's codes in words.
+
+Migration: `0040_lead_submissions.sql`: `lead_submissions` with composite foreign keys to sources and leads, unique `(workspace, source, external submission)`, checks on outcome fields, codes, duplicates (at most 5) and attribution (at most 4 KiB), indexes, RLS, and REVOKE of UPDATE, DELETE and TRUNCATE for the app role. Additive.
+
+Decisions: D155 (ledger-only outcomes, reject attention, purge order, duplicate lookup timing).
+
+Files changed:
+- Database: `packages/database/{src/schema/acquisition.ts,migrations/0040_*,migrations/meta/*,tests/foundation.test.mjs}`.
+- Contracts: `packages/contracts/src/acquisition.ts`.
+- API contract: `docs/openapi/{openapi.yaml,modules/acquisition/*}` and the generated files.
+- API: `apps/api/src/acquisition/{processing,submissions,erasure,controller,module,types}.ts`, `apps/api/src/integrations/erasure.ts`.
+- Web: `apps/web/features/acquisition/{api,queries,labels,lead-arrival,submissions,lead-capture,public}.ts|tsx`, `apps/web/features/leads/lead-detail.tsx`, `apps/web/app/w/[workspaceId]/leads/[leadId]/page.tsx`, `apps/web/features/integrations/labels.ts`.
+- Tests (new): `acquisition-processing.test.mjs`, `acquisition-capture-browser.test.mjs`.
+
+Checks:
+- Contract: `pnpm api:check` reproduced the bundle.
+- Static: `pnpm typecheck` and `pnpm lint` pass; `pnpm architecture:check` 5/5.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| acquisition-processing | 13/13 |
+| acquisition-capture-browser | 8/8 |
+| acquisition-browser | 11/11 |
+| acquisition-sources | 11/11 |
+| foundation | 4/4 |
+| integrations-webhook | 9/9 |
+| integrations-health | 14/14 |
+| integrations | 10/10 |
+| inbound | 9/9 |
+| events | 20/20 |
+| leads-integration | 8/8 |
+| integrations-browser | 10/10 |
+| leads-browser | 1/1 |
+| lead-conversion-browser | 1/1 |
+| audit-browser | 11/11 |
+
+Tests cover:
+- End to end: a signed webhook delivery becomes a NEW lead with the source's lead source and owner, names split, email lowercased, a local phone in E.164, attribution, sent time, mapping version, a `lead.created` audit entry by INTEGRATION, and the delivery `PROCESSED`.
+- Repeats: the same delivery ID is stored once, and the same event run twice at once gives one lead and one submission.
+- Rejections:
+  - Last name missing: no value stored, the delivery `REJECTED` with the code.
+  - Other codes: a bad email, a bad phone, neither email nor phone, and a value that is an object.
+- Owner: an inactive default owner leaves the lead unassigned and flags the source.
+- Not processed: paused and unconfigured sources (ledger only); a connection without `leads.create` records nothing on the source.
+- Duplicates: a matching lead and contact are recorded. The history shows both to the Owner, only the contact to the rep owning the new lead, and 404 to another rep and for an unknown lead. A manual lead has an empty history; a query string gives 400.
+- Source list: order, outcome filter, paging, a cursor reused with another filter, bad queries, Rep 403, unknown source 404, and no submitted values.
+- Reject attention: set at 11 of 20 and cleared at 10 of 20.
+- Write-once rows: the app role is refused UPDATE and DELETE on submissions.
+- Erasure: in batches of 2, a workspace's submissions, mapping and source are removed and another workspace's are kept; the purge order is declared.
+- Browser:
+  - Section and links: recent submissions with a linked lead, the duplicate note, and the rejection in words with no content; following the link to the lead.
+  - Lead panel: source, provider and campaign for the owning rep; 404 and no panel for another rep; duplicates filtered per viewer; no panel for a manual lead.
+  - States: loading with `aria-busy` while the page shows; failure with Try again.
+  - Keyboard and width: Tab and Enter on a duplicate link; 390 px on both pages; no page errors.
+
+Seen in screenshots: the lead page with the panel (1440 px); the connection page at 390 px with Recent submissions, after which the Deliveries list got words for lead capture's codes.
+
+Not verified:
+- Delivery-to-lead p95 (§K) on the target host.
+- Provider notices with no payload (`fetch`), the first-delivery draft source (D123), backfill and test-lead sending: these need real provider adapters (S8a-2), which need the owner's app registrations.
+- The erasure purge runs here as the migration role; the runner arrives with M11-C02.
+
+Manual test steps:
+1. As an Owner, set up lead capture on a custom webhook (M13-C06 steps) and activate it.
+2. Send a signed request with `{"name":"Jo Price","email":"jo@example.com"}`. Once the worker runs, the Lead capture section lists "Lead created Jo Price"; open it, and the lead page shows "How this lead arrived".
+3. Send `{"name":"","email":"x@example.com"}`. Expected: "Rejected. No last name in the enquiry, so no lead was created."
