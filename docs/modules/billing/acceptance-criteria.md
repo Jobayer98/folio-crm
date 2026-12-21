@@ -1,6 +1,6 @@
 # MOD-BIL Billing: acceptance criteria
 
-Status: Proposed 2026-12-21 (D140).
+Status: Accepted 2026-12-21 (D140, D150).
 Authoritative for: `AC-BIL-*`. Tests are in specification §L. Categories as in [Files](../files/acceptance-criteria.md).
 
 | ID | Criterion | REQ | Test | Cat. |

@@ -1,6 +1,6 @@
 # MOD-MKT Marketing: specification
 
-Status: Proposed 2026-12-21 (D143, expansion batch D138). Not approved; nothing here may be built before it is.
+Status: Proposed 2026-12-21 (D143, expansion batch D138). Accepted 2026-12-21 (D150).
 Purpose: send one message to many customers who agreed to receive it, and see what happened.
 Depends on: [Conversations](../conversations/specification.md) (consent, WhatsApp templates), [Customization](../customization/specification.md), Platform B8, [Billing](../billing/specification.md), decisions D138, D141, D143.
 Authoritative for (once accepted): `REQ-MKT-*`, `BR-MKT-*`, segments, campaigns, campaign statistics.

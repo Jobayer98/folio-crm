@@ -1,6 +1,6 @@
 # MOD-SOP Sales operations: acceptance criteria
 
-Status: Proposed 2026-12-21 (D136).
+Status: Accepted 2026-12-21 (D136, D150).
 Purpose: testable criteria for every Sales operations requirement.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-SOP-*`. Test IDs (`TC-SOP-*`) are defined in specification section L.

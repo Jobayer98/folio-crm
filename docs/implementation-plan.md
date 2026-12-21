@@ -1,6 +1,6 @@
 # Implementation plan
 
-Status: Living plan, the only one. Milestones M01 to M13 are approved (D41, D117, D119, D121); M14 to M33 are Proposed (D129 to D149) and none may start before its specification is accepted (D15). Live status is in [progress.md](progress.md); decisions in [decisions.md](decisions.md); open owner questions in the [readiness checklist](governance/readiness-checklist.md).
+Status: Living plan, the only one. Every milestone is approved: M01 to M13 by D41, D117, D119 and D121; M14 to M33 by D150, which accepted D129 to D149. All are pre-approved for autonomous delivery (D84, D150). Live status is in [progress.md](progress.md); decisions in [decisions.md](decisions.md); open owner questions in the [readiness checklist](governance/readiness-checklist.md).
 
 ## Scope
 
@@ -22,27 +22,27 @@ The MVP is capabilities CAP-001 to CAP-023 in the [product scope](product/scope.
 | 10 | MVP | [M10 Production release](#m10--production-release) | Approved |
 | 11 | MVP | [M11 Customer readiness (erasure)](#m11--customer-readiness) | Approved |
 | 12 | Foundation and billing | [M12 Post-MVP platform pieces](#m12--post-mvp-foundation) | Approved (D117) |
-| 13 | Foundation and billing | [M24 Billing and plan limits](#m24--billing) | Proposed (D140, D149) |
+| 13 | Foundation and billing | [M24 Billing and plan limits](#m24--billing) | Accepted (D140, D149, D150) |
 | 14 | Lead capture | [M13 Integrations and lead capture](#m13--lead-capture) | Approved (D119, D121) |
-| 15 | W1 Data and organization | [M14 Customization](#m14--customization) | Proposed (D129) |
-| 16 | W1 Data and organization | [M15 Import and export](#m15--data-transfer) | Proposed (D130) |
-| 17 | W1 Data and organization | [M16 Merge, reassignment, roles, sharing](#m16--merge-reassignment-and-organization) | Proposed (D131) |
-| 18 | W2 Communication | [M17 Files and notifications](#m17--files-and-notifications) | Proposed (D132) |
-| 19 | W2 Communication | [M18 Email conversations](#m18--conversations) | Proposed (D133) |
-| 20 | W3 Acquisition | [M19 Forms, public API, scoring](#m19--forms-public-api-and-scoring) | Proposed (D134) |
-| 21 | W4 Automation and selling | [M20 Automation and routing](#m20--automation-and-routing) | Proposed (D135) |
-| 22 | W4 Automation and selling | [M21 Products, quotes, targets](#m21--sales-operations) | Proposed (D136) |
-| 23 | W4 Automation and selling | [M22 Release readiness](#m22--release-readiness) | Proposed (D137) |
-| 24 | E1 Sign-in and messaging | [M23 Two-step sign-in (MFA)](#m23--multi-factor-authentication) | Proposed (D139) |
-| 25 | E1 Sign-in and messaging | [M25 WhatsApp and templates](#m25--whatsapp) | Proposed (D141) |
-| 26 | E2 Meetings and marketing | [M26 Calendar and booking](#m26--calendar) | Proposed (D142) |
-| 27 | E2 Meetings and marketing | [M27 Marketing campaigns](#m27--marketing) | Proposed (D143) |
-| 28 | E3 Service and growth | [M28 Support tickets](#m28--support) | Proposed (D144) |
-| 29 | E3 Service and growth | [M29 Invoices and payments](#m29--invoices) | Proposed (D145) |
-| 30 | E3 Service and growth | [M30 Team report and webhooks](#m30--team-report-and-webhooks) | Proposed (D146) |
-| 31 | E3 Service and growth | [M31 AI assistant](#m31--ai-assistant) | Proposed (D147) |
-| 32 | E3 Service and growth | [M32 Website builder](#m32--website-builder) | Proposed (D148) |
-| 33 | E3 Service and growth | [M33 Expansion release readiness](#m33--expansion-release-readiness) | Proposed (D138) |
+| 15 | W1 Data and organization | [M14 Customization](#m14--customization) | Accepted (D129, D150) |
+| 16 | W1 Data and organization | [M15 Import and export](#m15--data-transfer) | Accepted (D130, D150) |
+| 17 | W1 Data and organization | [M16 Merge, reassignment, roles, sharing](#m16--merge-reassignment-and-organization) | Accepted (D131, D150) |
+| 18 | W2 Communication | [M17 Files and notifications](#m17--files-and-notifications) | Accepted (D132, D150) |
+| 19 | W2 Communication | [M18 Email conversations](#m18--conversations) | Accepted (D133, D150) |
+| 20 | W3 Acquisition | [M19 Forms, public API, scoring](#m19--forms-public-api-and-scoring) | Accepted (D134, D150) |
+| 21 | W4 Automation and selling | [M20 Automation and routing](#m20--automation-and-routing) | Accepted (D135, D150) |
+| 22 | W4 Automation and selling | [M21 Products, quotes, targets](#m21--sales-operations) | Accepted (D136, D150) |
+| 23 | W4 Automation and selling | [M22 Release readiness](#m22--release-readiness) | Accepted (D137, D150) |
+| 24 | E1 Sign-in and messaging | [M23 Two-step sign-in (MFA)](#m23--multi-factor-authentication) | Accepted (D139, D150) |
+| 25 | E1 Sign-in and messaging | [M25 WhatsApp and templates](#m25--whatsapp) | Accepted (D141, D150) |
+| 26 | E2 Meetings and marketing | [M26 Calendar and booking](#m26--calendar) | Accepted (D142, D150) |
+| 27 | E2 Meetings and marketing | [M27 Marketing campaigns](#m27--marketing) | Accepted (D143, D150) |
+| 28 | E3 Service and growth | [M28 Support tickets](#m28--support) | Accepted (D144, D150) |
+| 29 | E3 Service and growth | [M29 Invoices and payments](#m29--invoices) | Accepted (D145, D150) |
+| 30 | E3 Service and growth | [M30 Team report and webhooks](#m30--team-report-and-webhooks) | Accepted (D146, D150) |
+| 31 | E3 Service and growth | [M31 AI assistant](#m31--ai-assistant) | Accepted (D147, D150) |
+| 32 | E3 Service and growth | [M32 Website builder](#m32--website-builder) | Accepted (D148, D150) |
+| 33 | E3 Service and growth | [M33 Expansion release readiness](#m33--expansion-release-readiness) | Accepted (D138, D150) |
 
 Release to real customers needs M10, M11 and M24 (billing), plus the legal answers (W10). Releasing after each wave or only after W4 is the owner's choice at each wave's end (D137).
 

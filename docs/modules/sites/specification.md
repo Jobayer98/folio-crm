@@ -1,6 +1,6 @@
 # MOD-SIT Sites: specification
 
-Status: Proposed 2026-12-21 (D148, expansion batch D138). Not approved; nothing here may be built before it is.
+Status: Proposed 2026-12-21 (D148, expansion batch D138). Accepted 2026-12-21 (D150).
 Purpose: let a small business publish simple landing pages and funnels that turn visitors into leads, without a separate website tool.
 Depends on: [Acquisition](../acquisition/specification.md) (forms), [Calendar](../calendar/specification.md) (booking), Platform B3, B6, [Billing](../billing/specification.md), decisions D138, D148.
 Authoritative for (once accepted): `REQ-SIT-*`, `BR-SIT-*`, the block list, publishing, funnel statistics.

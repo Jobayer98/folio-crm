@@ -1,6 +1,6 @@
 # MOD-SOP Sales operations: specification
 
-Status: Proposed 2026-12-21 (D136, session S10, written under D128). Not approved; nothing here may be built before it is.
+Status: Proposed 2026-12-21 (D136, session S10, written under D128). Accepted 2026-12-21 (D150).
 Purpose: let a small business quote from its own price list against a deal, send a clean PDF or a view-only link, record the customer's answer, and track sales targets, with money that never drifts and quotes that never change after they are sent.
 Depends on: [post-MVP architecture §9.2](../../architecture/post-mvp-architecture.md#92-mod-sop-sales-operations-cap-090-091-094-in-w4), [Sales](../sales/specification.md), [Customers](../customers/specification.md), [Files](../files/specification.md), [Analytics](../analytics/specification.md), [Platform §14, §17](../platform/specification.md#17-public-endpoint-guard-b6-req-plt-025), decisions D03, D128.
 Authoritative for (once accepted): `REQ-SOP-*`, `BR-SOP-*`, the money and rounding rule for quotes, quote states, MOD-SOP tables and operations. Not for: deals and their amounts (Sales), files (Files), tax and legal numbering (`[OPEN]`, jurisdiction).
@@ -183,7 +183,7 @@ States per ui-ux §10. A sent quote shows a lock and "Revise to change". Expired
 
 ## Expansion: invoices and payments, proposed (D145)
 
-Status: **Proposed 2026-12-21 (D145, expansion batch D138). Not approved; nothing in this section may be built before it is.** Adds CAP-092 and CAP-093. Folio does not become accounting software: no ledgers, no tax filing.
+Status: **Proposed 2026-12-21 (D145, expansion batch D138). Accepted 2026-12-21 (D150).** Adds CAP-092 and CAP-093. Folio does not become accounting software: no ledgers, no tax filing.
 
 ### In plain terms
 

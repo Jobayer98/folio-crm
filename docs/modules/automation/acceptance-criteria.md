@@ -1,6 +1,6 @@
 # MOD-AUT Automation and routing: acceptance criteria
 
-Status: Proposed 2026-12-21 (D135).
+Status: Accepted 2026-12-21 (D135, D150).
 Purpose: testable criteria for every Automation requirement.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-AUT-*`. Test IDs (`TC-AUT-*`) are defined in specification section L.

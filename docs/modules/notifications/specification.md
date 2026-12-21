@@ -1,6 +1,6 @@
 # MOD-NTF Notifications: specification
 
-Status: Proposed 2026-12-21 (D132, session S6, written under D128). Not approved; nothing here may be built before it is.
+Status: Proposed 2026-12-21 (D132, session S6, written under D128). Accepted 2026-12-21 (D150).
 Purpose: tell a member, inside Folio, when something needs them (a record or task given to them, a conversation waiting, an import finished, an integration needing attention) without revealing anything they may not see.
 Depends on: [post-MVP architecture §7.3](../../architecture/post-mvp-architecture.md#73-mod-ntf-notifications-cap-036), [event catalog](../../architecture/event-catalog.md), [Platform §20](../platform/specification.md#20-signal-stream-b9-req-plt-028-proposed-d132) (signal stream), decisions D28, D113, D128.
 Authoritative for (once accepted): `REQ-NTF-*`, `BR-NTF-*`, the notification kinds and their texts, `notifications` and `notification_preferences`. Not for: the events (their producers), real-time transport (Platform §20).

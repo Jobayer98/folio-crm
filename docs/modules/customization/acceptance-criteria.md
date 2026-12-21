@@ -1,6 +1,6 @@
 # MOD-CFG Customization: acceptance criteria
 
-Status: Proposed 2026-12-21 (D129).
+Status: Accepted 2026-12-21 (D129, D150).
 Purpose: testable criteria for every Customization requirement.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-CFG-*`. Test IDs (`TC-CFG-*`) are defined in specification section L.

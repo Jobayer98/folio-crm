@@ -1,6 +1,6 @@
 # MOD-DAT Data transfer: acceptance criteria
 
-Status: Proposed 2026-12-21 (D130).
+Status: Accepted 2026-12-21 (D130, D150).
 Purpose: testable criteria for every Data transfer requirement.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-DAT-*`. Test IDs (`TC-DAT-*`) are defined in specification section L.

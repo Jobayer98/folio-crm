@@ -1,6 +1,6 @@
 # MOD-SUP Support: acceptance criteria
 
-Status: Proposed 2026-12-21 (D144).
+Status: Accepted 2026-12-21 (D144, D150).
 Authoritative for: `AC-SUP-*`. Tests are in specification §L. Categories as in [Files](../files/acceptance-criteria.md).
 
 | ID | Criterion | REQ | Test | Cat. |

@@ -192,7 +192,7 @@ Proposed targets (measured in M09 with the requirements' load: 100,000 records p
 
 ## Expansion: staff performance report, proposed (D146)
 
-Status: **Proposed 2026-12-21 (D146, expansion batch D138). Not approved; nothing in this section may be built before it is.**
+Status: **Proposed 2026-12-21 (D146, expansion batch D138). Accepted 2026-12-21 (D150).**
 
 ### In plain terms
 

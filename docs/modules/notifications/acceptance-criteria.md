@@ -1,6 +1,6 @@
 # MOD-NTF Notifications: acceptance criteria
 
-Status: Proposed 2026-12-21 (D132).
+Status: Accepted 2026-12-21 (D132, D150).
 Purpose: testable criteria for every Notifications requirement.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-NTF-*`. Test IDs (`TC-NTF-*`) are defined in specification section L.

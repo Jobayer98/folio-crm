@@ -1,6 +1,6 @@
 # MOD-BIL Billing: specification
 
-Status: Proposed 2026-12-21 (D140, expansion batch D138). Not approved; nothing here may be built before it is.
+Status: Proposed 2026-12-21 (D140, expansion batch D138). Accepted 2026-12-21 (D150).
 Purpose: charge each workspace for Folio and enforce what its plan includes.
 Depends on: [Tenancy](../tenancy/specification.md), [Integrations](../integrations/specification.md), [Platform](../platform/specification.md) (B2, B5, B7), decisions D138, D140.
 Authoritative for (once accepted): `REQ-BIL-*`, `BR-BIL-*`, plans, entitlements, subscription states.

@@ -1,6 +1,6 @@
 # MOD-AUT Automation and routing: specification
 
-Status: Proposed 2026-12-21 (D135, session S9, written under D128). Not approved; nothing here may be built before it is. Accepting it also accepts D111 (automation authority and runaway control).
+Status: Proposed 2026-12-21 (D135, session S9, written under D128). Accepted 2026-12-21 (D150). Accepting it also accepts D111 (automation authority and runaway control).
 Purpose: take repetitive follow-up work off people (create the task, tag the record, tell the right person, give the lead to the right rep) with rules a non-technical Owner can read, that can never run code, act beyond what their author allowed, or run away.
 Depends on: [post-MVP architecture §9.1](../../architecture/post-mvp-architecture.md#91-mod-aut-automation-and-routing-cap-070-071), [Platform §12, §13, §19](../platform/specification.md#12-principal-kinds-b1-req-plt-020), [event catalog](../../architecture/event-catalog.md), [Customization](../customization/specification.md), [Notifications](../notifications/specification.md), [Leads](../leads/specification.md), [Acquisition](../acquisition/specification.md), decisions D105, D108, D111, D117, D128.
 Authoritative for (once accepted): `REQ-AUT-*`, `BR-AUT-*`, the trigger and action catalogues, runaway limits, MOD-AUT tables and operations, lead routing. Not for: the commands actions call (their owners), the condition grammar (Platform §11).

@@ -1,6 +1,6 @@
 # MOD-AIA Assistant: acceptance criteria
 
-Status: Proposed 2026-12-21 (D147).
+Status: Accepted 2026-12-21 (D147, D150).
 Authoritative for: `AC-AIA-*`. Tests are in specification §L. Categories as in [Files](../files/acceptance-criteria.md).
 
 | ID | Criterion | REQ | Test | Cat. |

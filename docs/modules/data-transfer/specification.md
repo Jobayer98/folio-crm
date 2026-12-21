@@ -1,6 +1,6 @@
 # MOD-DAT Data transfer: specification
 
-Status: Proposed 2026-12-21 (D130, session S3, written under D128). Not approved; nothing here may be built before it is.
+Status: Proposed 2026-12-21 (D130, session S3, written under D128). Accepted 2026-12-21 (D150).
 Purpose: get a business's existing spreadsheets into Folio safely, and get filtered lists out, without either path becoming a way around tenancy, visibility or validation.
 Depends on: [post-MVP architecture §6.2](../../architecture/post-mvp-architecture.md#62-mod-dat-data-transfer-cap-030-031), [Customization](../customization/specification.md) (descriptors, custom values), [Platform §11–§14](../platform/specification.md#13-participant-registry-b2-req-plt-021), [Customers](../customers/specification.md), [Leads](../leads/specification.md), [Sales](../sales/specification.md), decisions D106, D107, D109, D128.
 Authoritative for (once accepted): `REQ-DAT-*`, `BR-DAT-*`, MOD-DAT tables and operations, the import state machine, the export file format. Not for: the rules a created record must meet (its owner), field meaning (descriptors).

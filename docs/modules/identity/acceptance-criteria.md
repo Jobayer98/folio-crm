@@ -1,6 +1,6 @@
 # MOD-IDN Identity: acceptance criteria (expansion)
 
-Status: Proposed 2026-12-21 (D139).
+Status: Accepted 2026-12-21 (D139, D150).
 Authoritative for: `AC-IDN-011` onward. The built M02 criteria AC-IDN-001 to 010 stay in [specification §D](specification.md#d-acceptance-criteria-inline-retrospective). Categories as in [Files](../files/acceptance-criteria.md).
 
 ## Expansion: multi-factor authentication, proposed (D139)

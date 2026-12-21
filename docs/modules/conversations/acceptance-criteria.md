@@ -1,6 +1,6 @@
 # MOD-COM Conversations: acceptance criteria
 
-Status: Proposed 2026-12-21 (D133).
+Status: Accepted 2026-12-21 (D133, D150).
 Purpose: testable criteria for every Conversations requirement.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-COM-*`. Test IDs (`TC-COM-*`) are defined in specification section L.

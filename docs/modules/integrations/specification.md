@@ -366,7 +366,7 @@ Each provider gets `docs/integrations/providers/<code>.md` before its adapter is
 
 ## S8b extensions: proposed (D134)
 
-Status: **Proposed 2026-12-21 (D134, session S8b, and D133 for personal mailbox connections, written under D128). Not approved; nothing in this section may be built before it is.** Everything above this heading is unchanged. Builds REQ-INT-010 (API keys, designed above) and adds the public API (CAP-062) and personal connections for mailboxes (needed by [Conversations](../conversations/specification.md)).
+Status: **Proposed 2026-12-21 (D134, session S8b, and D133 for personal mailbox connections, written under D128). Accepted 2026-12-21 (D150).** Everything above this heading is unchanged. Builds REQ-INT-010 (API keys, designed above) and adds the public API (CAP-062) and personal connections for mailboxes (needed by [Conversations](../conversations/specification.md)).
 
 ### In plain terms
 
@@ -434,7 +434,7 @@ Criteria: AC-INT-022 to AC-INT-027 in [acceptance criteria](acceptance-criteria.
 
 ## Expansion: outbound webhooks, proposed (D146)
 
-Status: **Proposed 2026-12-21 (D146, expansion batch D138). Not approved; nothing in this section may be built before it is.** With the public API (S8b) this is how third-party apps such as Zapier or Make connect. No app marketplace.
+Status: **Proposed 2026-12-21 (D146, expansion batch D138). Accepted 2026-12-21 (D150).** With the public API (S8b) this is how third-party apps such as Zapier or Make connect. No app marketplace.
 
 ### In plain terms
 

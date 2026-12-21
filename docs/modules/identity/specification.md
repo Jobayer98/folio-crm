@@ -170,7 +170,7 @@ Existing: `apps/api/tests/{password,registration,health}.test.mjs` with helpers 
 
 ## Expansion: multi-factor authentication, proposed (D139)
 
-Status: **Proposed 2026-12-21 (D139, expansion batch D138). Not approved; nothing in this section may be built before it is.** Everything above is unchanged except "MFA" leaves the out-of-scope list once accepted.
+Status: **Proposed 2026-12-21 (D139, expansion batch D138). Accepted 2026-12-21 (D150).** Everything above is unchanged except "MFA" leaves the out-of-scope list once accepted.
 
 ### In plain terms
 

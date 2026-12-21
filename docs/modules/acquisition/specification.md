@@ -256,7 +256,7 @@ States per ui-ux §10. Activation is disabled with the reason shown until the ma
 
 ## S8b extensions: proposed (D134)
 
-Status: **Proposed 2026-12-21 (D134, session S8b, written under D128). Not approved; nothing in this section may be built before it is.** Everything above this heading is unchanged. Covers CAP-060 web lead-capture forms and CAP-064 attribution reporting ([architecture §8.1](../../architecture/post-mvp-architecture.md#81-mod-acq-cap-060-to-064-and-cap-065-in-lea)). API keys and the public API (CAP-062) are in [Integrations](../integrations/specification.md#s8b-extensions-proposed-d134); lead scoring (CAP-065) is in [Leads](../leads/specification.md#s8b-extensions-proposed-d134).
+Status: **Proposed 2026-12-21 (D134, session S8b, written under D128). Accepted 2026-12-21 (D150).** Everything above this heading is unchanged. Covers CAP-060 web lead-capture forms and CAP-064 attribution reporting ([architecture §8.1](../../architecture/post-mvp-architecture.md#81-mod-acq-cap-060-to-064-and-cap-065-in-lea)). API keys and the public API (CAP-062) are in [Integrations](../integrations/specification.md#s8b-extensions-proposed-d134); lead scoring (CAP-065) is in [Leads](../leads/specification.md#s8b-extensions-proposed-d134).
 
 ### In plain terms
 

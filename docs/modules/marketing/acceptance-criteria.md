@@ -1,6 +1,6 @@
 # MOD-MKT Marketing: acceptance criteria
 
-Status: Proposed 2026-12-21 (D143).
+Status: Accepted 2026-12-21 (D143, D150).
 Authoritative for: `AC-MKT-*`. Tests are in specification §L. Categories as in [Files](../files/acceptance-criteria.md).
 
 | ID | Criterion | REQ | Test | Cat. |

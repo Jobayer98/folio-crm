@@ -1,6 +1,6 @@
-# Autonomous delivery (M06 to M11)
+# Autonomous delivery (M06 to M33)
 
-Status: Approved by the owner 2026-12-12 (D84).
+Status: Approved by the owner 2026-12-12 (D84); extended to M33 on 2026-12-21 (D150).
 Purpose: the standing instruction under which an agent finishes the remaining milestones without stopping for owner review between chores.
 Depends on: [AGENTS.md](../../AGENTS.md), [change management](change-management.md), [session handoff](session-handoff.md).
 Authoritative for: approval in advance, the stop list, the per-milestone loop, commit and dependency rules. Where it differs from the review gate in AGENTS.md, this file wins until the owner withdraws it. Everything else in AGENTS.md still applies.
@@ -11,7 +11,7 @@ The owner has approved every remaining chore in advance and will review the whol
 
 ## Approval in advance
 
-- Every chore from M06-C03 to M11-C03 is approved in advance by the owner. The agent does not wait for review between chores or milestones, and may set a verified chore to `DONE`.
+- Every chore from M06-C03 to M33-C03 is approved in advance by the owner (D84, D150), in the [build order](../implementation-plan.md#build-order). The agent does not wait for review between chores or milestones, and may set a verified chore to `DONE`.
 - The evidence for each such chore reads "approved in advance by the owner (D84)" and lists the checks that ran.
 - One chore is still active at a time. Scope stays fixed: "Build later" features are prohibited.
 

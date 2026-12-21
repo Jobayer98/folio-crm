@@ -1,6 +1,6 @@
 # MOD-COM Conversations: specification
 
-Status: Proposed 2026-12-21 (D133, session S7, written under D128). Not approved; nothing here may be built before it is. Provider adapters (Gmail, Microsoft) each also need their official-documentation verification note ([Integrations §15](../integrations/specification.md#15-provider-verification-note-format)) before their chore; those notes are **not** written in this batch.
+Status: Proposed 2026-12-21 (D133, session S7, written under D128). Accepted 2026-12-21 (D150). Provider adapters (Gmail, Microsoft) each also need their official-documentation verification note ([Integrations §15](../integrations/specification.md#15-provider-verification-note-format)) before their chore; those notes are **not** written in this batch.
 Purpose: keep every email with a customer in Folio, next to the record it concerns, shared with the people who should see it and with no one else, and let members reply from Folio, without ever pulling a member's private mail into the shared CRM.
 Depends on: [post-MVP architecture §7.4](../../architecture/post-mvp-architecture.md#74-mod-com-conversations-cap-051-to-054), [communication review](../../archive/communication-design-review.md) (C1–C17, reconciled model §3), [Integrations](../integrations/specification.md), [Files](../files/specification.md), [Notifications](../notifications/specification.md), [Platform §15–§18, §20](../platform/specification.md#20-signal-stream-b9-req-plt-028-proposed-d132), [Customers](../customers/specification.md), [Leads](../leads/specification.md), [Engagement](../engagement/specification.md) (timeline), decisions D112, D113, D114, D128.
 Authoritative for (once accepted): `REQ-COM-*`, `BR-COM-*`, MOD-COM tables and operations, the conversation scope, the normalized message model, the template merge-field list. Not for: provider facts (verification notes), connections and credentials (Integrations), file bytes and scanning (Files).
@@ -230,7 +230,7 @@ States per ui-ux §10. A failed send shows on the message with the reason and Re
 
 ## Expansion: WhatsApp channel and templates, proposed (D141)
 
-Status: **Proposed 2026-12-21 (D141, expansion batch D138). Not approved; nothing in this section may be built before it is.** It adds the first CAP-054 adapter; Messenger and live chat stay out.
+Status: **Proposed 2026-12-21 (D141, expansion batch D138). Accepted 2026-12-21 (D150).** It adds the first CAP-054 adapter; Messenger and live chat stay out.
 
 ### In plain terms
 

@@ -1,6 +1,6 @@
 # MOD-CFG Customization: specification
 
-Status: Proposed 2026-12-21 (D129, session S2, written under D128). Not approved; nothing here may be built before it is.
+Status: Proposed 2026-12-21 (D129, session S2, written under D128). Accepted 2026-12-21 (D150).
 Purpose: let a workspace fit Folio to its business without code: its own fields on leads, contacts, companies and deals, its own pick lists (including lead sources and lifecycle stages), tags, and saved list views, all with one meaning of a condition.
 Depends on: [post-MVP architecture §6.1](../../architecture/post-mvp-architecture.md#61-mod-cfg-customization-cap-040-041-033-101), [Platform §11, §12, §19](../platform/specification.md#19-condition-engine-b8-req-plt-027), [metadata-driven design](../../metadata-driven-design.md), [Leads](../leads/specification.md) (BR-LEA-012), [Customers](../customers/specification.md), [Sales](../sales/specification.md), [Analytics](../analytics/specification.md) (field registry), decisions D107, D108, D117, D128.
 Authoritative for (once accepted): `REQ-CFG-*`, `BR-CFG-*`, MOD-CFG tables and operations, the custom field type vocabulary. Not for: the records that carry values (their owners), the filter grammar (Platform §11).

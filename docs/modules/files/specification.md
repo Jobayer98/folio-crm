@@ -1,6 +1,6 @@
 # MOD-FIL Files: specification
 
-Status: Proposed 2026-12-21 (D132, session S6, written under D128). Not approved; nothing here may be built before it is.
+Status: Proposed 2026-12-21 (D132, session S6, written under D128). Accepted 2026-12-21 (D150).
 Purpose: keep files with the records they belong to (proposals, contracts, student documents, message attachments, generated quotes) without letting a file become a way to attack the people who open it or to read records one cannot see.
 Depends on: [post-MVP architecture §7.2](../../architecture/post-mvp-architecture.md#72-mod-fil-files-cap-035), [Platform §13, §14](../platform/specification.md#14-blob-store-b3-req-plt-022), [Customers](../customers/specification.md), [Leads](../leads/specification.md), [Sales](../sales/specification.md), decisions D109, D128.
 Authoritative for (once accepted): `REQ-FIL-*`, `BR-FIL-*`, the `files` table, the allowed types, the scan states. Not for: the bytes (Blob store, Platform §14), the parent record's visibility (its owner).

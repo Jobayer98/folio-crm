@@ -386,7 +386,7 @@ conditions.select(uow, principal, descriptors, filter, cursor, limit ≤ 500): P
 
 ## 20. Signal stream (B9, REQ-PLT-028, proposed D132)
 
-Status: **Proposed 2026-12-21 (D132, session S6, written under D128).** Not approved. Applies the accepted real-time choice (D113: Server-Sent Events for signed-in members, polling as the fallback) as a Platform block, because Notifications and Conversations both need it and neither may own the other's transport ([communication review C6](../../archive/communication-design-review.md#2-findings-highest-risk-first)).
+Status: **Proposed 2026-12-21 (D132, session S6, written under D128).** Accepted 2026-12-21 (D150). Applies the accepted real-time choice (D113: Server-Sent Events for signed-in members, polling as the fallback) as a Platform block, because Notifications and Conversations both need it and neither may own the other's transport ([communication review C6](../../archive/communication-design-review.md#2-findings-highest-risk-first)).
 
 | ID | Requirement | Release |
 |---|---|---|

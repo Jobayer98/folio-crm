@@ -1,6 +1,6 @@
 # MOD-AIA Assistant: specification
 
-Status: Proposed 2026-12-21 (D147, expansion batch D138). Not approved; nothing here may be built before it is.
+Status: Proposed 2026-12-21 (D147, expansion batch D138). Accepted 2026-12-21 (D150).
 Purpose: save members time by summarizing records, drafting replies and suggesting next steps, and do routine actions only after the member confirms each one.
 Depends on: owner modules' public reads and commands, [Billing](../billing/specification.md) (credits), Platform B4, B5, decisions D111, D138, D147.
 Authoritative for (once accepted): `REQ-AIA-*`, `BR-AIA-*`, the action list, data sent to the model provider.

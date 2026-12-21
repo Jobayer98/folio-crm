@@ -1,6 +1,6 @@
 # MOD-SUP Support: specification
 
-Status: Proposed 2026-12-21 (D144, expansion batch D138). Not approved; nothing here may be built before it is.
+Status: Proposed 2026-12-21 (D144, expansion batch D138). Accepted 2026-12-21 (D150).
 Purpose: track customer problems after the sale, from first message to resolution, with clear response targets.
 Depends on: [Conversations](../conversations/specification.md), [Customers](../customers/specification.md), [Customization](../customization/specification.md), [Notifications](../notifications/specification.md), decisions D138, D144.
 Authoritative for (once accepted): `REQ-SUP-*`, `BR-SUP-*`, ticket states, SLA policies.

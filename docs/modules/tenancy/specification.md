@@ -314,7 +314,7 @@ Risks: RLS mistakes leak data (mitigated by TC-TEN-004 in every later milestone)
 
 ## Post-MVP W1 extensions: proposed (D131, session S4)
 
-Status: **Proposed 2026-12-21 (D131, written under D128). Not approved; nothing in this section may be built before it is.** Everything above this heading is unchanged. Covers CAP-043 bulk reassignment and CAP-042 departments, custom roles and record sharing ([architecture §6.3](../../architecture/post-mvp-architecture.md#63-extensions-inside-existing-modules)). CAP-042 is kept in W1 as its last item and needs an **independent security review** before it is accepted (D131, architecture §13 question 10).
+Status: **Proposed 2026-12-21 (D131, written under D128). Accepted 2026-12-21 (D150).** Everything above this heading is unchanged. Covers CAP-043 bulk reassignment and CAP-042 departments, custom roles and record sharing ([architecture §6.3](../../architecture/post-mvp-architecture.md#63-extensions-inside-existing-modules)). CAP-042 is kept in W1 as its last item and needs an **independent security review** before it is accepted (D131, architecture §13 question 10).
 
 ### In plain terms
 

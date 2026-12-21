@@ -231,7 +231,7 @@ Proposed targets: lists p95 under 300 ms with 100,000 leads per workspace; conve
 
 ## S8b extensions: proposed (D134)
 
-Status: **Proposed 2026-12-21 (D134, session S8b, written under D128). Not approved; nothing in this section may be built before it is.** Everything above this heading is unchanged. Covers CAP-065 rule-based lead scoring ([architecture §8.2](../../architecture/post-mvp-architecture.md#82-lead-scoring-cap-065-in-mod-lea)). The lead source becoming an option set is specified with [Customization](../customization/specification.md) (BR-CFG-014, D129).
+Status: **Proposed 2026-12-21 (D134, session S8b, written under D128). Accepted 2026-12-21 (D150).** Everything above this heading is unchanged. Covers CAP-065 rule-based lead scoring ([architecture §8.2](../../architecture/post-mvp-architecture.md#82-lead-scoring-cap-065-in-mod-lea)). The lead source becoming an option set is specified with [Customization](../customization/specification.md) (BR-CFG-014, D129).
 
 ### In plain terms
 

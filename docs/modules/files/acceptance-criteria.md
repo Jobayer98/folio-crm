@@ -1,6 +1,6 @@
 # MOD-FIL Files: acceptance criteria
 
-Status: Proposed 2026-12-21 (D132).
+Status: Accepted 2026-12-21 (D132, D150).
 Purpose: testable criteria for every Files requirement.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-FIL-*`. Test IDs (`TC-FIL-*`) are defined in specification section L.

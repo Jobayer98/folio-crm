@@ -2534,3 +2534,17 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 
 **Supersedes.** D138 item 4 (the recommendation on MFA and billing order).
 **Status.** Accepted.
+
+## D150 · Build everything: designs accepted, standing approval to M33 · 2026-12-21
+
+**Context.** The owner asked to start building and to finish every milestone in order with no module, feature or milestone skipped, acting as project manager.
+
+**Choice** (accepted, owner's answers of 2026-12-21).
+1. **Designs accepted.** D129 to D149 are Accepted as written, with every recommendation in the [consistency review](planning/post-mvp-consistency-review.md) §4 and §7. Build follows the [implementation plan](implementation-plan.md#build-order).
+2. **Standing approval extended.** [Autonomous delivery](governance/autonomous-delivery.md) (D84) now covers every chore from M11-C01 to M33-C03. Its stop list still applies.
+3. **M11 with settings.** The erasure waiting period and backup retention are configuration values. Their defaults are 30 days and 30 days, marked `[OPEN]` until the legal answers (W10). The owner confirms them before real customers.
+4. **Billing with sample plans.** Plans, prices and limits load from an editable seed file of clearly labelled samples. The payment provider runs in test mode. No real charging until the owner sets prices.
+5. **Providers behind ports.** Each provider is built against its official API behind a port, with a fake for tests and sandbox or test modes: Stripe (billing and invoice payments), Meta WhatsApp Cloud API, Google and Microsoft (mail and calendar), Anthropic Claude (assistant), and an SMTP or HTTP email provider for marketing. Live use needs the owner's credentials.
+6. **Testing.** At the end of each module, its flows are tested in the browser with Playwright. Each milestone runs only the tests for what is built.
+
+**Status.** Accepted.

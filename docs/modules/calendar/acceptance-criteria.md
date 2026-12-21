@@ -1,6 +1,6 @@
 # MOD-CAL Calendar: acceptance criteria
 
-Status: Proposed 2026-12-21 (D142).
+Status: Accepted 2026-12-21 (D142, D150).
 Authoritative for: `AC-CAL-*`. Tests are in specification §L. Categories as in [Files](../files/acceptance-criteria.md).
 
 | ID | Criterion | REQ | Test | Cat. |

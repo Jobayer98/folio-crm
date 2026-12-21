@@ -1,6 +1,6 @@
 # MOD-CAL Calendar: specification
 
-Status: Proposed 2026-12-21 (D142, expansion batch D138). Not approved; nothing here may be built before it is.
+Status: Proposed 2026-12-21 (D142, expansion batch D138). Accepted 2026-12-21 (D150).
 Purpose: plan meetings with customers, see them in one calendar, and let customers book a time themselves.
 Depends on: [Engagement](../engagement/specification.md), [Integrations](../integrations/specification.md), [Notifications](../notifications/specification.md), [Acquisition](../acquisition/specification.md), Platform B6, decisions D113, D138, D142.
 Authoritative for (once accepted): `REQ-CAL-*`, `BR-CAL-*`, meetings, booking pages, availability.
