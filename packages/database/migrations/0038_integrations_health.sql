@@ -1,0 +1,2 @@
+ALTER TABLE "integration_connections" ADD COLUMN "consecutive_failures" smallint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "integration_connections" ADD CONSTRAINT "integration_connections_failures" CHECK ("integration_connections"."consecutive_failures" >= 0);

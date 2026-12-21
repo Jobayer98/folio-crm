@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Integrations-owned tables. Row-level security, the context-keyed lookups and the app-role grants live in the
@@ -49,6 +49,8 @@ export const integrationConnections = pgTable(
     lastSuccessAt: instant("last_success_at"),
     lastErrorAt: instant("last_error_at"),
     lastErrorCode: text("last_error_code"),
+    /** Failed provider calls or processing attempts since the last success; 5 moves the connection to ERROR. */
+    consecutiveFailures: smallint("consecutive_failures").notNull().default(0),
     version: integer("version").notNull().default(1),
     createdAt: instant("created_at").defaultNow().notNull(),
     updatedAt: instant("updated_at").defaultNow().notNull(),
@@ -76,6 +78,7 @@ export const integrationConnections = pgTable(
     check("integration_connections_subscription", sql`char_length(${t.providerSubscriptionId}) between 1 and 200`),
     check("integration_connections_revoked_at", sql`(${t.status} = 'REVOKED') = (${t.revokedAt} is not null)`),
     check("integration_connections_version_positive", sql`${t.version} >= 1`),
+    check("integration_connections_failures", sql`${t.consecutiveFailures} >= 0`),
     index("integration_connections_provider_status").on(t.workspaceId, t.provider, t.status),
     index("integration_connections_list").on(t.workspaceId, t.createdAt, t.id),
     uniqueIndex("integration_connections_intake_hash_key").on(t.intakePublicIdHash),
