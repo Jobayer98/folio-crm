@@ -1,6 +1,7 @@
 # MOD-LEA Leads: specification
 
 Status: Approved 2026-12-04 (D33); amended by the Analytics contracts (D36). Readiness: **Ready** (section N, 2026-12-05). §E and §J amended by D53 (M04 wireframes). BR-LEA-010 amended and the §G Input fields table added by D62 (owner decision 2026-12-06). `listLeads` numbered pages and visible total added by D61. §G duplicate-hint matching and `phoneRegion` added by D63 (accepted 2026-12-07, M04-C04). BR-LEA-021 (archived leads are not convertible) and 409 `LEAD_ARCHIVED` on `convertLead` added by D65 (owner decision 2026-12-08).
+Integration-created leads (REQ-LEA-011, BR-LEA-016 addition, `createFromIntegration`, `duplicateLeadIds`) added 2026-12-20 by D121.
 Purpose: exactly what a lead is, how it moves from New to Converted or Disqualified, who may act on it, and how conversion is carried out.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (lead lifecycle, BR-LEA-*), [WF-03, WF-05, WF-06, WF-09, WF-10](../../workflows/lead-lifecycle.md), [Customers](../customers/specification.md), [Tenancy](../tenancy/specification.md), [Platform](../platform/specification.md) (idempotency), [requirements](../../requirements.md) R05, R06, R12, decisions D03, D29.
 Authoritative for: `REQ-LEA-*`, `US-LEA-*`, `BR-LEA-*` beyond the domain model's, the `leads` table, lead source values and operation IDs. Criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -35,6 +36,7 @@ A lead is an enquiry that isn't a customer yet. Someone captures it, it gets an 
 | REQ-LEA-008 | R06 | Convert a Qualified lead into a contact (new or reused), an optional company (new or reused) and an optional deal, atomically, once, idempotently | M05-C03 |
 | REQ-LEA-009 | R14 | Audit every change | M04, M05 |
 | REQ-LEA-010 | R09 | Offer Engagement the leads converted into a given record, for timelines (W11) | M06-C02 |
+| REQ-LEA-011 | CAP-061 | Create a lead for an integration principal under every lead rule, with an explicit owner or none, and offer duplicate lookups that return IDs only (D121) | M13-C05 |
 
 ## C. User stories
 
@@ -64,7 +66,7 @@ Shared: BR-LEA-001 to 004 ([domain model](../../architecture/domain-model.md#5-i
 | BR-LEA-013 | Allowed status changes: New → Contacted, New → Qualified, Contacted → Qualified; one step back for corrections, Contacted → New and Qualified → Contacted; New, Contacted or Qualified → Disqualified (reason required); Qualified → Converted only through conversion (*settled by this specification, D33*: the skip and the steps back) |
 | BR-LEA-014 | Disqualification reason: free text, 1–500 code points (*settled by this specification, D33*; a reason list is Post-MVP) |
 | BR-LEA-015 | Converted and Disqualified are final. Their fields, status and owner cannot change; they can be archived and restored |
-| BR-LEA-016 | Owner on capture follows BR-CUS-015. On reassignment: Managers within scope; Owner and Admin to any active member or unassigned; nobody, including Owner and Admin, assigns an unassigned lead to themselves ([requirements](../../requirements.md#business-rules)) |
+| BR-LEA-016 | Owner on capture follows BR-CUS-015. On reassignment: Managers within scope; Owner and Admin to any active member or unassigned; nobody, including Owner and Admin, assigns an unassigned lead to themselves ([requirements](../../requirements.md#business-rules)) **Leads created by an integration** (D121): the owner is the one its capture source names (an active member) or none; the integration never owns the lead, and the self-claim rule does not apply. The integration principal needs `leads.create`, and `leads.assign` to set an owner (Platform §12) |
 | BR-LEA-017 | Conversion: produced records are owned by the lead's owner, who must be active; an unassigned lead must be assigned before conversion (W9) |
 | BR-LEA-018 | Conversion field mapping as in [WF-10](../../workflows/lead-lifecycle.md#wf-10--lead-conversion); values can be edited in the dialog; reused records are never changed |
 | BR-LEA-019 | A converted lead stores the IDs it produced; they never change, even if those records are later archived or reassigned |
@@ -145,6 +147,8 @@ What a caller must send, may send and must not leave empty, per write operation 
 | `assertVisible(uow, actor, leadIds)` | ENG (activity and task targets) | Not found unless every lead exists and is visible (V-01, D40) |
 | `summaries(uow, actor, ids)` | ENG, ANL | Display name, status, archived flag, or restricted marker |
 | `query(uow, actor, request)`, `search(uow, actor, q, limit)`, `conversionCohort(uow, actor, {from, to, ownerScope})` | ANL (M08) | As Customers, plus the lead-conversion counts ([Analytics §H](../analytics/specification.md#h-cross-module-contracts), D36) |
+| `createFromIntegration(uow, principal, input, ownerMembershipId \| null)` (from M13) | ACQ | Same validation as `createLead` (BR-LEA-010, 011, 012, §G); BR-LEA-016 for integrations; audits `lead.created` with actor kind `INTEGRATION`; returns the lead ID or a validation error naming the field |
+| `duplicateLeadIds(uow, {normalizedEmail?, e164Phone?}, limit ≤ 5)` (from M13) | ACQ | Active leads with an equal normalized email or E.164 phone; IDs only; ignores visibility, so callers must filter before showing (BR-ACQ-007) |
 | Purger | PLT | Deletes the workspace's leads |
 
 | Uses | For |
@@ -224,3 +228,71 @@ Proposed targets: lists p95 under 300 ms with 100,000 leads per workspace; conve
 - [x] D03 accepted (D52)
 - [x] Threat model M04 section accepted (D34)
 - [x] For M05-C03: Sales specification approved (D34)
+
+## S8b extensions: proposed (D134)
+
+Status: **Proposed 2026-12-21 (D134, session S8b, written under D128). Not approved; nothing in this section may be built before it is.** Everything above this heading is unchanged. Covers CAP-065 rule-based lead scoring ([architecture §8.2](../../architecture/post-mvp-architecture.md#82-lead-scoring-cap-065-in-mod-lea)). The lead source becoming an option set is specified with [Customization](../customization/specification.md) (BR-CFG-014, D129).
+
+### In plain terms
+
+An Owner or Admin writes a few scoring rules: "+20 if the source is Website", "+30 if the budget is over 10,000", "−10 if no phone". Each lead gets a score, a label such as Hot, Warm or Cold, and a list of the rules that gave it its points, so a rep can see why. Scores update shortly after a lead changes, and the whole workspace is rescored when the rules change.
+
+### Requirements
+
+| ID | Requirement | Release |
+|---|---|---|
+| REQ-LEA-012 | Owners and Admins define a scoring model: ordered rules, each a condition on lead fields with points and a label, and score bands; each saved model is a new immutable version | M19 |
+| REQ-LEA-013 | Each lead's score and the rules that fired are computed with the shared condition engine and stored on the lead; the score updates after the lead changes and after the model changes | M19 |
+| REQ-LEA-014 | Members who can see a lead see its score, band and breakdown; lists sort and filter by score and band | M19 |
+
+### Rules
+
+| ID | Rule |
+|---|---|
+| BR-LEA-022 | **Model.** One active model per workspace. Rules (at most 50): a condition (filter tree on lead descriptors, built-in and custom; Platform §11), integer points from −100 to 100, a label (1–60). Bands: 1 to 5, each a name (1–30) and a minimum score, strictly increasing. Saving creates an immutable version; activating a version starts rescoring |
+| BR-LEA-023 | **Score.** The sum of the points of matching rules, an integer clamped to −1,000 … 1,000; band is the highest band whose minimum the score reaches, or none. `score_breakdown` stores the matching rule indexes and labels of the version used |
+| BR-LEA-024 | **Evaluation** uses the condition engine (B8, `matches`) with a `SYSTEM` principal of workspace-wide visibility, because the model's author is an Owner or Admin who can see every lead. A rule whose condition no longer validates (archived field) is skipped and the model shows "needs attention" (Platform §19) |
+| BR-LEA-025 | **When.** A lead created or updated is rescored by a job shortly after commit (debounced 10 seconds per lead); a new active version rescores every active lead by cursor in batches of 500. A lead's score changes are not audited (derived data); model changes are (`scoring-model.saved`, `.activated`) |
+| BR-LEA-026 | **Permission** `scoring.manage` (Owner, Admin; not delegable). Score and band are read with `leads.read` and the lead's visibility; they are never written by clients |
+
+### Database
+
+`scoring_models` (`id`, `workspace_id`, `version`, `rules` jsonb ≤ 64 KiB, `bands` jsonb, `status` (`DRAFT`, `ACTIVE`, `SUPERSEDED`), `created_by_membership_id`, `created_at`; one `ACTIVE` per workspace). `leads` gains `score integer NULL`, `score_band text NULL`, `score_breakdown jsonb NULL`, `scored_version integer NULL`, `scored_at timestamptz NULL`, and an index `(workspace_id, score desc)`.
+
+### API
+
+| Operation ID | Method and path | Permission | Notes |
+|---|---|---|---|
+| `getScoringModel`, `listScoringModelVersions` | GET `/{workspaceId}/scoring-model…` | `leads.read` | Current version and attention |
+| `saveScoringModel` | POST `/{workspaceId}/scoring-model/versions` | `scoring.manage` | 400 `MODEL_INVALID` naming the rule |
+| `activateScoringModel` | POST `…/versions/{version}/activate` | `scoring.manage` | 202, rescoring progress on the model |
+| `testScoringModel` | POST `/{workspaceId}/scoring-model/test` | `scoring.manage` | `{rules, bands, leadId}` → score and breakdown, nothing stored |
+| Lead operations (existing) | | | Responses add `score`, `scoreBand`, `scoreBreakdown`; lists sort and filter by them |
+
+Event: `EVT-leads.lead-scored.v1` is **not** emitted until a consumer is approved (D28); AUT may use the score through conditions on current state.
+
+### Security
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-147 | D | A model with many costly conditions slows the workspace | 50 rules; debounced per-lead jobs; batch rescoring on its own queue | AC-LEA-038 | Low |
+| TM-148 | T | A condition is used to inject queries | Filter trees through the one compiler (P5) | AC-LEA-036 | Low |
+
+### UI and UX
+
+Mockup: [settings-scoring.html](../../../design/mockups/settings-scoring.html) (rules, bands, test on a lead) and the score badge on [leads-views.html](../../../design/mockups/leads-views.html). The lead page shows the score with its band and a "Why this score" popover listing the rules that fired.
+
+### Tests
+
+| ID | Level | Covers |
+|---|---|---|
+| TC-LEA-021 | Integration | Model validation, versions, activation, evaluation through B8, clamping, bands, skipped invalid rules, rescoring by cursor and per lead, permissions |
+| TC-LEA-022 | Browser | Scoring settings, test dialog, score badge and breakdown on lists and the lead page; states; 390 and 1440 px; keyboard |
+
+Criteria: AC-LEA-036 to AC-LEA-040 in [acceptance criteria](acceptance-criteria.md#s8b-extensions-proposed-d134).
+
+### Plan
+
+| Chore | Scope | Criteria | Needs |
+|---|---|---|---|
+| M19-C05 | Scoring model, evaluation, rescoring jobs, score on leads; settings and badges | AC-LEA-036–040 | M19-C03, M12-C07 |

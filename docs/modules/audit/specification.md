@@ -1,6 +1,6 @@
 # MOD-AUD Audit: specification
 
-Status: Approved 2026-12-04 (D32).
+Status: Approved 2026-12-04 (D32). Actor kinds `INTEGRATION` and `AUTOMATION`, `actor_id` and `actor_label` added 2026-12-20 by D117 (Platform §12), built in M12-C01.
 Purpose: what Audit records, how other modules write to it, and who may read it.
 Depends on: [module index](../README.md), [domain model](../../architecture/domain-model.md) (BR-AUD-001), [module registry](../../architecture/module-registry.md) (row 5, D27 leaf rule), [requirements](../../requirements.md) R14, [security](../../security.md#data-and-operations), decisions D25, D27, D30.
 Authoritative for: `REQ-AUD-*`, `BR-AUD-*`, the audit entry format and the `append` contract. Acceptance criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -61,8 +61,10 @@ Audit is the workspace's tamper-resistant record of who changed what, and when. 
 | `id` | uuid | no | PK; unique `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK `workspaces(id)`; RLS key |
 | `occurred_at` | timestamptz | no | Default `statement_timestamp()` |
-| `actor_type` | text | no | `MEMBER` or `SYSTEM` |
+| `actor_type` | text | no | `MEMBER`, `SYSTEM`, `INTEGRATION` or `AUTOMATION` (the last two from M12) |
 | `actor_membership_id` | uuid | yes | Set exactly when `actor_type = 'MEMBER'`; composite FK `(workspace_id, actor_membership_id)` to memberships |
+| `actor_id` | uuid | yes | Set exactly for `INTEGRATION` and `AUTOMATION`: the connection, key or rule. No foreign key, so the entry outlives its actor |
+| `actor_label` | text | yes | Set exactly with `actor_id`: a snapshot name, at most 100 characters, never a secret. For automation, `request_id` carries the run ID |
 | `action` | text | no | Matches `^[a-z]+(-[a-z]+)*\.[a-z]+(-[a-z]+)*$`, at most 100 characters |
 | `entity_type` | text | no | Lowercase, at most 50 characters |
 | `entity_id` | uuid | no | No foreign key: the entry must outlive any change to the record |
@@ -89,7 +91,7 @@ Audit is the workspace's tamper-resistant record of who changed what, and when. 
 
 | Offered | Signature | Notes |
 |---|---|---|
-| `append` | `append(uow, actor: ActorContext or 'SYSTEM', {action, entityType, entityId, changes})` | Must be called with the caller's unit of work; throws on validation failure, which rolls the caller back |
+| `append` | `append(uow, actor: ActorContext or 'SYSTEM' or an integration or automation principal (from M12), {action, entityType, entityId, changes})` | Must be called with the caller's unit of work; throws on validation failure, which rolls the caller back |
 | Purger (pre-customer chore) | Registered with the Platform erasure runner | Deletes all entries of one workspace |
 
 Used: Platform unit of work; request ID from the request context. Audit imports no business module (D27). Prohibited: writing `audit_logs` directly, or reading it from another module.

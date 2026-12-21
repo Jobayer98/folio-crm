@@ -79,3 +79,17 @@ These checks prove that customer records are stored cleanly, that people only se
 ## Coverage provided elsewhere (D40)
 
 REQ-CUS-009 (conversion capabilities) is verified by AC-LEA-022 to AC-LEA-025.
+
+## Post-MVP W1 extensions: proposed (D131)
+
+Specification: [Post-MVP W1 extensions](specification.md#post-mvp-w1-extensions-proposed-d131-session-s4).
+
+| ID | Criterion | REQ | Test | Cat. |
+|---|---|---|---|---|
+| AC-CUS-033 | Given two active contacts the actor can edit, when they are merged with a resolution, then the survivor holds the chosen values, the union of tags, and the loser's email if chosen, without a uniqueness error | 010 | TC-CUS-009 | S |
+| AC-CUS-034 | Given a Rep, a record the actor cannot edit, an archived or already merged record, or two records of different kinds, when a merge is requested, then 403 or 409 `MERGE_NOT_ALLOWED` and nothing changes | 010 | TC-CUS-009 | A, X |
+| AC-CUS-035 | Given deals, deal contacts, activities, tasks and a converted lead on the loser, after the merge, then each points to the survivor, a would-be duplicate deal contact is collapsed, and the counts match the preview | 011 | TC-CUS-009 | S |
+| AC-CUS-036 | Given a merge interrupted mid-way, when it resumes, then every remaining reference moves once, none twice, and the job completes | 011 | TC-CUS-009 | R |
+| AC-CUS-037 | Given a merged contact, when it is read, then it returns `mergedIntoId`, it is archived as `MERGED`, and both records' audit entries show the field choices and counts | 012 | TC-CUS-009 | S |
+| AC-CUS-038 | Given a merge inside the undo window with no change since, when it is undone, then the loser is restored, every moved row returns, and the survivor's prior values are back; after a change or after the window, 409 | 013 | TC-CUS-009 | R, X |
+| AC-CUS-039 | Given the merge dialog, progress, merged-record redirect and undo banner, then states render at 390 and 1440 px, keyboard only | 010 | TC-CUS-010 | S |

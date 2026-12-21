@@ -162,6 +162,7 @@ Common to every row: text is trimmed and control characters are rejected; on cre
 | `assertReusable(uow, actor, {contactId?, companyId?})` | LEA | Visible and active; reuse never changes the record (BR-LEA-004) |
 | `contactIdsForCompany(uow, actor, companyId, limit)` | ENG (W11 timelines) | IDs of visible contacts of the company, at most `limit` (TA-2, D35) |
 | `query(uow, actor, request)`, `search(uow, actor, q, limit)` | ANL (M08) | Filters with registered descriptors through the Platform compiler; search returns visible summaries ([Analytics §H](../analytics/specification.md#h-cross-module-contracts), D36) |
+| `duplicateContactIds(uow, {normalizedEmail?, e164Phone?}, limit ≤ 5)` (from M13, D121) | ACQ | Active contacts with an equal normalized email or E.164 phone; IDs only; ignores visibility, so callers must filter before showing |
 | Purger | PLT erasure runner | Deletes the workspace's contacts, then companies |
 
 Uses: TEN `visibilityScope`, `assertActiveMember`, `describeMembers`; AUD `append`; PLT unit of work. No events (D28). Prohibited: other modules reading `companies` or `contacts`.
@@ -240,3 +241,90 @@ Risk: phone parsing needs a library (`libphonenumber-js`, named in the [validati
 - [x] M03 complete (D49)
 
 **TA-1 (approved, D33; applied to the Tenancy specification).** Add `default_phone_region` (ISO 3166-1 alpha-2, nullable) to `workspaces`, editable by Owner and Admin through `updateWorkspace`, shown in Settings → General, and suggested from the browser locale at workspace creation. Reason: the [validation standards](../../validation-standards.md#field-rules) require an explicit region for phone input, and today no workspace setting provides one. Without it, every phone input must ask for a country.
+
+## Post-MVP W1 extensions: proposed (D131, session S4)
+
+Status: **Proposed 2026-12-21 (D131, written under D128). Not approved; nothing in this section may be built before it is.** Everything above this heading is unchanged. Covers CAP-034 merge of duplicate contacts and companies ([architecture §6.3](../../architecture/post-mvp-architecture.md#63-extensions-inside-existing-modules)). Lifecycle stages (CAP-101) are specified with [Customization](../customization/specification.md) (BR-CFG-013).
+
+### In plain terms
+
+When the same person or company exists twice, a member picks the record to keep, chooses field by field which value wins, and merges. Everything that pointed at the other record (deals, activities, tasks, conversations, files, the converted lead) now points at the kept one. The other record is archived with a note "merged into", so old links and the audit trail still lead somewhere. For a short time afterwards the merge can be undone.
+
+### Requirements
+
+| ID | Requirement | Release |
+|---|---|---|
+| REQ-CUS-010 | Members with `contacts.merge` or `companies.merge` merge two active records of the same kind they can edit, choosing the survivor and, per field, the winning value | M16 |
+| REQ-CUS-011 | Every module that refers to the merged record re-points its references to the survivor through a registered merge participant, in a resumable process | M16 |
+| REQ-CUS-012 | The merged record is archived with `merged_into_id`; reading it returns where it went; the merge is audited with the field choices and the moved counts | M16 |
+| REQ-CUS-013 | A merge can be undone by an Owner, Admin or the member who merged, within the undo window and only while nothing involved has changed since | M16 |
+
+### Stories
+
+| ID | Story | REQs |
+|---|---|---|
+| US-CUS-007 | As an Admin after an import, I want to merge "Atlas Freight" into "Atlas Freight Partners", so that every deal and contact sits on one company | 010, 011, 012 |
+| US-CUS-008 | As a rep who merged the wrong contacts, I want to undo it right away, so that I don't have to fix it by hand | 013 |
+
+### Rules
+
+| ID | Rule |
+|---|---|
+| BR-CUS-022 | **Eligibility.** Two different, active records of the same kind in the workspace, both editable by the actor. A record already merged, archived or in another running merge is refused: 409 `MERGE_NOT_ALLOWED` with the reason |
+| BR-CUS-023 | **Field resolution.** For each built-in field, each custom field key, the lifecycle stage and the owner, the request names the winning side; an omitted field keeps the survivor's value. Tags are the union, capped at 20 (the survivor's first). Email uniqueness (D03) is checked after resolution: the loser is archived first in the same unit of work, so the survivor may take its email |
+| BR-CUS-024 | **Re-pointing.** A merge job (`RUNNING → COMPLETED`, or `FAILED`, resumable) calls each B2 `merge` participant (Customers for a company's contacts, Sales for deals and deal contacts, Leads for converted-lead links, Engagement for activities and tasks, and later Conversations, Files and Sales operations). Each moves its rows in batches, records every moved row ID in `merge_moves`, and is idempotent per row. A deal contact pair that would become a duplicate is collapsed and recorded |
+| BR-CUS-025 | **Tombstone.** The loser is archived with `archived_reason = 'MERGED'` and `merged_into_id`. `get` of the loser returns 200 with `mergedIntoId` and no other change; the UI redirects. A merged record cannot be restored except by undo |
+| BR-CUS-026 | **Undo** (D131, architecture §13 question 8): within the undo window `[OPEN]` (proposed 24 hours), and only if neither record nor any moved row changed since the merge (versions), the job's moves are reversed, the loser is restored and the survivor's prior values are restored from the job's snapshot. Otherwise 409 `MERGE_UNDO_CONFLICT`. After the window, undo is not offered |
+| BR-CUS-027 | **Permissions** (Tenancy catalogue additions, not delegable): `contacts.merge`, `companies.merge` for Owner, Admin and Manager (D131) |
+
+Audited actions: `contact.merged` and `company.merged` on both records (survivor, loser, winning sides by field key, counts moved per participant), `contact.merge-undone`, `company.merge-undone`. Moved rows are not audited one by one; the job keeps the move list.
+
+### Database
+
+| Table or column | Definition |
+|---|---|
+| `contacts.merged_into_id`, `companies.merged_into_id` | uuid, nullable, composite FK to the same table; set exactly when `archived_reason = 'MERGED'` |
+| `merge_jobs` | `id`, `workspace_id`, `entity`, `survivor_id`, `loser_id`, `resolution` (jsonb of field keys and sides), `survivor_snapshot` (jsonb, prior values, deleted when the undo window ends), `status`, `cursors`, `moved_counts`, `undo_until`, `created_by_membership_id`, `created_at`, `finished_at`, `undone_at`, `version` |
+| `merge_moves` | PK `(workspace_id, job_id, participant, row_id)`; deleted when the undo window ends |
+
+### API
+
+| Operation ID | Method and path | Permission | Notes |
+|---|---|---|---|
+| `previewMerge` | POST `/{workspaceId}/{contacts \| companies}/merge/preview` | `*.merge` | `{survivorId, loserId}` → both records side by side and counts per participant; no change |
+| `mergeRecords` | POST `/{workspaceId}/{contacts \| companies}/merge` | `*.merge` | `{survivorId, loserId, resolution, expectedVersions}`; `Idempotency-Key`; 202 job; 409 `MERGE_NOT_ALLOWED`, `VERSION_CONFLICT` |
+| `getMerge` | GET `/{workspaceId}/merges/{jobId}` | Creator, Owner, Admin | Progress and counts |
+| `undoMerge` | POST `/{workspaceId}/merges/{jobId}/undo` | Creator, Owner, Admin | 409 `MERGE_UNDO_CONFLICT`, `UNDO_EXPIRED` |
+
+### Cross-module contracts
+
+B2 kind `merge` (defined here): `repoint(uow, actor, entity, loserId, survivorId, cursor, limit) → {moved: rowIds[], next?}` and `restore(uow, rowIds, loserId)` for undo. Registered by CUS, SAL, LEA, ENG now; COM, FIL and SOP register theirs in their own milestones. Customers emits no new event; Analytics reads the archived loser as archived.
+
+### Security
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-118 | E | A merge moves records the actor cannot see into a record they can, exposing them | Both records must be editable by the actor; moved rows keep their own owners and visibility | AC-CUS-034 | Low |
+| TM-119 | T | A partial merge leaves references split between two records | Process manager with per-participant cursors and an idempotent move list; resume | AC-CUS-036 | Low |
+| TM-120 | R | A merge cannot be explained later | Audit on both records with field choices; tombstone with `merged_into_id` | AC-CUS-037 | Low |
+
+### UI and UX
+
+Mockup: [contact-merge.html](../../../design/mockups/contact-merge.html). "Merge" appears on a duplicate hint and in a record's header menu. The dialog shows the two records side by side, a radio per differing field, what will move ("3 deals, 12 activities, 2 tasks"), and a plain warning that the other record is archived. After merging, a banner offers Undo until the window ends.
+
+### Tests
+
+| ID | Level | Covers |
+|---|---|---|
+| TC-CUS-009 | Integration | Merge: eligibility, resolution, email uniqueness, participants, tombstone, audit, resume, concurrency, undo and its conflicts |
+| TC-CUS-010 | Browser | Merge dialog, progress, redirect from a merged record, undo banner; states; 390 and 1440 px; keyboard |
+
+Criteria: AC-CUS-033 to AC-CUS-039 in [acceptance criteria](acceptance-criteria.md#post-mvp-w1-extensions-proposed-d131).
+
+### Plan
+
+| Chore | Scope | Criteria | Needs |
+|---|---|---|---|
+| M16-C02 | Merge of contacts and companies with participants in Customers, Sales, Leads and Engagement; dialog and undo | AC-CUS-033–039 | M16-C01 |
+
+`[OPEN]`: the undo window (proposed 24 hours). Blocks M16-C02.

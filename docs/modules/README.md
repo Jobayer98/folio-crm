@@ -40,7 +40,7 @@ Post-MVP modules: [charters](post-mvp-charters.md) (accepted as charters, D37; n
 | J. UI and UX | Pages, navigation, forms, tables, states, responsive and accessibility notes, limits, messages | [UI/UX](../ui-ux.md), [UI design](../ui-design.md), [validation](../validation-standards.md) |
 | K. Non-functional | Measurable targets, labelled proposed until measured | [Requirements](../requirements.md#non-functional-targets) |
 | L. Testing | `TC-<CODE>-nnn` mapped to `AC-*` | [Testing](../testing.md) |
-| M. Implementation plan | Chores, order, migrations, risks, rollback | [Roadmap](../MVP-IMPLEMENTATION-PLAN.md), [progress](../progress.md) |
+| M. Implementation plan | Chores, order, migrations, risks, rollback | [Roadmap](../implementation-plan.md), [progress](../progress.md) |
 | N. Readiness | Checklist; any unresolved implementation-critical item keeps the module **Blocked** | — |
 
 **OpenAPI timing.** The YAML for a module's operations is written and linted at the start of the implementation chore that builds them, as [AGENTS.md](../../AGENTS.md) requires. Section G fixes the operation IDs, paths, permissions, schemas and errors so that YAML is a transcription, not a design step. Adding unimplemented operations to the bundle now would fail the CI operation-inventory check. This replaces the Phase 4 note "module YAML in `openapi/modules/`" in the [design program](../planning/design-program.md).

@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: acceptance criteria (M03 scope)
 
-Status: AC-PLT-001–014 approved 2026-12-04 (D32); AC-PLT-015–026 approved 2026-12-04 (D35); AC-PLT-027–034 approved 2026-12-04 (D37).
+Status: AC-PLT-001–014 approved 2026-12-04 (D32); AC-PLT-015–026 approved 2026-12-04 (D35); AC-PLT-027–034 approved 2026-12-04 (D37); AC-PLT-035–051 accepted 2026-12-20 (D117).
 Purpose: testable criteria for Platform sections 1–6.
 Depends on: [specification](specification.md).
 Authoritative for: `AC-PLT-*`. Section 11 (query compiler) is verified by Analytics criteria and TC-PLT-011.
@@ -56,6 +56,38 @@ These checks prove that workspace walls are applied automatically on every datab
 | AC-PLT-033 | Given a purge step that keeps failing, then the run retries, raises an alert after the last attempt, and the workspace stays inaccessible | 013 | TC-PLT-012 | I |
 | AC-PLT-034 | Given a workspace with 200,000 rows across modules, when erased, then no single transaction deletes more than 1,000 rows and other workspaces stay responsive | 013 | TC-PLT-012 | L |
 
+## Post-MVP foundation (M12, D117)
+
+Criteria for Platform sections 12–19. Categories as in the [Tenancy criteria](../tenancy/acceptance-criteria.md).
+
+| ID | Criterion (Given / When / Then) | REQ | Test | Cat. |
+|---|---|---|---|---|
+| AC-PLT-035 | Given an integration principal whose ceiling lacks a permission, or whose connection or key was revoked in the same second, when it runs a command, then the command is refused inside the unit of work; a principal supplied in a header, body or job payload is ignored | 020 | TC-PLT-013 | A |
+| AC-PLT-036 | Given a creator, when a ceiling containing a non-delegable permission or one the creator does not hold is requested, then the principal is not created | 020 | TC-PLT-013 | A |
+| AC-PLT-037 | Given changes by an integration or a rule, then their audit entries and events carry kind, ID and label; existing rows are backfilled as `MEMBER` or `SYSTEM` | 020 | TC-PLT-013 | S, R |
+| AC-PLT-038 | Given a duplicate participant, a cycle or a missing expected participant, when the process starts, then start-up fails; a registration after start-up throws | 021 | TC-PLT-014 | V |
+| AC-PLT-039 | Given any blob operation, then no key or path can leave `workspaces/<id>/` of the calling workspace, and a write past its cap leaves no file | 022 | TC-PLT-015 | T, B |
+| AC-PLT-040 | Given an erased workspace, then its blob prefix is gone, and verification fails if any file remains | 022 | TC-PLT-015 | R |
+| AC-PLT-041 | Given a request to a host outside the descriptor, or one resolving to any denied address, then it is refused before connecting | 023 | TC-PLT-016 | V |
+| AC-PLT-042 | Given a DNS answer that changes after the check, or a redirect to another host, then the connection still goes only to the checked address and the redirect is not followed | 023 | TC-PLT-016 | V |
+| AC-PLT-043 | Given a stalled provider, then its breaker opens and reminder and sign-in latency stay within their M08 budgets | 023 | TC-PLT-016 | I, L |
+| AC-PLT-044 | Given sealed secrets in the database, then they cannot be opened without `SECRET_KEYS`; production refuses to start without them; no secret appears in logs, audit, events or API responses | 024 | TC-PLT-017 | A |
+| AC-PLT-045 | Given a sealed value, when it is opened with a different workspace, purpose, record or key version, then it fails; rotation re-wraps every row and resumes after interruption | 024 | TC-PLT-017 | T, R |
+| AC-PLT-046 | Given a public endpoint, then address limits apply before the body is read, and a body past the cap is cut off with 413 | 025 | TC-PLT-018 | L, B |
+| AC-PLT-047 | Given an unknown, an inactive and a wrongly signed target, then the three responses are byte-identical, and public routes never read or set cookies | 025 | TC-PLT-018 | A |
+| AC-PLT-048 | Given the same delivery received twice, including concurrently, then one ledger row exists and it is processed once | 026 | TC-PLT-019 | D, C |
+| AC-PLT-049 | Given a delivery, then it is acknowledged only after commit; with the database down the sender receives 503 | 026 | TC-PLT-019 | I |
+| AC-PLT-050 | Given an unresolved delivery, then only a transaction with its own ID setting can read it, and once resolved only its workspace can | 026 | TC-PLT-019 | T |
+| AC-PLT-051 | Given a filter tree and a principal, then `matches` agrees with the list filter, and a tree that no longer validates is refused with `CONDITION_INVALID` | 027 | TC-PLT-020 | S, V |
+
 ## Coverage provided elsewhere (D40)
 
 REQ-PLT-014 (query compiler, §11) is verified by AC-ANL-003 to AC-ANL-006 and AC-ANL-012.
+
+## Signal stream: proposed (D132)
+
+| ID | Criterion | REQ | Test | Cat. |
+|---|---|---|---|---|
+| AC-PLT-052 | Given a signed-out request, a non-member, or a member of another workspace, when the stream is opened, then 401 or 404; given a member deactivated while connected, then the stream closes within 5 minutes | 028 | TC-PLT-021 | A, T |
+| AC-PLT-053 | Given a signal published for one member, then only that member's streams receive it, the frame holds a topic and IDs and nothing else, and it is sent only after the publishing transaction commits | 028 | TC-PLT-021 | S |
+| AC-PLT-054 | Given a fourth stream for one member, then the oldest closes; given a dropped stream, then the client reconnects with `Last-Event-ID` and heartbeats keep idle streams open | 028 | TC-PLT-021 | B, R |

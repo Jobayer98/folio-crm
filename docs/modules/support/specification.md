@@ -1,0 +1,117 @@
+# MOD-SUP Support: specification
+
+Status: Proposed 2026-12-21 (D144, expansion batch D138). Not approved; nothing here may be built before it is.
+Purpose: track customer problems after the sale, from first message to resolution, with clear response targets.
+Depends on: [Conversations](../conversations/specification.md), [Customers](../customers/specification.md), [Customization](../customization/specification.md), [Notifications](../notifications/specification.md), decisions D138, D144.
+Authoritative for (once accepted): `REQ-SUP-*`, `BR-SUP-*`, ticket states, SLA policies.
+
+## In plain terms
+
+When a customer asks for help, a member turns the conversation into a **ticket** (or a support inbox does it automatically). The ticket has a priority, an assignee and a status. Each priority has two targets: how fast to answer first and how fast to solve. Folio shows the time left and warns before a target is missed. Replies still go through the conversation, so the customer just sees email or WhatsApp.
+
+## A. Overview
+
+| | |
+|---|---|
+| Module | MOD-SUP, `apps/api/src/support/`, schema `packages/database/src/schema/support.ts` |
+| Layer | Above Conversations and Customers. Below Automation and Assistant |
+| Release | M28 (wave E3) |
+| In scope | Tickets from a conversation, by hand, or automatically from a support inbox; priority, category, assignee, team; statuses; SLA policies with business hours; breach warnings; reopen on customer reply; ticket views and support report |
+| Out of scope | Customer portal and help center (new trust boundary); satisfaction surveys (CAP-127); knowledge base; time tracking; macros beyond message templates |
+| Owned data | `tickets`, `ticket_events`, `sla_policies`, `business_hours` |
+
+## B. Requirements
+
+| ID | Requirement | Release |
+|---|---|---|
+| REQ-SUP-001 | A member creates a ticket from a conversation or by hand for a contact; a support inbox can create one for each new conversation | M28 |
+| REQ-SUP-002 | A ticket has subject, requester, company, priority, category, assignee, team and status; its history is kept | M28 |
+| REQ-SUP-003 | Status moves New, Open, Pending, Resolved, Closed; a customer reply reopens a Pending or Resolved ticket | M28 |
+| REQ-SUP-004 | Owners and Admins set an SLA policy: first-response and resolution targets per priority, counted in business hours | M28 |
+| REQ-SUP-005 | Each ticket shows time left on each target; the assignee and team lead are notified before a breach and at breach | M28 |
+| REQ-SUP-006 | Members see tickets they are assigned to, tickets of their team, and tickets on records they can see; lists filter and sort by status, priority, assignee and time left | M28 |
+| REQ-SUP-007 | A support report shows volume, first-response time, resolution time and SLA met rate by period, priority and assignee | M28 |
+
+## E. Rules
+
+| ID | Rule |
+|---|---|
+| BR-SUP-001 | **Ticket**: number `T-<sequence>` per workspace; subject 1–200; requester is a contact (required); priority `LOW`, `NORMAL`, `HIGH`, `URGENT` (default `NORMAL`); category from an option set (Customization); at most one linked conversation per ticket and one open ticket per conversation |
+| BR-SUP-002 | **States**: `NEW → OPEN` (first member reply or assignment), `OPEN ⇄ PENDING` (waiting for customer), `OPEN/PENDING → RESOLVED`, `RESOLVED → CLOSED` after 7 days without a reply (proposed) or by hand, `RESOLVED → OPEN` on a customer reply. `CLOSED` never reopens; a new message creates a new ticket linked to the old one |
+| BR-SUP-003 | **SLA clocks** run only in business hours (workspace time zone; weekly hours; holidays list). The first-response clock stops at the first public reply; the resolution clock pauses in `PENDING` and stops at `RESOLVED`. Target values are workspace settings; no defaults are invented (`[OPEN]` whether Folio ships suggested values) |
+| BR-SUP-004 | **Warnings**: notify at 80% of a target and at breach, once each; a breach is recorded on the ticket and never cleared |
+| BR-SUP-005 | **Visibility**: assignee, members of the ticket's team, members who can see the requester contact, Owner and Admin |
+| BR-SUP-006 | **Support inbox**: an inbox setting "Create a ticket for each new conversation" with default priority and team |
+| BR-SUP-007 | **Assignment**: by hand, or by the inbox's assignment rule (round robin, D133). Inactive members cannot be assigned |
+| BR-SUP-008 | **Permissions**: `tickets.read`, `tickets.write` (all roles within visibility); `sla.manage` (Owner, Admin) |
+| BR-SUP-009 | **Merge and erasure**: contact merge re-points requesters; erasure deletes tickets with the workspace |
+
+Audited: `ticket.created`, `ticket.status-changed`, `ticket.assigned`, `sla.changed`.
+
+## F. Database design
+
+All with `workspace_id`, composite keys and RLS.
+
+| Table | Columns (main) |
+|---|---|
+| `tickets` | `id`, `number`, `subject`, `requester_contact_id`, `company_id`, `priority`, `category_option_id`, `status`, `assignee_membership_id`, `team_id`, `conversation_id`, `first_response_due_at`, `resolution_due_at`, `first_responded_at`, `resolved_at`, `breaches` jsonb, `version` |
+| `ticket_events` | `ticket_id`, `type`, `from`, `to`, `actor`, `at` |
+| `sla_policies` | `priority`, `first_response_minutes`, `resolution_minutes` |
+| `business_hours` | `weekday`, `start_minute`, `end_minute`, `holidays` jsonb |
+
+## G. API
+
+| Operation ID | Method and path | Permission |
+|---|---|---|
+| `listTickets`, `getTicket` | GET `/{workspaceId}/tickets…` | `tickets.read` |
+| `createTicket`, `updateTicket` | POST, PATCH `/{workspaceId}/tickets…` | `tickets.write` |
+| `createTicketFromConversation` | POST `/{workspaceId}/conversations/{id}/ticket` | `tickets.write` and conversation visibility |
+| `getSlaPolicy`, `saveSlaPolicy`, `saveBusinessHours` | `/{workspaceId}/support/settings…` | `sla.manage` |
+| `getSupportReport` | GET `/{workspaceId}/reports/support` | `reports.read` |
+
+## H. Cross-module contracts
+
+| Used | Purpose |
+|---|---|
+| COM `onPublicReply`, `onInboundMessage` (B2 kind `conversation-observer`, defined in the Platform registry) | First response and reopen |
+| CUS `assertVisible`, merge participant | Requester visibility and merge |
+| CFG option sets; NTF `notify`; PLT jobs (SLA timers) | |
+
+Events: `EVT-support.ticket-status-changed.v1` (consumer: Automation trigger "A ticket changes status").
+
+## I. Security
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-180 | I | A rep reads tickets of customers they cannot see | One ticket scope used by lists, counts and reports | AC-SUP-008 | Low |
+| TM-181 | T | SLA breach hidden by editing timestamps | Clock fields server-owned; breaches append-only | AC-SUP-006 | Low |
+| TM-182 | D | A support inbox flood creates thousands of tickets | One open ticket per conversation; inbound ledger limits | AC-SUP-002 | Low |
+
+## J. UI
+
+Mockup: [tickets.html](../../../design/mockups/tickets.html) (queue with time-left column, ticket detail beside the conversation). Settings → Support for SLA targets and business hours (in the same mockup).
+
+## L. Tests
+
+| ID | Level | Covers |
+|---|---|---|
+| TC-SUP-001 | Unit | Business-hours clock: weekends, holidays, time zones, pauses |
+| TC-SUP-002 | Integration | Tickets: creation paths, states, reopen, close job, visibility, merge |
+| TC-SUP-003 | Integration | SLA timers, warnings once, breaches, report numbers |
+| TC-SUP-004 | Browser | Queue, detail, settings; 390 and 1440 px; keyboard |
+
+## D. Acceptance criteria
+
+[acceptance-criteria.md](acceptance-criteria.md): AC-SUP-001 to AC-SUP-012.
+
+## M. Plan
+
+| Chore | Scope | Criteria | Needs |
+|---|---|---|---|
+| M28-C01 | Tickets, states, history, visibility, from conversations and support inboxes | AC-SUP-001–004, 008 | M27 done |
+| M28-C02 | Business hours, SLA policies, clocks, warnings | AC-SUP-005–007 | M28-C01 |
+| M28-C03 | Queue and detail screens, support report | AC-SUP-009–012 | M28-C02 |
+
+## N. Readiness
+
+**Proposed.** `[OPEN]`: auto-close delay (proposed 7 days); whether Folio suggests SLA values. Neither blocks the build.

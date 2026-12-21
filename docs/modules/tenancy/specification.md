@@ -1,6 +1,7 @@
 # MOD-TEN Tenancy: specification
 
 Status: Approved 2026-12-04 (D30), including every item it proposed; amended 2026-12-04 by D31 and threat-model proposals P-1 to P-3 (D32), by TA-1 (D33), and by TA-4 (D37); corrected 2026-12-05 by D43; audit actions added by D46 (BR-TEN-025); team and invitation actions, the Admin-invitation resend rule and flag clearing on reactivation added by D47. Readiness: **Ready** (section N): D01, D02, D14 and D22 accepted 2026-12-05 (D44); owned-workspace cap set to 10 (D45).
+Non-member principals and delegable permissions added 2026-12-20 by D117 (Platform §12).
 Purpose: exactly what Tenancy must do in M03 and later, so the M03 chores can be built without inventing rules.
 Depends on: [module index](../README.md) (template), [WF-01, WF-02, WF-16, WF-17](../../workflows/workspace-lifecycle.md), [domain model](../../architecture/domain-model.md), [module registry](../../architecture/module-registry.md), [requirements](../../requirements.md) R02, R03, R14, decisions D01, D02, D14, D22, D25–D27, D29.
 Authoritative for: `REQ-TEN-*`, `US-TEN-*`, `BR-TEN-*` (extending the domain model's), permission identifiers, Tenancy tables and operation IDs. Acceptance criteria are in [acceptance-criteria.md](acceptance-criteria.md).
@@ -180,6 +181,8 @@ The invitation token travels in the URL fragment and is posted in the body, as v
 |---|---|---|
 | `resolveActor(userId, workspaceId) → ActorContext` | Request pipeline | Active membership in an `ACTIVE` workspace, else not found. `ActorContext = {workspaceId, membershipId, userId, role}` |
 | `can(actor, permission) → boolean` | Pipeline, controllers | Pure function of the role matrix (section I) |
+| `Principal` (from M12) | Commands a non-member may call | `MEMBER` (= `ActorContext`), `SYSTEM`, `INTEGRATION`, `AUTOMATION` ([Platform §12](../platform/specification.md#12-principal-kinds-b1-req-plt-020)). `can(principal, permission)`: role matrix for members; for `INTEGRATION` and `AUTOMATION`, the permission must be in the ceiling and delegable; `SYSTEM` never goes through `can`. `visibilityScope(principal)` is workspace-wide or none for non-members |
+| `principal-resolver` participant kind (from M12) | Implemented by INT and AUT | `resolve` from a verified credential or persisted row, `reconfirm` in every unit of work |
 | `visibilityScope(actor)` → `{all: true}` or `{membershipIds}` | CUS, LEA, SAL, ENG, ANL | Owner/Admin: all. Manager: self plus members (any status) of teams where they are manager. Rep: self |
 | `assertActiveMember(actor, membershipId, {inScopeOf?})` | CUS, LEA, SAL, ENG | Fails unless active, same workspace, and (if given) inside the actor's scope |
 | `describeMembers(actor, ids)` | All | Names and roles; emails only for Owner and Admin |
@@ -217,6 +220,8 @@ Prohibited: other modules reading Tenancy tables, caching a scope across request
 | `teams.read` | ✓ | ✓ | ✓ | ✓ |
 | `teams.manage` | ✓ | ✓ | | |
 | `audit.read` | ✓ | ✓ | | |
+| `integrations.read` (from M13, D119) | ✓ | ✓ | | |
+| `integrations.manage` (from M13, D119) | ✓ | ✓ | | |
 
 Note on Admin role changes: requirements say only the Owner can appoint an Admin and an Admin cannot modify an Owner's membership. Whether an Admin may change or deactivate **another Admin** is not stated. *Settled by this specification (D30):* no; Admin-to-Admin changes need the Owner role.
 
@@ -233,6 +238,8 @@ Note on Admin role changes: requirements say only the Owner can appoint an Admin
 | Pool connection keeps another tenant's context | Transaction-local setting; pool-reuse test | AC-TEN-023 |
 | Another site forges a Tenancy request (CSRF) | CSRF token plus exact Origin on every unsafe operation | AC-TEN-050 |
 | Script in a workspace, team or member name (stored XSS) | Rendered as text everywhere; no raw HTML | AC-TEN-051 |
+
+**Delegable permissions (owner decision, D117).** Only these may appear in the ceiling of an integration or automation principal (Platform §12): `leads.create`, `leads.read`, `leads.update`, `leads.assign`, `contacts.create`, `contacts.read`, `contacts.update`, `companies.create`, `companies.read`, `companies.update`, `deals.create`, `deals.read`, `deals.update`, `activities.log`, `activities.read`, `activities.update`, `tasks.create`, `tasks.read`, `tasks.update`. Every other permission, in this matrix or in a module specification, is not delegable unless its own specification says so. A ceiling is also limited to the creator's own permissions when it is set.
 
 Sensitive data: member emails (restricted), invitation secrets (never stored in plain text, never logged).
 
@@ -278,7 +285,7 @@ Mapping to criteria is in [acceptance-criteria.md](acceptance-criteria.md).
 
 ## M. Implementation plan
 
-Matches the M03 and M11 chores in the [roadmap](../../MVP-IMPLEMENTATION-PLAN.md) and [prompt.md](../../prompt.md) (D41).
+Matches the M03 and M11 chores in the [implementation plan](../../implementation-plan.md) (D41).
 
 | Chore | Scope | Prerequisites |
 |---|---|---|
@@ -304,3 +311,128 @@ Risks: RLS mistakes leak data (mitigated by TC-TEN-004 in every later milestone)
 - [x] Initial rate-limit values accepted (D30)
 - [x] Workflows WF-01, WF-02, WF-16 accepted (D29)
 - [x] Domain model, registry and event contracts accepted (Phase 2)
+
+## Post-MVP W1 extensions: proposed (D131, session S4)
+
+Status: **Proposed 2026-12-21 (D131, written under D128). Not approved; nothing in this section may be built before it is.** Everything above this heading is unchanged. Covers CAP-043 bulk reassignment and CAP-042 departments, custom roles and record sharing ([architecture §6.3](../../architecture/post-mvp-architecture.md#63-extensions-inside-existing-modules)). CAP-042 is kept in W1 as its last item and needs an **independent security review** before it is accepted (D131, architecture §13 question 10).
+
+### In plain terms
+
+When someone leaves, an Owner or Admin moves all their leads, contacts, companies, deals and open tasks to a colleague in one step, and can watch it finish. Larger organizations can group teams into **departments**, define **custom roles** by choosing what each role may do and over whose records, and **share** a single record with a colleague or team who could not otherwise see it. All three change who may see what, so they extend the one scope rule every list and search already uses, and nothing else.
+
+### Requirements
+
+| ID | Requirement | Release |
+|---|---|---|
+| REQ-TEN-016 | Owners and Admins (Managers within their teams) reassign a member's active leads, contacts, companies and deals, and open tasks, to another active member in one resumable job | M16 |
+| REQ-TEN-017 | A reassignment job shows progress and final counts, can be cancelled between batches, resumes after a failure, and audits each moved record with the job | M16 |
+| REQ-TEN-018 | Owners and Admins group teams into departments with an optional head; a department scope covers records owned by members of its teams | M16 |
+| REQ-TEN-019 | Owners and Admins define custom roles by choosing permissions from the catalogue, each with a scope (own, team, department, all); the four built-in roles stay as they are; a custom role never holds Owner-only permissions | M16 |
+| REQ-TEN-020 | A member who may edit a record shares it with a member or team for reading or editing, and revokes the share; shares never grant archive, delete, reassign or share | M16 |
+| REQ-TEN-021 | `visibilityScope(actor)` returns one scope description covering roles, teams, departments and shares; the query compiler and every `assertVisible` use only it | M16 |
+
+### Stories
+
+| ID | Story | REQs |
+|---|---|---|
+| US-TEN-011 | As an Owner, I want to hand everything Marcus owned to Hana when he leaves, so that no customer waits | 016, 017 |
+| US-TEN-012 | As an Owner of a school with admissions and corporate training, I want each department to see its own pipeline, so that the teams don't step on each other | 018, 021 |
+| US-TEN-013 | As an Owner, I want a "Sales assistant" role that can see and edit the team's records but not delete or export, so that I give exactly the access needed | 019 |
+| US-TEN-014 | As a rep, I want to share a contact with a colleague for a joint visit, so that they can see the history | 020 |
+
+### Rules
+
+| ID | Rule |
+|---|---|
+| BR-TEN-031 | **Reassignment scope.** Source: any member, active or not. Target: an active member, different from the source, within the actor's scope, whose role may own each chosen entity. Entities chosen from leads, contacts, companies, deals and open tasks; optionally only open leads (`NEW`, `CONTACTED`, `QUALIFIED`) and open deals. A Manager may reassign only between members of teams they manage |
+| BR-TEN-032 | **Reassignment job.** States `QUEUED → RUNNING → COMPLETED`, `RUNNING → CANCELLED` (after the current batch), `RUNNING → FAILED` (resumable to `RUNNING`). Each B2 `reassign` participant moves records in batches of 200 in its own unit of work through its own assign rule, with a cursor stored on the job, so a resume never moves a record twice. One running job per source member |
+| BR-TEN-033 | **Reassignment audit.** Each moved record is audited by its owner as `*.reassigned` with the job ID; the job itself as `reassignment.started`, `.completed`, `.cancelled`, `.failed` with counts. Reminders follow the task rules already in Engagement |
+| BR-TEN-034 | **Departments.** Name 1–60, unique case-insensitive; contains whole teams, and a team is in at most one department; an optional head who is an active member. Deleting a department is allowed when it has no teams. A department scope means: records owned by members (any status) of any team in it |
+| BR-TEN-035 | **Custom roles.** Name 1–40, unique, different from the built-in names. Each grant is a catalogue permission with, where the permission is record-scoped, one scope of `OWN`, `TEAM`, `DEPARTMENT`, `ALL`. Not grantable: `workspace.erase`, `members.role.update` to Owner or Admin, ownership transfer, and any permission the creating Admin does not hold at that scope. Built-in roles are not editable. A member has exactly one role, built-in or custom. Custom roles per workspace `[OPEN]` (proposed 20) |
+| BR-TEN-036 | **Changing or deleting a custom role** takes effect on the next request of every holder. A role in use cannot be deleted: 409 `ROLE_IN_USE` with the holder count |
+| BR-TEN-037 | **Shares** (D131; semantics `[OPEN]` for the owner's confirmation, see N). Grantee: an active member or a team; access `READ` or `EDIT`. A member who can edit a record may share it at most at their own access; members with `records.share` (Owner, Admin, Manager) may also revoke others' shares on records they can edit. A share never grants archive, restore, delete, reassign, convert, merge or re-share. Shares on leads, contacts, companies and deals only; at most 50 shares per record. A share ends when revoked, when the record is archived, or when the grantee leaves the workspace |
+| BR-TEN-038 | **Scope description.** `visibilityScope(actor)` returns `{all: true}` or `{ownerMembershipIds, sharedWith: {membershipId, teamIds}}`. The compiler adds `owner IN (…) OR EXISTS (share for the record and the actor or their teams)`; `assertVisible` uses the same description. Edit rights apply the same description with the role's edit scope and `EDIT` shares. No other code computes visibility |
+| BR-TEN-039 | **New permissions** (catalogue additions, none delegable): `members.reassign` (Owner, Admin, Manager for their teams), `departments.manage` (Owner, Admin), `roles.manage` (Owner, Admin within BR-TEN-035), `records.share` (Owner, Admin, Manager) |
+
+Audited actions: those of BR-TEN-033; `department.created`, `.updated`, `.deleted`; `role.created`, `.updated`, `.deleted`, `member.role-changed` (existing, now with custom roles); `record.shared`, `record.unshared` (entity, record ID, grantee, access).
+
+### Database
+
+| Table | Columns (all with `workspace_id`, composite keys, RLS) |
+|---|---|
+| `reassignment_jobs` | `id`, `source_membership_id`, `target_membership_id`, `entities` (text[]), `open_only`, `status`, `cursors` (jsonb per participant), `moved_counts` (jsonb), `failure_code`, `created_by_membership_id`, `created_at`, `finished_at`, `version` |
+| `departments` | `id`, `name`, `head_membership_id` (nullable), `created_at`, `version`; `teams.department_id` added (nullable, composite FK) |
+| `custom_roles` | `id`, `name`, `description` (≤ 200), `created_by_membership_id`, `created_at`, `updated_at`, `version`; `memberships.custom_role_id` added (nullable, set exactly when `role = 'CUSTOM'`) |
+| `custom_role_grants` | PK `(workspace_id, role_id, permission)`, `scope` (nullable for non-record permissions) |
+| `record_shares` | `id`, `entity`, `record_id`, `grantee_membership_id` or `grantee_team_id` (exactly one), `access`, `created_by_membership_id`, `created_at`; unique `(workspace_id, entity, record_id, grantee…)`; index `(workspace_id, grantee_membership_id, entity)` and `(workspace_id, grantee_team_id, entity)` |
+
+`record_id` has no foreign key (polymorphic, like the audit target); each owner calls Tenancy's `recordArchived` when it archives or purges a record, which deletes its shares.
+
+### API
+
+| Operation ID | Method and path | Permission | Notes |
+|---|---|---|---|
+| `previewReassignment` | POST `/{workspaceId}/reassignments/preview` | `members.reassign` | Counts per entity, no change |
+| `createReassignment`, `getReassignment`, `listReassignments`, `cancelReassignment` | `/{workspaceId}/reassignments…` | `members.reassign` | 202 job; 400 `TARGET_NOT_ALLOWED`; 409 `JOB_RUNNING` |
+| `listDepartments`, `createDepartment`, `updateDepartment`, `deleteDepartment` | `/{workspaceId}/departments…` | read: any member; write: `departments.manage` | 409 `DEPARTMENT_HAS_TEAMS` |
+| `listRoles`, `getRole`, `createRole`, `updateRole`, `deleteRole` | `/{workspaceId}/roles…` | read: `members.read`; write: `roles.manage` | 400 `GRANT_NOT_ALLOWED` naming the permission; 409 `ROLE_IN_USE` |
+| `updateMemberRole` (existing) | | | Accepts `{role: "CUSTOM", customRoleId}` |
+| `listRecordShares`, `shareRecord`, `revokeRecordShare` | `/{workspaceId}/{entity}/{recordId}/shares…` | Edit right on the record; `records.share` to revoke others' | 409 `SHARE_LIMIT` |
+
+### Cross-module contracts
+
+| Contract | Kind | Notes |
+|---|---|---|
+| B2 kind `reassign` (defined here): `reassign(uow, actor, from, to, options, cursor, limit) → {moved, next?}` | Registered by CUS, LEA, SAL, ENG | Each uses its own assign rule and audit |
+| Tenancy public `recordArchived(uow, entity, id)` | Called by CUS, LEA, SAL in their archive and purge units of work | Ends the record's shares (owners call down into Tenancy) |
+| `visibilityScope(actor)` (changed shape, BR-TEN-038) | CUS, LEA, SAL, ENG, ANL, CFG, DAT, COM, FIL | The compiler change ships in the same chore as departments |
+
+### Security
+
+**Threats** (threat-model section 3k on acceptance):
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-113 | E | An Admin creates a custom role stronger than their own, or holds Owner-only permissions through it | BR-TEN-035 checked at create and update; catalogue list of non-grantable permissions | AC-TEN-064 | Low |
+| TM-114 | I | A share, department or custom scope leaks records through lists, search, reports, exports or timelines | One scope description used by the compiler and `assertVisible` (BR-TEN-038); permission tests per operation and entity; independent review | AC-TEN-067, AC-TEN-068 | Medium until the independent review |
+| TM-115 | E | A share is used to archive, reassign or re-share | Shares carry only read and edit; those commands check the role, not the share | AC-TEN-066 | Low |
+| TM-116 | T | Bulk reassignment moves records outside the actor's scope or to an ineligible member | Target and records checked per batch against the actor's scope | AC-TEN-058 | Low |
+| TM-117 | D | A reassignment of a large book blocks other work | Batches of 200 on their own queue; one job per source member | AC-TEN-060 | Low |
+
+### UI and UX
+
+Mockups: [settings-reassign.html](../../../design/mockups/settings-reassign.html) (reassignment), [settings-roles.html](../../../design/mockups/settings-roles.html) (custom roles, existing), [settings-departments.html](../../../design/mockups/settings-departments.html), and the **Share** dialog on [contact-merge.html](../../../design/mockups/contact-merge.html).
+
+| View | Where | Content |
+|---|---|---|
+| Reassign records | Settings → Members, member menu "Reassign records", and offered after deactivation | From, to (eligible members only), what to move with counts from the preview, open-only option; then progress per entity and the result |
+| Departments | Settings → Teams, a "Departments" section | Departments with head and teams; add, rename, move teams |
+| Roles | Settings → Roles & permissions | Built-in roles read-only; custom roles with grants per area and scope; people per role; compare |
+| Share | Record page, "Share" in the header menu | Current shares with access and who shared; add member or team; access; revoke |
+
+### Tests
+
+| ID | Level | Covers |
+|---|---|---|
+| TC-TEN-011 | Integration | Reassignment: eligibility, scope, participants, batches, cancel, resume, audit, concurrency |
+| TC-TEN-012 | Integration | Departments: membership of teams, head, scope compilation |
+| TC-TEN-013 | Integration | Custom roles: grants, non-grantable permissions, Admin ceiling, in-use deletion, effect on next request |
+| TC-TEN-014 | Integration | Shares and the scope description: every list, search, report, export, timeline and `assertVisible` per entity, with and without shares, departments and custom scopes |
+| TC-TEN-015 | Browser | Reassignment, departments, roles and share dialog; states; 390 and 1440 px; keyboard |
+
+Criteria: AC-TEN-058 to AC-TEN-071 in [acceptance criteria](acceptance-criteria.md#post-mvp-w1-extensions-proposed-d131).
+
+### Plan (milestone M16; chores in the [roadmap](../../implementation-plan.md#m16--merge-reassignment-and-organization))
+
+| Chore | Scope | Criteria | Needs |
+|---|---|---|---|
+| M16-C01 | Bulk reassignment with participants in Customers, Leads, Sales and Engagement; UI | AC-TEN-058–062, 071 | M15 done, M12-C02 |
+| M16-C03 | Departments and the scope description in the compiler and `assertVisible` | AC-TEN-063, 068 | M16-C02; independent security review of CAP-042 |
+| M16-C04 | Custom roles | AC-TEN-064–065, 069 | M16-C03 |
+| M16-C05 | Record sharing | AC-TEN-066–067, 070 | M16-C04; share semantics confirmed |
+
+### Readiness
+
+**Proposed.** M16-C01 is ready once accepted and M15 is done. M16-C03 to C05 also need the independent security review of CAP-042 and the owner's confirmation of the share semantics.
+
+`[OPEN]`: share semantics (BR-TEN-037: read or edit, who may share, team grantees); custom roles per workspace (proposed 20).

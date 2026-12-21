@@ -77,3 +77,13 @@ These checks prove that every lead has a clear status and owner, that status can
 ## Coverage provided elsewhere (D40)
 
 REQ-LEA-010 (`convertedLeadsFor`) is verified by AC-ENG-008.
+
+## S8b extensions: proposed (D134)
+
+| ID | Criterion | REQ | Test | Cat. |
+|---|---|---|---|---|
+| AC-LEA-036 | Given rules with an invalid filter tree, points outside −100 … 100, more than 50 rules, or bands not strictly increasing, then saving returns 400 `MODEL_INVALID` naming the rule or band | 012 | TC-LEA-021 | V, B |
+| AC-LEA-037 | Given an active version and a lead matching two rules, then the lead's score is the clamped sum, its band the highest reached, and its breakdown names both rules and the version | 013 | TC-LEA-021 | S |
+| AC-LEA-038 | Given a lead updated so a rule stops matching, then its score changes within the debounce window; given a newly activated version, then every active lead is rescored by cursor, resuming after interruption | 013 | TC-LEA-021 | S, R |
+| AC-LEA-039 | Given a rule on an archived custom field, then it is skipped, the model shows needs attention, and the other rules still score; a Manager or Rep saving a model gets 403 | 012 | TC-LEA-021 | X, A |
+| AC-LEA-040 | Given the scoring settings, the test dialog, and score badges with their breakdown, then states render at 390 and 1440 px, keyboard only, and only readers who can see the lead see its score | 014 | TC-LEA-022 | S, A |

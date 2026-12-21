@@ -189,3 +189,47 @@ Proposed targets (measured in M09 with the requirements' load: 100,000 records p
 - [ ] D05 confirmed (current-state reporting), as decisions require before M08
 - [x] Threat model M08 section accepted (D36)
 - [ ] M07 complete
+
+## Expansion: staff performance report, proposed (D146)
+
+Status: **Proposed 2026-12-21 (D146, expansion batch D138). Not approved; nothing in this section may be built before it is.**
+
+### In plain terms
+
+A Manager opens **Reports → Team** and sees, for each rep and period, how many leads they handled and converted, deals they won, activities they logged and tasks they finished, side by side. Reps see only their own row.
+
+### Requirements
+
+| ID | Requirement | Release |
+|---|---|---|
+| REQ-ANL-008 | A team report shows per member, for a period: leads assigned, leads converted, conversion rate, deals won (count, value), win rate, activities by type, tasks completed and overdue | M30 |
+| REQ-ANL-009 | Owners and Admins see all members, Managers their teams' members, Reps only themselves; numbers follow the written report definitions | M30 |
+
+### Rules
+
+| ID | Rule |
+|---|---|
+| BR-ANL-015 | **Definitions** (appended to the report definitions on acceptance): leads assigned = leads whose owner became the member in the period; converted = leads converted in the period by their owner at conversion; win rate = won / (won + lost) closed in the period by current owner; activities = logged by the member; tasks = completed in the period, overdue at period end. Median first response on conversations is added when M18 is built |
+| BR-ANL-016 | **Scope** uses the existing visibility of members (Tenancy teams); records the viewer cannot see still count in a member's totals only for Owners and Admins; for Managers the totals use records they can see, so no hidden record leaks through a number |
+
+### API
+
+`getTeamReport` GET `/{workspaceId}/reports/team?from&to&teamId` (`reports.read`) → rows per member with the metrics above. CSV export through Data transfer's export.
+
+### UI
+
+Mockup: [reports-team.html](../../../design/mockups/reports-team.html).
+
+### Tests
+
+| ID | Level | Covers |
+|---|---|---|
+| TC-ANL-009 | Integration and browser | Metric definitions on fixtures, scope per role, period edges, page states |
+
+Criteria: AC-ANL-036 to AC-ANL-039 in [acceptance criteria](acceptance-criteria.md#expansion-staff-performance-report-proposed-d146).
+
+### Plan
+
+| Chore | Scope | Criteria | Needs |
+|---|---|---|---|
+| M30-C01 | Team report: query, definitions, page, export | AC-ANL-036–039 | M29 done |

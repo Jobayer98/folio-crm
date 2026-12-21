@@ -121,3 +121,24 @@ Categories: **S** success, **V** invalid input, **A** unauthorized, **T** cross-
 Coverage provided elsewhere: WF-16.AC4 is verified by AC-TEN-018 and AC-CUS-010; WF-17.AC1 by AC-PLT-027, WF-17.AC2 by AC-PLT-028 and WF-17.AC3 by AC-PLT-030.
 
 Erasure criteria are WF-17.AC1 to AC4. They are expanded into `AC-TEN-*` in the pre-customer erasure chore.
+
+## Post-MVP W1 extensions: proposed (D131)
+
+Specification: [Post-MVP W1 extensions](specification.md#post-mvp-w1-extensions-proposed-d131-session-s4).
+
+| ID | Criterion | REQ | Test | Cat. |
+|---|---|---|---|---|
+| AC-TEN-058 | Given a target who is inactive, the source themself, outside the actor's scope, or whose role may not own an entity, when a reassignment is created, then 400 `TARGET_NOT_ALLOWED`; a Manager reassigning outside their teams gets 403 | 016 | TC-TEN-011 | A, V |
+| AC-TEN-059 | Given a deactivated member's book, when an Admin reassigns it, then every active chosen record and open task moves to the target, each audited by its owner with the job ID, and the preview counts matched | 016 | TC-TEN-011 | S |
+| AC-TEN-060 | Given a running job for the same source, when another is created, then 409 `JOB_RUNNING`; the job runs in batches on its own queue | 016 | TC-TEN-011 | C |
+| AC-TEN-061 | Given a job interrupted mid-way, when it resumes, then each remaining record moves once and none twice; a cancelled job stops after the current batch with counts | 017 | TC-TEN-011 | R |
+| AC-TEN-062 | Given a record changed by someone else during the job, then the participant's own rules apply (optimistic version) and the record is reported as skipped, not overwritten | 017 | TC-TEN-011 | C |
+| AC-TEN-063 | Given a department of two teams, when a role with department scope reads a list, then it sees records of members of both teams and no others; a team cannot join two departments | 018 | TC-TEN-012 | S, A |
+| AC-TEN-064 | Given an Admin, when they create a custom role with `workspace.erase`, Admin appointment or a permission they lack, then 400 `GRANT_NOT_ALLOWED` naming it | 019 | TC-TEN-013 | A |
+| AC-TEN-065 | Given a custom role held by members, when it is changed, then holders' next requests use the new grants; deleting it returns 409 `ROLE_IN_USE` | 019 | TC-TEN-013 | X |
+| AC-TEN-066 | Given an `EDIT` share, then the grantee can read and edit the record but archive, reassign, convert, merge and share return 403 | 020 | TC-TEN-014 | A |
+| AC-TEN-067 | Given a share that is revoked, a record archived, or a grantee who left, then the grantee no longer sees the record in any list, search, report, export or timeline | 020 | TC-TEN-014 | X |
+| AC-TEN-068 | Given each entity, role scope, department and share combination in the fixture, then every list, search, count, report, export and `assertVisible` returns exactly the records the scope description allows | 021 | TC-TEN-014 | A |
+| AC-TEN-069 | Given the roles pages, then built-in roles are read-only and custom role editing renders states at 390 and 1440 px, keyboard only | 019 | TC-TEN-015 | S |
+| AC-TEN-070 | Given the share dialog and the departments section, then states render at 390 and 1440 px, keyboard only | 020 | TC-TEN-015 | S |
+| AC-TEN-071 | Given the reassignment flow, then preview, progress and result render at 390 and 1440 px, keyboard only | 017 | TC-TEN-015 | S |

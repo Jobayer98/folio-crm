@@ -167,3 +167,76 @@ Existing: `apps/api/tests/{password,registration,health}.test.mjs` with helpers 
 - [ ] D22 accepted (blocks M03-C02 changes) and D23 accepted (blocks deployment)
 - [ ] Owner decisions on I-1 (registration enumeration) and I-2 (compromised-password check), before production
 - [ ] Account deletion and email change scoped (`[OPEN]`, legal review)
+
+## Expansion: multi-factor authentication, proposed (D139)
+
+Status: **Proposed 2026-12-21 (D139, expansion batch D138). Not approved; nothing in this section may be built before it is.** Everything above is unchanged except "MFA" leaves the out-of-scope list once accepted.
+
+### In plain terms
+
+A user turns on two-step sign-in with an authenticator app (Google Authenticator, 1Password, Authy). After the password, Folio asks for the 6-digit code. Ten one-time recovery codes cover a lost phone. A workspace Owner can require it: members without it must set it up before they can open that workspace.
+
+### Requirements
+
+| ID | Requirement | Release |
+|---|---|---|
+| REQ-IDN-014 | A user turns on MFA with a TOTP authenticator, confirming one code, and receives 10 single-use recovery codes | M23 |
+| REQ-IDN-015 | With MFA on, sign-in needs the password and then a valid code or recovery code before a session is issued | M23 |
+| REQ-IDN-016 | A user turns MFA off or creates new recovery codes only after entering a current code; every session but the current one is then revoked | M23 |
+| REQ-IDN-017 | A workspace Owner requires MFA; members without it are sent to set it up before any request to that workspace succeeds | M23 |
+
+### Rules
+
+| ID | Rule |
+|---|---|
+| BR-IDN-007 | **TOTP** per RFC 6238: SHA-1, 6 digits, 30-second step, ±1 step accepted; a code is refused if used before (replay). Secret 160 bits, encrypted with the vault key (B5) |
+| BR-IDN-008 | **Challenge**: after a correct password the API returns `MFA_REQUIRED` and a challenge token (random, hashed, 5 minutes, 5 attempts). No session cookie exists until the code is accepted |
+| BR-IDN-009 | **Recovery codes**: 10, each 10 characters, stored hashed, single use; using one notifies the user by email |
+| BR-IDN-010 | **Lost access** (no device, no codes): not self-service. Operator recovery after identity checks is `[OPEN]` (operator console, CAP-037) |
+| BR-IDN-011 | **Workspace policy** lives in Tenancy (`require_mfa`, Owner only); the pipeline returns 403 `MFA_SETUP_REQUIRED` for members without MFA; turning it on never locks out the Owner who set it (they must have MFA first) |
+
+Rate limits: challenge attempts share the sign-in limiter. Audited (Tenancy audit for the policy): `workspace.mfa-required-changed`. Identity logs `mfa.enabled`, `mfa.disabled`, `mfa.recovery-used` in its security log.
+
+### Database
+
+`user_mfa` (`user_id` PK, `secret_encrypted`, `enabled_at`, `last_step`), `mfa_recovery_codes` (`user_id`, `code_hash`, `used_at`), `mfa_challenges` (`token_hash`, `user_id`, `expires_at`, `attempts`). Tenancy: `workspaces.require_mfa boolean default false`.
+
+### API
+
+| Operation ID | Method and path | Notes |
+|---|---|---|
+| `startMfaSetup` | POST `/auth/mfa/setup` | Returns secret and `otpauth://` URI for a QR code |
+| `confirmMfaSetup` | POST `/auth/mfa/confirm` | `{code}` → recovery codes, shown once |
+| `verifyMfaChallenge` | POST `/auth/mfa/challenge` | `{challengeToken, code or recoveryCode}` → session cookies |
+| `disableMfa`, `regenerateRecoveryCodes` | POST `/auth/mfa/disable`, `/auth/mfa/recovery-codes` | Need a current code |
+| `setWorkspaceMfaPolicy` | PATCH `/{workspaceId}/settings` `{requireMfa}` | Owner |
+
+### Security
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-160 | S | Stolen password signs in | Second factor before any session | AC-IDN-012 | Low |
+| TM-161 | S | Code guessed by brute force | 5 attempts per challenge, sign-in limiter | AC-IDN-013 | Low |
+| TM-162 | S | Code replayed within its window | Last accepted step stored | AC-IDN-014 | Low |
+| TM-163 | I | MFA secrets leak from a database copy | Encrypted with the vault key | AC-IDN-011 | Low |
+
+### UI
+
+Mockup: [account-security.html](../../../design/mockups/account-security.html) (set up with QR, recovery codes, sign-in code step, workspace policy).
+
+### Tests
+
+| ID | Level | Covers |
+|---|---|---|
+| TC-IDN-011 | Unit | TOTP against RFC 6238 vectors, window, replay, recovery code hashing |
+| TC-IDN-012 | Integration | Setup, challenge, disable, regenerate, limits, session revocation, workspace policy |
+| TC-IDN-013 | Browser | Setup with QR, code step, recovery codes, policy prompt; 390 and 1440 px; keyboard |
+
+Criteria: AC-IDN-011 to AC-IDN-018 in [acceptance criteria](acceptance-criteria.md#expansion-multi-factor-authentication-proposed-d139).
+
+### Plan
+
+| Chore | Scope | Criteria | Needs |
+|---|---|---|---|
+| M23-C01 | TOTP setup, challenge, recovery codes, disable; screens | AC-IDN-011–016 | M22 done |
+| M23-C02 | Workspace MFA policy and setup prompt | AC-IDN-017–018 | M23-C01 |

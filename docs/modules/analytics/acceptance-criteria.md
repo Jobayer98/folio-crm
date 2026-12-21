@@ -69,3 +69,12 @@ All metric criteria use a fixed fixture workspace on `America/New_York` with han
 ## Coverage provided elsewhere (D40)
 
 WF-15.AC3 (Manager dashboard against fixtures) is verified by AC-ANL-024.
+
+## Expansion: staff performance report, proposed (D146)
+
+| ID | Criterion | REQ | Test | Cat. |
+|---|---|---|---|---|
+| AC-ANL-036 | Given fixture data for a quarter, then each member's leads assigned, converted, conversion rate, deals won, win rate, activities and tasks match the definitions | 008 | TC-ANL-009 | S |
+| AC-ANL-037 | Given a Rep, then the report contains only their own row; a Manager sees only their teams' members | 009 | TC-ANL-009 | A |
+| AC-ANL-038 | Given a Manager and a member's deal they cannot see, then that deal is not in any number they see | 009 | TC-ANL-009 | A |
+| AC-ANL-039 | Given a period boundary at midnight in the workspace time zone and an empty period, then results are correct and the page shows its empty state at 390 and 1440 px | 008 | TC-ANL-009 | B, E |
