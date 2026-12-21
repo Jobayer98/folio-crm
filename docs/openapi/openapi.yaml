@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, logged activities with record timelines, tasks with their reminders, filters, search and reports over records, the audit log, and the workspace's integrations. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, logged activities with record timelines, tasks with their reminders, filters, search and reports over records, the audit log, the workspace's integrations and lead capture sources. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -37,6 +37,9 @@ tags:
   -
     name: "integrations"
     description: "Integrations: providers and the workspace's connections to them, for its Owners and Admins."
+  -
+    name: "acquisition"
+    description: "Acquisition: lead capture sources and their field mappings, for a workspace's Owners and Admins."
 security: []
 paths:
   "/api/v1/health/live":
@@ -213,6 +216,20 @@ paths:
     $ref: "./modules/integrations/paths.yaml#/replayDelivery"
   "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/rotate-secret":
     $ref: "./modules/integrations/paths.yaml#/rotateSecret"
+  "/api/v1/workspaces/{workspaceId}/capture-sources":
+    $ref: "./modules/acquisition/paths.yaml#/sources"
+  "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}":
+    $ref: "./modules/acquisition/paths.yaml#/source"
+  "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/mappings":
+    $ref: "./modules/acquisition/paths.yaml#/mappings"
+  "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/mappings/test":
+    $ref: "./modules/acquisition/paths.yaml#/mappingTest"
+  "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/activate":
+    $ref: "./modules/acquisition/paths.yaml#/activate"
+  "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/pause":
+    $ref: "./modules/acquisition/paths.yaml#/pause"
+  "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/archive":
+    $ref: "./modules/acquisition/paths.yaml#/archive"
 components:
   schemas:
     ErrorDetail:

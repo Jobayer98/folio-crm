@@ -1856,6 +1856,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/capture-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List lead capture sources, newest first
+         * @description Workspace-scoped read for integrations.read (Owner and Admin). Filters by connection and status; nextCursor continues the same filters and is null on the last page; a cursor of another workspace or other filters is 400.
+         */
+        get: operations["listCaptureSources"];
+        put?: never;
+        /**
+         * Create a lead capture source for a webhook connection
+         * @description Workspace-scoped command for integrations.manage. Creates a DRAFT source for a connection with its own intake address (the custom webhook); a provider's forms get their sources from the provider (400 SOURCE_NOT_SUPPORTED). One live source per connection (409 SOURCE_EXISTS); a connection of another workspace or none is 404, a disconnected one 409 CONNECTION_REVOKED; the default owner must be an active member (400 OWNER_INACTIVE). Audited as capture-source.created. Idempotency-Key required; requires the configured Origin and CSRF proof.
+         */
+        post: operations["createCaptureSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a lead capture source with its current mapping
+         * @description Workspace-scoped read for integrations.read. Returns the source, its current mapping version and whether the mapping can produce a last name and an email or phone. Another workspace's source, or none, is 404.
+         */
+        get: operations["getCaptureSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a source's name, lead source or default owner
+         * @description Workspace-scoped command for integrations.manage. At least one change; an archived source is 409 INVALID_TRANSITION and a stale expectedVersion 409 VERSION_CONFLICT; the default owner must be an active member (400 OWNER_INACTIVE), and choosing one clears ASSIGNEE_INACTIVE. Audited as capture-source.updated. Requires the configured Origin and CSRF proof.
+         */
+        patch: operations["updateCaptureSource"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the next mapping version; it is current at once
+         * @description Workspace-scoped command for integrations.manage. Rules follow the closed grammar of Acquisition §11: at most 50, one per Folio field, paths and fixed transforms only, 16 KiB; anything else is 400 MAPPING_INVALID naming the rule. A saved version never changes. An active source's mapping must still produce a last name and an email or phone (409 MAPPING_INCOMPLETE); an archived source is 409 INVALID_TRANSITION. Audited as capture-source.mapping- saved with the version number. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["saveCaptureMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/mappings/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try rules on a sample; nothing is stored
+         * @description Workspace-scoped command for integrations.manage. Applies the rules to a sample JSON object of at most 64 KiB and returns what Leads would receive, with the errors that would reject it and warnings. Nothing is stored or logged. Twenty per member per minute. Invalid rules are 400 MAPPING_INVALID. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["testCaptureMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start creating leads from this source
+         * @description Workspace-scoped command for integrations.manage. From DRAFT or PAUSED. The current mapping must produce a last name and an email or phone (409 MAPPING_INCOMPLETE) and the connection must be receiving (409 CONNECTION_NOT_ACTIVE). Audited as capture-source.activated. Any other move is 409 INVALID_TRANSITION; a stale expectedVersion 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["activateCaptureSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop creating leads for now
+         * @description Workspace-scoped command for integrations.manage. From ACTIVE; deliveries meanwhile are rejected with SOURCE_NOT_ACTIVE and can be replayed. Audited as capture-source.paused. Any other move is 409 INVALID_TRANSITION; a stale expectedVersion 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["pauseCaptureSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive the source for good
+         * @description Workspace-scoped command for integrations.manage. From DRAFT, ACTIVE or PAUSED; ARCHIVED is final and frees the connection for a new source. Audited as capture-source.archived. Any other move is 409 INVALID_TRANSITION; a stale expectedVersion 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["archiveCaptureSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3351,6 +3499,138 @@ export interface components {
         RotatedSecretResponse: {
             data: components["schemas"]["RotatedSecret"];
         };
+        CaptureSource: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            connectionId: string;
+            externalFormId: string | null;
+            externalFormName: string | null;
+            displayName: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+            /** @enum {string} */
+            leadSource: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER";
+            /** @description Null: captured leads are unassigned. */
+            defaultOwner: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            currentMappingVersion: number | null;
+            /** @enum {string|null} */
+            attentionCode: "ASSIGNEE_INACTIVE" | "MAPPING_REJECTS" | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            archivedAt: string | null;
+        };
+        CaptureSourceListResponse: {
+            data: components["schemas"]["CaptureSource"][];
+            nextCursor: string | null;
+        };
+        CreateCaptureSourceInput: {
+            /** Format: uuid */
+            connectionId: string;
+            displayName: string;
+            /** @enum {string} */
+            leadSource: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER";
+            /** Format: uuid */
+            defaultOwnerMembershipId?: string | null;
+        };
+        CaptureSourceDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            connectionId: string;
+            externalFormId: string | null;
+            externalFormName: string | null;
+            displayName: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+            /** @enum {string} */
+            leadSource: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER";
+            /** @description Null: captured leads are unassigned. */
+            defaultOwner: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            currentMappingVersion: number | null;
+            /** @enum {string|null} */
+            attentionCode: "ASSIGNEE_INACTIVE" | "MAPPING_REJECTS" | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            archivedAt: string | null;
+            mapping: {
+                version: number;
+                /** @description The rules in the grammar of Acquisition §11. */
+                rules: {
+                    [key: string]: unknown;
+                }[];
+                /** Format: date-time */
+                createdAt: string;
+            } | null;
+            /** @description Whether the mapping yields a last name and an email or phone (BR-ACQ-004). */
+            mappingComplete: boolean;
+        };
+        CaptureSourceResponse: {
+            data: components["schemas"]["CaptureSourceDetail"];
+        };
+        UpdateCaptureSourceInput: {
+            expectedVersion: number;
+            displayName?: string;
+            /** @enum {string} */
+            leadSource?: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER";
+            /** Format: uuid */
+            defaultOwnerMembershipId?: string | null;
+        };
+        SaveCaptureMappingInput: {
+            expectedVersion: number;
+            rules: {
+                [key: string]: unknown;
+            }[];
+        };
+        SavedMapping: {
+            version: number;
+        };
+        SavedMappingResponse: {
+            data: components["schemas"]["SavedMapping"];
+        };
+        TestCaptureMappingInput: {
+            rules: {
+                [key: string]: unknown;
+            }[];
+            /** @description A sample JSON body, at most 64 KiB. Never stored. */
+            sample: {
+                [key: string]: unknown;
+            };
+        };
+        MappingIssue: {
+            target: string;
+            code: string;
+        };
+        MappingTestResult: {
+            /** @description What Leads would receive, by Folio field. */
+            fields: {
+                [key: string]: unknown;
+            };
+            errors: components["schemas"]["MappingIssue"][];
+            warnings: components["schemas"]["MappingIssue"][];
+        };
+        MappingTestResponse: {
+            data: components["schemas"]["MappingTestResult"];
+        };
+        CaptureSourceVersionInput: {
+            expectedVersion: number;
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -3502,7 +3782,7 @@ export interface components {
                 "application/json": components["schemas"]["AuthError"];
             };
         };
-        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a close as Lost without a loss reason (LOST_REASON_REQUIRED); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE); a task assignee the caller may not choose, who is not Active or who cannot see the task's record (ASSIGNEE_NOT_ALLOWED); a wrong password or workspace name when requesting erasure (CONFIRMATION_MISMATCH). */
+        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a close as Lost without a loss reason (LOST_REASON_REQUIRED); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE); a task assignee the caller may not choose, who is not Active or who cannot see the task's record (ASSIGNEE_NOT_ALLOWED); a wrong password or workspace name when requesting erasure (CONFIRMATION_MISMATCH); a lead capture mapping outside the grammar (MAPPING_INVALID) or a source for a connection whose forms come from the provider (SOURCE_NOT_SUPPORTED). */
         ApiBadRequest: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -3578,7 +3858,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE or DELIVERY_NOT_REPLAYABLE. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE or CONNECTION_NOT_ACTIVE. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -3691,6 +3971,7 @@ export interface components {
         ReminderId: string;
         ConnectionId: string;
         DeliveryId: string;
+        SourceId: string;
     };
     requestBodies: never;
     headers: {
@@ -8660,6 +8941,366 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RotatedSecretResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listCaptureSources: {
+        parameters: {
+            query?: {
+                connectionId?: string;
+                status?: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of sources. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureSourceListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createCaptureSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCaptureSourceInput"];
+            };
+        };
+        responses: {
+            /** @description The new source, in DRAFT. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureSourceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getCaptureSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureSourceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateCaptureSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCaptureSourceInput"];
+            };
+        };
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureSourceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveCaptureMapping: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCaptureMappingInput"];
+            };
+        };
+        responses: {
+            /** @description The new version. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedMappingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    testCaptureMapping: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestCaptureMappingInput"];
+            };
+        };
+        responses: {
+            /** @description The would-be lead. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingTestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    activateCaptureSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureSourceVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureSourceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    pauseCaptureSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureSourceVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureSourceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archiveCaptureSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureSourceVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The source. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureSourceResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

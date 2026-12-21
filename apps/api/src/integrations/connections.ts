@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { attentionStatuses, type ListConnectionsQuery } from "@folio/contracts/integrations";
 import { integrationConnections as connections } from "@folio/database/schema/integrations";
 import { and, desc, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
-import { Database, InboundLedger, notFound } from "../platform/public.js";
+import { Database, InboundLedger, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { IntegrationProviders } from "./registry.js";
@@ -179,4 +179,16 @@ export class Connections {
       version: row.version,
     };
   }
+}
+
+/**
+ * A connection as another context needs it, read in the caller's unit of work under the workspace's RLS: its provider,
+ * status and display name, or undefined when the workspace has no such connection.
+ */
+export async function connectionSummary(tx: Transaction, workspaceId: string, connectionId: string) {
+  const [row] = await tx
+    .select({ id: connections.id, provider: connections.provider, status: connections.status, displayName: connections.displayName })
+    .from(connections)
+    .where(and(eq(connections.workspaceId, workspaceId), eq(connections.id, connectionId)));
+  return row;
 }

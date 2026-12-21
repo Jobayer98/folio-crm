@@ -118,6 +118,13 @@ ConnectionId:
   schema:
     type: "string"
     format: "uuid"
+SourceId:
+  name: "sourceId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
 DeliveryId:
   name: "deliveryId"
   in: "path"

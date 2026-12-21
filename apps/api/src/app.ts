@@ -15,11 +15,12 @@ import { SalesModule } from "./sales/module.js";
 import { EngagementModule } from "./engagement/module.js";
 import { AnalyticsModule } from "./analytics/module.js";
 import { IntegrationsModule } from "./integrations/module.js";
+import { AcquisitionModule } from "./acquisition/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, observeRequests } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule],
 })
 export class ApiModule {}
 
@@ -72,6 +73,7 @@ export function openapi(app: INestApplication) {
     .addTag("analytics", "Analytics: filters, search and reports over visible records inside a workspace.")
     .addTag("audit", "Audit: who changed what in a workspace, for its Owners and Admins.")
     .addTag("integrations", "Integrations: providers and the workspace's connections to them, for its Owners and Admins.")
+    .addTag("acquisition", "Acquisition: lead capture sources and their field mappings, for a workspace's Owners and Admins.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -93,7 +95,8 @@ export function openapi(app: INestApplication) {
     "ConvertContactFields", "ConvertCompanyFields", "ConvertContactChoice", "ConvertCompanyChoice", "ConvertDealInput",
     "ConvertLeadInput", "ActivityTarget", "LogActivityInput", "UpdateActivityInput", "CreateTaskInput", "UpdateTaskInput",
     "TaskTransitionInput", "ReminderInput", "FilterLeaf", "FilterInnerGroup", "FilterMiddleGroup", "FilterGroup", "SortKey",
-    "RecordQueryInput", "SearchInput", "CreateWebhookInput", "UpdateConnectionInput", "RotateSecretInput", "StartOAuthInput",
+    "RecordQueryInput", "SearchInput", "CreateWebhookInput", "UpdateConnectionInput", "RotateSecretInput", "StartOAuthInput", "CreateCaptureSourceInput", "UpdateCaptureSourceInput",
+    "CaptureSourceVersionInput", "SaveCaptureMappingInput", "TestCaptureMappingInput",
     "ConnectionVersionInput",
   ]) {
     const schema = document.components?.schemas?.[name];
