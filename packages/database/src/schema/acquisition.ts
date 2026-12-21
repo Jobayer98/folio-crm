@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { integrationConnections } from "./integrations.js";
-import { leadSources } from "./leads.js";
+import { leadSources, leads } from "./leads.js";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Acquisition-owned tables (Acquisition §F). Row-level security and the app-role grants live in the hand-written part
@@ -102,5 +102,81 @@ export const captureFieldMappings = pgTable(
     }).onDelete("restrict"),
     check("capture_field_mappings_version", sql`${t.version} >= 1`),
     check("capture_field_mappings_rules", sql`jsonb_typeof(${t.rules}) = 'array' and octet_length(${t.rules}::text) <= 16384`),
+  ],
+);
+
+export const submissionOutcomes = ["CREATED", "REJECTED"] as const;
+export const ownerApplied = ["DEFAULT_OWNER", "UNASSIGNED", "UNASSIGNED_INACTIVE_OWNER"] as const;
+/** Acquisition §11's closed list; `@folio/contracts/acquisition` holds the same codes for the API. */
+export const submissionRejectionCodes = [
+  "PATH_NOT_SCALAR",
+  "LAST_NAME_MISSING",
+  "EMAIL_OR_PHONE_MISSING",
+  "EMAIL_INVALID",
+  "PHONE_INVALID",
+  "FIELD_TOO_LONG",
+  "SOURCE_NOT_CONFIGURED",
+  "SOURCE_NOT_ACTIVE",
+  "PAYLOAD_NOT_JSON",
+] as const;
+
+/**
+ * One delivered submission and what became of it (Acquisition §F): the lead it created, or the reason it was
+ * rejected. Never the submitted values (BR-ACQ-010). Written once.
+ */
+export const leadSubmissions = pgTable(
+  "lead_submissions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    sourceId: uuid("source_id").notNull(),
+    // The inbound ledger row; no foreign key, because ledger rows are purged after their retention.
+    deliveryId: uuid("delivery_id").notNull(),
+    externalSubmissionId: text("external_submission_id").notNull(),
+    submittedAt: instant("submitted_at"),
+    receivedAt: instant("received_at").notNull(),
+    mappingVersion: integer("mapping_version"),
+    outcome: text("outcome", { enum: submissionOutcomes }).notNull(),
+    leadId: uuid("lead_id"),
+    rejectionCode: text("rejection_code", { enum: submissionRejectionCodes }),
+    rejectionField: text("rejection_field"),
+    ownerApplied: text("owner_applied", { enum: ownerApplied }).notNull(),
+    duplicateLeadIds: uuid("duplicate_lead_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    duplicateContactIds: uuid("duplicate_contact_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    attribution: jsonb("attribution").notNull().default(sql`'{}'::jsonb`),
+    isTest: boolean("is_test").notNull().default(false),
+    consentTextRef: text("consent_text_ref"),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("lead_submissions_tenant_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "lead_submissions_source_fk",
+      columns: [t.workspaceId, t.sourceId],
+      foreignColumns: [captureSources.workspaceId, captureSources.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "lead_submissions_lead_fk",
+      columns: [t.workspaceId, t.leadId],
+      foreignColumns: [leads.workspaceId, leads.id],
+    }).onDelete("restrict"),
+    // BR-ACQ-005: one submission, and so one lead at most, per source and external submission.
+    unique("lead_submissions_once").on(t.workspaceId, t.sourceId, t.externalSubmissionId),
+    check("lead_submissions_external_id", sql`char_length(${t.externalSubmissionId}) between 1 and 200`),
+    check("lead_submissions_outcome", sql`${t.outcome} in (${list(submissionOutcomes)})`),
+    check("lead_submissions_owner_applied", sql`${t.ownerApplied} in (${list(ownerApplied)})`),
+    check("lead_submissions_rejection_code", sql`${t.rejectionCode} in (${list(submissionRejectionCodes)})`),
+    check("lead_submissions_rejection_field", sql`${t.rejectionField} ~ '^[A-Za-z][A-Za-z.]{0,63}$'`),
+    check(
+      "lead_submissions_outcome_fields",
+      sql`(${t.outcome} = 'CREATED' and ${t.leadId} is not null and ${t.rejectionCode} is null and ${t.rejectionField} is null)
+        or (${t.outcome} = 'REJECTED' and ${t.leadId} is null and ${t.rejectionCode} is not null)`,
+    ),
+    check("lead_submissions_mapping_version", sql`${t.mappingVersion} >= 1`),
+    check("lead_submissions_duplicates", sql`cardinality(${t.duplicateLeadIds}) <= 5 and cardinality(${t.duplicateContactIds}) <= 5`),
+    check("lead_submissions_attribution", sql`jsonb_typeof(${t.attribution}) = 'object' and octet_length(${t.attribution}::text) <= 4096`),
+    check("lead_submissions_consent", sql`char_length(${t.consentTextRef}) between 1 and 200`),
+    index("lead_submissions_lead").on(t.workspaceId, t.leadId),
+    index("lead_submissions_source").on(t.workspaceId, t.sourceId, t.receivedAt.desc(), t.id),
   ],
 );
