@@ -2584,3 +2584,15 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 
 **Status.** Accepted. Platform §10 and Integrations §12 updated.
 
+
+## D154 · Capture sources: who creates them, test warnings, mapping editor · 2026-12-22
+
+**Context.** M13-C06 needs four details that Acquisition §G, §11 and §J leave open.
+
+**Choice** (agent, under D84 and D151).
+1. **Member-created sources.** A member creates a source only for a connection whose provider has its own intake address per connection (the custom webhook). Sources of providers with one shared intake (Meta and others) are created from the provider's forms. Any other connection gets 400 `SOURCE_NOT_SUPPORTED`.
+2. **Attribution length.** An attribution value over 500 characters is cut, with warning `TRUNCATED`; it is not rejected.
+3. **Warning codes.** The test operation's warnings form a closed list: `PATH_MISSING`, `VALUE_NOT_IN_TABLE`, `DATE_INVALID` and `TRUNCATED`. An invalid date is left out.
+4. **Mapping editor.** The dialog edits the incoming field of each Folio field, and the phone country. New rules get default clean-up steps (trim, single spaces, lowercase for email). A rule keeps any saved steps, including value tables, defaults and length limits, which only the API sets for now.
+
+**Status.** Accepted. Acquisition §G and §J apply as written. Item 4 is a UI simplification and is listed in the review log.

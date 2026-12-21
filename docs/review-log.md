@@ -3529,3 +3529,77 @@ Tests cover: a created lead's status, owner, normalized phone, source, audit act
 Not verified: AC-ACQ-006 and AC-ACQ-010 end to end; they complete with M13-C07.
 Manual test steps: none (no UI).
 
+
+### 2026-12-22 · M13-C06 Capture sources, mappings, grammar, test operation, Lead capture UI · DONE (D84, D150, D151)
+
+Summary: New Acquisition context.
+- **Sources.** `CaptureSources` lists, gets, creates and updates sources, saves mappings, tests them, and activates, pauses and archives them. Owners and Admins manage them (`integrations.manage`); reading needs `integrations.read`.
+- **Creating a source.** Creation is idempotent. An unknown or another workspace's connection is 404, a revoked one 409 `CONNECTION_REVOKED`, a provider without its own intake per connection 400 `SOURCE_NOT_SUPPORTED`, an inactive owner 400 `OWNER_INACTIVE`, and a second live source on the connection 409 `SOURCE_EXISTS`.
+- **Changing a source.** A new owner clears `ASSIGNEE_INACTIVE`. Each saved mapping is a new immutable version: the app role cannot update or delete one. An invalid rule is 400 `MAPPING_INVALID`, naming `rules.N.field`.
+- **Activation.** It needs a complete mapping (`MAPPING_INCOMPLETE`) and a receiving connection (`CONNECTION_NOT_ACTIVE`). Archiving is final.
+- **Mapping grammar.** The grammar (`@folio/contracts/acquisition`, `applyMapping`) reads paths and fixed transforms only; nothing is evaluated.
+- **Test operation.** It applies the same code to a sample of up to 64 KiB, with the workspace's phone region. It stores and logs nothing, and is limited to 20 per member per minute, fail-closed.
+- **Audit.** Actions `capture-source.created`, `.updated`, `.mapping-saved`, `.activated`, `.paused` and `.archived`. The audit entry holds the mapping version, not the rules.
+- **Web.** A Lead capture section on a webhook connection's page:
+  - Not set up: the set-up dialog with required name and lead source, and an optional default owner.
+  - Set up: status with Activate (disabled, with the reason, until the mapping is complete and the connection receives), Pause or Resume, and Archive with confirmation; the mapping as a table in words; Edit mapping, Test mapping and Settings.
+  - Mapping dialog: one field or separate names; a required `*` on the name and on the "Email or phone" group (D62); the phone country; campaign tracking fields; "Test first" with the entries kept.
+  - Test result: the would-be lead field by field, with the reasons and warnings in words.
+
+Migration: `0039_acquisition.sql`: `capture_sources` and `capture_field_mappings`, with composite foreign keys, checks, one live source per connection and per form, RLS, and REVOKE of DELETE and TRUNCATE on sources and of UPDATE, DELETE and TRUNCATE on mappings. Additive.
+
+Decisions: D154 (member-created sources only for per-connection intake; attribution cut with a warning; closed list of warning codes; mapping editor scope).
+
+Design deviation (D154 item 4): value tables, defaults and length limits can be set through the API only. The dialog keeps them on saved rules and shows them in words. The mockup's "saved by" name is not shown, because the mapping record holds no author (the audit log does).
+
+Files changed:
+- Database: `packages/database/{src/schema/acquisition.ts,package.json,migrations/0039_*,migrations/meta/*,tests/foundation.test.mjs}`.
+- Contracts: `packages/contracts/{src/acquisition.ts,package.json}`.
+- API contract: `docs/openapi/{openapi.yaml,shared/parameters.yaml,shared/responses.yaml,modules/acquisition/*}` and the generated files.
+- API: `apps/api/src/acquisition/{cursor,types,sources,controller,module}.ts`, `apps/api/src/app.ts`, `apps/api/src/integrations/{connections,public}.ts`.
+- Web: `apps/web/features/acquisition/*` (new), `apps/web/features/integrations/connection-detail.tsx`, `apps/web/features/leads/public.ts`, `apps/web/features/audit/labels.ts`.
+- Tests (new): `acquisition-mapping.test.mjs`, `acquisition-sources.test.mjs`, `acquisition-browser.test.mjs`.
+
+Checks:
+- Contract: `pnpm api:check` reproduced the bundle.
+- Static: `pnpm typecheck` and `pnpm lint` pass; `pnpm architecture:check` 5/5.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| acquisition-mapping | 6/6 |
+| acquisition-sources | 11/11 |
+| acquisition-browser | 11/11 |
+| foundation | 4/4 |
+| audit-browser | 11/11 |
+| integrations-browser | 10/10 |
+| integrations-oauth-browser | 7/7 |
+| leads-browser | 1/1 |
+
+Tests cover:
+- Permissions: Manager and Rep get 403 on every operation; a source is not visible from another workspace; another workspace's connection and unknown IDs give 404.
+- Creation rules: idempotent create; `SOURCE_EXISTS`, `SOURCE_NOT_SUPPORTED`, `CONNECTION_REVOKED`, `OWNER_INACTIVE`, a missing key, and five bad bodies.
+- Updates: a stale version, an empty change, and attention cleared by a new owner.
+- Invalid mappings: six refused, each naming its rule.
+- Versions: 1 and 2 kept as saved, and the app role refused UPDATE and DELETE.
+- Activation and the state machine: activation refused before the mapping is complete and on a connection that is not receiving; an active source refused an incomplete mapping; every invalid transition; archiving frees the connection; the audit sequence.
+- Test operation: results with nothing stored and the sample absent from the logs; errors for a non-scalar value, a missing name and a bad email; an array sample and a sample over 64 KiB refused; 429 on the 21st test, while another member keeps their own window.
+- Listing: filters, pages, a cursor reused with another filter, and four bad queries.
+- Grammar unit tests: every transform, name splitting, limits, and no evaluation or prototype access.
+- Browser (AC-ACQ-015):
+  - Section states: empty; set-up with required markers and errors; draft with the disabled Activate and its reason.
+  - Mapping and test: mapping errors per row and per group; a grammar error on its row; testing an empty, a non-object, a valid and a failing sample with nothing stored; save as version 1 and the table in words.
+  - Actions: activate, pause and resume; the test dialog from the section; a failed command's message; the owner changed through Settings; archive with confirmation; a connection in ERROR offers no set-up.
+  - Keyboard: Tab to Edit mapping, Enter, Escape, focus returned.
+  - Loading and failure: a skeleton with `aria-busy` while the rest of the page shows; a failure with Try again.
+  - 390 px: page and dialog without sideways scrolling; no page errors.
+
+Seen in screenshots: the active section at 1440 px; the mapping dialog at 1440 px and 390 px, after which the repeated placeholder and campaign hints were removed; the test result, after which it was ordered as in the dialog and given two columns.
+
+Not verified: test operation p95 (§K) on the target host. Processing deliveries into leads comes with M13-C07; until then active sources receive deliveries that end `REJECTED` `NO_CONSUMER`.
+
+Manual test steps: as an Owner, open a custom webhook's connection page, then:
+1. Lead capture → Set up lead capture: name it, choose a lead source, Set up.
+2. Edit mapping: enter `name` and `email`, then Test first with `{"name":"Jo Price","email":"jo@example.com"}`. Expected: "A lead would be created".
+3. Back, then Save mapping. Expected: a "version 1" toast and the table.
+4. Activate. Expected: the Active badge.
