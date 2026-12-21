@@ -1614,7 +1614,7 @@ export interface components {
         };
         AuditActor: {
             /** @enum {string} */
-            type: "MEMBER" | "SYSTEM";
+            type: "MEMBER" | "SYSTEM" | "INTEGRATION" | "AUTOMATION";
             /** Format: uuid */
             membershipId: string | null;
             name: string | null;

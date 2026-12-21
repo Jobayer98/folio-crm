@@ -14044,7 +14044,9 @@
             "type": "string",
             "enum": [
               "MEMBER",
-              "SYSTEM"
+              "SYSTEM",
+              "INTEGRATION",
+              "AUTOMATION"
             ]
           },
           "membershipId": {
@@ -14054,7 +14056,8 @@
           },
           "name": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "The member's current name, or the integration's or rule's name as it was when it acted. Null for the system."
           },
           "deactivated": {
             "type": "boolean"

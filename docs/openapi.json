@@ -14915,7 +14915,9 @@
             "type": "string",
             "enum": [
               "MEMBER",
-              "SYSTEM"
+              "SYSTEM",
+              "INTEGRATION",
+              "AUTOMATION"
             ]
           },
           "membershipId": {

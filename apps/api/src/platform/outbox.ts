@@ -12,9 +12,16 @@ export interface OutboxEvent {
   version: number;
   /** IDs and the minimum facts the consumer needs; no secrets, no personal data beyond IDs; at most 16 KiB. */
   payload: Record<string, string | number | boolean | null>;
-  /** The acting member, or null for a system action. */
+  /** The acting member, or null for a system action or a non-member principal. */
   actorMembershipId: string | null;
+  /** A non-member principal that acted: the connection, key or rule. Omitted for members and the system. */
+  actor?: { kind: "INTEGRATION" | "AUTOMATION"; id: string };
+  /** Automation hops that led here, and the run that started the chain; 0 and none outside automation. */
+  causationDepth?: number;
+  originRunId?: string;
 }
+
+export type ActorKind = "MEMBER" | "SYSTEM" | "INTEGRATION" | "AUTOMATION";
 
 /**
  * `outbox.add` inserts a PENDING event in the producer's unit of work. The workspace comes from the transaction's
@@ -33,6 +40,10 @@ export const outbox = {
         version: event.version,
         occurredAt: sql`statement_timestamp()`,
         actorMembershipId: event.actorMembershipId,
+        actorKind: event.actor?.kind ?? (event.actorMembershipId ? "MEMBER" : "SYSTEM"),
+        actorId: event.actor?.id ?? null,
+        causationDepth: event.causationDepth ?? 0,
+        originRunId: event.originRunId ?? null,
         correlationId: currentRequestId() ?? null,
         payload: event.payload,
         availableAt: sql`statement_timestamp()`,

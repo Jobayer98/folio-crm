@@ -497,7 +497,7 @@ test("Deal moves, closes and reopens against PostgreSQL and Redis", async (t) =>
       // No tenant context: nothing is visible and nothing can be written (fail closed).
       assert.equal((await appRole.query("select count(*) from outbox_events")).rows[0].count, "0");
       const insert = (workspaceId) =>
-        appRole.query("insert into outbox_events (workspace_id, type, version, payload) values ($1, 'sales.deal-won', 1, '{}')", [workspaceId]);
+        appRole.query("insert into outbox_events (workspace_id, type, version, payload, actor_kind) values ($1, 'sales.deal-won', 1, '{}', 'SYSTEM')", [workspaceId]);
       await appRole.query("savepoint s");
       await assert.rejects(insert(ws.id), (error) => error.code === "42501");
       await appRole.query("rollback to savepoint s");
@@ -521,7 +521,7 @@ test("Deal moves, closes and reopens against PostgreSQL and Redis", async (t) =>
       ]) {
         await appRole.query("savepoint s");
         await assert.rejects(
-          appRole.query("insert into outbox_events (workspace_id, type, version, payload) values ($1, $2, $3, $4::jsonb)", [ws.id, ...values]),
+          appRole.query("insert into outbox_events (workspace_id, type, version, payload, actor_kind) values ($1, $2, $3, $4::jsonb, 'SYSTEM')", [ws.id, ...values]),
           (error) => error.code === "23514" && error.constraint === constraint,
         );
         await appRole.query("rollback to savepoint s");

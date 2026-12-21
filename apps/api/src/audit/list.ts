@@ -29,6 +29,7 @@ export async function listEntries(tx: Transaction, workspaceId: string, filter: 
       occurredAt: auditLogs.occurredAt,
       actorType: auditLogs.actorType,
       actorMembershipId: auditLogs.actorMembershipId,
+      actorLabel: auditLogs.actorLabel,
       action: auditLogs.action,
       entityType: auditLogs.entityType,
       entityId: auditLogs.entityId,

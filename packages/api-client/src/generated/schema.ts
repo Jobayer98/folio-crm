@@ -2943,9 +2943,10 @@ export interface components {
         };
         AuditActor: {
             /** @enum {string} */
-            type: "MEMBER" | "SYSTEM";
+            type: "MEMBER" | "SYSTEM" | "INTEGRATION" | "AUTOMATION";
             /** Format: uuid */
             membershipId: string | null;
+            /** @description The member's current name, or the integration's or rule's name as it was when it acted. Null for the system. */
             name: string | null;
             deactivated: boolean;
         };

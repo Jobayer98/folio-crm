@@ -13,6 +13,19 @@ export {
 } from "./directory.js";
 export { can, permissions, permissionsOf, type Permission } from "./permissions.js";
 export {
+  PrincipalResolvers,
+  assertGrantableCeiling,
+  auditActorOf,
+  delegablePermissions,
+  eventActorOf,
+  memberPrincipal,
+  principalCan,
+  principalScope,
+  type DelegatedPrincipal,
+  type Principal,
+  type PrincipalResolver,
+} from "./principal.js";
+export {
   AcceptsCommandQuery,
   RequirePermission,
   actorOf,

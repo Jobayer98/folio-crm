@@ -11,6 +11,12 @@ export interface StoredEvent {
   workspaceId: string | null;
   occurredAt: Date;
   payload: unknown;
+  /** Who caused it (envelope, additive): a member, the system, an integration or an automation rule. */
+  actorKind: "MEMBER" | "SYSTEM" | "INTEGRATION" | "AUTOMATION";
+  actorMembershipId: string | null;
+  actorId: string | null;
+  causationDepth: number;
+  originRunId: string | null;
 }
 
 interface Subscription {

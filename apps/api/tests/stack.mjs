@@ -40,7 +40,7 @@ export function validateResponse(method, template, status, body) {
  * the tables and so bypasses RLS). With `{ mail: true }` it also starts Mailpit and returns a `mail` helper.
  * Register teardown with the returned `cleanup` list; it runs last-in, first-out.
  */
-export async function startStack(t, database, { mail: withMail = false } = {}) {
+export async function startStack(t, database, { mail: withMail = false, migrate = true } = {}) {
   const credentials = {
     PGDATABASE: database,
     POSTGRES_PASSWORD: randomUUID(),
@@ -85,7 +85,8 @@ export async function startStack(t, database, { mail: withMail = false } = {}) {
   });
   const mailpit = withMail ? stack.getContainer("mailpit-1") : undefined;
   if (mailpit) process.env.MAILPIT_PORT = String(mailpit.getMappedPort(8025));
-  await exec(process.execPath, ["packages/database/dist/migrate.js"], { cwd: root });
+  // `migrate: false` leaves the database empty, for a test that applies migrations itself.
+  if (migrate) await exec(process.execPath, ["packages/database/dist/migrate.js"], { cwd: root });
   const connect = async (user, password) => {
     const client = new pg.Client({
       host: process.env.PGHOST, port: Number(process.env.PGPORT), database, user, password,

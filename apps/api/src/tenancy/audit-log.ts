@@ -45,7 +45,7 @@ export class AuditLog {
           actor: {
             type: row.actorType,
             membershipId: row.actorMembershipId,
-            name: member ? (people.get(member.userId)?.name ?? "Unknown member") : null,
+            name: member ? (people.get(member.userId)?.name ?? "Unknown member") : row.actorLabel,
             deactivated: member?.status === "DEACTIVATED",
           },
           action: row.action,

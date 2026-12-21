@@ -132,8 +132,8 @@ test("TC-PLT-010 daily purge of expired rows", async (t) => {
     }
     const event = async (published, { type = "test.purge", version = 1, done = [], failed = [], processed = published, global = false } = {}) => {
       const { rows: [{ id }] } = await admin.query(
-        `insert into outbox_events (workspace_id, type, version, payload, occurred_at, status, published_at)
-         values ($1, $2, $3, '{}', now() - interval '90 days', $4, now() - $5::interval) returning id`,
+        `insert into outbox_events (workspace_id, type, version, payload, occurred_at, status, published_at, actor_kind)
+         values ($1, $2, $3, '{}', now() - interval '90 days', $4, now() - $5::interval, 'SYSTEM') returning id`,
         [global ? null : ws.id, type, version, published === null ? "PENDING" : "PUBLISHED", published === null ? null : days(published)],
       );
       for (const name of done) {

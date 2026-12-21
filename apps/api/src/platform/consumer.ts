@@ -80,6 +80,11 @@ export class EventConsumer {
         occurredAt: outboxEvents.occurredAt,
         correlationId: outboxEvents.correlationId,
         payload: outboxEvents.payload,
+        actorKind: outboxEvents.actorKind,
+        actorMembershipId: outboxEvents.actorMembershipId,
+        actorId: outboxEvents.actorId,
+        causationDepth: outboxEvents.causationDepth,
+        originRunId: outboxEvents.originRunId,
       })
       .from(outboxEvents)
       .where(and(eq(outboxEvents.id, job.eventId), eq(outboxEvents.type, handler.type), eq(outboxEvents.version, handler.version)));

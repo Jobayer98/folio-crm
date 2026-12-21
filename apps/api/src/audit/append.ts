@@ -4,7 +4,9 @@ import { currentRequestId, type Transaction } from "../platform/public.js";
 /** Who acted. Audit depends on no business module, so the actor is a plain shape. */
 export type AuditActor =
   | { type: "MEMBER"; workspaceId: string; membershipId: string }
-  | { type: "SYSTEM"; workspaceId: string };
+  | { type: "SYSTEM"; workspaceId: string }
+  /** `id` is the connection, key or rule; `label` a snapshot name of at most 100 characters, never a secret. */
+  | { type: "INTEGRATION" | "AUTOMATION"; workspaceId: string; id: string; label: string };
 
 export interface AuditEntry {
   /** `<record>.<verb>`, lowercase with hyphens (BR-AUD-005). */
@@ -60,10 +62,16 @@ export function validateEntry(entry: AuditEntry) {
  */
 export async function append(tx: Transaction, actor: AuditActor, entry: AuditEntry): Promise<void> {
   validateEntry(entry);
+  const principal = actor.type === "INTEGRATION" || actor.type === "AUTOMATION" ? actor : undefined;
+  if (principal && (principal.label.length === 0 || Array.from(principal.label).length > 100)) {
+    throw new AuditRejected("Audit actor label must be 1 to 100 characters.");
+  }
   await tx.insert(auditLogs).values({
     workspaceId: actor.workspaceId,
     actorType: actor.type,
     actorMembershipId: actor.type === "MEMBER" ? actor.membershipId : null,
+    actorId: principal?.id ?? null,
+    actorLabel: principal?.label ?? null,
     action: entry.action,
     entityType: entry.entityType,
     entityId: entry.entityId,

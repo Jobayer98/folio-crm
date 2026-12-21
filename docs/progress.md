@@ -8,7 +8,7 @@ Status: Living document. Last updated 2026-12-18.
 |---|---|
 | **Current milestone** | M10 Release preparation: the Docker release stack, backups, restore and demo data are done (D102, D103). M06 to M09 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M12-C01, toward M14 to M20 (D151). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
+| **Next chore** | M12-C02, toward M14 to M20 (D151). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
 | **Overall** | 9 of 11 milestones complete. 41 of 45 chores DONE, 1 in REVIEW |
 | **Deployed anywhere?** | No. The production stack runs locally in Docker at https://localhost ([release runbook](../infrastructure/release/README.md)); the owner deploys it to a host of their choice (D102) |
 
@@ -20,7 +20,7 @@ Updated at every large step so that a new session can continue without guessing.
 
 | | |
 |---|---|
-| **Active chore** | M12-C01 (principal kinds). Target M14 to M20 (D151): M12 and M13 first as their prerequisites |
+| **Active chore** | M12-C02 (participant registry). M12-C01 done 2026-12-21. Target M14 to M20 (D151) |
 | **Done so far** | M09 complete: D95 to D97 and D100, full suite 589 of 589 and a browser walk-through on 2026-12-12. M06 to M08 complete the same day. The single M06 failure of `reminders-browser` did not return and is unexplained |
 | **Left** | M10-C04 is the owner's own deployment |
 | **Then** | M12-C01 to C07, M13-C01 to C07, M14 to M20. Then M11-C02 and M24 (D151). The owner tests once M20 is done |
@@ -40,6 +40,15 @@ Updated at every large step so that a new session can continue without guessing.
 | M09 Hardening | Security review, monitoring, load test | ✅ Done (D84; full suite and walk-through 2026-12-12) |
 | M10 Release | Deployment, backups, demo data | In progress (D102) |
 | M11 Customer readiness | Workspace erasure; export only if legal review requires it | In progress |
+| M12 | Post-MVP foundation: principals, participants, public guard, vault, safe HTTP, blob store, conditions | In progress (D151) |
+| M13 | Integrations and lead capture | Not started (D151 target) |
+| M14 | Customization: option sets, custom fields, tags, saved views | Not started (D151 target) |
+| M15 | Import and export | Not started (D151 target) |
+| M16 | Merge, bulk reassignment, departments, custom roles, sharing | Not started (D151 target) |
+| M17 | Files, live signals and notifications | Not started (D151 target) |
+| M18 | Email conversations | Not started (D151 target) |
+| M19 | API keys, public API, web forms, lead scoring | Not started (D151 target) |
+| M20 | Automation and lead routing | Not started (D151 target) |
 
 ## Status rules
 
@@ -94,6 +103,53 @@ Updated at every large step so that a new session can continue without guessing.
 | M11-C01 | Erasure request and cancel; completion email | DONE | Approved in advance (D84, D150). Waiting period from `ERASURE_WAITING_DAYS`, 30 by default, `[OPEN]` W10. See the [review log](review-log.md) |
 | M11-C02 | Erasure runner, ledger, module purgers, restore re-application | NOT_STARTED | — |
 | M11-C03 | Workspace export, only if legal review requires it | NOT_STARTED | — |
+| M12-C01 | Principal kinds: Tenancy `Principal`, delegable permissions, resolver kind; Audit kinds and columns; outbox envelope columns | DONE | Approved in advance (D84, D150, D151). See the [review log](review-log.md) |
+| M12-C02 | Participant registry; purges and erasure purgers moved onto it | NOT_STARTED | — |
+| M12-C03 | Public endpoint guard and inbound ledger | NOT_STARTED | — |
+| M12-C04 | Secret vault and rotation job | NOT_STARTED | — |
+| M12-C05 | Safe HTTP client and the architecture-check rule | NOT_STARTED | — |
+| M12-C06 | Blob store, local-disk adapter, erasure participant | NOT_STARTED | — |
+| M12-C07 | Condition engine | NOT_STARTED | — |
+| M13-C01 | Integrations schema, provider registry with the custom-webhook descriptor, permissions, list and detail operations, Settings → Integrations pages (read-only) | NOT_STARTED | — |
+| M13-C02 | Custom webhook: create, signing secret, rotation, per-connection intake, hand-off and consumer registration | NOT_STARTED | — |
+| M13-C03 | OAuth framework, credentials and refresh, reauthorize, disconnect and revocation, per-provider intake and account routes | NOT_STARTED | — |
+| M13-C04 | Health, deliveries list, replay, sync-run records, erasure | NOT_STARTED | — |
+| M13-C05 | Leads `createFromIntegration` and `duplicateLeadIds`; Customers `duplicateContactIds` | NOT_STARTED | — |
+| M13-C06 | Capture sources, mappings, grammar, test operation; Lead capture section and dialogs | NOT_STARTED | — |
+| M13-C07 | Delivery processing, submissions, default owner and duplicates, the lead's capture history panel, erasure; custom webhook end to end | NOT_STARTED | — |
+| M14-C01 | Option sets with seeds; lead source as an option set; lifecycle stage on contacts and companies | NOT_STARTED | — |
+| M14-C02 | Custom field definitions; Settings → Customization | NOT_STARTED | — |
+| M14-C03 | Custom values on leads, contacts, companies and deals; forms and record pages | NOT_STARTED | — |
+| M14-C04 | Custom descriptors in filters, sorts and columns; indexes | NOT_STARTED | — |
+| M14-C05 | Tags | NOT_STARTED | — |
+| M14-C06 | Saved views, default views, views bar; erasure participant | NOT_STARTED | — |
+| M15-C01 | Import participants in Customers and Leads; upload, parsing, staging, mapping; wizard steps 1–2 | NOT_STARTED | — |
+| M15-C02 | Dry run, commit process manager, issues file, purge; wizard steps 3–4 and imports list | NOT_STARTED | — |
+| M15-C03 | Export participants, streaming and job exports, download, expiry; export dialog; erasure | NOT_STARTED | — |
+| M16-C01 | Bulk reassignment with participants in Customers, Leads, Sales and Engagement | NOT_STARTED | — |
+| M16-C02 | Merge of contacts and companies with participants; undo | NOT_STARTED | — |
+| M16-C03 | Departments; the scope description in the compiler and `assertVisible` | NOT_STARTED | — |
+| M16-C04 | Custom roles | NOT_STARTED | — |
+| M16-C05 | Record sharing | NOT_STARTED | — |
+| M17-C01 | Signal stream (SSE) and publishing | NOT_STARTED | — |
+| M17-C02 | Files: upload, detection, limits, scanner port and adapter, download, rename, delete, register, merge and erasure; Files panel | NOT_STARTED | — |
+| M17-C03 | Events promoted for notifications; notifications, preferences, bell and page | NOT_STARTED | — |
+| M18-C01 | Accounts, inboxes, members, channels; personal connections in Integrations; Settings → Inboxes | NOT_STARTED | — |
+| M18-C02 | Inbound pipeline with a fake adapter: resolution, threading, links, unmatched list, sync state | NOT_STARTED | — |
+| M18-C03 | Conversation scope, inbox UI, assignment, status, notes, lead from conversation, events and signals | NOT_STARTED | — |
+| M18-C04 | Sending, templates, composer | NOT_STARTED | — |
+| M18-C05 | Gmail adapter | NOT_STARTED | — |
+| M18-C06 | Microsoft 365 adapter | NOT_STARTED | — |
+| M18-C07 | Sanitized rendering, attachments, record Emails tab and timeline, search, merge and erasure | NOT_STARTED | — |
+| M19-C01 | API keys, principal resolution, API keys page | NOT_STARTED | — |
+| M19-C02 | Public API v1 bundle and endpoints | NOT_STARTED | — |
+| M19-C03 | Web forms as capture sources, builder, hosted page, public endpoints, spam defences, consent | NOT_STARTED | — |
+| M19-C04 | Lead sources report | NOT_STARTED | — |
+| M19-C05 | Lead scoring | NOT_STARTED | — |
+| M20-C01 | Events promoted; rules, versions, catalogue, dispatcher, conditions, runs, authority, runaway control; erasure | NOT_STARTED | — |
+| M20-C02 | Schedule triggers | NOT_STARTED | — |
+| M20-C03 | Rule builder, dry run, run history | NOT_STARTED | — |
+| M20-C04 | Lead routing; Leads `assignment-policy`; "Routing rules" owner setting; public API `route` | NOT_STARTED | — |
 
 Non-chore work also under review: D13 (contract-first OpenAPI), D14 (module boundaries), D69 (code comment standard and cleanup, REVIEW) D70 (loading-state architecture across the web app, REVIEW) D71 (motion scale and overlay motion, step 1 of the shell refinement, REVIEW) D72 (grouped sidebar and workspace switcher, step 2, REVIEW) D73 (header breadcrumb and user menu, step 3, REVIEW) D74 (workspace home getting-started steps, step 4, REVIEW) D78 (visual refresh of the built UI through M06 to the approved `design/mockups`, REVIEW) and D79 (sign-in opens a workspace; fixes from a manual QA pass and a slow-network audit, REVIEW). D80 (activity times and expected close dates start on 1 January 2000) is implemented, REVIEW. D81 (shadcn controls, mockup loading skeletons, drag and drop by `@dnd-kit/core`) is implemented, REVIEW. See [decisions](decisions.md) and their [review log entries](review-log.md).
 

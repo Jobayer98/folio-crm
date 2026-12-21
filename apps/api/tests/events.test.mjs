@@ -293,7 +293,7 @@ test("TC-PLT-007, TC-PLT-008 relay, consumers, failures and replay against Postg
     const seen = [];
     handlers.register({ name: "test.global", type: "test.global", version: 1, handle: async (_tx, event) => { seen.push(event.id); } });
     const insert = async () =>
-      (await admin.query("insert into outbox_events (type, version, occurred_at, payload, available_at) values ('test.global', 1, now(), '{}', now()) returning id")).rows[0].id;
+      (await admin.query("insert into outbox_events (type, version, occurred_at, payload, available_at, actor_kind) values ('test.global', 1, now(), '{}', now(), 'SYSTEM') returning id")).rows[0].id;
     const [one, other] = [await insert(), await insert()];
     await relay.relayOnce();
     await until("both ran", async () => (await markers(one)) === 1 && (await markers(other)) === 1);

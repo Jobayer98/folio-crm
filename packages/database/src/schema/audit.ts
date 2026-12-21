@@ -12,8 +12,11 @@ export const auditLogs = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: "restrict" }),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().default(sql`statement_timestamp()`),
-    actorType: text("actor_type").$type<"MEMBER" | "SYSTEM">().notNull(),
+    actorType: text("actor_type").$type<"MEMBER" | "SYSTEM" | "INTEGRATION" | "AUTOMATION">().notNull(),
     actorMembershipId: uuid("actor_membership_id"),
+    // The connection, key or rule that acted. No foreign key: the entry outlives its actor.
+    actorId: uuid("actor_id"),
+    actorLabel: text("actor_label"),
     action: text("action").notNull(),
     entityType: text("entity_type").notNull(),
     entityId: uuid("entity_id").notNull(),
@@ -29,8 +32,14 @@ export const auditLogs = pgTable(
     }).onDelete("restrict"),
     index("audit_logs_recent").on(t.workspaceId, t.occurredAt.desc(), t.id.desc()),
     index("audit_logs_record_history").on(t.workspaceId, t.entityType, t.entityId, t.occurredAt.desc()),
-    check("audit_logs_actor_type", sql`${t.actorType} in ('MEMBER', 'SYSTEM')`),
-    check("audit_logs_actor", sql`(${t.actorType} = 'MEMBER') = (${t.actorMembershipId} is not null)`),
+    check("audit_logs_actor_kind", sql`${t.actorType} in ('MEMBER', 'SYSTEM', 'INTEGRATION', 'AUTOMATION')`),
+    check(
+      "audit_logs_actor_identity",
+      sql`(${t.actorType} = 'MEMBER') = (${t.actorMembershipId} is not null)
+        and (${t.actorType} in ('INTEGRATION', 'AUTOMATION')) = (${t.actorId} is not null)
+        and (${t.actorId} is null) = (${t.actorLabel} is null)`,
+    ),
+    check("audit_logs_actor_label", sql`char_length(${t.actorLabel}) between 1 and 100`),
     check(
       "audit_logs_action",
       sql`char_length(${t.action}) <= 100 and ${t.action} ~ '^[a-z]+(-[a-z]+)*\\.[a-z]+(-[a-z]+)*$'`,

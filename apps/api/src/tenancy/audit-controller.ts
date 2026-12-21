@@ -9,7 +9,8 @@ import { RequirePermission, actorOf } from "./pipeline.js";
 const uuid = { type: String, format: "uuid" } as const;
 
 export class AuditActor {
-  @ApiProperty({ type: String, enum: ["MEMBER", "SYSTEM"] }) type!: "MEMBER" | "SYSTEM";
+  @ApiProperty({ type: String, enum: ["MEMBER", "SYSTEM", "INTEGRATION", "AUTOMATION"] })
+  type!: "MEMBER" | "SYSTEM" | "INTEGRATION" | "AUTOMATION";
   @ApiProperty({ ...uuid, nullable: true }) membershipId!: string | null;
   @ApiProperty({ type: String, nullable: true }) name!: string | null;
   @ApiProperty({ type: Boolean }) deactivated!: boolean;

@@ -114,6 +114,14 @@ function Actor({ actor }: { actor: AuditEntry["actor"] }) {
       </span>
     );
   }
+  if (actor.type === "INTEGRATION" || actor.type === "AUTOMATION") {
+    return (
+      <span className="grid">
+        <span className="[overflow-wrap:anywhere]">{actor.name}</span>
+        <span className="text-xs text-ink-subtle">{actor.type === "INTEGRATION" ? "Integration" : "Automation rule"}</span>
+      </span>
+    );
+  }
   return (
     <>
       <Person name={actor.name ?? "Unknown member"} />
