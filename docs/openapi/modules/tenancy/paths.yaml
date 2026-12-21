@@ -154,6 +154,92 @@ workspace:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+workspaceErasure:
+  post:
+    tags: [tenancy]
+    operationId: requestErasure
+    summary: Request permanent erasure of the workspace
+    description: >-
+      Workspace-scoped command. Requires workspace.erase (Owner only; other roles get 403), the configured Origin and
+      CSRF proof. The Owner re-enters their password and types the workspace name exactly; a wrong password or name
+      returns 400 and changes nothing. The workspace becomes Erasure requested with a due time after the configured
+      waiting period, every member including the Owner loses access to its data, and the Owner is emailed the due time
+      and how to cancel. A second request returns 409 ALREADY_REQUESTED. Rate-limited to 5 requests per hour per user.
+      Audited as workspace.erasure-requested. JSON only, no query parameters.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/RequestErasureInput"}
+          example: {password: "correct horse battery staple", confirmName: "Northwind Studio"}
+    responses:
+      "202":
+        description: Erasure requested; the workspace is erased after the due time unless cancelled.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ErasureRequestedResponse"}
+            example: {data: {erasureDueAt: "2027-01-20T10:00:00.000Z"}}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  delete:
+    tags: [tenancy]
+    operationId: cancelErasure
+    summary: Cancel a pending erasure
+    description: >-
+      Owner-only command that works while the workspace is Erasure requested, which other workspace routes hide (404).
+      Requires the configured Origin and CSRF proof. Returns the workspace to Active. A caller without an Active
+      membership gets 404, a non-Owner 403, a workspace that is not awaiting erasure 409 NOT_REQUESTED, and a run that
+      has already started 409 ERASURE_STARTED. Audited as workspace.erasure-cancelled. No body, no query parameters.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "204":
+        description: Erasure cancelled; the workspace is Active again.
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
 myMembership:
   get:
     tags: [tenancy]

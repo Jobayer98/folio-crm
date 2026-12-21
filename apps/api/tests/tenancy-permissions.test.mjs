@@ -83,6 +83,7 @@ test("TC-TEN-001 every workspace route declares permissions that exist in the ta
   const controllers = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, TenancyModule);
   let workspaceRoutes = 0;
   const outside = [];
+  const ownResolution = [];
   for (const controller of controllers) {
     const base = Reflect.getMetadata(PATH_METADATA, controller);
     const prototype = controller.prototype;
@@ -94,15 +95,18 @@ test("TC-TEN-001 every workspace route declares permissions that exist in the ta
       const declared = declaredPermissions(handler);
       for (const permission of declared) assert.ok(permissions.includes(permission), `${name}: ${permission}`);
       assert.deepEqual(declaredCommandQuery(handler), [], `${name}: Tenancy commands accept no query parameters`);
-      if (`${base}/${path}`.includes(":workspaceId")) {
+      if (`${base}/${path}`.includes(":workspaceId") && declared.length === 0) {
+        // BR-TEN-023: the pipeline hides a workspace awaiting erasure, so cancelling resolves its caller itself.
+        ownResolution.push(`${controller.name}.${name}`);
+      } else if (`${base}/${path}`.includes(":workspaceId")) {
         workspaceRoutes += 1;
-        assert.ok(declared.length > 0, `${controller.name}.${name} runs the workspace pipeline`);
       } else {
         outside.push(`${controller.name}.${name}`);
       }
     }
   }
-  assert.equal(workspaceRoutes, 16);
+  assert.equal(workspaceRoutes, 17);
+  assert.deepEqual(ownResolution, ["TenancyController.cancelErasure"]);
   assert.deepEqual(outside.sort(), [
     "InvitationAcceptanceController.accept", "InvitationAcceptanceController.join", "InvitationAcceptanceController.preview",
     "TenancyController.create", "TenancyController.list",

@@ -42,6 +42,16 @@ export class Workspace {
 export class WorkspaceResponse {
   @ApiProperty({ type: Workspace }) data!: Workspace;
 }
+export class RequestErasureInput {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 128 }) password!: string;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 200 }) confirmName!: string;
+}
+export class ErasureRequested {
+  @ApiProperty({ type: String, format: "date-time" }) erasureDueAt!: string;
+}
+export class ErasureRequestedResponse {
+  @ApiProperty({ type: ErasureRequested }) data!: ErasureRequested;
+}
 export class WorkspaceSummary {
   @ApiProperty({ type: String, format: "uuid" }) id!: string;
   @ApiProperty({ type: String, maxLength: 200 }) name!: string;

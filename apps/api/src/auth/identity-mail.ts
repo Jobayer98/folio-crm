@@ -7,12 +7,19 @@ import { webOrigin } from "./http.js";
 
 const verificationRequested = { type: "identity.verification-requested", version: 1 } as const;
 const resetRequested = { type: "identity.password-reset-requested", version: 1 } as const;
+const workspaceErased = { type: "identity.workspace-erased-notice", version: 1 } as const;
 
 /** Asks for an email in the caller's transaction. The event names the account only: the link is made when it is sent. */
 export const requestVerificationMail = (tx: Transaction, userId: string) =>
   outbox.add(tx, { ...verificationRequested, payload: { userId }, actorMembershipId: null });
 export const requestResetMail = (tx: Transaction, userId: string) =>
   outbox.add(tx, { ...resetRequested, payload: { userId }, actorMembershipId: null });
+/**
+ * Tells an account that the workspace it asked to erase is gone. For the erasure-completion callback: the workspace no
+ * longer exists, so the event belongs to the account.
+ */
+export const requestWorkspaceErasedMail = (tx: Transaction, userId: string) =>
+  outbox.add(tx, { ...workspaceErased, payload: { userId }, actorMembershipId: null });
 
 /**
  * Sends verification and password-reset links. Each send makes a new secret, stores only its hash and ends the
@@ -25,6 +32,17 @@ export class IdentityMail implements OnModuleInit {
   onModuleInit() {
     this.handlers.register({ name: "identity.verification-email", ...verificationRequested, prepare: (tx, event) => this.verification(tx, event) });
     this.handlers.register({ name: "identity.reset-email", ...resetRequested, prepare: (tx, event) => this.reset(tx, event) });
+    this.handlers.register({ name: "identity.workspace-erased-email", ...workspaceErased, prepare: (tx, event) => this.erased(tx, event) });
+  }
+
+  private async erased(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
+    const account = await lockAccount(tx, event);
+    if (!account) return null;
+    return {
+      to: account.email,
+      subject: "Your Folio CRM workspace was erased",
+      ...mailBody(["The workspace you asked to erase has been erased. Its records, files and audit history are gone."]),
+    };
   }
 
   private async verification(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {

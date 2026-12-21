@@ -242,6 +242,7 @@ test("member addresses for delivery stay out of request handling", () => {
     "apps/api/src/auth/directory.ts",
     "apps/api/src/engagement/reminder-delivery.ts",
     "apps/api/src/tenancy/delivery.ts",
+    "apps/api/src/tenancy/erasure-mail.ts",
     "apps/api/src/tenancy/module.ts",
     "apps/api/src/tenancy/public.ts",
   ]);

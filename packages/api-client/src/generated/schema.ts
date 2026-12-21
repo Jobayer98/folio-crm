@@ -272,6 +272,30 @@ export interface paths {
         patch: operations["updateWorkspace"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/erasure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request permanent erasure of the workspace
+         * @description Workspace-scoped command. Requires workspace.erase (Owner only; other roles get 403), the configured Origin and CSRF proof. The Owner re-enters their password and types the workspace name exactly; a wrong password or name returns 400 and changes nothing. The workspace becomes Erasure requested with a due time after the configured waiting period, every member including the Owner loses access to its data, and the Owner is emailed the due time and how to cancel. A second request returns 409 ALREADY_REQUESTED. Rate-limited to 5 requests per hour per user. Audited as workspace.erasure-requested. JSON only, no query parameters.
+         */
+        post: operations["requestErasure"];
+        /**
+         * Cancel a pending erasure
+         * @description Owner-only command that works while the workspace is Erasure requested, which other workspace routes hide (404). Requires the configured Origin and CSRF proof. Returns the workspace to Active. A caller without an Active membership gets 404, a non-Owner 403, a workspace that is not awaiting erasure 409 NOT_REQUESTED, and a run that has already started 409 ERASURE_STARTED. Audited as workspace.erasure-cancelled. No body, no query parameters.
+         */
+        delete: operations["cancelErasure"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/me": {
         parameters: {
             query?: never;
@@ -1774,6 +1798,19 @@ export interface components {
         WorkspaceListResponse: {
             data: components["schemas"]["WorkspaceSummary"][];
         };
+        RequestErasureInput: {
+            /** @description The Owner's current password, re-entered. */
+            password: string;
+            /** @description The workspace name, typed exactly as shown; surrounding whitespace is ignored. */
+            confirmName: string;
+        };
+        ErasureRequested: {
+            /** Format: date-time */
+            erasureDueAt: string;
+        };
+        ErasureRequestedResponse: {
+            data: components["schemas"]["ErasureRequested"];
+        };
         MyMembership: {
             /** Format: uuid */
             membershipId: string;
@@ -3085,7 +3122,7 @@ export interface components {
                 "application/json": components["schemas"]["AuthError"];
             };
         };
-        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a close as Lost without a loss reason (LOST_REASON_REQUIRED); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE); a task assignee the caller may not choose, who is not Active or who cannot see the task's record (ASSIGNEE_NOT_ALLOWED). */
+        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a close as Lost without a loss reason (LOST_REASON_REQUIRED); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE); a task assignee the caller may not choose, who is not Active or who cannot see the task's record (ASSIGNEE_NOT_ALLOWED); a wrong password or workspace name when requesting erasure (CONFIRMATION_MISMATCH). */
         ApiBadRequest: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -3161,7 +3198,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED or TASK_NOT_PENDING. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED or ERASURE_STARTED. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -3853,6 +3890,92 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkspaceResponse"];
                 };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    requestErasure: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "password": "correct horse battery staple",
+                 *       "confirmName": "Northwind Studio"
+                 *     }
+                 */
+                "application/json": components["schemas"]["RequestErasureInput"];
+            };
+        };
+        responses: {
+            /** @description Erasure requested; the workspace is erased after the due time unless cancelled. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "erasureDueAt": "2027-01-20T10:00:00.000Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErasureRequestedResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    cancelErasure: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Erasure cancelled; the workspace is Active again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];

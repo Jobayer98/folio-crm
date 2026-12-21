@@ -119,6 +119,14 @@ export function readApiRateLimit(env: Environment) {
   return integer(env, "API_RATE_LIMIT_PER_MINUTE", 100_000, 300);
 }
 
+/**
+ * Days between an Owner's erasure request and the start of erasure. The default is provisional
+ * until the owner sets the waiting period.
+ */
+export function readErasureWaitingDays(env: Environment) {
+  return integer(env, "ERASURE_WAITING_DAYS", 365, 30);
+}
+
 /** Interface the API binds to: loopback by default; `0.0.0.0` inside a container behind the HTTPS proxy. */
 export function readApiHost(env: Environment) {
   const host = env.API_HOST ?? "127.0.0.1";

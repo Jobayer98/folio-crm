@@ -188,7 +188,10 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   await switcher.click();
   const menu = page.getByRole("menu");
   await menu.getByRole("menuitem", { name: /Harbor & Pine Outfitters/ }).waitFor();
-  assert.ok(await menu.getByRole("menuitem", { name: /Old Mill Bakery/ }).isDisabled());
+  // AC-TEN-056: a workspace awaiting erasure is flagged and opens only its cancel page (erasure-browser.test.mjs).
+  const pending = menu.getByRole("menuitem", { name: /Old Mill Bakery/ });
+  await pending.getByText("Erasure scheduled").waitFor();
+  assert.equal(await pending.isDisabled(), false);
   await snap("switcher-1440");
 
   // AC-TEN-010: after switching, nothing is requested for the previous workspace and its data is gone.

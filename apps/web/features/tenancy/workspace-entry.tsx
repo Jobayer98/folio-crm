@@ -81,7 +81,10 @@ export function WorkspaceEntry() {
         {list.map((workspace) => (
           <li key={workspace.id} className="min-w-0">
             {workspace.erasureRequested ? (
-              <div className="flex min-h-14 items-center gap-3 rounded-control border border-border-subtle bg-surface-subtle px-3 py-2 text-ink-muted">
+              <Link
+                href={`/workspaces/${workspace.id}/erasure`}
+                className="flex min-h-14 w-full items-center gap-3 rounded-control border border-border-subtle bg-surface-subtle px-3 py-2 text-ink-muted no-underline hover:border-border hover:text-ink"
+              >
                 <WorkspaceMark name={workspace.name} className="opacity-60" />
                 <span className="grid min-w-0 flex-1">
                   <span className="truncate font-semibold" title={workspace.name}>
@@ -92,8 +95,9 @@ export function WorkspaceEntry() {
                     {workspace.erasureDueAt ? ` for ${dateFormat.format(new Date(workspace.erasureDueAt))}` : ""}
                   </span>
                 </span>
-                <Badge tone="warning">Unavailable</Badge>
-              </div>
+                <Badge tone="warning">Cancel erasure</Badge>
+                <ChevronRight className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
+              </Link>
             ) : (
               <Link
                 href={`/w/${workspace.id}`}

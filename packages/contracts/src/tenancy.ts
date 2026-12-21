@@ -186,3 +186,13 @@ export type TeamNameInput = z.infer<typeof teamNameInput>;
 /** `putTeamMember`. */
 export const teamMemberInput = z.strictObject({ isManager: z.boolean() });
 export type TeamMemberInput = z.infer<typeof teamMemberInput>;
+
+/**
+ * `requestErasure`: the Owner re-enters their password and types the workspace name. The name is compared with the
+ * stored one after trimming, case and all.
+ */
+export const requestErasureInput = z.strictObject({
+  password: z.string().min(1, "Enter your password.").max(128),
+  confirmName: z.string().trim().min(1, "Type the workspace name.").max(200),
+});
+export type RequestErasureInput = z.infer<typeof requestErasureInput>;

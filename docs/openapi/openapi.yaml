@@ -62,6 +62,8 @@ paths:
     $ref: "./modules/tenancy/paths.yaml#/workspaces"
   "/api/v1/workspaces/{workspaceId}":
     $ref: "./modules/tenancy/paths.yaml#/workspace"
+  "/api/v1/workspaces/{workspaceId}/erasure":
+    $ref: "./modules/tenancy/paths.yaml#/workspaceErasure"
   "/api/v1/workspaces/{workspaceId}/me":
     $ref: "./modules/tenancy/paths.yaml#/myMembership"
   "/api/v1/workspaces/{workspaceId}/memberships":
@@ -235,6 +237,9 @@ components:
     WorkspaceResponse: {$ref: "./modules/tenancy/schemas.yaml#/WorkspaceResponse"}
     WorkspaceSummary: {$ref: "./modules/tenancy/schemas.yaml#/WorkspaceSummary"}
     WorkspaceListResponse: {$ref: "./modules/tenancy/schemas.yaml#/WorkspaceListResponse"}
+    RequestErasureInput: {$ref: "./modules/tenancy/schemas.yaml#/RequestErasureInput"}
+    ErasureRequested: {$ref: "./modules/tenancy/schemas.yaml#/ErasureRequested"}
+    ErasureRequestedResponse: {$ref: "./modules/tenancy/schemas.yaml#/ErasureRequestedResponse"}
     MyMembership: {$ref: "./modules/tenancy/schemas.yaml#/MyMembership"}
     MyMembershipResponse: {$ref: "./modules/tenancy/schemas.yaml#/MyMembershipResponse"}
     MembershipStatus: {$ref: "./modules/tenancy/schemas.yaml#/MembershipStatus"}

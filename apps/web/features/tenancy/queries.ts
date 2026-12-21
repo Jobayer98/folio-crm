@@ -65,6 +65,26 @@ export function useUpdateWorkspace(id: string) {
   });
 }
 
+/**
+ * Requests or cancels erasure. Either way the workspace list changes (the switcher flags or unflags it), and every
+ * cached read of the workspace is dropped: after a request it is hidden, after a cancel it is readable again.
+ */
+export function useErasure(id: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  const settle = async () => {
+    client.removeQueries({ queryKey: keys.workspace(identity.id, id) });
+    await client.invalidateQueries({ queryKey: keys.workspaces(identity.id) });
+  };
+  return {
+    request: useMutation({
+      mutationFn: (input: Schema["RequestErasureInput"]) => tenancyApi.requestErasure(id, input),
+      onSuccess: settle,
+    }),
+    cancel: useMutation({ mutationFn: () => tenancyApi.cancelErasure(id), onSuccess: settle }),
+  };
+}
+
 /** Every member, page by page (cursor pages of 100; the MVP scale is under 50 members). */
 export function useMembers(id: string) {
   const { identity } = useSession();

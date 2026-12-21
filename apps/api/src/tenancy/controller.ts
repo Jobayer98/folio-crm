@@ -1,11 +1,13 @@
-import { applyDecorators, Controller, Get, HttpCode, Inject, Patch, Post, Req, Res } from "@nestjs/common";
+import { applyDecorators, Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req, Res } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
   ApiBody,
   ApiConflictResponse,
+  ApiAcceptedResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -22,6 +24,7 @@ import {
   createWorkspaceInput,
   idempotencyKey,
   listMembershipsQuery,
+  requestErasureInput,
   updateMembershipInput,
   updateWorkspaceInput,
 } from "@folio/contracts/tenancy";
@@ -30,14 +33,17 @@ import { RequestAuthentication } from "../auth/public.js";
 import { ApiError, apiError, idempotencyKeyRequired } from "../platform/public.js";
 import {
   CreateWorkspaceInput,
+  ErasureRequestedResponse,
   MemberListResponse,
   MemberResponse,
   MyMembershipResponse,
+  RequestErasureInput,
   UpdateMembershipInput,
   UpdateWorkspaceInput,
   WorkspaceListResponse,
   WorkspaceResponse,
 } from "./types.js";
+import { Erasure } from "./erasure.js";
 import { Memberships } from "./memberships.js";
 import { RequirePermission, actorOf } from "./pipeline.js";
 import { invalid, noQuery } from "../platform/public.js";
@@ -76,6 +82,7 @@ export class TenancyController {
     @Inject(RequestAuthentication) private readonly auth: RequestAuthentication,
     @Inject(Workspaces) private readonly workspaces: Workspaces,
     @Inject(Memberships) private readonly memberships: Memberships,
+    @Inject(Erasure) private readonly erasure: Erasure,
   ) {}
 
   @Get()
@@ -186,5 +193,37 @@ export class TenancyController {
     const input = updateMembershipInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
     return this.memberships.update(actorOf(req), membershipId.toLowerCase(), input.data);
+  }
+
+  @Post(":workspaceId/erasure")
+  @RequirePermission("workspace.erase")
+  @HttpCode(202)
+  @command()
+  @inWorkspace()
+  @ApiOperation({ operationId: "requestErasure", summary: "Request permanent erasure of the workspace" })
+  @ApiBody({ type: RequestErasureInput })
+  @ApiAcceptedResponse({ type: ErasureRequestedResponse })
+  @ApiNotFoundResponse({ type: ApiError })
+  async requestErasure(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    noQuery(req);
+    const input = requestErasureInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.erasure.request(res, actorOf(req), input.data);
+  }
+
+  @Delete(":workspaceId/erasure")
+  @HttpCode(204)
+  @command()
+  @inWorkspace()
+  @ApiOperation({ operationId: "cancelErasure", summary: "Cancel a pending erasure" })
+  @ApiNoContentResponse({ description: "Erasure cancelled; the workspace is Active again." })
+  @ApiNotFoundResponse({ type: ApiError })
+  async cancelErasure(@Req() req: Request): Promise<void> {
+    const workspaceId = req.params.workspaceId;
+    if (typeof workspaceId !== "string" || !uuid.test(workspaceId)) {
+      throw apiError(400, "INVALID_INPUT", "Invalid workspace ID.");
+    }
+    noQuery(req);
+    await this.erasure.cancel(req, workspaceId.toLowerCase());
   }
 }

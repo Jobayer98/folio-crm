@@ -34,6 +34,10 @@ const messages: Record<string, string> = {
   DUPLICATE_NAME: "Another team already has this name.",
   NOT_MANAGER_ROLE: "Only members with the Manager role can manage a team.",
   INACTIVE_MEMBER: "Only active members can join a team.",
+  CONFIRMATION_MISMATCH: "The password or the workspace name is not correct.",
+  ALREADY_REQUESTED: "Erasure of this workspace is already requested.",
+  NOT_REQUESTED: "This workspace is not awaiting erasure. The list has been refreshed.",
+  ERASURE_STARTED: "Erasure has started and can no longer be cancelled.",
 };
 
 /** A failed API call with the server's error code, field errors and request reference. */
@@ -136,6 +140,11 @@ export const tenancyApi = {
     request<Schema["WorkspaceResponse"]>("/api/v1/workspaces", { method: "POST", body: input, idempotencyKey }).then(
       (r) => r.data,
     ),
+  requestErasure: (id: string, input: Schema["RequestErasureInput"]) =>
+    request<Schema["ErasureRequestedResponse"]>(`/api/v1/workspaces/${id}/erasure`, { method: "POST", body: input }).then(
+      (r) => r.data,
+    ),
+  cancelErasure: (id: string) => request<void>(`/api/v1/workspaces/${id}/erasure`, { method: "DELETE" }),
   getWorkspace: (id: string, signal?: AbortSignal) =>
     request<Schema["WorkspaceResponse"]>(`/api/v1/workspaces/${id}`, { signal }).then((r) => r.data),
   updateWorkspace: (id: string, input: Schema["UpdateWorkspaceInput"]) =>

@@ -1,5 +1,6 @@
 "use client";
 import { Check, ChevronsUpDown, Plus, RotateCw } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { Badge } from "../../components/ui/badge";
@@ -50,6 +51,7 @@ export function WorkspaceSwitcher({
   onSwitch: (workspaceId: string) => void;
   onCreate: () => void;
 }) {
+  const router = useRouter();
   const workspaces = useWorkspaces();
   const list = workspaces.data ?? [];
   const current = list.find((w) => w.id === workspaceId);
@@ -156,9 +158,10 @@ export function WorkspaceSwitcher({
                 <DropdownMenuItem
                   key={workspace.id}
                   data-current={selected || undefined}
-                  disabled={workspace.erasureRequested}
                   onSelect={() => {
-                    if (!selected) onSwitch(workspace.id);
+                    // A workspace awaiting erasure opens only its cancel page (listed for Owners only).
+                    if (workspace.erasureRequested) router.push(`/workspaces/${workspace.id}/erasure`);
+                    else if (!selected) onSwitch(workspace.id);
                   }}
                   className={cn("min-h-12 gap-3 px-2", selected && "bg-action-tint data-highlighted:bg-action-tint")}
                 >

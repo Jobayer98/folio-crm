@@ -299,3 +299,28 @@ TeamMemberResponse:
   required: [data]
   properties:
     data: {$ref: "./schemas.yaml#/TeamMember"}
+RequestErasureInput:
+  type: object
+  additionalProperties: false
+  required: [password, confirmName]
+  properties:
+    password:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: The Owner's current password, re-entered.
+    confirmName:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: The workspace name, typed exactly as shown; surrounding whitespace is ignored.
+ErasureRequested:
+  type: object
+  required: [erasureDueAt]
+  properties:
+    erasureDueAt: {type: string, format: date-time}
+ErasureRequestedResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/ErasureRequested"}

@@ -108,6 +108,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/teams", label: "Teams" },
           { href: "/pipelines", label: "Pipelines" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
+          { href: "/erase", label: "Erase workspace", permission: "workspace.erase" },
         ],
       },
     ],

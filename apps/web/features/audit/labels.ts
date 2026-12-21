@@ -65,6 +65,8 @@ export const actionLabel: Record<string, string> = {
   "team.renamed": "Renamed a team",
   "workspace.created": "Created the workspace",
   "workspace.updated": "Changed the workspace settings",
+  "workspace.erasure-requested": "Requested erasure of the workspace",
+  "workspace.erasure-cancelled": "Cancelled erasure of the workspace",
 };
 
 export const entityLabel: Record<string, string> = {

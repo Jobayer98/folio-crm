@@ -4,6 +4,8 @@ import { AuditController } from "./audit-controller.js";
 import { AuditLog } from "./audit-log.js";
 import { TenancyController } from "./controller.js";
 import { InvitationAcceptanceController, InvitationsController } from "./invitations-controller.js";
+import { Erasure } from "./erasure.js";
+import { ErasureMail } from "./erasure-mail.js";
 import { InvitationMail } from "./invitation-mail.js";
 import { Invitations } from "./invitations.js";
 import { DeliveryAddresses } from "./delivery.js";
@@ -17,7 +19,7 @@ import { Workspaces } from "./workspaces.js";
 @Module({
   imports: [AuthModule],
   controllers: [TenancyController, InvitationsController, InvitationAcceptanceController, TeamsController, AuditController],
-  providers: [Workspaces, Memberships, Invitations, InvitationMail, Teams, AuditLog, WorkspacePipeline, MemberDirectory, DeliveryAddresses],
+  providers: [Workspaces, Memberships, Erasure, ErasureMail, Invitations, InvitationMail, Teams, AuditLog, WorkspacePipeline, MemberDirectory, DeliveryAddresses],
   exports: [WorkspacePipeline, MemberDirectory, DeliveryAddresses],
 })
 export class TenancyModule {}

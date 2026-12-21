@@ -8,8 +8,8 @@ Status: Living document. Last updated 2026-12-18.
 |---|---|
 | **Current milestone** | M10 Release preparation: the Docker release stack, backups, restore and demo data are done (D102, D103). M06 to M09 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M11 after the owner's legal decisions (W10). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
-| **Overall** | 9 of 11 milestones complete. 40 of 45 chores DONE, 1 in REVIEW |
+| **Next chore** | M11-C02 (erasure runner). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
+| **Overall** | 9 of 11 milestones complete. 41 of 45 chores DONE, 1 in REVIEW |
 | **Deployed anywhere?** | No. The production stack runs locally in Docker at https://localhost ([release runbook](../infrastructure/release/README.md)); the owner deploys it to a host of their choice (D102) |
 
 What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page; and work the Deals board: deal cards per stage with counts and totals, drag or arrow keys to reorder and move them, drop on Won or Lost to close, and see deals closed in the last 30 days; and log calls, emails, meetings and notes on a lead, contact, company or deal, see them newest first on that record, edit their own and (Owner, Admin) archive any; and see on a contact the history of the lead it came from, on a deal its lead's history, and on a company the activities of its contacts and deals, each once and only where visible; and add tasks with a due time, priority and assignee on any record they can see, complete, cancel, reopen and edit them from the record's Tasks panel, and plan their day on My Tasks, grouped Overdue, Today and Upcoming in the workspace time zone (M06-C03). Contact, company and lead forms suggest possible duplicates while typing. Leads, contacts, companies and deals can be filtered by nested conditions, and the filtered list shared as a link (M08-C01). The header searches all four at once (M08-C02). A dashboard shows the open pipeline, won value, win rate, forecast and more for a chosen period (M08-C03). Reports show the funnel and how long deals stay in each stage (M08-C04). The whole product runs in Docker at https://localhost with one command, and `docker compose run --rm demo` fills a fictional demo workspace (D102, D103).
@@ -20,10 +20,10 @@ Updated at every large step so that a new session can continue without guessing.
 
 | | |
 |---|---|
-| **Active chore** | None. M10-C01 done, M10-C02 in REVIEW (alert channel and off-site backup copies left to the owner) |
+| **Active chore** | M11-C02 next. M11-C01 done 2026-12-21: erasure request, cancel, confirmation and completion emails, Settings → Erase workspace and the cancel page |
 | **Done so far** | M09 complete: D95 to D97 and D100, full suite 589 of 589 and a browser walk-through on 2026-12-12. M06 to M08 complete the same day. The single M06 failure of `reminders-browser` did not return and is unexplained |
 | **Left** | M10-C04 is the owner's own deployment |
-| **Then** | M10-C01 to C03; M10-C04 (deployment) needs the owner. Erasure criteria (AC-PLT-028 to 031) belong to M11 |
+| **Then** | M11-C02, M11-C03 (export only if legal review requires it), then M12 and the build order in the implementation plan (D150) |
 
 ## Milestones
 
@@ -39,7 +39,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M08 Search & analytics | Filters, search, dashboard, reports | ✅ Done (D84; full suite and walk-through 2026-12-12) |
 | M09 Hardening | Security review, monitoring, load test | ✅ Done (D84; full suite and walk-through 2026-12-12) |
 | M10 Release | Deployment, backups, demo data | In progress (D102) |
-| M11 Customer readiness | Workspace erasure; export only if legal review requires it | Not started |
+| M11 Customer readiness | Workspace erasure; export only if legal review requires it | In progress |
 
 ## Status rules
 
@@ -91,7 +91,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M10-C02 | Backups, restore drill, alerts, runbooks | REVIEW | Backup, restore drill (36 s) and runbook done (D102). The alert channel and off-site copies are the owner's choice. See the [review log](review-log.md) |
 | M10-C03 | Fictional demo data, README and documentation | DONE | Approved in advance by the owner (D84), with D103: `docker compose run --rm demo`, browser walkthrough as Owner and Rep 2026-12-18. See the [review log](review-log.md) |
 | M10-C04 | Owner-approved production deployment | NOT_STARTED | — |
-| M11-C01 | Erasure request and cancel; completion email | NOT_STARTED | — |
+| M11-C01 | Erasure request and cancel; completion email | DONE | Approved in advance (D84, D150). Waiting period from `ERASURE_WAITING_DAYS`, 30 by default, `[OPEN]` W10. See the [review log](review-log.md) |
 | M11-C02 | Erasure runner, ledger, module purgers, restore re-application | NOT_STARTED | — |
 | M11-C03 | Workspace export, only if legal review requires it | NOT_STARTED | — |
 

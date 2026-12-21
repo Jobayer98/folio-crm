@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { users } from "@folio/database/schema/auth";
 import { eq, inArray } from "drizzle-orm";
 import { Database, type Transaction } from "../platform/public.js";
+import { verifyPassword } from "./password.js";
 
 export interface UserDescription {
   id: string;
@@ -41,5 +42,16 @@ export class IdentityDirectory {
       tx.select({ id: users.id }).from(users).where(eq(users.normalizedEmail, normalizedEmail)),
     );
     return row?.id;
+  }
+
+  /**
+   * Re-authentication for a destructive command: true when the password matches the account. Reads the hash in a
+   * short transaction of its own and hashes outside it, so no transaction waits on the slow hash.
+   */
+  async confirmPassword(userId: string, password: string): Promise<boolean> {
+    const [row] = await this.database.run({}, (tx) =>
+      tx.select({ hash: users.passwordHash }).from(users).where(eq(users.id, userId)),
+    );
+    return row ? verifyPassword(row.hash, password) : false;
   }
 }

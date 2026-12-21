@@ -80,7 +80,7 @@ export function openapi(app: INestApplication) {
   const document = SwaggerModule.createDocument(app, config);
   for (const name of [
     "RegisterInput", "VerifyInput", "LoginInput", "ForgotPasswordInput", "ResetPasswordInput", "SessionCommand",
-    "CreateWorkspaceInput", "UpdateWorkspaceInput", "UpdateMembershipInput", "CreateInvitationInput",
+    "CreateWorkspaceInput", "UpdateWorkspaceInput", "RequestErasureInput", "UpdateMembershipInput", "CreateInvitationInput",
     "InvitationTokenInput", "JoinInvitationInput", "TeamNameInput", "TeamMemberInput", "CreateCompanyInput", "UpdateCompanyInput",
     "RestoreCompanyInput", "CreateContactInput", "UpdateContactInput", "RestoreContactInput", "CreateLeadInput",
     "UpdateLeadInput", "AssignLeadInput", "TransitionLeadInput", "RestoreLeadInput", "StageInput",
