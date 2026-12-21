@@ -13,6 +13,7 @@
     "./leads": "./dist/leads.js",
     "./sales": "./dist/sales.js",
     "./engagement": "./dist/engagement.js",
+    "./integrations": "./dist/integrations.js",
     "./analytics": "./dist/analytics.js",
     "./reports": "./dist/reports.js"
   },

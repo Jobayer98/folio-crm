@@ -3,7 +3,7 @@
   "info": {
     "title": "Folio CRM API",
     "version": "1.0.0",
-    "description": "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, logged activities with record timelines, tasks with their reminders, filters, search and reports over records, and the audit log. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+    "description": "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, logged activities with record timelines, tasks with their reminders, filters, search and reports over records, the audit log, and the workspace's integrations. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
   },
   "servers": [
     {
@@ -47,6 +47,10 @@
     {
       "name": "audit",
       "description": "Audit: who changed what in a workspace, for its Owners and Admins."
+    },
+    {
+      "name": "integrations",
+      "description": "Integrations: providers and the workspace's connections to them, for its Owners and Admins."
     }
   ],
   "paths": {
@@ -9251,6 +9255,243 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/integrations/providers": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "listIntegrationProviders",
+        "summary": "List the providers this server offers, with the workspace's connection counts",
+        "description": "Workspace-scoped read for integrations.read (Owner and Admin). Only providers enabled on this server are listed: those whose app credentials are configured, and those that need none, such as the custom webhook. Counts exclude revoked connections; attentionCount counts those in ERROR or NEEDS_REAUTH.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The enabled providers.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationProviderListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/integrations/connections": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "listIntegrationConnections",
+        "summary": "List the workspace's connections, newest first",
+        "description": "Workspace-scoped read for integrations.read (Owner and Admin). Never returns a credential. Filters by provider and status; nextCursor continues the same filters and is null on the last page; a cursor of another workspace or other filters is 400.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 50,
+              "pattern": "^[a-z]+(-[a-z]+)*$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "ERROR",
+                "NEEDS_REAUTH",
+                "SUSPENDED",
+                "REVOKED"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of connections.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationConnectionListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "getIntegrationConnection",
+        "summary": "Get one connection with its details and health",
+        "description": "Workspace-scoped read for integrations.read (Owner and Admin). Never returns a credential or secret. A connection of another workspace, or one that does not exist, is 404.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ConnectionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connection.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationConnectionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -14137,6 +14378,318 @@
             "nullable": true
           }
         }
+      },
+      "IntegrationProvider": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "category",
+          "authKind",
+          "capabilities",
+          "connectionCount",
+          "attentionCount"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z]+(-[a-z]+)*$",
+            "maxLength": 50
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "LEAD_SOURCE",
+              "MAILBOX",
+              "MESSAGING"
+            ]
+          },
+          "authKind": {
+            "type": "string",
+            "enum": [
+              "OAUTH2",
+              "SHARED_SECRET"
+            ]
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "discovery",
+                "subscriptions",
+                "fetch",
+                "backfill"
+              ]
+            }
+          },
+          "connectionCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The workspace's connections to this provider that are not revoked."
+          },
+          "attentionCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Of those, the ones in ERROR or NEEDS_REAUTH."
+          }
+        }
+      },
+      "IntegrationProviderListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrationProvider"
+            }
+          }
+        }
+      },
+      "IntegrationCreator": {
+        "type": "object",
+        "required": [
+          "membershipId",
+          "name"
+        ],
+        "description": "Who created the connection. It keeps working if they leave or change role.",
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "IntegrationConnection": {
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "providerName",
+          "displayName",
+          "status",
+          "statusReason",
+          "externalAccountName",
+          "lastSuccessAt",
+          "lastErrorAt",
+          "lastErrorCode",
+          "createdBy",
+          "createdAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ERROR",
+              "NEEDS_REAUTH",
+              "SUSPENDED",
+              "REVOKED"
+            ]
+          },
+          "statusReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "externalAccountName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastSuccessAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastErrorAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastErrorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/IntegrationCreator"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "IntegrationConnectionListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrationConnection"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "IntegrationConnectionDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "providerName",
+          "displayName",
+          "status",
+          "statusReason",
+          "externalAccountName",
+          "lastSuccessAt",
+          "lastErrorAt",
+          "lastErrorCode",
+          "createdBy",
+          "createdAt",
+          "version",
+          "authKind",
+          "externalAccountId",
+          "grantedScopes",
+          "ceiling",
+          "intakePath",
+          "revokedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ERROR",
+              "NEEDS_REAUTH",
+              "SUSPENDED",
+              "REVOKED"
+            ]
+          },
+          "statusReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "externalAccountName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastSuccessAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastErrorAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastErrorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/IntegrationCreator"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "authKind": {
+            "type": "string",
+            "enum": [
+              "OAUTH2",
+              "SHARED_SECRET"
+            ]
+          },
+          "externalAccountId": {
+            "type": "string",
+            "nullable": true
+          },
+          "grantedScopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ceiling": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The permissions the connection may use, frozen at creation."
+          },
+          "intakePath": {
+            "type": "string",
+            "nullable": true,
+            "description": "For a per-connection intake, the path deliveries are posted to on this server, such as /hooks/c/{publicId}. Not a secret."
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "IntegrationConnectionResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/IntegrationConnectionDetail"
+          }
+        }
       }
     },
     "parameters": {
@@ -14278,6 +14831,15 @@
       },
       "ReminderId": {
         "name": "reminderId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ConnectionId": {
+        "name": "connectionId",
         "in": "path",
         "required": true,
         "schema": {

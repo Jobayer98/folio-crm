@@ -1632,6 +1632,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/integrations/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the providers this server offers, with the workspace's connection counts
+         * @description Workspace-scoped read for integrations.read (Owner and Admin). Only providers enabled on this server are listed: those whose app credentials are configured, and those that need none, such as the custom webhook. Counts exclude revoked connections; attentionCount counts those in ERROR or NEEDS_REAUTH.
+         */
+        get: operations["listIntegrationProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/integrations/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace's connections, newest first
+         * @description Workspace-scoped read for integrations.read (Owner and Admin). Never returns a credential. Filters by provider and status; nextCursor continues the same filters and is null on the last page; a cursor of another workspace or other filters is 400.
+         */
+        get: operations["listIntegrationConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one connection with its details and health
+         * @description Workspace-scoped read for integrations.read (Owner and Admin). Never returns a credential or secret. A connection of another workspace, or one that does not exist, is 404.
+         */
+        get: operations["getIntegrationConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2972,6 +3032,85 @@ export interface components {
             data: components["schemas"]["AuditLogEntry"][];
             nextCursor: string | null;
         };
+        IntegrationProvider: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING";
+            /** @enum {string} */
+            authKind: "OAUTH2" | "SHARED_SECRET";
+            capabilities: ("discovery" | "subscriptions" | "fetch" | "backfill")[];
+            /** @description The workspace's connections to this provider that are not revoked. */
+            connectionCount: number;
+            /** @description Of those, the ones in ERROR or NEEDS_REAUTH. */
+            attentionCount: number;
+        };
+        IntegrationProviderListResponse: {
+            data: components["schemas"]["IntegrationProvider"][];
+        };
+        /** @description Who created the connection. It keeps working if they leave or change role. */
+        IntegrationCreator: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        };
+        IntegrationConnection: {
+            /** Format: uuid */
+            id: string;
+            provider: string;
+            providerName: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "ERROR" | "NEEDS_REAUTH" | "SUSPENDED" | "REVOKED";
+            statusReason: string | null;
+            externalAccountName: string | null;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** Format: date-time */
+            lastErrorAt: string | null;
+            lastErrorCode: string | null;
+            createdBy: components["schemas"]["IntegrationCreator"];
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        IntegrationConnectionListResponse: {
+            data: components["schemas"]["IntegrationConnection"][];
+            nextCursor: string | null;
+        };
+        IntegrationConnectionDetail: {
+            /** Format: uuid */
+            id: string;
+            provider: string;
+            providerName: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "ERROR" | "NEEDS_REAUTH" | "SUSPENDED" | "REVOKED";
+            statusReason: string | null;
+            externalAccountName: string | null;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** Format: date-time */
+            lastErrorAt: string | null;
+            lastErrorCode: string | null;
+            createdBy: components["schemas"]["IntegrationCreator"];
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+            /** @enum {string} */
+            authKind: "OAUTH2" | "SHARED_SECRET";
+            externalAccountId: string | null;
+            grantedScopes: string[];
+            /** @description The permissions the connection may use, frozen at creation. */
+            ceiling: string[];
+            /** @description For a per-connection intake, the path deliveries are posted to on this server, such as /hooks/c/{publicId}. Not a secret. */
+            intakePath: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        IntegrationConnectionResponse: {
+            data: components["schemas"]["IntegrationConnectionDetail"];
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -3310,6 +3449,7 @@ export interface components {
         ActivityId: string;
         TaskId: string;
         ReminderId: string;
+        ConnectionId: string;
     };
     requestBodies: never;
     headers: {
@@ -7827,6 +7967,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listIntegrationProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The enabled providers. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationProviderListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listIntegrationConnections: {
+        parameters: {
+            query?: {
+                provider?: string;
+                status?: "ACTIVE" | "ERROR" | "NEEDS_REAUTH" | "SUSPENDED" | "REVOKED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of connections. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationConnectionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["ConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationConnectionResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

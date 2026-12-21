@@ -2,7 +2,7 @@ openapi: "3.0.3"
 info:
   title: "Folio CRM API"
   version: "1.0.0"
-  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, logged activities with record timelines, tasks with their reminders, filters, search and reports over records, and the audit log. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
+  description: "Folio CRM HTTP API. The published operations cover public health probes, account registration, verification and sessions, workspace creation, listing and settings, members, invitations and teams, companies, contacts and leads, with duplicate hints for each, sales pipelines, stages and deals, logged activities with record timelines, tasks with their reminders, filters, search and reports over records, the audit log, and the workspace's integrations. Every response carries X-Request-Id; error bodies repeat it as error.requestId."
 servers:
   -
     url: "/"
@@ -34,6 +34,9 @@ tags:
   -
     name: "audit"
     description: "Audit: who changed what in a workspace, for its Owners and Admins."
+  -
+    name: "integrations"
+    description: "Integrations: providers and the workspace's connections to them, for its Owners and Admins."
 security: []
 paths:
   "/api/v1/health/live":
@@ -188,6 +191,12 @@ paths:
     $ref: "./modules/analytics/paths.yaml#/stageDuration"
   "/api/v1/workspaces/{workspaceId}/audit":
     $ref: "./modules/audit/paths.yaml#/entries"
+  "/api/v1/workspaces/{workspaceId}/integrations/providers":
+    $ref: "./modules/integrations/paths.yaml#/providers"
+  "/api/v1/workspaces/{workspaceId}/integrations/connections":
+    $ref: "./modules/integrations/paths.yaml#/connections"
+  "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}":
+    $ref: "./modules/integrations/paths.yaml#/connection"
 components:
   schemas:
     ErrorDetail:

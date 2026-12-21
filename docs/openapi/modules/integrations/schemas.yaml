@@ -1,0 +1,88 @@
+IntegrationProvider:
+  type: object
+  required: [code, name, category, authKind, capabilities, connectionCount, attentionCount]
+  properties:
+    code: {type: string, pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 50}
+    name: {type: string}
+    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, MESSAGING]}
+    authKind: {type: string, enum: [OAUTH2, SHARED_SECRET]}
+    capabilities:
+      type: array
+      items: {type: string, enum: [discovery, subscriptions, fetch, backfill]}
+    connectionCount:
+      type: integer
+      minimum: 0
+      description: The workspace's connections to this provider that are not revoked.
+    attentionCount:
+      type: integer
+      minimum: 0
+      description: Of those, the ones in ERROR or NEEDS_REAUTH.
+IntegrationProviderListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/IntegrationProvider"}}
+IntegrationConnection:
+  type: object
+  required: [id, provider, providerName, displayName, status, statusReason, externalAccountName, lastSuccessAt, lastErrorAt, lastErrorCode, createdBy, createdAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    provider: {type: string}
+    providerName: {type: string}
+    displayName: {type: string}
+    status: {type: string, enum: [ACTIVE, ERROR, NEEDS_REAUTH, SUSPENDED, REVOKED]}
+    statusReason: {type: string, nullable: true}
+    externalAccountName: {type: string, nullable: true}
+    lastSuccessAt: {type: string, format: date-time, nullable: true}
+    lastErrorAt: {type: string, format: date-time, nullable: true}
+    lastErrorCode: {type: string, nullable: true}
+    createdBy: {$ref: "#/IntegrationCreator"}
+    createdAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1}
+IntegrationConnectionListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data: {type: array, items: {$ref: "#/IntegrationConnection"}}
+    nextCursor: {type: string, nullable: true}
+IntegrationCreator:
+  type: object
+  required: [membershipId, name]
+  description: Who created the connection. It keeps working if they leave or change role.
+  properties:
+    membershipId: {type: string, format: uuid}
+    name: {type: string}
+IntegrationConnectionDetail:
+  type: object
+  required: [id, provider, providerName, displayName, status, statusReason, externalAccountName, lastSuccessAt, lastErrorAt, lastErrorCode, createdBy, createdAt, version, authKind, externalAccountId, grantedScopes, ceiling, intakePath, revokedAt]
+  properties:
+    id: {type: string, format: uuid}
+    provider: {type: string}
+    providerName: {type: string}
+    displayName: {type: string}
+    status: {type: string, enum: [ACTIVE, ERROR, NEEDS_REAUTH, SUSPENDED, REVOKED]}
+    statusReason: {type: string, nullable: true}
+    externalAccountName: {type: string, nullable: true}
+    lastSuccessAt: {type: string, format: date-time, nullable: true}
+    lastErrorAt: {type: string, format: date-time, nullable: true}
+    lastErrorCode: {type: string, nullable: true}
+    createdBy: {$ref: "#/IntegrationCreator"}
+    createdAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1}
+    authKind: {type: string, enum: [OAUTH2, SHARED_SECRET]}
+    externalAccountId: {type: string, nullable: true}
+    grantedScopes: {type: array, items: {type: string}}
+    ceiling:
+      type: array
+      items: {type: string}
+      description: The permissions the connection may use, frozen at creation.
+    intakePath:
+      type: string
+      nullable: true
+      description: For a per-connection intake, the path deliveries are posted to on this server, such as /hooks/c/{publicId}. Not a secret.
+    revokedAt: {type: string, format: date-time, nullable: true}
+IntegrationConnectionResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/IntegrationConnectionDetail"}

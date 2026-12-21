@@ -111,3 +111,10 @@ ReminderId:
   schema:
     type: "string"
     format: "uuid"
+ConnectionId:
+  name: "connectionId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

@@ -1,0 +1,124 @@
+providers:
+  get:
+    tags: [integrations]
+    operationId: listIntegrationProviders
+    summary: List the providers this server offers, with the workspace's connection counts
+    description: >-
+      Workspace-scoped read for integrations.read (Owner and Admin). Only providers enabled on this server are listed:
+      those whose app credentials are configured, and those that need none, such as the custom webhook. Counts exclude
+      revoked connections; attentionCount counts those in ERROR or NEEDS_REAUTH.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: The enabled providers.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/IntegrationProviderListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+connections:
+  get:
+    tags: [integrations]
+    operationId: listIntegrationConnections
+    summary: List the workspace's connections, newest first
+    description: >-
+      Workspace-scoped read for integrations.read (Owner and Admin). Never returns a credential. Filters by provider and
+      status; nextCursor continues the same filters and is null on the last page; a cursor of another workspace or other
+      filters is 400.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: provider
+        in: query
+        required: false
+        schema: {type: string, maxLength: 50, pattern: "^[a-z]+(-[a-z]+)*$"}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, enum: [ACTIVE, ERROR, NEEDS_REAUTH, SUSPENDED, REVOKED]}
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, maxLength: 1024}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: A page of connections.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/IntegrationConnectionListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+connection:
+  get:
+    tags: [integrations]
+    operationId: getIntegrationConnection
+    summary: Get one connection with its details and health
+    description: >-
+      Workspace-scoped read for integrations.read (Owner and Admin). Never returns a credential or secret. A connection
+      of another workspace, or one that does not exist, is 404.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ConnectionId"
+    responses:
+      "200":
+        description: The connection.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/IntegrationConnectionResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

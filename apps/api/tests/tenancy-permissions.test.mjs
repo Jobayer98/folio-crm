@@ -12,7 +12,7 @@ import { declaredCommandQuery, declaredPermissions } from "../dist/tenancy/pipel
 const all = ["OWNER", "ADMIN", "MANAGER", "REP"];
 const ownerAdmin = ["OWNER", "ADMIN"];
 const notRep = ["OWNER", "ADMIN", "MANAGER"];
-// Independent transcription of the role matrices in Tenancy §I, Customers §I, Leads §I and Sales §I, and of the activity
+// Independent transcription of the role matrices in Tenancy §I, Customers §I, Leads §I, Sales §I and Integrations §I, and of the activity
 // permissions in Engagement §G (every role logs and reads; the author edits; Owner and Admin archive).
 const expected = {
   "workspace.settings.read": all,
@@ -56,6 +56,8 @@ const expected = {
   "tasks.read": all,
   "tasks.create": all,
   "tasks.update": all,
+  "integrations.read": ownerAdmin,
+  "integrations.manage": ownerAdmin,
 };
 
 // TC-TEN-001 Role matrix. Covers AC-TEN-013, AC-TEN-016 (each role's permission list equals its column) and the

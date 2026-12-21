@@ -58,6 +58,9 @@ const matrix = {
   "tasks.read": ALL,
   "tasks.create": ALL,
   "tasks.update": ALL,
+  // Integrations (BR-INT-002); neither is delegable
+  "integrations.read": OWNER_ADMIN,
+  "integrations.manage": OWNER_ADMIN,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;
