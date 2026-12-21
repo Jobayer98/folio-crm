@@ -1716,6 +1716,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/integrations/connections/oauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start connecting a provider; returns where to send the member
+         * @description Workspace-scoped command for integrations.manage. Creates a single-use authorization state bound to this workspace, this member and this sign-in session, valid for 10 minutes, and returns the provider's consent address with PKCE. Send the whole page there; the provider returns to completeOAuthConnection. A provider that is not enabled, or does not use OAuth, is 400 PROVIDER_NOT_AVAILABLE. Ten starts per member per 10 minutes. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["startOAuthConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/reauthorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start approving a connection's access again
+         * @description Workspace-scoped command for integrations.manage, for OAuth connections. Like startOAuthConnection, but the return updates this connection's tokens instead of creating one; the provider account must be the same, or the return ends with ACCOUNT_MISMATCH. A disconnected connection is 409 CONNECTION_REVOKED and a stale expectedVersion 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["reauthorizeConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disconnect: intake stops now, tokens are revoked and removed
+         * @description Workspace-scoped command for integrations.manage. In one transaction the connection becomes REVOKED, its account routes are released and its webhook secrets deleted, so deliveries stop at once; records it created stay. Afterwards a job unsubscribes, revokes the provider grant unless another connection shares it, and deletes the stored tokens. Disconnecting twice is 409 CONNECTION_REVOKED; a stale expectedVersion 409 VERSION_CONFLICT. Audited as integration.disconnected. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["disconnectConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/oauth/{provider}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish connecting a provider and go back to Folio
+         * @description The provider's return after consent. The state must exist, be unexpired and unused, and belong to the signed-in member and the same sign-in session; it is spent on first use. Whatever the query holds, the answer is a 303 to a fixed Folio path built from stored IDs: the connection page on success, else the Integrations list with ?error= one of OAUTH_STATE_INVALID, OAUTH_DENIED, EXTERNAL_ACCOUNT_IN_USE, ACCOUNT_MISMATCH or PROVIDER_UNAVAILABLE. Audited as integration.connected or integration.reauthorized.
+         */
+        get: operations["completeOAuthConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/rotate-secret": {
         parameters: {
             query?: never;
@@ -3169,6 +3249,24 @@ export interface components {
         };
         WebhookCreatedResponse: {
             data: components["schemas"]["WebhookCreated"];
+        };
+        StartOAuthInput: {
+            provider: string;
+        };
+        OAuthStart: {
+            /**
+             * Format: uri
+             * @description Send the whole page here. Valid until expiresAt, once.
+             */
+            authorizationUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        OAuthStartResponse: {
+            data: components["schemas"]["OAuthStart"];
+        };
+        ConnectionVersionInput: {
+            expectedVersion: number;
         };
         RotateSecretInput: {
             expectedVersion: number;
@@ -8233,6 +8331,159 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    startOAuthConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartOAuthInput"];
+            };
+        };
+        responses: {
+            /** @description Where to send the member, and until when. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthStartResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    reauthorizeConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["ConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionVersionInput"];
+            };
+        };
+        responses: {
+            /** @description Where to send the member, and until when. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthStartResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    disconnectConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["ConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The disconnected connection. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationConnectionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    completeOAuthConnection: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                error?: string;
+            };
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Back to Folio. Location is a path on this server. */
+            303: {
+                headers: {
+                    Location?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["ApiUnauthorized"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

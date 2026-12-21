@@ -199,6 +199,14 @@ paths:
     $ref: "./modules/integrations/paths.yaml#/connection"
   "/api/v1/workspaces/{workspaceId}/integrations/connections/webhook":
     $ref: "./modules/integrations/paths.yaml#/createWebhook"
+  "/api/v1/workspaces/{workspaceId}/integrations/connections/oauth":
+    $ref: "./modules/integrations/paths.yaml#/startOAuth"
+  "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/reauthorize":
+    $ref: "./modules/integrations/paths.yaml#/reauthorize"
+  "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/disconnect":
+    $ref: "./modules/integrations/paths.yaml#/disconnect"
+  "/api/v1/oauth/{provider}/callback":
+    $ref: "./modules/integrations/paths.yaml#/oauthCallback"
   "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/rotate-secret":
     $ref: "./modules/integrations/paths.yaml#/rotateSecret"
 components:

@@ -1,0 +1,6 @@
+# This file instructs Redocly's linter to ignore the rules contained for specific parts of your API.
+# See https://redocly.com/docs/cli/ for more information.
+# The OAuth callback only ever answers 303 back to Folio; it has no 2XX by design.
+modules/integrations/paths.yaml:
+  operation-2xx-response:
+    - '#/oauthCallback/get/responses'

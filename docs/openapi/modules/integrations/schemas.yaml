@@ -130,3 +130,26 @@ RotatedSecretResponse:
   required: [data]
   properties:
     data: {$ref: "#/RotatedSecret"}
+StartOAuthInput:
+  type: object
+  additionalProperties: false
+  required: [provider]
+  properties:
+    provider: {type: string, maxLength: 50, pattern: "^[a-z]+(-[a-z]+)*$"}
+ConnectionVersionInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+OAuthStart:
+  type: object
+  required: [authorizationUrl, expiresAt]
+  properties:
+    authorizationUrl: {type: string, format: uri, description: "Send the whole page here. Valid until expiresAt, once."}
+    expiresAt: {type: string, format: date-time}
+OAuthStartResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OAuthStart"}

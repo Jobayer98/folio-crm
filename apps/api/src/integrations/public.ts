@@ -3,3 +3,9 @@ export { IntegrationProviders } from "./registry.js";
 // Consumers (Acquisition, later Conversations) register for a capability, read a delivery's notices and record their
 // outcome through `Deliveries`, on the event `integrations.delivery-received` v1.
 export { Deliveries, deliveryReceived, type NormalizedNotice } from "./deliveries.js";
+// Consumers act as the connection's principal and call providers with a fresh access token, outside any transaction.
+export { ConnectionPrincipals } from "./principals.js";
+export { AccessTokens } from "./tokens.js";
+// Provider modules register a descriptor with its adapter; the port types are provider-neutral.
+export { GrantRefused, ProviderUnavailable, type ExternalAccount, type GrantedCredentials, type ProviderAdapter } from "./ports.js";
+export type { ProviderDescriptor } from "./registry.js";

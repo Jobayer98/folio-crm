@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { integrationCredentials as credentials, type credentialPurposes } from "@folio/database/schema/integrations";
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, lt, sql } from "drizzle-orm";
 import { Database, Participants, SealedSecretHolders, SecretVault, type SecretBinding, type Transaction } from "../platform/public.js";
 
 export type CredentialPurpose = (typeof credentialPurposes)[number];
@@ -60,6 +60,24 @@ export class Credentials implements OnModuleInit {
         ),
       );
     return new Map(rows.map((row) => [row.purpose, this.vault.open(binding(workspaceId, connectionId, row.purpose), row)]));
+  }
+
+  /** Opened values with their expiry and last write, for a compare-and-set refresh. Expired rows are included. */
+  async stamped(tx: Transaction, workspaceId: string, connectionId: string, purposes: readonly CredentialPurpose[]) {
+    const rows = await tx
+      .select({
+        ...getTableColumns(credentials),
+        // The database's microseconds: a JavaScript date would round them away and never match again.
+        stamp: sql<string>`to_char(${credentials.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      })
+      .from(credentials)
+      .where(and(eq(credentials.workspaceId, workspaceId), eq(credentials.connectionId, connectionId), inArray(credentials.purpose, [...purposes])));
+    return new Map(
+      rows.map((row) => [
+        row.purpose,
+        { value: this.vault.open(binding(workspaceId, connectionId, row.purpose), row), expiresAt: row.expiresAt, stamp: row.stamp },
+      ]),
+    );
   }
 
   /** Moves the current value to `previous`, valid until `until`, replacing an older previous one. */

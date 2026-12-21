@@ -44,3 +44,16 @@ export type UpdateConnectionInput = z.infer<typeof updateConnectionInput>;
 /** `rotateWebhookSecret`. */
 export const rotateSecretInput = z.strictObject({ expectedVersion: version });
 export type RotateSecretInput = z.infer<typeof rotateSecretInput>;
+
+/** `startOAuthConnection`. */
+export const startOAuthInput = z.strictObject({
+  provider: z
+    .string()
+    .max(50)
+    .regex(/^[a-z]+(-[a-z]+)*$/, "Choose a provider."),
+});
+export type StartOAuthInput = z.infer<typeof startOAuthInput>;
+
+/** `reauthorizeConnection` and `disconnectConnection`. */
+export const connectionVersionInput = z.strictObject({ expectedVersion: version });
+export type ConnectionVersionInput = z.infer<typeof connectionVersionInput>;

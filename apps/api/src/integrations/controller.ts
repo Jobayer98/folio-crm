@@ -1,6 +1,24 @@
 import { Controller, Get, HttpCode, Inject, Patch, Post, Req, Res } from "@nestjs/common";
-import { ApiBody, ApiCreatedResponse, ApiExcludeController, ApiHeader, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
-import { createWebhookInput, listConnectionsQuery, rotateSecretInput, updateConnectionInput } from "@folio/contracts/integrations";
+import {
+  ApiBody,
+  ApiCreatedResponse,
+  ApiExcludeController,
+  ApiHeader,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from "@nestjs/swagger";
+import {
+  connectionVersionInput,
+  createWebhookInput,
+  listConnectionsQuery,
+  rotateSecretInput,
+  startOAuthInput,
+  updateConnectionInput,
+} from "@folio/contracts/integrations";
 import { idempotencyKey } from "@folio/contracts/tenancy";
 import type { Request, Response } from "express";
 import {
@@ -14,19 +32,26 @@ import {
   noQuery,
   pathId,
   readOperation,
+  errorReference,
   uuidParam,
   type PublicRequest,
 } from "../platform/public.js";
+import { RequestAuthentication } from "../auth/public.js";
 import { RequirePermission, actorOf } from "../tenancy/public.js";
 import { Connections } from "./connections.js";
-import { CUSTOM_WEBHOOK_ENDPOINT, Deliveries } from "./deliveries.js";
+import { CUSTOM_WEBHOOK_ENDPOINT, Deliveries, PROVIDER_WEBHOOK_ENDPOINT } from "./deliveries.js";
+import { Disconnections } from "./disconnect.js";
+import { OAuthConnections } from "./oauth.js";
 import {
   CreateWebhookInput,
   IntegrationConnectionListResponse,
   IntegrationConnectionResponse,
   IntegrationProviderListResponse,
+  ConnectionVersionInput,
+  OAuthStartResponse,
   RotateSecretInput,
   RotatedSecretResponse,
+  StartOAuthInput,
   UpdateConnectionInput,
   WebhookCreatedResponse,
 } from "./types.js";
@@ -45,7 +70,64 @@ export class IntegrationsController {
   constructor(
     @Inject(Connections) private readonly connections: Connections,
     @Inject(Webhooks) private readonly webhooks: Webhooks,
+    @Inject(OAuthConnections) private readonly oauth: OAuthConnections,
+    @Inject(Disconnections) private readonly disconnections: Disconnections,
+    @Inject(RequestAuthentication) private readonly auth: RequestAuthentication,
   ) {}
+
+  @Post("connections/oauth")
+  @RequirePermission("integrations.manage")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "startOAuthConnection", summary: "Start connecting a provider; returns where to send the member" })
+  @ApiBody({ type: StartOAuthInput })
+  @ApiOkResponse({ type: OAuthStartResponse })
+  @errors(400, 401, 403, 404, 413, 429, 503)
+  async startOAuth(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<OAuthStartResponse> {
+    noQuery(req);
+    const input = startOAuthInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.oauth.start(actorOf(req), res, await this.auth.sessionKey(req), input.data.provider);
+  }
+
+  @Post("connections/:connectionId/reauthorize")
+  @RequirePermission("integrations.manage")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("connectionId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "reauthorizeConnection", summary: "Start approving a connection's access again" })
+  @ApiBody({ type: ConnectionVersionInput })
+  @ApiOkResponse({ type: OAuthStartResponse })
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  async reauthorize(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<OAuthStartResponse> {
+    const connectionId = pathId(req, "connectionId", "connection");
+    noQuery(req);
+    const input = connectionVersionInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    const actor = actorOf(req);
+    const { data } = await this.connections.get(actor, connectionId);
+    return this.oauth.start(actor, res, await this.auth.sessionKey(req), data.provider, { connectionId, expectedVersion: input.data.expectedVersion });
+  }
+
+  @Post("connections/:connectionId/disconnect")
+  @RequirePermission("integrations.manage")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("connectionId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "disconnectConnection", summary: "Disconnect: intake stops now, tokens are revoked and removed" })
+  @ApiBody({ type: ConnectionVersionInput })
+  @ApiOkResponse({ type: IntegrationConnectionResponse })
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  disconnect(@Req() req: Request): Promise<IntegrationConnectionResponse> {
+    const connectionId = pathId(req, "connectionId", "connection");
+    noQuery(req);
+    const input = connectionVersionInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.disconnections.disconnect(actorOf(req), connectionId, input.data.expectedVersion);
+  }
 
   @Get("providers")
   @RequirePermission("integrations.read")
@@ -159,5 +241,67 @@ export class WebhookIntakeController {
   async receive(@Req() req: PublicRequest) {
     await this.deliveries.receive(req.publicTarget, req, req.rawBody);
     return { received: true };
+  }
+}
+
+/**
+ * The provider's return after consent (`completeOAuthConnection`). Always answers 303 to a fixed Folio path built from
+ * stored IDs, whatever the query holds (TM-81): the new connection, or the Integrations list with an error code.
+ */
+@ApiTags("integrations")
+@Controller("api/v1/oauth")
+export class OAuthCallbackController {
+  constructor(
+    @Inject(OAuthConnections) private readonly oauth: OAuthConnections,
+    @Inject(RequestAuthentication) private readonly auth: RequestAuthentication,
+  ) {}
+
+  @Get(":provider/callback")
+  @ApiOperation({ operationId: "completeOAuthConnection", summary: "Finish connecting a provider and go back to Folio" })
+  @readOperation()
+  @ApiQuery({ name: "error", required: false, schema: { type: "string", maxLength: 256 } })
+  @ApiQuery({ name: "code", required: false, schema: { type: "string", maxLength: 2048 } })
+  @ApiQuery({ name: "state", required: false, schema: { type: "string", maxLength: 512 } })
+  @ApiParam({ name: "provider", schema: { type: "string", maxLength: 50, pattern: "^[a-z]+(-[a-z]+)*$" } })
+  @ApiResponse({ status: 303, description: "Back to Folio: the connection, or the Integrations list with an error code." })
+  @errors(401, 429, 503)
+  async callback(@Req() req: Request, @Res() res: Response) {
+    const provider = String(req.params.provider ?? "");
+    const { userId } = await this.auth.authenticate(req);
+    const target = /^[a-z]+(-[a-z]+)*$/.test(provider) && provider.length <= 50
+      ? await this.oauth.complete(provider, req.query as Record<string, unknown>, userId, await this.auth.sessionKey(req))
+      : "/workspaces?error=OAUTH_STATE_INVALID";
+    res.setHeader("Cache-Control", "no-store");
+    res.redirect(303, target);
+  }
+}
+
+/**
+ * Per-provider intake: `POST /hooks/p/{provider}` for providers that send every customer's events to one address, and
+ * its subscription handshake. Outside the workspace API; failures before the ledger are the uniform 404.
+ */
+@ApiExcludeController()
+@Controller("hooks/p")
+export class ProviderIntakeController {
+  constructor(@Inject(Deliveries) private readonly deliveries: Deliveries) {}
+
+  @Post(":provider")
+  @HttpCode(200)
+  @PublicEndpoint({ name: PROVIDER_WEBHOOK_ENDPOINT, target: "provider", maxBodyBytes: MAX_PUBLIC_BODY, contentTypes: ["application/json"] })
+  async receive(@Req() req: PublicRequest) {
+    await this.deliveries.receiveFromProvider(req.publicTarget.id, req.rawBody);
+    return { received: true };
+  }
+
+  @Get(":provider")
+  handshake(@Req() req: Request, @Res() res: Response) {
+    const query = Object.fromEntries(Object.entries(req.query).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+    const answer = this.deliveries.handshake(String(req.params.provider ?? ""), query);
+    res.setHeader("Cache-Control", "no-store");
+    if (answer === null) {
+      res.status(404).json({ error: { code: "NOT_FOUND", message: "Not found.", requestId: errorReference() } });
+      return;
+    }
+    res.type("text/plain").send(answer);
   }
 }

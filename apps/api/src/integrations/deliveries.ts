@@ -1,52 +1,32 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { readInboundPayloadDays } from "@folio/config/env";
-import { integrationConnections as connections } from "@folio/database/schema/integrations";
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { Request } from "express";
 import {
   Database,
-  HANDED_OFF,
   InboundLedger,
-  InboundRejected,
   InboundSources,
   Participants,
   PublicTargets,
-  defineKind,
-  outbox,
-  type InboundDelivery,
   type InboundOutcome,
   type PublicTarget,
   type Transaction,
 } from "../platform/public.js";
 import { Credentials } from "./credentials.js";
-import { customWebhook, type ConnectionCapability } from "./registry.js";
+import type { NormalizedNotice } from "./notices.js";
+import { handOff, IntegrationConsumers } from "./handoff.js";
+import { routeKey } from "./oauth.js";
+import { IntegrationProviders, customWebhook, type ConnectionCapability } from "./registry.js";
+
+export type { NormalizedNotice } from "./notices.js";
 
 /** Signed requests older or newer than this are refused (BR-INT-009). */
 export const SIGNATURE_WINDOW_SECONDS = 300;
 export const CUSTOM_WEBHOOK_ENDPOINT = "integrations.custom-webhook";
 export const CUSTOM_WEBHOOK_SOURCE = "hook.custom-webhook";
-/** One per verified delivery, for the capability's consumer (Integrations §H). */
-export const deliveryReceived = { type: "integrations.delivery-received", version: 1 } as const;
-
-/** A module that turns deliveries of one capability into its own records (Acquisition for lead sources). */
-export interface DeliveryConsumer {
-  capability: ConnectionCapability;
-}
-export const IntegrationConsumers = defineKind<DeliveryConsumer>("integration-consumer", { owner: "integrations" });
-
-/** What a delivery says, without any provider's shapes (BR-INT-012). */
-export interface NormalizedNotice {
-  kind: "submission";
-  /** The connection for a custom webhook; the provider's account otherwise. */
-  externalAccountId: string;
-  externalChildId?: string;
-  /** Unique per connection: the sender's delivery ID, or the body's SHA-256. */
-  externalObjectId: string;
-  occurredAt: string;
-  /** The submitted JSON object, as sent. */
-  payload?: Record<string, unknown>;
-}
+export const PROVIDER_WEBHOOK_ENDPOINT = "integrations.provider-webhook";
+export { IntegrationConsumers, deliveryReceived } from "./handoff.js";
 
 interface IntakeTarget extends PublicTarget {
   workspaceId: string;
@@ -84,6 +64,7 @@ export class Deliveries implements OnModuleInit {
     @Inject(Participants) private readonly participants: Participants,
     @Inject(InboundLedger) private readonly ledger: InboundLedger,
     @Inject(Credentials) private readonly credentials: Credentials,
+    @Inject(IntegrationProviders) private readonly providers: IntegrationProviders,
   ) {}
 
   onModuleInit() {
@@ -96,9 +77,26 @@ export class Deliveries implements OnModuleInit {
         verify: (target, req, raw) => this.verify(target as IntakeTarget, req, raw),
       },
     });
+    this.participants.register(PublicTargets, {
+      name: PROVIDER_WEBHOOK_ENDPOINT,
+      impl: {
+        name: PROVIDER_WEBHOOK_ENDPOINT,
+        lookup: async () => null,
+        // The provider's app is the target; only an enabled provider with per-provider intake answers.
+        lookupProvider: (provider) => {
+          const found = this.providers.usable(provider);
+          return found?.descriptor.intake === "PER_APP" ? { id: provider, workspaceId: null, active: true } : null;
+        },
+        verify: (target, req, raw) => {
+          const found = this.providers.usable(target.id);
+          const secret = found?.descriptor.webhookSecretVar ? process.env[found.descriptor.webhookSecretVar] : undefined;
+          return Boolean(secret && found?.adapter.verifier?.verify(raw, req.headers, [Buffer.from(secret)]));
+        },
+      },
+    });
     this.participants.register(InboundSources, {
       name: CUSTOM_WEBHOOK_SOURCE,
-      impl: { source: CUSTOM_WEBHOOK_SOURCE, retentionDays: this.payloadDays, process: (tx, delivery) => this.handOff(tx, delivery) },
+      impl: { source: CUSTOM_WEBHOOK_SOURCE, retentionDays: this.payloadDays, process: (tx, delivery) => handOff(this.participants, tx, delivery) },
     });
   }
 
@@ -119,11 +117,48 @@ export class Deliveries implements OnModuleInit {
     });
   }
 
+  /**
+   * Per-provider intake (D125, D127): the verified batch is split into one ledger row per notice, each routed to the
+   * workspace whose connection holds the notice's account (BR-INT-005). A notice no route claims is stored and
+   * REJECTED with ROUTE_NOT_FOUND. Every row is committed before the provider hears back.
+   */
+  async receiveFromProvider(provider: string, raw: Buffer) {
+    const parser = this.providers.usable(provider)?.adapter.parser;
+    if (!parser) return;
+    const source = `hook.${provider}`;
+    for (const notice of parser.notices(raw)) {
+      const body = Buffer.from(JSON.stringify(notice));
+      const [route] = (
+        await this.database.run({}, (tx) =>
+          tx.execute<{ workspace_id: string; connection_id: string }>(
+            sql`select workspace_id, connection_id from integrations_route_for(${routeKey(provider, notice.externalAccountId)})`,
+          ),
+        )
+      ).rows;
+      if (route) {
+        await this.ledger.receive({ workspaceId: route.workspace_id, source, targetId: route.connection_id, externalId: notice.externalObjectId, body });
+        continue;
+      }
+      const stored = await this.ledger.receive({ workspaceId: null, source, targetId: null, externalId: notice.externalObjectId, body });
+      if (stored.deliveryId) await this.ledger.rejectUnresolved(stored.deliveryId, "ROUTE_NOT_FOUND");
+    }
+  }
+
+  /** The provider's subscription check, answered only for an enabled per-provider intake. */
+  handshake(provider: string, query: Record<string, string>): string | null {
+    const found = this.providers.usable(provider);
+    const token = found?.descriptor.verifyTokenVar ? process.env[found.descriptor.verifyTokenVar] : undefined;
+    if (found?.descriptor.intake !== "PER_APP" || !token) return null;
+    return found.adapter.verifier?.handshake?.(query, token) ?? null;
+  }
+
   /** The delivery's notices, provider-neutral, read in the consumer's unit of work. */
   async notices(tx: Transaction, id: string): Promise<NormalizedNotice[]> {
     const delivery = await this.ledger.read(tx, id);
     if (!delivery?.targetId || !delivery.payload) return [];
     const parsed: unknown = JSON.parse(delivery.payload.toString("utf8"));
+    // A per-provider row holds one notice already in its neutral form.
+    if (delivery.source !== CUSTOM_WEBHOOK_SOURCE) return [parsed as NormalizedNotice];
     return [
       {
         kind: "submission",
@@ -165,29 +200,5 @@ export class Deliveries implements OnModuleInit {
     } catch {
       return false;
     }
-  }
-
-  /**
-   * The ledger's processor: a delivery reaches its consumer only while the connection receives (BR-INT-004). The row
-   * stays RECEIVED until the consumer records its outcome.
-   */
-  private async handOff(tx: Transaction, delivery: InboundDelivery): Promise<typeof HANDED_OFF> {
-    const [connection] = delivery.targetId
-      ? await tx
-          .select({ status: connections.status })
-          .from(connections)
-          .where(and(eq(connections.workspaceId, delivery.workspaceId), eq(connections.id, delivery.targetId)))
-      : [];
-    if (!connection || !receiving(connection.status)) throw new InboundRejected("CONNECTION_INACTIVE");
-    const capability: ConnectionCapability = "lead-source";
-    if (!this.participants.list(IntegrationConsumers).some((consumer) => consumer.impl.capability === capability)) {
-      throw new InboundRejected("NO_CONSUMER");
-    }
-    await outbox.add(tx, {
-      ...deliveryReceived,
-      payload: { deliveryId: delivery.id, connectionId: delivery.targetId, capability },
-      actorMembershipId: null,
-    });
-    return HANDED_OFF;
   }
 }

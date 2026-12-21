@@ -89,3 +89,18 @@ export class RotatedSecret {
 export class RotatedSecretResponse {
   @ApiProperty({ type: RotatedSecret }) data!: RotatedSecret;
 }
+
+export class StartOAuthInput {
+  @ApiProperty({ type: String, maxLength: 50, pattern: "^[a-z]+(-[a-z]+)*$" }) provider!: string;
+}
+export class ConnectionVersionInput {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) expectedVersion!: number;
+}
+export class OAuthStart {
+  @ApiProperty({ type: String, format: "uri", description: "Send the whole page here. Valid until expiresAt, once." })
+  authorizationUrl!: string;
+  @ApiProperty({ type: String, format: "date-time" }) expiresAt!: string;
+}
+export class OAuthStartResponse {
+  @ApiProperty({ type: OAuthStart }) data!: OAuthStart;
+}

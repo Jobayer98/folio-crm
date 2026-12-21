@@ -1,12 +1,14 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { Participants, ParticipantRegistryError, defineKind } from "../platform/public.js";
+import { readInboundPayloadDays } from "@folio/config/env";
+import { InboundSources, Participants, ParticipantRegistryError, defineKind } from "../platform/public.js";
 import type { Permission } from "../tenancy/public.js";
+import { type ConnectionCapability, handOff } from "./handoff.js";
+import type { ProviderAdapter } from "./ports.js";
 
 export type ProviderCategory = "LEAD_SOURCE" | "MAILBOX" | "MESSAGING";
 export type AuthKind = "OAUTH2" | "SHARED_SECRET";
 export type ProviderCapability = "discovery" | "subscriptions" | "fetch" | "backfill";
-/** What a connection is for; a consumer registers for one (`lead-source`, later `mailbox`). */
-export type ConnectionCapability = "lead-source";
+export type { ConnectionCapability } from "./handoff.js";
 
 /** A provider as Folio knows it. Written in code, never taken from a request (BR-INT-001). */
 export interface ProviderDescriptor {
@@ -25,9 +27,18 @@ export interface ProviderDescriptor {
   ceilingByCapability: Partial<Record<ConnectionCapability, readonly Permission[]>>;
   /** Where the provider's verified facts are written down, and when they were last checked. */
   verification: { notePath: string; verifiedOn: string };
+  /** For per-provider intake: the environment variables holding the app's webhook secret and handshake token. */
+  webhookSecretVar?: string;
+  verifyTokenVar?: string;
 }
 
-export const IntegrationProviderKind = defineKind<ProviderDescriptor>("integration-provider", { owner: "integrations" });
+/** A registered provider: what it is, and the adapter that speaks to it. */
+export interface RegisteredProvider {
+  descriptor: ProviderDescriptor;
+  adapter: ProviderAdapter;
+}
+
+export const IntegrationProviderKind = defineKind<RegisteredProvider>("integration-provider", { owner: "integrations" });
 
 const code = /^[a-z]+(-[a-z]+)*$/;
 const day = /^\d{4}-\d{2}-\d{2}$/;
@@ -40,24 +51,47 @@ const day = /^\d{4}-\d{2}-\d{2}$/;
 export class IntegrationProviders {
   constructor(@Inject(Participants) private readonly participants: Participants) {}
 
-  register(descriptor: ProviderDescriptor) {
+  register(descriptor: ProviderDescriptor, adapter: ProviderAdapter = {}) {
     if (!code.test(descriptor.code) || descriptor.code.length > 50) throw new ParticipantRegistryError(`Invalid provider code: ${descriptor.code}`);
     if (!descriptor.verification.notePath || !day.test(descriptor.verification.verifiedOn)) {
       throw new ParticipantRegistryError(`Provider ${descriptor.code} has no verification note.`);
     }
-    this.participants.register(IntegrationProviderKind, { name: descriptor.code, impl: Object.freeze({ ...descriptor }) });
+    if (descriptor.authKind === "OAUTH2" && !adapter.authorizer) throw new ParticipantRegistryError(`Provider ${descriptor.code} has no authorizer.`);
+    if (descriptor.intake === "PER_APP" && (!adapter.verifier || !adapter.parser || !descriptor.webhookSecretVar)) {
+      throw new ParticipantRegistryError(`Provider ${descriptor.code} has no webhook verifier, parser or secret.`);
+    }
+    this.participants.register(IntegrationProviderKind, { name: descriptor.code, impl: Object.freeze({ descriptor: Object.freeze({ ...descriptor }), adapter }) });
+    // A per-provider intake's deliveries arrive under the provider's own ledger source.
+    if (descriptor.intake === "PER_APP") {
+      const source = `hook.${descriptor.code}`;
+      this.participants.register(InboundSources, {
+        name: source,
+        impl: { source, retentionDays: readInboundPayloadDays(process.env), process: (tx, delivery) => handOff(this.participants, tx, delivery) },
+      });
+    }
   }
 
   /** Providers this server offers: those whose app registration is fully configured, or that need none. */
   enabled(env: NodeJS.ProcessEnv = process.env): ProviderDescriptor[] {
     return this.participants
       .list(IntegrationProviderKind)
-      .map((registration) => registration.impl)
+      .map((registration) => registration.impl.descriptor)
       .filter((descriptor) => descriptor.appConfig.every((name) => (env[name] ?? "").trim() !== ""));
   }
 
   /** Any registered provider, enabled or not, for naming existing connections. */
   find(providerCode: string): ProviderDescriptor | undefined {
+    return this.participants.find(IntegrationProviderKind, providerCode)?.descriptor;
+  }
+
+  /** An enabled provider with its adapter, or undefined: a provider without its server credentials is not offered. */
+  usable(providerCode: string, env: NodeJS.ProcessEnv = process.env): RegisteredProvider | undefined {
+    const found = this.participants.find(IntegrationProviderKind, providerCode);
+    return found?.descriptor.appConfig.every((name) => (env[name] ?? "").trim() !== "") ? found : undefined;
+  }
+
+  /** Any registered provider with its adapter, enabled or not: revocation still needs it. */
+  registered(providerCode: string): RegisteredProvider | undefined {
     return this.participants.find(IntegrationProviderKind, providerCode);
   }
 }

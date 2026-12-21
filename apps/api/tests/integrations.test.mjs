@@ -25,7 +25,19 @@ const oauthProvider = {
   appConfig: ["TEST_OAUTH_CLIENT_ID", "TEST_OAUTH_CLIENT_SECRET"],
   ceilingByCapability: { "lead-source": ["leads.create", "leads.assign"] },
   verification: { notePath: "docs/integrations/providers/test-oauth.md", verifiedOn: "2026-12-20" },
+  webhookSecretVar: "TEST_OAUTH_WEBHOOK_SECRET",
 };
+// Listing needs no provider calls: an adapter that refuses everything is enough here.
+const refuse = () => {
+  throw new Error("not used in this test");
+};
+const oauthAdapter = {
+  authorizer: { pkce: true, authorizationUrl: refuse, exchange: refuse, account: refuse },
+  verifier: { verify: () => false },
+  parser: { notices: () => [] },
+};
+/** What registering an incomplete provider threw, per case, for the start-up rules. */
+const refusals = {};
 
 // A test root that registers a second provider which needs server credentials, as an OAuth adapter will.
 class TestProviders {
@@ -33,7 +45,19 @@ class TestProviders {
     this.providers = providers;
   }
   onModuleInit() {
-    this.providers.register(oauthProvider);
+    this.providers.register(oauthProvider, oauthAdapter);
+    // An OAuth provider without its authorizer, or a per-provider intake without its verifier, stops the start-up.
+    for (const [name, descriptor, adapter] of [
+      ["no authorizer", { ...oauthProvider, code: "no-authorizer" }, {}],
+      ["no verifier", { ...oauthProvider, code: "no-verifier" }, { authorizer: oauthAdapter.authorizer, parser: oauthAdapter.parser }],
+      ["no secret variable", { ...oauthProvider, code: "no-secret", webhookSecretVar: undefined }, oauthAdapter],
+    ]) {
+      try {
+        this.providers.register(descriptor, adapter);
+      } catch (error) {
+        refusals[name] = error.message;
+      }
+    }
   }
 }
 Inject(IntegrationProviders)(TestProviders, undefined, 0);
@@ -94,6 +118,12 @@ test("TC-INT-001 Integrations: providers, connections and permissions", async (t
 
   const get = (as, template, values = {}, query = "") => call("GET", template, { path: `${path(template, { workspaceId: ws.id, ...values })}${query}`, as });
   const ids = (res) => res.body.data.map((row) => row.id);
+
+  await t.test("a provider missing its adapter parts is refused at start-up", () => {
+    assert.deepEqual(Object.keys(refusals).sort(), ["no authorizer", "no secret variable", "no verifier"]);
+    assert.match(refusals["no authorizer"], /has no authorizer/);
+    assert.match(refusals["no verifier"], /has no webhook verifier/);
+  });
 
   await t.test("AC-INT-001 Managers and Reps get 403 on every operation", async () => {
     for (const as of [manager, rep]) {
@@ -203,7 +233,7 @@ test("TC-INT-001 Integrations: providers, connections and permissions", async (t
 
   await t.test("the registry refuses a provider without a verification note or with a bad code", async () => {
     const providers = app.get(IntegrationProviders);
-    assert.throws(() => providers.register({ ...oauthProvider, code: "late" }), /after start-up/);
+    assert.throws(() => providers.register({ ...oauthProvider, code: "late" }, oauthAdapter), /after start-up/);
     // Validation runs before registration, so these fail for their own reason even now.
     assert.throws(() => providers.register({ ...oauthProvider, code: "Bad_Code" }), /Invalid provider code/);
     assert.throws(() => providers.register({ ...oauthProvider, verification: { notePath: "", verifiedOn: "2026-12-20" } }), /verification note/);
