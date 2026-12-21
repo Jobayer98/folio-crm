@@ -2561,3 +2561,15 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 
 **Supersedes.** D149 item 1 for the order only: M24 now follows M20.
 **Status.** Accepted.
+
+## D152 · OAuth return codes and per-provider routing at intake · 2026-12-22
+
+**Context.** Building M13-C03 showed three gaps in Integrations §G and §12.
+
+**Choice** (agent, under D84 and D151).
+1. **`ACCOUNT_MISMATCH`.** Reauthorizing with a different provider account than the connection holds ends the return with `?error=ACCOUNT_MISMATCH`; the connection is unchanged. The spec listed no code for it.
+2. **Routing at intake.** A per-provider delivery's notices are routed while the request is answered, through a function that returns only the account route's workspace and connection. A notice no route claims is stored without a workspace and `REJECTED` with `ROUTE_NOT_FOUND` at once, instead of waiting for a background step. The outcome is the one §12 describes; it needs no new background step or wider read.
+3. **One row per notice, each committed on its own.** Every row is committed before the provider hears back, as §12 requires, but not in one transaction: a failure part-way answers 5xx, the provider sends the batch again, and rows already stored deduplicate by their object ID.
+
+**Status.** Accepted. Integrations §G and §12 updated.
+
