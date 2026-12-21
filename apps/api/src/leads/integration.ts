@@ -1,0 +1,132 @@
+import { normalizePhone } from "@folio/contracts/customers";
+import { createLeadInput } from "@folio/contracts/leads";
+import { leads } from "@folio/database/schema/leads";
+import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { append } from "../audit/public.js";
+import { WorkRefused, type Transaction } from "../platform/public.js";
+import { isActiveMember, principalCan, workspaceSettings, type DelegatedPrincipal } from "../tenancy/public.js";
+
+/** A field the lead cannot be created with, named as the Leads form names it. */
+export class LeadInputInvalid extends WorkRefused {
+  constructor(
+    readonly field: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** The integration may not do this: its ceiling lacks the permission (BR-LEA-016, Platform §12). */
+export class LeadPermissionMissing extends WorkRefused {
+  constructor(readonly permission: "leads.create" | "leads.assign") {
+    super(`The integration may not use ${permission}.`);
+  }
+}
+
+export interface IntegrationLeadInput {
+  firstName?: string | undefined;
+  lastName?: string | undefined;
+  companyName?: string | undefined;
+  email?: string | undefined;
+  phone?: string | undefined;
+  source?: string | undefined;
+}
+
+/** The most IDs a duplicate lookup returns (D121). */
+const DUPLICATE_LIMIT = 5;
+
+/**
+ * `createFromIntegration`: a lead created for a delivering integration, in the caller's unit of work, under every
+ * rule `createLead` applies (BR-LEA-010 to 012). The owner is the one the capture source names, an active member, or
+ * none; the integration never owns the lead and the self-claim rule does not apply (BR-LEA-016). Audited as the
+ * integration. Returns the new lead's ID; throws `LeadInputInvalid` or `LeadPermissionMissing`, which leave the unit
+ * of work usable for recording the outcome.
+ */
+export async function createFromIntegration(
+  tx: Transaction,
+  principal: DelegatedPrincipal,
+  input: IntegrationLeadInput,
+  ownerMembershipId: string | null,
+): Promise<string> {
+  if (!principalCan(principal, "leads.create")) throw new LeadPermissionMissing("leads.create");
+  if (ownerMembershipId !== null && !principalCan(principal, "leads.assign")) throw new LeadPermissionMissing("leads.assign");
+  const parsed = createLeadInput.safeParse(withoutEmpty(input));
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new LeadInputInvalid(String(issue?.path[0] ?? "body"), issue?.message ?? "Check the details.");
+  }
+  const fields = parsed.data;
+  let phone: string | null = null;
+  if (fields.phone) {
+    const region = fields.phone.trim().startsWith("+") ? null : (await workspaceSettings(tx, principal.workspaceId)).defaultPhoneRegion;
+    const result = normalizePhone(fields.phone, region);
+    if (!result.ok) throw new LeadInputInvalid("phone", result.message);
+    phone = result.e164;
+  }
+  if (ownerMembershipId !== null && !(await isActiveMember(tx, principal, ownerMembershipId))) {
+    throw new LeadInputInvalid("ownerMembershipId", "The capture source's owner is no longer an active member.");
+  }
+  const [created] = await tx
+    .insert(leads)
+    .values({
+      workspaceId: principal.workspaceId,
+      firstName: fields.firstName ?? null,
+      lastName: fields.lastName ?? null,
+      companyName: fields.companyName ?? null,
+      email: fields.email ?? null,
+      phone,
+      source: fields.source ?? null,
+      ownerMembershipId,
+    })
+    .returning({
+      id: leads.id,
+      status: leads.status,
+      firstName: leads.firstName,
+      lastName: leads.lastName,
+      companyName: leads.companyName,
+      email: leads.email,
+      phone: leads.phone,
+      source: leads.source,
+    });
+  if (!created) throw new Error("Insert returned no row.");
+  const changes: Record<string, unknown> = { status: created.status, ownerMembershipId };
+  for (const field of ["firstName", "lastName", "companyName", "email", "phone", "source"] as const) {
+    if (created[field] !== null) changes[field] = created[field];
+  }
+  await append(tx, { type: "INTEGRATION", workspaceId: principal.workspaceId, id: principal.id, label: principal.label }, {
+    action: "lead.created",
+    entityType: "lead",
+    entityId: created.id,
+    changes,
+  });
+  return created.id;
+}
+
+/**
+ * `duplicateLeadIds`: active leads of the workspace with an equal normalized email or E.164 phone, newest change
+ * first, at most 5. IDs only and regardless of visibility: a caller filters before showing any (BR-ACQ-007).
+ */
+export async function duplicateLeadIds(
+  tx: Transaction,
+  workspaceId: string,
+  match: { normalizedEmail?: string | undefined; e164Phone?: string | undefined },
+  limit = DUPLICATE_LIMIT,
+): Promise<string[]> {
+  const conditions = [
+    ...(match.normalizedEmail ? [eq(leads.normalizedEmail, sql`lower(${match.normalizedEmail})`)] : []),
+    ...(match.e164Phone ? [eq(leads.phone, match.e164Phone)] : []),
+  ];
+  if (conditions.length === 0) return [];
+  const rows = await tx
+    .select({ id: leads.id })
+    .from(leads)
+    .where(and(eq(leads.workspaceId, workspaceId), isNull(leads.archivedAt), or(...conditions)))
+    .orderBy(desc(leads.updatedAt), desc(leads.id))
+    .limit(Math.min(Math.max(1, limit), DUPLICATE_LIMIT));
+  return rows.map((row) => row.id);
+}
+
+/** Blank values from a mapping count as absent, as an empty form field does. */
+function withoutEmpty(input: IntegrationLeadInput) {
+  return Object.fromEntries(Object.entries(input).filter(([, value]) => typeof value === "string" && value.trim() !== ""));
+}

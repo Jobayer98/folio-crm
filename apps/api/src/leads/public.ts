@@ -11,3 +11,5 @@ export { LeadListResponse } from "./types.js";
 export { LeadReports } from "./reports.js";
 // Automation and saved views evaluate stored conditions over leads through `leadConditionTarget`.
 export { leadConditionTarget } from "./conditions.js";
+// Acquisition creates leads for integrations and records which leads a submission matches.
+export { LeadInputInvalid, LeadPermissionMissing, createFromIntegration, duplicateLeadIds, type IntegrationLeadInput } from "./integration.js";

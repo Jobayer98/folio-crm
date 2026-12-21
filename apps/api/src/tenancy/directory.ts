@@ -32,7 +32,7 @@ export interface WorkspaceSettings {
  * deactivated before the caller's transaction commits. Used where a caller reports its own error (Leads conversion:
  * OWNER_INACTIVE, BR-LEA-017).
  */
-export async function isActiveMember(tx: Transaction, actor: ActorContext, membershipId: string): Promise<boolean> {
+export async function isActiveMember(tx: Transaction, actor: Pick<ActorContext, "workspaceId">, membershipId: string): Promise<boolean> {
   const [row] = await tx
     .select({ id: memberships.id })
     .from(memberships)

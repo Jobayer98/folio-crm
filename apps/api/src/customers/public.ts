@@ -10,3 +10,5 @@ export { assertReusable, createForConversion, type ConversionContactFields } fro
 // Analytics runs filters over visible companies and contacts through `CustomerQueries`.
 export { CustomerQueries } from "./queries.js";
 export { CompanyListResponse, ContactListResponse } from "./types.js";
+// Acquisition records which contacts a captured lead matches (IDs only, regardless of visibility).
+export { duplicateContactIds } from "./integration.js";
