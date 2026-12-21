@@ -1,6 +1,7 @@
 "use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSession } from "../tenancy/public";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isRecordId } from "../../lib/record-id";
+import { ApiFailure, useSession } from "../tenancy/public";
 import { acquisitionApi } from "./api";
 
 const key = (identity: string, workspaceId: string) => ["identity", identity, "workspace", workspaceId, "acquisition"] as const;
@@ -20,6 +21,29 @@ export function useConnectionSource(workspaceId: string, connectionId: string, e
     },
     enabled,
     refetchOnMount: "always",
+  });
+}
+
+/** A source's submissions, newest first, 10 a page. */
+export function useSourceSubmissions(workspaceId: string, sourceId: string) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: [...key(identity.id, workspaceId), "source", sourceId, "submissions"],
+    queryFn: ({ pageParam, signal }) => acquisitionApi.submissions(workspaceId, sourceId, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    refetchOnMount: "always",
+  });
+}
+
+/** How a lead arrived; empty for a lead typed by hand. A hidden or missing lead is the lead page's 404 to show. */
+export function useLeadHistory(workspaceId: string, leadId: string) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...key(identity.id, workspaceId), "lead", leadId],
+    queryFn: ({ signal }) => acquisitionApi.leadHistory(workspaceId, leadId, signal),
+    enabled: isRecordId(leadId),
+    retry: (count, error) => count < 2 && !(error instanceof ApiFailure && error.status === 404),
   });
 }
 

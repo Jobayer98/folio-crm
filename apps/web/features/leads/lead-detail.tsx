@@ -4,7 +4,7 @@ import { isCorrection, isFinalLead, leadName, leadTransitions } from "@folio/con
 import { Archive, ArrowRightLeft, Check, ChevronLeft, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Toast } from "../../components/shared/toast";
@@ -35,7 +35,8 @@ const progress: LeadStatus[] = ["NEW", "CONTACTED", "QUALIFIED"];
  * corrections; final leads show a read-only banner (BR-LEA-015) with the disqualification reason as text. A Qualified
  * lead offers Convert; a converted lead's banner links to the records it produced (BR-LEA-019).
  */
-export function LeadDetail() {
+/** `arrival`: how the lead arrived, given by the route (Acquisition owns it); shown under the details. */
+export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
   const workspaceId = useWorkspaceId();
   const { leadId } = useParams<{ leadId: string }>();
   const lead = useLead(workspaceId, leadId);
@@ -282,6 +283,7 @@ export function LeadDetail() {
               <Fact label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Fact>
             </dl>
           </section>
+          {arrival}
           {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "lead", id: data.id }} targetName={name} />}
           </>
         }

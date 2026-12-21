@@ -66,6 +66,18 @@ const deliveryErrors: Record<string, string> = {
   ROUTE_NOT_FOUND: "No connection holds the account it was for.",
   PROCESSING_FAILED: "Processing kept failing. Retry once the cause is fixed.",
   LEAD_NOT_FOUND: "The provider no longer has this lead.",
+  // Lead capture's outcomes (Acquisition §11), recorded on the delivery.
+  SOURCE_NOT_CONFIGURED: "Lead capture is not set up for this connection.",
+  SOURCE_NOT_ACTIVE: "Lead capture was paused or archived when it arrived.",
+  PERMISSION_MISSING: "The connection may not create leads.",
+  PAYLOAD_MISSING: "Its content was no longer kept.",
+  PAYLOAD_NOT_JSON: "It was not a JSON object.",
+  PATH_NOT_SCALAR: "A mapped field held a list or an object.",
+  LAST_NAME_MISSING: "No last name, so no lead was created.",
+  EMAIL_OR_PHONE_MISSING: "No email or phone, so no lead was created.",
+  EMAIL_INVALID: "The email address was not valid.",
+  PHONE_INVALID: "The phone number was not valid.",
+  FIELD_TOO_LONG: "A value was too long.",
 };
 export const deliveryErrorText = (code: string | null) => (code ? (deliveryErrors[code] ?? code) : null);
 

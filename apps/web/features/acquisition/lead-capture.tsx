@@ -15,6 +15,7 @@ import { acquisitionApi, type CaptureSourceDetail } from "./api";
 import { captureFailure, cleanUpText, sourceStatusLabel, targetLabel } from "./labels";
 import { MappingDialog } from "./mapping-dialog";
 import { useCaptureCommand, useConnectionSource } from "./queries";
+import { RecentSubmissions } from "./submissions";
 import { SourceDialog } from "./source-dialog";
 import { TestDialog } from "./test-panel";
 
@@ -231,6 +232,7 @@ export function LeadCaptureSection({
           </Button>
         </div>
       )}
+      {source.status !== "DRAFT" && <RecentSubmissions sourceId={source.id} zone={zone} />}
       {/* Mounted only while open, so each opening starts from what is saved; never keyed on the version, which would
           remount it on the refresh after saving, before it reports success. */}
       {dialog === "mapping" && <MappingDialog source={source} open onOpenChange={openDialog("mapping")} onDone={onDone} />}

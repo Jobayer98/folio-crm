@@ -83,6 +83,18 @@ const issueText: Record<string, string> = {
 };
 export const mappingIssueText = (code: string) => issueText[code] ?? "Check this field.";
 
+const rejectionText: Record<string, string> = {
+  PATH_NOT_SCALAR: "A mapped field held a list or an object, so no lead was created.",
+  LAST_NAME_MISSING: "No last name in the enquiry, so no lead was created.",
+  EMAIL_OR_PHONE_MISSING: "No email or phone in the enquiry, so no lead was created.",
+  EMAIL_INVALID: "The email address was not valid, so no lead was created.",
+  PHONE_INVALID: "The phone number was not valid, so no lead was created.",
+  FIELD_TOO_LONG: "A value was too long, so no lead was created.",
+  PAYLOAD_NOT_JSON: "The enquiry was not a JSON object, so no lead was created.",
+};
+/** Why a submission created no lead, in words; the codes are Acquisition §11's closed list. */
+export const rejectionReason = (code: string | null) => (code && rejectionText[code]) ?? "No lead was created.";
+
 const commandText: Record<string, string> = {
   SOURCE_EXISTS: "This connection already has lead capture. The page has been refreshed.",
   SOURCE_NOT_SUPPORTED: "This connection's forms are set up from the provider.",
