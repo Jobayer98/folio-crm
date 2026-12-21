@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](planning/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03, D53 approves the M04 wireframes and D54 lets command routes opt in to query parameters and D55 sets the form-field rules (2026-12-05). D58 (sign-up inside the invitation) is proposed and not applied (2026-12-06). D59 (contact lists show a total and numbered pages) is accepted and applied in M04-C02 (2026-12-06). D60 (one input-field table per write operation) is proposed (2026-12-06); its Customers table is applied for review. D61 (lead lists show a total and numbered pages) is accepted and applied in M04-C03 (2026-12-06). D62 (required fields for contacts and leads) is accepted by the owner and applied (2026-12-06).
+Status: D15–D17 and D24–D40 are accepted (2026-12-04); D41 to D44 are accepted (2026-12-05), and D44 accepts D01, D02, D14 and D22. The rest of D01–D12 are the proposed baseline the project is built on; D13 is in review. D18–D23 come from the design program's Phase 0 assessment ([current state](archive/current-state.md)): D20 is blocked on owner input, D22 is accepted, the rest are in review. D25–D28 come from Phase 2. D31–D37 come from Phase 4; D38 and D39 from Phase 5; D40 from Phase 6; D41 from Phase 7; D42 from Phase 8. D50 is accepted and applied (2026-12-05); D51 is proposed and not applied; D52 accepts D03, D53 approves the M04 wireframes and D54 lets command routes opt in to query parameters and D55 sets the form-field rules (2026-12-05). D58 (sign-up inside the invitation) is proposed and not applied (2026-12-06). D59 (contact lists show a total and numbered pages) is accepted and applied in M04-C02 (2026-12-06). D60 (one input-field table per write operation) is proposed (2026-12-06); its Customers table is applied for review. D61 (lead lists show a total and numbered pages) is accepted and applied in M04-C03 (2026-12-06). D62 (required fields for contacts and leads) is accepted by the owner and applied (2026-12-06).
 
 ## How to read this
 
@@ -139,7 +139,7 @@ No foreign business-table query was found in current production code. The static
 
 ## Design program decisions (Phase 0) · 2026-12-04
 
-Context for all of these: the owner's design brief of 2026-12-04 asks for a full-product architecture and specification set. The [Phase 0 assessment](planning/current-state.md) found where the brief and the current repository disagree. Each record lists the problem, alternatives, choice, trade-offs, consequences, affected modules and migration impact. None is accepted until the owner says so.
+Context for all of these: the owner's design brief of 2026-12-04 asks for a full-product architecture and specification set. The [Phase 0 assessment](archive/current-state.md) found where the brief and the current repository disagree. Each record lists the problem, alternatives, choice, trade-offs, consequences, affected modules and migration impact. None is accepted until the owner says so.
 
 ## D15 · Design program scope and depth · 2026-12-04
 
@@ -511,7 +511,7 @@ These record decisions the project has followed since the start. Writing them do
 
 ## D40 · Phase 6 consistency corrections · 2026-12-04
 
-**Choice.** All 24 findings of the [design validation report](planning/design-validation-report.md) are corrected as proposed: Leads offers `assertVisible`; Identity offers `purgeExpired`; Tenancy offers `workspaceSettings` and a delivery-only `deliveryAddress`, holds the single role-to-permission table, lists workspaces awaiting erasure to their Owners, and sends the erasure-completion email so Platform never calls Identity; `INVALID_TRANSITION` is 409 everywhere; completing a task logs no activity; unused `taskCountsFor` is removed; new criteria AC-TEN-053–057, AC-LEA-033, AC-ENG-037, AC-SAL-041; module specifications section F and G are the single sources for columns and routes; answered open items now point to their answers. No business rule changed.
+**Choice.** All 24 findings of the [design validation report](archive/design-validation-report.md) are corrected as proposed: Leads offers `assertVisible`; Identity offers `purgeExpired`; Tenancy offers `workspaceSettings` and a delivery-only `deliveryAddress`, holds the single role-to-permission table, lists workspaces awaiting erasure to their Owners, and sends the erasure-completion email so Platform never calls Identity; `INVALID_TRANSITION` is 409 everywhere; completing a task logs no activity; unused `taskCountsFor` is removed; new criteria AC-TEN-053–057, AC-LEA-033, AC-ENG-037, AC-SAL-041; module specifications section F and G are the single sources for columns and routes; answered open items now point to their answers. No business rule changed.
 
 **Status.** Accepted by the owner 2026-12-04.
 
@@ -519,7 +519,7 @@ These record decisions the project has followed since the start. Writing them do
 
 **Context.** The roadmap and chore prompts predated the module specifications. Specifications approved in Phase 4 and the Phase 6 corrections moved idempotency into M03 (W3), required early staging (D38) and specified workspace erasure (Platform §10, REQ-TEN-015) without giving it a chore.
 
-**Choice.** Adopt the revised [roadmap](MVP-IMPLEMENTATION-PLAN.md), [chore prompts](prompt.md), [traceability matrix](planning/traceability-matrix.md) and [Post-MVP roadmap](product/scope.md#post-mvp-roadmap): idempotency, rate limiter, request pipeline and bootstrap policies in M03; staging skeleton as M03-C05 (blocked on D08); daily purges as M07-C05; new M11 Customer readiness (erasure, and export only if legal review requires it) before real customers. Each acceptance criterion is owned by the first chore in which everything it tests exists. Also: R01 traces to OBJ-05; TC-ANL-006 (EXPLAIN plans) runs in M08-C04 and again in M09-C04; REQ-IDN-005 and REQ-IDN-006 are accepted without written criteria, which are added only if the behaviour changes.
+**Choice.** Adopt the revised [roadmap](implementation-plan.md), [chore prompts](implementation-plan.md), [traceability matrix](planning/traceability-matrix.md) and [Post-MVP roadmap](product/scope.md#post-mvp-roadmap): idempotency, rate limiter, request pipeline and bootstrap policies in M03; staging skeleton as M03-C05 (blocked on D08); daily purges as M07-C05; new M11 Customer readiness (erasure, and export only if legal review requires it) before real customers. Each acceptance criterion is owned by the first chore in which everything it tests exists. Also: R01 traces to OBJ-05; TC-ANL-006 (EXPLAIN plans) runs in M08-C04 and again in M09-C04; REQ-IDN-005 and REQ-IDN-006 are accepted without written criteria, which are added only if the behaviour changes.
 
 **Alternatives.** Keep the original plan and add work as found (rejected: scope hidden from estimates and review); put erasure in M10 (rejected: it waits on legal answers that must not block a demonstrable release).
 
@@ -529,7 +529,7 @@ These record decisions the project has followed since the start. Writing them do
 
 ## D42 · Phase 8 governance, final validation and design readiness · 2026-12-05
 
-**Context.** Phase 8 closes the design program: governance documents, final agent instructions, and a review from eight perspectives ([validation report part 2](planning/design-validation-report.md#part-2-reviewer-perspectives-design-program-phase-8), V-25 to V-38).
+**Context.** Phase 8 closes the design program: governance documents, final agent instructions, and a review from eight perspectives ([validation report part 2](archive/design-validation-report.md#part-2-reviewer-perspectives-design-program-phase-8), V-25 to V-38).
 
 **Choice.**
 - Adopt [change management](governance/change-management.md), [session handoff](governance/session-handoff.md) and the [readiness checklist](governance/readiness-checklist.md), and the updated AGENTS.md and CLAUDE.md.
@@ -1851,3 +1851,686 @@ No change to any business rule.
 **Affected.** `apps/api/src/auth/operator-command.ts` and its test; `infrastructure/release/` (`demo-data.mjs`, `compose.yaml`, `compose.local.yaml`, `init-env.mjs`, README); README.
 
 **Status.** Accepted under the standing approval (D84) 2026-12-18.
+
+## D104 · W1 to W4 are built before the real-customer release · 2026-12-20
+
+**Context.** The plan (D24, D41) releases the MVP, then adds M11 (erasure) before real customers, then builds waves W1 to W4 one at a time. On 2026-12-20 the owner instructed that data in and out, communication, acquisition, automation and selling are all needed for the real-customer release, and asked for a design session with a clean, scalable architecture and proper design patterns and principles.
+
+**Choice.**
+1. The target for the real-customer release becomes M10, M11 and W1 to W4. Build order stays W1, W2, W3, W4.
+2. Each module in the waves is raised from a charter (D15) to a full specification, one session per module group, each stopping for owner approval ([architecture](architecture/post-mvp-architecture.md) §11).
+3. The "Outside the product boundary" list and every item after W4 (billing, invoices, payments, support, mobile, Advanced) are unchanged.
+4. Whether a wave is released to customers when it finishes, or only after W4, stays open until the first wave is specified.
+
+**Alternatives.** Real customers after M11, then waves in the field (the previous plan, and the recommendation given to the owner on 2026-12-20). Releasing after W1 only.
+
+**Trade-offs.** A long period with no customer feedback and several extra-large items (custom fields, email sync, automation). Mitigated by spikes before commitments and one reviewed specification per session.
+
+**Affected.** [scope](product/scope.md) (roadmap and entry conditions), [design program](planning/design-program.md) (new Phase 9), [post-MVP charters](modules/post-mvp-charters.md). Nothing is applied to the approved documents until this decision is accepted.
+
+**Status.** Accepted by the owner 2026-12-20 (D115). Item 4 (release per wave or after W4) stays open.
+
+## D105 · Principal kinds: member, system, integration, automation · 2026-12-20
+
+**Context.** Audit already distinguishes `MEMBER` and `SYSTEM` actors. Integrations (API keys, connections, form intake) and automation rules will create and change records. Treating them as a member, or as an unlabelled system, would hide who acted and could exceed anyone's permissions.
+
+**Choice.** Every command runs as one of four principal kinds, each with a workspace, an identifier and a **permission ceiling**: `MEMBER` (a person, today's rules), `SYSTEM` (named platform jobs, today's rules), `INTEGRATION` (a connection or API key, ceiling set by its scopes), `AUTOMATION` (a rule, ceiling set by its author, D111). The request pipeline resolves the principal; Audit records its kind and identifier; events carry `actorKind`. Owners authorize on the principal's ceiling exactly as they do on a role today.
+
+**Alternatives.** A service account per integration modelled as a pseudo-member (pollutes member lists, seats and role logic); one generic system actor (no accountability).
+
+**Trade-offs.** A change to the actor context, the audit shape and the event envelope, applied in session S1, with migrations that only add (expand then contract).
+
+**Affected.** Tenancy actor context and pipeline, Audit actor union, event envelope, threat model.
+
+**Status.** Accepted by the owner 2026-12-20 (D115). Applied to Tenancy and Audit through session S1.
+
+## D106 · Participant registry for operations that span modules · 2026-12-20
+
+**Context.** Merge, bulk reassignment, import, timeline composition, routing and erasure all need modules above the orchestrator to take part. Erasure already solves this with purgers that register at start-up. The module registry otherwise allows only three cross-module writes in one transaction (conversion and currency lock).
+
+**Choice.** Generalize the purger registration into a **participant registry** with kinds `purge`, `merge`, `reassign`, `import`, `timeline-source` and `assignment-policy`. The lower module defines the interface; higher modules register implementations at start-up, so dependencies still point only downward. Import, merge and reassignment calls join the orchestrator's unit of work in bounded batches; they are added to the registry's list of sanctioned cross-module writes, each with its own failure behaviour.
+
+**Alternatives.** The orchestrator calling higher modules directly (dependency loops, D27); events only (loses the atomic re-pointing that merge needs); a generic bulk-write service with table access (breaks ownership, D14).
+
+**Trade-offs.** Start-up registration is implicit wiring; mitigated by a registry check that fails start-up when an expected participant is missing.
+
+**Affected.** Platform (registry), module registry (matrix and exception list), each owner's `public.ts`, architecture check.
+
+**Status.** Accepted by the owner 2026-12-20 with session S1 (D117); applied to Platform §13 and the module registry §6.
+
+## D107 · Custom field values live on the owning record; definitions live in Customization · 2026-12-20
+
+**Context.** Custom fields (CAP-040) must stay filterable, importable and reportable without breaking module ownership. The charter left value storage open (typed columns per entity or validated JSON).
+
+**Choice.** Definitions, option sets, tags and saved views belong to MOD-CFG. Values are a `custom_values` JSONB column (and a `tag_ids` array) on each owner's own table, written only by the owner after CFG validates and normalizes them. Field types are a closed list and a populated field's type never changes. The query compiler generates typed expressions from the definitions; one GIN index per owner table serves equality. Acceptance is gated by **spike S-A**: filters on 100,000 records in one workspace must stay within the M08 budget. If not, a typed side table behind the same descriptor boundary replaces the column.
+
+**Alternatives.** A typed value table per field value (EAV): better cross-tenant indexes, but CFG would write into other modules' records and need a polymorphic reference without a foreign key. A column per custom field (DDL per tenant): rejected, schema sprawl and unsafe at runtime.
+
+**Trade-offs.** Range queries on custom values may scan within a workspace; accepted for the target scale and checked by the spike.
+
+**Affected.** Customers, Leads, Sales schemas (additive columns), query compiler, Analytics descriptors, import, export.
+
+**Status.** Proposed, gated by S-A.
+
+## D108 · One meaning of a condition: the filter tree and the query compiler · 2026-12-20
+
+**Context.** Saved views, automation conditions, lead scoring, routing and scheduled selections all ask whether a record matches. A second in-memory evaluator would drift from the SQL one.
+
+**Choice.** Every condition is a filter tree compiled by the platform query compiler with the mandatory workspace and visibility conditions outside it. A Platform **condition engine** adds `id = :recordId` for single-record checks. No other rule language exists.
+
+**Alternatives.** An in-memory expression evaluator (faster for one record, a second source of truth); a scripting or expression language (executable configuration, rejected under P6).
+
+**Trade-offs.** One extra indexed query per evaluation; acceptable at the expected rule volume and measured in S9.
+
+**Affected.** Platform query compiler, Analytics, Leads (scoring), Automation, Customization (views).
+
+**Status.** Accepted by the owner 2026-12-20 with session S1 (D117); applied to Platform §19.
+
+## D109 · A blob store port is introduced in W1 · 2026-12-20
+
+**Context.** Large exports need somewhere to be written. Attachments (W2) need object storage, which the charter lists as new infrastructure with no decision.
+
+**Choice.** Platform gets a `BlobStore` port with a local-disk adapter now (single server, D08) and an S3-compatible adapter later. Keys are `workspaces/<id>/<kind>/<uuid>`, so erasure deletes one prefix. Import files are not stored (rows are staged and the file is discarded). Downloads are always authorized API calls, never bearer links. Malware scanning stays a separate port introduced with attachments.
+
+**Alternatives.** Waiting for W2 and building exports without files (caps export size); storing files in PostgreSQL (backup size and memory cost).
+
+**Trade-offs.** Disk growth on the single host until an object store is chosen; export files expire.
+
+**Affected.** Platform, Data transfer, Files, erasure order, deployment guide (volume and backup scope).
+
+**Status.** Accepted by the owner 2026-12-20 with session S1 (D117); applied to Platform §14.
+
+## D110 · Integration safety kernel · 2026-12-20
+
+**Context.** Every provider will need stored credentials, outbound calls, inbound webhooks and public endpoints. Doing each separately multiplies the attack surface.
+
+**Choice.** Four shared pieces, specified once: a **secret vault** with envelope encryption and key versions (key source open); a **safe HTTP client** as the only outbound path (HTTPS, allowlisted hosts from provider descriptors, IP checks after DNS, no cross-host redirects, size and time limits, per-provider circuit breaker); a **public endpoint guard** in front of every unauthenticated or key-authenticated entry; and an **inbound ledger** that saves every delivery first and processes it idempotently. Provider adapters cannot import an HTTP client; an architecture check enforces it. A provider is registered only with a verification note (links and date).
+
+**Alternatives.** Each module doing its own (inconsistent); a third-party integration platform (new vendor, data path and cost, and a decision for the owner).
+
+**Trade-offs.** More up-front work in W2 before the first provider works.
+
+**Affected.** MOD-INT, Platform, threat model, architecture check, deployment (secrets inventory).
+
+**Status.** Accepted by the owner 2026-12-20 with session S1 (D117); key from the environment (D115); applied to Platform §15–§17.
+
+## D111 · Automation authority and runaway control · 2026-12-20
+
+**Context.** The charter asks under whose authority an automated action runs and what limits apply.
+
+**Choice.** A rule runs as principal `AUTOMATION` (D105) with a permission ceiling set by its author at creation; only an Owner or Admin may author a rule; a rule pauses when its author is deactivated or loses the role. Actions come from a closed, registered catalogue and call owners' public commands. Events carry `causationDepth` and `originRunId`; runs stop beyond a depth limit, respect a cooldown per rule and record and a per-workspace budget, and a rule that exceeds the budget pauses with a notification. Dry run is available before activation. Limit values are proposals confirmed in the automation specification.
+
+**Alternatives.** Running as the triggering member (effects change with who clicks, and a Rep's edit could run an Admin's rule); running with full workspace power (no least privilege).
+
+**Trade-offs.** Rules cannot do more than their author could; an author leaving pauses rules until an Admin takes them over.
+
+**Affected.** MOD-AUT, Tenancy permissions, Audit, event envelope.
+
+**Status.** Proposed.
+
+## D112 · Channel-neutral conversations and privacy-first mailbox sync · 2026-12-20
+
+**Context.** Conversations start with email but must serve messaging channels later. A synced personal mailbox contains private mail that must not enter a shared CRM.
+
+**Choice.** A channel-neutral model (accounts, inboxes, conversations, append-only messages, record links) with a capability descriptor per channel. Personal mailboxes sync **matched-only**: a message is kept only when a participant is a known contact or lead, or the member shares it. Shared inboxes ingest everything into an unmatched queue. Matching never creates records silently. Messages stay separate from activities and join timelines through a registered timeline source. No provider behaviour is assumed until it is verified against official documentation (session S7).
+
+**Alternatives.** Mirroring whole mailboxes (large privacy, storage and legal exposure); email-shaped model with later channel patches.
+
+**Trade-offs.** Missing a message from an address not yet in the CRM until it is added; mitigated by an unmatched queue for shared inboxes and a manual share for personal ones.
+
+**Affected.** MOD-COM, MOD-INT, MOD-FIL, Engagement timeline (registry), threat model, glossary.
+
+**Status.** Proposed. The mailbox privacy posture needs the owner's decision ([architecture](architecture/post-mvp-architecture.md) §13, question 3).
+
+## D113 · Communication: mailbox privacy, conversation visibility, real-time signal, first channel · 2026-12-20
+
+**Context.** The owner's communication design was reviewed against the post-MVP architecture ([review](archive/communication-design-review.md)). Four of its open questions need the owner, and one of them is the open part of D112.
+
+**Choice** (owner decision, 2026-12-20).
+1. **Mailbox privacy: matched-only.** A personal mailbox keeps a message only when a participant is a known contact or lead, or the member shares the thread. Unmatched mail from a personal mailbox is discarded without being stored. Shared inboxes ingest everything into the unmatched queue. This settles the open part of D112 ([architecture](architecture/post-mvp-architecture.md) §13, question 3).
+2. **Conversation visibility: both rules.** A member sees a conversation if they are a member of its inbox, **or** if it is linked to a record they can see. Every list and read goes through one conversation scope, in the same way records use `visibilityScope`. Whether an inbox can be marked private to opt out of the second rule stays `[OPEN]` for S7.
+3. **Real-time: SSE.** Signed-in members receive Server-Sent Events carrying only "changed" signals with IDs, never record content, so visibility is rechecked on the refetch that follows. Polling stays as the fallback behind the same endpoint. This is the architectural decision for the new network boundary (AGENTS.md); the connection limits and proxy settings are set in S6 or S7. Live-chat visitors are not covered: live chat needs its own decision.
+4. **First channel: email.** W2 starts with email; the providers (for example Gmail and Microsoft) are chosen after official-documentation verification in S7. Messaging channels follow; live chat comes last. The customer-segment part of §13 question 2 stays open.
+
+**Alternatives.** Full mailbox mirror; inbox-only or record-only visibility; WebSocket; polling only; a messaging channel first.
+
+**Trade-offs.** Matched-only misses mail from people not yet in the CRM until they are added. Visibility through linked records widens who may read a thread, so a link is a sharing act and is audited. SSE adds long-lived connections that the single small host (D08, D102) must budget for.
+
+**Affected.** [Post-MVP architecture](architecture/post-mvp-architecture.md) §7.3, §7.4, §13; [communication review](archive/communication-design-review.md) §6; MOD-COM and MOD-NTF specifications (S6, S7); threat model.
+
+**Status.** Accepted (owner decision, 2026-12-20). D112 stays Proposed until S7 is accepted.
+
+## D114 · Communication: no private inboxes; leads from unknown senders only by a member · 2026-12-20
+
+**Context.** D113 left two communication questions open: whether an inbox can opt out of linked-record visibility, and whether an unknown sender creates a lead automatically ([review](archive/communication-design-review.md) C2, C3).
+
+**Choice** (owner decision, 2026-12-20).
+1. **No private inboxes.** Every inbox follows D113's two visibility rules (inbox membership, or a visible linked record). There is no flag that opts an inbox out.
+2. **A lead from an unknown sender is created only by a member.** A member chooses "Create lead" on an unmatched conversation, and Conversations calls Leads' public create command as that member, so the member's permissions, ownership rules and audit apply. Nothing creates a lead automatically from an inbound message, and Leads never consumes a Conversations event (the module registry's dependency direction).
+
+**Alternatives.** A private-inbox flag (for example for HR or legal mail); automatic leads from unknown senders, directly or through an Automation rule.
+
+**Trade-offs.** Sensitive mail cannot be kept in an inbox away from people who can see the linked record; a workspace that needs that keeps the mailbox unconnected. Unknown senders wait in the unmatched queue until a member acts.
+
+**Affected.** [Post-MVP architecture](architecture/post-mvp-architecture.md) §7.4; [communication review](archive/communication-design-review.md) §3, §6; MOD-COM specification (S7). Proposed change to the accepted [communication lifecycle](workflows/communication-lifecycle.md) charter, applied with S7 through change management: its "Matching" `[OPEN]` (auto-create lead as an option) is answered "no, member action only". A later Automation action to create leads from conversations would need a new decision.
+
+**Status.** Accepted (owner decision, 2026-12-20).
+
+## D115 · Owner accepts D104 and D105; key-encryption key from the environment · 2026-12-20
+
+**Context.** Session S1 (platform extensions) waits on D104 (W1 to W4 before real customers), D105 (principal kinds) and the key source for the secret vault ([architecture](architecture/post-mvp-architecture.md) §13, question 4).
+
+**Choice** (owner decision, 2026-12-20).
+1. D104 and D105 are accepted as written. D104 item 4 (release per wave or after W4) stays open.
+2. The secret vault's key-encryption key is held in the environment (deployment secret configuration), behind the `SecretVault` port, with a key version on every sealed record so a key service can replace it later by re-wrapping, without a schema change. The key is never in the database, in logs or in backups of the database.
+3. Post-MVP work is tracked in one short plan, [post-MVP plan](implementation-plan.md).
+
+**Alternatives.** A managed key service now (depends on hosting, D08, not chosen); one static key without versions (rotation would need downtime).
+
+**Trade-offs.** Anyone with both the environment and a database copy can read stored credentials; the deployment guide must keep the key out of the database backups' location.
+
+**Affected.** [Scope](product/scope.md) (real-customer gate, applied with S11's release plan), Tenancy actor context, Audit, event envelope, Platform (B5), [deployment](architecture/deployment.md) secrets inventory (applied with S1).
+
+**Status.** Accepted (owner decision, 2026-12-20).
+
+## D116 · Platform extensions B1–B8 specified (session S1) · 2026-12-20
+
+**Context.** D104 and D105 accepted (D115); S1 specifies the shared blocks every post-MVP module reuses ([extensions specification](archive/platform-extensions-specification.md)).
+
+**Choice** (proposed).
+1. **Principals.** `ActorContext` stays as the member variant; only commands a non-member may call accept the wider `Principal`, so existing code is untouched. A non-member's ceiling is a subset of a new **delegable** column in the permission matrix and of its creator's permissions; it never owns records; it is rechecked in every unit of work.
+2. **Audit and events.** `actor_id` plus an `actor_label` snapshot (no foreign key), so entries stay explainable after a connection or rule is deleted. Envelope gains `actorKind`, `actorId`, `causationDepth`, `originRunId`. All additive.
+3. **Participant registry** with start-up `expect` lists and topological ordering; erasure's purge order moves onto it.
+4. **Blob store** keys built only by Platform; owners keep metadata with a `PENDING → READY` pattern and a sweep.
+5. **Safe HTTP** on `node:https` with a validating `lookup` (connection pinned to the checked address); no new dependency.
+6. **Vault**: AES-256-GCM envelope encryption, data key per secret, binding in associated data, rotation by re-wrapping the data key.
+7. **Public guard**: limits before body, streamed cap, random rotatable public IDs, identical 404s, no cookies.
+8. **Inbound ledger** may hold rows without a workspace until resolved, readable only by their own ID setting.
+9. **Condition engine** is a wrapper over the query compiler, with revalidation at use.
+10. Each block is built in the chore before its first consumer (milestone M12).
+
+**Alternatives.** A pseudo-member per integration; a foreign key from audit to actors; an HTTP client package with built-in SSRF protection (new dependency); a key service now (hosting not chosen); a ledger per module.
+
+**Trade-offs.** Two principal types in signatures during the expansion; a cross-tenant-shaped ledger row before resolution (mitigated by the context-keyed policy).
+
+**Affected.** Platform, Tenancy, Audit, event catalog, threat model (TM-65 to TM-79), module registry, database design, deployment, roadmap (M12), traceability matrix. Applied only on acceptance.
+
+**Status.** Accepted by the owner 2026-12-20 (D117) and applied to the approved documents.
+
+## D117 · S1 accepted: delegable permissions, settled numbers, lead capture first · 2026-12-20
+
+**Context.** Session S1 ([extensions specification](archive/platform-extensions-specification.md), D116) left the delegable permission list and its proposed numbers for the owner. The lead-capture plan asked whether lead capture should be built before W1 (its §9, question 1).
+
+**Choice** (owner decision, 2026-12-20).
+1. **Delegable permissions.** Only `leads.create`, `leads.read`, `leads.update`, `leads.assign`, `contacts.create`, `contacts.read`, `contacts.update`, `companies.create`, `companies.read`, `companies.update`, `deals.create`, `deals.read`, `deals.update`, `activities.log`, `activities.read`, `activities.update`, `tasks.create`, `tasks.read` and `tasks.update` may be given to an integration or automation. Everything else, including any later permission, is not delegable unless its specification says so.
+2. **Numbers.** Outbound calls: 5 s connect, 15 s total by default and 30 s at most, 1 MiB response by default and 25 MiB at most. Circuit breaker: 10 failures in 60 s, 30 s open. Public endpoints: at most 1 MiB body. Inbound ledger rows: 30 days.
+3. **S1 accepted.** D106, D108, D109, D110 and D116 are accepted; S1 is applied to the Platform, Tenancy and Audit specifications, Platform criteria AC-PLT-035–051, the event catalog, the threat model (TB-P, TB-O, TM-65–79), the module registry, database design, deployment, roadmap milestone M12 and the traceability matrix. Inbound payload retention stays `[OPEN]` (W10, readiness checklist row 18); it blocks only M12-C03's expiry step.
+4. **Lead capture first.** The session order becomes S1 → S5 (integrations) → S8a (acquisition core: sources, mapping to standard lead fields, submissions, per-source assignment) → S2 → S3 → S4 → S6 → S7 → S8b (forms, public API, scoring) → S9 → S10 → S11. Build follows the same order. This changes D104 item 1's build order (W1 first); W1 to W4 are all still built before the real-customer release. Custom-field mapping waits for S2.
+
+**Alternatives.** The original order (W1 first, lead capture in W3); other delegable lists; other numbers.
+
+**Trade-offs.** Lead capture ships before custom fields, so mappings first target standard lead fields only. Integrations become the first post-MVP module, so their security work comes first too.
+
+**Affected.** [Post-MVP plan](implementation-plan.md), [post-MVP architecture](architecture/post-mvp-architecture.md) §11, [lead-capture plan](archive/lead-capture-design-review.md) §6 and §9, and the documents listed in item 3.
+
+**Status.** Accepted (owner decision, 2026-12-20).
+
+## D118 · MOD-INT integrations specified (session S5) · 2026-12-20
+
+**Context.** Lead capture comes first (D117). Integrations is its foundation: providers, connections, credentials, webhook intake and health ([specification](modules/integrations/specification.md)).
+
+**Choice** (proposed).
+1. A code registry of providers; each needs a descriptor and an official-documentation verification note (format in §15) before it can be registered, and is offered only when its app credentials are configured on the server.
+2. Connections with five states (`ACTIVE`, `ERROR`, `NEEDS_REAUTH`, `SUSPENDED`, `REVOKED`), credentials in a separate sealed table, single-flight refresh with compare-and-set.
+3. Two intake shapes: a per-connection address (custom webhook) and a per-provider address resolved through account routes, one active route per external account.
+4. A custom-webhook contract signed with HMAC-SHA256 over timestamp and body, a 5-minute window and a 24-hour rotation overlap.
+5. Integrations never interpret deliveries: they emit `delivery-received` for the consumer registered for the capability and expose provider-neutral notices.
+6. Owner and Admin only, non-delegable; a connection acts as an `INTEGRATION` principal with the capability's permissions and no read access.
+7. Settings → Integrations pages as in the mockups (`design/mockups/settings-integrations.html`, `settings-integration-detail.html`); neutral monograms until brand guidelines are checked.
+8. Milestone M13 for the INT chores; the custom webhook works end to end before any OAuth provider.
+
+**Alternatives.** One intake address per connection for every provider (fails for providers with one callback per app); credentials as columns on the connection (listing would read secret columns); the consumer parsing provider payloads (breaks P3).
+
+**Trade-offs.** Per-provider intake needs a context-keyed route lookup; one route per account blocks agencies and their clients from both connecting the same page (owner to confirm).
+
+**Affected.** New module MOD-INT; on acceptance: module registry, Tenancy permission matrix, event catalog, threat model §3g (TM-80–91), database design, deployment, roadmap M13, traceability matrix, documentation check.
+
+**Status.** Accepted by the owner 2026-12-20 (D119) and applied.
+
+## D119 · S5 accepted: integration rules and numbers · 2026-12-20
+
+**Context.** The integrations specification (D118) left five rules and three numbers for the owner.
+
+**Choice** (owner decision, 2026-12-20). All six approved as proposed:
+1. `integrations.read` and `integrations.manage` for Owner and Admin only, not delegable (BR-INT-002).
+2. One active route per external account across all workspaces; a second workspace gets `EXTERNAL_ACCOUNT_IN_USE` (BR-INT-005).
+3. Workspace connections keep working after their creator is deactivated or loses their role (BR-INT-007).
+4. Custom-webhook signatures: a 5-minute window and a 24-hour overlap after rotation (BR-INT-009).
+5. Members with `integrations.manage` may replay `FAILED` deliveries, audited (BR-INT-010).
+6. Numbers: 10 OAuth starts per member per 10 minutes; `ERROR` after 5 consecutive failures; provider queues with concurrency 2 per connection and 10 per provider.
+
+S5 is applied: criteria file, the documentation check (module code `INT`), roadmap M13 (C01–C04), traceability matrix, module registry, Tenancy permission matrix, database design, threat model §3g (TM-80–91) and deployment.
+
+**Alternatives.** Managers viewing integrations; several workspaces sharing an external account; connections pausing when their creator leaves.
+
+**Trade-offs.** An agency and its client cannot both connect the same page; the one holding it must disconnect first.
+
+**Affected.** As listed in item 6's paragraph.
+
+**Status.** Accepted (owner decision, 2026-12-20).
+
+## D120 · MOD-ACQ acquisition core specified (session S8a-1) · 2026-12-20
+
+**Context.** Lead capture first (D117); integrations accepted (D119). The core turns verified deliveries into leads ([specification](modules/acquisition/specification.md)).
+
+**Choice** (proposed).
+1. **Capture sources** per connection (and per provider form), with states `DRAFT`, `ACTIVE`, `PAUSED`, `ARCHIVED`, a lead source value from the fixed list until option sets exist, and a default owner.
+2. **Mappings** are immutable versions written in a closed grammar: dotted paths, fixed targets (lead fields, attribution, consent reference), and seven transforms. Nothing is evaluated. Activation requires a mapping that can produce a last name and an email or phone.
+3. **Submissions** record each delivery's outcome, attribution and duplicate matches, but never the submitted values. One lead at most per external submission.
+4. Leads stays the only writer of leads, through a new `createFromIntegration` command that applies every Leads rule. New system lookups (`duplicateLeadIds`, `duplicateContactIds`) return IDs only; visibility applies when they are shown.
+5. Captured leads start as `NEW` with no deal or pipeline; repeats create a new lead with recorded duplicates; an inactive default owner leaves the lead unassigned and flags the source; mapping tests store nothing.
+6. Provider adapters are split into S8a-2, each after its verification note.
+
+**Alternatives.** Storing submitted values for debugging (more personal data at rest); attaching repeats to the existing lead (a new business rule); a mapping expression language (executable configuration, P6).
+
+**Trade-offs.** A rejected submission cannot be inspected after the ledger retention ends; a repeat enquiry creates a second lead for a member to merge or archive.
+
+**Affected.** New module MOD-ACQ; proposed changes to Leads (new requirement, BR-LEA-016 amendment, `createFromIntegration`, `duplicateLeadIds`) and Customers (`duplicateContactIds`); event catalog (promotes `EVT-integrations.delivery-received.v1`); threat model §3h (TM-92–99); roadmap M13-C05 to C07.
+
+**Status.** Accepted by the owner 2026-12-20 (D121) and applied.
+
+## D121 · S8a-1 accepted: lead capture rules · 2026-12-20
+
+**Context.** The acquisition core (D120) left four rules, three numbers and changes to Leads and Customers for the owner.
+
+**Choice** (owner decision, 2026-12-20). All approved as proposed:
+1. Each capture source names a default owner (an active member) or none; if that member is inactive when a lead arrives, the lead is unassigned and the source shows `ASSIGNEE_INACTIVE` (BR-ACQ-006).
+2. A repeat enquiry from a known person creates a new lead and records up to 5 matching leads and contacts; nothing is merged (BR-ACQ-007).
+3. Captured leads start as `NEW` with no deal, pipeline or stage (BR-ACQ-008). This answers "set pipeline and stage" from the owner's design (lead-capture plan Q2).
+4. Mapping tests store nothing; real provider test leads are processed like others (BR-ACQ-011).
+5. Numbers: at most 50 mapping rules; 20 mapping tests per member per minute; 64 KiB test samples.
+6. Leads gains REQ-LEA-011, an addition to BR-LEA-016 for integration-created leads, `createFromIntegration` and `duplicateLeadIds`; Customers gains `duplicateContactIds`.
+
+S8a-1 is applied: criteria file, documentation check (module `ACQ`), roadmap M13-C05 to C07, traceability matrix, module registry, event catalog (`EVT-integrations.delivery-received.v1`), threat model §3h (TM-92–99), database design, Leads and Customers specifications.
+
+**Alternatives.** A deal per captured lead; attaching repeats to the existing lead.
+
+**Trade-offs.** Members merge or archive repeat leads by hand until merge exists (CAP-034).
+
+**Affected.** As listed above; the lead-capture plan's questions 2, 3, 5 and 6 are answered.
+
+**Status.** Accepted (owner decision, 2026-12-20).
+
+## D122 · Google Ads lead forms adapter (session S8a-2, first provider) · 2026-12-20
+
+**Context.** Lead capture first (D117). The first ad platform needs its verification note before its adapter (Integrations §15). Google's official webhook documentation was read on 2026-12-20 ([provider note](integrations/providers/google-ads-lead-forms.md)).
+
+**Choice** (proposed).
+1. Google Ads lead forms use the webhook with a shared key, set per form in Google Ads. No OAuth and no Google Ads API: the webhook carries the whole lead.
+2. A connection gives an address and a Folio-generated key (shown once, sealed, 24-hour rotation overlap), reusable across forms. The key is compared in constant time and removed from the payload before the ledger stores it.
+3. Folio answers `200 {}` after the commit and `503` when it cannot store; it never returns another `4XX` for a request with a valid key, because Google does not resend after `4XX`.
+4. `lead_id` deduplicates; `form_id` selects the source; standard column IDs get a suggested mapping; campaign, ad group, creative and click ID become attribution.
+5. Forms cannot be listed, so the first delivery from an unknown form creates a draft source and is rejected until the source is activated.
+6. Proposed for the owner: deliveries rejected only for a missing or inactive source may be replayed while the ledger keeps their payload (addition to BR-INT-010); test leads are labelled "Test lead from Google".
+
+**Alternatives.** The Google Ads API with OAuth (an API project and developer access, polling instead of instant delivery); returning `4XX` for unknown forms (Google would drop those leads).
+
+**Trade-offs.** No signature or timestamp: anyone holding the key can post leads, mitigated by rotation and lead_id deduplication. Leads sent before a form's source is active need the replay addition or a manual download from Google Ads.
+
+**Affected.** Integrations (credential purpose `webhook.shared-key`, payload redaction, always-offered providers, BR-INT-010 addition), Acquisition (`clickId` attribution, draft sources, `is_test` label), mockups.
+
+**Status.** Accepted by the owner 2026-12-20 (D123) and applied.
+
+## D123 · Google Ads adapter accepted; replay after activation; test-lead label · 2026-12-20
+
+**Context.** The Google Ads lead forms design (D122) left two choices for the owner.
+
+**Choice** (owner decision, 2026-12-20).
+1. A delivery rejected only because its source was missing or not active may be replayed once the source is active, while the ledger still holds its payload (addition to BR-INT-010). This applies to every provider connection, not only Google.
+2. Submissions record the provider's test flag, and test leads are labelled "Test lead from <provider>" on the source page and the lead's capture panel (addition to BR-ACQ-011).
+
+Applied: Integrations (always-offered providers without server credentials, `webhook.shared-key` purposes, payload redaction by adapters, BR-INT-010 addition), Acquisition (draft sources on first sight of a form, `clickId` attribution, `is_test`), the Google provider note (Approved).
+
+**Status.** Accepted (owner decision, 2026-12-20).
+
+## D124 · Meta Lead Ads adapter design · 2026-12-20
+
+**Context.** S8a-2 needs a Meta adapter. Meta delivers per app (one callback for every customer), sends only lead IDs, drops unacknowledged notices after 36 hours, and needs App Review and Business Verification before any customer can connect. Verified against Meta's official developer pages on 2026-12-20 (Graph API v27.0): [provider note](integrations/providers/meta-lead-ads.md).
+
+**Choice** (proposed).
+1. OAuth with Facebook Login for Business (`config_id`), `state` binding and a server-side code exchange; no PKCE, because Meta does not document it.
+2. One connection per chosen Page. The long-lived user token is kept sealed on the OAuth state only for the Page picker (at most 30 minutes); Folio stores only Page tokens.
+3. Per-app intake at `/hooks/p/meta-lead-ads`: the `GET` handshake with a configured verify token; `X-Hub-Signature-256` checked over the raw body; a batch is split into one ledger row per notice and routed by `page_id`.
+4. Answers fetched by `leadgen_id` with the Page token; code 190 marks the connection `NEEDS_REAUTH`; throttling retries without counting an attempt.
+5. Proposed numbers for the owner: reconciliation every 6 hours over the last 48 hours for active sources, and a backfill of up to 30 days when a source is activated.
+6. Draft sources and replay as for Google (D123); consent recorded as the checked checkbox keys only.
+7. Disconnect removes the Page subscription and deletes the Page token. A data deletion instructions URL is proposed (the owner's privacy policy, W10).
+
+**Alternatives.** One connection per Facebook login covering many Pages (one failure or route conflict affects all Pages); polling only (minutes-to-hours delay and higher rate-limit use); keeping the user token (more to protect, 60-day expiry).
+
+**Trade-offs.** Customers wait for Folio's App Review and Business Verification. Meta sends no timestamp, so replays are stopped only by `leadgen_id` deduplication. Reconciliation costs API calls against a per-Page budget.
+
+**Affected.** Integrations (batch split, pending user token, per-account connections after one login, `SUBSCRIBE_FAILED`, optional PKCE), Acquisition (consent keys, reconciliation and backfill), post-MVP plan owner task P1, mockups (Page picker).
+
+**Status.** Accepted by the owner 2026-12-20 (D125) and applied.
+
+## D125 · Meta Lead Ads adapter accepted · 2026-12-20
+
+**Context.** The Meta Lead Ads design (D124) left four choices for the owner.
+
+**Choice** (owner decision, 2026-12-20).
+1. One connection per Facebook Page.
+2. Reconciliation every 6 hours over the last 48 hours for active sources; a backfill of up to 30 days offered when a source is activated. Applies to every provider with `backfill`.
+3. Consent is recorded as the keys of the ticked consent boxes, not the wording.
+4. Data deletion through an instructions URL, not a callback.
+
+Applied: Integrations (optional PKCE, `pending_grant` on OAuth states, the account picker flow, `SUBSCRIBE_FAILED`, per-app batch split), Acquisition (consent keys, reconciliation and backfill under BR-ACQ-001), the Meta provider note (Approved).
+
+**Status.** Accepted (owner decision, 2026-12-20).
+
+## D126 · TikTok Lead Generation adapter design · 2026-12-20
+
+**Context.** S8a-2's last adapter. TikTok's Marketing API v1.3 lets a CRM partner subscribe per ad account with its own callback URL and list published lead forms, but documents no signature for lead webhooks. One authorization yields one non-expiring token for several ad accounts. Verified in a browser against TikTok's official developer portal and Help Center on 2026-12-20: [provider note](integrations/providers/tiktok-lead-generation.md).
+
+**Choice** (proposed).
+1. OAuth with the advertiser authorization URL and `state`; no PKCE (not documented). If `state` is not echoed, the adapter is not built as designed.
+2. The account picker (D125): one connection per chosen ad account (Admin access needed), routed by `advertiser_id`.
+3. Per-connection intake: each connection's subscription uses its own `/hooks/c/{publicId}` as the callback URL.
+4. Every lead is fetched through `/lead/get/` before it is used; the answers in the notice are ignored, because lead webhooks have no documented signature. A signature, if confirmed, is also required.
+5. Connections from one authorization share a grant ID: a token error marks all of them `NEEDS_REAUTH`, reauthorization fixes all, and the token is revoked only when the last one is disconnected.
+6. Forms are discovered on connect and become draft sources at once; reconciliation and backfill use lead tasks in the three data regions (D125 numbers).
+7. A **Send test lead** action through TikTok's test lead API, labelled as a test lead.
+8. Instant Form leads of ad accounts only; direct-message leads and Business Center form libraries later.
+
+**Alternatives.** Trusting the notice's answers (forgeable without a signature); one connection per authorization covering many accounts (one failure stops all, route conflicts block the whole connect); polling lead tasks only (delay, heavy downloads).
+
+**Trade-offs.** One extra API call per lead. Connections share a token, which couples their health. Customers wait for TikTok's developer app approval.
+
+**Affected.** Integrations (`grant_id`, `provider_subscription_id`, batch split for every intake, `LEAD_NOT_FOUND`), Acquisition (draft sources from discovery, Send test lead), post-MVP plan owner task, mockups (ad account picker).
+
+**Status.** Accepted by the owner 2026-12-20 (D127) and applied.
+
+## D127 · TikTok Lead Generation adapter accepted; S8a-2 complete · 2026-12-20
+
+**Context.** The TikTok design (D126) left four choices for the owner.
+
+**Choice** (owner decision, 2026-12-20).
+1. Connections from one authorization share a grant: a token failure marks all of them for reauthorization, and the token is revoked only with the last disconnect.
+2. Every lead is fetched from the provider's API before use when deliveries carry no documented signature.
+3. A Send test lead action where the provider offers a test-lead API.
+4. Instant Form leads of ad accounts only; direct-message leads and Business Center form libraries later.
+
+Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for every intake, fetch-before-use, `LEAD_NOT_FOUND`, grant-aware revocation), Acquisition (draft sources from discovery, Send test lead), the TikTok provider note (Approved). S8a (lead capture adapters) is fully specified.
+
+**Status.** Accepted (owner decision, 2026-12-20).
+
+
+## D128 · Remaining post-MVP design written in one batch, reviewed once · 2026-12-21
+
+**Context.** After S1, S5 and S8a, nine design sessions remained (S2, S3, S4, S6, S7, S8b, S9, S10, S11). Each was planned to stop for the owner's approval before the next began ([architecture §11](architecture/post-mvp-architecture.md#11-specification-program)). On 2026-12-21 the owner asked for the full product design, end to end, with every feature.
+
+**Choice** (owner decision, 2026-12-21).
+1. **Scope.** Specifications, acceptance criteria, threat-model sections, roadmap chores and traceability rows for every remaining session, and HTML mockups for every new screen, in the approved design system.
+2. **Pace.** All sessions are written in the D117 order in one batch, without stopping between them. Each session still records its own decision (D129 to D137) as **Proposed**, and the owner reviews the whole batch once. This replaces the one-session-per-approval rule for this batch only.
+3. **Open questions.** Where an owner question is still open, the recommendation already written in the owning document ([architecture §13](architecture/post-mvp-architecture.md#13-open-questions-for-the-owner), [communication review §6](archive/communication-design-review.md#6-open-questions-for-the-owner), [lead-capture plan §9](archive/lead-capture-design-review.md#9-open-questions-for-the-owner)) is applied and marked Proposed. Every applied recommendation is listed in D137 for the owner to accept or change. Questions with no recommendation, and legal questions (jurisdiction, retention, W10), stay `[OPEN]`.
+4. **Approved documents.** Changes to approved specifications (Tenancy, Customers, Leads, Acquisition, Integrations) are written into them in clearly marked "Proposed (Dnnn)" sections, so the owner can review one diff. A rejected session is removed by deleting its sections; nothing is built from a Proposed section (D15).
+5. **Spikes.** Spikes S-A (custom values), S-B (PDF engine) and S-E (malware scanner) cannot run in a design session. The specifications that depend on them are written with the spike as an entry condition of the first chore that needs it, not as a reason to stop.
+
+**Alternatives.** One session per approval (the plan until now); parallel agents per session.
+
+**Trade-offs.** A much larger single review, and later sessions build on earlier ones that are not yet accepted, so one change in review may ripple. Mitigated by the S11 consistency review at the end and by keeping every choice traceable to a recommendation.
+
+**Affected.** Every document listed in D129 to D137; [post-MVP plan](implementation-plan.md); [design program](planning/design-program.md).
+
+**Status.** Accepted (owner decision, 2026-12-21).
+
+## D129 · MOD-CFG customization specified (session S2) · 2026-12-21
+
+**Context.** Written under D128. Custom fields, pick lists, tags, saved views and lifecycle stages are the first W1 module ([specification](modules/customization/specification.md)); D107 placed values on the owning records.
+
+**Choice** (proposed).
+1. One option-set mechanism serves custom pick lists, **lead sources** (BR-LEA-012 becomes an option set seeded with the same ten values) and **lifecycle stages** (seeded Prospect, Customer, Former customer).
+2. Eleven field types; key and type never change; archive, never delete; required checked on write only.
+3. Values stored by owners in `custom_values`, validated by Customization; tags as `tag_ids`; both through the owners' own commands and audit (keys only).
+4. Saved views store a filter tree, never SQL; private, team or workspace; revalidated at use, shown as needing attention instead of applying part of a filter.
+5. Permissions `customization.manage` (Owner, Admin), `tags.manage` (Owner, Admin, Manager), `views.share` (Owner, Admin, Manager).
+6. Limits from the architecture's recommendation (§13 question 9): 100 fields per entity, 50 views per member. Tags per workspace stays `[OPEN]` (proposed 500).
+7. Spike S-A is an entry condition of M14-C04, with the typed side table as the recorded fallback.
+
+**Alternatives.** EAV value rows; a separate lifecycle field instead of an option set; field-level permissions now.
+
+**Trade-offs.** JSONB values depend on S-A for list speed; lead source becomes a runtime-validated string in the contract.
+
+**Affected.** Customization (new), Leads BR-LEA-012, Customers (lifecycle), Sales (values), Analytics (descriptors), Tenancy permissions, roadmap M14, matrix, threat model §3i, mockups `settings-customization.html`, `leads-views.html`.
+
+**Status.** Proposed. Accepting it also accepts D107 and D108.
+
+## D130 · MOD-DAT data transfer specified (session S3) · 2026-12-21
+
+**Context.** Written under D128 ([specification](modules/data-transfer/specification.md)).
+
+**Choice** (proposed).
+1. CSV import of companies, contacts and leads as a resumable process manager (upload, map, dry run, commit), through owners' registered `import` participants, as the importing member.
+2. Duplicates are **skipped, never updated** (architecture §13 question 8 recommendation). Companies are created from a column only when the importer chooses it.
+3. Limits 5 MiB and 10,000 rows (question 9 recommendation); one running job per workspace; staged cells kept 7 days after the job ends.
+4. Export of lead, contact, company and deal lists through the compiled list query, visible columns only, formulas neutralized; up to 5,000 rows streamed, larger through the Blob store, creator-only download, 7-day expiry.
+5. `data.import` and `data.export` for Owner, Admin and Manager.
+
+**Alternatives.** Update-on-match import; storing the uploaded file; bearer download links.
+
+**Trade-offs.** No update path means a second import cannot fix existing records; the maximum export size and export rate stay `[OPEN]` and block M15-C03.
+
+**Affected.** Data transfer (new), Customers and Leads (`import_job_id`, participants), Sales (export participant), roadmap M15, matrix, threat model §3j, mockups `import.html`, export dialog.
+
+**Status.** Proposed.
+
+## D131 · Merge, bulk reassignment, departments, custom roles and sharing specified (session S4) · 2026-12-21
+
+**Context.** Written under D128 as Proposed sections of the [Tenancy](modules/tenancy/specification.md#post-mvp-w1-extensions-proposed-d131-session-s4) and [Customers](modules/customers/specification.md#post-mvp-w1-extensions-proposed-d131-session-s4) specifications.
+
+**Choice** (proposed).
+1. **Merge** of contacts and companies with field-by-field resolution, B2 `merge` participants, a tombstone with `merged_into_id`, and undo within a window (question 8 recommendation; the window stays `[OPEN]`, proposed 24 hours).
+2. **Bulk reassignment** as a resumable job with B2 `reassign` participants, per-record audit with the job ID.
+3. **CAP-042 kept in W1 as its last item** (question 10 recommendation), behind an independent security review: departments group teams; custom roles choose catalogue permissions with own, team, department or all scope and never Owner-only permissions; record shares give read or edit only. Share semantics stay `[OPEN]` for the owner's confirmation.
+4. One scope description from `visibilityScope(actor)` is the only visibility logic.
+5. Permissions `members.reassign`, `departments.manage`, `roles.manage`, `records.share`, `contacts.merge`, `companies.merge`.
+
+**Alternatives.** Merge without undo; sharing through teams only; dropping CAP-042 to later.
+
+**Trade-offs.** CAP-042 is the riskiest change of W1; the review gate and the single scope description contain it.
+
+**Affected.** Tenancy, Customers, Sales, Leads and Engagement (participants), roadmap M16, matrix, threat model §3k, mockups `settings-reassign.html`, `settings-departments.html`, `contact-merge.html`, `settings-roles.html`.
+
+**Status.** Proposed. CAP-042's part also needs the independent security review before acceptance.
+
+## D132 · Files, notifications and the signal stream specified (session S6) · 2026-12-21
+
+**Context.** Written under D128 ([Files](modules/files/specification.md), [Notifications](modules/notifications/specification.md), [Platform §20](modules/platform/specification.md#20-signal-stream-b9-req-plt-028-proposed-d132)).
+
+**Choice** (proposed).
+1. Files on leads, contacts, companies, deals, messages and quotes; type from content against an allowlist without HTML or SVG; **mandatory malware scan** before any download (question 5 recommendation; the scanner is chosen by spike S-E); attachment-only downloads rechecking the parent's visibility.
+2. Notifications for a closed list of kinds from promoted events, composed at read time so a hidden record is never named; preferences per kind; mandatory kinds for integration and automation problems.
+3. The accepted real-time choice (D113) as Platform block B9: SSE signals with topic and IDs only, polling fallback, connection limits proposed and measured in M17-C01.
+
+**Alternatives.** Attachments without scanning; notification text stored at write; WebSocket.
+
+**Trade-offs.** A scanner may not fit the smallest host; file limits and notification retention stay `[OPEN]` (proposed 25 MiB, 5 GiB, 90/180 days).
+
+**Affected.** Files and Notifications (new), Platform §20, event catalog §2b, roadmap M17, matrix, threat model §3l, mockups `deal-files.html`, `notifications.html`.
+
+**Status.** Proposed.
+
+## D133 · MOD-COM conversations specified (session S7) · 2026-12-21
+
+**Context.** Written under D128 from the [communication review](archive/communication-design-review.md) and D112 to D114 ([specification](modules/conversations/specification.md)).
+
+**Choice** (proposed).
+1. Email first: personal and shared mailboxes on INT connections; matched-only storage for personal mailboxes; unmatched list for shared ones.
+2. Conversation scope = inbox members, or anyone who can see a linked record; no private inboxes.
+3. Internal notes inside conversations, never sendable (review question 7 recommendation); no IMAP/SMTP with customer-typed servers (question 6 recommendation).
+4. Sending as a state machine outside transactions; templates with a closed merge-field list; sanitized HTML in a sandboxed frame with remote images blocked.
+5. Personal connections in Integrations for any member (BR-INT-018).
+6. Gmail and Microsoft adapters each wait for their official-documentation verification note, which this batch does **not** write.
+
+**Alternatives.** Mirroring whole mailboxes; IMAP first; notes as activities.
+
+**Trade-offs.** Two adapters blocked on verification; size and history limits stay `[OPEN]` (proposed 1 MiB, 30 days).
+
+**Affected.** Conversations (new), Integrations, Customers (lookup), Engagement (timeline port), Tenancy permissions, event catalog, roadmap M18, matrix, threat model §3m, mockups `inbox.html`, `settings-inboxes.html`.
+
+**Status.** Proposed. Accepting it also accepts D112.
+
+## D134 · Web forms, the public API and lead scoring specified (session S8b) · 2026-12-21
+
+**Context.** Written under D128 as Proposed sections of [Acquisition](modules/acquisition/specification.md#s8b-extensions-proposed-d134), [Integrations](modules/integrations/specification.md#s8b-extensions-proposed-d134) and [Leads](modules/leads/specification.md#s8b-extensions-proposed-d134).
+
+**Choice** (proposed).
+1. Web forms are capture sources of kind `FORM` on a hosted, frame-restricted page; the same processing as webhooks.
+2. Spam defence by honeypot, signed time token and rate limits, with a `ChallengeVerifier` port but no provider (question 6 recommendation).
+3. Consent text is the customer's, versioned by Folio (question 7 recommendation); jurisdiction stays `[OPEN]`.
+4. API keys at most 1 year (the `api_keys` recommendation), ceiling within delegable permissions, at most 20 active per workspace (proposed); public API v1 on leads, contacts and companies, additive-only, with the deprecation period `[OPEN]`.
+5. Rule-based lead scoring with versioned models, evaluated through B8, explained per lead.
+6. A lead sources report by source and campaign.
+
+**Alternatives.** A script widget; a captcha from the start; scoring computed in the request.
+
+**Trade-offs.** Human-paced spam passes until a challenge is added; the public API promise constrains later changes.
+
+**Affected.** Acquisition, Integrations, Leads, Analytics (report), roadmap M19, matrix, threat model §3n, mockups `settings-forms.html`, `form-public.html`, `reports-sources.html`, `settings-api-keys.html`, `settings-scoring.html`.
+
+**Status.** Proposed.
+
+## D135 · MOD-AUT automation and routing specified (session S9) · 2026-12-21
+
+**Context.** Written under D128 ([specification](modules/automation/specification.md)); builds on D111.
+
+**Choice** (proposed).
+1. Rules with immutable versions, a closed trigger catalogue (events and schedules), filter-tree conditions through B8, and a closed action catalogue: create task, assign owner, add or remove tag, set custom field or lifecycle stage, add note, notify.
+2. **No stage moves and no customer email by rule** in the first release (question 11 recommendation).
+3. Authority per D111; runaway control with depth 3 (architecture proposal), a 60-second cooldown, 1,000 runs per workspace per hour and 300 per rule (proposed, to confirm); dry run; run history.
+4. 200 rules per workspace (question 9 recommendation).
+5. Lead routing (fixed, round robin, fewest open) through Leads' `assignment-policy` port, so leads are born assigned.
+
+**Alternatives.** Webhook actions; branching rules; routing as an asynchronous reassignment.
+
+**Trade-offs.** A deliberately small catalogue; run history retention `[OPEN]` (proposed 90 days).
+
+**Affected.** Automation (new), Leads, Acquisition, Tenancy (events, permissions), event catalog §2b, roadmap M20, matrix, threat model §3o, mockups `settings-automation.html`, `automation-rule.html`.
+
+**Status.** Proposed. Accepting it also accepts D111.
+
+## D136 · MOD-SOP sales operations specified (session S10) · 2026-12-21
+
+**Context.** Written under D128 ([specification](modules/sales-operations/specification.md)).
+
+**Choice** (proposed).
+1. Product catalog; quotes with snapshotted lines, per-line discounts and exact decimal money with one rounding rule (half up per line).
+2. **No tax calculation** until the jurisdiction is answered (question 7 recommendation); an optional note may state tax terms.
+3. Sent quotes are immutable; revisions are new versions; expiry is automatic.
+4. **Acceptance recorded by a member** (question 12 recommendation); view-only share links with expiry and revocation; the deal's stage is never changed by a quote.
+5. PDF rendered in the worker from a fixed template, engine chosen by spike S-B.
+6. Targets per member or team per month or quarter for won value or count, computed from deals at view time.
+
+**Alternatives.** Customer acceptance through the link; tax classes now; stored attainment.
+
+**Trade-offs.** Quote numbering may need changes once the jurisdiction is known; default validity and link margin are proposals (30 days each).
+
+**Affected.** Sales operations (new), Sales (`updateAmount`), Files, Analytics, roadmap M21, matrix, threat model §3p, mockups `products.html`, `quote-detail.html`, `targets.html`.
+
+**Status.** Proposed.
+
+## D137 · Post-MVP consistency review and release plan (session S11) · 2026-12-21
+
+**Context.** Written under D128 as the last session of the batch ([consistency review](planning/post-mvp-consistency-review.md)).
+
+**Choice** (proposed).
+1. The cross-checks in the review (contracts, foreign keys, events, permissions, threat model, traceability, roadmap order) pass; the gaps it lists are recorded, not silently fixed.
+2. Release plan: build in the D117 order (M12 to M21), then M22 release readiness; **release to real customers only after W4**, with a checkpoint at the end of each wave where the owner may choose to release earlier (architecture §13 question 1 recommendation: "decide at each wave's end").
+3. Every recommendation applied under D128 is listed in the review's §4 for the owner to accept or change, and every remaining `[OPEN]` item in its §5.
+
+**Status.** Proposed.
+
+## D138 · Expansion batch: every feature in the owner's list is designed · 2026-12-21
+
+**Context.** The owner compared Folio with a 23-module feature list (priorities P0 to P3) and asked for "all the missing features" designed end to end, with short, clear documents.
+
+**Choice** (accepted, owner's instruction).
+1. Design, as Proposed specifications with mockups, every listed feature Folio lacked: MFA (D139), billing (D140), WhatsApp and templates (D141), calendar and booking (D142), marketing (D143), support tickets (D144), invoices and payments (D145), staff performance report and outbound webhooks (D146), AI assistant (D147), website builder (D148).
+2. New capabilities: CAP-044 MFA, CAP-055 calendar and scheduling, CAP-056 outbound webhooks, CAP-066 marketing campaigns, CAP-095 staff performance report, CAP-128 website builder. CAP-054 (WhatsApp only), CAP-080, CAP-092, CAP-093, CAP-100 and CAP-120 move from catalogue to Proposed.
+3. Build order after M22, in three expansion waves: **E1** M23 MFA, M24 billing, M25 WhatsApp (the owner's P0 items); **E2** M26 calendar, M27 marketing; **E3** M28 support, M29 invoices, M30 team report and webhooks, M31 assistant, M32 sites; then M33 release readiness.
+4. Recommendation, not decided: the owner marks MFA, billing and WhatsApp as P0. If they must be in the first paid release, build M23 and M24 right after M12 (they need its vault and inbound ledger), before M14. The owner chooses.
+5. Documents use the short form: no stories section; tables first.
+
+**Status.** Accepted (owner's instruction); the specifications it lists are Proposed.
+
+## D139 · MFA with authenticator apps · 2026-12-21
+
+**Choice** (proposed). TOTP (RFC 6238) with 10 hashed recovery codes; password then code before any session; workspace Owners can require MFA. No SMS codes (SIM-swap risk), no passkeys yet. Lost device without codes needs operator recovery, `[OPEN]`.
+**Affected.** [Identity](modules/identity/specification.md#expansion-multi-factor-authentication-proposed-d139), Tenancy setting, M23, threat model §3q, mockup `account-security.html`.
+**Status.** Proposed.
+
+## D140 · Billing through a hosted payment provider · 2026-12-21
+
+**Choice** (proposed). New module MOD-BIL. Plans with entitlements from a closed key list; provider-hosted checkout and portal (recommended Stripe Billing); webhooks through the inbound ledger; trial, grace, then read-only lock, never deletion. Lower modules read limits through a Platform `entitlements` port, so they never depend on Billing. Prices, limits, trial and grace lengths are `[OPEN]`.
+**Affected.** [Billing](modules/billing/specification.md), Platform (port), M24, threat model §3r, mockup `settings-billing.html`.
+**Status.** Proposed.
+
+## D141 · WhatsApp as the first messaging channel · 2026-12-21
+
+**Choice** (proposed). WhatsApp Business Platform (Cloud API) adapter inside Conversations; 24-hour window enforced; templates written in Folio and approved by Meta; consent per person and channel owned by Conversations and used by Marketing. Messenger and live chat stay out. Needs a verification note and Meta business verification.
+**Affected.** [Conversations](modules/conversations/specification.md#expansion-whatsapp-channel-and-templates-proposed-d141), M25, threat model §3s, mockups `inbox-whatsapp.html`, `settings-templates.html`.
+**Status.** Proposed.
+
+## D142 · Calendar, calendar sync and booking pages · 2026-12-21
+
+**Choice** (proposed). New module MOD-CAL. Meetings with one linked record; Google and Microsoft calendar push with free/busy read only (same privacy line as D113); booking pages per member or team; completed meetings log an activity.
+**Affected.** [Calendar](modules/calendar/specification.md), M26, threat model §3t, mockups `calendar.html`, `booking-public.html`.
+**Status.** Proposed.
+
+## D143 · Marketing campaigns through an email service provider · 2026-12-21
+
+**Choice** (proposed). New module MOD-MKT. Segments through the condition engine; email and WhatsApp campaigns only to subscribed people; mandatory unsubscribe and postal address; suppression; click tracking without open pixels; sending through a provider on a separate domain. Whether "unknown" consent may receive email is `[OPEN]` (jurisdiction).
+**Affected.** [Marketing](modules/marketing/specification.md), scope (bulk email via provider only), M27, threat model §3u, mockups `campaigns.html`, `campaign-editor.html`.
+**Status.** Proposed.
+
+## D144 · Support tickets with SLA targets · 2026-12-21
+
+**Choice** (proposed). New module MOD-SUP. Tickets from conversations, by hand or from a support inbox; five states; SLA targets per priority in business hours; warnings at 80% and breach. No customer portal or surveys.
+**Affected.** [Support](modules/support/specification.md), M28, threat model §3v, mockup `tickets.html`.
+**Status.** Proposed.
+
+## D145 · Invoices and payment links · 2026-12-21
+
+**Choice** (proposed). Invoices from accepted quotes in Sales operations; gap-free numbers at issue; void instead of edit; manual payments and provider payment links on the workspace's own account. No tax until the jurisdiction answer, which blocks M29.
+**Affected.** [Sales operations](modules/sales-operations/specification.md#expansion-invoices-and-payments-proposed-d145), M29, threat model §3w, mockup `invoice-detail.html`.
+**Status.** Proposed.
+
+## D146 · Team report and outbound webhooks · 2026-12-21
+
+**Choice** (proposed). A team performance report in Analytics with written definitions and role scope; signed outbound webhooks for a closed event list in Integrations, so Zapier and Make can connect. No marketplace.
+**Affected.** [Analytics](modules/analytics/specification.md#expansion-staff-performance-report-proposed-d146), [Integrations](modules/integrations/specification.md#expansion-outbound-webhooks-proposed-d146), M30, threat model §3w, mockups `reports-team.html`, `settings-webhooks.html`.
+**Status.** Proposed.
+
+## D147 · AI assistant with confirmed actions · 2026-12-21
+
+**Choice** (proposed). New module MOD-AIA, off by default. Summaries, reply drafts, next steps; actions from a closed list run only after the member confirms each, as that member. Context only from what the member can see; no content stored. Recommended provider Anthropic Claude; zero-retention terms `[OPEN]` before release.
+**Affected.** [Assistant](modules/assistant/specification.md), M31, threat model §3x, mockup `deal-assistant.html`.
+**Status.** Proposed.
+
+## D148 · Website builder from fixed blocks · 2026-12-21
+
+**Choice** (proposed). New module MOD-SIT. Landing pages from a closed block list, no custom code; static publish on a separate cookie-less origin; forms and booking embedded; custom domains by DNS proof; cookie-free daily visit counts; funnels up to 5 steps. Pages domain and TLS depend on hosting (D08).
+**Affected.** [Sites](modules/sites/specification.md), M32, threat model §3x, mockups `sites.html`, `site-editor.html`.
+**Status.** Proposed.
+
+## D149 · Billing right after M12; one implementation plan · 2026-12-21
+
+**Context.** The owner asked to move billing right after M12 and to keep one unified implementation plan in `docs/`.
+
+**Choice** (accepted, owner's instruction).
+1. Billing (M24) is built right after M12, before lead capture (M13). It needs only the MVP and M12 (vault, inbound ledger, safe HTTP). Its banners come from the billing state, not Notifications. M13 now waits for M24, and M25 waits for M23 instead.
+2. Milestone IDs stay unchanged, because hundreds of references use them. The build order is the table in the plan, not the number.
+3. [implementation-plan.md](implementation-plan.md) replaces `MVP-IMPLEMENTATION-PLAN.md`, `prompt.md` and `planning/post-mvp-plan.md`. Finished design reviews move to [archive/](archive/README.md).
+
+**Supersedes.** D138 item 4 (the recommendation on MFA and billing order).
+**Status.** Accepted.

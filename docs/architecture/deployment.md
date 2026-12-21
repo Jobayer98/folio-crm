@@ -60,6 +60,9 @@ All configuration comes from environment variables validated at start-up by `pac
 | `API_RATE_LIMIT_PER_MINUTE` | API | Optional. Requests per user per minute; 300 when not set (D95) |
 | `MAIL_TRANSPORT` | API, worker | `smtp` in production; `mailpit` (default) is local only |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Worker | The provider (D11, D88). Port 587 uses STARTTLS, 465 TLS; unencrypted is refused in production |
+| `SECRET_KEYS`, `SECRET_KEY_CURRENT` | API, worker | From M12-C04 (D115, Platform §16): `version:base64` keys of 32 bytes and the version used to seal. Never stored in the database or with its backups; production refuses to start without them |
+| `BLOB_DIR` | API, worker | From M12-C06 (Platform §14): absolute path of the file store, outside the repository and web root |
+| Provider app credentials (from M13, D119) | API, worker | One set per provider, named in its descriptor's `appConfig` and its verification note. A provider without them is not offered |
 | Backup encryption public key; storage credentials | Backup job | Private key kept off the server |
 
 Secrets live in a root-only environment file on the server (mode 600), never in git, images or logs. Rotation: change the value, restart the affected service, and record the date; database passwords are rotated with `ALTER ROLE` before restarting. Development fixtures (`.env.example`) never contain production values.
@@ -92,6 +95,7 @@ Secrets live in a root-only environment file on the server (mode 600), never in 
 | Where | Off-site storage chosen with D08 |
 | Retention | 30 days (requirements), then deleted |
 | Erasure ledger | External append-only copy stored with the backups (Platform §10) |
+| Files (from M12-C06) | `BLOB_DIR` is backed up with the database dump. The secret keys (`SECRET_KEYS`) are kept apart from the backup location (D115) |
 | Targets | RPO 24 hours, RTO 2 hours (requirements) |
 
 **Restore procedure.** (1) Provision or clean the server; (2) restore the latest good dump with the migration role; (3) run pending migrations if restoring onto newer code; (4) **run `erasure:reapply` from the external ledger copy (mandatory, D25)**; (5) start the worker so reconciliation re-queues pending events; (6) start API and web; (7) smoke tests; (8) record timings against the RTO. A restore drill runs before launch and then monthly (*proposed, accepted with D39*), with results in the review log.

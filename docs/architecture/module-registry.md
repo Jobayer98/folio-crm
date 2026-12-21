@@ -28,20 +28,24 @@ Post-MVP and Advanced modules (charter depth only, D15). Codes are reserved now.
 
 | Code | Module | Capabilities | Will own (candidate) | Depends on |
 |---|---|---|---|---|
-| MOD-DAT | Data transfer | CAP-030 import, CAP-031 export | Import and export jobs, files | Owners' public commands and queries, PLT |
-| MOD-CFG | Customization | CAP-040 custom fields, CAP-041 saved views, CAP-033 tags | Field definitions, values, views, tags | TEN, owners via registry |
-| MOD-FIL | Files | CAP-035 attachments | File metadata; object storage | TEN, owners |
-| MOD-NTF | Notifications | CAP-036 in-app notifications | Notifications, preferences | TEN, events |
-| MOD-INT | Integrations | CAP-050 platform, CAP-062 API keys | Connections, encrypted credentials, webhook intake | TEN, PLT |
-| MOD-COM | Conversations | CAP-051–CAP-054 | Communication accounts, inboxes, conversations, messages | INT, TEN, CUS, LEA |
-| MOD-ACQ | Acquisition | CAP-060, CAP-061, CAP-063, CAP-064 | Forms, mappings, sources, campaigns | INT, LEA, CFG |
-| MOD-AUT | Automation | CAP-070, CAP-071 | Rules, runs | Events, owners' public commands |
-| MOD-BIL | Billing | CAP-080 | Plans, subscriptions, entitlements | TEN, INT |
-| MOD-SOP | Sales operations | CAP-090–CAP-094 | Catalog, quotes, invoices, targets | SAL, CUS, FIL |
-| MOD-SUP | Support | CAP-100 | Tickets | COM, CUS |
+| MOD-DAT | Data transfer | CAP-030 import, CAP-031 export | Proposed (D130): `apps/api/src/data-transfer`; owns `import_jobs`, `import_rows`, `export_jobs`, export files ([specification](../modules/data-transfer/specification.md)) | ANL, CFG, TEN, AUD, PLT; owners through B2 `import` and `export` participants |
+| MOD-CFG | Customization | CAP-040 custom fields, CAP-041 saved views, CAP-033 tags | Proposed (D129): `apps/api/src/customization`; owns `option_sets`, `option_set_options`, `custom_field_definitions`, `tags`, `saved_views`, `member_view_defaults`; values stay on owners (D107) ([specification](../modules/customization/specification.md)) | TEN, AUD, PLT. Called by CUS, LEA, SAL, ANL; calls none of them |
+| MOD-FIL | Files | CAP-035 attachments | Proposed (D132): `apps/api/src/files`; owns `files` and Blob store objects ([specification](../modules/files/specification.md)) | CUS, LEA, SAL (`assertVisible`), TEN, AUD, PLT; COM and SOP through B2 `file-parent` |
+| MOD-NTF | Notifications | CAP-036 in-app notifications | Proposed (D132): `apps/api/src/notifications`; owns `notifications`, `notification_preferences` ([specification](../modules/notifications/specification.md)) | Events; B2 `notification-subject`; TEN, PLT §20 |
+| MOD-INT | Integrations | CAP-050 platform, CAP-062 API keys | Specified (D119): `apps/api/src/integrations`; owns `integration_connections`, `integration_credentials`, `integration_account_routes`, `integration_oauth_states`, `integration_sync_runs`, `api_keys` ([specification](../modules/integrations/specification.md)) | TEN, AUD, PLT |
+| MOD-COM | Conversations | CAP-051–CAP-054 | Proposed (D133): `apps/api/src/communication`; owns channel accounts, inboxes, conversations, messages, templates and sync states ([specification](../modules/conversations/specification.md)) | INT, FIL, LEA, CUS, ENG (timeline port), CFG, TEN, AUD, PLT |
+| MOD-ACQ | Acquisition | CAP-060, CAP-061, CAP-063, CAP-064 | Core specified (D121): `apps/api/src/acquisition`; owns `capture_sources`, `capture_field_mappings`, `lead_submissions` ([specification](../modules/acquisition/specification.md)); forms (`capture_forms`, `capture_form_versions`) and the lead sources report proposed (D134) | INT, LEA, CUS, TEN, AUD, PLT; CFG from S2 |
+| MOD-AUT | Automation | CAP-070, CAP-071 | Proposed (D135): `apps/api/src/automation`; owns rules, versions, runs, steps, schedule marks, routing rules and states ([specification](../modules/automation/specification.md)) | Events; owners public commands; NTF, COM, ACQ, LEA, SAL, CUS, ENG, CFG, TEN, AUD, PLT |
+| MOD-BIL | Billing | CAP-080 | Proposed (D140): `apps/api/src/billing`; owns `billing_plans`, `subscriptions`, `usage_meters`, `billing_events` ([specification](../modules/billing/specification.md)) | TEN, PLT; implements the Platform `entitlements` port; built right after M12 (D149) |
+| MOD-SOP | Sales operations | CAP-090–CAP-094 | Proposed (D136): `apps/api/src/sales-operations`; owns `products`, `quotes`, `quote_lines`, `quote_share_links`, `quote_number_sequences`, `sales_targets` ([specification](../modules/sales-operations/specification.md)); invoices stay after W4 | SAL, CUS, FIL, ANL, TEN, AUD, PLT |
+| MOD-SUP | Support | CAP-100 | Proposed (D144): `apps/api/src/support`; owns `tickets`, `ticket_events`, `sla_policies`, `business_hours` ([specification](../modules/support/specification.md)) | COM, CUS, CFG, NTF, PLT |
+| MOD-CAL | Calendar | CAP-055 | Proposed (D142): `apps/api/src/calendar`; owns meetings, attendees, availability, booking pages, calendar links, busy blocks ([specification](../modules/calendar/specification.md)) | ENG, LEA, CUS, INT, NTF, PLT |
+| MOD-MKT | Marketing | CAP-066 | Proposed (D143): `apps/api/src/marketing`; owns segments, campaigns, recipients, links, suppressions ([specification](../modules/marketing/specification.md)) | COM, CUS, LEA, CFG, PLT |
+| MOD-AIA | Assistant | CAP-120 | Proposed (D147): `apps/api/src/assistant`; owns `assistant_settings`, `assistant_requests` ([specification](../modules/assistant/specification.md)) | Public reads and commands of LEA, CUS, SAL, ENG, COM, SUP, CAL, CFG; PLT |
+| MOD-SIT | Sites | CAP-128 | Proposed (D148): `apps/api/src/sites`; owns sites, pages, versions, assets, domains, funnels, daily visits ([specification](../modules/sites/specification.md)) | ACQ, CAL, FIL, PLT |
 | MOD-OPS | Operator console | CAP-037 | Operator accounts and actions | TEN, AUD |
 
-Extensions inside existing modules: departments, custom roles and sharing (CAP-042) in TEN; merge (CAP-034) and lifecycle stages (CAP-101) in CUS; rule-based scoring (CAP-065) in LEA; usage analytics (CAP-038) in ANL or OPS, decided in its charter.
+Extensions inside existing modules: departments, custom roles, sharing (CAP-042) and bulk reassignment (CAP-043) in TEN, proposed D131; merge (CAP-034) in CUS, proposed D131; lifecycle stages (CAP-101) as a CFG option set used by CUS, proposed D129; rule-based scoring (CAP-065) in LEA, proposed D134; the signal stream (B9) in PLT, proposed D132; usage analytics (CAP-038) in ANL or OPS, decided in its charter. Expansion (D138): MFA in IDN (D139); WhatsApp and channel consent in COM (D141); invoices and payments in SOP (D145); team report in ANL and outbound webhooks in INT (D146).
 
 ## 2. Dependency order (MVP)
 
@@ -124,3 +128,7 @@ Rows 6, 7 and 9 are the only cross-module writes in one transaction. Any new one
 - In-process contracts (`public.ts`) change with their callers in the same change. Breaking changes are allowed but must update every caller and its tests together.
 - Events are versioned (`.v1`). A new incompatible version runs alongside the old one until queued old events are drained ([event catalog](event-catalog.md)).
 - HTTP contracts follow D13 and the [OpenAPI workflow](../openapi/README.md).
+
+## 6. Participant kinds (D106, from M12)
+
+A lower module defines a kind; higher modules register implementations at start-up ([Platform §13](../modules/platform/specification.md#13-participant-registry-b2-req-plt-021)). Dependencies still point downward. Kinds accepted so far: `purge` (PLT), `principal-resolver` (TEN), `sealed-secret-holder` (PLT). Kinds named for later sessions: `merge` (CUS), `reassign` (TEN), `import` (DAT), `timeline-source` (ENG), `assignment-policy` (LEA). A kind whose participants join the caller's unit of work (merge, reassign, import) is added to the list of sanctioned cross-module writes under §3, with its failure behaviour, when its session is accepted.

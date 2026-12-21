@@ -1,8 +1,8 @@
 # Traceability matrix
 
-Status: Approved 2026-12-05 (D41), design program Phase 7. Criteria, test and chore columns are derived by script from the module criteria files and the chore lines in [prompt.md](../prompt.md), then reviewed; objective and parent columns are maintained by hand. Re-check with `pnpm docs:check` after any specification or chore change.
+Status: Approved 2026-12-05 (D41), design program Phase 7. Criteria, test and chore columns are derived by script from the module criteria files and the chore lines in [implementation plan](../implementation-plan.md), then reviewed; objective and parent columns are maintained by hand. Re-check with `pnpm docs:check` after any specification or chore change.
 Purpose: show, for every MVP requirement, why it exists (objective), how it is proven (acceptance criteria and tests) and when it is built (chore), and expose anything that breaks the chain.
-Depends on: [vision](../product/vision.md) (`OBJ-*`), [requirements](../requirements.md) (`R*`), [scope](../product/scope.md) (`CAP-*`), [module specifications](../modules/README.md) (`REQ-*`, `AC-*`, `TC-*`), [revised roadmap](../MVP-IMPLEMENTATION-PLAN.md) (chores), [testing](../testing.md#traceability) (how tests carry IDs).
+Depends on: [vision](../product/vision.md) (`OBJ-*`), [requirements](../requirements.md) (`R*`), [scope](../product/scope.md) (`CAP-*`), [module specifications](../modules/README.md) (`REQ-*`, `AC-*`, `TC-*`), [revised roadmap](../implementation-plan.md) (chores), [testing](../testing.md#traceability) (how tests carry IDs).
 Authoritative for: the links between these IDs. Each ID is defined in its own document.
 
 ## In plain terms
@@ -22,7 +22,7 @@ Every feature traces back to a business objective and forward to the tests that 
 
 ## 2. Module requirements to criteria, chores and tests
 
-**Chore** lists every chore whose owned criteria verify the requirement, plus chores that build part of it without owning a criterion (audit entries written by each mutating chore, for example). A criterion is owned by the first chore in which everything it tests exists ([prompt.md](../prompt.md#how-to-read-the-chore-lines)).
+**Chore** lists every chore whose owned criteria verify the requirement, plus chores that build part of it without owning a criterion (audit entries written by each mutating chore, for example). A criterion is owned by the first chore in which everything it tests exists ([implementation plan](../implementation-plan.md#how-to-read-the-chore-lines)).
 
 ### Identity
 
@@ -87,6 +87,14 @@ Every feature traces back to a business objective and forward to the tests that 
 | REQ-PLT-012 | Supporting | Supporting (OBJ-05, OBJ-06) | AC-PLT-026 | M07-C05 | TC-PLT-010 |
 | REQ-PLT-013 | Supporting | Supporting (OBJ-05, OBJ-06) | AC-PLT-027–034 | M11-C02 | TC-PLT-012 |
 | REQ-PLT-014 | Supporting | Supporting (OBJ-05, OBJ-06) | Elsewhere: AC-ANL-003–006, AC-ANL-012 | M08-C01 | See criteria |
+| REQ-PLT-020 | Supporting | Supporting (OBJ-05, OBJ-06) | AC-PLT-035–037 | M12-C01 | TC-PLT-013 |
+| REQ-PLT-021 | Supporting | Supporting (OBJ-05, OBJ-06) | AC-PLT-038 | M12-C02 | TC-PLT-014 |
+| REQ-PLT-022 | Supporting | Supporting (OBJ-05, OBJ-06) | AC-PLT-039–040 | M12-C06 | TC-PLT-015 |
+| REQ-PLT-023 | Supporting | Supporting (OBJ-05, OBJ-06) | AC-PLT-041–043 | M12-C05 | TC-PLT-016 |
+| REQ-PLT-024 | Supporting | Supporting (OBJ-05, OBJ-06) | AC-PLT-044–045 | M12-C04 | TC-PLT-017 |
+| REQ-PLT-025 | Supporting | Supporting (OBJ-05, OBJ-06) | AC-PLT-046–047 | M12-C03 | TC-PLT-018 |
+| REQ-PLT-026 | Supporting | Supporting (OBJ-05, OBJ-06) | AC-PLT-048–050 | M12-C03 | TC-PLT-019 |
+| REQ-PLT-027 | Supporting | Supporting (OBJ-05, OBJ-06) | AC-PLT-051 | M12-C07 | TC-PLT-020 |
 
 ### Customers
 
@@ -116,6 +124,7 @@ Every feature traces back to a business objective and forward to the tests that 
 | REQ-LEA-008 | R06 | OBJ-02 | AC-LEA-015, AC-LEA-019–030, AC-LEA-034–035 | M05-C03 | TC-LEA-004, TC-LEA-006–007 |
 | REQ-LEA-009 | R14 | OBJ-05 | AC-LEA-032 | M04-C03; M05-C03 | TC-LEA-002 |
 | REQ-LEA-010 | R09 | OBJ-03 | Elsewhere: AC-ENG-008 | M06-C02 | TC-ENG-002 (`timeline.test.mjs`) |
+| REQ-LEA-011 | CAP-061 | Post-MVP (D104) | Elsewhere: AC-ACQ-006, AC-ACQ-010 | M13-C05, C07 | TC-ACQ-004–005 |
 
 ### Sales
 
@@ -162,9 +171,290 @@ Every feature traces back to a business objective and forward to the tests that 
 | REQ-ANL-006 | R13 | OBJ-04 | AC-ANL-027–030 | M08-C04 | TC-ANL-005, TC-ANL-007 |
 | REQ-ANL-007 | R12, R13 | OBJ-04 | AC-ANL-010–011, AC-ANL-024–025 | M08-C01, C02, C03, C04 | TC-ANL-002, TC-ANL-005 |
 
+### Integrations (post-MVP)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-INT-001 | CAP-050 | Post-MVP (D104) | AC-INT-003 | M13-C01 | TC-INT-002 |
+| REQ-INT-002 | CAP-050 | Post-MVP (D104) | AC-INT-001–002, 011 | M13-C01, C02, C03 | TC-INT-001, 007, 009 |
+| REQ-INT-003 | CAP-050 | Post-MVP (D104) | AC-INT-004–006 | M13-C03 | TC-INT-002 |
+| REQ-INT-004 | CAP-050 | Post-MVP (D104) | AC-INT-007, 010 | M13-C02 | TC-INT-003 |
+| REQ-INT-005 | CAP-050 | Post-MVP (D104) | AC-INT-008, 014 | M13-C03 | TC-INT-005 |
+| REQ-INT-006 | CAP-050 | Post-MVP (D104) | AC-INT-009, 012–013 | M13-C02, C03 | TC-INT-003–004 |
+| REQ-INT-007 | CAP-050 | Post-MVP (D104) | AC-INT-016–017 | M13-C02, C03 | TC-INT-006 |
+| REQ-INT-008 | CAP-050 | Post-MVP (D104) | AC-INT-015, 018, 021 | M13-C01, C04 | TC-INT-006–007, 009 |
+| REQ-INT-009 | CAP-050 | Post-MVP (D104) | AC-INT-019 | M13-C04 | TC-INT-008 |
+| REQ-INT-010 | CAP-050 | Post-MVP (D104) | AC-INT-022–024 | M19-C01 | TC-INT-010–011 |
+| REQ-INT-011 | CAP-050 | Post-MVP (D104) | AC-INT-020 | M13-C04 | TC-INT-007 |
+
+### Acquisition (post-MVP)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-ACQ-001 | CAP-061 | Post-MVP (D104) | AC-ACQ-001–002, 012, 015 | M13-C06, C07 | TC-ACQ-001, 004, 006 |
+| REQ-ACQ-002 | CAP-061 | Post-MVP (D104) | AC-ACQ-003–004, 013 | M13-C06 | TC-ACQ-002–003 |
+| REQ-ACQ-003 | CAP-061 | Post-MVP (D104) | AC-ACQ-005 | M13-C06 | TC-ACQ-003 |
+| REQ-ACQ-004 | CAP-061 | Post-MVP (D104) | AC-ACQ-006, 008 | M13-C07 | TC-ACQ-004, 007 |
+| REQ-ACQ-005 | CAP-061 | Post-MVP (D104) | AC-ACQ-007 | M13-C07 | TC-ACQ-004 |
+| REQ-ACQ-006 | CAP-061 | Post-MVP (D104) | AC-ACQ-009 | M13-C07 | TC-ACQ-004 |
+| REQ-ACQ-007 | CAP-061 | Post-MVP (D104) | AC-ACQ-010 | M13-C07 | TC-ACQ-005 |
+| REQ-ACQ-008 | CAP-061 | Post-MVP (D104) | AC-ACQ-011 | M13-C07 | TC-ACQ-005–006 |
+| REQ-ACQ-009 | CAP-061 | Post-MVP (D104) | AC-ACQ-014 | M13-C07 | TC-ACQ-004 |
+
+Proposed rows (D128 to D137): every row below belongs to a specification that is not yet accepted.
+
+### Customization (post-MVP, proposed D129)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-CFG-001 | CAP-040 | Post-MVP (D104) | AC-CFG-001–003 | M14-C01 | TC-CFG-001 |
+| REQ-CFG-002 | CAP-040 | Post-MVP (D104) | AC-CFG-004–005 | M14-C02 | TC-CFG-002 |
+| REQ-CFG-003 | CAP-040 | Post-MVP (D104) | AC-CFG-006–008 | M14-C03 | TC-CFG-003–004 |
+| REQ-CFG-004 | CAP-040 | Post-MVP (D104) | AC-CFG-009, 020 | M14-C04 | TC-CFG-005, 008 |
+| REQ-CFG-005 | CAP-033 | Post-MVP (D104) | AC-CFG-010 | M14-C05 | TC-CFG-004 |
+| REQ-CFG-006 | CAP-041 | Post-MVP (D104) | AC-CFG-011–013, 015 | M14-C06 | TC-CFG-006 |
+| REQ-CFG-007 | CAP-041 | Post-MVP (D104) | AC-CFG-014 | M14-C06 | TC-CFG-006 |
+| REQ-CFG-008 | CAP-101 | Post-MVP (D104) | AC-CFG-016 | M14-C01 | TC-CFG-004 |
+| REQ-CFG-009 | CAP-040 | Post-MVP (D104) | AC-CFG-017 | M14-C01 | TC-CFG-004 |
+| REQ-CFG-010 | CAP-040 | Post-MVP (D104) | AC-CFG-018–019 | M14-C02, C06 | TC-CFG-007 |
+| REQ-CFG-011 | CAP-040 | Post-MVP (D104) | AC-CFG-021 | M14-C06 | TC-CFG-002 |
+
+### Data transfer (post-MVP, proposed D130)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-DAT-001 | CAP-030 | Post-MVP (D104) | AC-DAT-001–003 | M15-C01 | TC-DAT-001–002 |
+| REQ-DAT-002 | CAP-030 | Post-MVP (D104) | AC-DAT-004, 017 | M15-C01 | TC-DAT-002, 006 |
+| REQ-DAT-003 | CAP-030 | Post-MVP (D104) | AC-DAT-005–006 | M15-C02 | TC-DAT-003 |
+| REQ-DAT-004 | CAP-030 | Post-MVP (D104) | AC-DAT-008–010 | M15-C02 | TC-DAT-003 |
+| REQ-DAT-005 | CAP-030 | Post-MVP (D104) | AC-DAT-007 | M15-C02 | TC-DAT-003 |
+| REQ-DAT-006 | CAP-030 | Post-MVP (D104) | AC-DAT-011, 018 | M15-C02 | TC-DAT-003, 005–006 |
+| REQ-DAT-007 | CAP-030 | Post-MVP (D104) | AC-DAT-008 | M15-C02 | TC-DAT-003 |
+| REQ-DAT-008 | CAP-031 | Post-MVP (D104) | AC-DAT-012, 019 | M15-C03 | TC-DAT-004, 006 |
+| REQ-DAT-009 | CAP-031 | Post-MVP (D104) | AC-DAT-013, 015 | M15-C03 | TC-DAT-004 |
+| REQ-DAT-010 | CAP-031 | Post-MVP (D104) | AC-DAT-014, 016 | M15-C03 | TC-DAT-001, 004 |
+| REQ-DAT-011 | CAP-030 | Post-MVP (D104) | AC-DAT-020 | M15-C03 | TC-DAT-005 |
+
+### Tenancy and Customers W1 extensions (post-MVP, proposed D131)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-TEN-016 | CAP-043 | Post-MVP (D104) | AC-TEN-058–060 | M16-C01 | TC-TEN-011 |
+| REQ-TEN-017 | CAP-043 | Post-MVP (D104) | AC-TEN-061–062, 071 | M16-C01 | TC-TEN-011, 015 |
+| REQ-TEN-018 | CAP-042 | Post-MVP (D104) | AC-TEN-063 | M16-C03 | TC-TEN-012 |
+| REQ-TEN-019 | CAP-042 | Post-MVP (D104) | AC-TEN-064–065, 069 | M16-C04 | TC-TEN-013, 015 |
+| REQ-TEN-020 | CAP-042 | Post-MVP (D104) | AC-TEN-066–067, 070 | M16-C05 | TC-TEN-014–015 |
+| REQ-TEN-021 | CAP-042 | Post-MVP (D104) | AC-TEN-068 | M16-C03 | TC-TEN-014 |
+| REQ-CUS-010 | CAP-034 | Post-MVP (D104) | AC-CUS-033–034, 039 | M16-C02 | TC-CUS-009–010 |
+| REQ-CUS-011 | CAP-034 | Post-MVP (D104) | AC-CUS-035–036 | M16-C02 | TC-CUS-009 |
+| REQ-CUS-012 | CAP-034 | Post-MVP (D104) | AC-CUS-037 | M16-C02 | TC-CUS-009 |
+| REQ-CUS-013 | CAP-034 | Post-MVP (D104) | AC-CUS-038 | M16-C02 | TC-CUS-009 |
+
+### Platform signal stream, Files and Notifications (post-MVP, proposed D132)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-PLT-028 | CAP-036 | Post-MVP (D104) | AC-PLT-052–054 | M17-C01 | TC-PLT-021 |
+| REQ-FIL-001 | CAP-035 | Post-MVP (D104) | AC-FIL-001–003 | M17-C02 | TC-FIL-001–002 |
+| REQ-FIL-002 | CAP-035 | Post-MVP (D104) | AC-FIL-004, 008 | M17-C02 | TC-FIL-002 |
+| REQ-FIL-003 | CAP-035 | Post-MVP (D104) | AC-FIL-005–006 | M17-C02 | TC-FIL-003 |
+| REQ-FIL-004 | CAP-035 | Post-MVP (D104) | AC-FIL-007, 010 | M17-C02 | TC-FIL-003–004 |
+| REQ-FIL-005 | CAP-035 | Post-MVP (D104) | AC-FIL-009 | M17-C02 | TC-FIL-003 |
+| REQ-FIL-006 | CAP-035 | Post-MVP (D104) | AC-FIL-009 | M17-C02 | TC-FIL-003 |
+| REQ-NTF-001 | CAP-036 | Post-MVP (D104) | AC-NTF-001–002 | M17-C03 | TC-NTF-001 |
+| REQ-NTF-002 | CAP-036 | Post-MVP (D104) | AC-NTF-003, 008 | M17-C03 | TC-NTF-002–003 |
+| REQ-NTF-003 | CAP-036 | Post-MVP (D104) | AC-NTF-004 | M17-C03 | TC-NTF-002 |
+| REQ-NTF-004 | CAP-036 | Post-MVP (D104) | AC-NTF-005 | M17-C03 | TC-NTF-003 |
+| REQ-NTF-005 | CAP-036 | Post-MVP (D104) | AC-NTF-006 | M17-C03 | TC-NTF-001 |
+| REQ-NTF-006 | CAP-036 | Post-MVP (D104) | AC-NTF-007 | M17-C03 | TC-NTF-002 |
+
+### Conversations (post-MVP, proposed D133)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-COM-001 | CAP-051 | Post-MVP (D104) | AC-COM-001 | M18-C01 | TC-COM-001 |
+| REQ-COM-002 | CAP-052 | Post-MVP (D104) | AC-COM-002, 020 | M18-C01 | TC-COM-001, 008 |
+| REQ-COM-003 | CAP-051 | Post-MVP (D104) | AC-COM-003–005 | M18-C02 | TC-COM-002 |
+| REQ-COM-004 | CAP-051 | Post-MVP (D104) | AC-COM-003, 006 | M18-C02 | TC-COM-002 |
+| REQ-COM-005 | CAP-052 | Post-MVP (D104) | AC-COM-007 | M18-C02 | TC-COM-002 |
+| REQ-COM-006 | CAP-052 | Post-MVP (D104) | AC-COM-008–009 | M18-C03 | TC-COM-003 |
+| REQ-COM-007 | CAP-052 | Post-MVP (D104) | AC-COM-010, 021 | M18-C03 | TC-COM-004, 008 |
+| REQ-COM-008 | CAP-053 | Post-MVP (D104) | AC-COM-011, 015 | M18-C04 | TC-COM-005 |
+| REQ-COM-009 | CAP-052 | Post-MVP (D104) | AC-COM-013 | M18-C03 | TC-COM-005 |
+| REQ-COM-010 | CAP-053 | Post-MVP (D104) | AC-COM-014 | M18-C04 | TC-COM-006 |
+| REQ-COM-011 | CAP-052 | Post-MVP (D104) | AC-COM-012 | M18-C03 | TC-COM-009 |
+| REQ-COM-012 | CAP-051 | Post-MVP (D104) | AC-COM-018 | M18-C07 | TC-COM-006 |
+| REQ-COM-013 | CAP-051 | Post-MVP (D104) | AC-COM-022 | M18-C07 | TC-COM-009 |
+| REQ-COM-014 | CAP-052 | Post-MVP (D104) | AC-COM-022 | M18-C07 | TC-COM-009 |
+| REQ-COM-015 | CAP-051 | Post-MVP (D104) | AC-COM-016–017, 019 | M18-C02, C05, C06 | TC-COM-002, 007 |
+| REQ-COM-016 | CAP-051 | Post-MVP (D104) | AC-COM-022 | M18-C07 | TC-COM-009 |
+| REQ-INT-013 | CAP-051 | Post-MVP (D104) | AC-INT-027 | M18-C01 | TC-INT-012 |
+
+### Forms, public API and scoring (post-MVP, proposed D134)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-INT-012 | CAP-062 | Post-MVP (D104) | AC-INT-025–026 | M19-C02 | TC-INT-011 |
+| REQ-ACQ-010 | CAP-060 | Post-MVP (D104) | AC-ACQ-016–017 | M19-C03 | TC-ACQ-008 |
+| REQ-ACQ-011 | CAP-060 | Post-MVP (D104) | AC-ACQ-019–020 | M19-C03 | TC-ACQ-009 |
+| REQ-ACQ-012 | CAP-060 | Post-MVP (D104) | AC-ACQ-018 | M19-C03 | TC-ACQ-009 |
+| REQ-ACQ-013 | CAP-060 | Post-MVP (D104) | AC-ACQ-021 | M19-C03 | TC-ACQ-009 |
+| REQ-ACQ-014 | CAP-064 | Post-MVP (D104) | AC-ACQ-022 | M19-C04 | TC-ACQ-010–011 |
+| REQ-LEA-012 | CAP-065 | Post-MVP (D104) | AC-LEA-036, 039 | M19-C05 | TC-LEA-021 |
+| REQ-LEA-013 | CAP-065 | Post-MVP (D104) | AC-LEA-037–038 | M19-C05 | TC-LEA-021 |
+| REQ-LEA-014 | CAP-065 | Post-MVP (D104) | AC-LEA-040 | M19-C05 | TC-LEA-022 |
+
+### Automation and routing (post-MVP, proposed D135)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-AUT-001 | CAP-071 | Post-MVP (D104) | AC-AUT-001–003 | M20-C01 | TC-AUT-001–002 |
+| REQ-AUT-002 | CAP-071 | Post-MVP (D104) | AC-AUT-004, 012 | M20-C01, C02 | TC-AUT-003, 005 |
+| REQ-AUT-003 | CAP-071 | Post-MVP (D104) | AC-AUT-005 | M20-C01 | TC-AUT-003 |
+| REQ-AUT-004 | CAP-071 | Post-MVP (D104) | AC-AUT-006–007 | M20-C01 | TC-AUT-003 |
+| REQ-AUT-005 | CAP-071 | Post-MVP (D104) | AC-AUT-008 | M20-C01 | TC-AUT-003 |
+| REQ-AUT-006 | CAP-071 | Post-MVP (D104) | AC-AUT-009 | M20-C01 | TC-AUT-004, 007 |
+| REQ-AUT-007 | CAP-071 | Post-MVP (D104) | AC-AUT-010 | M20-C03 | TC-AUT-003, 008 |
+| REQ-AUT-008 | CAP-071 | Post-MVP (D104) | AC-AUT-011, 016 | M20-C01, C03 | TC-AUT-003, 008 |
+| REQ-AUT-009 | CAP-070 | Post-MVP (D104) | AC-AUT-013–015, 018 | M20-C04 | TC-AUT-006, 008 |
+| REQ-AUT-010 | CAP-071 | Post-MVP (D104) | AC-AUT-017 | M20-C01 | TC-AUT-002 |
+
+### Sales operations (post-MVP, proposed D136)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-SOP-001 | CAP-090 | Post-MVP (D104) | AC-SOP-001–002, 014 | M21-C01 | TC-SOP-002, 006 |
+| REQ-SOP-002 | CAP-091 | Post-MVP (D104) | AC-SOP-003–004 | M21-C02 | TC-SOP-001, 003 |
+| REQ-SOP-003 | CAP-091 | Post-MVP (D104) | AC-SOP-005, 015 | M21-C02 | TC-SOP-003, 006 |
+| REQ-SOP-004 | CAP-091 | Post-MVP (D104) | AC-SOP-006, 008 | M21-C02, C03 | TC-SOP-003–004 |
+| REQ-SOP-005 | CAP-091 | Post-MVP (D104) | AC-SOP-009–010 | M21-C03 | TC-SOP-004 |
+| REQ-SOP-006 | CAP-091 | Post-MVP (D104) | AC-SOP-006–007 | M21-C02 | TC-SOP-003 |
+| REQ-SOP-007 | CAP-094 | Post-MVP (D104) | AC-SOP-011–012, 016 | M21-C04 | TC-SOP-005–006 |
+| REQ-SOP-008 | CAP-091 | Post-MVP (D104) | AC-SOP-011 | M21-C04 | TC-SOP-005 |
+| REQ-SOP-009 | CAP-091 | Post-MVP (D104) | AC-SOP-013 | M21-C04 | TC-SOP-005 |
+
+### Identity, MFA (expansion, proposed D139)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-IDN-014 | CAP-044 | Expansion (D138) | AC-IDN-011, 018 | M23-C01, M23-C02 | TC-IDN-011, 013 |
+| REQ-IDN-015 | CAP-044 | Expansion (D138) | AC-IDN-012–015 | M23-C01 | TC-IDN-011–012 |
+| REQ-IDN-016 | CAP-044 | Expansion (D138) | AC-IDN-016 | M23-C01 | TC-IDN-012 |
+| REQ-IDN-017 | CAP-044 | Expansion (D138) | AC-IDN-017–018 | M23-C02 | TC-IDN-012–013 |
+
+### Billing (expansion, proposed D140)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-BIL-001 | CAP-080 | Expansion (D138) | AC-BIL-001–002 | M24-C01 | TC-BIL-001 |
+| REQ-BIL-002 | CAP-080 | Expansion (D138) | AC-BIL-001 | M24-C01 | TC-BIL-001 |
+| REQ-BIL-003 | CAP-080 | Expansion (D138) | AC-BIL-003 | M24-C02 | TC-BIL-004 |
+| REQ-BIL-004 | CAP-080 | Expansion (D138) | AC-BIL-004–006 | M24-C02 | TC-BIL-002 |
+| REQ-BIL-005 | CAP-080 | Expansion (D138) | AC-BIL-007–008 | M24-C01 | TC-BIL-003 |
+| REQ-BIL-006 | CAP-080 | Expansion (D138) | AC-BIL-009–010 | M24-C01 | TC-BIL-001, 003 |
+| REQ-BIL-007 | CAP-080 | Expansion (D138) | AC-BIL-012–014 | M24-C03 | TC-BIL-004–005 |
+| REQ-BIL-008 | CAP-080 | Expansion (D138) | AC-BIL-010–011 | M24-C01, M24-C02 | TC-BIL-002–003 |
+
+### Conversations, WhatsApp (expansion, proposed D141)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-COM-017 | CAP-054 | Expansion (D138) | AC-COM-023 | M25-C02 | TC-COM-010 |
+| REQ-COM-018 | CAP-054 | Expansion (D138) | AC-COM-024–026 | M25-C02 | TC-COM-010 |
+| REQ-COM-019 | CAP-054 | Expansion (D138) | AC-COM-027, 032 | M25-C02, M25-C03 | TC-COM-011, 013 |
+| REQ-COM-020 | CAP-054 | Expansion (D138) | AC-COM-031–032 | M25-C03 | TC-COM-012–013 |
+| REQ-COM-021 | CAP-054 | Expansion (D138) | AC-COM-029–030 | M25-C01, M25-C03 | TC-COM-011 |
+| REQ-COM-022 | CAP-054 | Expansion (D138) | AC-COM-028 | M25-C02 | TC-COM-010 |
+
+### Calendar (expansion, proposed D142)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-CAL-001 | CAP-055 | Expansion (D138) | AC-CAL-001–003 | M26-C01 | TC-CAL-002 |
+| REQ-CAL-002 | CAP-055 | Expansion (D138) | AC-CAL-002, 013 | M26-C01 | TC-CAL-002, 005 |
+| REQ-CAL-003 | CAP-055 | Expansion (D138) | AC-CAL-005 | M26-C01 | TC-CAL-002 |
+| REQ-CAL-004 | CAP-055 | Expansion (D138) | AC-CAL-004 | M26-C01 | TC-CAL-002 |
+| REQ-CAL-005 | CAP-055 | Expansion (D138) | AC-CAL-006, 014 | M26-C02 | TC-CAL-003 |
+| REQ-CAL-006 | CAP-055 | Expansion (D138) | AC-CAL-007 | M26-C03 | TC-CAL-001 |
+| REQ-CAL-007 | CAP-055 | Expansion (D138) | AC-CAL-007–010, 012–013 | M26-C01, M26-C03 | TC-CAL-001, 004–005 |
+| REQ-CAL-008 | CAP-055 | Expansion (D138) | AC-CAL-011 | M26-C03 | TC-CAL-004 |
+
+### Marketing (expansion, proposed D143)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-MKT-001 | CAP-066 | Expansion (D138) | AC-MKT-001–002 | M27-C01 | TC-MKT-001–002 |
+| REQ-MKT-002 | CAP-066 | Expansion (D138) | AC-MKT-005 | M27-C02 | TC-MKT-002 |
+| REQ-MKT-003 | CAP-066 | Expansion (D138) | AC-MKT-003–004 | M27-C02 | TC-MKT-001, 003 |
+| REQ-MKT-004 | CAP-066 | Expansion (D138) | AC-MKT-005–007, 013 | M27-C02, M27-C04 | TC-MKT-002–003 |
+| REQ-MKT-005 | CAP-066 | Expansion (D138) | AC-MKT-008 | M27-C03 | TC-MKT-004 |
+| REQ-MKT-006 | CAP-066 | Expansion (D138) | AC-MKT-009 | M27-C03 | TC-MKT-003 |
+| REQ-MKT-007 | CAP-066 | Expansion (D138) | AC-MKT-012 | M27-C04 | TC-MKT-004 |
+| REQ-MKT-008 | CAP-066 | Expansion (D138) | AC-MKT-010–011, 014 | M27-C03, M27-C04 | TC-MKT-003–005 |
+
+### Support (expansion, proposed D144)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-SUP-001 | CAP-100 | Expansion (D138) | AC-SUP-001–002 | M28-C01 | TC-SUP-002 |
+| REQ-SUP-002 | CAP-100 | Expansion (D138) | AC-SUP-001 | M28-C01 | TC-SUP-002 |
+| REQ-SUP-003 | CAP-100 | Expansion (D138) | AC-SUP-003–004 | M28-C01 | TC-SUP-002 |
+| REQ-SUP-004 | CAP-100 | Expansion (D138) | AC-SUP-005–006, 011 | M28-C02, M28-C03 | TC-SUP-001, 003 |
+| REQ-SUP-005 | CAP-100 | Expansion (D138) | AC-SUP-007 | M28-C02 | TC-SUP-003 |
+| REQ-SUP-006 | CAP-100 | Expansion (D138) | AC-SUP-008–009, 012 | M28-C01, M28-C03 | TC-SUP-002, 004 |
+| REQ-SUP-007 | CAP-100 | Expansion (D138) | AC-SUP-010 | M28-C03 | TC-SUP-003 |
+
+### Sales operations, invoices (expansion, proposed D145)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-SOP-010 | CAP-092 | Expansion (D138) | AC-SOP-017, 023 | M29-C01, M29-C02 | TC-SOP-008–009 |
+| REQ-SOP-011 | CAP-092 | Expansion (D138) | AC-SOP-018–019, 024 | M29-C01 | TC-SOP-008, 010 |
+| REQ-SOP-012 | CAP-092 | Expansion (D138) | AC-SOP-020, 023–024 | M29-C01, M29-C02 | TC-SOP-009–010 |
+| REQ-SOP-013 | CAP-092 | Expansion (D138) | AC-SOP-021–023 | M29-C02 | TC-SOP-009 |
+
+### Analytics, team report (expansion, proposed D146)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-ANL-008 | CAP-095 | Expansion (D138) | AC-ANL-036, 039 | M30-C01 | TC-ANL-009 |
+| REQ-ANL-009 | CAP-095 | Expansion (D138) | AC-ANL-037–038 | M30-C01 | TC-ANL-009 |
+
+### Integrations, outbound webhooks (expansion, proposed D146)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-INT-014 | CAP-056 | Expansion (D138) | AC-INT-028–029, 033 | M30-C02 | TC-INT-013–014 |
+| REQ-INT-015 | CAP-056 | Expansion (D138) | AC-INT-029–031 | M30-C02 | TC-INT-013 |
+| REQ-INT-016 | CAP-056 | Expansion (D138) | AC-INT-032 | M30-C02 | TC-INT-013 |
+
+### Assistant (expansion, proposed D147)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-AIA-001 | CAP-120 | Expansion (D138) | AC-AIA-001 | M31-C01 | TC-AIA-002 |
+| REQ-AIA-002 | CAP-120 | Expansion (D138) | AC-AIA-002–003, 008, 012 | M31-C01, M31-C02, M31-C03 | TC-AIA-001–002, 005 |
+| REQ-AIA-003 | CAP-120 | Expansion (D138) | AC-AIA-004 | M31-C02 | TC-AIA-002 |
+| REQ-AIA-004 | CAP-120 | Expansion (D138) | AC-AIA-005, 012 | M31-C03 | TC-AIA-003, 005 |
+| REQ-AIA-005 | CAP-120 | Expansion (D138) | AC-AIA-005–007 | M31-C03 | TC-AIA-003–004 |
+| REQ-AIA-006 | CAP-120 | Expansion (D138) | AC-AIA-009–010 | M31-C01 | TC-AIA-005 |
+| REQ-AIA-007 | CAP-120 | Expansion (D138) | AC-AIA-002, 011 | M31-C01, M31-C02 | TC-AIA-002, 005 |
+
+### Sites (expansion, proposed D148)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-SIT-001 | CAP-128 | Expansion (D138) | AC-SIT-001–002 | M32-C01 | TC-SIT-001 |
+| REQ-SIT-002 | CAP-128 | Expansion (D138) | AC-SIT-004–006 | M32-C02 | TC-SIT-002 |
+| REQ-SIT-003 | CAP-128 | Expansion (D138) | AC-SIT-007 | M32-C02 | TC-SIT-003 |
+| REQ-SIT-004 | CAP-128 | Expansion (D138) | AC-SIT-008 | M32-C03 | TC-SIT-004 |
+| REQ-SIT-005 | CAP-128 | Expansion (D138) | AC-SIT-009–010 | M32-C04 | TC-SIT-004 |
+| REQ-SIT-006 | CAP-128 | Expansion (D138) | AC-SIT-003 | M32-C01 | TC-SIT-003 |
+| REQ-SIT-007 | CAP-128 | Expansion (D138) | AC-SIT-011–012 | M32-C01, M32-C02 | TC-SIT-002, 005 |
+
 ## 3. Chores to requirements, criteria and tests
 
-The reverse view, one row per chore that owns criteria. Identity criteria (AC-IDN-001–010) belong to M02, already built. Criteria in parentheses after "also" in prompt.md are not counted here.
+The reverse view, one row per chore that owns criteria. Identity criteria (AC-IDN-001–010) belong to M02, already built. Criteria in parentheses after "also" in the implementation plan are not counted here.
 
 | Chore | Module requirements | Criteria owned | Tests |
 |---|---|---|---|
@@ -197,8 +487,87 @@ The reverse view, one row per chore that owns criteria. Identity criteria (AC-ID
 | M09-C01 | REQ-AUD-004 | AC-AUD-009–012 (4) | TC-AUD-004 |
 | M11-C01 | REQ-TEN-015 | AC-TEN-053–056 (4) | TC-TEN-001, 006 |
 | M11-C02 | REQ-PLT-013 | AC-PLT-027–034 (8) | TC-PLT-012 |
+| M12-C01 | REQ-PLT-020 | AC-PLT-035–037 (3) | TC-PLT-013 |
+| M12-C02 | REQ-PLT-021 | AC-PLT-038 (1) | TC-PLT-014 |
+| M12-C03 | REQ-PLT-025–026 | AC-PLT-046–050 (5) | TC-PLT-018–019 |
+| M12-C04 | REQ-PLT-024 | AC-PLT-044–045 (2) | TC-PLT-017 |
+| M12-C05 | REQ-PLT-023 | AC-PLT-041–043 (3) | TC-PLT-016 |
+| M12-C06 | REQ-PLT-022 | AC-PLT-039–040 (2) | TC-PLT-015 |
+| M12-C07 | REQ-PLT-027 | AC-PLT-051 (1) | TC-PLT-020 |
+| M13-C01 | REQ-INT-001–002, 008 | AC-INT-001, 003, 021 (3) | TC-INT-001–002, 009 |
+| M13-C02 | REQ-INT-002, 004, 006–007 | AC-INT-002, 007, 009–010, 017 (5) | TC-INT-001, 003, 006 |
+| M13-C03 | REQ-INT-002–003, 005–007 | AC-INT-004–006, 008, 011–014, 016 (9) | TC-INT-002, 004–007 |
+| M13-C04 | REQ-INT-008–009, 011 | AC-INT-015, 018–020 (4) | TC-INT-006–009 |
+| M13-C06 | REQ-ACQ-001–003 | AC-ACQ-001–005, 013, 015 (7) | TC-ACQ-001–003, 006 |
+| M13-C07 | REQ-ACQ-001, 004–009; REQ-LEA-011 | AC-ACQ-006–012, 014 (8) | TC-ACQ-004–007 |
+| M14-C01 | REQ-CFG-001, 008–009 | AC-CFG-001–003, 016–017 (5) | TC-CFG-001, 004 |
+| M14-C02 | REQ-CFG-002, 010 | AC-CFG-004–005, 018 (3) | TC-CFG-002, 007 |
+| M14-C03 | REQ-CFG-003 | AC-CFG-006–008 (3) | TC-CFG-003–004 |
+| M14-C04 | REQ-CFG-004 | AC-CFG-009, 020 (2) | TC-CFG-005, 008 |
+| M14-C05 | REQ-CFG-005 | AC-CFG-010 (1) | TC-CFG-004 |
+| M14-C06 | REQ-CFG-006–007, 010–011 | AC-CFG-011–015, 019, 021 (7) | TC-CFG-002, 006–007 |
+| M15-C01 | REQ-DAT-001–002 | AC-DAT-001–004, 017 (5) | TC-DAT-001–002, 006 |
+| M15-C02 | REQ-DAT-003–007 | AC-DAT-005–011, 018 (8) | TC-DAT-003, 005–006 |
+| M15-C03 | REQ-DAT-008–011 | AC-DAT-012–016, 019–020 (7) | TC-DAT-001, 004–006 |
+| M16-C01 | REQ-TEN-016–017 | AC-TEN-058–062, 071 (6) | TC-TEN-011, 015 |
+| M16-C02 | REQ-CUS-010–013 | AC-CUS-033–039 (7) | TC-CUS-009–010 |
+| M16-C03 | REQ-TEN-018, 021 | AC-TEN-063, 068 (2) | TC-TEN-012, 014 |
+| M16-C04 | REQ-TEN-019 | AC-TEN-064–065, 069 (3) | TC-TEN-013, 015 |
+| M16-C05 | REQ-TEN-020 | AC-TEN-066–067, 070 (3) | TC-TEN-014–015 |
+| M17-C01 | REQ-PLT-028 | AC-PLT-052–054 (3) | TC-PLT-021 |
+| M17-C02 | REQ-FIL-001–006 | AC-FIL-001–010 (10) | TC-FIL-001–004 |
+| M17-C03 | REQ-NTF-001–006 | AC-NTF-001–008 (8) | TC-NTF-001–003 |
+| M18-C01 | REQ-COM-001–002; REQ-INT-013 | AC-COM-001–002, 020; AC-INT-027 (4) | TC-COM-001, 008; TC-INT-012 |
+| M18-C02 | REQ-COM-003–005, 015 | AC-COM-003–007, 019 (6) | TC-COM-002 |
+| M18-C03 | REQ-COM-006–007, 009, 011 | AC-COM-008–010, 012–013, 021 (6) | TC-COM-003–005, 008–009 |
+| M18-C04 | REQ-COM-008, 010 | AC-COM-011, 014–015 (3) | TC-COM-005–006 |
+| M18-C05 | REQ-COM-015 | AC-COM-016 (1) | TC-COM-007 |
+| M18-C06 | REQ-COM-015 | AC-COM-017 (1) | TC-COM-007 |
+| M18-C07 | REQ-COM-012–014, 016 | AC-COM-018, 022 (2) | TC-COM-006, 009 |
+| M19-C01 | REQ-INT-010 | AC-INT-022–024 (3) | TC-INT-010–011 |
+| M19-C02 | REQ-INT-012 | AC-INT-025–026 (2) | TC-INT-011 |
+| M19-C03 | REQ-ACQ-010–013 | AC-ACQ-016–021 (6) | TC-ACQ-008–009 |
+| M19-C04 | REQ-ACQ-014 | AC-ACQ-022 (1) | TC-ACQ-010–011 |
+| M19-C05 | REQ-LEA-012–014 | AC-LEA-036–040 (5) | TC-LEA-021–022 |
+| M20-C01 | REQ-AUT-001–006, 008, 010 | AC-AUT-001–009, 011, 017 (11) | TC-AUT-001–004, 007 |
+| M20-C02 | REQ-AUT-002 | AC-AUT-012 (1) | TC-AUT-005 |
+| M20-C03 | REQ-AUT-007–008 | AC-AUT-010, 016 (2) | TC-AUT-003, 008 |
+| M20-C04 | REQ-AUT-009 | AC-AUT-013–015, 018 (4) | TC-AUT-006, 008 |
+| M21-C01 | REQ-SOP-001 | AC-SOP-001–002, 014 (3) | TC-SOP-002, 006 |
+| M21-C02 | REQ-SOP-002–004, 006 | AC-SOP-003–007, 015 (6) | TC-SOP-001, 003, 006 |
+| M21-C03 | REQ-SOP-004–005 | AC-SOP-008–010 (3) | TC-SOP-004 |
+| M21-C04 | REQ-SOP-007–009 | AC-SOP-011–013, 016 (4) | TC-SOP-005–006 |
+| M23-C01 | REQ-IDN-014–016 | AC-IDN-011–016 (6) | TC-IDN-011–012 |
+| M23-C02 | REQ-IDN-014, 017 | AC-IDN-017–018 (2) | TC-IDN-012–013 |
+| M24-C01 | REQ-BIL-001–002, 005–006, 008 | AC-BIL-001–002, 007–010 (6) | TC-BIL-001, 003 |
+| M24-C02 | REQ-BIL-003–004, 008 | AC-BIL-003–006, 011 (5) | TC-BIL-002, 004 |
+| M24-C03 | REQ-BIL-007 | AC-BIL-012–014 (3) | TC-BIL-004–005 |
+| M25-C01 | REQ-COM-021 | AC-COM-029 (1) | TC-COM-011 |
+| M25-C02 | REQ-COM-017–019, 022 | AC-COM-023–028 (6) | TC-COM-010–011 |
+| M25-C03 | REQ-COM-019–021 | AC-COM-030–032 (3) | TC-COM-011–013 |
+| M26-C01 | REQ-CAL-001–004, 007 | AC-CAL-001–005, 013 (6) | TC-CAL-002, 005 |
+| M26-C02 | REQ-CAL-005 | AC-CAL-006, 014 (2) | TC-CAL-003 |
+| M26-C03 | REQ-CAL-006–008 | AC-CAL-007–012 (6) | TC-CAL-001, 004 |
+| M27-C01 | REQ-MKT-001 | AC-MKT-001–002 (2) | TC-MKT-001–002 |
+| M27-C02 | REQ-MKT-002–004 | AC-MKT-003–007 (5) | TC-MKT-001–003 |
+| M27-C03 | REQ-MKT-005–006, 008 | AC-MKT-008–011 (4) | TC-MKT-003–004 |
+| M27-C04 | REQ-MKT-004, 007–008 | AC-MKT-012–014 (3) | TC-MKT-002, 004–005 |
+| M28-C01 | REQ-SUP-001–003, 006 | AC-SUP-001–004, 008 (5) | TC-SUP-002 |
+| M28-C02 | REQ-SUP-004–005 | AC-SUP-005–007 (3) | TC-SUP-001, 003 |
+| M28-C03 | REQ-SUP-004, 006–007 | AC-SUP-009–012 (4) | TC-SUP-003–004 |
+| M29-C01 | REQ-SOP-010–012 | AC-SOP-017–020, 024 (5) | TC-SOP-008–010 |
+| M29-C02 | REQ-SOP-010, 012–013 | AC-SOP-021–023 (3) | TC-SOP-009 |
+| M30-C01 | REQ-ANL-008–009 | AC-ANL-036–039 (4) | TC-ANL-009 |
+| M30-C02 | REQ-INT-014–016 | AC-INT-028–033 (6) | TC-INT-013–014 |
+| M31-C01 | REQ-AIA-001–002, 006–007 | AC-AIA-001, 008–011 (5) | TC-AIA-001–002, 005 |
+| M31-C02 | REQ-AIA-002–003, 007 | AC-AIA-002–004 (3) | TC-AIA-002 |
+| M31-C03 | REQ-AIA-002, 004–005 | AC-AIA-005–007, 012 (4) | TC-AIA-003–005 |
+| M32-C01 | REQ-SIT-001, 006–007 | AC-SIT-001–003, 011 (4) | TC-SIT-001–003 |
+| M32-C02 | REQ-SIT-002–003, 007 | AC-SIT-004–007, 012 (5) | TC-SIT-002–003, 005 |
+| M32-C03 | REQ-SIT-004 | AC-SIT-008 (1) | TC-SIT-004 |
+| M32-C04 | REQ-SIT-005 | AC-SIT-009–010 (2) | TC-SIT-004 |
 
-Two test cases are cited by no criterion and are assigned directly: TC-PLT-011 (query compiler and injection fixtures, REQ-PLT-014) to M08-C01, and TC-ANL-006 (EXPLAIN plans on seeded data) to M08-C04 with a re-run in M09-C04.
+Two test cases are cited by no criterion and are assigned directly: TC-PLT-011 (query compiler and injection fixtures, REQ-PLT-014) to M08-C01, and TC-ANL-006 (EXPLAIN plans on seeded data) to M08-C04 with a re-run in M09-C04. Three proposed performance tests are also assigned directly: TC-DAT-007 (10,000-row import and 5,000-row stream) to M15-C02, TC-FIL-005 (spike S-E, scanner sizing) to M17-C02, and TC-SOP-007 (spike S-B, PDF engine) to M21-C03.
 
 ## 4. Chores without a module requirement
 
@@ -212,12 +581,13 @@ These chores exist for non-functional requirements and operations, traced to R15
 | M09-C04 Load test | Non-functional targets (scale, p95) |
 | M10-C01 to C04 | R15, [deployment and operations](../architecture/deployment.md) |
 | M11-C03 Workspace export | CAP-032, D24 G3 (only if legal review requires it) |
+| M22-C01 to C03, M33-C01 to C03 | Post-MVP and expansion release readiness (D137, D138) |
 
 ## 5. Checks
 
 | Check | Result |
 |---|---|
-| Every module requirement has a chore | Yes (93 of 93) |
+| Every module requirement has a chore | Yes (93 of 93 MVP requirements). Post-MVP proposed sessions (D129 to D136): 91 requirements and 157 criteria added, each criterion owned by one M14 to M21 chore; checked by `scripts/check-docs.mjs`. Expansion batch (D138): 64 requirements and 114 criteria added, owned by M23 to M32 chores |
 | Every module requirement has criteria | Yes, except three verified by another module's criteria (REQ-CUS-009, REQ-LEA-010, REQ-PLT-014, cited in their criteria files) and Identity's planned requirements, whose criteria are written in their chores |
 | Every acceptance criterion names a test case | Yes (293 of 293) |
 | Every acceptance criterion is owned by exactly one chore | Yes, after Phase 7 corrections (283 non-Identity criteria, including the five CSRF criteria added by D42; Identity's 10 belong to M02). Before: AC-PLT-006 had no chore, AC-LEA-004 had two, and eleven criteria were assigned to a chore before the behaviour they test existed (AC-CUS-013, 014, 016, 018–020, 024, 025, 027, 030 to company chore M04-C01; AC-SAL-035, AC-LEA-015, AC-ENG-036, AC-ANL-029, 030 to chores that precede part of what they check) |

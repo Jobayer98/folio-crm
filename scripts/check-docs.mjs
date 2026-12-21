@@ -69,6 +69,21 @@ const codes = {
   sales: "SAL",
   engagement: "ENG",
   analytics: "ANL",
+  integrations: "INT",
+  acquisition: "ACQ",
+  customization: "CFG",
+  "data-transfer": "DAT",
+  files: "FIL",
+  notifications: "NTF",
+  conversations: "COM",
+  automation: "AUT",
+  "sales-operations": "SOP",
+  billing: "BIL",
+  calendar: "CAL",
+  marketing: "MKT",
+  support: "SUP",
+  assistant: "AIA",
+  sites: "SIT",
 };
 // "001–003, 008" (optionally prefixed) → full IDs
 function expand(text, kind, defaultCode) {
@@ -110,7 +125,7 @@ for (const [id, { tests: cited }] of criteria) {
 
 // ---- Chore ownership (prompt.md) ----------------------------------------
 const owners = new Map();
-for (const line of read(join(root, "docs/prompt.md")).split("\n")) {
+for (const line of read(join(root, "docs/implementation-plan.md")).split("\n")) {
   const chore = line.match(/^\|\s*(M\d\d-C\d\d)\s*\|/);
   if (!chore) continue;
   const cell = line.split("|")[4].replace(/\(also[^)]*\)/g, "");

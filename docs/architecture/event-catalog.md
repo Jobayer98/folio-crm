@@ -19,8 +19,12 @@ The MVP needs very few events: one business event (deal won → onboarding task)
 | `type` | string | `<context>.<name>`, for example `sales.deal-won` |
 | `version` | integer | Starts at 1. Incompatible changes add a new version |
 | `occurredAt` | timestamp (UTC) | Commit-time clock of the producing transaction |
-| `workspaceId` | UUID | Required for every MVP event. Consumers set tenant context from the persisted row, never from a queue payload alone |
+| `workspaceId` | UUID | Required for every MVP event; null only for `platform.inbound-received.v1` of an unresolved delivery ([Platform §18](../modules/platform/specification.md#18-inbound-ledger-b7-req-plt-026)). Consumers set tenant context from the persisted row, never from a queue payload alone |
 | `actorMembershipId` | UUID or null | Null for system actions |
+| `actorKind` | string | From M12: `MEMBER`, `SYSTEM`, `INTEGRATION` or `AUTOMATION` (D105, D117) |
+| `actorId` | UUID or null | From M12: the connection, key or rule for `INTEGRATION` and `AUTOMATION` |
+| `causationDepth` | integer | From M12: 0 for an event not caused by an automation; each automated step adds 1 (D111) |
+| `originRunId` | UUID or null | From M12: the automation run that started the chain |
 | `correlationId` | string | Request ID of the originating request, for tracing (finding F19 must be fixed first) |
 | `payload` | object | IDs and the minimum facts the consumer needs. No secrets and no personal data beyond IDs |
 
@@ -63,6 +67,56 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | Payload | `userId`. No workspace: these are global identity events, the one exception to the workspace rule above |
 | Secret handling | Same as invitations (D26). The reset flow must keep its non-enumerating response timing |
 | Milestone | M07 |
+
+## 2a. Post-MVP events
+
+### EVT-integrations.delivery-received.v1
+
+| Attribute | Value |
+|---|---|
+| Producer | MOD-INT, after a delivery is verified, stored in the inbound ledger and its workspace resolved ([Integrations §12](../modules/integrations/specification.md#12-flows)) |
+| Consumers | MOD-ACQ for the `lead-source` capability ([Acquisition §H](../modules/acquisition/specification.md#h-cross-module-contracts)); MOD-COM for `mailbox` later |
+| Payload | `deliveryId`, `connectionId`, `capability` |
+| Idempotency | Consumer marker, plus the unique submission per source and external ID (BR-ACQ-005) |
+| Consumer re-check | The connection is still receiving and the source still active; notices are read from the ledger under RLS, never from the event |
+| Milestone | M13 (D119, D121) |
+
+## 2b. Proposed post-MVP events (D132 to D136)
+
+**Proposed (written under D128; not accepted).** Each is promoted from a candidate (§3) or added with the named consumer its specification gives (D28). Envelope as §1; payloads are IDs and minimal change facts; each consumer re-reads current state. Each gets a fixture per version when its milestone starts.
+
+| Event | Producer | Consumers | Payload | Milestone |
+|---|---|---|---|---|
+| EVT-leads.lead-created.v1 | LEA | AUT | `leadId`, `ownerMembershipId`, `source` | M20 (D135) |
+| EVT-leads.lead-assigned.v1 | LEA (create with owner, assign, bulk reassignment, capture, routing) | NTF, AUT | `leadId`, `fromMembershipId`, `toMembershipId`, `jobId?` | M17 (D132) |
+| EVT-leads.lead-status-changed.v1 | LEA | AUT | `leadId`, `from`, `to` | M20 (D135) |
+| EVT-leads.lead-converted.v1 | LEA | AUT | `leadId`, `contactId`, `companyId?`, `dealId?` | M20 (D135) |
+| EVT-customers.contact-created.v1, EVT-customers.company-created.v1 | CUS | AUT | Record ID, owner | M20 (D135) |
+| EVT-sales.deal-created.v1 | SAL | AUT | `dealId`, `pipelineId`, `stageId`, owner | M20 (D135) |
+| EVT-sales.deal-assigned.v1 | SAL | NTF, AUT | `dealId`, from, to, `jobId?` | M17 (D132) |
+| EVT-sales.deal-stage-changed.v1, EVT-sales.deal-lost.v1 | SAL | AUT | `dealId`, `pipelineId`, from and to stage | M20 (D135) |
+| EVT-engagement.task-assigned.v1 | ENG | NTF | `taskId`, `assigneeMembershipId` | M17 (D132) |
+| EVT-engagement.task-completed.v1 | ENG | AUT | `taskId`, target | M20 (D135) |
+| EVT-tenancy.membership-deactivated.v1 | TEN | INT (personal connections), COM (personal accounts), AUT (rule authors) | `membershipId` | M18 (D133) |
+| EVT-tenancy.membership-role-changed.v1 | TEN | AUT (rule authors) | `membershipId`, from, to | M20 (D135) |
+| EVT-data-transfer.import-finished.v1, EVT-data-transfer.export-ready.v1 | DAT | NTF | Job ID, creator, counts | M17 (D132; DAT emits from M15 once NTF exists) |
+| EVT-integrations.connection-attention.v1 | INT | NTF | `connectionId`, `status` | M17 (D132) |
+| EVT-acquisition.lead-captured.v1 | ACQ | AUT | `submissionId`, `leadId`, `sourceId` | M20 (D135) |
+| EVT-communication.message-received.v1 | COM | NTF, AUT | `conversationId`, `messageId`, `inboxId`, `matched` | M18 (D133) |
+| EVT-communication.conversation-assigned.v1 | COM | NTF, AUT | `conversationId`, from, to | M18 (D133) |
+| EVT-sales-operations.quote-status-changed.v1 | SOP | NTF | `quoteId`, `dealId`, from, to | M21 (D136) |
+
+## 2c. Proposed expansion events (D138)
+
+**Proposed (not accepted).** Same envelope and rules as §2b.
+
+| Event | Producer | Consumers | Payload | Milestone |
+|---|---|---|---|---|
+| EVT-calendar.meeting-booked.v1 | CAL | AUT (trigger), INT (webhook `meeting.booked`) | `meetingId`, `bookingPageId`, linked record | M26 (D142) |
+| EVT-support.ticket-status-changed.v1 | SUP | AUT (trigger), INT (webhook `ticket.created`) | `ticketId`, from, to | M28 (D144) |
+| EVT-sales-operations.invoice-paid.v1 | SOP | INT (webhook `invoice.paid`) | `invoiceId`, `dealId` | M29 (D145) |
+
+Outbound webhooks (D146) make Integrations a consumer of the lead, contact and deal events it lists in BR-INT-019; each is promoted from §3 when M30 starts.
 
 ## 3. Candidate events (not emitted in the MVP)
 

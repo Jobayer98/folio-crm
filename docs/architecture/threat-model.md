@@ -46,6 +46,8 @@ flowchart LR
 | TB3 API or worker → database | Every query | Restricted app role, no `BYPASSRLS`, transaction-local context (D31), composite tenant foreign keys |
 | TB4 Worker → email provider | Outbound mail | Secrets minted at send time (D26); no customer data beyond what the message needs |
 | TB5 Operator and CI → server | Deploys, migrations, restores | Separate migration role, secrets outside git, owner approval for deploys, erasure ledger re-applied on restore (D25) |
+| TB-P Internet → public endpoints (from M12) | Webhooks, forms, API keys, OAuth callbacks | Public endpoint guard ([Platform §17](../modules/platform/specification.md#17-public-endpoint-guard-b6-req-plt-025)): limits before body, body cap, opaque targets, identical errors, no cookies; inbound ledger (§18) |
+| TB-O API or worker → provider APIs (from M12) | Outbound calls to providers | Safe HTTP client (§15): code-declared hosts, address checks, pinning, limits, breaker; secrets sealed by the vault (§16) |
 
 ## 2. Assets
 
@@ -166,6 +168,272 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 | TM-62 | E | The erasure role is misused to delete another workspace | Separate credentials used only by the runner; tenant context set per step; ledger and logs record every run | AC-PLT-032 | Medium until operator access is formalized (CAP-037) |
 | TM-63 | T | Cancel and start race, leaving a half-erased but "active" workspace | Start and cancel both lock the workspace row; start sets `erasure_started_at` first | AC-PLT-029 | Low |
 | TM-64 | D | Erasing a large workspace slows everyone | 1,000-row batches per transaction | AC-PLT-034 | Low |
+
+## 3f. Threats to the post-MVP building blocks
+
+[Platform §12–§19](../modules/platform/specification.md#12-principal-kinds-b1-req-plt-020) (D116, D117). Boundaries TB-P and TB-O.
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-65 | E | An integration or rule acts beyond what its creator could do | Ceiling ⊆ delegable ∩ creator's permissions; recheck in every unit of work; member-only functions unreachable by type | AC-PLT-035, AC-PLT-036 | Low; depends on the delegable list |
+| TM-66 | R | Changes by integrations are indistinguishable from people's | Actor kind, ID and label on every audit entry and event | AC-PLT-037 | Low |
+| TM-67 | S | A principal is forged through a header, body or job payload | Principals only from verified credentials or rows read under RLS (BR-PLT-005) | AC-PLT-035 | Low |
+| TM-68 | I | SSRF to internal services or the cloud metadata endpoint | Code-declared hosts; address checks on every answer; pinned connection; no redirects; proxies ignored | AC-PLT-041, AC-PLT-042 | Low |
+| TM-69 | D | A slow or failing provider exhausts workers | Timeouts, response caps, circuit breaker, per-provider queues (P10) | AC-PLT-043 | Low |
+| TM-70 | I | A database copy or backup reveals provider tokens | Envelope encryption; key only in the environment; binding in associated data | AC-PLT-044, AC-PLT-045 | Medium: environment and database together still reveal secrets (D115, accepted) |
+| TM-71 | T | A sealed secret is moved to another workspace or record to be opened there | Associated data binds workspace, purpose, record and key version | AC-PLT-045 | Low |
+| TM-72 | I | Public endpoints reveal which workspaces or targets exist | Random public IDs; identical 404 for unknown, inactive and bad-signature targets | AC-PLT-047 | Low |
+| TM-73 | D | Floods or oversized bodies on public endpoints | Address limit before reading; streamed body cap; target limit; Caddy ceiling; fail closed | AC-PLT-046 | Medium until real traffic is measured |
+| TM-74 | T | A forged or replayed webhook creates data | Owner verifier with constant-time comparison and replay window; ledger uniqueness | AC-PLT-048, AC-PLT-049 | Low |
+| TM-75 | I | An unresolved ledger row is read across tenants | Context-keyed policy on one delivery ID; no bypass role | AC-PLT-050 | Low |
+| TM-76 | T | A blob path escapes its workspace prefix | Platform-built keys only; resolved-path check; no symlinks | AC-PLT-039 | Low |
+| TM-77 | I | Erasure leaves files behind | Prefix purge participant; verification counts files too | AC-PLT-040 | Low |
+| TM-78 | E | A late registration or a missing participant skips a module's data | Registry frozen after start-up; `expect` fails start-up | AC-PLT-038 | Low |
+| TM-79 | I | A stored condition leaks records after a permission change | Mandatory scope from the principal at evaluation time; revalidation | AC-PLT-051 | Low |
+
+## 3g. Threats to integrations
+
+[Integrations specification](../modules/integrations/specification.md) (D118, D119). Boundaries TB-P and TB-O.
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-80 | S | An attacker completes an OAuth flow into a victim's workspace (login CSRF, state swap) | State bound to member, session and workspace; single use; 10-minute expiry; PKCE | AC-INT-004, AC-INT-005 | Low |
+| TM-81 | I | Open redirect through the callback | Fixed redirect paths from stored IDs only | AC-INT-006 | Low |
+| TM-82 | E | A Manager or Rep connects a provider or reads its settings | `integrations.*` for Owner and Admin only; non-delegable | AC-INT-001 | Low |
+| TM-83 | S | Forged custom-webhook deliveries create leads | HMAC over timestamp and body; constant-time comparison; 5-minute window; secret shown once | AC-INT-009, AC-INT-010 | Low; a leaked secret is valid until rotated |
+| TM-84 | T | A delivery for workspace A is routed to workspace B | One active route per external account; route lookup by hash setting only | AC-INT-012, AC-INT-013 | Low |
+| TM-85 | I | A second workspace learns that an account is connected elsewhere | `EXTERNAL_ACCOUNT_IN_USE` names no workspace; the check runs only after the connecting member has proved access at the provider | AC-INT-012 | Low: reveals only that the account they control is in use |
+| TM-86 | I | Tokens leak through the API, logs or audit | Separate credentials table; sealed values; nothing returned after creation | AC-INT-008, AC-PLT-044 | Low |
+| TM-87 | T | Two refreshes race and store an outdated token | Single-flight lock and compare-and-set | AC-INT-014 | Low |
+| TM-88 | D | A provider stays down and intake stops silently | `ERROR` and `NEEDS_REAUTH` shown on the page and in the list's attention count | AC-INT-015 | Medium until notifications (S6) |
+| TM-89 | R | Nobody can tell who connected or disconnected a provider | Audited actions with the member | AC-INT-002 | Low |
+| TM-90 | E | A connection acts beyond lead capture | Ceiling from the capability ∩ creator; visibility `NONE` | AC-INT-016 | Low |
+| TM-91 | I | A revoked connection keeps receiving or calling | Status checked at intake, at hand-off and before every call | AC-INT-011 | Low |
+
+## 3h. Threats to lead capture
+
+[Acquisition specification](../modules/acquisition/specification.md) (D120, D121).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-92 | T | A mapping is used to run code or queries | Closed grammar; paths and fixed transforms only; nothing evaluated | AC-ACQ-004 | Low |
+| TM-93 | T | A source or mapping is attached to another workspace's connection | Composite foreign keys; connection read through Integrations under RLS | AC-ACQ-001 | Low |
+| TM-94 | D | A flood of deliveries creates thousands of leads | Signed intake and target limits (B6); the source can be paused; `MAPPING_REJECTS` attention | AC-ACQ-012 | Medium: a compromised sender with a valid secret can still create leads until the secret is rotated |
+| TM-95 | T | A replay or backfill duplicates leads | Unique submission ID per source; concurrent duplicates resolved by the constraint | AC-ACQ-008 | Low |
+| TM-96 | I | Duplicate hints reveal leads or contacts the viewer cannot see | IDs stored, filtered by the viewer's visibility at read | AC-ACQ-010 | Low |
+| TM-97 | I | Personal data kept beyond need in failed submissions | Codes only, no values; raw delivery only in the ledger for its retention | AC-ACQ-007 | Low; retention `[OPEN]` (W10) |
+| TM-98 | E | An integration assigns leads to someone unexpected | Owner chosen by an Owner or Admin; must be active at creation; `leads.assign` in the ceiling | AC-ACQ-009 | Low |
+| TM-99 | I | The mapping test leaks or stores customer data | Nothing stored; rate limited; Owner and Admin only | AC-ACQ-005 | Low |
+
+## 3i. Threats to customization
+
+**Proposed (written under D128; not accepted).** [Customization specification](../modules/customization/specification.md) (D129). No new trust boundary: configuration is written by Owners and Admins and read through the one query compiler.
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-100 | T | A custom field key or value is used to inject SQL through the compiler | Keys from a strict pattern, referenced by field ID; casts generated from the validated type; values always parameters | AC-CFG-009 | Low |
+| TM-101 | I | A saved view shows records the viewer may not see | View filter ANDed with mandatory conditions; shared views store filters, not results; revalidated at use | AC-CFG-012 | Low |
+| TM-102 | E | A Rep shares a view with the whole workspace or a team they are not in | `views.share` and `customization.manage`; team membership checked at creation and at use | AC-CFG-011 | Low |
+| TM-103 | D | Huge custom values or thousands of fields slow every list | 64 KiB per record, per-type lengths, 100 fields per entity, 20 tags per record | AC-CFG-006 | Low |
+| TM-104 | T | An option, tag or view of another workspace is referenced | Composite foreign keys; lookups under RLS | AC-CFG-004 | Low |
+| TM-105 | I | Custom values leak into audit rows or events | Audit stores field keys only; events carry IDs | AC-CFG-007 | Low |
+
+## 3j. Threats to data transfer
+
+**Proposed (written under D128; not accepted).** [Data transfer specification](../modules/data-transfer/specification.md) (D130). New boundary: an uploaded file parsed by the server, and files leaving the system as exports.
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-106 | T | A spreadsheet formula in an exported cell runs when the file is opened | Neutralization of every leading `=`, `+`, `-`, `@`, tab and carriage return | AC-DAT-014 | Low |
+| TM-107 | I | Export used to take records or fields the member cannot see | Compiled list query with mandatory conditions; columns from visible descriptors; permission; audit | AC-DAT-012 | Low |
+| TM-108 | I | A stored export is reached by someone else | No bearer link; creator-only authorized download; expiry; Blob keys built by Platform | AC-DAT-015 | Low |
+| TM-109 | D | A crafted CSV exhausts memory or CPU | Streaming parser with size, row, column and cell limits before staging; one job per workspace at a time | AC-DAT-001 | Low |
+| TM-110 | E | An import assigns records to members outside the importer's scope or creates records the importer could not | Runs as the importing member through owners' commands; owner column checked per row | AC-DAT-006 | Low |
+| TM-111 | I | Staged personal data kept indefinitely | Cells purged 7 days after the job ends; file bytes never stored | AC-DAT-011 | Low; retention `[OPEN]` (W10) |
+| TM-112 | T | Another workspace's job, row or export is read or committed | Composite keys, RLS, creator checks | AC-DAT-002 | Low |
+
+## 3k. Threats to merge, reassignment and organization
+
+**Proposed (written under D128; not accepted).** [Tenancy](../modules/tenancy/specification.md#post-mvp-w1-extensions-proposed-d131-session-s4) and [Customers](../modules/customers/specification.md#post-mvp-w1-extensions-proposed-d131-session-s4) W1 extensions (D131). CAP-042 changes the visibility policy every list relies on and needs an independent security review before acceptance.
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-113 | E | An Admin creates a custom role stronger than their own, or holds Owner-only permissions through it | BR-TEN-035 checked at create and update; catalogue list of non-grantable permissions | AC-TEN-064 | Low |
+| TM-114 | I | A share, department or custom scope leaks records through lists, search, reports, exports or timelines | One scope description used by the compiler and `assertVisible` (BR-TEN-038); permission tests per operation and entity; independent review | AC-TEN-067, AC-TEN-068 | Medium until the independent review |
+| TM-115 | E | A share is used to archive, reassign or re-share | Shares carry only read and edit; those commands check the role, not the share | AC-TEN-066 | Low |
+| TM-116 | T | Bulk reassignment moves records outside the actor's scope or to an ineligible member | Target and records checked per batch against the actor's scope | AC-TEN-058 | Low |
+| TM-117 | D | A reassignment of a large book blocks other work | Batches of 200 on their own queue; one job per source member | AC-TEN-060 | Low |
+| TM-118 | E | A merge moves records the actor cannot see into a record they can, exposing them | Both records must be editable by the actor; moved rows keep their own owners and visibility | AC-CUS-034 | Low |
+| TM-119 | T | A partial merge leaves references split between two records | Process manager with per-participant cursors and an idempotent move list; resume | AC-CUS-036 | Low |
+| TM-120 | R | A merge cannot be explained later | Audit on both records with field choices; tombstone with `merged_into_id` | AC-CUS-037 | Low |
+
+## 3l. Threats to files, notifications and the signal stream
+
+**Proposed (written under D128; not accepted).** [Files](../modules/files/specification.md), [Notifications](../modules/notifications/specification.md) and [Platform §20](../modules/platform/specification.md#20-signal-stream-b9-req-plt-028-proposed-d132) (D132). New boundaries: files uploaded by members and downloaded by colleagues; a long-lived streaming connection per signed-in page.
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-121 | T | Malware uploaded and downloaded by colleagues | Mandatory scan; download only when `CLEAN`; infected bytes deleted | AC-FIL-004 | Medium: scanners miss new malware |
+| TM-122 | T | A file runs script in Folio's origin (HTML, SVG, sniffed content) | Allowlist without HTML or SVG; attachment disposition; `nosniff`; never inline | AC-FIL-006 | Low |
+| TM-123 | I | A file of a record the member cannot see is downloaded by ID | Parent visibility rechecked on every download; 404 for invisible and missing alike | AC-FIL-005 | Low |
+| TM-124 | D | Uploads exhaust disk | Per-file cap on the stream, workspace quota under a lock, file count per parent | AC-FIL-002 | Low |
+| TM-125 | S | A file named `.pdf` is something else | Type from content signature; mismatch refused; macro containers refused | AC-FIL-001 | Low |
+| TM-126 | I | A notification reveals the name of a record the reader may no longer see | Composition at read through the owner's visibility; hidden and not counted | AC-NTF-004 | Low |
+| TM-127 | I | One member reads another's notifications | Recipient policy in RLS plus the API's own-only scope | AC-NTF-003 | Low |
+| TM-128 | D | A bulk operation floods a member with thousands of rows | Collapsing per job and kind (BR-NTF-002) | AC-NTF-002 | Low |
+| TM-129 | I | A real-time signal reaches another member or workspace, or carries record content | Signals published per membership after commit; topic and IDs only; membership checked at open and every 5 minutes; refetch through authorized APIs | AC-PLT-053 | Low |
+
+## 3m. Threats to conversations
+
+**Proposed (written under D128; not accepted).** [Conversations specification](../modules/conversations/specification.md) (D133). New boundaries: mailbox providers sending notifications and content, members connecting personal mailboxes, untrusted HTML shown to members, outbound email.
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-130 | I | A member's private mail is stored in the shared CRM | Matched-only on personal accounts; unmatched discarded before any write; ledger row only for its retention | AC-COM-004 | Low |
+| TM-131 | I | A conversation is seen by a member outside its inbox and links | One conversation scope in every list, count, search, timeline and signal | AC-COM-008, AC-COM-009 | Low |
+| TM-132 | T | Script in an email body runs in Folio | Allowlist sanitization on write, sandboxed frame without scripts, CSP, remote images blocked | AC-COM-018 | Low |
+| TM-133 | I | Remote images or links track readers | Images blocked until allowed per message; no tracking of our own sends | AC-COM-018 | Low |
+| TM-134 | T | An internal note is sent to a customer | Separate command with no send path; the send job refuses `INTERNAL` | AC-COM-013 | Low |
+| TM-135 | E | A member sends as a shared address or another member's mailbox they may not use | From-account checked against inbox membership or personal ownership at queue and send time | AC-COM-011 | Low |
+| TM-136 | S | Forged mailbox notifications inject messages | Provider verifier on intake; messages always fetched from the provider by the adapter, never taken from the notification | AC-COM-005 | Low |
+| TM-137 | T | Template merge fields inject content or read other records | Closed list, values escaped, resolved only from records the sender can see | AC-COM-014 | Low |
+| TM-138 | D | A huge mailbox or message floods storage or the queue | History window, body cap, per-provider queues and breakers | AC-COM-019 | Medium until the limits are measured |
+
+## 3n. Threats to forms, the public API and scoring
+
+**Proposed (written under D128; not accepted).** [Acquisition](../modules/acquisition/specification.md#s8b-extensions-proposed-d134), [Integrations](../modules/integrations/specification.md#s8b-extensions-proposed-d134) and [Leads](../modules/leads/specification.md#s8b-extensions-proposed-d134) S8b extensions (D134). New boundaries: anonymous visitors on hosted forms; outside systems holding API keys.
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-139 | D | Bots flood a form with fake leads | Honeypot, time token, B6 limits, length caps, same response for spam, pause | AC-ACQ-018 | Medium: a determined human-paced attack passes until a challenge exists |
+| TM-140 | T | The form page is framed by a hostile site for clickjacking or used to phish | `frame-ancestors` from the allowed origins only; Folio domain and workspace name shown; no cookies | AC-ACQ-019 | Low |
+| TM-141 | I | The public address reveals the workspace or other forms | Random rotatable public ID; identical 404 for unknown and inactive | AC-ACQ-019 | Low |
+| TM-142 | T | A redirect URL turns the form into an open redirect | `https` on an allowed origin only, validated on save | AC-ACQ-016 | Low |
+| TM-143 | S | A leaked API key is used by someone else | Expiry, revocation, last-used shown, minimal ceiling, audit by key | AC-INT-023 | Medium until revoked |
+| TM-144 | E | A key reads or changes more than intended | Ceiling ⊆ creator's delegable permissions; visibility `NONE` by default; the same owner rules apply | AC-INT-024 | Low |
+| TM-145 | D | A key floods the API | Per-key and per-address limits (B6) | AC-INT-025 | Low |
+| TM-146 | I | A member sees another member's personal mailbox connection | Personal connections listed to their owner and to Owners and Admins only | AC-INT-027 | Low |
+| TM-147 | D | A model with many costly conditions slows the workspace | 50 rules; debounced per-lead jobs; batch rescoring on its own queue | AC-LEA-038 | Low |
+| TM-148 | T | A condition is used to inject queries | Filter trees through the one compiler (P5) | AC-LEA-036 | Low |
+
+## 3o. Threats to automation and routing
+
+**Proposed (written under D128; not accepted).** [Automation specification](../modules/automation/specification.md) (D135, with D111). No new external boundary; a new internal actor (the `AUTOMATION` principal) that acts without a person present.
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-149 | E | A rule does more than its author could | Ceiling ⊆ delegable ∩ author's permissions, fixed per version, checked per step; pause on author change | AC-AUT-008 | Low |
+| TM-150 | D | Rules trigger each other in a loop or fire on every update | Depth limit, cooldown, budget, auto-pause, notification | AC-AUT-009 | Low |
+| TM-151 | T | A rule configuration runs code or queries | Closed triggers and actions; parameter schemas; conditions through the one compiler | AC-AUT-001 | Low |
+| TM-152 | R | Nobody can tell which rule changed a record | Audit by owners with actor kind `AUTOMATION`, rule ID and run ID; run history | AC-AUT-011 | Low |
+| TM-153 | I | A dry run reveals records the caller cannot see | Dry run only on records visible to the caller | AC-AUT-010 | Low |
+| TM-154 | T | Concurrent routing gives two leads the same turn or a lead to an inactive member | Locked round-robin row; eligibility checked inside Leads' unit of work | AC-AUT-014 | Low |
+
+## 3p. Threats to sales operations
+
+**Proposed (written under D128; not accepted).** [Sales operations specification](../modules/sales-operations/specification.md) (D136). New boundary: view-only quote links opened by people outside the workspace.
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-155 | I | A share link exposes other quotes, the deal or the workspace | Token per quote, hash stored, only the quote's own fields, identical 404s, expiry, revoke, B6 limits | AC-SOP-010 | Low |
+| TM-156 | T | A sent quote is changed after the customer saw it | Immutability in the domain and a database check on lines of non-draft quotes; revisions are new versions | AC-SOP-005 | Low |
+| TM-157 | T | Values injected into the PDF template run or mislead | Fixed template, escaped values, no customer HTML, rendering without network access | AC-SOP-008 | Low |
+| TM-158 | T | Money totals drift or differ between screen and PDF | Exact decimals, one rounding rule in one domain service used by both | AC-SOP-003 | Low |
+| TM-159 | D | PDF rendering exhausts the small host | Worker queue with concurrency 1, size cap on lines, spike S-B sizing | AC-SOP-008 | Medium until S-B |
+
+## 3q. Threats to multi-factor authentication
+
+**Proposed (expansion batch D138; not accepted).** [Identity, MFA](../modules/identity/specification.md#expansion-multi-factor-authentication-proposed-d139) (D139).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-160 | S | Stolen password signs in | Second factor before any session | AC-IDN-012 | Low |
+| TM-161 | S | Code guessed by brute force | 5 attempts per challenge, sign-in limiter | AC-IDN-013 | Low |
+| TM-162 | S | Code replayed within its window | Last accepted step stored | AC-IDN-014 | Low |
+| TM-163 | I | MFA secrets leak from a database copy | Encrypted with the vault key | AC-IDN-011 | Low |
+
+## 3r. Threats to billing
+
+**Proposed (expansion batch D138; not accepted).** [Billing](../modules/billing/specification.md) (D140).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-164 | S | Forged webhook unlocks a workspace | Provider signature, ledger, state re-read from provider | AC-BIL-005 | Low |
+| TM-165 | E | Admin or Rep changes plan or cancels | `billing.manage` Owner only | AC-BIL-012 | Low |
+| TM-166 | T | Concurrent actions pass a limit | Meter row lock in the action's unit of work | AC-BIL-008 | Low |
+| TM-167 | I | Card data reaches Folio | Hosted checkout and portal only; no card fields in Folio | AC-BIL-003 | Low |
+
+## 3s. Threats to WhatsApp
+
+**Proposed (expansion batch D138; not accepted).** [Conversations, WhatsApp](../modules/conversations/specification.md#expansion-whatsapp-channel-and-templates-proposed-d141) (D141).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-168 | S | Forged webhook injects messages | Provider signature, inbound ledger, idempotent by message ID | AC-COM-024 | Low |
+| TM-169 | R | Messages sent to people who said stop | Consent checked at send; STOP keyword handling | AC-COM-030 | Low |
+| TM-170 | T | Malicious media reaches members | Files scan and types | AC-COM-026 | Medium |
+| TM-171 | I | Unmatched numbers expose private chats | Business numbers only (shared); unmatched list limited to inbox members | AC-COM-025 | Low |
+
+## 3t. Threats to calendar and booking pages
+
+**Proposed (expansion batch D138; not accepted).** [Calendar](../modules/calendar/specification.md) (D142).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-172 | I | Personal calendar contents stored in Folio | Free/busy scope only; only times stored; deleted after they pass | AC-CAL-006 | Low |
+| TM-173 | D | Bots fill booking pages | B6 limits, honeypot, time token | AC-CAL-009 | Medium |
+| TM-174 | T | Two visitors book one slot | Lock and recheck in one unit of work | AC-CAL-008 | Low |
+| TM-175 | I | Booking page leaks other members' schedules | Only free slots of the page's owners are returned, never titles | AC-CAL-007 | Low |
+
+## 3u. Threats to marketing campaigns
+
+**Proposed (expansion batch D138; not accepted).** [Marketing](../modules/marketing/specification.md) (D143).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-176 | I | A campaign reaches people the author cannot see | Recipients resolved with the author's visibility | AC-MKT-002 | Low |
+| TM-177 | R | People who unsubscribed keep getting mail | Consent checked per recipient at send; suppression list | AC-MKT-008 | Low |
+| TM-178 | T | Click redirect used for phishing | Redirect only to URLs stored on the campaign; signed token | AC-MKT-010 | Low |
+| TM-179 | D | Spam complaints damage Folio's sending reputation | Separate domain and stream; complaint suppression; limits | AC-MKT-009 | Medium |
+
+## 3v. Threats to support tickets
+
+**Proposed (expansion batch D138; not accepted).** [Support](../modules/support/specification.md) (D144).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-180 | I | A rep reads tickets of customers they cannot see | One ticket scope used by lists, counts and reports | AC-SUP-008 | Low |
+| TM-181 | T | SLA breach hidden by editing timestamps | Clock fields server-owned; breaches append-only | AC-SUP-006 | Low |
+| TM-182 | D | A support inbox flood creates thousands of tickets | One open ticket per conversation; inbound ledger limits | AC-SUP-002 | Low |
+
+## 3w. Threats to invoices, payments and outbound webhooks
+
+**Proposed (expansion batch D138; not accepted).** [Sales operations and Integrations](../modules/sales-operations/specification.md#expansion-invoices-and-payments-proposed-d145) (D145, D146).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-183 | T | An issued invoice is changed after sending | Frozen at issue; void only, audited | AC-SOP-018 | Low |
+| TM-184 | S | Forged payment webhook marks an invoice paid | Provider signature, ledger, amount checked against provider | AC-SOP-021 | Low |
+| TM-185 | T | Two issues create duplicate or skipped numbers | Sequence row lock in the issuing unit of work | AC-SOP-019 | Low |
+| TM-186 | I | Webhook URL points at internal services (SSRF) | B4 safe HTTP: HTTPS only, private ranges blocked after DNS resolution, no redirects | AC-INT-029 | Low |
+| TM-187 | S | Receivers accept forged Folio messages | HMAC signature with timestamp | AC-INT-030 | Low |
+| TM-188 | I | Webhooks leak data beyond the workspace's choices | Closed event list; Owner or Admin only; audited | AC-INT-028 | Low |
+
+## 3x. Threats to the assistant and public sites
+
+**Proposed (expansion batch D138; not accepted).** [Assistant and Sites](../modules/assistant/specification.md) (D147, D148).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-189 | E | Prompt injection in an email makes the assistant act | Closed action list; actions only on the record in view; member confirms each; no tool or URL access | AC-AIA-007 | Medium: a misleading draft is still possible |
+| TM-190 | I | Assistant reveals records the member cannot see | Context from public reads with the member's principal | AC-AIA-003 | Low |
+| TM-191 | I | Customer data kept or used for training by the provider | Zero-retention terms required before release; no content stored in Folio | AC-AIA-010 | Medium until terms are signed |
+| TM-192 | E | A confirmed action exceeds the member's rights | Executed through the owner's command with its normal checks | AC-AIA-006 | Low |
+| TM-193 | D | One member burns the workspace's credits | Per-member rate limit; usage view | AC-AIA-009 | Low |
+| TM-194 | T | A page runs script against visitors or Folio users | No HTML input; own templates; separate cookie-less origin; strict CSP | AC-SIT-001 | Low |
+| TM-195 | S | Someone claims a domain they do not own | DNS TXT proof before serving | AC-SIT-008 | Low |
+| TM-196 | I | Visit counting tracks people | Daily salted hash, discarded; counts only | AC-SIT-010 | Low |
+| TM-197 | T | Phishing pages hosted on Folio | Publishing needs `sites.publish`; abuse report link in footer; operator takedown | AC-SIT-005 | Medium |
 
 ## 4. Proposals from this analysis
 

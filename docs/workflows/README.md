@@ -57,7 +57,7 @@ All eleven were accepted as recommended on 2026-12-04 (D29). W3's ownership cap 
 
 ## Open items routed to module specifications
 
-All answered by the module specifications (D33–D35); see the [design validation report §3](../planning/design-validation-report.md#3-open-items-answered-elsewhere-for-v-18).
+All answered by the module specifications (D33–D35); see the [design validation report §3](../archive/design-validation-report.md#3-open-items-answered-elsewhere-for-v-18).
 
 These are smaller defaults. Each is answered and approved with its module's specification; none needs a decision before then.
 

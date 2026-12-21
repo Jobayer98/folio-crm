@@ -1,6 +1,6 @@
 # Product scope: capability catalogue and release plan
 
-Status: Accepted 2026-12-04 (D24: gate decisions G1–G8 accepted as recommended). Post-MVP and Advanced rows are designed to charter depth only and need separate approval before implementation (D15).
+Status: Accepted 2026-12-04 (D24: gate decisions G1–G8 accepted as recommended). Post-MVP and Advanced rows are designed to charter depth only and need separate approval before implementation (D15). Post-MVP roadmap corrected 2026-12-21 to apply D104 and D117.
 Purpose: the single list of everything Folio might do, each with its release class and the attributes needed to prioritize it.
 Depends on: [vision](vision.md) (`OBJ-*`, `P-*`), [requirements](../requirements.md) (`R01`–`R15`), [decisions](../decisions.md) D15, D20, D21.
 Authoritative for: capability IDs (`CAP-*`), release classification and Post-MVP ordering. Not for: detailed behaviour ([requirements](../requirements.md), module specifications) or milestone status ([progress](../progress.md)).
@@ -8,7 +8,7 @@ Authoritative for: capability IDs (`CAP-*`), release classification and Post-MVP
 ## In plain terms
 
 - **The MVP does not change.** It is the owner's confirmed Build-now list: 20 capabilities (CAP-001–CAP-020) plus 3 supporting ones (CAP-021–CAP-023), all already planned in milestones M01–M10. Workspace erasure (CAP-032) is planned in M11, before real customers ([Post-MVP roadmap](#post-mvp-roadmap)).
-- **Everything else is ordered into four Post-MVP waves** that build on each other: first getting data in and out, then communication, then lead acquisition, then automation. Billing's place depends on the business model.
+- **Everything else is ordered into four Post-MVP waves** that build on each other: first getting data in and out, then communication, then lead acquisition, then automation. The lead capture part of communication and acquisition is taken first (D117), and all four waves come before real customers (D104). Billing's place depends on the business model.
 - **Some things should never be built inside Folio**, such as accounting, payment processing and bulk email sending. Folio would integrate with specialist services instead.
 - **Eight decisions are needed from the owner** to close Phase 1. Each has a recommendation ([list](#decisions-needed-at-the-phase-1-gate)).
 
@@ -81,17 +81,21 @@ Waves follow dependencies: data quality before communication, a shared integrati
 | CAP-041 | Saved views (filters, columns, sort) | Repeatable lists for P-02, P-03 | W1 | CAP-018, CAP-040 | M | Revalidate permissions on every use | Low |
 | CAP-042 | Departments, custom roles, record sharing (D21) | Multi-department organizations | W1 | CAP-004 | XL | Policy model change; escalation risk | Low |
 | CAP-043 | Bulk reassignment of a member's records and open tasks (added by D29, W7) | Fast hand-over when someone leaves (P-01, P-02, P-04) | W1 | CAP-004, every record owner | L | Must respect the reassigner's scope in every module; partial completion visible and resumable | Low |
+| CAP-044 | Multi-factor authentication (authenticator app) and a workspace MFA policy | Protects accounts from stolen passwords | E1 (D138) | CAP-001 | M | Secret encryption, replay, recovery | Low |
 | CAP-050 | Integrations platform: provider registry, OAuth connections, credential vault, webhook intake, connection health | Foundation for every provider | W2 | CAP-022 | XL | Token encryption and rotation, SSRF, webhook signatures, replay | High |
 | CAP-051 | Email sync: Gmail, Outlook and other providers to be verified | Communication history without copy-paste | W2 | CAP-050, CAP-052 | XL | Mailbox scopes, personal mail leakage, attachment scanning | High |
 | CAP-052 | Unified conversations and shared inboxes, with assignment and team routing | P-02 routes enquiries; P-03 replies in one place | W2 | CAP-050, CAP-004 | XL | Message visibility per inbox and record | High |
 | CAP-053 | Email and message templates; send from Folio; delivery tracking | Consistent, fast replies | W2 | CAP-051 or CAP-021 | M | Template injection; tracking and privacy | Med |
 | CAP-054 | WhatsApp, Messenger and live chat channels | Segments that sell over messaging apps (travel, education) | W2–W3, by D20 | CAP-050, CAP-052 | XL | Provider policies, consent, business verification | High |
+| CAP-055 | Calendar, calendar sync (free/busy only) and booking pages | Customers book meetings without email ping-pong | E2 (D138) | CAP-014, CAP-050 | L | Public booking endpoint; personal calendar privacy | Med |
+| CAP-056 | Outbound webhooks for third-party apps | Connect Zapier, Make and own tools | E3 (D138) | CAP-050, CAP-062 | M | SSRF, signing | Low |
 | CAP-060 | Web lead-capture forms | Website enquiries become leads | W3 | CAP-009, CAP-040 | M | Spam and bot abuse, public endpoint | Med |
 | CAP-061 | Webhook and API lead ingestion with field mapping | Any source can create leads | W3 | CAP-050, CAP-040, CAP-062 | L | Per-workspace keys, signature checks, idempotency | Med |
 | CAP-062 | Public API and per-workspace API keys | Customers connect their own tools | W3 | CAP-004 | L | Key scoping, rate limits, audit | Med |
 | CAP-063 | Ad-platform lead sync (Meta, Google, TikTok), to be verified against provider documentation | Paid-campaign leads arrive instantly | W3 | CAP-050, CAP-061 | L each | Provider tokens, data-use terms | High |
 | CAP-064 | Lead source tracking and campaign attribution | Know which spend works | W3 | CAP-009, CAP-061 | M | — | Low |
 | CAP-065 | Rule-based lead scoring | Prioritize hot leads | W3 | CAP-040 | M | Explainable, no hidden data use | Low |
+| CAP-066 | Segments and marketing campaigns (email through a provider, WhatsApp templates) | Reach customers who opted in | E2 (D138) | CAP-054, CAP-040 | L | Consent, unsubscribe, sender reputation | Med |
 | CAP-070 | Assignment and routing rules | Leads reach the right person automatically | W4 | CAP-004, CAP-009 | M | Rules must respect visibility and active membership | Low |
 | CAP-071 | Workflow automation: trigger, condition, action, scheduled rules (replaces the fixed CAP-017 rule) | Less manual follow-up admin | W4 | CAP-022, CAP-040 | XL | Loops, runaway jobs, action authorization | Med |
 | CAP-080 | Subscription billing, plans and entitlements | Charge for the service | Depends on business model | Payment provider | L | PCI scope kept with the provider | Med |
@@ -100,29 +104,35 @@ Waves follow dependencies: data quality before communication, a shared integrati
 | CAP-092 | Lightweight invoices from accepted quotes (owner listed invoicing as Build later) | Close the loop for small sellers | After W4 | CAP-091 | L | Legal invoice requirements vary by country | Med |
 | CAP-093 | Payment integration (provider-hosted) | Get paid from a quote or invoice | After W4 | CAP-092, CAP-050 | M | No card data in Folio | Med |
 | CAP-094 | Sales targets per member or team | P-02 tracks attainment | W4 | CAP-020 | M | — | Low |
+| CAP-095 | Staff performance report | Managers compare reps fairly | E3 (D138) | CAP-020 | S | Visibility in numbers | Low |
 | CAP-100 | Customer support tickets | Service after the sale | After W4 | CAP-052 | XL | Customer-facing portal is a new trust boundary | Med |
 | CAP-101 | Customer lifecycle stages and segmentation | Distinguish prospects from customers | W1–W2 | CAP-040, CAP-018 | M | — | Low |
 | CAP-110 | Native mobile app | Sellers on the move (responsive web covers the MVP) | Late | Stable public API (CAP-062) | XL | Device token storage | High |
 
 ### Post-MVP roadmap
 
-Approved 2026-12-05 (D41). It sets order and gates only: no dates, sizes or commitments. Each wave starts only after the one before it is released, and nothing in it is built until its charter in [post-MVP charters](../modules/post-mvp-charters.md) has been raised to a full specification and approved (D15, D16).
+Approved 2026-12-05 (D41). It sets order and gates only: no dates, sizes or commitments. The target for the real-customer release is M10, M11 and W1 to W4 (D104). Design and build take lead capture first, then W1, the rest of W2, the rest of W3 and W4 (D117; [post-MVP plan](../implementation-plan.md)). Whether a wave is released when it finishes or only after W4 is `[OPEN]` (D104 item 4). Nothing in a wave is built until its charter in [post-MVP charters](../modules/post-mvp-charters.md) has been raised to a full specification and approved (D15, D16).
 
 | Step | Goal | Capabilities | Entry conditions |
 |---|---|---|---|
-| Before real customers | Erasure, and export if legal review requires it | CAP-032 ([roadmap M11](../MVP-IMPLEMENTATION-PLAN.md#m11--customer-readiness)) | MVP released (M10); jurisdiction and retention answered; erasure waiting period set (W10) |
-| W1 Data in, data out | Get existing data in, keep it clean, fit it to the business | CAP-030 (first), CAP-031, CAP-033, CAP-034, CAP-040, CAP-041, CAP-042, CAP-043, CAP-101 (with W2) | Owner review of the released MVP ([roadmap assumptions](../MVP-IMPLEMENTATION-PLAN.md#assumptions-still-to-confirm)) |
-| W2 Communication | Conversations recorded without copy-paste | CAP-050 (first), CAP-051, CAP-052, CAP-053, CAP-035, CAP-036, CAP-038 (after privacy review), CAP-054 (by D20) | W1 released; CAP-050 specified before any provider |
-| W3 Acquisition | Leads arrive from every source and are prioritized | CAP-062, CAP-060, CAP-061, CAP-063, CAP-064, CAP-065 | W2's integration platform (CAP-050) and W1's custom fields (CAP-040) released |
-| W4 Automation and selling | Less manual admin; quotes from deals | CAP-070, CAP-071, CAP-090, CAP-091, CAP-094 | W3 released |
+| Before real customers | Erasure, and export if legal review requires it | CAP-032 ([roadmap M11](../implementation-plan.md#m11--customer-readiness)) | MVP released (M10); jurisdiction and retention answered; erasure waiting period set (W10) |
+| Lead capture (first) | Leads arrive from a custom webhook and from ad platforms | CAP-050 and CAP-061 (the parts lead capture needs), CAP-063 | Platform blocks (M12); Integrations and Acquisition specifications approved (D119, D121); mappings target standard lead fields until CAP-040 |
+| W1 Data in, data out | Get existing data in, keep it clean, fit it to the business | CAP-030 (first), CAP-031, CAP-033, CAP-034, CAP-040, CAP-041, CAP-042, CAP-043, CAP-101 (with W2) | Owner review of the released MVP ([roadmap assumptions](../implementation-plan.md#assumptions-still-to-confirm)) |
+| W2 Communication | Conversations recorded without copy-paste | CAP-050 (first), CAP-051, CAP-052, CAP-053, CAP-035, CAP-036, CAP-038 (after privacy review), CAP-054 (by D20) | W1 built; CAP-050 specified before any provider |
+| W3 Acquisition | Leads arrive from every source and are prioritized | CAP-062, CAP-060, CAP-061, CAP-063, CAP-064, CAP-065 | For what lead capture did not cover: W2's integration platform (CAP-050) and W1's custom fields (CAP-040) built |
+| W4 Automation and selling | Less manual admin; quotes from deals | CAP-070, CAP-071, CAP-090, CAP-091, CAP-094 | W3 built |
 | After W4 | Invoicing, payments, support, mobile | CAP-092, CAP-093, CAP-100, CAP-110 | Owner approval each; CAP-110 needs a stable public API |
 | Business-model dependent | Charging for the service | CAP-080 | Business model decided (vision open question) |
+| Billing (D149) | Charge for the service | CAP-080 | Right after the post-MVP foundation (M12); prices and payment provider decided |
+| Expansion E1 (D138) | Safer sign-in, WhatsApp | CAP-044, CAP-054 (WhatsApp) | W4 and M22 done; Meta verification |
+| Expansion E2 (D138) | Meetings and marketing | CAP-055, CAP-066 | E1 built; calendar verification notes; consent law (W10) |
+| Expansion E3 (D138) | Support, invoices, insights, assistant, sites | CAP-100, CAP-092, CAP-093, CAP-095, CAP-056, CAP-120, CAP-128 | E2 built; jurisdiction for invoices; AI provider terms; pages domain (D08) |
 
 ## Advanced (catalogue only)
 
 | ID | Capability | Why not sooner |
 |---|---|---|
-| CAP-120 | AI-assisted features: AI lead scoring, summaries, drafting replies | Needs trustworthy data and communication history first; privacy and cost review |
+| CAP-120 | AI-assisted features: AI lead scoring, summaries, drafting replies | Needs trustworthy data and communication history first; privacy and cost review. Summaries, drafts and confirmed actions designed for expansion wave E3 (D147); AI lead scoring stays out |
 | CAP-121 | Dedicated search engine and high-volume reporting | Only if PostgreSQL search misses measured targets |
 | CAP-122 | Single sign-on (SAML or OIDC) and SCIM provisioning | Enterprise buyers only |
 | CAP-123 | Configurable retention policies, audit export, legal hold | Enterprise and regulated customers |
@@ -130,6 +140,7 @@ Approved 2026-12-05 (D41). It sets order and gates only: no dates, sizes or comm
 | CAP-125 | Data residency, multiple regions, high availability | D08 single server; needs measured demand |
 | CAP-126 | Advanced forecasting and approval workflows | Builds on targets and automation |
 | CAP-127 | Customer feedback and surveys | Builds on support and lifecycle |
+| CAP-128 | Website builder: landing pages and funnels from fixed blocks | Designed in expansion wave E3 (D138, D148); built after support, invoices and the assistant |
 
 ## Outside the product boundary
 
@@ -139,7 +150,7 @@ Folio integrates with these rather than building them. Recommended; the owner co
 |---|---|---|
 | Accounting, ledgers, tax calculation | Regulated, country-specific, mature tools exist | Export or provider integration after CAP-092 |
 | Payment processing and card storage | PCI scope and liability | Provider-hosted checkout (CAP-093) |
-| Bulk marketing email sending infrastructure | Deliverability, anti-spam compliance and reputation management | Campaign records in Folio; sending through an email service provider |
+| Bulk marketing email sending infrastructure | Deliverability, anti-spam compliance and reputation management (campaigns themselves are CAP-066, D143) | Campaign records in Folio; sending through an email service provider |
 | Telephony, call recording, dialers | Carrier infrastructure and recording-consent laws | Log calls as activities; integrate later |
 | E-signature | Legal evidence requirements | Link signed documents to deals |
 | Project delivery, HR, payroll, inventory | Different domains | None planned |
@@ -159,4 +170,4 @@ All eight were accepted as recommended on 2026-12-04 (D24). G3 still depends on 
 | G7 | Invoicing and payments: "later" or "never"? | Lightweight invoices and provider-hosted payments later (CAP-092, CAP-093); accounting never | Keeps the owner's Build-later intent without becoming an accounting product |
 | G8 | Email sync or messaging apps first in W2? | Email first, unless D20 prioritizes travel or education segments | Email suits the current MVP segments; messaging channels need provider verification and business approval steps |
 
-After the gate, [requirements](../requirements.md#out-of-scope-for-the-mvp) and the [roadmap](../MVP-IMPLEMENTATION-PLAN.md#scope) will link here instead of repeating their own scope lists (D17).
+After the gate, [requirements](../requirements.md#out-of-scope-for-the-mvp) and the [roadmap](../implementation-plan.md#scope) will link here instead of repeating their own scope lists (D17).

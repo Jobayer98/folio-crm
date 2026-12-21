@@ -34,10 +34,10 @@ Every ID family used in the documents, and where each one is defined (D18, D43).
 | `threat-model P-n` | Proposal from the threat model (P-1 to P-3). Always written with "threat-model" | [threat model §4](../architecture/threat-model.md#4-proposals-from-this-analysis) |
 | `TA-n` | Amendment one specification made to another: TA-1 phone region (D33), TA-2 timeline reads (D35), TA-3 query compiler (D36), TA-4 erasure (D37) | The amending specification and its decision |
 | `I-n` | Identity gap awaiting an owner decision | [Identity specification](../modules/identity/specification.md) |
-| `Mnn`, `Mnn-Cnn` | Milestone and chore | [roadmap](../MVP-IMPLEMENTATION-PLAN.md), [prompt.md](../prompt.md) |
+| `Mnn`, `Mnn-Cnn` | Milestone and chore | [implementation plan](../implementation-plan.md) |
 | `Dnn` | Decision | [decisions](../decisions.md) |
-| `Fnn` | Phase 0 finding (snapshot) | [current state](../planning/current-state.md) |
-| `V-nn` | Consistency-review finding (snapshot) | [design validation report](../planning/design-validation-report.md) |
+| `Fnn` | Phase 0 finding (snapshot) | [current state](../archive/current-state.md) |
+| `V-nn` | Consistency-review finding (snapshot) | [design validation report](../archive/design-validation-report.md) |
 
 Two families share a letter. A bare `P-nn` with two digits is a persona and a bare `Wn` is a workflow decision; threat-model proposals and release waves always carry their qualifier. Inside the threat model and scope documents the qualifier is implied.
 
@@ -180,7 +180,7 @@ Short answers; the domain model (Phase 2) gives cardinalities and invariants.
 
 ## Open items raised by this glossary
 
-All resolved by the module specifications (D29–D35); see the [design validation report §3](../planning/design-validation-report.md#3-open-items-answered-elsewhere-for-v-18).
+All resolved by the module specifications (D29–D35); see the [design validation report §3](../archive/design-validation-report.md#3-open-items-answered-elsewhere-for-v-18).
 
 Each goes to the module specification named, in Phase 4, and blocks that module until answered.
 
