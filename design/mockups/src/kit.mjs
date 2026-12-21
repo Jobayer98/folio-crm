@@ -134,7 +134,7 @@ const globalDialogs = () => `
 </div>`;
 
 /** Signed-in page: sidebar, header, page body, dialogs and the mockup bar. */
-export const appPage = ({ title, nav, crumbs = [], body, dialogs = "", states = true, wide = "page-work", headerActions = "" }) => `${head(title)}
+export const appPage = ({ title, nav, crumbs = [], body, dialogs = "", states = true, wide = "page-work", headerActions = "", navItems = NAV }) => `${head(title)}
 <body data-state="data">
 <!--icons:start--><!--icons:end-->
 <div class="app" id="app">
@@ -154,7 +154,7 @@ export const appPage = ({ title, nav, crumbs = [], body, dialogs = "", states = 
       </div>
     </div>
     <nav class="nav">
-      ${NAV.map(([g, items]) => `<div class="nav-group"><span class="nav-heading">${g}</span>${items.map(([i, l, h, n]) =>
+      ${navItems.map(([g, items]) => `<div class="nav-group"><span class="nav-heading">${g}</span>${items.map(([i, l, h, n]) =>
         `<a class="nav-item" href="${h}"${l === nav ? ' aria-current="page"' : ""} data-tip="${l}">${ic(i)}<span class="nav-label">${l}</span>${n ? `<span class="count">${n}</span>` : ""}</a>`).join("")}</div>`).join("")}
     </nav>
     <div class="sidebar-foot">
