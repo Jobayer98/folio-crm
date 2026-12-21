@@ -1,8 +1,9 @@
 "use client";
-import { ChevronLeft, CircleAlert, Copy } from "lucide-react";
+import { ChevronLeft, CircleAlert, Pencil, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
+import { Toast } from "../../components/shared/toast";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { BackSkeleton, FactsSkeleton, TextSkeleton } from "../../components/shared/skeletons";
@@ -14,7 +15,9 @@ import { ApiFailure, failureMessage, failureReference, failureScope, useMembersh
 import type { ConnectionDetail as Detail } from "./api";
 import { HiddenPage } from "./hidden-page";
 import { abilityText, reasonText, statusLabel } from "./labels";
+import { CopyField } from "./copy-field";
 import { useConnection } from "./queries";
+import { RenameDialog, RotateSecretDialog } from "./webhook-dialogs";
 
 const card = "grid min-w-0 gap-4 rounded-surface border border-border-subtle bg-surface p-5";
 
@@ -40,6 +43,9 @@ export function ConnectionDetail() {
   const allowed = Boolean(membership.data?.permissions.includes("integrations.read"));
   const settings = useWorkspaceSettings(workspaceId);
   const connection = useConnection(workspaceId, connectionId, allowed);
+  const canManage = Boolean(membership.data?.permissions.includes("integrations.manage"));
+  const [dialog, setDialog] = useState<"rename" | "rotate" | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const back = (
     <Link href={`/w/${workspaceId}/settings/integrations`} className="inline-flex items-center gap-1 text-sm font-medium no-underline">
@@ -81,14 +87,30 @@ export function ConnectionDetail() {
     <div className="grid max-w-content min-w-0 gap-6">
       {back}
       {failureScope(connection) === "refresh" && <RefreshFailure requestId={failureReference(connection.error)} onRetry={() => void connection.refetch()} />}
-      <header className="grid gap-1">
-        <h2 className="m-0 flex flex-wrap items-center gap-2 text-lg font-semibold text-ink [overflow-wrap:anywhere]">
-          {data.displayName}
-          <Badge tone={status.tone}>{status.label}</Badge>
-        </h2>
-        <p className="m-0 text-sm text-ink-muted">
-          {data.providerName}, created {formatDay(data.createdAt, zone)} by {data.createdBy.name}
-        </p>
+      <header className="flex flex-wrap items-start gap-3">
+        <div className="grid min-w-0 flex-1 basis-64 gap-1">
+          <h2 className="m-0 flex flex-wrap items-center gap-2 text-lg font-semibold text-ink [overflow-wrap:anywhere]">
+            {data.displayName}
+            <Badge tone={status.tone}>{status.label}</Badge>
+          </h2>
+          <p className="m-0 text-sm text-ink-muted">
+            {data.providerName}, created {formatDay(data.createdAt, zone)} by {data.createdBy.name}
+          </p>
+        </div>
+        {canManage && data.status !== "REVOKED" && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setDialog("rename")}>
+              <Pencil aria-hidden="true" />
+              Rename
+            </Button>
+            {data.authKind === "SHARED_SECRET" && data.intakePath && (
+              <Button size="sm" onClick={() => setDialog("rotate")}>
+                <RefreshCw aria-hidden="true" />
+                Rotate secret
+              </Button>
+            )}
+          </div>
+        )}
       </header>
       <StatusBanner data={data} zone={zone} />
       <section aria-labelledby="health-title" className={card}>
@@ -125,6 +147,16 @@ export function ConnectionDetail() {
           {data.revokedAt && <Fact label="Disconnected">{formatInZone(data.revokedAt, zone)}</Fact>}
         </dl>
       </section>
+      <RenameDialog key={`rename-${data.version}`} connection={data} open={dialog === "rename"} onOpenChange={(open) => setDialog(open ? "rename" : null)} onDone={setToast} />
+      {/* Not keyed on the version: the refresh after a rotation must not remount it while the new secret is shown. */}
+      <RotateSecretDialog
+        connection={data}
+        open={dialog === "rotate"}
+        onOpenChange={(open) => setDialog(open ? "rotate" : null)}
+        onDone={setToast}
+        zoneFormat={(iso) => formatInZone(iso, zone)}
+      />
+      <Toast message={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }
@@ -152,14 +184,7 @@ function StatusBanner({ data, zone }: { data: Detail; zone: string }) {
 /** The address deliveries go to, on this server, and how to sign them (Integrations §G). Not a secret. */
 function Intake({ path }: { path: string }) {
   const [origin, setOrigin] = useState("");
-  const [copied, setCopied] = useState(false);
   useEffect(() => setOrigin(window.location.origin), []);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  const address = `${origin}${path}`;
   return (
     <section aria-labelledby="intake-title" className={card}>
       <div className="grid gap-0.5">
@@ -171,30 +196,7 @@ function Intake({ path }: { path: string }) {
           refused.
         </p>
       </div>
-      <div className="grid gap-1.5">
-        <label htmlFor="intake-address" className="text-meta font-medium text-ink">
-          Address
-        </label>
-        <div className="flex min-w-0 gap-2">
-          <input
-            id="intake-address"
-            readOnly
-            value={address}
-            className="h-9 min-w-0 flex-1 rounded-control border border-border bg-surface-subtle px-3 font-mono text-sm text-ink"
-          />
-          <Button
-            onClick={() => {
-              void navigator.clipboard?.writeText(address).then(() => setCopied(true));
-            }}
-          >
-            <Copy aria-hidden="true" />
-            {copied ? "Copied" : "Copy"}
-          </Button>
-        </div>
-        <span role="status" className="sr-only">
-          {copied ? "Address copied" : ""}
-        </span>
-      </div>
+      <CopyField id="intake-address" label="Address" value={`${origin}${path}`} />
       <div className="grid gap-1.5">
         <span className="text-meta font-medium text-ink">Request format</span>
         <pre className="m-0 overflow-x-auto rounded-control bg-surface-subtle p-3 font-mono text-xs whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">

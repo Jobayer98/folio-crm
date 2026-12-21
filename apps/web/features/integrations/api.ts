@@ -3,6 +3,8 @@ import { request, type Schema } from "../tenancy/public";
 export type Provider = Schema["IntegrationProvider"];
 export type Connection = Schema["IntegrationConnection"];
 export type ConnectionDetail = Schema["IntegrationConnectionDetail"];
+export type WebhookCreated = Schema["WebhookCreated"];
+export type RotatedSecret = Schema["RotatedSecret"];
 
 export const integrationsApi = {
   providers: (workspaceId: string, signal?: AbortSignal) =>
@@ -14,4 +16,20 @@ export const integrationsApi = {
     ),
   connection: (workspaceId: string, connectionId: string, signal?: AbortSignal) =>
     request<Schema["IntegrationConnectionResponse"]>(`/api/v1/workspaces/${workspaceId}/integrations/connections/${connectionId}`, { signal }),
+  createWebhook: (workspaceId: string, body: Schema["CreateWebhookInput"], idempotencyKey: string) =>
+    request<Schema["WebhookCreatedResponse"]>(`/api/v1/workspaces/${workspaceId}/integrations/connections/webhook`, {
+      method: "POST",
+      body,
+      idempotencyKey,
+    }).then((r) => r.data),
+  rename: (workspaceId: string, connectionId: string, body: Schema["UpdateConnectionInput"]) =>
+    request<Schema["IntegrationConnectionResponse"]>(`/api/v1/workspaces/${workspaceId}/integrations/connections/${connectionId}`, {
+      method: "PATCH",
+      body,
+    }).then((r) => r.data),
+  rotate: (workspaceId: string, connectionId: string, body: Schema["RotateSecretInput"]) =>
+    request<Schema["RotatedSecretResponse"]>(`/api/v1/workspaces/${workspaceId}/integrations/connections/${connectionId}/rotate-secret`, {
+      method: "POST",
+      body,
+    }).then((r) => r.data),
 };

@@ -1,5 +1,5 @@
 "use client";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isRecordId } from "../../lib/record-id";
 import { ApiFailure, useSession } from "../tenancy/public";
 import { integrationsApi } from "./api";
@@ -38,4 +38,11 @@ export function useConnection(workspaceId: string, connectionId: string, enabled
     refetchOnMount: "always",
     retry: (count, error) => count < 2 && !(error instanceof ApiFailure && error.status === 404),
   });
+}
+
+/** A change to the workspace's integrations; every integrations view is asked again once it settles. */
+export function useIntegrationsCommand<I, O>(workspaceId: string, run: (input: I) => Promise<O>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({ mutationFn: run, onSettled: () => client.invalidateQueries({ queryKey: key(identity.id, workspaceId) }) });
 }

@@ -1,5 +1,5 @@
 "use client";
-import { CircleAlert, Globe } from "lucide-react";
+import { CircleAlert, Globe, Plus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useMemo, useState } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -7,6 +7,7 @@ import { LoadingStatus } from "../../components/shared/loading-status";
 import { PageHeader } from "../../components/shared/page-header";
 import { SearchInput } from "../../components/shared/search-input";
 import { TableSkeleton } from "../../components/shared/skeletons";
+import { Toast } from "../../components/shared/toast";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { formatInZone } from "../engagement/public";
@@ -15,6 +16,7 @@ import type { Connection, Provider } from "./api";
 import { HiddenPage } from "./hidden-page";
 import { categoryLabel, monogram, providerHint, reasonText, statusLabel } from "./labels";
 import { useConnections, useProviders } from "./queries";
+import { CreateWebhookDialog } from "./webhook-dialogs";
 
 export const integrationsDescription = "Connect the places your leads come from. Only owners and admins see this.";
 
@@ -54,6 +56,9 @@ export function IntegrationsSettings() {
   const settings = useWorkspaceSettings(workspaceId);
   const providers = useProviders(workspaceId, allowed);
   const connections = useConnections(workspaceId, allowed);
+  const canManage = Boolean(membership.data?.permissions.includes("integrations.manage"));
+  const [creating, setCreating] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   if (membership.data && !allowed) return <HiddenPage />;
   const zone = settings.data?.timezone;
@@ -78,7 +83,7 @@ export function IntegrationsSettings() {
           {attention.map((row) => (
             <AttentionBanner key={row.id} workspaceId={workspaceId} connection={row} />
           ))}
-          <Providers providers={providers.data} />
+          <Providers providers={providers.data} onNewWebhook={canManage ? () => setCreating(true) : undefined} />
           <section aria-labelledby="connections-title" className="grid min-w-0 gap-3">
             <div className="grid gap-0.5">
               <h2 id="connections-title" className="m-0 text-base font-semibold text-ink">
@@ -87,7 +92,7 @@ export function IntegrationsSettings() {
               <p className="m-0 text-sm text-ink-muted">{summary(rows.length, attention.length, connections.hasNextPage)}</p>
             </div>
             {rows.length === 0 ? (
-              <Empty />
+              <Empty onNewWebhook={canManage ? () => setCreating(true) : undefined} />
             ) : (
               <ConnectionTable workspaceId={workspaceId} rows={rows} zone={zone} />
             )}
@@ -101,6 +106,8 @@ export function IntegrationsSettings() {
           </section>
         </>
       )}
+      <CreateWebhookDialog open={creating} onOpenChange={setCreating} onDone={setToast} />
+      <Toast message={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }
@@ -129,7 +136,7 @@ function AttentionBanner({ workspaceId, connection }: { workspaceId: string; con
   );
 }
 
-function Providers({ providers }: { providers: readonly Provider[] }) {
+function Providers({ providers, onNewWebhook }: { providers: readonly Provider[]; onNewWebhook: (() => void) | undefined }) {
   const [search, setSearch] = useState("");
   const shown = useMemo(() => {
     const text = search.trim().toLowerCase();
@@ -146,7 +153,7 @@ function Providers({ providers }: { providers: readonly Provider[] }) {
         </div>
         {providers.length > 5 && <SearchInput id="provider-search" label="Search providers" placeholder="Search providers" value={search} onValueChange={setSearch} className="w-full md:w-64" />}
       </div>
-      <Table label="Providers" headings={["Provider", "Type", "Status"]} hideOnSmall={[1]}>
+      <Table label="Providers" headings={onNewWebhook ? ["Provider", "Type", "Status", "Actions"] : ["Provider", "Type", "Status"]} hideOnSmall={[1]} hiddenHeadings={[3]}>
         {shown.map((provider) => (
           <tr key={provider.code} className={rowClass}>
             <td className={cellClass}>
@@ -165,6 +172,16 @@ function Providers({ providers }: { providers: readonly Provider[] }) {
                 <Badge tone="outline">Not connected</Badge>
               )}
             </td>
+            {onNewWebhook && (
+              <td className={`${cellClass} text-right max-md:col-span-2 max-md:text-left`}>
+                {provider.code === "custom-webhook" && (
+                  <Button size="sm" onClick={onNewWebhook}>
+                    <Plus aria-hidden="true" />
+                    New webhook
+                  </Button>
+                )}
+              </td>
+            )}
           </tr>
         ))}
       </Table>
@@ -218,7 +235,20 @@ const rowClass =
   "border-t border-border-subtle align-middle first:border-t-0 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:px-4 max-md:py-3";
 const cellClass = "px-4 py-3 max-md:p-0";
 
-function Table({ label, headings, hideOnSmall, children }: { label: string; headings: readonly string[]; hideOnSmall: readonly number[]; children: ReactNode }) {
+function Table({
+  label,
+  headings,
+  hideOnSmall,
+  hiddenHeadings = [],
+  children,
+}: {
+  label: string;
+  headings: readonly string[];
+  hideOnSmall: readonly number[];
+  /** Headings read by screen readers only, such as the actions column. */
+  hiddenHeadings?: readonly number[];
+  children: ReactNode;
+}) {
   return (
     <div className="min-w-0 overflow-hidden rounded-surface border border-border-subtle bg-surface">
       <table aria-label={label} className="w-full border-collapse text-left text-sm max-md:block">
@@ -226,7 +256,7 @@ function Table({ label, headings, hideOnSmall, children }: { label: string; head
           <tr>
             {headings.map((heading, place) => (
               <th key={heading} scope="col" className={`px-4 py-2.5 font-medium ${hideOnSmall.includes(place) ? "max-md:hidden" : ""}`}>
-                {heading}
+                {hiddenHeadings.includes(place) ? <span className="sr-only">{heading}</span> : heading}
               </th>
             ))}
           </tr>
@@ -251,12 +281,18 @@ function Named({ mark, title, detail }: { mark: string; title: ReactNode; detail
   );
 }
 
-function Empty() {
+function Empty({ onNewWebhook }: { onNewWebhook: (() => void) | undefined }) {
   return (
     <div className="grid justify-items-center gap-2 rounded-surface border border-border-subtle bg-surface px-6 py-10 text-center">
       <Globe className="box-content size-5 rounded-control border border-border-subtle bg-surface-subtle p-2.5 text-ink-subtle" aria-hidden="true" />
       <h3 className="m-0 text-base font-semibold text-ink">No connections yet</h3>
       <p className="m-0 max-w-md text-sm text-ink-muted">Connect an ad platform, or create a webhook for your website's enquiry form.</p>
+      {onNewWebhook && (
+        <Button variant="primary" className="mt-2" onClick={onNewWebhook}>
+          <Plus aria-hidden="true" />
+          New webhook
+        </Button>
+      )}
     </div>
   );
 }

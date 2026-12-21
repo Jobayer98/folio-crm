@@ -17,6 +17,8 @@ if (shots) mkdirSync(shots, { recursive: true });
 // 390 px and 1440 px.
 test("TC-INT-009 Integrations pages in Chromium", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_integrations_ui_test");
+  process.env.SECRET_KEYS = `1:${randomBytes(32).toString("base64")}`;
+  process.env.SECRET_KEY_CURRENT = "1";
   const app = await createApp();
   await app.listen(0, "127.0.0.1");
   cleanup.push(() => app.close());
@@ -32,6 +34,8 @@ test("TC-INT-009 Integrations pages in Chromium", async (t) => {
 
   const web = await startWeb(new URL(await app.getUrl()).port);
   cleanup.push(() => web.close());
+  // Commands check the browser's Origin against the configured web origin.
+  process.env.WEB_ORIGIN = web.origin;
   const browser = await chromium.launch();
   cleanup.push(() => browser.close());
   const errors = [];
@@ -125,7 +129,7 @@ test("TC-INT-009 Integrations pages in Chromium", async (t) => {
     const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
     assert.equal(await crumbs.getByRole("link", { name: "Integrations" }).getAttribute("href"), `/w/${ws.id}/settings/integrations`);
     await crumbs.getByText("Connection", { exact: true }).waitFor();
-    const address = page.getByLabel("Address");
+    const address = page.getByLabel("Address", { exact: true });
     assert.equal(await address.inputValue(), `${web.origin}/hooks/c/${website.intake_public_id}`);
     const details = await page.getByRole("region", { name: "Details" }).textContent();
     for (const expected of ["Custom webhook", "Sam Lee", "Create leads and assign them to a member", "Nothing in the workspace"]) {
@@ -133,8 +137,8 @@ test("TC-INT-009 Integrations pages in Chromium", async (t) => {
     }
     assert.match(await page.getByRole("region", { name: "Health" }).textContent(), /Last success[\s\S]*EST|EDT/);
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: web.origin });
-    await page.getByRole("button", { name: "Copy" }).click();
-    await page.getByRole("button", { name: "Copied" }).waitFor();
+    await page.getByRole("button", { name: "Copy address" }).click();
+    await page.getByRole("button", { name: "Address copied" }).waitFor();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${web.origin}/hooks/c/${website.intake_public_id}`);
     await snap(page, "integration-detail");
 
@@ -182,6 +186,70 @@ test("TC-INT-009 Integrations pages in Chromium", async (t) => {
     await second.context().close();
   });
 
+  await t.test("AC-INT-007 creating a webhook shows the secret once and needs it stored before closing", async () => {
+    const page = await open(adminUser);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: web.origin });
+    await page.goto(list);
+    await page.getByRole("table", { name: "Providers" }).getByRole("button", { name: "New webhook" }).click();
+    const dialog = page.getByRole("dialog", { name: "New custom webhook" });
+    await dialog.waitFor();
+    // Required name, checked before anything is sent.
+    await dialog.getByRole("button", { name: "Create webhook" }).click();
+    await dialog.getByText("Enter a name.").waitFor();
+    await dialog.getByLabel("Name").fill("Spring campaign form");
+    await dialog.getByRole("button", { name: "Create webhook" }).click();
+    const secretDialog = page.getByRole("dialog", { name: "Store the signing secret" });
+    await secretDialog.waitFor();
+    const secret = await secretDialog.getByLabel("Signing secret", { exact: true }).inputValue();
+    assert.match(secret, /^whsec_[A-Za-z0-9_-]{43}$/);
+    assert.match(await secretDialog.getByLabel("Address", { exact: true }).inputValue(), new RegExp(`^${web.origin}/hooks/c/[A-Za-z0-9_-]{22}$`));
+    await secretDialog.getByRole("button", { name: "Copy signing secret" }).click();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), secret);
+    // Neither Escape nor Done closes it until the member says the secret is stored.
+    const done = secretDialog.getByRole("button", { name: "Done" });
+    assert.equal(await done.isDisabled(), true);
+    await page.keyboard.press("Escape");
+    assert.equal(await secretDialog.isVisible(), true);
+    await snap(page, "integrations-secret-once");
+    await secretDialog.getByLabel("I have stored the secret somewhere safe").check();
+    await done.click();
+    await secretDialog.waitFor({ state: "hidden" });
+    await page.getByText("Spring campaign form created").waitFor();
+    await page.getByRole("link", { name: "Spring campaign form" }).waitFor();
+    // The secret never appears again.
+    await page.getByRole("link", { name: "Spring campaign form" }).click();
+    await page.getByRole("heading", { name: /Spring campaign form/ }).waitFor();
+    assert.ok(!(await page.content()).includes(secret));
+    await page.context().close();
+  });
+
+  await t.test("rename and rotate from the connection page", async () => {
+    const page = await open(owner);
+    await page.goto(`${list}/${website.id}`);
+    await page.getByRole("heading", { name: /Website enquiry form/ }).waitFor();
+    await page.getByRole("button", { name: "Rename" }).click();
+    const rename = page.getByRole("dialog", { name: "Rename connection" });
+    await rename.getByLabel("Name").fill("Website form");
+    await rename.getByRole("button", { name: "Save" }).click();
+    await rename.waitFor({ state: "hidden" });
+    await page.getByRole("heading", { name: /Website form/ }).waitFor();
+
+    await page.getByRole("button", { name: "Rotate secret" }).click();
+    const confirm = page.getByRole("dialog", { name: "Rotate the signing secret?" });
+    await confirm.getByText(/keeps working for 24 hours/).waitFor();
+    await confirm.getByRole("button", { name: "Rotate secret" }).click();
+    const fresh = page.getByRole("dialog", { name: "Store the new signing secret" });
+    await fresh.waitFor();
+    assert.match(await fresh.getByLabel("Signing secret", { exact: true }).inputValue(), /^whsec_/);
+    await fresh.getByText(/previous secret keeps working until/).waitFor();
+    await fresh.getByLabel("I have stored the secret somewhere safe").check();
+    await fresh.getByRole("button", { name: "Done" }).click();
+    await page.getByText("New signing secret issued").waitFor();
+    const { rows } = await admin.query("select action from audit_logs where entity_id = $1 order by occurred_at", [website.id]);
+    assert.deepEqual(rows.map((row) => row.action), ["integration.renamed", "integration.secret-rotated"]);
+    await page.context().close();
+  });
+
   await t.test("390 px: no sideways scrolling on either page", async () => {
     const page = await open(owner, 390);
     await page.goto(list);
@@ -189,7 +257,7 @@ test("TC-INT-009 Integrations pages in Chromium", async (t) => {
     assert.ok(await fits(page), "list fits");
     await snap(page, "integrations-390");
     await page.goto(`${list}/${website.id}`);
-    await page.getByLabel("Address").waitFor();
+    await page.getByLabel("Address", { exact: true }).waitFor();
     assert.ok(await fits(page), "detail fits");
     await snap(page, "integration-detail-390");
     await page.context().close();
