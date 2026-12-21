@@ -1,5 +1,6 @@
 import { Controller, Get, HttpCode, Inject, Patch, Post, Req, Res } from "@nestjs/common";
 import {
+  ApiAcceptedResponse,
   ApiBody,
   ApiCreatedResponse,
   ApiExcludeController,
@@ -15,6 +16,7 @@ import {
   connectionVersionInput,
   createWebhookInput,
   listConnectionsQuery,
+  listDeliveriesQuery,
   rotateSecretInput,
   startOAuthInput,
   updateConnectionInput,
@@ -41,11 +43,14 @@ import { RequirePermission, actorOf } from "../tenancy/public.js";
 import { Connections } from "./connections.js";
 import { CUSTOM_WEBHOOK_ENDPOINT, Deliveries, PROVIDER_WEBHOOK_ENDPOINT } from "./deliveries.js";
 import { Disconnections } from "./disconnect.js";
+import { DeliveryHistory } from "./history.js";
 import { OAuthConnections } from "./oauth.js";
 import {
   CreateWebhookInput,
   IntegrationConnectionListResponse,
   IntegrationConnectionResponse,
+  IntegrationDeliveryListResponse,
+  IntegrationDeliveryResponse,
   IntegrationProviderListResponse,
   ConnectionVersionInput,
   OAuthStartResponse,
@@ -73,6 +78,7 @@ export class IntegrationsController {
     @Inject(OAuthConnections) private readonly oauth: OAuthConnections,
     @Inject(Disconnections) private readonly disconnections: Disconnections,
     @Inject(RequestAuthentication) private readonly auth: RequestAuthentication,
+    @Inject(DeliveryHistory) private readonly history: DeliveryHistory,
   ) {}
 
   @Post("connections/oauth")
@@ -155,6 +161,41 @@ export class IntegrationsController {
     const query = listConnectionsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
     return this.connections.list(actorOf(req), query.data);
+  }
+
+  @Get("connections/:connectionId/deliveries")
+  @RequirePermission("integrations.read")
+  @readOperation()
+  @ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } })
+  @ApiQuery({ name: "cursor", required: false, schema: { type: "string", maxLength: 1024 } })
+  @ApiQuery({ name: "status", required: false, schema: { type: "string", enum: ["RECEIVED", "PROCESSED", "REJECTED", "FAILED"] } })
+  @uuidParam("connectionId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "listConnectionDeliveries", summary: "List a connection's deliveries, newest first, without their content" })
+  @ApiOkResponse({ type: IntegrationDeliveryListResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  deliveries(@Req() req: Request): Promise<IntegrationDeliveryListResponse> {
+    const connectionId = pathId(req, "connectionId", "connection");
+    const query = listDeliveriesQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return this.history.list(actorOf(req), connectionId, query.data);
+  }
+
+  @Post("connections/:connectionId/deliveries/:deliveryId/replay")
+  @RequirePermission("integrations.manage")
+  @HttpCode(202)
+  @commandOperation()
+  @uuidParam("deliveryId")
+  @uuidParam("connectionId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "replayDelivery", summary: "Process a failed delivery once more" })
+  @ApiAcceptedResponse({ type: IntegrationDeliveryResponse })
+  @errors(400, 401, 403, 404, 409, 429, 503)
+  replay(@Req() req: Request): Promise<IntegrationDeliveryResponse> {
+    const connectionId = pathId(req, "connectionId", "connection");
+    const deliveryId = pathId(req, "deliveryId", "delivery");
+    noQuery(req);
+    return this.history.replay(actorOf(req), connectionId, deliveryId);
   }
 
   @Get("connections/:connectionId")

@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { attentionStatuses, type ListConnectionsQuery } from "@folio/contracts/integrations";
 import { integrationConnections as connections } from "@folio/database/schema/integrations";
 import { and, desc, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
-import { Database, notFound } from "../platform/public.js";
+import { Database, InboundLedger, notFound } from "../platform/public.js";
 import { MemberDirectory, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { IntegrationProviders } from "./registry.js";
@@ -53,6 +53,7 @@ export class Connections {
     @Inject(Database) private readonly database: Database,
     @Inject(IntegrationProviders) private readonly providers: IntegrationProviders,
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
+    @Inject(InboundLedger) private readonly ledger: InboundLedger,
   ) {}
 
   async providerList(actor: ActorContext): Promise<IntegrationProviderListResponse> {
@@ -116,8 +117,8 @@ export class Connections {
   }
 
   async get(actor: ActorContext, connectionId: string): Promise<IntegrationConnectionResponse> {
-    const [row] = await this.database.run({ workspaceId: actor.workspaceId }, (tx) =>
-      tx
+    const { row, last24Hours } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const [found] = await tx
         .select({
           ...columns,
           externalAccountId: connections.externalAccountId,
@@ -127,9 +128,12 @@ export class Connections {
           revokedAt: connections.revokedAt,
         })
         .from(connections)
-        .where(and(eq(connections.workspaceId, actor.workspaceId), eq(connections.id, connectionId))),
-    );
-    if (!row) throw notFound();
+        .where(and(eq(connections.workspaceId, actor.workspaceId), eq(connections.id, connectionId)));
+      // The page's health line: the ledger's counts for this connection over the last day.
+      const counts = found ? await this.ledger.summary(tx, connectionId, new Date(Date.now() - 86_400_000)) : null;
+      return { row: found, last24Hours: counts };
+    });
+    if (!row || !last24Hours) throw notFound();
     const [view] = await this.views(actor, [row]);
     if (!view) throw notFound();
     const detail: IntegrationConnectionDetail = {
@@ -141,6 +145,12 @@ export class Connections {
       // A revoked connection receives nothing, so it shows no address.
       intakePath: row.intakePublicId && row.status !== "REVOKED" ? `/hooks/c/${row.intakePublicId}` : null,
       revokedAt: iso(row.revokedAt),
+      last24Hours: {
+        received: last24Hours.RECEIVED + last24Hours.PROCESSED + last24Hours.REJECTED + last24Hours.FAILED,
+        processed: last24Hours.PROCESSED,
+        rejected: last24Hours.REJECTED,
+        failed: last24Hours.FAILED,
+      },
     };
     return { data: detail };
   }

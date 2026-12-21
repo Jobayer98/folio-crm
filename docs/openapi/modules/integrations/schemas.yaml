@@ -54,7 +54,7 @@ IntegrationCreator:
     name: {type: string}
 IntegrationConnectionDetail:
   type: object
-  required: [id, provider, providerName, displayName, status, statusReason, externalAccountName, lastSuccessAt, lastErrorAt, lastErrorCode, createdBy, createdAt, version, authKind, externalAccountId, grantedScopes, ceiling, intakePath, revokedAt]
+  required: [id, provider, providerName, displayName, status, statusReason, externalAccountName, lastSuccessAt, lastErrorAt, lastErrorCode, createdBy, createdAt, version, authKind, externalAccountId, grantedScopes, ceiling, intakePath, revokedAt, last24Hours]
   properties:
     id: {type: string, format: uuid}
     provider: {type: string}
@@ -81,6 +81,7 @@ IntegrationConnectionDetail:
       nullable: true
       description: For a per-connection intake, the path deliveries are posted to on this server, such as /hooks/c/{publicId}. Not a secret.
     revokedAt: {type: string, format: date-time, nullable: true}
+    last24Hours: {$ref: "#/DeliveryCounts"}
 IntegrationConnectionResponse:
   type: object
   required: [data]
@@ -153,3 +154,35 @@ OAuthStartResponse:
   required: [data]
   properties:
     data: {$ref: "#/OAuthStart"}
+DeliveryCounts:
+  type: object
+  required: [received, processed, rejected, failed]
+  description: The ledger's counts for one connection over the last 24 hours.
+  properties:
+    received: {type: integer, minimum: 0, description: "Every delivery received, whatever became of it."}
+    processed: {type: integer, minimum: 0}
+    rejected: {type: integer, minimum: 0}
+    failed: {type: integer, minimum: 0}
+IntegrationDelivery:
+  type: object
+  required: [id, receivedAt, status, errorCode, attempts]
+  description: A delivery as the connection page lists it, never its payload.
+  properties:
+    id: {type: string, format: uuid}
+    receivedAt: {type: string, format: date-time}
+    status: {type: string, enum: [RECEIVED, PROCESSED, REJECTED, FAILED]}
+    errorCode: {type: string, nullable: true}
+    attempts: {type: integer, minimum: 0, description: Times it was processed.}
+IntegrationDeliveryListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/IntegrationDelivery"}
+    nextCursor: {type: string, nullable: true}
+IntegrationDeliveryResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/IntegrationDelivery"}

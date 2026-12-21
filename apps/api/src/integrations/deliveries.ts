@@ -16,6 +16,7 @@ import {
 import { Credentials } from "./credentials.js";
 import type { NormalizedNotice } from "./notices.js";
 import { handOff, IntegrationConsumers } from "./handoff.js";
+import { ConnectionHealth } from "./health.js";
 import { routeKey } from "./oauth.js";
 import { IntegrationProviders, customWebhook, type ConnectionCapability } from "./registry.js";
 
@@ -65,6 +66,7 @@ export class Deliveries implements OnModuleInit {
     @Inject(InboundLedger) private readonly ledger: InboundLedger,
     @Inject(Credentials) private readonly credentials: Credentials,
     @Inject(IntegrationProviders) private readonly providers: IntegrationProviders,
+    @Inject(ConnectionHealth) private readonly health: ConnectionHealth,
   ) {}
 
   onModuleInit() {
@@ -171,8 +173,16 @@ export class Deliveries implements OnModuleInit {
   }
 
   /** Records the consumer's outcome on the ledger row, in the consumer's unit of work. False if it was recorded already. */
-  completeDelivery(tx: Transaction, id: string, outcome: InboundOutcome) {
-    return this.ledger.complete(tx, id, outcome);
+  async completeDelivery(tx: Transaction, id: string, outcome: InboundOutcome) {
+    const delivery = await this.ledger.read(tx, id);
+    const changed = await this.ledger.complete(tx, id, outcome);
+    // A processed delivery is a success and a failed one a failure for the connection's health; a rejection is the
+    // payload's fault, not the connection's.
+    if (changed && delivery?.targetId && outcome.status !== "REJECTED") {
+      if (outcome.status === "PROCESSED") await this.health.succeeded(tx, delivery.workspaceId, delivery.targetId);
+      else await this.health.failed(tx, delivery.workspaceId, delivery.targetId, "PROCESSING_FAILED");
+    }
+    return changed;
   }
 
   private async lookup(tx: Transaction): Promise<IntakeTarget | null> {

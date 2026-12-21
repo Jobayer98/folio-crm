@@ -207,6 +207,10 @@ paths:
     $ref: "./modules/integrations/paths.yaml#/disconnect"
   "/api/v1/oauth/{provider}/callback":
     $ref: "./modules/integrations/paths.yaml#/oauthCallback"
+  "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/deliveries":
+    $ref: "./modules/integrations/paths.yaml#/deliveries"
+  "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/deliveries/{deliveryId}/replay":
+    $ref: "./modules/integrations/paths.yaml#/replayDelivery"
   "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/rotate-secret":
     $ref: "./modules/integrations/paths.yaml#/rotateSecret"
 components:

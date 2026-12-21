@@ -1796,6 +1796,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a connection's deliveries, newest first, without their content
+         * @description Workspace-scoped read for integrations.read (Owner and Admin). Lists what the ledger holds for this connection: when each delivery arrived, its status, its error code and how often it was processed. Never a payload. Deliveries are kept 30 days. nextCursor continues the same filter and is null on the last page; a cursor of another workspace, connection or filter is 400. A connection of another workspace is 404.
+         */
+        get: operations["listConnectionDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/deliveries/{deliveryId}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Process a failed delivery once more
+         * @description Workspace-scoped command for integrations.manage. A FAILED delivery of this connection returns to RECEIVED and is queued to be processed again, as when it arrived; the retry is audited as integration.delivery-replayed. Any other status, or a delivery whose content is no longer kept, is 409 DELIVERY_NOT_REPLAYABLE. A delivery of another connection or workspace is 404. Requires the configured Origin and CSRF proof; no body.
+         */
+        post: operations["replayDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/rotate-secret": {
         parameters: {
             query?: never;
@@ -3202,6 +3242,14 @@ export interface components {
             data: components["schemas"]["IntegrationConnection"][];
             nextCursor: string | null;
         };
+        /** @description The ledger's counts for one connection over the last 24 hours. */
+        DeliveryCounts: {
+            /** @description Every delivery received, whatever became of it. */
+            received: number;
+            processed: number;
+            rejected: number;
+            failed: number;
+        };
         IntegrationConnectionDetail: {
             /** Format: uuid */
             id: string;
@@ -3231,6 +3279,7 @@ export interface components {
             intakePath: string | null;
             /** Format: date-time */
             revokedAt: string | null;
+            last24Hours: components["schemas"]["DeliveryCounts"];
         };
         IntegrationConnectionResponse: {
             data: components["schemas"]["IntegrationConnectionDetail"];
@@ -3267,6 +3316,25 @@ export interface components {
         };
         ConnectionVersionInput: {
             expectedVersion: number;
+        };
+        /** @description A delivery as the connection page lists it, never its payload. */
+        IntegrationDelivery: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** @enum {string} */
+            status: "RECEIVED" | "PROCESSED" | "REJECTED" | "FAILED";
+            errorCode: string | null;
+            /** @description Times it was processed. */
+            attempts: number;
+        };
+        IntegrationDeliveryListResponse: {
+            data: components["schemas"]["IntegrationDelivery"][];
+            nextCursor: string | null;
+        };
+        IntegrationDeliveryResponse: {
+            data: components["schemas"]["IntegrationDelivery"];
         };
         RotateSecretInput: {
             expectedVersion: number;
@@ -3510,7 +3578,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED or CONNECTION_REVOKED. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE or DELIVERY_NOT_REPLAYABLE. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -3622,6 +3690,7 @@ export interface components {
         TaskId: string;
         ReminderId: string;
         ConnectionId: string;
+        DeliveryId: string;
     };
     requestBodies: never;
     headers: {
@@ -8484,6 +8553,79 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["ApiUnauthorized"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listConnectionDeliveries: {
+        parameters: {
+            query?: {
+                status?: "RECEIVED" | "PROCESSED" | "REJECTED" | "FAILED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["ConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of deliveries. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationDeliveryListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    replayDelivery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["ConnectionId"];
+                deliveryId: components["parameters"]["DeliveryId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued; the delivery is RECEIVED until it is processed. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationDeliveryResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

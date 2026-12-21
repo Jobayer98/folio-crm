@@ -6,6 +6,10 @@ import { IntegrationsController, OAuthCallbackController, ProviderIntakeControll
 import { Credentials } from "./credentials.js";
 import { Deliveries } from "./deliveries.js";
 import { Disconnections } from "./disconnect.js";
+import { IntegrationsErasure } from "./erasure.js";
+import { ConnectionHealth } from "./health.js";
+import { DeliveryHistory } from "./history.js";
+import { SyncRuns } from "./sync-runs.js";
 import { OAuthConnections } from "./oauth.js";
 import { ConnectionPrincipals } from "./principals.js";
 import { AccessTokens } from "./tokens.js";
@@ -16,8 +20,9 @@ import { IntegrationProviders, customWebhook } from "./registry.js";
 @Module({
   imports: [AuthModule, TenancyModule],
   controllers: [IntegrationsController, OAuthCallbackController, WebhookIntakeController, ProviderIntakeController],
-  providers: [IntegrationProviders, Connections, Credentials, Deliveries, Webhooks, OAuthConnections, AccessTokens, Disconnections, ConnectionPrincipals],
-  exports: [IntegrationProviders, Deliveries, AccessTokens, ConnectionPrincipals],
+  providers: [IntegrationProviders, Connections, Credentials, Deliveries, Webhooks, OAuthConnections, AccessTokens, Disconnections, ConnectionPrincipals,
+    ConnectionHealth, DeliveryHistory, SyncRuns, IntegrationsErasure],
+  exports: [IntegrationProviders, Deliveries, AccessTokens, ConnectionPrincipals, ConnectionHealth, SyncRuns],
 })
 export class IntegrationsModule implements OnModuleInit {
   constructor(@Inject(IntegrationProviders) private readonly providers: IntegrationProviders) {}

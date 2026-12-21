@@ -465,3 +465,97 @@ oauthCallback:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+deliveries:
+  get:
+    tags: [integrations]
+    operationId: listConnectionDeliveries
+    summary: List a connection's deliveries, newest first, without their content
+    description: >-
+      Workspace-scoped read for integrations.read (Owner and Admin). Lists what the ledger holds for this connection:
+      when each delivery arrived, its status, its error code and how often it was processed. Never a payload. Deliveries
+      are kept 30 days. nextCursor continues the same filter and is null on the last page; a cursor of another
+      workspace, connection or filter is 400. A connection of another workspace is 404.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ConnectionId"
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, enum: [RECEIVED, PROCESSED, REJECTED, FAILED]}
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, maxLength: 1024}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: A page of deliveries.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/IntegrationDeliveryListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+replayDelivery:
+  post:
+    tags: [integrations]
+    operationId: replayDelivery
+    summary: Process a failed delivery once more
+    description: >-
+      Workspace-scoped command for integrations.manage. A FAILED delivery of this connection returns to RECEIVED and is
+      queued to be processed again, as when it arrived; the retry is audited as integration.delivery-replayed. Any other
+      status, or a delivery whose content is no longer kept, is 409 DELIVERY_NOT_REPLAYABLE. A delivery of another
+      connection or workspace is 404. Requires the configured Origin and CSRF proof; no body.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ConnectionId"
+      - $ref: "../../shared/parameters.yaml#/DeliveryId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "202":
+        description: Queued; the delivery is RECEIVED until it is processed.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/IntegrationDeliveryResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

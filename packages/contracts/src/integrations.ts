@@ -57,3 +57,17 @@ export type StartOAuthInput = z.infer<typeof startOAuthInput>;
 /** `reauthorizeConnection` and `disconnectConnection`. */
 export const connectionVersionInput = z.strictObject({ expectedVersion: version });
 export type ConnectionVersionInput = z.infer<typeof connectionVersionInput>;
+
+export const deliveryStatuses = ["RECEIVED", "PROCESSED", "REJECTED", "FAILED"] as const;
+/** `listConnectionDeliveries`. */
+export const listDeliveriesQuery = z.strictObject({
+  status: z.enum(deliveryStatuses).optional(),
+  cursor: z.string().min(1).max(1024).optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9][0-9]{0,2}$/, "Use a whole number from 1 to 100.")
+    .transform(Number)
+    .refine((value) => value <= 100, "Use a whole number from 1 to 100.")
+    .optional(),
+});
+export type ListDeliveriesQuery = z.infer<typeof listDeliveriesQuery>;

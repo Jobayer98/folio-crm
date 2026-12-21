@@ -42,6 +42,14 @@ export class IntegrationConnectionListResponse {
   @ApiProperty({ type: [IntegrationConnection] }) data!: IntegrationConnection[];
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
 }
+const count = { type: "integer", minimum: 0 } as const;
+/** The ledger's counts for one connection over the last 24 hours. */
+export class DeliveryCounts {
+  @ApiProperty({ ...count, description: "Every delivery received, whatever became of it." }) received!: number;
+  @ApiProperty(count) processed!: number;
+  @ApiProperty(count) rejected!: number;
+  @ApiProperty(count) failed!: number;
+}
 export class IntegrationConnectionDetail extends IntegrationConnection {
   @ApiProperty({ type: String, enum: ["OAUTH2", "SHARED_SECRET"] }) authKind!: string;
   @ApiProperty({ type: String, nullable: true }) externalAccountId!: string | null;
@@ -54,6 +62,7 @@ export class IntegrationConnectionDetail extends IntegrationConnection {
   })
   intakePath!: string | null;
   @ApiProperty(instant) revokedAt!: string | null;
+  @ApiProperty({ type: DeliveryCounts }) last24Hours!: DeliveryCounts;
 }
 export class IntegrationConnectionResponse {
   @ApiProperty({ type: IntegrationConnectionDetail }) data!: IntegrationConnectionDetail;
@@ -103,4 +112,21 @@ export class OAuthStart {
 }
 export class OAuthStartResponse {
   @ApiProperty({ type: OAuthStart }) data!: OAuthStart;
+}
+
+const deliveryStatuses = ["RECEIVED", "PROCESSED", "REJECTED", "FAILED"];
+/** A delivery as the connection page lists it: never its payload. */
+export class IntegrationDelivery {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, format: "date-time" }) receivedAt!: string;
+  @ApiProperty({ type: String, enum: deliveryStatuses }) status!: string;
+  @ApiProperty({ type: String, nullable: true }) errorCode!: string | null;
+  @ApiProperty({ ...count, description: "Times it was processed." }) attempts!: number;
+}
+export class IntegrationDeliveryListResponse {
+  @ApiProperty({ type: [IntegrationDelivery] }) data!: IntegrationDelivery[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+export class IntegrationDeliveryResponse {
+  @ApiProperty({ type: IntegrationDelivery }) data!: IntegrationDelivery;
 }
