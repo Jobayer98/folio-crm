@@ -14,6 +14,16 @@ export { EventConsumer, EventNotFound, clearFailure, type EventJob } from "./con
 export { failureCode } from "./failure.js";
 export { Jobs, type CronJob, type JobHandler, type PeriodicTask } from "./jobs.js";
 export { Purges, PurgeParticipants, type Purge } from "./purges.js";
+export { InboundLedger, InboundRejected, InboundSources, type InboundDelivery, type InboundSource } from "./inbound.js";
+export {
+  MAX_PUBLIC_BODY,
+  PublicEndpoint,
+  PublicTargets,
+  type PublicEndpointOptions,
+  type PublicRequest,
+  type PublicTarget,
+  type PublicTargetHandler,
+} from "./public-endpoint.js";
 export { Participants, ParticipantRegistryError, defineKind, type ParticipantKind, type Registration } from "./participants.js";
 export { startTracing } from "./trace-export.js";
 export { JobQueues, type ScheduledJob } from "./queues.js";

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { char, check, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { char, check, customType, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 // Platform-owned idempotency records. Row-level security and grants are in migration 0003_tenancy_rls.sql. No foreign
 // key to workspaces: Platform holds no business references.
@@ -108,5 +108,44 @@ export const eventHandlerFailures = pgTable(
     check("event_handler_failures_handler", sql`${t.handler} ~ '^[a-z]+[.][a-z][a-z-]{0,62}$'`),
     check("event_handler_failures_attempts", sql`${t.attempts} >= 1`),
     check("event_handler_failures_code", sql`${t.lastErrorCode} ~ '^[A-Za-z0-9_]{1,64}$'`),
+  ],
+);
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/**
+ * Every delivery that reached a public endpoint, committed before it is acknowledged (BR-PLT-012). The workspace is
+ * null only until a per-app delivery is resolved. Row-level security, grants and the context-keyed policies are in
+ * migration 0034_inbound_ledger.sql. `target_id` has no foreign key: the target lives in a higher module.
+ */
+export const inboundDeliveries = pgTable(
+  "inbound_deliveries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id"),
+    source: text("source").notNull(),
+    targetId: uuid("target_id"),
+    externalId: text("external_id").notNull(),
+    status: text("status").$type<"RECEIVED" | "PROCESSED" | "REJECTED" | "FAILED">().notNull().default("RECEIVED"),
+    errorCode: text("error_code"),
+    payload: bytea("payload"),
+    payloadExpiresAt: timestamp("payload_expires_at", { withTimezone: true }).notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().default(sql`statement_timestamp()`),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    attempts: smallint("attempts").notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex("inbound_deliveries_resolved_key").on(t.workspaceId, t.source, t.externalId).where(sql`${t.workspaceId} is not null`),
+    uniqueIndex("inbound_deliveries_unresolved_key").on(t.source, t.externalId).where(sql`${t.workspaceId} is null`),
+    index("inbound_deliveries_status").on(t.status, t.receivedAt),
+    index("inbound_deliveries_payload_expiry").on(t.payloadExpiresAt).where(sql`${t.payload} is not null`),
+    check("inbound_deliveries_source", sql`${t.source} ~ '^[a-z]+([.-][a-z]+)*$' and char_length(${t.source}) <= 50`),
+    check("inbound_deliveries_external_id", sql`char_length(${t.externalId}) between 1 and 200`),
+    check("inbound_deliveries_status", sql`${t.status} in ('RECEIVED', 'PROCESSED', 'REJECTED', 'FAILED')`),
+    check("inbound_deliveries_error", sql`(${t.status} in ('REJECTED', 'FAILED')) = (${t.errorCode} is not null)`),
+    check("inbound_deliveries_error_code", sql`${t.errorCode} ~ '^[A-Z][A-Z_]{0,49}$'`),
+    check("inbound_deliveries_payload_size", sql`octet_length(${t.payload}) <= 262144`),
+    check("inbound_deliveries_processed", sql`(${t.status} = 'RECEIVED') = (${t.processedAt} is null)`),
+    check("inbound_deliveries_attempts", sql`${t.attempts} >= 0`),
   ],
 );

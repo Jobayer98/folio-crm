@@ -27,7 +27,11 @@ export interface TransactionContext {
   /** A global event (one without a workspace) whose own outbox row and records this work may reach. Never combined. */
   eventId?: string;
   /** Background work across workspaces: shows only the rows the named job's own policy allows. Never combined. */
-  systemJob?: "due-reminders" | "purge-expired";
+  systemJob?: "due-reminders" | "purge-expired" | "inbound-intake";
+  /** SHA-256 hex of a public endpoint's target ID, for the target lookup only (Platform §17). Never combined. */
+  publicTargetHash?: string;
+  /** One unresolved inbound delivery that this work may read and resolve (Platform §18). Never combined. */
+  inboundDeliveryId?: string;
 }
 
 /** An error the unit of work rolls back and passes on as it is, instead of reporting the service unavailable. */
@@ -98,7 +102,7 @@ export class Database implements OnApplicationShutdown {
   }
 
   private async execute<T>(context: TransactionContext, work: (tx: Transaction) => Promise<T>, options: RunOptions): Promise<T> {
-    for (const value of [context.workspaceId, context.userId, context.eventId]) {
+    for (const value of [context.workspaceId, context.userId, context.eventId, context.inboundDeliveryId]) {
       if (value !== undefined && !uuid.test(value)) throw new Error("Transaction context must be a UUID.");
     }
     if (context.invitationTokenHash !== undefined) {
@@ -109,6 +113,11 @@ export class Database implements OnApplicationShutdown {
       throw new Error("A global event runs without other context.");
     }
     if (context.systemJob && Object.keys(context).length > 1) throw new Error("A system job runs without other context.");
+    if (context.publicTargetHash !== undefined) {
+      if (!sha256.test(context.publicTargetHash)) throw new Error("Public target context must be a SHA-256 hex digest.");
+      if (Object.keys(context).length > 1) throw new Error("A public target lookup runs without other context.");
+    }
+    if (context.inboundDeliveryId && Object.keys(context).length > 1) throw new Error("An inbound delivery runs without other context.");
     const outer = this.units.getStore();
     if (outer) {
       if (
@@ -116,7 +125,9 @@ export class Database implements OnApplicationShutdown {
         (context.workspaceId && context.workspaceId !== outer.context.workspaceId) ||
         (context.userId && context.userId !== outer.context.userId) ||
         (context.invitationTokenHash && context.invitationTokenHash !== outer.context.invitationTokenHash) ||
-        (context.eventId && context.eventId !== outer.context.eventId)
+        (context.eventId && context.eventId !== outer.context.eventId) ||
+        (context.publicTargetHash && context.publicTargetHash !== outer.context.publicTargetHash) ||
+        (context.inboundDeliveryId && context.inboundDeliveryId !== outer.context.inboundDeliveryId)
       ) {
         throw new Error("A nested unit of work cannot change the transaction context.");
       }
@@ -130,6 +141,8 @@ export class Database implements OnApplicationShutdown {
         ["app.invitation_token_hash", context.invitationTokenHash],
         ["app.event_id", context.eventId],
         ["app.system_job", context.systemJob],
+        ["app.public_target_hash", context.publicTargetHash],
+        ["app.inbound_delivery_id", context.inboundDeliveryId],
       ] as const
     ).flatMap(([name, value]) => (value ? [sql`set_config(${name}, ${value}, true)`] : []));
     for (let attempt = 1; ; attempt += 1) {

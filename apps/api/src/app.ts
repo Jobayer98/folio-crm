@@ -20,10 +20,11 @@ import { ErrorResponses, assignRequestId, describeRequest, errorReference, frame
 @Module({
   imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule],
 })
-class ApiModule {}
+export class ApiModule {}
 
-export async function createApp() {
-  const app = await NestFactory.create<NestExpressApplication>(ApiModule, { logger: frameworkLog });
+/** `root` is the API module; a test may pass a module that imports it and adds test routes. */
+export async function createApp(root: object = ApiModule) {
+  const app = await NestFactory.create<NestExpressApplication>(root as typeof ApiModule, { logger: frameworkLog, bodyParser: false });
   app.useGlobalFilters(new ErrorResponses());
   // Believe X-Forwarded-For only from the listed proxies; `req.ip` is then the client, else the socket peer.
   // An empty list sets `trust proxy` to false, so forwarding headers are ignored entirely.

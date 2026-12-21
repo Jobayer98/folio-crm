@@ -29,6 +29,8 @@ interface Subscription {
 /** A handler whose whole effect is in the database. It commits together with the mark that the event was processed. */
 export interface EffectHandler extends Subscription {
   handle(tx: Transaction, event: StoredEvent): Promise<void>;
+  /** Runs in the transaction that records the failure, once the attempts are used up. */
+  onGiveUp?(tx: Transaction, event: StoredEvent): Promise<void>;
 }
 
 /**

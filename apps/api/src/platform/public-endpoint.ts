@@ -1,0 +1,139 @@
+import { createHash } from "node:crypto";
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Header,
+  Inject,
+  Injectable,
+  SetMetadata,
+  UseGuards,
+  applyDecorators,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import type { Request, Response } from "express";
+import { Database, type Transaction } from "./database.js";
+import { apiError } from "./errors.js";
+import { Participants, defineKind } from "./participants.js";
+import { RateLimiter } from "./rate-limit.js";
+
+/** The largest body any public endpoint may accept (B6). */
+export const MAX_PUBLIC_BODY = 1024 * 1024;
+
+export interface PublicEndpointOptions {
+  /** `<context>.<what>`; also the name its target lookup registers under. */
+  name: string;
+  maxBodyBytes: number;
+  contentTypes: readonly string[];
+  /** Per minute, by client address and by target. */
+  perAddress?: number;
+  perTarget?: number;
+}
+
+/** A target found by its public ID, read under the owner's context-keyed policy. */
+export interface PublicTarget {
+  id: string;
+  workspaceId: string | null;
+  active: boolean;
+}
+
+/** The owner module's half of a public endpoint: find the target, then verify the request against it. */
+export interface PublicTargetHandler<T extends PublicTarget = PublicTarget> {
+  /** The endpoint's name. */
+  name: string;
+  /** Runs in a transaction whose only context is `app.public_target_hash`. */
+  lookup(tx: Transaction, publicIdHash: string): Promise<T | null>;
+  /** Signature and replay checks, in constant time. False is answered exactly like an unknown target. */
+  verify(target: T, req: Request, rawBody: Buffer): Promise<boolean> | boolean;
+}
+
+export const PublicTargets = defineKind<PublicTargetHandler>("public-target", { owner: "platform" });
+
+/** What the guard attaches for the handler. */
+export interface PublicRequest extends Request {
+  rawBody: Buffer;
+  publicTarget: PublicTarget;
+}
+
+const OPTIONS = "folio:public-endpoint";
+/** 128-bit random value in base64url. */
+const PUBLIC_ID = /^[A-Za-z0-9_-]{22}$/;
+// One body for unknown, inactive and wrongly signed targets (BR-PLT-011): only the request ID differs.
+const hidden = () => apiError(404, "NOT_FOUND", "Not found.");
+
+/**
+ * Declares a public route under `/hooks/` or `/public/` with a `:publicId` parameter. Routes are cookie-free: nothing
+ * here reads a cookie, and the response sets none.
+ */
+export function PublicEndpoint(options: PublicEndpointOptions) {
+  if (options.maxBodyBytes < 1 || options.maxBodyBytes > MAX_PUBLIC_BODY) throw new Error("Public bodies are at most 1 MiB.");
+  return applyDecorators(SetMetadata(OPTIONS, options), UseGuards(PublicEndpointGuard), Header("Cache-Control", "no-store"));
+}
+
+/**
+ * The public endpoint pipeline (B6), in order: address limit before any byte of the body, the body with a hard cap and
+ * an allowed content type, the target by its hashed public ID, the target limit, then the owner's verification.
+ */
+@Injectable()
+export class PublicEndpointGuard implements CanActivate {
+  constructor(
+    @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(RateLimiter) private readonly limiter: RateLimiter,
+    @Inject(Database) private readonly database: Database,
+    @Inject(Participants) private readonly participants: Participants,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const options = this.reflector.get<PublicEndpointOptions | undefined>(OPTIONS, context.getHandler());
+    if (!options) throw new Error("Public route without options.");
+    const req = context.switchToHttp().getRequest<PublicRequest>();
+    const res = context.switchToHttp().getResponse<Response>();
+    const limit = { windowSeconds: 60, failClosed: true };
+    await this.limiter.limit(res, { name: "public-address", key: `public:${options.name}:address`, hashed: req.ip ?? "unknown", max: options.perAddress ?? 120, ...limit });
+
+    const type = (req.headers["content-type"] ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+    if (!options.contentTypes.includes(type)) {
+      req.resume();
+      throw apiError(415, "UNSUPPORTED_MEDIA_TYPE", "This content type is not accepted.");
+    }
+    req.rawBody = await readCapped(req, res, options.maxBodyBytes);
+
+    const handler = this.participants.find(PublicTargets, options.name);
+    if (!handler) throw new Error(`No target handler for ${options.name}.`);
+    const publicId = req.params.publicId;
+    if (typeof publicId !== "string" || !PUBLIC_ID.test(publicId)) throw hidden();
+    const hash = createHash("sha256").update(publicId).digest("hex");
+    const target = await this.database.run({ publicTargetHash: hash }, (tx) => handler.lookup(tx, hash));
+    if (!target?.active) throw hidden();
+    await this.limiter.limit(res, { name: "public-target", key: `public:${options.name}:target:${target.id}`, max: options.perTarget ?? 600, ...limit });
+    if (!(await handler.verify(target, req, req.rawBody))) throw hidden();
+    req.publicTarget = target;
+    return true;
+  }
+}
+
+/** Reads the body up to `max` bytes. Past it: 413, and the connection closes so the rest is never read. */
+function readCapped(req: Request, res: Response, max: number): Promise<Buffer> {
+  const declared = Number(req.headers["content-length"]);
+  if (Number.isFinite(declared) && declared > max) {
+    res.setHeader("Connection", "close");
+    return Promise.reject(apiError(413, "PAYLOAD_TOO_LARGE", "The request is too large."));
+  }
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const tooLarge = () => {
+      req.off("data", onData);
+      res.setHeader("Connection", "close");
+      req.pause();
+      reject(apiError(413, "PAYLOAD_TOO_LARGE", "The request is too large."));
+    };
+    const onData = (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > max) return tooLarge();
+      chunks.push(chunk);
+    };
+    req.on("data", onData);
+    req.once("end", () => resolve(Buffer.concat(chunks)));
+    req.once("error", reject);
+  });
+}

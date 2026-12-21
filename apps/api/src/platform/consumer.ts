@@ -60,6 +60,11 @@ export class EventConsumer {
   /** Records that a handler used up its attempts, so an operator can see it and replay the event. */
   async recordFailure(job: EventJob, attempts: number, error: unknown): Promise<void> {
     await this.database.run(contextOf(job), async (tx) => {
+      const handler = this.handlers.named(job.handler);
+      if (handler && "onGiveUp" in handler && handler.onGiveUp) {
+        const event = await this.read(tx, job, handler).catch(() => undefined);
+        if (event) await handler.onGiveUp(tx, event);
+      }
       await tx
         .insert(eventHandlerFailures)
         .values({ eventId: job.eventId, handler: job.handler, workspaceId: job.workspaceId, attempts, lastErrorCode: failureCode(error) })
