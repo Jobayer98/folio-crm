@@ -13,15 +13,17 @@ export { EventHandlers, type DeliveryHandler, type EffectHandler, type EventHand
 export { EventConsumer, EventNotFound, clearFailure, type EventJob } from "./consumer.js";
 export { failureCode } from "./failure.js";
 export { Jobs, type CronJob, type JobHandler, type PeriodicTask } from "./jobs.js";
-export { Purges, PurgeParticipants, type Purge } from "./purges.js";
+export { ErasurePurgers, Purges, PurgeParticipants, type ErasurePurger, type Purge } from "./purges.js";
 export {
   HANDED_OFF,
   InboundLedger,
   InboundRejected,
   InboundSources,
   type InboundDelivery,
+  type InboundListItem,
   type InboundOutcome,
   type InboundSource,
+  type InboundStatus,
 } from "./inbound.js";
 export {
   MAX_PUBLIC_BODY,

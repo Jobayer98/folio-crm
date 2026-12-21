@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { inboundDeliveries } from "@folio/database/schema/platform";
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { Database, type Transaction } from "./database.js";
 import { EventHandlers, type StoredEvent } from "./events.js";
 import { outbox } from "./outbox.js";
@@ -39,6 +39,17 @@ export interface InboundSource {
 export const HANDED_OFF = "HANDED_OFF";
 
 /** A consumer's final word on a delivery. */
+export type InboundStatus = "RECEIVED" | "PROCESSED" | "REJECTED" | "FAILED";
+/** A delivery as a list shows it: never its payload. */
+export interface InboundListItem {
+  id: string;
+  receivedAt: Date;
+  /** `receivedAt` at microsecond precision, for the next page's keyset. */
+  position: string;
+  status: InboundStatus;
+  errorCode: string | null;
+  attempts: number;
+}
 export type InboundOutcome = { status: "PROCESSED" } | { status: "REJECTED" | "FAILED"; errorCode: string };
 
 export const InboundSources = defineKind<InboundSource>("inbound-source", { owner: "platform" });
@@ -190,7 +201,7 @@ export class InboundLedger implements OnModuleInit {
   }
 
   /** A received delivery of the transaction's workspace, as its consumer reads it; undefined when there is none. */
-  async read(tx: Transaction, deliveryId: string): Promise<(InboundDelivery & { status: string }) | undefined> {
+  async read(tx: Transaction, deliveryId: string): Promise<(InboundDelivery & { status: InboundStatus; attempts: number }) | undefined> {
     const [row] = await tx.select().from(inboundDeliveries).where(eq(inboundDeliveries.id, deliveryId));
     if (!row?.workspaceId) return undefined;
     return { ...row, workspaceId: row.workspaceId };
@@ -206,6 +217,67 @@ export class InboundLedger implements OnModuleInit {
       .set({ status: outcome.status, errorCode: outcome.status === "PROCESSED" ? null : outcome.errorCode, processedAt: sql`statement_timestamp()` })
       .where(and(eq(inboundDeliveries.id, deliveryId), eq(inboundDeliveries.status, "RECEIVED")));
     return (changed.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * One target's deliveries of the transaction's workspace, newest first, without payloads. `before` is the last row of
+   * the previous page (receipt time at microsecond precision, then ID); one row more than `limit` says another page
+   * follows.
+   */
+  async list(
+    tx: Transaction,
+    query: { targetId: string; status?: InboundStatus; before?: { at: string; id: string }; limit: number },
+  ): Promise<InboundListItem[]> {
+    return tx
+      .select({
+        id: inboundDeliveries.id,
+        receivedAt: inboundDeliveries.receivedAt,
+        position: sql<string>`to_char(${inboundDeliveries.receivedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        status: inboundDeliveries.status,
+        errorCode: inboundDeliveries.errorCode,
+        attempts: inboundDeliveries.attempts,
+      })
+      .from(inboundDeliveries)
+      .where(
+        and(
+          eq(inboundDeliveries.targetId, query.targetId),
+          isNotNull(inboundDeliveries.workspaceId),
+          query.status ? eq(inboundDeliveries.status, query.status) : undefined,
+          query.before
+            ? sql`(${inboundDeliveries.receivedAt}, ${inboundDeliveries.id}) < (${query.before.at}::timestamptz, ${query.before.id}::uuid)`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(inboundDeliveries.receivedAt), desc(inboundDeliveries.id))
+      .limit(query.limit + 1);
+  }
+
+  /** Counts of one target's deliveries by status since a time, for a health summary. */
+  async summary(tx: Transaction, targetId: string, since: Date): Promise<Record<InboundStatus, number>> {
+    const rows = await tx
+      .select({ status: inboundDeliveries.status, count: sql<number>`count(*)::int` })
+      .from(inboundDeliveries)
+      .where(and(eq(inboundDeliveries.targetId, targetId), isNotNull(inboundDeliveries.workspaceId), gte(inboundDeliveries.receivedAt, since)))
+      .groupBy(inboundDeliveries.status);
+    const counts: Record<InboundStatus, number> = { RECEIVED: 0, PROCESSED: 0, REJECTED: 0, FAILED: 0 };
+    for (const row of rows) counts[row.status] = row.count;
+    return counts;
+  }
+
+  /**
+   * Processes a `FAILED` delivery once more: the row returns to `RECEIVED` and a new event queues it, so the source's
+   * processor and its consumer run again as for a new delivery. Undefined when the row is not `FAILED` or its payload
+   * is gone (nothing left to process); the caller says why.
+   */
+  async replay(tx: Transaction, deliveryId: string): Promise<{ source: string; targetId: string | null } | undefined> {
+    const [row] = await tx
+      .update(inboundDeliveries)
+      .set({ status: "RECEIVED", errorCode: null, processedAt: null })
+      .where(and(eq(inboundDeliveries.id, deliveryId), eq(inboundDeliveries.status, "FAILED"), isNotNull(inboundDeliveries.payload)))
+      .returning({ source: inboundDeliveries.source, targetId: inboundDeliveries.targetId });
+    if (!row) return undefined;
+    await outbox.add(tx, { ...received, payload: { deliveryId, source: row.source }, actorMembershipId: null });
+    return row;
   }
 
   /** Retries used up: the row is FAILED next to the handler's failure record. Replay re-queues the event, never edits it. */

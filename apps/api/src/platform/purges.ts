@@ -2,7 +2,7 @@ import { Inject, Injectable, type BeforeApplicationShutdown, type OnModuleInit }
 import { idempotencyKeys, outboxEvents, processedEvents } from "@folio/database/schema/platform";
 import { and, eq, inArray, notExists, sql, type SQL } from "drizzle-orm";
 import { failureCode } from "./failure.js";
-import { Database } from "./database.js";
+import { Database, type Transaction } from "./database.js";
 import { EventHandlers } from "./events.js";
 import { Jobs } from "./jobs.js";
 import { log } from "./log.js";
@@ -21,6 +21,24 @@ export interface Purge {
 
 /** The participant kind for the daily purge of expired technical rows. */
 export const PurgeParticipants = defineKind<Purge>("purge", { owner: "platform" });
+
+/**
+ * A module's part of a workspace's erasure (Platform §10). The erasure runner calls `prepare` once, outside any
+ * transaction, for work at other systems that must not stop the erasure when it fails; then `purge` repeatedly, in
+ * the order `after` gives, each call in the runner's transaction, until it returns 0.
+ */
+export interface ErasurePurger {
+  /** `<context>.<what>`, for the runner's ledger and log. */
+  name: string;
+  /** Purgers whose rows reference this one's, which must be gone first. */
+  after?: readonly string[];
+  prepare?(workspaceId: string): Promise<void>;
+  /** Deletes at most `limit` of the workspace's rows and returns how many. */
+  purge(tx: Transaction, workspaceId: string, limit: number): Promise<number>;
+}
+
+/** The participant kind the erasure runner reads; modules register at start-up. */
+export const ErasurePurgers = defineKind<ErasurePurger>("erasure-purger", { owner: "platform" });
 
 const BATCH = 1_000;
 
