@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Database backup: a compressed PostgreSQL dump in ./backups (or BACKUP_DIR), then backups older than BACKUP_KEEP_DAYS
+# Database backup: a compressed PostgreSQL dump and an archive of the file store (BLOB_DIR) side by side in ./backups
+# (or BACKUP_DIR), then backups older than BACKUP_KEEP_DAYS
 # (default 30) are deleted. Redis is not backed up: the outbox in PostgreSQL is the source of truth, and the worker
 # re-queues pending events on start.
 #   bash backup.sh                    # from this directory, with the stack running
@@ -21,11 +22,20 @@ docker compose exec -T postgres sh -c 'pg_dump -U postgres -d "$POSTGRES_DB" --f
 docker compose exec -T postgres pg_restore --list < "$file.partial" > /dev/null
 mv "$file.partial" "$file"
 
+# The file store, read through a one-off container so it works whether the apps run or not.
+blobs="${file%.dump}-blobs.tar.gz"
+docker compose run --rm --no-deps -T --entrypoint tar api -C /data/blobs -czf - . > "$blobs.partial"
+gzip -t "$blobs.partial"
+mv "$blobs.partial" "$blobs"
+
 if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
-  age --recipient "$BACKUP_AGE_RECIPIENT" --output "$file.age" "$file"
-  rm -f "$file"
+  for part in "$file" "$blobs"; do
+    age --recipient "$BACKUP_AGE_RECIPIENT" --output "$part.age" "$part"
+    rm -f "$part"
+  done
   file="$file.age"
+  blobs="$blobs.age"
 fi
 
-find "$dir" -maxdepth 1 -type f \( -name 'folio-*.dump' -o -name 'folio-*.dump.age' \) -mtime +"$keep" -delete
-echo "Backup written: $file ($(du -h "$file" | cut -f1))"
+find "$dir" -maxdepth 1 -type f \( -name 'folio-*.dump' -o -name 'folio-*.dump.age' -o -name 'folio-*-blobs.tar.gz' -o -name 'folio-*-blobs.tar.gz.age' \) -mtime +"$keep" -delete
+echo "Backup written: $file ($(du -h "$file" | cut -f1)) and $blobs ($(du -h "$blobs" | cut -f1))"

@@ -161,6 +161,9 @@ services:
       TRUSTED_PROXIES: 172.29.10.10
       SECRET_KEYS: ${SECRET_KEYS:?run node init-env.mjs again or add SECRET_KEYS}
       SECRET_KEY_CURRENT: ${SECRET_KEY_CURRENT:?set SECRET_KEY_CURRENT}
+      BLOB_DIR: /data/blobs
+    volumes:
+      - blobs:/data/blobs
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -177,6 +180,7 @@ services:
       NODE_OPTIONS: --max-old-space-size=256
       SECRET_KEYS: ${SECRET_KEYS:?run node init-env.mjs again or add SECRET_KEYS}
       SECRET_KEY_CURRENT: ${SECRET_KEY_CURRENT:?set SECRET_KEY_CURRENT}
+      BLOB_DIR: /data/blobs
       WORKER_HEALTH_HOST: 0.0.0.0
       # Links in emails.
       WEB_ORIGIN: ${WEB_ORIGIN:?set WEB_ORIGIN}
@@ -191,6 +195,8 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
       RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?set RELAY_DB_PASSWORD}
       DB_POOL_MAX: "5"
+    volumes:
+      - blobs:/data/blobs
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -256,6 +262,8 @@ networks:
         - subnet: 172.29.10.0/24
 
 volumes:
+  # Files (exports, attachments, documents): backed up with the database dump by backup.sh.
+  blobs:
   postgres-data:
   redis-data:
   caddy-data:

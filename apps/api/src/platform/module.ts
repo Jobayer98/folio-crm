@@ -8,6 +8,7 @@ import { MailSender } from "./mail.js";
 import { InboundLedger } from "./inbound.js";
 import { Participants } from "./participants.js";
 import { PublicEndpointGuard } from "./public-endpoint.js";
+import { BlobStore, LocalBlobStore } from "./blobs.js";
 import { SafeHttp } from "./safe-http.js";
 import { SecretVault } from "./vault.js";
 import { Purges } from "./purges.js";
@@ -27,7 +28,7 @@ const services = [
  */
 @Global()
 @Module({
-  providers: services,
-  exports: services,
+  providers: [...services, { provide: BlobStore, useClass: LocalBlobStore }],
+  exports: [...services, BlobStore],
 })
 export class PlatformModule {}

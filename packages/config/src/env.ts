@@ -100,6 +100,20 @@ export function readWorkerEnv(env: Environment) {
   return { ...readRuntimeEnv(env), mail: readMailEnv(env), relay: readRelayEnv(env), health: readWorkerHealth(env), secrets: readSecretKeys(env) };
 }
 
+/**
+ * Where the local-disk blob store keeps files: an absolute path, required in production. Whether it exists and is
+ * writable, and that it lies outside the repository, is checked by the store when it starts.
+ */
+export function readBlobDir(env: Environment): string | null {
+  const dir = env.BLOB_DIR?.trim();
+  if (!dir) {
+    if (env.NODE_ENV === "production") throw new Error("BLOB_DIR is required in production");
+    return null;
+  }
+  if (!/^(?:\/|[A-Za-z]:[\\/])/.test(dir)) throw new Error("BLOB_DIR must be an absolute path");
+  return dir;
+}
+
 export interface SecretKeys {
   /** Key-encryption keys by version, 32 bytes each. */
   keys: ReadonlyMap<number, Buffer>;
