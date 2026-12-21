@@ -2573,3 +2573,14 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 
 **Status.** Accepted. Integrations §G and §12 updated.
 
+## D153 · Erasure purger interface; health counting; replay limits · 2026-12-22
+
+**Context.** M13-C04 needs Integrations' erasure part before the erasure runner exists (M11-C02 follows M20, D151), and the specification leaves three details open.
+
+**Choice** (agent, under D84 and D151).
+1. **Erasure purger.** Platform defines the `erasure-purger` participant kind now: `prepare(workspaceId)` runs once outside any transaction for work at other systems and never stops the erasure; `purge(tx, workspaceId, limit)` deletes a batch in the runner's transaction until it returns 0; `after` orders purgers. M11-C02 builds the runner, ledger and `folio_erasure` role on it.
+2. **Health counting.** A processed delivery counts as a success and a failed one as a failure; a rejected delivery is the payload's fault and does not count. Only `ACTIVE` and `ERROR` change status; other statuses record times only.
+3. **Replay.** Only a `FAILED` delivery whose payload is still kept can be replayed; it returns to `RECEIVED` and runs the whole pipeline again under a new event.
+
+**Status.** Accepted. Platform §10 and Integrations §12 updated.
+
