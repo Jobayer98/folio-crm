@@ -2548,3 +2548,16 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 6. **Testing.** At the end of each module, its flows are tested in the browser with Playwright. Each milestone runs only the tests for what is built.
 
 **Status.** Accepted.
+
+## D151 · Target M14 to M20 first; prerequisites only · 2026-12-21
+
+**Context.** The owner asked to complete only M14 to M20 now, committing each chore in logical groups without waiting for review, and will test once M20 is done.
+
+**Choice** (accepted, owner's instruction).
+1. **Order.** M12 → M13 → M14 → M15 → M16 → M17 → M18 → M19 → M20. M12 and M13 stay because M14 to M20 build on them: participant registry, condition engine and blob store (M14, M15), principal kinds (M19, M20), and capture sources (M19 extends M13).
+2. **Deferred, not skipped.** M11-C02 (erasure runner) and M24 (billing) move to right after M20. New modules still register their erasure purgers, so M11-C02 finds them. Nothing in M13 to M20 reads billing; plan limits are added to each module when M24 lands.
+3. **Owner-set values.** Where a chore waits on a value the owner sets (undo window, import and export limits, file limits, share semantics), it ships as configuration with a stated default marked `[OPEN]`, as in D150 item 3.
+4. **Gates run by the agent.** Spikes S-A and S-E run as the first step of their chores, and their results are recorded. The independent CAP-042 review before M16-C03 runs as a separate security-review agent. Gmail and Microsoft adapters are built against their APIs with fakes and sandbox (D150 item 5); live use waits for the owner's app registrations.
+
+**Supersedes.** D149 item 1 for the order only: M24 now follows M20.
+**Status.** Accepted.

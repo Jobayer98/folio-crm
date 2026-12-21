@@ -4,7 +4,7 @@ Status: Living plan, the only one. Every milestone is approved: M01 to M13 by D4
 
 ## Scope
 
-The MVP is capabilities CAP-001 to CAP-023 in the [product scope](product/scope.md#mvp-confirmed). Everything after it is grouped in waves in the same document. Each milestone is a working, tested slice. Milestone IDs are stable names, not the order: **build in the order below** (billing, M24, comes right after M12, D149).
+The MVP is capabilities CAP-001 to CAP-023 in the [product scope](product/scope.md#mvp-confirmed). Everything after it is grouped in waves in the same document. Each milestone is a working, tested slice. Milestone IDs are stable names, not the order: **build in the order below**. Current target (D151): M12, M13, then M14 to M20; M11-C02 and M24 follow M20.
 
 ## Build order
 
