@@ -9,6 +9,7 @@
     "./schema/auth": "./dist/schema/auth.js",
     "./schema/customers": "./dist/schema/customers.js",
     "./schema/engagement": "./dist/schema/engagement.js",
+    "./schema/integrations": "./dist/schema/integrations.js",
     "./schema/leads": "./dist/schema/leads.js",
     "./schema/platform": "./dist/schema/platform.js",
     "./schema/sales": "./dist/schema/sales.js",
