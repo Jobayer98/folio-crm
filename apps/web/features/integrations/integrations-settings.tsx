@@ -1,5 +1,5 @@
 "use client";
-import { CircleAlert, Globe, Plus } from "lucide-react";
+import { CircleAlert, Globe, Link2, Plus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useMemo, useState } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -12,10 +12,11 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { formatInZone } from "../engagement/public";
 import { failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
-import type { Connection, Provider } from "./api";
+import { integrationsApi, type Connection, type Provider } from "./api";
 import { HiddenPage } from "./hidden-page";
 import { categoryLabel, monogram, providerHint, reasonText, statusLabel } from "./labels";
 import { useConnections, useProviders } from "./queries";
+import { ReturnBanner, useStartConnect } from "./oauth-actions";
 import { CreateWebhookDialog } from "./webhook-dialogs";
 
 export const integrationsDescription = "Connect the places your leads come from. Only owners and admins see this.";
@@ -59,6 +60,8 @@ export function IntegrationsSettings() {
   const canManage = Boolean(membership.data?.permissions.includes("integrations.manage"));
   const [creating, setCreating] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const connect = useStartConnect();
+  const [connecting, setConnecting] = useState<string | null>(null);
 
   if (membership.data && !allowed) return <HiddenPage />;
   const zone = settings.data?.timezone;
@@ -70,6 +73,7 @@ export function IntegrationsSettings() {
   return (
     <div className="grid min-w-0 gap-6">
       <PageHeader level={2} title="Integrations" description={integrationsDescription} />
+      <ReturnBanner />
       {failed ? (
         <ErrorState message={failureMessage(failed.error)} requestId={failureReference(failed.error)} onRetry={() => void failed.refetch()} />
       ) : !providers.data || !connections.data || !zone ? (
@@ -83,7 +87,22 @@ export function IntegrationsSettings() {
           {attention.map((row) => (
             <AttentionBanner key={row.id} workspaceId={workspaceId} connection={row} />
           ))}
-          <Providers providers={providers.data} onNewWebhook={canManage ? () => setCreating(true) : undefined} />
+          {connect.error && (
+            <ErrorState message={failureMessage(connect.error)} requestId={failureReference(connect.error)} />
+          )}
+          <Providers
+            providers={providers.data}
+            onNewWebhook={canManage ? () => setCreating(true) : undefined}
+            onConnect={
+              canManage
+                ? (code) => {
+                    setConnecting(code);
+                    connect.mutate(() => integrationsApi.startOAuth(workspaceId, code));
+                  }
+                : undefined
+            }
+            connecting={connect.isPending ? connecting : null}
+          />
           <section aria-labelledby="connections-title" className="grid min-w-0 gap-3">
             <div className="grid gap-0.5">
               <h2 id="connections-title" className="m-0 text-base font-semibold text-ink">
@@ -136,7 +155,18 @@ function AttentionBanner({ workspaceId, connection }: { workspaceId: string; con
   );
 }
 
-function Providers({ providers, onNewWebhook }: { providers: readonly Provider[]; onNewWebhook: (() => void) | undefined }) {
+function Providers({
+  providers,
+  onNewWebhook,
+  onConnect,
+  connecting,
+}: {
+  providers: readonly Provider[];
+  onNewWebhook: (() => void) | undefined;
+  onConnect: ((code: string) => void) | undefined;
+  /** The provider whose consent page is being opened. */
+  connecting: string | null;
+}) {
   const [search, setSearch] = useState("");
   const shown = useMemo(() => {
     const text = search.trim().toLowerCase();
@@ -178,6 +208,19 @@ function Providers({ providers, onNewWebhook }: { providers: readonly Provider[]
                   <Button size="sm" onClick={onNewWebhook}>
                     <Plus aria-hidden="true" />
                     New webhook
+                  </Button>
+                )}
+                {provider.authKind === "OAUTH2" && onConnect && (
+                  <Button
+                    size="sm"
+                    aria-label={`Connect ${provider.name}`}
+                    pending={connecting === provider.code}
+                    pendingLabel="Opening…"
+                    disabled={connecting !== null && connecting !== provider.code}
+                    onClick={() => onConnect(provider.code)}
+                  >
+                    <Link2 aria-hidden="true" />
+                    Connect
                   </Button>
                 )}
               </td>

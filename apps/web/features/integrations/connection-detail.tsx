@@ -1,5 +1,5 @@
 "use client";
-import { ChevronLeft, CircleAlert, Pencil, RefreshCw } from "lucide-react";
+import { ChevronLeft, CircleAlert, KeyRound, Pencil, RefreshCw, Unplug } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
@@ -12,11 +12,12 @@ import { Button } from "../../components/ui/button";
 import { isRecordId } from "../../lib/record-id";
 import { formatDay, formatInZone } from "../engagement/public";
 import { ApiFailure, failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
-import type { ConnectionDetail as Detail } from "./api";
+import { integrationsApi, type ConnectionDetail as Detail } from "./api";
 import { HiddenPage } from "./hidden-page";
 import { abilityText, reasonText, statusLabel } from "./labels";
 import { CopyField } from "./copy-field";
 import { useConnection } from "./queries";
+import { DisconnectDialog, useStartConnect } from "./oauth-actions";
 import { RenameDialog, RotateSecretDialog } from "./webhook-dialogs";
 
 const card = "grid min-w-0 gap-4 rounded-surface border border-border-subtle bg-surface p-5";
@@ -44,7 +45,8 @@ export function ConnectionDetail() {
   const settings = useWorkspaceSettings(workspaceId);
   const connection = useConnection(workspaceId, connectionId, allowed);
   const canManage = Boolean(membership.data?.permissions.includes("integrations.manage"));
-  const [dialog, setDialog] = useState<"rename" | "rotate" | null>(null);
+  const [dialog, setDialog] = useState<"rename" | "rotate" | "disconnect" | null>(null);
+  const reauthorize = useStartConnect();
   const [toast, setToast] = useState<string | null>(null);
 
   const back = (
@@ -109,9 +111,26 @@ export function ConnectionDetail() {
                 Rotate secret
               </Button>
             )}
+            {data.authKind === "OAUTH2" && (
+              <Button
+                size="sm"
+                variant={data.status === "NEEDS_REAUTH" ? "primary" : "secondary"}
+                pending={reauthorize.isPending}
+                pendingLabel="Opening…"
+                onClick={() => reauthorize.mutate(() => integrationsApi.reauthorize(workspaceId, data.id, { expectedVersion: data.version }))}
+              >
+                <KeyRound aria-hidden="true" />
+                Reauthorize
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" className="text-danger" onClick={() => setDialog("disconnect")}>
+              <Unplug aria-hidden="true" />
+              Disconnect
+            </Button>
           </div>
         )}
       </header>
+      {reauthorize.error && <ErrorState message={failureMessage(reauthorize.error)} requestId={failureReference(reauthorize.error)} />}
       <StatusBanner data={data} zone={zone} />
       <section aria-labelledby="health-title" className={card}>
         <h3 id="health-title" className="m-0 text-sm font-semibold text-ink">
@@ -155,6 +174,13 @@ export function ConnectionDetail() {
         onOpenChange={(open) => setDialog(open ? "rotate" : null)}
         onDone={setToast}
         zoneFormat={(iso) => formatInZone(iso, zone)}
+      />
+      {/* Not keyed on the version: the refresh after disconnecting would remount it before it reports success. */}
+      <DisconnectDialog
+        connection={data}
+        open={dialog === "disconnect"}
+        onOpenChange={(open) => setDialog(open ? "disconnect" : null)}
+        onDone={setToast}
       />
       <Toast message={toast} onDismiss={() => setToast(null)} />
     </div>

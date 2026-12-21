@@ -5,6 +5,7 @@ export type Connection = Schema["IntegrationConnection"];
 export type ConnectionDetail = Schema["IntegrationConnectionDetail"];
 export type WebhookCreated = Schema["WebhookCreated"];
 export type RotatedSecret = Schema["RotatedSecret"];
+export type OAuthStart = Schema["OAuthStart"];
 
 export const integrationsApi = {
   providers: (workspaceId: string, signal?: AbortSignal) =>
@@ -29,6 +30,21 @@ export const integrationsApi = {
     }).then((r) => r.data),
   rotate: (workspaceId: string, connectionId: string, body: Schema["RotateSecretInput"]) =>
     request<Schema["RotatedSecretResponse"]>(`/api/v1/workspaces/${workspaceId}/integrations/connections/${connectionId}/rotate-secret`, {
+      method: "POST",
+      body,
+    }).then((r) => r.data),
+  startOAuth: (workspaceId: string, provider: string) =>
+    request<Schema["OAuthStartResponse"]>(`/api/v1/workspaces/${workspaceId}/integrations/connections/oauth`, {
+      method: "POST",
+      body: { provider },
+    }).then((r) => r.data),
+  reauthorize: (workspaceId: string, connectionId: string, body: Schema["ConnectionVersionInput"]) =>
+    request<Schema["OAuthStartResponse"]>(`/api/v1/workspaces/${workspaceId}/integrations/connections/${connectionId}/reauthorize`, {
+      method: "POST",
+      body,
+    }).then((r) => r.data),
+  disconnect: (workspaceId: string, connectionId: string, body: Schema["ConnectionVersionInput"]) =>
+    request<Schema["IntegrationConnectionResponse"]>(`/api/v1/workspaces/${workspaceId}/integrations/connections/${connectionId}/disconnect`, {
       method: "POST",
       body,
     }).then((r) => r.data),
