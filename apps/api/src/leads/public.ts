@@ -9,3 +9,5 @@ export { LeadQueries } from "./queries.js";
 export { LeadListResponse } from "./types.js";
 /** Lead conversion for the dashboard. */
 export { LeadReports } from "./reports.js";
+// Automation and saved views evaluate stored conditions over leads through `leadConditionTarget`.
+export { leadConditionTarget } from "./conditions.js";

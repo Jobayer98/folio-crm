@@ -8,7 +8,7 @@ Status: Living document. Last updated 2026-12-18.
 |---|---|
 | **Current milestone** | M10 Release preparation: the Docker release stack, backups, restore and demo data are done (D102, D103). M06 to M09 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M12-C07, toward M14 to M20 (D151). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
+| **Next chore** | M13-C01, toward M14 to M20 (D151). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
 | **Overall** | 9 of 11 milestones complete. 41 of 45 chores DONE, 1 in REVIEW |
 | **Deployed anywhere?** | No. The production stack runs locally in Docker at https://localhost ([release runbook](../infrastructure/release/README.md)); the owner deploys it to a host of their choice (D102) |
 
@@ -20,7 +20,7 @@ Updated at every large step so that a new session can continue without guessing.
 
 | | |
 |---|---|
-| **Active chore** | M12-C07 (condition engine). M12-C01 to C06 done. Target M14 to M20 (D151) |
+| **Active chore** | M13-C01 (Integrations schema and registry). M12 done. Target M14 to M20 (D151) |
 | **Done so far** | M09 complete: D95 to D97 and D100, full suite 589 of 589 and a browser walk-through on 2026-12-12. M06 to M08 complete the same day. The single M06 failure of `reminders-browser` did not return and is unexplained |
 | **Left** | M10-C04 is the owner's own deployment |
 | **Then** | M12-C01 to C07, M13-C01 to C07, M14 to M20. Then M11-C02 and M24 (D151). The owner tests once M20 is done |
@@ -40,8 +40,8 @@ Updated at every large step so that a new session can continue without guessing.
 | M09 Hardening | Security review, monitoring, load test | ✅ Done (D84; full suite and walk-through 2026-12-12) |
 | M10 Release | Deployment, backups, demo data | In progress (D102) |
 | M11 Customer readiness | Workspace erasure; export only if legal review requires it | In progress |
-| M12 | Post-MVP foundation: principals, participants, public guard, vault, safe HTTP, blob store, conditions | In progress (D151) |
-| M13 | Integrations and lead capture | Not started (D151 target) |
+| M12 | Post-MVP foundation: principals, participants, public guard, vault, safe HTTP, blob store, conditions | Done (D151); blob erasure participant with M11-C02 |
+| M13 | Integrations and lead capture | In progress (D151) |
 | M14 | Customization: option sets, custom fields, tags, saved views | Not started (D151 target) |
 | M15 | Import and export | Not started (D151 target) |
 | M16 | Merge, bulk reassignment, departments, custom roles, sharing | Not started (D151 target) |
@@ -109,7 +109,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M12-C04 | Secret vault and rotation job | DONE | Approved in advance (D84, D150, D151). See the [review log](review-log.md) |
 | M12-C05 | Safe HTTP client and the architecture-check rule | DONE | Approved in advance (D84, D150, D151). See the [review log](review-log.md) |
 | M12-C06 | Blob store, local-disk adapter, erasure participant | DONE | Approved in advance (D84, D150, D151). Erasure participant joins with M11-C02 (D151). See the [review log](review-log.md) |
-| M12-C07 | Condition engine | NOT_STARTED | — |
+| M12-C07 | Condition engine | DONE | Approved in advance (D84, D150, D151). See the [review log](review-log.md) |
 | M13-C01 | Integrations schema, provider registry with the custom-webhook descriptor, permissions, list and detail operations, Settings → Integrations pages (read-only) | NOT_STARTED | — |
 | M13-C02 | Custom webhook: create, signing secret, rotation, per-connection intake, hand-off and consumer registration | NOT_STARTED | — |
 | M13-C03 | OAuth framework, credentials and refresh, reauthorize, disconnect and revocation, per-provider intake and account routes | NOT_STARTED | — |

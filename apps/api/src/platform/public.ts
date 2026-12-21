@@ -37,6 +37,14 @@ export {
 } from "./safe-http.js";
 export { BlobError, BlobNotFound, BlobStore, BlobTooLarge, blobKey, blobWorkspace, type BlobKey, type BlobKind } from "./blobs.js";
 export { Participants, ParticipantRegistryError, defineKind, type ParticipantKind, type Registration } from "./participants.js";
+export {
+  ConditionInvalid,
+  MAX_CONDITION_BATCH,
+  checkCondition,
+  conditionMatches,
+  conditionSelect,
+  type ConditionTarget,
+} from "./conditions.js";
 export { startTracing } from "./trace-export.js";
 export { JobQueues, type ScheduledJob } from "./queues.js";
 export { OutboxRelay, RelayDatabase } from "./relay.js";
