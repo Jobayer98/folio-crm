@@ -14,7 +14,15 @@ export { EventConsumer, EventNotFound, clearFailure, type EventJob } from "./con
 export { failureCode } from "./failure.js";
 export { Jobs, type CronJob, type JobHandler, type PeriodicTask } from "./jobs.js";
 export { Purges, PurgeParticipants, type Purge } from "./purges.js";
-export { InboundLedger, InboundRejected, InboundSources, type InboundDelivery, type InboundSource } from "./inbound.js";
+export {
+  HANDED_OFF,
+  InboundLedger,
+  InboundRejected,
+  InboundSources,
+  type InboundDelivery,
+  type InboundOutcome,
+  type InboundSource,
+} from "./inbound.js";
 export {
   MAX_PUBLIC_BODY,
   PublicEndpoint,

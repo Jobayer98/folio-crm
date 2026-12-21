@@ -29,10 +29,17 @@ export interface InboundSource {
   /**
    * Applies the delivery in `tx`, which carries the delivery's workspace; the ledger marks it processed in the same
    * transaction. Throw `InboundRejected` for a delivery that must not be retried. Provider calls happen before, never
-   * inside, this transaction.
+   * inside, this transaction. Return `HANDED_OFF` when another module finishes the work later: the row stays
+   * `RECEIVED` until that module calls `complete`.
    */
-  process(tx: Transaction, delivery: InboundDelivery): Promise<void>;
+  process(tx: Transaction, delivery: InboundDelivery): Promise<undefined | typeof HANDED_OFF>;
 }
+
+/** What a source returns when a consumer will record the outcome itself (`InboundLedger.complete`). */
+export const HANDED_OFF = "HANDED_OFF";
+
+/** A consumer's final word on a delivery. */
+export type InboundOutcome = { status: "PROCESSED" } | { status: "REJECTED" | "FAILED"; errorCode: string };
 
 export const InboundSources = defineKind<InboundSource>("inbound-source", { owner: "platform" });
 
@@ -146,7 +153,8 @@ export class InboundLedger implements OnModuleInit {
     const outcome = await tx
       .transaction(async (step) => {
         try {
-          await source.process(step, { ...row, workspaceId: row.workspaceId as string });
+          const result = await source.process(step, { ...row, workspaceId: row.workspaceId as string });
+          if (result === HANDED_OFF) return { status: "RECEIVED" as const, errorCode: null };
         } catch (error) {
           if (error instanceof InboundRejected) throw new RolledBack({ status: "REJECTED", errorCode: error.code });
           throw error;
@@ -159,8 +167,32 @@ export class InboundLedger implements OnModuleInit {
       });
     await tx
       .update(inboundDeliveries)
-      .set({ status: outcome.status, errorCode: outcome.errorCode, processedAt: sql`statement_timestamp()`, attempts: sql`${inboundDeliveries.attempts} + 1` })
+      .set({
+        status: outcome.status,
+        errorCode: outcome.errorCode,
+        processedAt: outcome.status === "RECEIVED" ? null : sql`statement_timestamp()`,
+        attempts: sql`${inboundDeliveries.attempts} + 1`,
+      })
       .where(eq(inboundDeliveries.id, row.id));
+  }
+
+  /** A received delivery of the transaction's workspace, as its consumer reads it; undefined when there is none. */
+  async read(tx: Transaction, deliveryId: string): Promise<(InboundDelivery & { status: string }) | undefined> {
+    const [row] = await tx.select().from(inboundDeliveries).where(eq(inboundDeliveries.id, deliveryId));
+    if (!row?.workspaceId) return undefined;
+    return { ...row, workspaceId: row.workspaceId };
+  }
+
+  /**
+   * Records a handed-off delivery's outcome in the consumer's transaction. Only a `RECEIVED` row changes, so a
+   * repeated or late call does nothing and returns false.
+   */
+  async complete(tx: Transaction, deliveryId: string, outcome: InboundOutcome): Promise<boolean> {
+    const changed = await tx
+      .update(inboundDeliveries)
+      .set({ status: outcome.status, errorCode: outcome.status === "PROCESSED" ? null : outcome.errorCode, processedAt: sql`statement_timestamp()` })
+      .where(and(eq(inboundDeliveries.id, deliveryId), eq(inboundDeliveries.status, "RECEIVED")));
+    return (changed.rowCount ?? 0) > 0;
   }
 
   /** Retries used up: the row is FAILED next to the handler's failure record. Replay re-queues the event, never edits it. */

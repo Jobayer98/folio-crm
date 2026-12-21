@@ -174,6 +174,14 @@ export function readErasureWaitingDays(env: Environment) {
   return integer(env, "ERASURE_WAITING_DAYS", 365, 30);
 }
 
+/**
+ * Days an inbound delivery's raw body is kept in the ledger before the purge clears it. The default is the
+ * recommendation, provisional until the owner sets inbound retention.
+ */
+export function readInboundPayloadDays(env: Environment) {
+  return integer(env, "INBOUND_PAYLOAD_DAYS", 30, 7);
+}
+
 /** Interface the API binds to: loopback by default; `0.0.0.0` inside a container behind the HTTPS proxy. */
 export function readApiHost(env: Environment) {
   const host = env.API_HOST ?? "127.0.0.1";

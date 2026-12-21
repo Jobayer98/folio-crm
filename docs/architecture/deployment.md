@@ -59,6 +59,7 @@ All configuration comes from environment variables validated at start-up by `pac
 | `DB_POOL_MAX` per service | API, worker | Sum rule in §5 |
 | `API_RATE_LIMIT_PER_MINUTE` | API | Optional. Requests per user per minute; 300 when not set (D95) |
 | `ERASURE_WAITING_DAYS` | API | Optional. Days between an erasure request and the start of erasure, 1–365; 30 when not set. `[OPEN]` until the owner sets the waiting period (W10, D150) |
+| `INBOUND_PAYLOAD_DAYS` | API, worker | Optional. Days an inbound delivery's raw body is kept, 1–30; 7 when not set. `[OPEN]` until the owner sets inbound retention (W10) |
 | `MAIL_TRANSPORT` | API, worker | `smtp` in production; `mailpit` (default) is local only |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Worker | The provider (D11, D88). Port 587 uses STARTTLS, 465 TLS; unencrypted is refused in production |
 | `SECRET_KEYS`, `SECRET_KEY_CURRENT` | API, worker | From M12-C04 (D115, Platform §16): `version:base64` keys of 32 bytes and the version used to seal. Never stored in the database or with its backups; production refuses to start without them |
