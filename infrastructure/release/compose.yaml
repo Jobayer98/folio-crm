@@ -159,6 +159,8 @@ services:
       MAIL_TRANSPORT: smtp
       # Only Caddy's fixed address on the internal network is trusted for X-Forwarded-For.
       TRUSTED_PROXIES: 172.29.10.10
+      SECRET_KEYS: ${SECRET_KEYS:?run node init-env.mjs again or add SECRET_KEYS}
+      SECRET_KEY_CURRENT: ${SECRET_KEY_CURRENT:?set SECRET_KEY_CURRENT}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -173,6 +175,8 @@ services:
       <<: [*database, *redis]
       NODE_ENV: production
       NODE_OPTIONS: --max-old-space-size=256
+      SECRET_KEYS: ${SECRET_KEYS:?run node init-env.mjs again or add SECRET_KEYS}
+      SECRET_KEY_CURRENT: ${SECRET_KEY_CURRENT:?set SECRET_KEY_CURRENT}
       WORKER_HEALTH_HOST: 0.0.0.0
       # Links in emails.
       WEB_ORIGIN: ${WEB_ORIGIN:?set WEB_ORIGIN}

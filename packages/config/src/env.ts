@@ -97,7 +97,40 @@ export function mailReady(env: Environment) {
 
 /** Everything the worker needs before it starts. */
 export function readWorkerEnv(env: Environment) {
-  return { ...readRuntimeEnv(env), mail: readMailEnv(env), relay: readRelayEnv(env), health: readWorkerHealth(env) };
+  return { ...readRuntimeEnv(env), mail: readMailEnv(env), relay: readRelayEnv(env), health: readWorkerHealth(env), secrets: readSecretKeys(env) };
+}
+
+export interface SecretKeys {
+  /** Key-encryption keys by version, 32 bytes each. */
+  keys: ReadonlyMap<number, Buffer>;
+  current: number;
+}
+
+/**
+ * The vault's key-encryption keys (D115): `SECRET_KEYS` is `version:base64` entries separated by commas, and
+ * `SECRET_KEY_CURRENT` the version that seals. Null when neither is set outside production: nothing can be sealed or
+ * opened then. Errors name the variable, never its value.
+ */
+export function readSecretKeys(env: Environment): SecretKeys | null {
+  const raw = env.SECRET_KEYS?.trim();
+  if (!raw && !env.SECRET_KEY_CURRENT) {
+    if (env.NODE_ENV === "production") throw new Error("SECRET_KEYS and SECRET_KEY_CURRENT are required in production");
+    return null;
+  }
+  if (!raw) throw new Error("Missing SECRET_KEYS");
+  const keys = new Map<number, Buffer>();
+  for (const entry of raw.split(",")) {
+    const match = /^\s*([1-9][0-9]{0,4}):([A-Za-z0-9+/]{43}=)\s*$/.exec(entry);
+    if (!match?.[1] || !match[2]) throw new Error("SECRET_KEYS entries must be version:base64 of 32 bytes");
+    const version = Number(match[1]);
+    if (version > 32767 || keys.has(version)) throw new Error("SECRET_KEYS versions must be unique numbers from 1 to 32767");
+    const key = Buffer.from(match[2], "base64");
+    if (key.length !== 32) throw new Error("SECRET_KEYS entries must be version:base64 of 32 bytes");
+    keys.set(version, key);
+  }
+  const current = integer(env, "SECRET_KEY_CURRENT", 32767);
+  if (!keys.has(current)) throw new Error("SECRET_KEY_CURRENT must name a version in SECRET_KEYS");
+  return { keys, current };
 }
 
 /** Where the worker answers health checks. Port zero lets the system pick one, for tests. */

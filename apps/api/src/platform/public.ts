@@ -24,6 +24,7 @@ export {
   type PublicTarget,
   type PublicTargetHandler,
 } from "./public-endpoint.js";
+export { SealedSecretHolders, SecretVault, VaultError, type SealedSecret, type SealedSecretHolder, type SecretBinding } from "./vault.js";
 export { Participants, ParticipantRegistryError, defineKind, type ParticipantKind, type Registration } from "./participants.js";
 export { startTracing } from "./trace-export.js";
 export { JobQueues, type ScheduledJob } from "./queues.js";
