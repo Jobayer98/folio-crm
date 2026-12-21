@@ -33,7 +33,11 @@ export class IntegrationsErasure implements OnModuleInit {
   onModuleInit() {
     this.participants.register(ErasurePurgers, {
       name: INTEGRATIONS_ERASURE,
-      impl: { name: INTEGRATIONS_ERASURE, prepare: (workspaceId) => this.prepare(workspaceId), purge: (tx, workspaceId, limit) => this.purge(tx, workspaceId, limit) },
+      impl: {
+        name: INTEGRATIONS_ERASURE,
+        // Capture sources name connections, so Acquisition's rows go first.
+        after: ["acquisition.workspace"],
+        prepare: (workspaceId) => this.prepare(workspaceId), purge: (tx, workspaceId, limit) => this.purge(tx, workspaceId, limit) },
     });
   }
 

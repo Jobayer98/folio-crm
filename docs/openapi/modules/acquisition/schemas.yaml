@@ -151,3 +151,66 @@ MappingTestResponse:
   required: [data]
   properties:
     data: {$ref: "#/MappingTestResult"}
+LeadSubmission:
+  type: object
+  required: [id, receivedAt, submittedAt, outcome, leadId, leadName, rejectionCode, rejectionField, ownerApplied, mappingVersion, attribution, isTest, duplicateCount]
+  properties:
+    id: {type: string, format: uuid}
+    receivedAt: {type: string, format: date-time}
+    submittedAt: {type: string, format: date-time, nullable: true}
+    outcome: {type: string, enum: [CREATED, REJECTED]}
+    leadId: {type: string, format: uuid, nullable: true}
+    leadName: {type: string, nullable: true, description: "The lead's name; null when rejected or not visible to the caller."}
+    rejectionCode: {type: string, nullable: true}
+    rejectionField: {type: string, nullable: true}
+    ownerApplied: {type: string, enum: [DEFAULT_OWNER, UNASSIGNED, UNASSIGNED_INACTIVE_OWNER]}
+    mappingVersion: {type: integer, minimum: 1, nullable: true}
+    attribution:
+      type: object
+      additionalProperties: {type: string, maxLength: 500}
+      description: Campaign and referral details kept with the submission (Acquisition §F).
+    isTest: {type: boolean}
+    duplicateCount: {type: integer, minimum: 0, description: Possible duplicates the caller can see.}
+LeadSubmissionListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/LeadSubmission"}
+    nextCursor: {type: string, nullable: true}
+CapturedRecord:
+  type: object
+  required: [id, name]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+LeadCaptureHistoryItem:
+  type: object
+  required: [id, sourceName, providerName, receivedAt, submittedAt, attribution, isTest, duplicateLeads, duplicateContacts]
+  properties:
+    id: {type: string, format: uuid}
+    sourceName: {type: string}
+    providerName: {type: string}
+    receivedAt: {type: string, format: date-time}
+    submittedAt: {type: string, format: date-time, nullable: true}
+    attribution:
+      type: object
+      additionalProperties: {type: string, maxLength: 500}
+      description: Campaign and referral details kept with the submission (Acquisition §F).
+    isTest: {type: boolean}
+    duplicateLeads:
+      type: array
+      description: Possible duplicate leads the caller can see.
+      items: {$ref: "#/CapturedRecord"}
+    duplicateContacts:
+      type: array
+      description: Possible duplicate contacts the caller can see.
+      items: {$ref: "#/CapturedRecord"}
+LeadCaptureHistoryResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/LeadCaptureHistoryItem"}

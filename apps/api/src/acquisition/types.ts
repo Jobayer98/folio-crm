@@ -108,3 +108,49 @@ export class MappingTestResult {
 export class MappingTestResponse {
   @ApiProperty({ type: MappingTestResult }) data!: MappingTestResult;
 }
+
+const attribution = {
+  type: "object",
+  additionalProperties: { type: "string", maxLength: 500 },
+  description: "Campaign and referral details kept with the submission (Acquisition §F).",
+} as const;
+
+export class LeadSubmission {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, format: "date-time" }) receivedAt!: string;
+  @ApiProperty(instant) submittedAt!: string | null;
+  @ApiProperty({ type: String, enum: ["CREATED", "REJECTED"] }) outcome!: string;
+  @ApiProperty({ ...uuid, nullable: true }) leadId!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: "The lead's name; null when rejected or not visible to the caller." })
+  leadName!: string | null;
+  @ApiProperty({ type: String, nullable: true }) rejectionCode!: string | null;
+  @ApiProperty({ type: String, nullable: true }) rejectionField!: string | null;
+  @ApiProperty({ type: String, enum: ["DEFAULT_OWNER", "UNASSIGNED", "UNASSIGNED_INACTIVE_OWNER"] }) ownerApplied!: string;
+  @ApiProperty({ type: "integer", minimum: 1, nullable: true }) mappingVersion!: number | null;
+  @ApiProperty(attribution) attribution!: Record<string, string>;
+  @ApiProperty({ type: Boolean }) isTest!: boolean;
+  @ApiProperty({ type: "integer", minimum: 0, description: "Possible duplicates the caller can see." }) duplicateCount!: number;
+}
+export class LeadSubmissionListResponse {
+  @ApiProperty({ type: [LeadSubmission] }) data!: LeadSubmission[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+
+export class CapturedRecord {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+}
+export class LeadCaptureHistoryItem {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String }) sourceName!: string;
+  @ApiProperty({ type: String }) providerName!: string;
+  @ApiProperty({ type: String, format: "date-time" }) receivedAt!: string;
+  @ApiProperty(instant) submittedAt!: string | null;
+  @ApiProperty(attribution) attribution!: Record<string, string>;
+  @ApiProperty({ type: Boolean }) isTest!: boolean;
+  @ApiProperty({ type: [CapturedRecord], description: "Possible duplicate leads the caller can see." }) duplicateLeads!: CapturedRecord[];
+  @ApiProperty({ type: [CapturedRecord], description: "Possible duplicate contacts the caller can see." }) duplicateContacts!: CapturedRecord[];
+}
+export class LeadCaptureHistoryResponse {
+  @ApiProperty({ type: [LeadCaptureHistoryItem] }) data!: LeadCaptureHistoryItem[];
+}

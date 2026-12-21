@@ -1514,6 +1514,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List what a source's submissions came to, newest first */
+        get: operations["listSourceSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/capture-sources": {
         parameters: {
             query?: never;
@@ -1629,6 +1646,23 @@ export interface paths {
         put?: never;
         /** Archive the source for good */
         post: operations["archiveCaptureSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/leads/{leadId}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How a lead arrived: its source, times, attribution and visible duplicates */
+        get: operations["listLeadSubmissions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2957,6 +2991,36 @@ export interface components {
         RotatedSecretResponse: {
             data: components["schemas"]["RotatedSecret"];
         };
+        LeadSubmission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** @enum {string} */
+            outcome: "CREATED" | "REJECTED";
+            /** Format: uuid */
+            leadId: string | null;
+            /** @description The lead's name; null when rejected or not visible to the caller. */
+            leadName: string | null;
+            rejectionCode: string | null;
+            rejectionField: string | null;
+            /** @enum {string} */
+            ownerApplied: "DEFAULT_OWNER" | "UNASSIGNED" | "UNASSIGNED_INACTIVE_OWNER";
+            mappingVersion: number | null;
+            /** @description Campaign and referral details kept with the submission (Acquisition §F). */
+            attribution: {
+                [key: string]: string;
+            };
+            isTest: boolean;
+            /** @description Possible duplicates the caller can see. */
+            duplicateCount: number;
+        };
+        LeadSubmissionListResponse: {
+            data: components["schemas"]["LeadSubmission"][];
+            nextCursor: string | null;
+        };
         CaptureSource: {
             /** Format: uuid */
             id: string;
@@ -3088,6 +3152,33 @@ export interface components {
         };
         CaptureSourceVersionInput: {
             expectedVersion: number;
+        };
+        CapturedRecord: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        LeadCaptureHistoryItem: {
+            /** Format: uuid */
+            id: string;
+            sourceName: string;
+            providerName: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** @description Campaign and referral details kept with the submission (Acquisition §F). */
+            attribution: {
+                [key: string]: string;
+            };
+            isTest: boolean;
+            /** @description Possible duplicate leads the caller can see. */
+            duplicateLeads: components["schemas"]["CapturedRecord"][];
+            /** @description Possible duplicate contacts the caller can see. */
+            duplicateContacts: components["schemas"]["CapturedRecord"][];
+        };
+        LeadCaptureHistoryResponse: {
+            data: components["schemas"]["LeadCaptureHistoryItem"][];
         };
     };
     responses: never;
@@ -12358,6 +12449,80 @@ export interface operations {
             };
         };
     };
+    listSourceSubmissions: {
+        parameters: {
+            query?: {
+                outcome?: "CREATED" | "REJECTED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadSubmissionListResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     listCaptureSources: {
         parameters: {
             query?: {
@@ -13134,6 +13299,76 @@ export interface operations {
                 };
             };
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listLeadSubmissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                leadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadCaptureHistoryResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

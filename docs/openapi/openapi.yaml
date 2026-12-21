@@ -230,6 +230,10 @@ paths:
     $ref: "./modules/acquisition/paths.yaml#/pause"
   "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/archive":
     $ref: "./modules/acquisition/paths.yaml#/archive"
+  "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/submissions":
+    $ref: "./modules/acquisition/paths.yaml#/submissions"
+  "/api/v1/workspaces/{workspaceId}/leads/{leadId}/submissions":
+    $ref: "./modules/acquisition/paths.yaml#/leadSubmissions"
 components:
   schemas:
     ErrorDetail:

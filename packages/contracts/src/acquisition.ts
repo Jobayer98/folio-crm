@@ -297,3 +297,18 @@ export type ListCaptureSourcesQuery = z.infer<typeof listCaptureSourcesQuery>;
 /** The request around a mapping: the rules themselves are checked by the grammar, which names the failing rule. */
 export const saveCaptureMappingEnvelope = z.strictObject({ expectedVersion: version, rules: z.unknown() });
 export const testCaptureMappingEnvelope = z.strictObject({ rules: z.unknown(), sample: z.unknown() });
+
+export const submissionOutcomes = ["CREATED", "REJECTED"] as const;
+
+/** `listSourceSubmissions`: newest first, optionally by outcome. */
+export const listSourceSubmissionsQuery = z.strictObject({
+  outcome: z.enum(submissionOutcomes).optional(),
+  cursor: z.string().min(1).max(1024).optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9][0-9]{0,2}$/, "Use a whole number from 1 to 100.")
+    .transform(Number)
+    .refine((value) => value <= 100, "Use a whole number from 1 to 100.")
+    .optional(),
+});
+export type ListSourceSubmissionsQuery = z.infer<typeof listSourceSubmissionsQuery>;
