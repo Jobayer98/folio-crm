@@ -232,6 +232,64 @@ test("production dependencies respect context, workspace and schema ownership", 
   assert.deepEqual(inspect(repo), []);
 });
 
+/**
+ * BR-PLT-009: outbound HTTP goes through `platform/safe-http.ts`. Returns each server file that uses a raw network
+ * client: a `fetch` call or an import of `node:http`, `node:https`, `node:net`, `node:tls` or an HTTP client package.
+ */
+export function rawNetworkUsers(root) {
+  const banned = /^(?:node:)?(?:http|https|net|tls|http2)$|^(?:undici|axios|got|node-fetch|superagent|request|ky)(?:\/|$)/;
+  const found = [];
+  for (const dir of ["apps/api/src", "apps/worker/src"]) {
+    if (!existsSync(join(root, dir))) continue;
+    for (const file of sources(join(root, dir))) {
+      const text = readFileSync(file, "utf8");
+      const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+      let uses = dependencies(file).some((spec) => banned.test(spec));
+      const visit = (node) => {
+        if (
+          ts.isCallExpression(node) &&
+          ((ts.isIdentifier(node.expression) && node.expression.text === "fetch") ||
+            (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "fetch" && /^(globalThis|window|self)$/.test(node.expression.expression.getText(ast))))
+        )
+          uses = true;
+        ts.forEachChild(node, visit);
+      };
+      visit(ast);
+      if (uses) found.push(relative(root, file).split(sep).join("/"));
+    }
+  }
+  return found.sort();
+}
+
+test("outbound HTTP only through the safe client (BR-PLT-009)", () => {
+  assert.deepEqual(rawNetworkUsers(repo), [
+    // The email adapter is the specified exception (Platform §15): SMTP, or the local mail catcher's API.
+    "apps/api/src/platform/mail.ts",
+    // Servers, not clients: the metrics endpoint and the worker's health checks listen; they call nothing.
+    "apps/api/src/platform/metrics.ts",
+    "apps/api/src/platform/runtime.ts",
+    "apps/api/src/platform/safe-http.ts",
+  ]);
+});
+
+test("the outbound HTTP rule catches fetch, node:https and client packages", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "folio-egress-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const write = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  write("apps/api/src/a/fetches.ts", "export const go = () => fetch('https://example.com');\n");
+  write("apps/api/src/a/global.ts", "export const go = () => globalThis.fetch('https://example.com');\n");
+  write("apps/api/src/b/https.ts", "import { request } from 'node:https';\nexport { request };\n");
+  write("apps/api/src/b/net.ts", "import net from 'net';\nexport { net };\n");
+  write("apps/worker/src/c/axios.ts", "import axios from 'axios';\nexport { axios };\n");
+  write("apps/api/src/d/clean.ts", "export const fetched = (x: { fetch(): void }) => x.fetch();\n");
+  assert.deepEqual(rawNetworkUsers(root), [
+    "apps/api/src/a/fetches.ts", "apps/api/src/a/global.ts", "apps/api/src/b/https.ts", "apps/api/src/b/net.ts", "apps/worker/src/c/axios.ts",
+  ]);
+});
+
 test("member addresses for delivery stay out of request handling", () => {
   const users = [...sources(join(repo, "apps/api/src"))]
     .filter((file) => /DeliveryAddresses|emailOf/.test(readFileSync(file, "utf8")))

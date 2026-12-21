@@ -8,6 +8,7 @@ import { MailSender } from "./mail.js";
 import { InboundLedger } from "./inbound.js";
 import { Participants } from "./participants.js";
 import { PublicEndpointGuard } from "./public-endpoint.js";
+import { SafeHttp } from "./safe-http.js";
 import { SecretVault } from "./vault.js";
 import { Purges } from "./purges.js";
 import { JobQueues } from "./queues.js";
@@ -17,7 +18,7 @@ import { OutboxRelay, RelayDatabase } from "./relay.js";
 import { WorkerRuntime } from "./runtime.js";
 
 const services = [
-  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Purges, InboundLedger, PublicEndpointGuard, SecretVault, WorkerRuntime, ServiceGauges,
+  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Purges, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges,
 ];
 
 /**
