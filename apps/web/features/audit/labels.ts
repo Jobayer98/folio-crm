@@ -4,6 +4,12 @@ export const actionLabel: Record<string, string> = {
   "activity.archived": "Archived an activity",
   "activity.logged": "Logged an activity",
   "activity.updated": "Changed an activity",
+  "capture-source.activated": "Turned on lead capture",
+  "capture-source.archived": "Archived a lead capture source",
+  "capture-source.created": "Set up lead capture",
+  "capture-source.mapping-saved": "Saved a lead capture mapping",
+  "capture-source.paused": "Paused lead capture",
+  "capture-source.updated": "Changed lead capture settings",
   "company.archived": "Archived a company",
   "company.created": "Created a company",
   "company.reassigned": "Changed a company's owner",
@@ -78,6 +84,7 @@ export const actionLabel: Record<string, string> = {
 
 export const entityLabel: Record<string, string> = {
   activity: "Activity",
+  "capture-source": "Lead capture source",
   company: "Company",
   contact: "Contact",
   deal: "Deal",

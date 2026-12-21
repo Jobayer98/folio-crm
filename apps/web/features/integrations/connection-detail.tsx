@@ -10,6 +10,7 @@ import { BackSkeleton, FactsSkeleton, TextSkeleton } from "../../components/shar
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { isRecordId } from "../../lib/record-id";
+import { LeadCaptureSection } from "../acquisition/public";
 import { formatDay, formatInZone } from "../engagement/public";
 import { ApiFailure, failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { integrationsApi, type ConnectionDetail as Detail } from "./api";
@@ -152,6 +153,9 @@ export function ConnectionDetail() {
           </Fact>
         </dl>
       </section>
+      {data.intakePath && data.status !== "REVOKED" && (
+        <LeadCaptureSection connectionId={data.id} connectionReceiving={data.status === "ACTIVE"} canManage={canManage} zone={zone} onDone={setToast} />
+      )}
       {data.intakePath && <Intake path={data.intakePath} />}
       <DeliveriesSection connectionId={data.id} zone={zone} canManage={canManage} onDone={setToast} />
       <section aria-labelledby="details-title" className={card}>
