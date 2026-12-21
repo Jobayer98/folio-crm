@@ -1,5 +1,5 @@
 # Agent instructions — CRM MVP
-Start every session with [docs/governance/session-handoff.md](docs/governance/session-handoff.md): it says how to find the current state and what to read for the task. For a chore, use its line in docs/prompt.md and read every specification section and criterion it cites; the specification is the source of truth. Requirements and decisions refine the original plan; do not silently resolve contradictions (see [change management](docs/governance/change-management.md#4-when-documents-disagree)).
+Start every session with [docs/governance/session-handoff.md](docs/governance/session-handoff.md): it says how to find the current state and what to read for the task. For a chore, use its line in docs/implementation-plan.md and read every specification section and criterion it cites; the specification is the source of truth. Requirements and decisions refine the original plan; do not silently resolve contradictions (see [change management](docs/governance/change-management.md#4-when-documents-disagree)).
 
 Read security.md, validation-standards.md, testing.md, engineering-standards.md and metadata-driven-design.md under docs/ as mandatory additional standards, and docs/ui-ux.md for any frontend work. Apply MVP sections only.
 

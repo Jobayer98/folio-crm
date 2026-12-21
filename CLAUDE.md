@@ -55,7 +55,7 @@ Full pre-review checklist: the "Verify the checkout" section of [README.md](READ
 - Ask before: new dependencies, schema changes that drop or rename data, auth/tenancy changes, CI/CD or infrastructure changes, commits and pushes.
 - Never commit `.env` or `.env.infra`; use only the `*.example` development fixtures.
 - Record decisions in [docs/decisions.md](docs/decisions.md) (append only), update status in [docs/progress.md](docs/progress.md), and append detailed evidence to [docs/review-log.md](docs/review-log.md). Mark chores REVIEW, never DONE. Keep [docs/README.md](docs/README.md) "Where we are" current.
-- Implementation chores: [docs/prompt.md](docs/prompt.md) (one line per chore, criteria owned by one chore each). Requirement-to-test links: [docs/planning/traceability-matrix.md](docs/planning/traceability-matrix.md).
+- Implementation chores: [docs/implementation-plan.md](docs/implementation-plan.md) (one line per chore, criteria owned by one chore each). Requirement-to-test links: [docs/planning/traceability-matrix.md](docs/planning/traceability-matrix.md).
 - Design sessions write no application code, migrations or infrastructure changes; approved documents change only through [change management](docs/governance/change-management.md).
 
 ## Open decisions

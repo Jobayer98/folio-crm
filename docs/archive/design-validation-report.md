@@ -1,5 +1,7 @@
 # Design validation report
 
+> **Archived 2026-12-21 (D149).** Kept as a record. Do not plan or build from it: the [implementation plan](../implementation-plan.md) and the module specifications are current.
+
 Status: Part 1 (consistency review, design program Phase 6) approved 2026-12-04; packages A–D applied (D40). Part 2 (eight reviewer perspectives, design program Phase 8) approved 2026-12-05; packages E and F applied (D42).
 Purpose: evidence that the approved documents agree with each other, and a list of the corrections needed where they do not.
 Depends on: every approved document listed in the [documentation map](../README.md#document-map), decisions D15–D39.
@@ -153,7 +155,7 @@ Automated, over `docs/`, `CLAUDE.md`, `AGENTS.md` and `README.md` (scripts outsi
 | V-28 | Product owner | Low | The README's "Waiting on you" list repeats items (D01–D14 twice, hosting twice) and is ordered differently from the decision log | Replace with the top items and link the single ordered list in [readiness checklist §4](../governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
 | V-29 | End user | Low | The [screen map](../ui-design.md#screens) omits invitation acceptance (M03), the unassigned onboarding tasks tab (M07), header search and the filter builder (M08), and the erase-workspace and cancel pages (M11). Each is specified in its module's section J | Add the rows |
 | V-30 | Data | Low | [Database design](../database-design.md) says "4 of 24 tables" but lists 26; `erasure_ledger` is scheduled "Before real customers" instead of M11 | Correct the count and milestone |
-| V-31 | QA | Medium | The link and traceability checks that Phases 6–8 rely on, and that the [matrix](traceability-matrix.md) and [change management](../governance/change-management.md#5-checks-after-any-documentation-change) cite, exist only in an agent's scratch space. Nobody else can rerun them | Add a dependency-free `scripts/check-docs.mjs` (links, anchors, criterion ownership, test citations) and a `pnpm docs:check` command, as a separate tooling change after Phase 8 (the design program writes no code). Adding it to CI needs separate approval |
+| V-31 | QA | Medium | The link and traceability checks that Phases 6–8 rely on, and that the [matrix](../planning/traceability-matrix.md) and [change management](../governance/change-management.md#5-checks-after-any-documentation-change) cite, exist only in an agent's scratch space. Nobody else can rerun them | Add a dependency-free `scripts/check-docs.mjs` (links, anchors, criterion ownership, test citations) and a `pnpm docs:check` command, as a separate tooling change after Phase 8 (the design program writes no code). Adding it to CI needs separate approval |
 | V-32 | QA | Low | The M02 tests predate the test-ID rule ([testing](../testing.md#traceability)); their titles carry no `TC-IDN-*` IDs, so Identity's matrix rows cannot be checked by search | Accept; add the IDs to test titles when a chore next edits those files. Renaming does not change what a test checks |
 | V-33 | Implementing agent | Medium | [AGENTS.md](../../AGENTS.md)'s required reading names `ui-design.md` (now a summary), omits the module specifications, registry, standards index and governance, and makes every chore read the whole 490-line decision log | Replace with the task-based reading order in [session handoff](../governance/session-handoff.md#what-to-read). Drafted in this phase |
 | V-34 | Implementing agent, Architect | Low | [CLAUDE.md](../../CLAUDE.md) sends readers to architecture.md and database-design.md for module ownership (the registry is now authoritative), lists outdated open decisions, and has no rules for design sessions or for document conflicts | Update; drafted in this phase |
@@ -166,14 +168,14 @@ Automated, over `docs/`, `CLAUDE.md`, `AGENTS.md` and `README.md` (scripts outsi
 
 | Perspective | Checked and consistent |
 |---|---|
-| Product owner | Every MVP capability traces to an objective and a chore ([matrix](traceability-matrix.md)); estimate and pre-customer gate stated in the roadmap; Post-MVP order and entry conditions in [scope](../product/scope.md#post-mvp-roadmap) |
+| Product owner | Every MVP capability traces to an objective and a chore ([matrix](../planning/traceability-matrix.md)); estimate and pre-customer gate stated in the roadmap; Post-MVP order and entry conditions in [scope](../product/scope.md#post-mvp-roadmap) |
 | End user | Every MVP module with screens has section J; empty, error, loading and conflict states have criteria (categories E, X, C); the 320–1440 px and keyboard checks apply to every screen through the [ui-ux.md](../ui-ux.md#performance-and-memory-acceptance) acceptance rules, with explicit criteria for the riskiest layouts (Customers lists, Sales board, Analytics keyboard); the frontend standard is one document |
 | Architect | Dependency direction (D27) and the registry agree after V-07; cross-module writes stay with owners, including conversion; every event has a producer and consumer; no Post-MVP module is a dependency of an MVP chore |
 | Security | Every threat-model section is accepted and cites existing criteria; every module that displays user text has a stored-XSS criterion; tenant isolation is tested at API, RLS and pool-reuse level; erasure is gated before real customers. CSRF criteria are missing outside Identity and Tenancy (V-38) |
 | Data | Every table has one owner and one column definition (section F); idempotency, outbox, failure and ledger tables are scheduled in the milestone that first needs them; nothing is hard-deleted except by erasure |
 | QA | 288 criteria, each naming a test case and owned by one chore; only two test cases (TC-PLT-011, TC-ANL-006) have no criterion, and both are assigned; tests run against real PostgreSQL, Redis and Chromium |
 | Operations | Environments, secrets inventory, backup, restore with erasure re-application, alerts and runbooks are in [deployment](../architecture/deployment.md) and [observability](../standards/observability.md); staging precedes production |
-| Implementing agent | Every chore line in [prompt.md](../prompt.md) names its specification sections, criteria and prerequisites; generated files are listed; the one-chore review boundary is consistent across AGENTS.md, CLAUDE.md and prompt.md |
+| Implementing agent | Every chore line in [prompt.md](../implementation-plan.md) names its specification sections, criteria and prerequisites; generated files are listed; the one-chore review boundary is consistent across AGENTS.md, CLAUDE.md and prompt.md |
 
 ## 9. Proposed correction package
 

@@ -109,4 +109,4 @@ Design program: complete (D42). Phases 0–8 were approved on 2026-12-04 and 202
 
 ## Release gate
 
-The MVP ships only when all of these hold: every item on the [release checklist](MVP-IMPLEMENTATION-PLAN.md#release-checklist) is approved, no deferred feature has been introduced, and deployment and backup-restore evidence is recorded.
+The MVP ships only when all of these hold: every item on the [release checklist](implementation-plan.md#release-checklist-mvp) is approved, no deferred feature has been introduced, and deployment and backup-restore evidence is recorded.

@@ -1,8 +1,8 @@
 # Design program: plan and tracker
 
-Status: Accepted plan (D15–D17, 2026-12-04). Phases 0–8 approved (D42); the design program is complete.
+Status: Accepted plan (D15–D17, 2026-12-04). Phases 0–8 approved (D42). Phase 9 (Post-MVP waves W1–W4) opened 2026-12-20 by the owner's instruction (D104, accepted by D115); all sessions S1 to S11 written 2026-12-21, S2 to S11 Proposed for one owner review (D128 to D137, [consistency review](post-mvp-consistency-review.md)). Expansion batch (D138): every remaining feature from the owner's list designed and Proposed (D139 to D148, review §7).
 Purpose: how the full-product design for Folio is produced, in what order, where each output lives, and where the work stands. A new session starts here.
-Depends on: [current-state.md](current-state.md) (Phase 0 findings `F01`–`F24`), [decisions](../decisions.md) D15–D23.
+Depends on: [current-state.md](../archive/current-state.md) (Phase 0 findings `F01`–`F24`), [decisions](../decisions.md) D15–D23.
 Not authoritative for: implementation status ([progress](../progress.md)), product rules ([requirements](../requirements.md)) or decisions ([decisions](../decisions.md)).
 
 ## In plain terms
@@ -30,6 +30,7 @@ Legend: ⬜ not started · 🟡 in progress · 🔵 in review · ✅ approved ·
 | 6 Consistency review | `planning/design-validation-report.md` part 1: contracts, FKs, events, workflows and glossary cross-checked | — | ✅ 2026-12-04 (D40) |
 | 7 Implementation planning | Revised `MVP-IMPLEMENTATION-PLAN.md` and `prompt.md`, `planning/traceability-matrix.md`, Post-MVP roadmap in `product/scope.md` | **Owner approves revised roadmap** | ✅ 2026-12-05 (D41) |
 | 8 Governance and final validation | `governance/change-management.md` (conflict resolution, doc ownership), `governance/session-handoff.md`, `governance/readiness-checklist.md`, final `CLAUDE.md` and `AGENTS.md`, design-validation-report part 2 (eight reviewer perspectives) | **Owner accepts design readiness** | ✅ 2026-12-05 (D42) |
+| 9 Post-MVP specifications (W1–W4) | `architecture/post-mvp-architecture.md`, then one session per module group S1–S11 (table in its §11): full `specification.md` and `acceptance-criteria.md`, threat-model sections, roadmap and traceability rows. D104–D112 | **Owner approves each session's output**; D104 first | 🔵 S0 program architecture in review 2026-12-20. D104, D105 accepted (D115). S1 accepted and applied 2026-12-20 (D116, D117). Order changed to lead capture first (D117). S5 accepted and applied 2026-12-20 ([integrations specification](../modules/integrations/specification.md), D118, D119); S8a-1 accepted and applied ([acquisition specification](../modules/acquisition/specification.md), D120, D121); S8a-2 accepted and applied (Google D123, Meta D125, TikTok D127); S2 started, no specification written yet ([post-MVP plan](../implementation-plan.md)) |
 
 ### Critical path to resume implementation (D16)
 
@@ -122,10 +123,10 @@ Rule (D17): one canonical home per kind of information. Existing documents keep 
 | `standards/observability.md` | None | Create | 5 |
 | `api/openapi.yaml`, `paths/`, `schemas/`, `components/` | `openapi/openapi.yaml`, `openapi/modules/<m>/`, `openapi/shared/` | Keep. Do not create `docs/api/` | — |
 | `planning/current-state.md` | — | Created in Phase 0 | 0 |
-| `planning/roadmap.md`, `milestones.md` | `MVP-IMPLEMENTATION-PLAN.md` | Keep. Post-MVP roadmap goes in `product/scope.md` | 7 |
+| `planning/roadmap.md`, `milestones.md` | `MVP-IMPLEMENTATION-PLAN.md` | Kept, then merged into `implementation-plan.md` (D149) | 7 |
 | `planning/progress.md` | `progress.md` | Keep as the only status source (F08) | — |
 | `planning/traceability-matrix.md` | None | Create | 7 |
-| `planning/implementation-prompts/` | `prompt.md` | Keep | 7 |
+| `planning/implementation-prompts/` | `prompt.md` | Kept, then merged into `implementation-plan.md` (D149) | 7 |
 | `governance/*` | Fragments in `AGENTS.md`, decisions and the review log | Create three files (see Phase 8). The design review report lives in `planning/` | 8 |
 | — | `review-log.md` | Keep. Implementation and design-review evidence | — |
 | — | `docs/openapi.json` (legacy) | Remove at the D13 cutover | D13 |

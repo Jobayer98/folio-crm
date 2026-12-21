@@ -349,7 +349,7 @@ Files changed:
 
 Not run: `pnpm build` separately, `pnpm audit`, `pnpm api:diff`, hosted CI. These checks were run to establish the baseline; none of them validates documentation content.
 
-Review steps for the owner: read the [current-state assessment](planning/current-state.md), in particular the gate questions, then decisions D15–D23. Expected outcome: answers to D15, D16, D17 and D20, and a yes or no on committing the documentation baseline. Phase 1 (product definition) starts only after that.
+Review steps for the owner: read the [current-state assessment](archive/current-state.md), in particular the gate questions, then decisions D15–D23. Expected outcome: answers to D15, D16, D17 and D20, and a yes or no on committing the documentation baseline. Phase 1 (product definition) starts only after that.
 
 ### 2026-12-04 · Design program Phase 0 · APPROVED
 
@@ -650,8 +650,8 @@ Traceability impact: none. No `R*`, `REQ-*`, `AC-*`, `TC-*` or chore line change
 | G-06 | [engineering-standards.md](engineering-standards.md) "Reusable UI" | "Follow the motion and performance rules in [ui-design.md]" (rules moved by D38) | Link to [UI/UX: Motion and performance](ui-ux.md#motion-and-performance) |
 | G-07 | engineering-standards.md status line | "Status: Proposed, in use" | "Status: Approved design, mapped by the [standards index](standards/README.md) (D39)." **Owner to confirm**: D39 approved the index that names this document authoritative; if that was not meant to approve its content, keep "Proposed" and add it to the readiness checklist instead |
 | G-08 | [modules/README.md](modules/README.md) "Proposals inside a specification" | Describes marking items *Proposed in this specification*; every approved specification now uses *settled by this specification* | "**Items settled by a specification.** Where a specification settles an item that the workflows left open, the item is marked *settled by this specification* with the decision that approved it (for example D30)." |
-| G-09 | [prompt.md](prompt.md) title | "Codex prompts — execute one chore per turn" | "Chore prompts — execute one chore per turn" |
-| G-10 | [Roadmap](MVP-IMPLEMENTATION-PLAN.md) status line, M01 and M02 headings and deliverable lists | Status line repeats "M01 approved; M02 in review"; headings carry ✅ and 🟡; M01–M02 deliverables are `- [x]` while M03–M11 are plain bullets (status in three places, finding F08) | Status line keeps only "Live status is in progress.md, the only status source"; remove ✅ and 🟡 from headings; M01–M02 deliverables become plain bullets. The release checklist keeps its boxes (it is a gate, not status) |
+| G-09 | [prompt.md](implementation-plan.md) title | "Codex prompts — execute one chore per turn" | "Chore prompts — execute one chore per turn" |
+| G-10 | [Roadmap](implementation-plan.md) status line, M01 and M02 headings and deliverable lists | Status line repeats "M01 approved; M02 in review"; headings carry ✅ and 🟡; M01–M02 deliverables are `- [x]` while M03–M11 are plain bullets (status in three places, finding F08) | Status line keeps only "Live status is in progress.md, the only status source"; remove ✅ and 🟡 from headings; M01–M02 deliverables become plain bullets. The release checklist keeps its boxes (it is a gate, not status) |
 
 **Fix 2 — identifier legend**
 
@@ -3245,3 +3245,151 @@ Verified:
 Not verified: the loader against a server with a real email provider (owner-only mode was run locally); screen readers; browsers other than Chromium; the full `pnpm test` suite was not rerun (only the operator test file changed in application code).
 
 Known limits: created and closed dates are the load time, so the sales cycle and stage durations show 0 days. A run that fails part-way leaves a partial workspace; start over with fresh volumes.
+
+### 2026-12-20 · Design Phase 9, session S0: Post-MVP program architecture (D104–D112) · REVIEW
+
+Summary: The owner asked for W1 to W4 before the real-customer release, with a clean, scalable design using proper patterns and principles. This session wrote the program-level architecture only (no module specification, no code, no migration): principles with enforcement, a pattern map, eight shared platform blocks, the module layering, a design for each wave, cross-cutting rules, the specification program S1 to S11 with spikes, proposed changes to approved documents (not applied) and twelve owner questions.
+Files changed: created `docs/architecture/post-mvp-architecture.md`. Updated `docs/decisions.md` (appended D104 to D112, all Proposed or In review), `docs/planning/design-program.md` (Phase 9 row and status line), `docs/README.md`. No approved document was edited.
+Migrations: none.
+Checks: `pnpm docs:check` → exit 0, "Checked 65 documents, 93 requirements, 304 criteria, 77 test cases. No problems." (links, anchors and traceability, including the new document). Not run: the application tests, because no code changed.
+Basis: read the design program, change management, session handoff, scope, post-MVP charters, module registry, domain model section 10, event catalog, metadata design, communication lifecycle, WF-04, the Platform specification (outbox, jobs, erasure, query compiler) and the audit actor type in code (`apps/api/src/audit/append.ts`) and the platform public interface.
+Not verified: no provider (Gmail, Outlook, Meta, Google, TikTok, WhatsApp, Messenger, payment or captcha) was checked against official documentation; the document asserts no provider behaviour and schedules verification in S7 and S8. Performance statements are targets or spikes, not measurements. The custom-value storage choice (D107) and scanner and PDF memory use are unmeasured (spikes S-A, S-B, S-E). The memory use of a malware scanner on the small host is an expectation to be measured.
+Security and performance notes: six new public trust boundaries are named (form, webhook, ingestion endpoint, API key, share link, file download) with a threat-model section required for each before its specification is accepted. D105 changes the actor and audit model and D110 adds credential storage, so both need the owner's approval before S1 is accepted.
+Open items and blockers: owner decisions D104 (confirm the real-customer scope and its consequences) and D105; the twelve questions in section 13 of the architecture document, each naming the session it blocks. Unchanged and still open: hosting (D08), email provider (D11), jurisdiction and retention (W10), segments (D20).
+Uncommitted: yes. New document, decisions, tracker, review log and README edits. The working tree also holds earlier uncommitted changes to `apps/api/src/platform/queues.ts`, `runtime.ts`, five test files and two untracked test files, which this session did not touch.
+Next proposed step: S1 (platform extensions B1 to B8), waiting on the owner's approval of D104 and D105 and an answer to question 4 (key management).
+
+### 2026-12-20 · Design Phase 9, S0a: lead-capture review and implementation plan · REVIEW
+
+Summary: The owner shared a lead-capture design (one registered app per provider, independent workspace credentials, gateway → inbox → queue → adapters → normalization → leads, an Integrations page with a 7-step Meta wizard, seven tables, an eight-step roadmap). This session reviewed the post-MVP architecture against it and wrote a merged plan. No code, no migration, no edits to approved or proposed documents.
+Files changed: created `docs/planning/lead-capture-implementation-plan.md`.
+Findings: 12, ranked. Highest: webhook fan-in for per-app provider callbacks is not designed (F1); two workspaces claiming the same external account (F2); no default owner for integration-created leads under BR-LEA-016 (F3). Conflicts with the owner's design: build order (lead capture in W3 vs first), `modules/` folder tree vs `apps/api/src/<context>/`, and "set pipeline and stage" on leads, which have no pipeline.
+Not verified: no provider behaviour (Google, Meta, TikTok) was checked against official documentation; the plan schedules this as gates V-1 to V-3. No decision was appended; five proposed decisions are listed in §8 of the plan, to append when the owner accepts it.
+Open items: ten owner questions in §9 of the plan, of which 1 to 4 block phase 1 or 2.
+Next proposed step: owner answers questions 1 to 4, then S1 (B1, B4 to B7) and S5.
+
+### 2026-12-20 · Design Phase 9, S0b: communication channel design review · REVIEW
+
+Summary: The owner shared a communication design (channel adapters, communication core, channel accounts separate from inboxes, 15 tables, a `Message` and `MessageContent` model, a capability matrix, an inbound pipeline, unified identities, events, channel → provider → account, a module tree). It was reviewed against architecture §7.4 and D112 and reconciled into one model for S7. No code, no migration, no edits to approved or proposed documents.
+Files changed: created `docs/planning/communication-design-review.md`.
+Findings: 17, ranked. High: personal mail stored by "find or create" (C1, D112); Leads consuming a Conversations event reverses the dependency direction (C2); conversation visibility undefined (C3); IMAP/SMTP with customer-supplied hosts is an SSRF path (C4); live chat is a new public boundary (C5). Medium includes SSE as a new network boundary needing a decision (C6) and `metadata: Record<string, unknown>` bypassing the anti-corruption layer (C7).
+Not verified: the capability matrix values (WhatsApp, Messenger, email, live chat) were not checked against provider documentation; they are deferred to S7 verification notes.
+Open items: eight owner questions in §6 of the review.
+Owner answers (same day): matched-only mailboxes, both visibility rules, SSE, email first. Recorded as D113 (Accepted); architecture §7.3, §7.4 and §13 questions 2–3 and the review's §6 marked answered. Still open: private-inbox exception, unknown sender → lead, IMAP/SMTP, internal notes, size limits.
+Owner answers (second): no private inboxes; leads from unknown senders by member action only. Recorded as D114 (Accepted); architecture §7.4 and review §3, §6 updated. Charter change (communication lifecycle "Matching") proposed, not applied. Still open: IMAP/SMTP, internal notes, size limits.
+Owner (third): D104 and D105 accepted; key-encryption key from the environment (D115). Created `docs/planning/post-mvp-plan.md` as the single tracker; linked from docs/README.md. Next: S1.
+
+### 2026-12-20 · Design Phase 9, session S1: platform extensions B1–B8 (D116) · REVIEW
+
+Summary: Specified the eight shared blocks as a proposal document, because they change approved documents (Platform, Tenancy, Audit, threat model). Principal kinds with delegable ceilings, participant registry, blob store, safe HTTP client, secret vault (environment key, D115), public endpoint guard, inbound ledger, condition engine. 8 requirements, 10 rules, 8 test cases, 17 acceptance criteria, 15 threats (TM-65 to TM-79), 7 proposed chores (M12), and the list of changes to apply on acceptance.
+Files changed: created `docs/modules/platform/extensions-specification.md`; appended D116 to `docs/decisions.md`; updated `docs/planning/post-mvp-plan.md` and the Phase 9 row of `docs/planning/design-program.md`.
+Skills applied: engineering-standards, database-engineering (expand-only migrations, lock notes, constraints, RLS, indexes), api-design (no new operations; error codes; breaking-change assessment: none), security-assessment in threat-model mode. Not applicable: frontend-engineering and mockups (no UI in S1), code review (no code).
+Basis: read Platform §1–§11, `apps/api/src/audit/append.ts`, `packages/database/src/schema/audit.ts`, `apps/api/src/tenancy/pipeline.ts` (member-only `ActorContext`), `apps/api/src/platform/purges.ts`, the threat model's format, and `scripts/check-docs.mjs` (criteria in this file are not yet parsed; they move into the checked files on acceptance).
+Checks: `pnpm docs:check` → "Checked 69 documents, 93 requirements, 304 criteria, 77 test cases. No problems."
+Self-review fixes: vault associated data (rotation must not need the plaintext); how the receive transaction gets its tenant context; null-workspace outbox events for unresolved deliveries listed as a Platform §7 change.
+Not verified: performance targets in section K are proposals, not measurements. SSRF rules, crypto and RLS policies are designs, not tested code.
+Open items: the delegable permission list; proposed numbers (timeouts, caps, breaker, limits, ledger row retention); inbound payload retention (W10). Waiting on hosting (D08): S3 adapter, egress proxy, blob encryption, key service.
+Next proposed step: owner review of S1. Then S5 (integrations) if lead capture goes first (Q1), otherwise S2.
+Owner (same day): delegable list and numbers approved, lead capture first. Recorded as D117 (Accepted); D106, D108, D109, D110 and D116 accepted. S1 applied through change management to: Platform specification (§12–§19, REQ-PLT-020–027, rules, contracts, tests TC-PLT-013–020, readiness), Platform criteria AC-PLT-035–051, Tenancy (§H principal contracts, §I delegable permissions), Audit (actor kinds, `actor_id`, `actor_label`), event catalog envelope, threat model (TB-P, TB-O, §3f TM-65–79), module registry §6, database design, deployment (secret keys, blob directory, backup scope), readiness checklist row 18 (payload retention, W10), roadmap milestone M12 (C01–C07) and traceability rows. The extensions file is now a historical record. Order changed to S1 → S5 → S8a → S2 … (architecture §11, post-MVP plan, lead-capture plan).
+Checks: `pnpm docs:check` → "Checked 69 documents, 101 requirements, 321 criteria, 85 test cases. No problems." (was 93, 304, 77: the 8 requirements, 17 criteria and 8 tests are now traced).
+Next proposed step: session S5 (MOD-INT integrations).
+
+### 2026-12-20 · Design Phase 9, session S5: MOD-INT integrations (D118) · REVIEW
+
+Summary: New module specification for integrations: provider registry and verification-note format, connections and states, sealed credentials and refresh, OAuth flow, custom webhooks, per-connection and per-provider intake with account routes, delivery hand-off to consumers, health, deliveries and replay, sync-run records, disconnect and erasure, API keys (designed, built with S8b). 11 requirements, 12 rules, 21 acceptance criteria, 9 test cases, 12 threats (TM-80–91), 12 operations plus 3 public routes, 6 tables, 4 proposed chores (M13).
+Files changed: created `docs/modules/integrations/specification.md`; mockups `design/mockups/src/pages-integrations.mjs` and the built `settings-integrations.html` and `settings-integration-detail.html` (registered in `build.mjs` and the index); appended D118; updated the post-MVP plan and design program.
+Skills applied: engineering-standards, api-design (existing conventions, operation IDs, envelope, errors, pagination, no breaking change), database-engineering (constraints, partial unique indexes, context-keyed policies, expand-only), security-assessment (threats TM-80–91), frontend-engineering (views, states, dialogs, accessibility), the approved mockup design system. Not applicable: code review (no code).
+Mockup verification: built with `node build.mjs` (31 pages); screenshots with Playwright (Chromium) at 1440 and 390 px of both pages and the new-webhook dialog. Fixed after review: health figures wrapped 3 + 1 in the narrow column (now full width); provider descriptions cut off at 390 px (shortened); mixed button styles in the provider rows (now one style).
+Self-review fix: the disconnect flow said credentials were deleted but also kept for revocation; now tokens are kept only for the revocation job and deleted after it.
+Checks: `pnpm docs:check` → "Checked 70 documents, 101 requirements, 321 criteria, 85 test cases. No problems." The new module's criteria are not yet in the documentation check (its code map lists MVP modules); they are added on acceptance with the M13 chores.
+Not verified: no provider was checked against its documentation (verification notes come with each adapter in S8a); performance targets are proposals; the mockups were not checked with a screen reader.
+Open for the owner: BR-INT-002 (Owner and Admin only), BR-INT-005 (one route per external account), BR-INT-007 (connections survive their creator), BR-INT-009 (5-minute window, 24-hour overlap), BR-INT-010 (Admins replay failed deliveries); numbers: OAuth start limit, `ERROR` after 5 failures, queue concurrency. `[OPEN]`: API key lifetime and limits (S8b), provider brand marks.
+Next proposed step: owner review of S5, then S8a (acquisition core and the first provider verification notes).
+Owner (same day): all six S5 items approved. Recorded as D119; S5 applied (criteria file, documentation check module `INT`, roadmap M13-C01–C04, matrix, module registry, Tenancy permissions, database design, threat model §3g, deployment). `pnpm docs:check` → 112 requirements, 342 criteria, 94 test cases, no problems.
+
+### 2026-12-20 · Design Phase 9, session S8a-1: MOD-ACQ acquisition core (D120) · REVIEW
+
+Summary: Specification for capture sources, versioned mappings with a closed grammar, a mapping test that stores nothing, delivery processing into leads through Leads, submissions with attribution and duplicate matches (no submitted values kept), default owner per source, a lead's capture history, and erasure. 9 requirements, 12 rules, 15 criteria, 7 test cases, 8 threats (TM-92–99), 11 operations, 3 tables, 3 proposed chores (M13-C05–C07). Provider adapters were split into S8a-2 because each needs a verification note from official documentation first.
+Files changed: created `docs/modules/acquisition/specification.md`; mockups: Lead capture section, mapping and test dialogs, and the lead created or rejection reason in the deliveries table (`design/mockups/src/pages-integrations.mjs`, rebuilt); appended D120; updated the post-MVP plan and design program.
+Skills applied: engineering-standards, api-design, database-engineering, security-assessment, frontend-engineering, the approved mockup design system. Not applicable: code review (no code).
+Mockup verification: rebuilt (31 pages); Playwright screenshots of the connection page at 1440 and 390 px and of the mapping and test dialogs, opened by clicking. Fixed after review: "possible duplicate" was inside the lead link; the mapping table squeezed at 390 px (now stacks); the mapping dialog lacked the email-or-phone group marker (D62).
+Checks: `pnpm docs:check` (result below in the session report). The new module's criteria join the documentation check on acceptance.
+Not verified: no provider documentation was read (S8a-2); performance targets are proposals; no screen-reader check of the mockups.
+Open for the owner: BR-ACQ-006 (default owner, inactive → unassigned), BR-ACQ-007 (repeats create a new lead), BR-ACQ-008 (captured leads start as New, no deal), BR-ACQ-011 (tests store nothing), numbers (50 rules, 20 tests per minute, 64 KiB sample), and the proposed Leads and Customers changes.
+Next proposed step: owner review of S8a-1; S8a-2 starts with the Google verification note.
+Owner (same day): all six S8a-1 items approved. Recorded as D121; S8a-1 applied (criteria file, documentation check module `ACQ`, roadmap M13-C05–C07, matrix, module registry, event catalog `EVT-integrations.delivery-received.v1`, threat model §3h, database design, Leads REQ-LEA-011 and BR-LEA-016 addition and contracts, Customers contract). `pnpm docs:check` → 122 requirements, 357 criteria, 101 test cases, no problems.
+
+### 2026-12-20 · Design Phase 9, session S8a-2 (Google): verification note and adapter (D122) · REVIEW
+
+Summary: Read Google's official webhook pages (developers.google.com webhook overview, implementation and support; two Google Ads Help articles) on 2026-12-20 and wrote the provider note with every claim tied to a source, plus the adapter design: shared key per connection, no OAuth, `200 {}` only after commit, `503` on storage failure, no other `4XX` for valid keys, `lead_id` deduplication, draft sources on first sight of a form, suggested mapping from standard column IDs, attribution from campaign, ad group, creative and click IDs.
+Files changed: created `docs/integrations/providers/google-ads-lead-forms.md`; mockups: the Google connect dialog, a "new form found" notice, and the reauthorization example moved to Meta (OAuth) because Google needs no sign-in (`design/mockups/src/pages-integrations.mjs`, rebuilt); appended D122; updated the post-MVP plan.
+Verification: the research was done by a web-fetch subagent reading only official Google pages; two linked Help articles (lead download, Ads API) were not read. No page shows a last-updated date. Mockups rebuilt (31 pages) and screenshotted at 1440 and 390 px.
+Not verified: HTTPS requirement, content type, timeout and retry count for `5XX`, whether "Send test data" sets `is_test`, the format of custom questions, key format limits. These need a recorded test with a real Google Ads account during the adapter chore.
+Open for the owner: replay of deliveries rejected for a missing or inactive source (BR-INT-010 addition); the "Test lead from Google" label.
+Next proposed step: owner review; then Meta Lead Ads (verification note first).
+
+### 2026-12-20 · Design Phase 9, session S8a-2 (Meta): verification note and adapter (D124) · REVIEW
+
+Summary: Applied the owner's Google decisions (D123: replay after activation, test-lead label). Read Meta's official developer pages (lead ads guides, webhooks, Page subscribed_apps and leadgen_forms references, access tokens and errors, Facebook Login for Business, access levels, leads_retrieval, data deletion) on 2026-12-20 for Graph API v27.0 and wrote the provider note and adapter design: Facebook Login for Business, one connection per Page with only Page tokens stored, per-app intake with the handshake and `X-Hub-Signature-256`, a batch split into one ledger row per notice, fetch by `leadgen_id`, code 190 → `NEEDS_REAUTH`, reconciliation and backfill, disconnect via `DELETE /{page-id}/subscribed_apps`.
+Files changed: created `docs/integrations/providers/meta-lead-ads.md`; D123 applied to the Integrations and Acquisition specifications and the Google note (Approved); appended D123, D124; mockups: a "Choose Facebook Pages" picker opened from the Meta row (`design/mockups/src/pages-integrations.mjs`, rebuilt); updated the post-MVP plan.
+Verification: research by a web-fetch subagent reading only developers.facebook.com. Mockups rebuilt (31 pages); picker screenshotted at 1440 and 390 px (badge text shortened and the signed-in name corrected after the first shots). `pnpm docs:check` → 75 documents, 122 requirements, 357 criteria, 101 test cases, no problems.
+Not verified: the Lead object reference (404), the `pages_*` permission rows, Platform Terms, callback timeout, `time_created` filtering on the form edge, `leadgen_id` uniqueness, lead retention window, test leads. Listed as open issues 1–8 in the note; they need a recorded run with a Live-mode app and a test Page.
+Open for the owner: one connection per Page; reconciliation every 6 hours over 48 hours and a 30-day activation backfill; storing checked consent keys only; a deletion instructions URL rather than a callback. Owner tasks: Meta business app, App Review, Business Verification.
+Next proposed step: owner review; then TikTok (verification note first).
+
+### 2026-12-20 · Design Phase 9, session S8a-2 (TikTok): verification note and adapter (D126) · REVIEW
+
+Summary: Applied the owner's Meta decisions (D125: connection per Page, reconciliation every 6 hours over 48 hours and a 30-day backfill, consent box keys only, deletion instructions URL) to Integrations (optional PKCE, `pending_grant`, the account picker, `SUBSCRIBE_FAILED`, per-app batch split) and Acquisition; Meta note Approved; owner task P1 made concrete. Read TikTok's official developer portal in a browser (a plain fetch returns an empty page) and wrote the TikTok note and adapter design: per-connection callback URLs through the Subscription API, form discovery, every lead fetched through `/lead/get/` because lead webhooks have no documented signature, connections sharing one grant, revoke on the last disconnect, lead tasks in three data regions, a Send test lead action.
+Files changed: created `docs/integrations/providers/tiktok-lead-generation.md`; edited the Integrations and Acquisition specifications, the Meta note, `docs/decisions.md` (D124 accepted, D125, D126), the post-MVP plan; mockups: "Choose TikTok ad accounts" picker from the TikTok row (`design/mockups/src/pages-integrations.mjs`, rebuilt).
+Verification: portal pages read in Chrome on 2026-12-20 (Export leads, Subscription guide and reference, lead/get, Leads group, authorization overview, Marketing API authorization, token obtain and revoke, Accounts API webhook verification); two Help Center pages by web fetch. Mockups rebuilt (31 pages); the picker screenshotted at 1440 and 390 px. `pnpm docs:check` → 76 documents, 122 requirements, 357 criteria, 101 test cases, no problems.
+Not verified: lead webhook signature, `state` echo (the browser tool hid the example URL), callback response and retries, token error codes, rate limits, region header on `/lead/get/`, time filter on lead tasks, test lead marking, exact scopes. Listed as open issues 1–8 in the note.
+Open for the owner: the grant-sharing rule, fetching every lead, Send test lead, Instant Form leads only.
+Next proposed step: owner review; then S2 (D117 order).
+
+
+### 2026-12-21 · Correction: post-MVP documents agree with accepted decisions · REVIEW
+
+Summary: A completeness check of the post-MVP design found five places that disagreed with accepted decisions. The owner asked for them to be fixed. Correction only (change management §3): no behaviour, rule or scope decision is new, so no decision is recorded.
+Files changed: updated `docs/product/scope.md` (Post-MVP roadmap applies D104 and D117), `docs/integrations/providers/google-ads-lead-forms.md` (status line), `docs/planning/design-program.md` (Phase 9 status), `docs/README.md` ("Where we are"), `docs/governance/readiness-checklist.md` (Integrations, Acquisition, M12, M13), this log.
+Migrations: none.
+Checks: `node scripts/check-docs.mjs` → 76 documents, 122 requirements, 357 criteria, 101 test cases, no problems. Not run: application tests, lint and typecheck (documents only).
+Manual test steps: read the Post-MVP roadmap in scope.md and compare it with D104 and D117.
+Security and performance notes: none.
+Open items and blockers: M12-C01 lists "M11 done" as a prerequisite, and M11 waits on W10 and the backup location (D08). Release per wave or after W4 stays open (D104 item 4). S2, S3, S4, S6, S7, S8b, S9, S10 and S11 are not specified.
+Uncommitted: yes, these edits and the earlier post-MVP design work.
+Next proposed step: owner review.
+
+### 2026-12-21 · Design Phase 9, sessions S2 to S11 in one batch (D128 to D137) · REVIEW
+
+Summary: The owner asked for the full product design, end to end, as specifications and mockups written in one batch and reviewed once, applying the documented recommendations (D128). Sessions S2, S3, S4, S6, S7, S8b, S9, S10 and S11 are written in the D117 order and recorded as Proposed (D129 to D137). The S11 consistency review found and fixed four inconsistencies in the new sessions: two B2 kinds defined by higher modules, Tenancy depending on its callers through a B2 kind, an Automation event consumed by a lower module, and an Automation action that delegated assignment of contacts, companies and deals (D117). No application code, migrations or infrastructure.
+Files changed: new `docs/modules/{customization,data-transfer,files,notifications,conversations,automation,sales-operations}/` (specification and acceptance criteria); Proposed sections appended to Tenancy, Customers, Platform (§20 signal stream), Acquisition, Integrations and Leads; new `docs/planning/post-mvp-consistency-review.md`; updated `docs/decisions.md` (D128 to D137), `docs/prompt.md` (M14 to M22), `docs/planning/traceability-matrix.md`, `docs/architecture/threat-model.md` (3i to 3p, TM-100 to TM-159), `docs/architecture/module-registry.md`, `docs/architecture/event-catalog.md` (§2b), `docs/planning/post-mvp-plan.md`, `docs/planning/design-program.md`, `docs/governance/readiness-checklist.md`, `docs/README.md`, `scripts/check-docs.mjs` (module codes); mockups `design/mockups/src/post-kit.mjs`, `pages-w1.mjs` to `pages-w4.mjs`, `kit.mjs` (optional nav), `pages-index.mjs`, `build.mjs`, and 20 generated pages.
+Migrations: none.
+Checks: `node scripts/check-docs.mjs` → 91 documents, 212 requirements, 514 criteria, 165 test cases, no problems. `node design/mockups/build.mjs` → 51 pages built. Playwright screenshots of the 20 new pages at 1440 and 390 px: no page errors, no horizontal overflow; inbox, quote, import, automation, forms, views and customization inspected visually. Not run: application tests, lint and typecheck (documents only).
+Manual test steps: open `design/mockups/index.html`, the four Post-MVP groups; read the consistency review §4 and §5.
+Security and performance notes: threat rows TM-100 to TM-159 each cite a criterion. Spikes S-A, S-B and S-E and the independent CAP-042 review are still to run.
+Open items and blockers: consistency review §5. The Gmail and Microsoft verification notes are not written (block M18-C04, C05). W10, D08 and D11 still block real customers.
+Uncommitted: yes.
+Next proposed step: owner review of D129 to D137 as one batch.
+
+### 2026-12-21 · Expansion batch: every missing feature designed (D138 to D148) · REVIEW
+
+Summary: The owner compared Folio with a 23-module feature list and asked for every missing feature designed end to end, in short and clear documents. Designed as Proposed: MFA, billing, WhatsApp and templates, calendar and booking, marketing, support tickets, invoices and payments, team report, outbound webhooks, AI assistant, website builder. No application code, migrations or infrastructure.
+Files changed: new `docs/modules/{billing,calendar,marketing,support,assistant,sites}/` (specification and criteria), new `docs/modules/identity/acceptance-criteria.md`; expansion sections in Identity, Conversations, Sales operations, Analytics, Integrations and Platform (§21); `docs/decisions.md` (D138 to D148), `docs/prompt.md` (M23 to M33), traceability matrix, threat model §3q to §3x (TM-160 to TM-197), module registry, event catalog §2c, scope (CAP-044, 055, 056, 066, 095, 128; waves E1 to E3), consistency review §7, readiness checklist, design program, post-MVP plan, README, `scripts/check-docs.mjs` (six module codes); mockups `design/mockups/src/e-kit.mjs`, `pages-e1.mjs` to `pages-e3.mjs`, `post-kit.mjs` (navigation and settings tabs), `pages-index.mjs`, `build.mjs`, and 15 generated pages.
+Migrations: none.
+Checks: `node scripts/check-docs.mjs`: 104 documents, 276 requirements, 628 criteria, 207 test cases, no problems. `node design/mockups/build.mjs`: 66 pages. Playwright screenshots of the 15 new pages at 1440 and 390 px: no page errors and no horizontal overflow. I looked at the calendar, security, tickets, WhatsApp, billing, assistant, site editor, campaign editor, invoice, sites, team report and booking pages and fixed what I found. Not run: application tests, lint and typecheck (documents only).
+Manual test steps: open `design/mockups/index.html` and go through the three "Expansion" groups, switching states with the bar at the bottom. Read consistency review §7.
+Security and performance notes: new public surfaces (booking pages, sites, click and unsubscribe links, provider webhooks) and AI prompt injection are covered by TM-160 to TM-197; the independent review is M33-C01.
+Open items and blockers: consistency review §7 "Still open". Pricing and payment provider, WhatsApp and calendar verification notes, consent law, the jurisdiction for invoices, AI provider terms, and the pages domain (D08).
+Uncommitted: yes.
+Next proposed step: the owner reviews D138 to D148 together with D129 to D137.
+
+### 2026-12-21 · Billing right after M12; one implementation plan; docs simplified (D149) · REVIEW
+
+Summary: The owner asked to move billing right after M12, to keep one unified implementation plan in `docs/`, and to simplify the docs. Billing (M24) now runs right after M12 and before lead capture. It needs only the MVP and M12, and its banners no longer depend on Notifications. Milestone IDs are unchanged; the plan's build-order table sets the order. `MVP-IMPLEMENTATION-PLAN.md`, `prompt.md` and `planning/post-mvp-plan.md` are merged into `docs/implementation-plan.md`. Finished design records move to `docs/archive/`. `docs/README.md` is rewritten (it was stale).
+Files changed: new `docs/implementation-plan.md`, `docs/archive/README.md`. Moved to `docs/archive/`: `current-state.md`, `design-validation-report.md`, `communication-design-review.md`, `lead-capture-design-review.md` (renamed from `lead-capture-implementation-plan.md`), `post-mvp-plan.md` and `platform-extensions-specification.md`. Deleted after merging: `docs/MVP-IMPLEMENTATION-PLAN.md` and `docs/prompt.md` (both remain in git history). Updated: links in 36 documents, `CLAUDE.md`, `AGENTS.md`, `scripts/check-docs.mjs` (reads chores from the plan), the billing specification and criteria, the module registry, scope, the readiness checklist, the consistency review, the design program and `decisions.md` (D149).
+Migrations: none.
+Checks: `node scripts/check-docs.mjs`: 104 documents, 276 requirements, 628 criteria, 207 test cases, no problems. All links and anchors resolve, and every criterion has exactly one chore in the new plan.
+Manual test steps: open `docs/implementation-plan.md` and read the build order (M24 is step 13, right after M12). Follow any old link from `progress.md` or a specification and confirm it lands on the plan.
+Open items and blockers: pricing and the payment provider block M24.
+Uncommitted: yes.
+Next proposed step: the owner reviews D129 to D149.

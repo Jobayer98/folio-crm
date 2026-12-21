@@ -15,12 +15,12 @@ Authoritative for: document classes, conflict precedence and the change procedur
 
 | Class | Documents | Who may change them | How |
 |---|---|---|---|
-| **Approved design** | [requirements](../requirements.md), [product](../product/) vision, scope and glossary, [architecture](../architecture/) documents, [workflows](../workflows/), [module specifications and criteria](../modules/), [standards](../standards/README.md) and the documents it maps, [roadmap](../MVP-IMPLEMENTATION-PLAN.md), [prompt.md](../prompt.md), [traceability matrix](../planning/traceability-matrix.md), this folder | Proposed by anyone; applied after owner approval | §3 |
+| **Approved design** | [requirements](../requirements.md), [product](../product/) vision, scope and glossary, [architecture](../architecture/) documents, [workflows](../workflows/), [module specifications and criteria](../modules/), [standards](../standards/README.md) and the documents it maps, [implementation plan](../implementation-plan.md), [traceability matrix](../planning/traceability-matrix.md), this folder | Proposed by anyone; applied after owner approval | §3 |
 | **Decision record** | [decisions.md](../decisions.md) | Append only. A changed decision is a new decision that supersedes the old one | §3 step 5 |
 | **Agent contract** | [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md) | Owner approval. AGENTS.md wins where they differ | §3 |
 | **Living status** | [progress.md](../progress.md) (implementation), [design program tracker](../planning/design-program.md#phase-tracker) (design), [docs/README.md](../README.md) "Where we are" | Whoever does the work, in the same change. An agent sets REVIEW, never DONE or Approved | [session handoff](session-handoff.md) |
 | **Evidence** | [review-log.md](../review-log.md) | Append only | One entry per chore, phase or approval |
-| **Snapshot** | [current-state.md](../planning/current-state.md), [design-validation-report.md](../planning/design-validation-report.md) | Status line only after approval | Later status of a finding is recorded where it is fixed |
+| **Snapshot** | [current-state.md](../archive/current-state.md), [design-validation-report.md](../archive/design-validation-report.md) | Status line only after approval | Later status of a finding is recorded where it is fixed |
 | **Generated** | `docs/openapi/generated/openapi.json`, `packages/api-client/src/generated/schema.ts`, `docs/openapi.json`, `packages/contracts/openapi.d.ts` | Nobody by hand | Regenerate with the commands in [CLAUDE.md](../../CLAUDE.md#commands) |
 | **Charter** | [post-MVP charters](../modules/post-mvp-charters.md), [communication lifecycle](../workflows/communication-lifecycle.md) | Owner approval | Raised to a full specification before any implementation (D15) |
 
@@ -44,7 +44,7 @@ Each document states what it is authoritative for in its header. The table lists
 | Threats `TM-*` and accepted residual risks | [threat model](../architecture/threat-model.md) |
 | Environments, secrets inventory, backup and restore | [deployment](../architecture/deployment.md) |
 | Frontend rules | [ui-ux.md](../ui-ux.md) |
-| Milestones, chores and their criteria | [roadmap](../MVP-IMPLEMENTATION-PLAN.md), [prompt.md](../prompt.md) |
+| Milestones, chores and their criteria | [implementation plan](../implementation-plan.md) |
 | Links between IDs | [traceability matrix](../planning/traceability-matrix.md) |
 | Decisions `D*` | [decisions](../decisions.md) |
 | Implementation status | [progress](../progress.md), nowhere else |
@@ -59,7 +59,7 @@ Each document states what it is authoritative for in its header. The table lists
    - *Scope change*: a capability enters or leaves a release. Goes through [scope](../product/scope.md) first.
 4. **Propose before applying.** Write the change and its impact in the review log as REVIEW. Do not edit approved documents ahead of approval, except to prepare a diff the owner asked to see.
 5. **Record the decision.** Append `Dnn` to the register and a record with context, choice, alternatives, consequences and status. Use the D19 vocabulary: Proposed, In review, Accepted, Superseded, Blocked. Never edit an accepted record; supersede it.
-6. **Apply in dependency order.** Owner first, then dependants: specification → criteria → roadmap and prompt.md → matrix → status documents. IDs are never reused; a withdrawn item keeps its ID and is marked withdrawn (D18).
+6. **Apply in dependency order.** Owner first, then dependants: specification → criteria → implementation plan → matrix → status documents. IDs are never reused; a withdrawn item keeps its ID and is marked withdrawn (D18).
 7. **Check.** Re-run the link and anchor check and the traceability check (§5). Update each changed document's status line.
 8. **Log and stop.** Append the evidence to the review log and wait for approval.
 
@@ -81,7 +81,7 @@ Nobody resolves a contradiction silently (AGENTS.md). Record it in the review lo
 | 5 | [Domain model](../architecture/domain-model.md), [module registry](../architecture/module-registry.md), [event catalog](../architecture/event-catalog.md), [threat model](../architecture/threat-model.md) | Global structure and invariants; specifications may refine but not contradict them |
 | 6 | The owning module specification and its criteria | For everything §2 assigns to it |
 | 7 | Cross-cutting standards ([security](../security.md), [validation](../validation-standards.md), [testing](../testing.md), [ui-ux](../ui-ux.md), [api-contracts](../api-contracts.md), [database design](../database-design.md)) | Apply wherever a specification is silent |
-| 8 | [Roadmap](../MVP-IMPLEMENTATION-PLAN.md), [prompt.md](../prompt.md), [traceability matrix](../planning/traceability-matrix.md) | Derived; they never override a specification |
+| 8 | [Implementation plan](../implementation-plan.md), [traceability matrix](../planning/traceability-matrix.md) | Derived; they never override a specification |
 | 9 | Overviews ([README](../README.md), [architecture.md](../architecture.md), [ui-design.md](../ui-design.md)) | Summaries; correct them to match |
 
 A Proposed decision (D01–D14 today) ranks with the document that states it: the build follows it, but it does not override an approved specification.

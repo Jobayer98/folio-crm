@@ -2,7 +2,7 @@
 
 Status: Approved 2026-12-05 (D42); design readiness accepted. Living: update it in the change that closes an item.
 Purpose: one place that says whether the design is complete, what each milestone still waits for, and which owner decisions block what.
-Depends on: [design program](../planning/design-program.md), each module specification's section N, [decisions](../decisions.md), [roadmap](../MVP-IMPLEMENTATION-PLAN.md), [design validation report](../planning/design-validation-report.md).
+Depends on: [design program](../planning/design-program.md), each module specification's section N, [decisions](../decisions.md), [roadmap](../implementation-plan.md), [design validation report](../archive/design-validation-report.md).
 Authoritative for: the consolidated readiness view. Each item's detail stays in its owning document; module checklists (section N) remain the source for their module.
 
 ## In plain terms
@@ -10,6 +10,7 @@ Authoritative for: the consolidated readiness view. Each item's detail stays in 
 - **The MVP design is complete and accepted (D42).** Every MVP module is specified and approved, every requirement traces to tests and a chore, and the documents agree with each other (Phases 1–8).
 - **Building is blocked by owner decisions, not by missing design.** The next chore, M03-C01, waits on accepting four baseline decisions (D01, D02, D14, D22) and setting one number (how many workspaces one person may own).
 - **Real deployment and real customers wait on further decisions**: hosting and email provider, trusted-proxy handling, two Identity gaps, and the legal questions on retention and jurisdiction.
+- **The post-MVP design is not complete.** Only the platform blocks and lead capture are specified and approved; the other sessions are tracked in the [post-MVP plan](../implementation-plan.md).
 
 ## 1. Design readiness
 
@@ -22,7 +23,7 @@ The design brief's definition of done (formerly the checklist in the [design pro
 | Global domain model approved | ✅ | [domain model](../architecture/domain-model.md), Phase 2 | — |
 | All module boundaries defined | ✅ | [module registry](../architecture/module-registry.md), [charters](../modules/post-mvp-charters.md) (D37) | — |
 | Data ownership established | ✅ | [database design](../database-design.md#who-owns-which-tables), section F of each specification | — |
-| Cross-module dependencies validated | ✅ | Registry dependency matrix; [validation report part 1](../planning/design-validation-report.md) (D40); `pnpm architecture:check` for built code | — |
+| Cross-module dependencies validated | ✅ | Registry dependency matrix; [validation report part 1](../archive/design-validation-report.md) (D40); `pnpm architecture:check` for built code | — |
 | Business workflows documented | ✅ | [workflows](../workflows/README.md), D29 | — |
 | Business rules resolved | 🟡 | `BR-*` in the domain model and specifications | Owner values W3, W10; D05, D06 confirmations; legal items (§4) |
 | User stories documented | ✅ | `US-*` in each MVP specification | — |
@@ -33,10 +34,10 @@ The design brief's definition of done (formerly the checklist in the [design pro
 | Failure scenarios documented | ✅ | Criteria categories I, R and C in every module; workflow failure paths | — |
 | Engineering standards established | ✅ | [standards index](../standards/README.md), D38, D39 | Formatter `[OPEN]` (tooling, not design) |
 | Requirements traceability established | ✅ | [traceability matrix](../planning/traceability-matrix.md), D41; checked by `pnpm docs:check` (D42) | — |
-| Implementation milestones dependency-ordered | ✅ | [roadmap](../MVP-IMPLEMENTATION-PLAN.md), D41 | — |
+| Implementation milestones dependency-ordered | ✅ | [roadmap](../implementation-plan.md), D41 | — |
 | Claude Code and agent instructions established | ✅ | [AGENTS.md](../../AGENTS.md), [CLAUDE.md](../../CLAUDE.md), [session handoff](session-handoff.md), [change management](change-management.md) (D42) | — |
 | No unresolved implementation-critical decisions | ⬜ | §3 and §4 | Owner decisions in §4 |
-| Final architecture consistency review passed | ✅ | [Validation report](../planning/design-validation-report.md) part 1 (D40) and part 2 (D42) | — |
+| Final architecture consistency review passed | ✅ | [Validation report](../archive/design-validation-report.md) part 1 (D40) and part 2 (D42) | — |
 
 ## 2. Module readiness
 
@@ -47,12 +48,29 @@ From each specification's section N. A module is **Ready** when every box its ne
 | Identity | Approved (D30), built in M02 | Built; changes planned in M03, M07 | D04, D11, D23; I-1 and I-2 before production; account deletion (legal) |
 | Tenancy | Approved (D30) | Ready | — |
 | Audit | Approved (D32) | Ready | — (built from M03-C03) |
-| Platform | Approved (D32, D35, D37) | Ready for M03 | For M11: W10 and backup location (D08) |
+| Platform | Approved (D32, D35, D37); post-MVP blocks §12–§19 approved (D117) | Ready for M03; post-MVP blocks built in M12 | For M11: W10 and backup location (D08) |
 | Customers | Approved (D33) | Ready (2026-12-05) | — (D03 accepted, D52; M03 complete, D49) |
 | Leads | Approved (D33) | Ready (2026-12-05) | — (D03 accepted, D52; M03 complete, D49) |
 | Sales | Approved (D34) | Blocked | D05; M04 complete (D03 accepted, D52) |
 | Engagement | Approved (D35) | Blocked | D06, D07; M05 complete |
 | Analytics | Approved (D36) | Blocked | D05 confirmed; M07 complete |
+| Integrations | Approved (D119, amended D123, D125, D127) | Ready for M13 once M12-C01 to C05 exist | API key lifetime and per-key limits (S8b) and provider brand marks are `[OPEN]`; neither blocks M13 |
+| Acquisition | Approved (D121, amended D123, D125, D127) | Ready for M13-C05 to C07 once M12-C01 to C03 and M13-C01, C02 exist | Inbound payload retention (W10), not blocking |
+| Customization | Proposed (D129) | Not ready: needs the owner to accept D129; then M14 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| Data transfer | Proposed (D130) | Not ready: needs the owner to accept D130; then M15 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| Files | Proposed (D132) | Not ready: needs the owner to accept D132; then M17 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| Notifications | Proposed (D132) | Not ready: needs the owner to accept D132; then M17 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| Conversations | Proposed (D133) | Not ready: needs the owner to accept D133; then M18 (Gmail and Microsoft adapters also need verification notes) | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| Automation | Proposed (D135) | Not ready: needs the owner to accept D135; then M20 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| Sales operations | Proposed (D136) | Not ready: needs the owner to accept D136; then M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| Extensions to approved modules (Tenancy, Customers, Platform, Acquisition, Integrations, Leads) | Proposed sections (D131, D132, D134) | Not ready until accepted | As above |
+| Billing | Proposed (D140) | Not ready: needs D140 accepted; then M24 | plans, prices, provider; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| Calendar | Proposed (D142) | Not ready: needs D142 accepted; then M26 | calendar verification notes; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| Marketing | Proposed (D143) | Not ready: needs D143 accepted; then M27 | consent law (W10), email provider; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| Support | Proposed (D144) | Not ready: needs D144 accepted; then M28 | none blocking; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| Assistant | Proposed (D147) | Not ready: needs D147 accepted; then M31 | AI provider data terms; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| Sites | Proposed (D148) | Not ready: needs D148 accepted; then M32 | pages domain (D08); see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| Expansion sections (Identity MFA, Conversations WhatsApp, Sales operations invoices, Analytics team report, Integrations webhooks) | Proposed (D139, D141, D145, D146) | Not ready: needs D139, D141, D145, D146 accepted; then M23, M25, M29, M30 | WhatsApp verification; jurisdiction for invoices; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 
 ## 3. Milestone readiness
 
@@ -69,6 +87,28 @@ From each specification's section N. A module is **Ready** when every box its ne
 | M09 | M08 complete | — |
 | M10 production | M09 complete | D08, D11, D23; I-1 and I-2 decided (D42) |
 | M11 and real customers | M10 complete | W10; backup location (D08); legal review of jurisdiction and retention |
+| M12 post-MVP foundation | M11 complete for M12-C01 and the chores that follow it (C02 to C04, C06); M12-C05 has no prerequisite; C07 before saved views (S2) | Inbound payload retention (W10) for the expiry step of C03; `SECRET_KEYS` in the deployment secrets for C04 |
+| M13 lead capture | M12-C01 to C05 complete | Provider developer accounts and app approval for live adapter tests ([post-MVP plan §4](../implementation-plan.md#start-now-no-specification-needed)) |
+| M14 customization | D129 accepted; M12 complete; spike S-A for custom values | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M15 data transfer | D130 accepted; M14 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M16 workspace W1 | D131 accepted; M14; independent review of CAP-042 before its last chore | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M17 files and notifications | D132 accepted; M12; spike S-E (scanner sizing) | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M18 conversations | D133 accepted; M17; provider verification notes for M18-C04 and C05 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M19 capture and API | D134 accepted; M13, M18 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M20 automation | D135 accepted; M19 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M21 sales operations | D136 accepted; M17, M20; spike S-B (PDF engine) | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M22 release readiness | D137 accepted; M14 to M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M23 MFA | D139 accepted; M22 (or M12, by the owner's choice) | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M24 billing (built right after M12, D149) | D140 accepted; M12; prices and provider | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M25 WhatsApp | D141 accepted; M23; verification note | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M26 calendar | D142 accepted; M25; verification notes | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M27 marketing | D143 accepted; M26; consent law, email provider | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M28 support | D144 accepted; M27 | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M29 invoices | D145 accepted; M28; jurisdiction | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M30 team report and webhooks | D146 accepted; M29 | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M31 assistant | D147 accepted; M30; AI provider terms | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M32 sites | D148 accepted; M31; pages domain (D08) | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M33 expansion release readiness | M32 done | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 
 ## 4. Owner decisions, in the order they block
 
@@ -91,3 +131,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | 14 | Whether contact list search should also match phone numbers (D59 was accepted 2026-12-06) | Nothing; decide by M04-C04 (basic filters) | [review log](../review-log.md) |
 | 15 | Accept or reject D60 (one input-field table per write operation, Customers table applied) and decide how a form marks a group rule such as "first or last name" | Leads, Sales, Engagement and Tenancy input tables; the contract drift test and form helper | [decisions](../decisions.md#d60--one-input-field-table-per-write-operation--2026-12-06), [Customers §G](../modules/customers/specification.md#input-fields) |
 | 17 | Complete or remove the records created before D62 (one contact and one lead in the local database), then add the D62 database checks for contacts and leads | Nothing blocked; the API already enforces D62 | [decisions](../decisions.md), [Customers §F](../modules/customers/specification.md#f-database-design) |
+| 18 | Inbound payload retention for webhooks and forms (W10; recommendation 7 days) | M12-C03's payload expiry step only | [Platform §18](../modules/platform/specification.md#18-inbound-ledger-b7-req-plt-026) |
+| 19 | Accept or change the post-MVP batch D129 to D137 (D128), including the recommendations applied in its §4 | M14 to M22 | [Consistency review](../planning/post-mvp-consistency-review.md) |
+| 20 | Accept or change the expansion batch D139 to D149 (billing now right after M12) | M23 to M33 | [Consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| 21 | Pricing: plans, prices, limits, trial and grace; payment provider | M24 | [Billing](../modules/billing/specification.md) |

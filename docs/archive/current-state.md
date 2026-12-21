@@ -1,7 +1,9 @@
 # Current-state assessment (design program Phase 0)
 
+> **Archived 2026-12-21 (D149).** Kept as a record. Do not plan or build from it: the [implementation plan](../implementation-plan.md) and the module specifications are current.
+
 Status: Approved 2026-12-04. Assessed against commit `e34a46c` on `dev` plus the then-uncommitted working tree.
-Purpose: a factual baseline for the design program in [design-program.md](design-program.md). It records what exists, what the docs claim and where they disagree.
+Purpose: a factual baseline for the design program in [design-program.md](../planning/design-program.md). It records what exists, what the docs claim and where they disagree.
 Authoritative for: the Phase 0 findings only. This is a snapshot of 2026-12-04; the later status of each finding is in the [design validation report](design-validation-report.md). Product scope, decisions and status stay in [requirements](../requirements.md), [decisions](../decisions.md) and [progress](../progress.md).
 
 ## In plain terms
@@ -69,12 +71,12 @@ Severity reflects impact on the design program and on M03, not on today's local-
 | ID | Severity | Finding | Recommended action |
 |---|---|---|---|
 | F01 | High | 16 canonical documents are modified and `CLAUDE.md`, `docs/README.md` and `docs/review-log.md` are untracked. The sampled diff (requirements) is a plain-language rewrite with the same rules; the other 15 were not diffed line by line. Hosted CI and history do not contain the docs the project now follows | Owner reviews and authorizes a docs-only commit before Phase 1, so the design program has a stable baseline |
-| F02 | High | The design brief asks to design the full product (omnichannel, lead ingestion, marketing, support, automation). [requirements.md](../requirements.md#out-of-scope-for-the-mvp) says "Deferred features are not designed" and the [roadmap](../MVP-IMPLEMENTATION-PLAN.md) says later features need "a separate design discussion" | Treat this program as that discussion, with explicit depth limits for non-MVP modules. Decision D15 |
+| F02 | High | The design brief asks to design the full product (omnichannel, lead ingestion, marketing, support, automation). [requirements.md](../requirements.md#out-of-scope-for-the-mvp) says "Deferred features are not designed" and the [roadmap](../implementation-plan.md) says later features need "a separate design discussion" | Treat this program as that discussion, with explicit depth limits for non-MVP modules. Decision D15 |
 | F03 | High | The brief says no implementation before specifications are approved. The active plan's next step is M03-C01, and [progress.md](../progress.md) expects to start it after M02-C04 approval | Gate each milestone only on the specifications it needs, rather than pausing everything. Decision D16 |
 | F04 | Medium | The brief adds target segments (education consultancies, travel and overseas agencies, service businesses, multi-department organizations). Requirements name agencies, retailers and small B2B teams. Departments have no place in the fixed-roles-and-teams model (D02) | Phase 1 product decision. Recorded as D20 (blocked on owner input) and D21 |
 | F05 | Medium | No decision is formally accepted. D01–D12 exist only as one-line register rows, without the alternatives, consequences and affected modules the brief requires | Phase 2 writes full records for D01–D12. Owner acceptance remains a gate |
 | F06 | Medium | Identifier schemes differ: the repo uses `R01`, `M01`, `M01-C01`, `D01`; the brief asks for `REQ-*`, `MS-*`, `ADR-*` and more | Keep existing IDs and add prefixes only for new artifact types. Decision D18 |
-| F07 | Medium | The brief's documentation tree differs from the repo's flat `docs/` layout, which was just rewritten | Reconcile incrementally (see the [reconciliation plan](design-program.md#documentation-reconciliation-plan)). Decision D17 |
+| F07 | Medium | The brief's documentation tree differs from the repo's flat `docs/` layout, which was just rewritten | Reconcile incrementally (see the [reconciliation plan](../planning/design-program.md#documentation-reconciliation-plan)). Decision D17 |
 | F08 | Low | Status is repeated in three places: [README](../README.md) "Where we are", [progress](../progress.md) and the roadmap's Status column and checkboxes. [ui-design.md](../ui-design.md) and [ui-ux.md](../ui-ux.md) overlap on visual and interaction rules | Make progress.md the only status source and merge the UI documents in Phase 5 |
 | F09 | Low | [architecture.md](../architecture.md#technology) lists Tailwind, shadcn/ui, BullMQ, Pino, OpenTelemetry, Vitest, Supertest and k6 as the stack without marking them as planned. None is installed | Mark planned versus installed in Phase 5 |
 
@@ -111,7 +113,7 @@ The brief uses Confirmed, Proposed, Approved, Superseded and Blocked. The mappin
 
 | Status | Decisions |
 |---|---|
-| Confirmed (owner-stated fact) | MVP "Build now / Build later" lists, re-stated by the owner in the design brief on 2026-12-04 and identical to the [roadmap scope table](../MVP-IMPLEMENTATION-PLAN.md#scope) |
+| Confirmed (owner-stated fact) | MVP "Build now / Build later" lists, re-stated by the owner in the design brief on 2026-12-04 and identical to the [roadmap scope table](../implementation-plan.md#scope) |
 | Approved (Accepted) | None |
 | In review | D13, D14, and D15–D19 and D21–D23 from this assessment |
 | Proposed (followed, not accepted) | D01–D12 |
