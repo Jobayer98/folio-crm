@@ -137,6 +137,19 @@ export class InboundLedger implements OnModuleInit {
     return true;
   }
 
+  /**
+   * Records an unresolved delivery as REJECTED with the owner's code, when the owner finds no workspace for it (a
+   * per-provider delivery for an account no workspace connects). Touches only that row, and only while unresolved.
+   */
+  async rejectUnresolved(deliveryId: string, errorCode: string): Promise<boolean> {
+    return this.database.run({ inboundDeliveryId: deliveryId }, async (tx) => {
+      const { rows } = await tx.execute<{ rejected: boolean }>(
+        sql`select platform_reject_inbound_delivery(${deliveryId}::uuid, ${errorCode}) as rejected`,
+      );
+      return rows[0]?.rejected === true;
+    });
+  }
+
   /** Runs the source's processor and records the outcome in the same transaction. Unresolved deliveries wait. */
   private async process(tx: Transaction, event: StoredEvent) {
     const deliveryId = (event.payload as { deliveryId?: unknown } | null)?.deliveryId;

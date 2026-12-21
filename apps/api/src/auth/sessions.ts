@@ -91,6 +91,29 @@ export class Sessions {
     return { data };
   }
 
+  /**
+   * The session family behind a valid access cookie. Refreshing replaces the access cookie but keeps the family, so a
+   * flow bound to it survives a refresh and ends with a sign-out.
+   */
+  async familyOf(access?: string): Promise<string> {
+    if (!access) throw denied();
+    const [row] = await databaseCall(() =>
+      this.db
+        .select({ family: sessions.familyId })
+        .from(sessions)
+        .where(
+          and(
+            eq(sessions.accessHash, digest(access)),
+            isNull(sessions.revokedAt),
+            gt(sessions.createdAt, sql`now() - interval '15 minutes'`),
+            gt(sessions.expiresAt, sql`now()`),
+          ),
+        ),
+    );
+    if (!row) throw denied();
+    return row.family;
+  }
+
   async change(refresh: string | undefined, action: "refresh" | "logout") {
     if (!refresh) throw denied();
     const result = await databaseCall(() =>

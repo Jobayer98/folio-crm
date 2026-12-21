@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { readApiRateLimit } from "@folio/config/env";
@@ -31,6 +32,15 @@ export class RequestAuthentication {
       failClosed: false,
     });
     return { userId: data.id };
+  }
+
+  /**
+   * A stable, non-secret key for the caller's signed-in session (SHA-256 of its family), for binding a flow such as an
+   * OAuth authorization to the session that started it. 401 without a valid session.
+   */
+  async sessionKey(req: Request): Promise<Buffer> {
+    const family = await this.sessions.familyOf(sessionCookie(req, "access"));
+    return createHash("sha256").update(family).digest();
   }
 
   /**

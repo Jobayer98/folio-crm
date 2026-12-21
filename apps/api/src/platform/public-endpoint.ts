@@ -27,6 +27,11 @@ export interface PublicEndpointOptions {
   /** Per minute, by client address and by target. */
   perAddress?: number;
   perTarget?: number;
+  /**
+   * How the route names its target: a `:publicId` (default), or a `:provider` code for a provider that sends every
+   * customer's events to one address. A provider target has no workspace; the owner resolves it later.
+   */
+  target?: "public-id" | "provider";
 }
 
 /** A target found by its public ID, read under the owner's context-keyed policy. */
@@ -42,6 +47,8 @@ export interface PublicTargetHandler<T extends PublicTarget = PublicTarget> {
   name: string;
   /** Runs in a transaction whose only context is `app.public_target_hash`. */
   lookup(tx: Transaction, publicIdHash: string): Promise<T | null>;
+  /** For `target: "provider"`: the provider's app as the target, without the database. */
+  lookupProvider?(provider: string): T | null;
   /** Signature and replay checks, in constant time. False is answered exactly like an unknown target. */
   verify(target: T, req: Request, rawBody: Buffer): Promise<boolean> | boolean;
 }
@@ -57,6 +64,7 @@ export interface PublicRequest extends Request {
 const OPTIONS = "folio:public-endpoint";
 /** 128-bit random value in base64url. */
 const PUBLIC_ID = /^[A-Za-z0-9_-]{22}$/;
+const PROVIDER = /^[a-z]+(-[a-z]+)*$/;
 // One body for unknown, inactive and wrongly signed targets (BR-PLT-011): only the request ID differs.
 const hidden = () => apiError(404, "NOT_FOUND", "Not found.");
 
@@ -99,10 +107,17 @@ export class PublicEndpointGuard implements CanActivate {
 
     const handler = this.participants.find(PublicTargets, options.name);
     if (!handler) throw new Error(`No target handler for ${options.name}.`);
-    const publicId = req.params.publicId;
-    if (typeof publicId !== "string" || !PUBLIC_ID.test(publicId)) throw hidden();
-    const hash = createHash("sha256").update(publicId).digest("hex");
-    const target = await this.database.run({ publicTargetHash: hash }, (tx) => handler.lookup(tx, hash));
+    let target: PublicTarget | null;
+    if (options.target === "provider") {
+      const provider = req.params.provider;
+      if (typeof provider !== "string" || !PROVIDER.test(provider) || !handler.lookupProvider) throw hidden();
+      target = handler.lookupProvider(provider);
+    } else {
+      const publicId = req.params.publicId;
+      if (typeof publicId !== "string" || !PUBLIC_ID.test(publicId)) throw hidden();
+      const hash = createHash("sha256").update(publicId).digest("hex");
+      target = await this.database.run({ publicTargetHash: hash }, (tx) => handler.lookup(tx, hash));
+    }
     if (!target?.active) throw hidden();
     await this.limiter.limit(res, { name: "public-target", key: `public:${options.name}:target:${target.id}`, max: options.perTarget ?? 600, ...limit });
     if (!(await handler.verify(target, req, req.rawBody))) throw hidden();
