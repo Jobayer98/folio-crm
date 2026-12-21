@@ -93,7 +93,7 @@ export function openapi(app: INestApplication) {
     "ConvertContactFields", "ConvertCompanyFields", "ConvertContactChoice", "ConvertCompanyChoice", "ConvertDealInput",
     "ConvertLeadInput", "ActivityTarget", "LogActivityInput", "UpdateActivityInput", "CreateTaskInput", "UpdateTaskInput",
     "TaskTransitionInput", "ReminderInput", "FilterLeaf", "FilterInnerGroup", "FilterMiddleGroup", "FilterGroup", "SortKey",
-    "RecordQueryInput", "SearchInput",
+    "RecordQueryInput", "SearchInput", "CreateWebhookInput", "UpdateConnectionInput", "RotateSecretInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;

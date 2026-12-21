@@ -86,3 +86,47 @@ IntegrationConnectionResponse:
   required: [data]
   properties:
     data: {$ref: "#/IntegrationConnectionDetail"}
+CreateWebhookInput:
+  type: object
+  additionalProperties: false
+  required: [displayName]
+  properties:
+    displayName: {type: string, minLength: 1, maxLength: 100}
+UpdateConnectionInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, displayName]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    displayName: {type: string, minLength: 1, maxLength: 100}
+RotateSecretInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+WebhookCreated:
+  type: object
+  required: [connection, signingSecret]
+  properties:
+    connection: {$ref: "#/IntegrationConnectionDetail"}
+    signingSecret:
+      type: string
+      nullable: true
+      description: "Shown once. Null when the same Idempotency-Key is sent again: the secret is never stored readable."
+WebhookCreatedResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/WebhookCreated"}
+RotatedSecret:
+  type: object
+  required: [signingSecret, previousValidUntil]
+  properties:
+    signingSecret: {type: string, description: Shown once.}
+    previousValidUntil: {type: string, format: date-time, description: Until then the previous secret is accepted too.}
+RotatedSecretResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/RotatedSecret"}

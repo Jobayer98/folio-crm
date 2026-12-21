@@ -58,3 +58,34 @@ export class IntegrationConnectionDetail extends IntegrationConnection {
 export class IntegrationConnectionResponse {
   @ApiProperty({ type: IntegrationConnectionDetail }) data!: IntegrationConnectionDetail;
 }
+
+export class CreateWebhookInput {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 100 }) displayName!: string;
+}
+export class UpdateConnectionInput {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) expectedVersion!: number;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 100 }) displayName!: string;
+}
+export class RotateSecretInput {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) expectedVersion!: number;
+}
+export class WebhookCreated {
+  @ApiProperty({ type: IntegrationConnectionDetail }) connection!: IntegrationConnectionDetail;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Shown once. Null when the same Idempotency-Key is sent again: the secret is never stored readable.",
+  })
+  signingSecret!: string | null;
+}
+export class WebhookCreatedResponse {
+  @ApiProperty({ type: WebhookCreated }) data!: WebhookCreated;
+}
+export class RotatedSecret {
+  @ApiProperty({ type: String, description: "Shown once." }) signingSecret!: string;
+  @ApiProperty({ type: String, format: "date-time", description: "Until then the previous secret is accepted too." })
+  previousValidUntil!: string;
+}
+export class RotatedSecretResponse {
+  @ApiProperty({ type: RotatedSecret }) data!: RotatedSecret;
+}

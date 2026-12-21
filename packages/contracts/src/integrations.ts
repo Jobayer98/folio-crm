@@ -22,3 +22,25 @@ export const listConnectionsQuery = z.strictObject({
     .optional(),
 });
 export type ListConnectionsQuery = z.infer<typeof listConnectionsQuery>;
+
+const displayName = z
+  .string()
+  .trim()
+  .min(1, "Enter a name.")
+  .refine(
+    (value) => Array.from(value).length <= 100 && !/[\p{Cc}\p{Cs}]/u.test(value),
+    "Use up to 100 characters without control characters.",
+  );
+const version = z.number().int().min(1).max(2147483647);
+
+/** `createWebhookConnection`. */
+export const createWebhookInput = z.strictObject({ displayName });
+export type CreateWebhookInput = z.infer<typeof createWebhookInput>;
+
+/** `updateIntegrationConnection`: only the name can change. */
+export const updateConnectionInput = z.strictObject({ expectedVersion: version, displayName });
+export type UpdateConnectionInput = z.infer<typeof updateConnectionInput>;
+
+/** `rotateWebhookSecret`. */
+export const rotateSecretInput = z.strictObject({ expectedVersion: version });
+export type RotateSecretInput = z.infer<typeof rotateSecretInput>;
