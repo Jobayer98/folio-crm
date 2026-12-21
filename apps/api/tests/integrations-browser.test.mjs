@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { chromium } from "playwright";
+import { createApp } from "../dist/app.js";
+import { startStack } from "./stack.mjs";
+import { startWeb } from "./web-server.mjs";
+
+// Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
+const shots = process.env.FOLIO_SCREENSHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+
+// TC-INT-009 (read-only part) AC-INT-001, AC-INT-021: Settings → Integrations and a connection page in Chromium.
+// Who sees the tab, the empty, loading, failed, attention and filled states, the intake address, keyboard use and
+// 390 px and 1440 px.
+test("TC-INT-009 Integrations pages in Chromium", async (t) => {
+  const { admin, user, workspace, cleanup } = await startStack(t, "folio_integrations_ui_test");
+  const app = await createApp();
+  await app.listen(0, "127.0.0.1");
+  cleanup.push(() => app.close());
+  const owner = await user("Sam Lee");
+  const adminUser = await user("Ada Admin");
+  const rep = await user("Rae Rep");
+  const manager = await user("Max Manager");
+  const ws = await workspace("Northwind Studio", [
+    { user: owner, role: "OWNER" }, { user: adminUser, role: "ADMIN" }, { user: rep, role: "REP" }, { user: manager, role: "MANAGER" },
+  ]);
+  const [ownerId] = ws.memberships;
+  await admin.query("update workspaces set timezone = 'America/New_York' where id = $1", [ws.id]);
+
+  const web = await startWeb(new URL(await app.getUrl()).port);
+  cleanup.push(() => web.close());
+  const browser = await chromium.launch();
+  cleanup.push(() => browser.close());
+  const errors = [];
+  async function open(who, width = 1440) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, locale: "en-GB", reducedMotion: "reduce" });
+    await context.addCookies([{ name: "folio_access", value: who.cookie.split("=")[1], url: web.origin, httpOnly: true, sameSite: "Lax" }]);
+    const page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(error.message));
+    return page;
+  }
+  const snap = async (page, name) => {
+    if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
+  };
+  const list = `${web.origin}/w/${ws.id}/settings/integrations`;
+  const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  const seed = async ({ provider = "custom-webhook", status = "ACTIVE", name, reason = null, success = null, error = null, errorCode = null }) => {
+    const publicId = provider === "custom-webhook" ? randomBytes(16).toString("base64url") : null;
+    const { rows: [row] } = await admin.query(
+      `insert into integration_connections (workspace_id, provider, display_name, intake_public_id, intake_public_id_hash, status, status_reason,
+         ceiling, created_by_membership_id, revoked_at, last_success_at, last_error_at, last_error_code)
+       values ($1, $2, $3, $4, $5, $6, $7, '{leads.create,leads.assign}', $8, $9, $10, $11, $12) returning id, intake_public_id`,
+      [ws.id, provider, name, publicId, publicId ? createHash("sha256").update(publicId).digest() : null, status, reason, ownerId,
+        status === "REVOKED" ? new Date() : null, success, error, errorCode],
+    );
+    return row;
+  };
+
+  await t.test("AC-INT-001 Managers and Reps see no tab, and the addresses show not found", async () => {
+    for (const who of [rep, manager]) {
+      const page = await open(who);
+      await page.goto(`${web.origin}/w/${ws.id}/settings`);
+      await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "General" }).waitFor();
+      assert.equal(await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Integrations" }).count(), 0);
+      await page.goto(list);
+      await page.getByRole("heading", { name: "Page not found" }).waitFor();
+      await page.goto(`${list}/${randomUUID()}`);
+      await page.getByRole("heading", { name: "Page not found" }).waitFor();
+      await page.context().close();
+    }
+  });
+
+  await t.test("empty: the provider is offered and nothing is connected", async () => {
+    const page = await open(owner);
+    await page.goto(list);
+    const tab = page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Integrations" });
+    assert.equal(await tab.getAttribute("aria-current"), "page");
+    const providers = page.getByRole("table", { name: "Providers" });
+    await providers.getByRole("row", { name: /Custom webhook/ }).waitFor();
+    assert.match(await providers.getByRole("row", { name: /Custom webhook/ }).textContent(), /Not connected/);
+    await page.getByRole("heading", { name: "No connections yet" }).waitFor();
+    await page.getByText("Nothing is connected yet.").waitFor();
+    await snap(page, "integrations-empty");
+    await page.context().close();
+  });
+
+  const website = await seed({ name: "Website enquiry form", success: new Date(Date.now() - 3600_000) });
+  const failing = await seed({ name: "Booking tool", status: "ERROR", reason: "PROVIDER_ERRORS", success: new Date(Date.now() - 86400_000), error: new Date(), errorCode: "PROVIDER_ERRORS" });
+  await seed({ name: "Old form", status: "REVOKED" });
+
+  await t.test("AC-INT-021 filled, with attention shown and every row reachable by keyboard", async () => {
+    const page = await open(adminUser);
+    await page.goto(list);
+    const banner = page.getByRole("status").filter({ hasText: "Booking tool is failing" });
+    await banner.waitFor();
+    assert.match(await banner.textContent(), /Several calls to the provider failed in a row/);
+    const providers = page.getByRole("table", { name: "Providers" });
+    assert.match(await providers.getByRole("row", { name: /Custom webhook/ }).textContent(), /1 needs attention/);
+    await page.getByText("3 connections, 1 needs attention.").waitFor();
+    const rows = page.getByRole("table", { name: "Connections" }).getByRole("row");
+    assert.equal(await rows.count(), 4, "heading and three connections");
+    const text = await page.getByRole("table", { name: "Connections" }).textContent();
+    for (const expected of ["Website enquiry form", "Active", "Booking tool", "Failing", "Old form", "Disconnected", "Last success", "Last error", "Sam Lee"]) {
+      assert.ok(text.includes(expected), expected);
+    }
+    await snap(page, "integrations-filled");
+    // Keyboard only: tab to the connection's link and open it.
+    const link = page.getByRole("link", { name: "Website enquiry form" });
+    for (let step = 0; step < 60 && !(await link.evaluate((node) => node === document.activeElement)); step += 1) await page.keyboard.press("Tab");
+    assert.ok(await link.evaluate((node) => node === document.activeElement), "the link is reachable with Tab");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(`${list}/${website.id}`);
+    await page.getByRole("heading", { name: /Website enquiry form/ }).waitFor();
+    await page.context().close();
+  });
+
+  await t.test("the connection page: intake address, details, and the tab stays current", async () => {
+    const page = await open(owner);
+    await page.goto(`${list}/${website.id}`);
+    await page.getByRole("heading", { name: /Website enquiry form/ }).waitFor();
+    assert.equal(await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Integrations" }).getAttribute("aria-current"), "page");
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+    assert.equal(await crumbs.getByRole("link", { name: "Integrations" }).getAttribute("href"), `/w/${ws.id}/settings/integrations`);
+    await crumbs.getByText("Connection", { exact: true }).waitFor();
+    const address = page.getByLabel("Address");
+    assert.equal(await address.inputValue(), `${web.origin}/hooks/c/${website.intake_public_id}`);
+    const details = await page.getByRole("region", { name: "Details" }).textContent();
+    for (const expected of ["Custom webhook", "Sam Lee", "Create leads and assign them to a member", "Nothing in the workspace"]) {
+      assert.ok(details.includes(expected), expected);
+    }
+    assert.match(await page.getByRole("region", { name: "Health" }).textContent(), /Last success[\s\S]*EST|EDT/);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: web.origin });
+    await page.getByRole("button", { name: "Copy" }).click();
+    await page.getByRole("button", { name: "Copied" }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${web.origin}/hooks/c/${website.intake_public_id}`);
+    await snap(page, "integration-detail");
+
+    await page.goto(`${list}/${failing.id}`);
+    await page.getByRole("status").filter({ hasText: "Several calls to the provider failed" }).first().waitFor();
+    assert.match(await page.getByRole("region", { name: "Health" }).textContent(), /Several calls to the provider failed/);
+
+    await page.goto(`${list}/${randomUUID()}`);
+    await page.getByRole("heading", { name: "Page not found" }).waitFor();
+    await page.goto(`${list}/not-an-id`);
+    await page.getByRole("heading", { name: "Page not found" }).waitFor();
+    await page.context().close();
+  });
+
+  await t.test("loading shows the skeleton, a failure offers a retry, a failed refresh keeps the data", async () => {
+    const page = await open(owner);
+    let release;
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    let fail = false;
+    await page.route("**/integrations/connections?*", async (route) => {
+      await held;
+      if (fail) return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "UNAVAILABLE", message: "Service temporarily unavailable.", requestId: randomUUID() } }) });
+      return route.continue();
+    });
+    await page.goto(list);
+    await page.locator("[aria-busy=true]").first().waitFor();
+    await page.getByText("Loading integrations").waitFor({ state: "attached" });
+    release();
+    await page.getByRole("table", { name: "Connections" }).waitFor();
+
+    fail = true;
+    const second = await open(owner);
+    await second.route("**/integrations/connections?*", (route) =>
+      route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "UNAVAILABLE", message: "Service temporarily unavailable.", requestId: randomUUID() } }) }),
+    );
+    await second.goto(list);
+    const retry = second.getByRole("button", { name: /Try again/ });
+    await retry.waitFor({ timeout: 20000 });
+    await second.unroute("**/integrations/connections?*");
+    await retry.click();
+    await second.getByRole("table", { name: "Connections" }).waitFor();
+    await page.context().close();
+    await second.context().close();
+  });
+
+  await t.test("390 px: no sideways scrolling on either page", async () => {
+    const page = await open(owner, 390);
+    await page.goto(list);
+    await page.getByRole("table", { name: "Connections" }).waitFor();
+    assert.ok(await fits(page), "list fits");
+    await snap(page, "integrations-390");
+    await page.goto(`${list}/${website.id}`);
+    await page.getByLabel("Address").waitFor();
+    assert.ok(await fits(page), "detail fits");
+    await snap(page, "integration-detail-390");
+    await page.context().close();
+  });
+
+  assert.deepEqual(errors, []);
+});

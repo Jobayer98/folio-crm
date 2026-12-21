@@ -52,7 +52,7 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   /** Sub-pages of a section, shown as tabs inside it and as the breadcrumb's last step. */
-  pages?: ReadonlyArray<{ href: string; label: string; permission?: string }>;
+  pages?: ReadonlyArray<{ href: string; label: string; permission?: string; record?: string }>;
   /** Permission from the role matrix that the item needs; the server enforces it regardless. */
   permission?: string;
   /** What one record of the section is called, for the breadcrumb on its detail page ("Contact"). */
@@ -107,6 +107,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/members", label: "Members" },
           { href: "/teams", label: "Teams" },
           { href: "/pipelines", label: "Pipelines" },
+          { href: "/integrations", label: "Integrations", permission: "integrations.read", record: "Connection" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
           { href: "/erase", label: "Erase workspace", permission: "workspace.erase" },
         ],
@@ -122,7 +123,9 @@ function locate(rest: string) {
   const item = items.find((entry) => (entry.href === "" ? rest === "" : rest === entry.href || rest.startsWith(`${entry.href}/`)));
   const group = navigation.find((g) => item && g.items.includes(item));
   const page = item?.pages?.find((p) => `${item.href}${p.href}` === rest);
-  return { group, item, page };
+  // A record under a sub-page, such as one connection under Integrations.
+  const parent = page ? undefined : item?.pages?.find((p) => p.record && p.href !== "" && rest.startsWith(`${item.href}${p.href}/`));
+  return { group, item, page, parent };
 }
 
 export const settingsPages = items.find((item) => item.href === "/settings")?.pages ?? [];
@@ -287,14 +290,17 @@ interface Crumb {
  */
 function Breadcrumb({ pathname, workspaceId }: { pathname: string; workspaceId: string }) {
   const rest = pathname.slice(`/w/${workspaceId}`.length);
-  const { group, item, page } = locate(rest);
+  const { group, item, page, parent } = locate(rest);
   const trail: Crumb[] = [];
   if (!item) trail.push({ label: "Folio" });
   else {
     if (group && group.id !== "workspace") trail.push({ label: group.label, group: true });
     trail.push({ label: item.label, href: rest === item.href ? undefined : `/w/${workspaceId}${item.href}` });
     if (page) trail.push({ label: page.label });
-    else if (rest !== item.href && item.record) trail.push({ label: item.record });
+    else if (parent?.record) {
+      trail.push({ label: parent.label, href: `/w/${workspaceId}${item.href}${parent.href}` });
+      trail.push({ label: parent.record });
+    } else if (rest !== item.href && item.record) trail.push({ label: item.record });
   }
   return (
     <nav aria-label="Breadcrumb" className="min-w-0 flex-1">

@@ -26,7 +26,8 @@ export function SettingsNav() {
       <ul className="m-0 flex min-w-max list-none gap-6 p-0">
         {pages.map((page) => {
           const href = `/w/${workspaceId}/settings${page.href}`;
-          const active = pathname === href;
+          // A section stays current on its own sub-pages, such as one connection under Integrations.
+          const active = pathname === href || (page.href !== "" && pathname.startsWith(`${href}/`));
           return (
             <li key={page.label}>
               <Link
