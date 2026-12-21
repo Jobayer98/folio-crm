@@ -6,6 +6,7 @@ import { Database } from "./database.js";
 import { EventHandlers } from "./events.js";
 import { Jobs } from "./jobs.js";
 import { log } from "./log.js";
+import { Participants, defineKind } from "./participants.js";
 import { RelayDatabase } from "./relay.js";
 
 /** Rows an owner keeps only for a fixed time. */
@@ -14,14 +15,18 @@ export interface Purge {
   name: string;
   /** Deletes at most `limit` expired rows in one transaction of its own and returns how many. */
   purgeExpired(limit: number): Promise<number>;
+  /** Purges that must run first. */
+  after?: readonly string[];
 }
+
+/** The participant kind for the daily purge of expired technical rows. */
+export const PurgeParticipants = defineKind<Purge>("purge", { owner: "platform" });
 
 const BATCH = 1_000;
 
 /** The daily removal of expired technical rows. Owners register theirs; business records and audit entries never are. */
 @Injectable()
 export class Purges implements OnModuleInit, BeforeApplicationShutdown {
-  private readonly purges: Purge[] = [];
   private stopping = false;
 
   constructor(
@@ -29,19 +34,20 @@ export class Purges implements OnModuleInit, BeforeApplicationShutdown {
     @Inject(RelayDatabase) private readonly relayDatabase: RelayDatabase,
     @Inject(EventHandlers) private readonly handlers: EventHandlers,
     @Inject(Jobs) private readonly jobs: Jobs,
+    @Inject(Participants) private readonly participants: Participants,
   ) {}
 
   onModuleInit() {
     this.jobs.cron({ name: "platform.purge-expired", cron: "0 3 * * *", run: () => this.run() });
     this.register({ name: "platform.idempotency-keys", purgeExpired: (limit) => this.idempotencyKeys(limit) });
     this.register({ name: "platform.outbox-events", purgeExpired: (limit) => this.outboxEvents(limit) });
-    // After the events: a marker goes only once its event is gone.
-    this.register({ name: "platform.processed-events", purgeExpired: (limit) => this.processedEvents(limit) });
+    // A marker goes only once its event is gone.
+    this.register({ name: "platform.processed-events", after: ["platform.outbox-events"], purgeExpired: (limit) => this.processedEvents(limit) });
   }
 
+  /** Registers an owner's purge at start-up; afterwards it throws (BR-PLT-007). */
   register(purge: Purge) {
-    if (this.purges.some(({ name }) => name === purge.name)) throw new Error(`Purge registered twice: ${purge.name}`);
-    this.purges.push(purge);
+    this.participants.register(PurgeParticipants, { name: purge.name, impl: purge, after: purge.after });
   }
 
   /**
@@ -50,7 +56,7 @@ export class Purges implements OnModuleInit, BeforeApplicationShutdown {
    */
   async run(): Promise<void> {
     let failure: unknown;
-    for (const { name, purgeExpired } of this.purges) {
+    for (const { name, impl: { purgeExpired } } of this.participants.list(PurgeParticipants)) {
       let count = 0;
       try {
         for (let deleted = BATCH; deleted >= BATCH && !this.stopping; count += deleted) deleted = await purgeExpired(BATCH);

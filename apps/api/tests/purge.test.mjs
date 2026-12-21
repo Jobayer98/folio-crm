@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { sql } from "drizzle-orm";
 import { logTo } from "../dist/platform/log.js";
-import { Database, EventHandlers, JobQueues, Jobs, OutboxRelay, Purges, RelayDatabase } from "../dist/platform/public.js";
+import { Database, EventHandlers, JobQueues, Jobs, OutboxRelay, Participants, PurgeParticipants, Purges, RelayDatabase } from "../dist/platform/public.js";
 import { startWorker } from "../dist/worker.js";
 import { startStack } from "./stack.mjs";
 
@@ -18,7 +18,7 @@ test("TC-PLT-010 daily purge of expired rows", async (t) => {
   const worker = await startWorker({ relayIntervalMs: 3_600_000, retryBaseMs: 30 });
   cleanup.push(() => worker.close());
   const purges = worker.get(Purges);
-  const step = (name) => purges.purges.find((purge) => purge.name === name).purgeExpired;
+  const step = (name) => worker.get(Participants).find(PurgeParticipants, name).purgeExpired;
   const u = await user("Pat Purge");
   const ws = await workspace("Purge Co", [{ user: u, role: "OWNER" }]);
   const days = (n) => `${n} days`;
@@ -180,23 +180,25 @@ test("TC-PLT-010 daily purge of expired rows", async (t) => {
 
   await t.test("one failing purge does not stop the others, and the job reports the failure", async () => {
     const first = await session({ expired: 31 });
-    const secret = "person@example.test";
-    let failing = true;
-    purges.purges.unshift({ name: "test.broken", purgeExpired: async () => { if (failing) throw new Error(secret); return 0; } });
+    // The outbox purge fails for real: its role briefly loses DELETE. Its error text must not reach the log.
+    const secret = "permission denied for table";
+    await admin.query("revoke delete on outbox_events from folio_relay");
     const lines = [];
     logTo({ write: (line) => lines.push(line) });
     try {
       await assert.rejects(purges.run());
     } finally {
       logTo();
+      await admin.query("grant delete on outbox_events to folio_relay");
     }
     assert.deepEqual(await left("auth_sessions", [first]), []);
     const failures = lines.filter((line) => line.includes('"level":"error"'));
     assert.equal(failures.length, 1);
-    assert.ok(failures[0].includes('"handler":"test.broken"'), failures[0]);
+    assert.ok(failures[0].includes('"handler":"platform.outbox-events"'), failures[0]);
     assert.ok(!lines.join("").includes(secret));
-    failing = false;
-    assert.throws(() => purges.register({ name: "identity.sessions", purgeExpired: async () => 0 }), /registered twice/);
+    await purges.run();
+    // Owners register only while the process starts (BR-PLT-007).
+    assert.throws(() => purges.register({ name: "identity.sessions", purgeExpired: async () => 0 }), /after start-up/);
   });
 
   await t.test("it runs every day at 03:00 UTC, as a job of the worker", async () => {

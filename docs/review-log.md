@@ -3413,3 +3413,12 @@ Checks: `pnpm api:check` pass. `pnpm api:diff HEAD`: 2 findings, `INTEGRATION` a
 Tests cover: non-delegable and unheld ceilings, Rep/Manager asking for workspace visibility, a revoked key refused with nothing written, a claimed ceiling ignored in favour of the stored one, another workspace's principal refused, an unregistered resolver refused, no route accepts a principal from headers, database checks on actor identity and label, and the backfill of pre-migration events as `MEMBER` and `SYSTEM`.
 Manual test steps: none in the UI until the first integration exists (M13); the audit log renders an integration or rule actor by name with its kind below.
 Open items: per-key rate limits arrive with API keys (M19-C01).
+
+### 2026-12-22 · M12-C02 Participant registry · DONE (D84, D150, D151)
+
+Summary: Platform's `Participants` registry: a lower module defines a kind (`defineKind`), higher modules register at start-up, `after` orders them topologically, `expect` names the participants start-up must find, and application bootstrap validates and freezes it (BR-PLT-007). `Purges` now registers on the `purge` kind (outbox before processed events by `after`), and Tenancy's `PrincipalResolvers` on `principal-resolver`. Erasure purgers join the `purge` mechanism with M11-C02 (deferred, D151).
+Files changed: `apps/api/src/platform/{participants,purges,module,public}.ts`, `apps/api/src/tenancy/{principal,public}.ts`; tests `participants.test.mjs` (new), `principal.test.mjs` (registers before start-up), `purge.test.mjs` (reads the registry; the failing-purge case now revokes the relay's DELETE briefly instead of inserting into a private list, and late registration expects the start-up refusal).
+Migrations: none.
+Checks: `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check` (3/3) pass. `node --test`: participants 6/6, principal 11/11, purge 10/10, events 20/20, mail 5/5.
+Tests cover: ordering, same name in two kinds, duplicate, three-node cycle, self-cycle, unknown `after`, missing expected participant, reads before start-up, registration and expectations after start-up, and the real app's purge order.
+Manual test steps: none (no UI).

@@ -1,6 +1,6 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "drizzle-orm";
-import { apiError, type Transaction } from "../platform/public.js";
+import { Participants, apiError, defineKind, type Transaction } from "../platform/public.js";
 import { can, type Permission } from "./permissions.js";
 import type { ActorContext } from "./pipeline.js";
 import { visibilityScope, type VisibilityScope } from "./scope.js";
@@ -102,17 +102,19 @@ export interface PrincipalResolver {
   reconfirm(tx: Transaction, principal: DelegatedPrincipal): Promise<DelegatedPrincipal | null>;
 }
 
+/** The participant kind through which Integrations and Automation resolve their principals. */
+export const PrincipalResolverParticipants = defineKind<PrincipalResolver>("principal-resolver", { owner: "tenancy" });
+
 /**
- * Where resolvers register. Tenancy does not know their modules; a principal whose resolver is missing is refused.
+ * Where resolvers register, at start-up only. Tenancy does not know their modules; a principal whose resolver is
+ * missing is refused.
  */
 @Injectable()
 export class PrincipalResolvers {
-  private readonly byKind = new Map<string, PrincipalResolver>();
+  constructor(@Inject(Participants) private readonly participants: Participants) {}
 
   register(resolver: PrincipalResolver) {
-    const key = `${resolver.kind}:${resolver.name}`;
-    if (this.byKind.has(key)) throw new Error(`Principal resolver registered twice: ${key}`);
-    this.byKind.set(key, resolver);
+    this.participants.register(PrincipalResolverParticipants, { name: resolver.name, impl: resolver });
   }
 
   /**
@@ -126,8 +128,8 @@ export class PrincipalResolvers {
     if (rows[0]?.id !== principal.workspaceId) {
       throw apiError(403, "PRINCIPAL_REVOKED", "This integration or rule can no longer act in the workspace.");
     }
-    const resolver = this.byKind.get(`${principal.kind}:${resolverName}`);
-    const current = resolver ? await resolver.reconfirm(tx, principal) : null;
+    const resolver = this.participants.find(PrincipalResolverParticipants, resolverName);
+    const current = resolver?.kind === principal.kind ? await resolver.reconfirm(tx, principal) : null;
     if (!current || current.workspaceId !== principal.workspaceId || current.id !== principal.id) {
       throw apiError(403, "PRINCIPAL_REVOKED", "This integration or rule can no longer act in the workspace.");
     }

@@ -13,7 +13,8 @@ export { EventHandlers, type DeliveryHandler, type EffectHandler, type EventHand
 export { EventConsumer, EventNotFound, clearFailure, type EventJob } from "./consumer.js";
 export { failureCode } from "./failure.js";
 export { Jobs, type CronJob, type JobHandler, type PeriodicTask } from "./jobs.js";
-export { Purges, type Purge } from "./purges.js";
+export { Purges, PurgeParticipants, type Purge } from "./purges.js";
+export { Participants, ParticipantRegistryError, defineKind, type ParticipantKind, type Registration } from "./participants.js";
 export { startTracing } from "./trace-export.js";
 export { JobQueues, type ScheduledJob } from "./queues.js";
 export { OutboxRelay, RelayDatabase } from "./relay.js";

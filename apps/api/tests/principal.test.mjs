@@ -79,6 +79,9 @@ test("TC-PLT-013 principals in a real unit of work", async (t) => {
     },
   });
   assert.throws(() => resolvers.register({ name: "test.api-key", kind: "INTEGRATION", reconfirm: async () => null }));
+  // Start-up freezes the registry (BR-PLT-007): resolvers register before it, as modules do.
+  await app.init();
+  assert.throws(() => resolvers.register({ name: "test.late", kind: "INTEGRATION", reconfirm: async () => null }), /after start-up/);
   const audits = async () => Number((await admin.query("select count(*) from audit_logs where workspace_id = $1", [ws.id])).rows[0].count);
 
   // A command: reconfirm, then write. A refusal rolls the whole unit of work back.
