@@ -14,7 +14,8 @@ import { formatDay, formatInZone } from "../engagement/public";
 import { ApiFailure, failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { integrationsApi, type ConnectionDetail as Detail } from "./api";
 import { HiddenPage } from "./hidden-page";
-import { abilityText, reasonText, statusLabel } from "./labels";
+import { abilityText, lastDayText, reasonText, statusLabel } from "./labels";
+import { DeliveriesSection } from "./deliveries";
 import { CopyField } from "./copy-field";
 import { useConnection } from "./queries";
 import { DisconnectDialog, useStartConnect } from "./oauth-actions";
@@ -30,7 +31,7 @@ export function ConnectionSkeleton() {
         <TextSkeleton line="h-7" className="w-56" />
         <TextSkeleton line="h-4" className="w-72" />
       </div>
-      <FactsSkeleton title="Health" labels={["Last success", "Last error"]} />
+      <FactsSkeleton title="Health" labels={["Last 24 hours", "Last success", "Last error"]} />
       <FactsSkeleton title="Details" labels={["Provider", "Created by", "May", "Can read"]} />
     </div>
   );
@@ -137,6 +138,7 @@ export function ConnectionDetail() {
           Health
         </h3>
         <dl className="m-0 grid gap-x-6 gap-y-4 md:grid-cols-2">
+          <Fact label="Last 24 hours">{lastDayText(data.last24Hours)}</Fact>
           <Fact label="Last success">{data.lastSuccessAt ? formatInZone(data.lastSuccessAt, zone) : "Nothing received yet"}</Fact>
           <Fact label="Last error">
             {data.lastErrorAt ? (
@@ -151,6 +153,7 @@ export function ConnectionDetail() {
         </dl>
       </section>
       {data.intakePath && <Intake path={data.intakePath} />}
+      <DeliveriesSection connectionId={data.id} zone={zone} canManage={canManage} onDone={setToast} />
       <section aria-labelledby="details-title" className={card}>
         <h3 id="details-title" className="m-0 text-sm font-semibold text-ink">
           Details

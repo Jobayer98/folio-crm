@@ -1,4 +1,4 @@
-import type { Connection } from "./api";
+import type { Connection, Delivery } from "./api";
 
 type Tone = "success" | "warning" | "danger" | "neutral" | "outline";
 
@@ -51,3 +51,29 @@ export const monogram = (name: string) =>
     .slice(0, 2)
     .map((word) => word.charAt(0).toUpperCase())
     .join("");
+
+export const deliveryStatus: Record<Delivery["status"], { label: string; tone: Tone }> = {
+  RECEIVED: { label: "Waiting", tone: "neutral" },
+  PROCESSED: { label: "Processed", tone: "success" },
+  REJECTED: { label: "Rejected", tone: "warning" },
+  FAILED: { label: "Failed", tone: "danger" },
+};
+
+/** Why a delivery was rejected or failed, in plain words; an unknown code is shown as it is. */
+const deliveryErrors: Record<string, string> = {
+  CONNECTION_INACTIVE: "The connection was not receiving when it arrived.",
+  NO_CONSUMER: "Nothing in Folio takes this kind of delivery yet.",
+  ROUTE_NOT_FOUND: "No connection holds the account it was for.",
+  PROCESSING_FAILED: "Processing kept failing. Retry once the cause is fixed.",
+  LEAD_NOT_FOUND: "The provider no longer has this lead.",
+};
+export const deliveryErrorText = (code: string | null) => (code ? (deliveryErrors[code] ?? code) : null);
+
+/** The connection page's one-line summary of the last 24 hours. */
+export function lastDayText(counts: { received: number; processed: number; rejected: number; failed: number }) {
+  if (counts.received === 0) return "Nothing received";
+  const parts = [`${counts.received} received`, `${counts.processed} processed`];
+  if (counts.rejected) parts.push(`${counts.rejected} rejected`);
+  if (counts.failed) parts.push(`${counts.failed} failed`);
+  return parts.join(" · ");
+}

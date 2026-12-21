@@ -40,6 +40,19 @@ export function useConnection(workspaceId: string, connectionId: string, enabled
   });
 }
 
+/** A connection's deliveries, newest first, for one status filter ("" for all). */
+export function useDeliveries(workspaceId: string, connectionId: string, status: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: [...key(identity.id, workspaceId), "connection", connectionId, "deliveries", status],
+    queryFn: ({ pageParam, signal }) => integrationsApi.deliveries(workspaceId, connectionId, status, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    enabled: enabled && isRecordId(connectionId),
+    refetchOnMount: "always",
+  });
+}
+
 /** A change to the workspace's integrations; every integrations view is asked again once it settles. */
 export function useIntegrationsCommand<I, O>(workspaceId: string, run: (input: I) => Promise<O>) {
   const { identity } = useSession();

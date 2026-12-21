@@ -250,6 +250,52 @@ test("TC-INT-009 Integrations pages in Chromium", async (t) => {
     await page.context().close();
   });
 
+  await t.test("AC-INT-018 the deliveries section lists, filters and retries a failed delivery", async () => {
+    const seedDelivery = (status, errorCode, minutesAgo) =>
+      admin.query(
+        `insert into inbound_deliveries (workspace_id, source, target_id, external_id, status, error_code, payload, payload_expires_at, received_at, processed_at, attempts)
+         values ($1, 'hook.custom-webhook', $2, $3, $4, $5, '{"name":"Jo"}'::bytea, now() + interval '7 days', now() - make_interval(mins => $6), now(), 1)
+         returning id`,
+        [ws.id, website.id, randomUUID(), status, errorCode, minutesAgo],
+      );
+    await seedDelivery("PROCESSED", null, 30);
+    await seedDelivery("REJECTED", "CONNECTION_INACTIVE", 20);
+    const { rows: [failedRow] } = await seedDelivery("FAILED", "PROCESSING_FAILED", 10);
+    const page = await open(adminUser);
+    await page.goto(`${list}/${website.id}`);
+    const section = page.getByRole("region", { name: "Deliveries" });
+    const table = section.getByRole("table", { name: "Deliveries" });
+    await table.waitFor();
+    assert.equal(await table.getByRole("row").count(), 4, "heading and three deliveries");
+    const text = await table.textContent();
+    for (const expected of ["Processed", "Rejected", "Failed", "The connection was not receiving when it arrived.", "Processing kept failing."]) {
+      assert.ok(text.includes(expected), expected);
+    }
+    assert.ok(!text.includes("Jo"), "no content shown");
+    assert.match(await page.getByRole("region", { name: "Health" }).textContent(), /3 received · 1 processed · 1 rejected · 1 failed/);
+    await snap(page, "integration-deliveries");
+    // Only the failed row offers a retry.
+    assert.equal(await table.getByRole("button", { name: "Retry" }).count(), 1);
+    await section.getByRole("combobox", { name: "Status" }).click();
+    await page.getByRole("option", { name: "Failed" }).click();
+    await page.waitForFunction(() => document.querySelectorAll('table[aria-label="Deliveries"] tbody tr').length === 1);
+    await table.getByRole("button", { name: "Retry" }).click();
+    await page.getByText("Queued to be processed again").waitFor();
+    await section.getByText("No deliveries with this status").waitFor();
+    assert.equal((await admin.query("select status from inbound_deliveries where id = $1", [failedRow.id])).rows[0].status, "RECEIVED");
+    await section.getByRole("combobox", { name: "Status" }).click();
+    await page.getByRole("option", { name: "Waiting" }).click();
+    await table.getByText("Waiting").waitFor();
+    await page.context().close();
+
+    // Once retried, no row is failed, so an Owner sees no Retry either.
+    const ownerPage = await open(owner);
+    await ownerPage.goto(`${list}/${website.id}`);
+    await ownerPage.getByRole("table", { name: "Deliveries" }).waitFor();
+    assert.equal(await ownerPage.getByRole("table", { name: "Deliveries" }).getByRole("button", { name: "Retry" }).count(), 0);
+    await ownerPage.context().close();
+  });
+
   await t.test("390 px: no sideways scrolling on either page", async () => {
     const page = await open(owner, 390);
     await page.goto(list);

@@ -6,6 +6,7 @@ export type ConnectionDetail = Schema["IntegrationConnectionDetail"];
 export type WebhookCreated = Schema["WebhookCreated"];
 export type RotatedSecret = Schema["RotatedSecret"];
 export type OAuthStart = Schema["OAuthStart"];
+export type Delivery = Schema["IntegrationDelivery"];
 
 export const integrationsApi = {
   providers: (workspaceId: string, signal?: AbortSignal) =>
@@ -48,4 +49,17 @@ export const integrationsApi = {
       method: "POST",
       body,
     }).then((r) => r.data),
+  deliveries: (workspaceId: string, connectionId: string, status: string, cursor: string | null, signal?: AbortSignal) =>
+    request<Schema["IntegrationDeliveryListResponse"]>(
+      `/api/v1/workspaces/${workspaceId}/integrations/connections/${connectionId}/deliveries?${new URLSearchParams({
+        ...(status ? { status } : {}),
+        ...(cursor ? { cursor } : {}),
+      })}`,
+      { signal },
+    ),
+  replay: (workspaceId: string, connectionId: string, deliveryId: string) =>
+    request<Schema["IntegrationDeliveryResponse"]>(
+      `/api/v1/workspaces/${workspaceId}/integrations/connections/${connectionId}/deliveries/${deliveryId}/replay`,
+      { method: "POST" },
+    ).then((r) => r.data),
 };

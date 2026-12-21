@@ -32,6 +32,7 @@ export const actionLabel: Record<string, string> = {
   "integration.reauthorized": "Reauthorized a connection",
   "integration.disconnected": "Disconnected a connection",
   "integration.status-changed": "Connection status changed",
+  "integration.delivery-replayed": "Retried a failed delivery",
   "invitation.accepted": "Accepted an invitation",
   "invitation.issued": "Sent an invitation",
   "invitation.resent": "Sent an invitation again",
