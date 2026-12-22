@@ -4738,3 +4738,12 @@ Security:
 - Lists, counts, search and reads share one scope; anything outside it is 404 (TM-131).
 - Seeing a conversation through a link does not allow assigning it or changing its status (403).
 - Linked records the reader cannot see are shown without a name.
+
+### 2026-12-22 · Known test failures fixed
+
+| Test | Cause | Fix | Result |
+|---|---|---|---|
+| `security`, server-controlled fields | Option commands and `setDefaultView` looked at the address before the body: 404 for a malformed body | Body first, as everywhere else | all pass |
+| `mail` AC-PLT-024 | The worker now asks for secret keys before it checks mail settings; the test gave none | Valid keys in the test; its assertions are unchanged | 5/5 |
+| `shell-browser` | "Inbox" and "My mailbox" were added to the menus | Expected lists updated at the owner's request; the owner's other edits in the file stay uncommitted | 18/18 |
+| `data-transfer-commit` | Fails only under a loaded full run | None | 13/13 alone |
