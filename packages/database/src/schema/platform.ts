@@ -58,7 +58,8 @@ export const outboxEvents = pgTable(
   },
   (t) => [
     index("outbox_events_pending").on(t.status, t.availableAt),
-    check("outbox_events_type", sql`${t.type} ~ '^[a-z]+[.][a-z][a-z-]{0,62}$'`),
+    // `<context>.<name>`; a context's own name may be hyphenated, such as `data-transfer`.
+    check("outbox_events_type", sql`${t.type} ~ '^[a-z]+(-[a-z]+)*[.][a-z][a-z-]{0,62}$'`),
     check("outbox_events_version", sql`${t.version} >= 1`),
     check("outbox_events_actor_kind", sql`${t.actorKind} in ('MEMBER', 'SYSTEM', 'INTEGRATION', 'AUTOMATION')`),
     check("outbox_events_causation_depth", sql`${t.causationDepth} >= 0`),

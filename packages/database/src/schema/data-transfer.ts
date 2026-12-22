@@ -100,3 +100,60 @@ export const importRows = pgTable(
     check("import_rows_error_message", sql`${t.errorMessage} is null or char_length(${t.errorMessage}) <= 500`),
   ],
 );
+
+export const exportEntities = ["COMPANY", "CONTACT", "DEAL", "LEAD"] as const;
+/** A streamed export is recorded as READY without a file; a stored one is RUNNING until its file is written. */
+export const exportStatuses = ["RUNNING", "READY", "FAILED", "EXPIRED"] as const;
+
+/** What was exported: the list query as the member sent it, without paging. */
+export interface ExportQuery {
+  filter?: unknown;
+  q?: string;
+  archived?: "false" | "true" | "all";
+  sort?: Array<{ field: string; direction: "asc" | "desc" }>;
+  viewId?: string;
+}
+
+/** One export of a list (BR-DAT-011 to BR-DAT-014). A stored file lives in the Blob store until `expires_at`. */
+export const exportJobs = pgTable(
+  "export_jobs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    entity: text("entity", { enum: exportEntities }).notNull(),
+    query: jsonb("query").$type<ExportQuery>().notNull(),
+    columns: jsonb("columns").$type<string[]>().notNull(),
+    status: text("status", { enum: exportStatuses }).notNull(),
+    rowCount: integer("row_count").notNull(),
+    fileName: text("file_name").notNull(),
+    blobKey: text("blob_key"),
+    byteSize: integer("byte_size"),
+    failureCode: text("failure_code"),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    finishedAt: instant("finished_at"),
+    expiresAt: instant("expires_at"),
+  },
+  (t) => [
+    unique("export_jobs_tenant_key").on(t.workspaceId, t.id),
+    index("export_jobs_creator").on(t.workspaceId, t.createdByMembershipId, t.createdAt),
+    index("export_jobs_expiry").on(t.status, t.expiresAt),
+    foreignKey({
+      name: "export_jobs_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("export_jobs_entity", sql`${t.entity} in (${list(exportEntities)})`),
+    check("export_jobs_status", sql`${t.status} in (${list(exportStatuses)})`),
+    check("export_jobs_columns", sql`jsonb_typeof(${t.columns}) = 'array' and jsonb_array_length(${t.columns}) between 1 and 50`),
+    check("export_jobs_query", sql`jsonb_typeof(${t.query}) = 'object' and pg_column_size(${t.query}) <= 16384`),
+    check("export_jobs_row_count", sql`${t.rowCount} >= 0`),
+    check("export_jobs_file_name", sql`char_length(${t.fileName}) between 1 and 255`),
+    check("export_jobs_blob_key", sql`${t.blobKey} is null or ${t.blobKey} ~ '^workspaces/[0-9a-f-]{36}/export/[0-9a-f-]{36}$'`),
+    check("export_jobs_failure", sql`(${t.status} = 'FAILED') = (${t.failureCode} is not null)`),
+    check("export_jobs_ready", sql`${t.status} <> 'READY' or ${t.finishedAt} is not null`),
+    check("export_jobs_stored", sql`${t.status} <> 'READY' or ${t.blobKey} is null or ${t.expiresAt} is not null`),
+  ],
+);
