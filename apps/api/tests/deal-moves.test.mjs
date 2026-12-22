@@ -84,7 +84,7 @@ test("Deal moves, closes and reopens against PostgreSQL and Redis", async (t) =>
   const audit = async (entityId) =>
     (await admin.query("select action, changes, actor_membership_id, request_id from audit_logs where entity_id = $1 order by occurred_at, id", [entityId])).rows;
   const events = async (dealId) =>
-    (await admin.query("select * from outbox_events where payload->>'dealId' = $1 order by occurred_at, id", [dealId])).rows;
+    (await admin.query("select * from outbox_events where type <> 'sales.deal-assigned' and payload->>'dealId' = $1 order by occurred_at, id", [dealId])).rows;
   const pipelineVersion = async (id) => (await admin.query("select version from pipelines where id = $1", [id])).rows[0].version;
   const ok = (res, status = 200) => assert.equal(res.status, status, JSON.stringify(res.body));
   const refused = (res, status, code) => assert.deepEqual([res.status, res.body?.error?.code], [status, code], JSON.stringify(res.body));
@@ -450,11 +450,13 @@ test("Deal moves, closes and reopens against PostgreSQL and Redis", async (t) =>
     await admin.query("create trigger fail_history before insert on deal_history for each row execute function fail_history()");
     // A deferred trigger fails the transaction at commit, after every write including the outbox row (AC-SAL-031).
     await admin.query(`create function fail_at_commit() returns trigger language plpgsql as $$
-      begin if exists (select 1 from deals where id = (new.payload->>'dealId')::uuid and amount = 778) then raise exception 'commit refused'; end if; return null; end $$`);
+      begin if new.type <> 'sales.deal-assigned' and exists (select 1 from deals where id = (new.payload->>'dealId')::uuid and amount = 778) then raise exception 'commit refused'; end if; return null; end $$`);
     await admin.query(`create constraint trigger fail_at_commit after insert on outbox_events deferrable initially deferred
       for each row execute function fail_at_commit()`);
     try {
-      const events0 = await count("select count(*) from outbox_events");
+      // A new deal announces its owner; only the move, close and reopen writes are under test.
+      const producerEvents = "select count(*) from outbox_events where type <> 'sales.deal-assigned'";
+      const events0 = await count(producerEvents);
       const a = await deal(owner, {}, failing);
       const before = await snapshot(a.id);
       const moved = await move(owner, a.id, { expectedVersion: 1, targetStageId: stage("Negotiation", failing) });
@@ -477,7 +479,7 @@ test("Deal moves, closes and reopens against PostgreSQL and Redis", async (t) =>
       const late = await move(owner, b.id, { expectedVersion: 1, targetStageId: stage("Won", failing) });
       assert.ok(late.status >= 500, `got ${late.status}`);
       assert.deepEqual(await snapshot(b.id), bBefore);
-      assert.equal(await count("select count(*) from outbox_events"), events0, "no outbox row survives a rolled-back producer");
+      assert.equal(await count(producerEvents), events0, "no outbox row survives a rolled-back producer");
     } finally {
       await admin.query("drop trigger fail_at_commit on outbox_events");
       await admin.query("drop function fail_at_commit()");
