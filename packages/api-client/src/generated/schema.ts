@@ -2996,6 +2996,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's notifications, newest first
+         * @description Workspace-scoped read for any active member, of their own notifications only. Each item names its subject as the caller may see it now; an item whose subject they can no longer see is left out of the page and of unreadCount (BR-NTF-004). unreadCount counts the visible unread items among the newest 500. since returns only items created after that instant, for the polling fallback (BR-NTF-007). Keyset pages, newest first; the cursor is bound to the workspace and the caller.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark some or all of the caller's notifications as read
+         * @description Workspace-scoped command for any active member: either ids (1 to 100) or all true. IDs of another member's or another workspace's notifications match nothing and change nothing. Repeating the call changes nothing. Returns the new unread count. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["markNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/me/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which notification kinds the caller receives
+         * @description Workspace-scoped read for any active member, of their own settings: every kind with enabled and mandatory. A kind never set is on. INTEGRATION_ATTENTION is mandatory and always on.
+         */
+        get: operations["getNotificationPreferences"];
+        /**
+         * Turn notification kinds on or off for the caller
+         * @description Workspace-scoped command for any active member, of their own settings. Kinds left out keep their setting; each kind appears at most once. Turning off a mandatory kind is 400 KIND_MANDATORY and changes nothing. A kind turned off creates no new notifications of that kind for the caller; existing ones stay. Requires the configured Origin and CSRF proof.
+         */
+        put: operations["updateNotificationPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5458,6 +5522,69 @@ export interface components {
         };
         ExportJobResponse: {
             data: components["schemas"]["ExportJobView"];
+        };
+        /** @enum {string} */
+        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION";
+        /** @description What the notification is about, as the caller may see it now; href is a path in the web app. */
+        NotificationSubject: {
+            /** @enum {string} */
+            type: "lead" | "deal" | "task" | "import" | "export" | "integration";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            href: string;
+        };
+        /** @description Who caused it: a member by their current name, or the system, an integration or an automation (name null). */
+        NotificationActor: {
+            /** @enum {string} */
+            kind: "MEMBER" | "SYSTEM" | "INTEGRATION" | "AUTOMATION";
+            name: string | null;
+        };
+        NotificationItem: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["NotificationKind"];
+            subject: components["schemas"]["NotificationSubject"];
+            actor: components["schemas"]["NotificationActor"];
+            /** @description How many events of one bulk job this item stands for (BR-NTF-003). */
+            itemCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+        };
+        NotificationListResponse: {
+            data: components["schemas"]["NotificationItem"][];
+            unreadCount: number;
+            nextCursor: string | null;
+        };
+        /** @description Exactly one of ids or all. */
+        MarkNotificationsReadInput: {
+            ids?: string[];
+            /** @enum {boolean} */
+            all?: true;
+        };
+        UnreadCount: {
+            unreadCount: number;
+        };
+        UnreadCountResponse: {
+            data: components["schemas"]["UnreadCount"];
+        };
+        NotificationPreference: {
+            kind: components["schemas"]["NotificationKind"];
+            enabled: boolean;
+            /** @description Always on; it can't be turned off. */
+            mandatory: boolean;
+        };
+        NotificationPreferencesResponse: {
+            data: components["schemas"]["NotificationPreference"][];
+        };
+        NotificationPreferenceChange: {
+            kind: components["schemas"]["NotificationKind"];
+            enabled: boolean;
+        };
+        UpdateNotificationPreferencesInput: {
+            preferences: components["schemas"]["NotificationPreferenceChange"][];
         };
     };
     responses: {
@@ -13692,6 +13819,151 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                unreadOnly?: "true" | "false";
+                since?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of notifications and the unread count. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    markNotificationsRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkNotificationsReadInput"];
+            };
+        };
+        responses: {
+            /** @description The caller's unread count after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every notification kind and whether the caller receives it. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationPreferencesInput"];
+            };
+        };
+        responses: {
+            /** @description Every notification kind and whether the caller receives it. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

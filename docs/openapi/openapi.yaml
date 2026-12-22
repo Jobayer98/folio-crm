@@ -46,6 +46,9 @@ tags:
   -
     name: "data-transfer"
     description: "Data transfer: CSV imports of companies, contacts and leads."
+  -
+    name: "notifications"
+    description: "Notifications: the caller's in-app notifications and which kinds they receive."
 security: []
 paths:
   "/api/v1/health/live":
@@ -330,6 +333,12 @@ paths:
     $ref: "./modules/data-transfer/paths.yaml#/exports"
   "/api/v1/workspaces/{workspaceId}/exports/{exportId}/file":
     $ref: "./modules/data-transfer/paths.yaml#/exportFile"
+  "/api/v1/workspaces/{workspaceId}/me/notifications":
+    $ref: "./modules/notifications/paths.yaml#/notifications"
+  "/api/v1/workspaces/{workspaceId}/me/notifications/read":
+    $ref: "./modules/notifications/paths.yaml#/markRead"
+  "/api/v1/workspaces/{workspaceId}/me/notification-preferences":
+    $ref: "./modules/notifications/paths.yaml#/preferences"
 components:
   schemas:
     ErrorDetail:

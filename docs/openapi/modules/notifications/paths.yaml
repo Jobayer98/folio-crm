@@ -1,0 +1,181 @@
+notifications:
+  get:
+    tags: [notifications]
+    operationId: listNotifications
+    summary: "List the caller's notifications, newest first"
+    description: >-
+      Workspace-scoped read for any active member, of their own notifications only. Each item names its subject as the
+      caller may see it now; an item whose subject they can no longer see is left out of the page and of unreadCount
+      (BR-NTF-004). unreadCount counts the visible unread items among the newest 500. since returns only items created
+      after that instant, for the polling fallback (BR-NTF-007). Keyset pages, newest first; the cursor is bound to the
+      workspace and the caller.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: unreadOnly
+        in: query
+        required: false
+        schema: {type: string, enum: ["true", "false"]}
+      - name: since
+        in: query
+        required: false
+        schema: {type: string, format: date-time}
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 1024}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 50}
+    responses:
+      "200":
+        description: A page of notifications and the unread count.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/NotificationListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+markRead:
+  post:
+    tags: [notifications]
+    operationId: markNotificationsRead
+    summary: "Mark some or all of the caller's notifications as read"
+    description: >-
+      Workspace-scoped command for any active member: either ids (1 to 100) or all true. IDs of another member's or
+      another workspace's notifications match nothing and change nothing. Repeating the call changes nothing. Returns
+      the new unread count. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/MarkNotificationsReadInput"}
+    responses:
+      "200":
+        description: The caller's unread count after the change.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/UnreadCountResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+preferences:
+  get:
+    tags: [notifications]
+    operationId: getNotificationPreferences
+    summary: "Read which notification kinds the caller receives"
+    description: >-
+      Workspace-scoped read for any active member, of their own settings: every kind with enabled and mandatory. A kind
+      never set is on. INTEGRATION_ATTENTION is mandatory and always on.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: Every notification kind and whether the caller receives it.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/NotificationPreferencesResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  put:
+    tags: [notifications]
+    operationId: updateNotificationPreferences
+    summary: "Turn notification kinds on or off for the caller"
+    description: >-
+      Workspace-scoped command for any active member, of their own settings. Kinds left out keep their setting; each kind
+      appears at most once. Turning off a mandatory kind is 400 KIND_MANDATORY and changes nothing. A kind turned off
+      creates no new notifications of that kind for the caller; existing ones stay. Requires the configured Origin and
+      CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/UpdateNotificationPreferencesInput"}
+    responses:
+      "200":
+        description: Every notification kind and whether the caller receives it.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/NotificationPreferencesResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
