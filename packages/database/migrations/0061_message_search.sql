@@ -1,0 +1,1 @@
+ALTER TABLE "messages" ADD COLUMN "search" "tsvector" GENERATED ALWAYS AS (to_tsvector('simple', left(subject || ' ' || body_text, 100000))) STORED;

@@ -1,11 +1,12 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, customType, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { companies, contacts } from "./customers.js";
 import { integrationConnections } from "./integrations.js";
 import { leads } from "./leads.js";
 import { teams, workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Communication-owned tables (MOD-COM). Row-level security lives in the migration.
+const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 /** Trimmed, 1–max code points, no control characters. */
 const textBounds = (column: unknown, max: number) =>
@@ -325,6 +326,8 @@ export const messages = pgTable(
     failureCode: text("failure_code"),
     /** When the latest attempt to send it began; a later attempt first asks the provider whether it already went out. */
     attemptedAt: instant("attempted_at"),
+    /** The words of the subject and the start of the text, for search. No language rules: customers write in any. */
+    search: tsvector("search").generatedAlwaysAs(sql`to_tsvector('simple', left(subject || ' ' || body_text, 100000))`),
     createdAt: instant("created_at").defaultNow().notNull(),
   },
   (t) => [
