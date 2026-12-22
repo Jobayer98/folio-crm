@@ -14,6 +14,7 @@ import HomeLoading from "./[workspaceId]/loading";
 import GeneralLoading from "./[workspaceId]/settings/loading";
 import MembersLoading from "./[workspaceId]/settings/members/loading";
 import PipelinesLoading from "./[workspaceId]/settings/pipelines/loading";
+import RolesLoading from "./[workspaceId]/settings/roles/loading";
 import TeamsLoading from "./[workspaceId]/settings/teams/loading";
 
 const records: Record<string, { list: ComponentType; one: ComponentType }> = {
@@ -22,7 +23,7 @@ const records: Record<string, { list: ComponentType; one: ComponentType }> = {
   leads: { list: LeadsLoading, one: LeadLoading },
   deals: { list: DealsLoading, one: DealLoading },
 };
-const settings: Record<string, ComponentType> = { members: MembersLoading, teams: TeamsLoading, pipelines: PipelinesLoading };
+const settings: Record<string, ComponentType> = { members: MembersLoading, roles: RolesLoading, teams: TeamsLoading, pipelines: PipelinesLoading };
 
 /** The placeholder of whichever workspace page the address asks for, shown while the session is checked. */
 export function RouteSkeleton() {
@@ -35,7 +36,7 @@ export function RouteSkeleton() {
         <div className="mb-6 grid max-w-work gap-4">
           <TextSkeleton line="h-7" className="w-28" />
           <div className="flex gap-6 border-b border-border-subtle pb-3">
-            {["General", "Members", "Teams", "Pipelines"].map((label) => (
+            {["General", "Members", "Roles & permissions", "Teams", "Pipelines"].map((label) => (
               <span key={label} className="text-sm font-medium text-ink-muted">
                 {label}
               </span>

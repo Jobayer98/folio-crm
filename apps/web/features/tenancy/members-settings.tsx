@@ -21,22 +21,28 @@ import {
 import { ApiFailure, failureMessage, tenancyApi, type Member, failureReference, failureScope } from "./api";
 import { useWorkspaceId } from "./app-shell";
 import { InvitationRowsSkeleton, InvitationsSection, InviteDialog } from "./invitations-section";
-import { roleLabel } from "./labels";
-import { useMembers, useMembership, useTeams, useTenancyCommand } from "./queries";
+import { memberRoleLabel, roleLabel } from "./labels";
+import { useMembers, useMembership, useRoles, useTeams, useTenancyCommand } from "./queries";
 import { BadgeSkeleton, MenuSkeleton, TextSkeleton, shortWidthAt, times, widthAt } from "../../components/shared/skeletons";
 
 type Me = { membershipId: string; role: WorkspaceRole; permissions: readonly string[] };
 
-/** Roles the caller may set on this member (BR-TEN-004 and the Admin-on-Admin rule). The server decides regardless. */
+/**
+ * Roles the caller may set on this member (BR-TEN-004, the Admin-on-Admin rule, and BR-TEN-035: Admins move members
+ * between Manager, Rep and custom roles; nobody gives themself a custom role). The server decides regardless.
+ */
 function assignableRoles(me: Me, target: Member): WorkspaceRole[] {
   if (target.status !== "ACTIVE" || !me.permissions.includes("members.role.update")) return [];
-  if (me.role === "OWNER") return ["OWNER", "ADMIN", "MANAGER", "REP"];
-  return target.role === "MANAGER" || target.role === "REP" ? ["MANAGER", "REP"] : [];
+  const self = target.membershipId === me.membershipId;
+  if (self && target.role === "CUSTOM") return [];
+  const custom: WorkspaceRole[] = self ? [] : ["CUSTOM"];
+  if (me.role === "OWNER") return ["OWNER", "ADMIN", "MANAGER", "REP", ...custom];
+  return ["MANAGER", "REP", "CUSTOM"].includes(target.role) ? ["MANAGER", "REP", ...custom] : [];
 }
 function canDeactivate(me: Me, target: Member) {
   if (target.status !== "ACTIVE" || target.membershipId === me.membershipId) return false;
   if (!me.permissions.includes("members.deactivate")) return false;
-  return me.role === "OWNER" || target.role === "MANAGER" || target.role === "REP";
+  return me.role === "OWNER" || target.role === "MANAGER" || target.role === "REP" || target.role === "CUSTOM";
 }
 
 const failureOf = (error: unknown) =>
@@ -196,7 +202,7 @@ function MemberRow({
       </td>
       {withEmail && <td className="max-w-64 px-4 py-3 text-ink-muted [overflow-wrap:anywhere] max-md:col-start-1 max-md:max-w-none max-md:p-0">{member.email}</td>}
       <td className="px-4 py-3 max-md:col-start-1 max-md:max-w-none max-md:p-0">
-        <Badge>{roleLabel[member.role]}</Badge>
+        <Badge>{memberRoleLabel(member)}</Badge>
       </td>
       <td className="px-4 py-3 max-md:col-start-1 max-md:max-w-none max-md:p-0">
         {member.status === "ACTIVE" ? (
@@ -270,13 +276,28 @@ function RoleDialog({
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
-  const [role, setRole] = useState<WorkspaceRole>(member.role);
+  // A built-in role by its name, or "custom:<id>" for a custom role.
+  const current = member.role === "CUSTOM" && member.customRoleId ? `custom:${member.customRoleId}` : member.role;
+  const [role, setRole] = useState<string>(current);
+  const customRoles = useRoles(workspaceId);
   const change = useTenancyCommand(
     workspaceId,
-    (next: WorkspaceRole) => tenancyApi.updateMember(workspaceId, member.membershipId, { expectedVersion: member.version, role: next }),
-    ["members", "teams", "membership"],
+    (next: string) =>
+      tenancyApi.updateMember(
+        workspaceId,
+        member.membershipId,
+        next.startsWith("custom:")
+          ? { expectedVersion: member.version, role: "CUSTOM", customRoleId: next.slice("custom:".length) }
+          : { expectedVersion: member.version, role: next as WorkspaceRole },
+      ),
+    ["members", "teams", "membership", "roles"],
   );
   const loses = member.role === "MANAGER" && role !== "MANAGER";
+  const options = [
+    ...roles.filter((value) => value !== "CUSTOM").map((value) => ({ value: value as string, label: roleLabel[value] })),
+    ...(roles.includes("CUSTOM") ? (customRoles.data?.custom ?? []).map((custom) => ({ value: `custom:${custom.roleId}`, label: custom.name })) : []),
+  ];
+  const chosenLabel = options.find((option) => option.value === role)?.label ?? memberRoleLabel(member);
   return (
     <Dialog open onOpenChange={(open) => !open && !change.isPending && onClose()}>
       <DialogContent
@@ -294,7 +315,7 @@ function RoleDialog({
             event.preventDefault();
             change.mutate(role, {
               onSuccess: () => {
-                onDone(`${member.name} is now ${roleLabel[role]}.`);
+                onDone(`${member.name} is now ${chosenLabel}.`);
                 onClose();
               },
             });
@@ -305,12 +326,14 @@ function RoleDialog({
             label="Role"
             required
             value={role}
-            onValueChange={(value) => setRole(value as WorkspaceRole)}
-            options={roles.map((value) => ({ value, label: roleLabel[value] }))}
+            onValueChange={setRole}
+            options={options}
             hint={
               loses
                 ? "They will stop managing their teams and see only their own records."
-                : "Owners and Admins manage the workspace; Managers see their teams' records; Reps see their own."
+                : role.startsWith("custom:")
+                  ? "A custom role gives exactly the permissions set in Roles & permissions."
+                  : "Owners and Admins manage the workspace; Managers see their teams' records; Reps see their own."
             }
           />
           {change.error && (
@@ -324,7 +347,7 @@ function RoleDialog({
             <DialogClose asChild>
               <Button disabled={change.isPending}>Cancel</Button>
             </DialogClose>
-            <Button type="submit" variant="primary" pending={change.isPending} pendingLabel="Saving…" disabled={role === member.role}>
+            <Button type="submit" variant="primary" pending={change.isPending} pendingLabel="Saving…" disabled={role === current}>
               Change role
             </Button>
           </DialogFooter>

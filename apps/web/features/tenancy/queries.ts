@@ -15,6 +15,7 @@ export const keys = {
   invitations: (userId: string, id: string) => ["identity", userId, "workspace", id, "invitations"] as const,
   teams: (userId: string, id: string) => ["identity", userId, "workspace", id, "teams"] as const,
   departments: (userId: string, id: string) => ["identity", userId, "workspace", id, "departments"] as const,
+  roles: (userId: string, id: string) => ["identity", userId, "workspace", id, "roles"] as const,
   reassignments: (userId: string, id: string) => ["identity", userId, "workspace", id, "reassignments"] as const,
 };
 
@@ -118,6 +119,12 @@ export function useTeams(id: string) {
   return useQuery({ queryKey: keys.teams(identity.id, id), queryFn: ({ signal }) => tenancyApi.listTeams(id, signal) });
 }
 
+/** Built-in and custom roles; every member reads them. */
+export function useRoles(id: string) {
+  const { identity } = useSession();
+  return useQuery({ queryKey: keys.roles(identity.id, id), queryFn: ({ signal }) => tenancyApi.listRoles(id, signal) });
+}
+
 export function useDepartments(id: string) {
   const { identity } = useSession();
   return useQuery({ queryKey: keys.departments(identity.id, id), queryFn: ({ signal }) => tenancyApi.listDepartments(id, signal) });
@@ -127,7 +134,7 @@ export function useDepartments(id: string) {
  * One mutation hook for the Members, Invitations and Teams screens. After the server confirms (or refuses with a
  * conflict), the affected lists are refetched, so the screen always shows server state.
  */
-export function useTenancyCommand<I, O>(id: string, run: (input: I) => Promise<O>, refresh: ReadonlyArray<"members" | "invitations" | "teams" | "departments" | "membership">) {
+export function useTenancyCommand<I, O>(id: string, run: (input: I) => Promise<O>, refresh: ReadonlyArray<"members" | "invitations" | "teams" | "departments" | "roles" | "membership">) {
   const { identity } = useSession();
   const client = useQueryClient();
   const reload = () =>

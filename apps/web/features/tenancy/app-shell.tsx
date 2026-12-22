@@ -108,6 +108,7 @@ const navigation: readonly NavGroup[] = [
         pages: [
           { href: "", label: "General" },
           { href: "/members", label: "Members" },
+          { href: "/roles", label: "Roles & permissions", permission: "members.read" },
           { href: "/teams", label: "Teams" },
           { href: "/pipelines", label: "Pipelines" },
           { href: "/customization", label: "Customization", permission: ["customization.manage", "tags.manage"] },

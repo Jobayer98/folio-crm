@@ -12,6 +12,9 @@ export type Invitation = Schema["Invitation"];
 export type Team = Schema["Team"];
 export type TeamMember = Schema["TeamMember"];
 export type Department = Schema["Department"];
+export type CustomRole = Schema["CustomRole"];
+export type BuiltInRoleView = Schema["BuiltInRoleView"];
+export type RoleGrant = Schema["RoleGrant"];
 export type Reassignment = Schema["ReassignmentJob"];
 export type ReassignmentPreview = Schema["ReassignmentPreview"];
 export type ReassignEntity = Reassignment["counts"][number]["entity"];
@@ -52,6 +55,9 @@ const messages: Record<string, string> = {
   EMAIL_IN_USE: "Another active contact already uses this email address.",
   TEAM_IN_DEPARTMENT: "A team you chose is already in another department. Remove it there first.",
   DEPARTMENT_HAS_TEAMS: "This department still has teams. Remove them from it first.",
+  GRANT_NOT_ALLOWED: "A permission you chose cannot be given to a custom role, or is wider than your own.",
+  ROLE_IN_USE: "Members still hold this role. Give them another role first.",
+  ROLE_LIMIT: "This workspace has the most custom roles it can have. Delete one first.",
 };
 
 /** A failed API call with the server's error code, field errors and request reference. */
@@ -240,6 +246,13 @@ export const tenancyApi = {
     ),
   deleteDepartment: (id: string, departmentId: string) =>
     request<void>(`/api/v1/workspaces/${id}/departments/${departmentId}`, { method: "DELETE" }),
+  listRoles: (id: string, signal?: AbortSignal) =>
+    request<Schema["RoleListResponse"]>(`/api/v1/workspaces/${id}/roles`, { signal }).then((r) => ({ custom: r.data, builtIn: r.builtIn })),
+  createRole: (id: string, input: Schema["CreateRoleInput"]) =>
+    request<Schema["RoleResponse"]>(`/api/v1/workspaces/${id}/roles`, { method: "POST", body: input }).then((r) => r.data),
+  updateRole: (id: string, roleId: string, input: Schema["UpdateRoleInput"]) =>
+    request<Schema["RoleResponse"]>(`/api/v1/workspaces/${id}/roles/${roleId}`, { method: "PATCH", body: input }).then((r) => r.data),
+  deleteRole: (id: string, roleId: string) => request<void>(`/api/v1/workspaces/${id}/roles/${roleId}`, { method: "DELETE" }),
   previewReassignment: (id: string, input: Schema["PreviewReassignmentInput"], signal?: AbortSignal) =>
     request<Schema["ReassignmentPreviewResponse"]>(`/api/v1/workspaces/${id}/reassignments/preview`, { method: "POST", body: input, signal }).then(
       (r) => r.data,
