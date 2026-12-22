@@ -12,7 +12,7 @@ const sha = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", `$
 execFileSync(process.execPath, ["scripts/public-api.mjs", "check", sha], { stdio: "inherit" });
 const bundle = "docs/openapi/generated/openapi.json";
 const tree = execFileSync("git", ["ls-tree", "--name-only", sha, "--", bundle], { encoding: "utf8" }).trim();
-const baseline = execFileSync("git", ["show", `${sha}:${tree || "docs/openapi.json"}`]);
+const baseline = execFileSync("git", ["show", `${sha}:${tree || "docs/openapi.json"}`], { maxBuffer: 1 << 26 });
 const dir = mkdtempSync(join(tmpdir(), "folio-api-diff-"));
 try {
   writeFileSync(join(dir, "base.json"), baseline);
