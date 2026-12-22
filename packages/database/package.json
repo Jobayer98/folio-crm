@@ -10,6 +10,7 @@
     "./schema/data-transfer": "./dist/schema/data-transfer.js",
     "./schema/audit": "./dist/schema/audit.js",
     "./schema/auth": "./dist/schema/auth.js",
+    "./schema/communication": "./dist/schema/communication.js",
     "./schema/customers": "./dist/schema/customers.js",
     "./schema/engagement": "./dist/schema/engagement.js",
     "./schema/integrations": "./dist/schema/integrations.js",

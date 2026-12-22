@@ -386,6 +386,13 @@
       "when": 1797939557607,
       "tag": "0054_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797941700423,
+      "tag": "0055_communication_inboxes",
+      "breakpoints": true
     }
   ]
 }

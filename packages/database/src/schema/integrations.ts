@@ -33,7 +33,9 @@ export const integrationConnections = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: "restrict" }),
     provider: text("provider").notNull(),
-    scope: text("scope").notNull().default("WORKSPACE"),
+    scope: text("scope").$type<"WORKSPACE" | "PERSONAL">().notNull().default("WORKSPACE"),
+    /** The member a PERSONAL connection belongs to (BR-INT-018); null for the workspace's own. */
+    ownerMembershipId: uuid("owner_membership_id"),
     displayName: text("display_name").notNull(),
     externalAccountId: text("external_account_id"),
     externalAccountName: text("external_account_name"),
@@ -64,8 +66,17 @@ export const integrationConnections = pgTable(
       foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
     }).onDelete("restrict"),
     check("integration_connections_provider", sql`${t.provider} ~ '^[a-z]+(-[a-z]+)*$' and char_length(${t.provider}) <= 50`),
-    // PERSONAL connections are reserved for mailboxes and arrive with them.
-    check("integration_connections_scope", sql`${t.scope} = 'WORKSPACE'`),
+    foreignKey({
+      name: "integration_connections_owner_fk",
+      columns: [t.workspaceId, t.ownerMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    // A PERSONAL connection (a member's own mailbox) has exactly one owner; a WORKSPACE one has none.
+    check(
+      "integration_connections_scope_owner",
+      sql`(${t.scope} = 'WORKSPACE' and ${t.ownerMembershipId} is null) or (${t.scope} = 'PERSONAL' and ${t.ownerMembershipId} is not null)`,
+    ),
+    index("integration_connections_owner").on(t.workspaceId, t.ownerMembershipId).where(sql`${t.ownerMembershipId} is not null`),
     check("integration_connections_display_name", textBounds(t.displayName, 100)),
     check("integration_connections_external_account_id", sql`char_length(${t.externalAccountId}) between 1 and 200`),
     check("integration_connections_external_account_name", sql`char_length(${t.externalAccountName}) <= 200`),
@@ -161,6 +172,8 @@ export const integrationOauthStates = pgTable(
     pendingNonce: bytea("pending_nonce"),
     pendingCiphertext: bytea("pending_ciphertext"),
     reauthorizeConnectionId: uuid("reauthorize_connection_id"),
+    /** PERSONAL when a member connects their own mailbox (BR-INT-018). */
+    scope: text("scope").$type<"WORKSPACE" | "PERSONAL">().notNull().default("WORKSPACE"),
     createdAt: instant("created_at").defaultNow().notNull(),
     expiresAt: instant("expires_at").notNull(),
     consumedAt: instant("consumed_at"),
@@ -187,6 +200,7 @@ export const integrationOauthStates = pgTable(
       sql`num_nulls(${t.pendingKeyVersion}, ${t.pendingWrappedKey}, ${t.pendingNonce}, ${t.pendingCiphertext}) in (0, 4)`,
     ),
     check("integration_oauth_states_expiry", sql`${t.expiresAt} > ${t.createdAt}`),
+    check("integration_oauth_states_scope", sql`${t.scope} in ('WORKSPACE', 'PERSONAL')`),
     index("integration_oauth_states_expires").on(t.expiresAt),
   ],
 );
