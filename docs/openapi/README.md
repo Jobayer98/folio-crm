@@ -32,6 +32,10 @@ Use Node and pnpm from the root manifest and install with `pnpm install --frozen
 | `pnpm api:generate` | Reads that bundle and writes `packages/api-client/src/generated/schema.ts`. Run after bundling. |
 | `pnpm api:check` | Lints, rebuilds the bundle in a temporary directory and checks generated types for drift. During migration it also compares operations, wire schemas and security with the Nest-generated contract. |
 | `pnpm api:diff <base-sha>` | Compares the candidate bundle to the contract at the supplied reviewed Git revision. Uses the modular bundle when present and the legacy JSON for older revisions. Exits nonzero for missing baselines, tool failures or breaking findings at error severity. |
+| `pnpm api:public:bundle` | Rebuilds the public API's bundle, `public/v1/generated/openapi.json`. |
+| `pnpm api:public:publish` | After the check, makes that bundle the published contract, `public/v1/published.json`. Run it when an addition ships. |
+
+**Public API (`public/v1/`).** A contract of its own for customers' systems: author `openapi.yaml`, `paths/` and `schemas.yaml` there. It shares no file with the internal contract, so an internal change never changes it. v1 only gains things: `api:check` and `api:diff` fail on any removal or change against `published.json`. Its controllers are left out of the Nest document (`@ApiExcludeController`); `public-api.test.mjs` validates every response against its bundle.
 
 CI regenerates and checks the legacy artifacts while the existing application consumes them. It also requires both new artifacts to be tracked and runs the modular contract checks. Pull requests compare against the target SHA. Pushes to an existing branch compare against its previous SHA. A new branch receives its baseline comparison on its pull request. Record the actual base SHA in review evidence. For an intentional break, obtain explicit approval and design the version transition before merge.
 

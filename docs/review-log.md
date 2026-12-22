@@ -4928,3 +4928,34 @@ Security:
 Manual test: Settings → API keys → New key. Expected: the key shows once, the list shows its prefix, and Revoke marks it.
 
 Not verified: Firefox and Safari; Swagger UI by hand.
+
+### 2026-12-23 · M19-C02, public API v1 (D182)
+
+Baseline: 6ac5a8a. Criteria: AC-INT-025, AC-INT-026 and the HTTP side of AC-INT-023 and AC-INT-024 (TC-INT-011).
+
+What changed:
+- Contract: `docs/openapi/public/v1` with 12 operations, its published version and the compatibility check.
+- API: `public-api` context (key guard, commands, views). Leads, Contacts and Companies accept a key's principal.
+- Database: idempotency scope `API_KEY` with its row security policy (migration 0063).
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/public-api.test.mjs` | 15/15 |
+| `node --test tests/public-compat.test.mjs` | 3/3: 21 removals or changes fail the check, 6 additions pass |
+| Leads, contacts, companies, merge, principal, API keys, audit, integrations, imports, security, observability, acquisition, custom values, database and architecture tests | 226 passed; see below for the 7 that did not |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:check` | pass |
+| `pnpm api:diff 6ac5a8a` | no changes to the internal API |
+
+The 7 failures:
+- Two are one case of `data-transfer-commit` and its parent. It failed twice beside other suites and passed alone, 13/13. It is the known sensitivity to load; the cause is not found.
+- Five are `workspace.test.mjs`, which has to run from the repository root. There, two tests still failed for reasons older than this chore: production needs `BLOB_DIR` since M12, and Swagger draws only the operations near the viewport. The test now sets the variable and scrolls; no check was removed. 5/5.
+
+Security:
+- A cookie is never a credential, and an API key opens nothing in the browser API.
+- Another workspace's records are 404. A hidden company shows only as `companyRestricted`.
+- A repeat of a write after the key was revoked is 401, not the stored answer.
+
+Manual test: create a key that reads and creates leads, then `curl -H "Authorization: Bearer <key>" http://127.0.0.1:3001/public/api/v1/leads`. Expected: the workspace's leads. Without the header: 401.
+
+Not verified: behaviour through Caddy; list speed with very many records (the shared list query also counts the total).

@@ -83,13 +83,13 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 | Rule | Value |
 |---|---|
 | Header | `Idempotency-Key`, 1–64 characters `[A-Za-z0-9_-]` (a UUID is recommended). Required where an operation says so (first: `createWorkspace`; later: `convertLead`) |
-| Scope | `USER` scope for pre-membership operations (key unique per user and operation); `MEMBERSHIP` scope inside a workspace |
+| Scope | `USER` scope for pre-membership operations (key unique per user and operation); `MEMBERSHIP` scope inside a workspace; `API_KEY` scope for the public API, per key (D182) |
 | Fingerprint | SHA-256 of the canonical JSON of the validated, normalized input plus path parameters |
 | Stored result | HTTP status and JSON body only (no headers or cookies) |
 | Retention | 24 hours from creation (*settled by this specification, D32*). After purge, the same key runs as new |
 | Replay | Re-check that the caller is still allowed (verified user; active member with the permission), then return the stored result |
 
-**Table `idempotency_keys`:** `id` uuid PK; `workspace_id` uuid null (null only for `USER` scope); `scope_kind` text (`USER`, `MEMBERSHIP`); `scope_id` uuid; `operation` text; `key` text; `fingerprint` char(64); `response_status` smallint; `response_body` jsonb; `created_at`. Unique `(scope_kind, scope_id, operation, key)`. Check: `workspace_id` null exactly when `scope_kind = 'USER'`. RLS: workspace rows by `app.workspace_id`; user rows by `app.user_id`.
+**Table `idempotency_keys`:** `id` uuid PK; `workspace_id` uuid null (null only for `USER` scope); `scope_kind` text (`USER`, `MEMBERSHIP`, `API_KEY`); `scope_id` uuid; `operation` text; `key` text; `fingerprint` char(64); `response_status` smallint; `response_body` jsonb; `created_at`. Unique `(scope_kind, scope_id, operation, key)`. Check: `workspace_id` null exactly when `scope_kind = 'USER'`. RLS: workspace rows by `app.workspace_id`; user rows by `app.user_id`.
 
 **Algorithm.** Inside the command's unit of work: (1) take `pg_advisory_xact_lock` on a hash of scope, operation and key, so concurrent duplicates wait; (2) look up the key: if found with the same fingerprint, return its result after the access re-check; if found with a different fingerprint, fail with 409 `IDEMPOTENCY_CONFLICT`; (3) otherwise run the command and insert the key row with its result in the same transaction. A failed command leaves no key row (AC-TEN-002). A missing required key returns 400 `IDEMPOTENCY_KEY_REQUIRED`.
 

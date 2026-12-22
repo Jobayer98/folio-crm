@@ -3043,3 +3043,19 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 7. **Limit:** 20 active keys stays `[OPEN]` (proposed in the specification). Expired and revoked keys do not count. The billing entitlement `api_keys` applies once billing is built.
 
 **Status.** Accepted.
+
+## D182 · Integrations: public API v1 · 2026-12-23
+
+**Context.** M19-C02 opens leads, contacts and companies to API keys (Integrations REQ-INT-012, BR-INT-014 to 017).
+
+**Choice** (agent, under D84 and D151).
+1. **A thin context, `public-api`,** authenticates the key and calls the owners' own services, so the rules are the same code as for members. The services accept a member or a delegated principal (`Caller`). The key is read again in the same transaction as the work.
+2. **v1 has its own field list.** Members' names, the disqualification reason, conversion links and list totals are left out. Adding a field later is allowed; removing one is not.
+3. **Owners.** A lead may name an active member when the key has `leads.assign`. No permission to assign contacts or companies is delegable, so naming an owner there is 403.
+4. **An update needs read as well,** because it answers with the record.
+5. **Repeats.** Idempotency keys gain the scope `API_KEY` (migration 0063). The stored answer holds the record's data for 24 hours, then the existing purge removes it.
+6. **Limits.** 600 requests a minute per key, and twice that per address, counted before the key is looked at. Both refuse with 503 when Redis is away.
+7. **Compatibility check of our own** instead of oasdiff, which accepts changes that v1 must not make. It compares with `published.json`, and in CI also with the version at the base revision, so editing that file cannot hide a change.
+8. **`[OPEN]`** The notice period before a v2 replaces v1 (proposed 6 months).
+
+**Status.** Accepted.

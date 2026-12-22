@@ -59,6 +59,7 @@ All configuration comes from environment variables validated at start-up by `pac
 | `SMOKE_EMAIL`, `SMOKE_PASSWORD`, `SMOKE_NAME` | Operator command (D48) | Smoke-test account on staging, created once over SSH |
 | `DB_POOL_MAX` per service | API, worker | Sum rule in §5 |
 | `API_RATE_LIMIT_PER_MINUTE` | API | Optional. Requests per user per minute; 300 when not set (D95) |
+| `PUBLIC_API_RATE_LIMIT_PER_MINUTE` | API | Optional. Public API requests per API key per minute; 600 when not set. One address may make twice that (D182) |
 | `ERASURE_WAITING_DAYS` | API | Optional. Days between an erasure request and the start of erasure, 1–365; 30 when not set. `[OPEN]` until the owner sets the waiting period (W10, D150) |
 | `INBOUND_PAYLOAD_DAYS` | API, worker | Optional. Days an inbound delivery's raw body is kept, 1–30; 7 when not set. `[OPEN]` until the owner sets inbound retention (W10) |
 | `EXPORT_MAX_ROWS`, `EXPORT_PER_HOUR`, `EXPORT_RETENTION_DAYS` | API, worker | Optional. Rows one export may hold (100,000), exports one member may start per hour (10), days a stored export is kept (7). `[OPEN]` until the owner sets them (Data transfer BR-DAT-012, D164) |
