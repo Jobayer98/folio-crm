@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { workspaces } from "./tenancy.js";
+import { boolean, check, foreignKey, integer, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Customization-owned tables (Customization §F). Row-level security and the seed of existing workspaces live in the
-// hand-written part of 0041_option_sets.sql.
+// hand-written parts of 0041_option_sets.sql and 0042_custom_fields.sql.
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 const list = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
 
@@ -64,6 +64,69 @@ export const optionSetOptions = pgTable(
     ),
     check("option_set_options_position", sql`${t.position} >= 0`),
     check("option_set_options_version", sql`${t.version} >= 1`),
+  ],
+);
+
+export const customFieldEntities = ["LEAD", "CONTACT", "COMPANY", "DEAL"] as const;
+export const customFieldTypes = ["TEXT", "LONG_TEXT", "NUMBER", "MONEY", "DATE", "BOOLEAN", "SELECT", "MULTI_SELECT", "URL", "EMAIL", "PHONE"] as const;
+/** BR-CFG-003: field keys, as records' `custom_values` and filter descriptors (`custom.<key>`) name them. */
+export const fieldKeyPattern = "^[a-z][a-z0-9_]{0,39}$";
+
+/** A workspace's own field on one entity (BR-CFG-003, BR-CFG-004). Key, type and scale never change. */
+export const customFieldDefinitions = pgTable(
+  "custom_field_definitions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    entity: text("entity", { enum: customFieldEntities }).notNull(),
+    key: text("key").notNull(),
+    label: text("label").notNull(),
+    helpText: text("help_text"),
+    type: text("type", { enum: customFieldTypes }).notNull(),
+    numberScale: smallint("number_scale"),
+    optionSetId: uuid("option_set_id"),
+    required: boolean("required").notNull().default(false),
+    position: integer("position").notNull(),
+    archivedAt: instant("archived_at"),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [
+    unique("custom_field_definitions_tenant_key").on(t.workspaceId, t.id),
+    unique("custom_field_definitions_key").on(t.workspaceId, t.entity, t.key),
+    unique("custom_field_definitions_option_set").on(t.workspaceId, t.optionSetId),
+    uniqueIndex("custom_field_definitions_active_label")
+      .on(t.workspaceId, t.entity, sql`lower(${t.label})`)
+      .where(sql`${t.archivedAt} is null`),
+    foreignKey({
+      name: "custom_field_definitions_option_set_fk",
+      columns: [t.workspaceId, t.optionSetId],
+      foreignColumns: [optionSets.workspaceId, optionSets.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "custom_field_definitions_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("custom_field_definitions_entity", sql`${t.entity} in (${list(customFieldEntities)})`),
+    check("custom_field_definitions_type", sql`${t.type} in (${list(customFieldTypes)})`),
+    check("custom_field_definitions_key_shape", sql`${t.key} ~ '${sql.raw(fieldKeyPattern)}'`),
+    check(
+      "custom_field_definitions_label",
+      sql`char_length(${t.label}) between 1 and 60 and ${t.label} !~ '^[[:space:]]|[[:space:]]$' and ${t.label} !~ '[[:cntrl:]]'`,
+    ),
+    check("custom_field_definitions_help_text", sql`char_length(${t.helpText}) between 1 and 200`),
+    check(
+      "custom_field_definitions_number_scale",
+      sql`(${t.type} = 'NUMBER') = (${t.numberScale} is not null) and (${t.numberScale} is null or ${t.numberScale} between 0 and 6)`,
+    ),
+    check("custom_field_definitions_options", sql`(${t.type} in ('SELECT', 'MULTI_SELECT')) = (${t.optionSetId} is not null)`),
+    check("custom_field_definitions_position", sql`${t.position} >= 0`),
+    check("custom_field_definitions_version", sql`${t.version} >= 1`),
   ],
 );
 

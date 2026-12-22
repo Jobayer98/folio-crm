@@ -295,6 +295,13 @@
       "when": 1797896685045,
       "tag": "0041_option_sets",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797898676887,
+      "tag": "0042_custom_fields",
+      "breakpoints": true
     }
   ]
 }
