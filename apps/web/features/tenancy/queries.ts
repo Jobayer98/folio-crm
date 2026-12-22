@@ -1,6 +1,6 @@
 "use client";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { tenancyApi, type Schema, type Workspace } from "./api";
+import { tenancyApi, type Reassignment, type Schema, type Workspace } from "./api";
 import { takeWorkspaceList } from "./entry";
 import { useSession } from "./session";
 
@@ -14,7 +14,12 @@ export const keys = {
   members: (userId: string, id: string) => ["identity", userId, "workspace", id, "members"] as const,
   invitations: (userId: string, id: string) => ["identity", userId, "workspace", id, "invitations"] as const,
   teams: (userId: string, id: string) => ["identity", userId, "workspace", id, "teams"] as const,
+  reassignments: (userId: string, id: string) => ["identity", userId, "workspace", id, "reassignments"] as const,
 };
+
+/** Polling while a reassignment moves records: a batch of 200 takes about a second. */
+const POLL_MS = 1500;
+const moving = (job: Reassignment | undefined) => job?.status === "QUEUED" || job?.status === "RUNNING";
 
 export function useWorkspaces() {
   const { identity } = useSession();
@@ -122,4 +127,48 @@ export function useTenancyCommand<I, O>(id: string, run: (input: I) => Promise<O
   const reload = () =>
     Promise.all(refresh.map((name) => client.invalidateQueries({ queryKey: keys[name](identity.id, id) })));
   return useMutation({ mutationFn: run, onSettled: reload });
+}
+
+/** Recent reassignments, newest first; refreshed while one of them is still moving records. */
+export function useReassignments(id: string) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: [...keys.reassignments(identity.id, id), "list"],
+    queryFn: ({ pageParam, signal }) => tenancyApi.listReassignments(id, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    refetchInterval: (query) => (query.state.data?.pages.some((page) => page.data.some(moving)) ? POLL_MS * 2 : false),
+  });
+}
+
+/** One reassignment, refreshed until it ends; nothing is fetched without a job ID. */
+export function useReassignment(id: string, jobId: string | null) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...keys.reassignments(identity.id, id), "job", jobId ?? ""],
+    queryFn: ({ signal }) => tenancyApi.getReassignment(id, jobId as string, signal),
+    enabled: Boolean(jobId),
+    refetchInterval: (query) => (moving(query.state.data) ? POLL_MS : false),
+  });
+}
+
+/** What a reassignment from `source` would move now. Read-only on the server, so it is a query, not a command. */
+export function useReassignmentPreview(id: string, source: string, openOnly: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...keys.reassignments(identity.id, id), "preview", source, openOnly],
+    queryFn: ({ signal }) => tenancyApi.previewReassignment(id, { sourceMembershipId: source, openOnly }, signal),
+    enabled: Boolean(source),
+  });
+}
+
+/** Starts, cancels or resumes a reassignment; the job, the list, the previews and the members refresh after. */
+export function useReassignmentCommand<I>(id: string, run: (input: I) => Promise<Reassignment>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (job) => client.setQueryData([...keys.reassignments(identity.id, id), "job", job.id], job),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.reassignments(identity.id, id) }),
+  });
 }

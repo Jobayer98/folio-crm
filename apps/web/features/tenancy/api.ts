@@ -11,6 +11,9 @@ export type Member = Schema["Member"];
 export type Invitation = Schema["Invitation"];
 export type Team = Schema["Team"];
 export type TeamMember = Schema["TeamMember"];
+export type Reassignment = Schema["ReassignmentJob"];
+export type ReassignmentPreview = Schema["ReassignmentPreview"];
+export type ReassignEntity = Reassignment["counts"][number]["entity"];
 
 const messages: Record<string, string> = {
   INVALID_INPUT: "Check the highlighted fields and try again.",
@@ -38,6 +41,9 @@ const messages: Record<string, string> = {
   ALREADY_REQUESTED: "Erasure of this workspace is already requested.",
   NOT_REQUESTED: "This workspace is not awaiting erasure. The list has been refreshed.",
   ERASURE_STARTED: "Erasure has started and can no longer be cancelled.",
+  TARGET_NOT_ALLOWED: "Choose an active member, other than the one whose records move, who you may assign records to.",
+  JOB_RUNNING: "This member's records are already being moved. Wait for that to finish.",
+  INVALID_TRANSITION: "This reassignment already changed. Its latest progress is shown.",
 };
 
 /** A failed API call with the server's error code, field errors and request reference. */
@@ -216,4 +222,27 @@ export const tenancyApi = {
     }).then((r) => r.data),
   removeTeamMember: (id: string, teamId: string, membershipId: string) =>
     request<void>(`/api/v1/workspaces/${id}/teams/${teamId}/members/${membershipId}`, { method: "DELETE" }),
+  previewReassignment: (id: string, input: Schema["PreviewReassignmentInput"], signal?: AbortSignal) =>
+    request<Schema["ReassignmentPreviewResponse"]>(`/api/v1/workspaces/${id}/reassignments/preview`, { method: "POST", body: input, signal }).then(
+      (r) => r.data,
+    ),
+  createReassignment: (id: string, input: Schema["CreateReassignmentInput"]) =>
+    request<Schema["ReassignmentResponse"]>(`/api/v1/workspaces/${id}/reassignments`, { method: "POST", body: input }).then((r) => r.data),
+  listReassignments: (id: string, cursor: string | null, signal?: AbortSignal) =>
+    request<Schema["ReassignmentListResponse"]>(
+      `/api/v1/workspaces/${id}/reassignments?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      { signal },
+    ),
+  getReassignment: (id: string, jobId: string, signal?: AbortSignal) =>
+    request<Schema["ReassignmentResponse"]>(`/api/v1/workspaces/${id}/reassignments/${jobId}`, { signal }).then((r) => r.data),
+  cancelReassignment: (id: string, jobId: string, expectedVersion: number) =>
+    request<Schema["ReassignmentResponse"]>(`/api/v1/workspaces/${id}/reassignments/${jobId}/cancel`, {
+      method: "POST",
+      body: { expectedVersion },
+    }).then((r) => r.data),
+  resumeReassignment: (id: string, jobId: string, expectedVersion: number) =>
+    request<Schema["ReassignmentResponse"]>(`/api/v1/workspaces/${id}/reassignments/${jobId}/resume`, {
+      method: "POST",
+      body: { expectedVersion },
+    }).then((r) => r.data),
 };

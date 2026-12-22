@@ -1,6 +1,7 @@
 "use client";
 import type { WorkspaceRole } from "@folio/contracts/tenancy";
 import { Ellipsis, UserPlus } from "lucide-react";
+import Link from "next/link";
 import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
@@ -62,6 +63,17 @@ export function MembersSettings() {
     return map;
   }, [teams.data]);
   const rows = members.data?.pages.flatMap((page) => page.data) ?? [];
+  // Whose records the caller may move: anyone for an Owner or Admin, a Manager's own teams. The server decides regardless.
+  const reassignable = useMemo(() => {
+    if (!me?.permissions.includes("members.reassign")) return new Set<string>();
+    if (me.role === "OWNER" || me.role === "ADMIN") return null;
+    const ids = new Set<string>([me.membershipId]);
+    for (const team of teams.data ?? []) {
+      if (!team.members.some((m) => m.membershipId === me.membershipId && m.isManager)) continue;
+      for (const m of team.members) ids.add(m.membershipId);
+    }
+    return ids;
+  }, [me, teams.data]);
 
   return (
     <div className="grid min-w-0 gap-8">
@@ -124,6 +136,7 @@ export function MembersSettings() {
                     me={me}
                     withEmail={withEmail}
                     teams={teamNames.get(member.membershipId) ?? []}
+                    reassignable={reassignable === null || reassignable.has(member.membershipId)}
                     onDone={setToast}
                   />
                 ))}
@@ -159,12 +172,14 @@ function MemberRow({
   me,
   withEmail,
   teams,
+  reassignable,
   onDone,
 }: {
   member: Member;
   me: Me;
   withEmail: boolean;
   teams: string[];
+  reassignable: boolean;
   onDone: (message: string) => void;
 }) {
   const workspaceId = useWorkspaceId();
@@ -194,7 +209,7 @@ function MemberRow({
         {teams.length ? teams.join(", ") : <span className="text-ink-subtle">None</span>}
       </td>
       <td className="px-2 py-2 max-md:col-start-2 max-md:row-start-1 max-md:p-0">
-        {(roles.length > 0 || deactivatable) && (
+        {(roles.length > 0 || deactivatable || reassignable) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button ref={trigger} variant="ghost" size="icon" className="size-9" aria-label={`Actions for ${member.name}`}>
@@ -203,6 +218,11 @@ function MemberRow({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {roles.length > 0 && <DropdownMenuItem onSelect={() => setDialog("role")}>Change role…</DropdownMenuItem>}
+              {reassignable && (
+                <DropdownMenuItem asChild>
+                  <Link href={`/w/${workspaceId}/settings/members/reassign?from=${member.membershipId}`}>Reassign records…</Link>
+                </DropdownMenuItem>
+              )}
               {deactivatable && (
                 <DropdownMenuItem className="text-danger" onSelect={() => setDialog("deactivate")}>
                   Deactivate…
