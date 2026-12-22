@@ -82,9 +82,9 @@ export class OptionSetsController {
   async update(@Req() req: Request): Promise<OptionSetResponse> {
     noQuery(req);
     const setId = pathId(req, "setId", "option set");
-    const key = pathKey(req);
     const input = updateOptionInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
+    const key = pathKey(req);
     return { data: await this.sets.update(actorOf(req), setId, key, input.data.expectedVersion, input.data.label) };
   }
 
@@ -121,9 +121,9 @@ export class OptionSetsController {
   private move(req: Request, action: "archive" | "restore") {
     noQuery(req);
     const setId = pathId(req, "setId", "option set");
-    const key = pathKey(req);
     const input = optionVersionInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
+    const key = pathKey(req);
     return this.sets[action](actorOf(req), setId, key, input.data.expectedVersion);
   }
 }

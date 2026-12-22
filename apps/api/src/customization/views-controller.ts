@@ -102,10 +102,10 @@ export class SavedViewsController {
   @errors(400, 401, 403, 404, 413, 429, 503)
   async setDefault(@Req() req: Request): Promise<DefaultViewResponse> {
     noQuery(req);
-    const entity = customFieldEntities.find((value) => value === req.params.entity);
-    if (!entity) throw notFound();
     const input = setDefaultViewInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
+    const entity = customFieldEntities.find((value) => value === req.params.entity);
+    if (!entity) throw notFound();
     return { data: await this.views.setDefault(actorOf(req), entity, input.data.savedViewId?.toLowerCase() ?? null) };
   }
 }
