@@ -37,6 +37,7 @@ export function ContactActionDialogs({
   onClose,
   onDone,
   returnFocusTo,
+  onMerge,
 }: {
   workspaceId: string;
   contact: Contact | null;
@@ -44,6 +45,8 @@ export function ContactActionDialogs({
   onClose: () => void;
   onDone: (message: string, contact?: Contact) => void;
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** Merge this contact with a look-alike the edit form found. */
+  onMerge?: ((otherId: string) => void) | undefined;
 }) {
   const archive = useContactCommand(workspaceId, async (target: Contact) => {
     await contactsApi.archive(workspaceId, target.id, target.version);
@@ -73,6 +76,7 @@ export function ContactActionDialogs({
         open={action === "edit"}
         onOpenChange={(open) => !open && onClose()}
         onSaved={(saved) => onDone("Contact saved.", saved)}
+        onMerge={onMerge}
       />
       <ReassignDialog<Contact>
         workspaceId={workspaceId}

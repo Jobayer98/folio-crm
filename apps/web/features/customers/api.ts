@@ -192,3 +192,34 @@ export const hintsApi = {
       signal,
     }).then((r) => r.data),
 };
+
+export type MergeJob = Schema["MergeJob"];
+export type ContactMergePreview = Schema["ContactMergePreview"];
+export type CompanyMergePreview = Schema["CompanyMergePreview"];
+export type MergeEntity = MergeJob["entity"];
+export type MergeSide = "SURVIVOR" | "LOSER";
+export interface MergeBody {
+  survivorId: string;
+  loserId: string;
+  resolution: Record<string, MergeSide>;
+  expectedVersions: { survivor: number; loser: number };
+}
+
+const mergePath = (workspaceId: string, entity: MergeEntity) =>
+  `/api/v1/workspaces/${workspaceId}/${entity === "CONTACT" ? "contacts" : "companies"}/merge`;
+
+/** Merge of two contacts or two companies (Customers BR-CUS-022 to BR-CUS-026). */
+export const mergeApi = {
+  preview: (workspaceId: string, entity: MergeEntity, input: { survivorId: string; loserId: string }, signal?: AbortSignal) =>
+    request<Schema["ContactMergePreviewResponse"] | Schema["CompanyMergePreviewResponse"]>(`${mergePath(workspaceId, entity)}/preview`, {
+      method: "POST",
+      body: input,
+      signal,
+    }).then((r) => r.data),
+  merge: (workspaceId: string, entity: MergeEntity, body: MergeBody, idempotencyKey: string) =>
+    request<Schema["MergeJobResponse"]>(mergePath(workspaceId, entity), { method: "POST", body, idempotencyKey }).then((r) => r.data),
+  get: (workspaceId: string, jobId: string, signal?: AbortSignal) =>
+    request<Schema["MergeJobResponse"]>(`/api/v1/workspaces/${workspaceId}/merges/${jobId}`, { signal }).then((r) => r.data),
+  undo: (workspaceId: string, jobId: string) =>
+    request<Schema["MergeJobResponse"]>(`/api/v1/workspaces/${workspaceId}/merges/${jobId}/undo`, { method: "POST" }).then((r) => r.data),
+};

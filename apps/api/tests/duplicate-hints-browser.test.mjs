@@ -89,7 +89,9 @@ test("TC-CUS-007, TC-LEA-008 duplicate hints in the contact, company and lead fo
     assert.equal(await link.getAttribute("href"), `/w/${ws.id}/contacts/${sam}`);
     await panel.getByText("Northwind Traders").waitFor();
     await panel.getByText("Email matches").waitFor();
-    await panel.getByText("You can still save. Folio never merges records.").waitFor();
+    await panel.getByText("You can still save.", { exact: true }).waitFor();
+    // A record that does not exist yet has nothing to merge.
+    assert.equal(await panel.getByRole("button", { name: /^Merge with/ }).count(), 0);
     await snap(page, "hints-contact-1440");
     // AC-CUS-022: a national number read in the chosen region (the workspace default, GB) matches the E.164 contact.
     await form.getByLabel("Email").fill("");

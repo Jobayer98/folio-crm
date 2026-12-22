@@ -44,6 +44,11 @@ const messages: Record<string, string> = {
   TARGET_NOT_ALLOWED: "Choose an active member, other than the one whose records move, who you may assign records to.",
   JOB_RUNNING: "This member's records are already being moved. Wait for that to finish.",
   INVALID_TRANSITION: "This reassignment already changed. Its latest progress is shown.",
+  MERGE_NOT_ALLOWED: "These records can't be merged: both must be active and not part of another merge.",
+  MERGE_UNDO_CONFLICT: "Something involved in this merge changed since, so it can't be undone automatically.",
+  UNDO_EXPIRED: "This merge can no longer be undone.",
+  MERGED: "This record was merged into another. Undo the merge to bring it back.",
+  EMAIL_IN_USE: "Another active contact already uses this email address.",
 };
 
 /** A failed API call with the server's error code, field errors and request reference. */

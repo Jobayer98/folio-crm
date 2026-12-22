@@ -5,6 +5,10 @@ import { useSession } from "../tenancy/public";
 import {
   companiesApi,
   contactsApi,
+  mergeApi,
+  type MergeBody,
+  type MergeEntity,
+  type MergeJob,
   searchCompanies,
   searchContacts,
   type Company,
@@ -188,4 +192,53 @@ export function useDuplicateHints<I, R>(
   });
   if (input === null || settled === null || query.isError) return [];
   return query.data ?? [];
+}
+
+/** Both records and what would move, for the chosen survivor and loser; nothing is fetched until both are known. */
+export function useMergePreview(workspaceId: string, entity: MergeEntity, survivorId: string, loserId: string) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...scope(identity.id, workspaceId), "merges", "preview", entity, survivorId, loserId],
+    queryFn: ({ signal }) => mergeApi.preview(workspaceId, entity, { survivorId, loserId }, signal),
+    enabled: Boolean(survivorId && loserId && survivorId !== loserId),
+    // A refusal (409, 404) is the answer, not a passing failure.
+    retry: false,
+  });
+}
+
+/** One merge, refreshed while references move. When it ends, everything shown for the workspace is read again. */
+export function useMerge(workspaceId: string, jobId: string | null) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: [...scope(identity.id, workspaceId), "merges", "job", jobId ?? ""],
+    queryFn: ({ signal }) => mergeApi.get(workspaceId, jobId as string, signal),
+    enabled: Boolean(jobId),
+    refetchInterval: (q) => (q.state.data?.status === "RUNNING" ? 1500 : false),
+  });
+  const status = query.data?.status;
+  useEffect(() => {
+    if (status === "COMPLETED") void client.invalidateQueries({ queryKey: scope(identity.id, workspaceId), predicate: (q) => q.queryKey[4] !== "merges" });
+  }, [status, client, identity.id, workspaceId]);
+  return query;
+}
+
+/** Starts a merge with one idempotency key per dialog, or undoes one; the job is cached and the workspace re-read. */
+export function useMergeCommands(workspaceId: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  const remember = (job: MergeJob) => client.setQueryData([...scope(identity.id, workspaceId), "merges", "job", job.id], job);
+  return {
+    merge: useMutation({
+      mutationFn: ({ entity, body, key }: { entity: MergeEntity; body: MergeBody; key: string }) => mergeApi.merge(workspaceId, entity, body, key),
+      onSuccess: remember,
+    }),
+    undo: useMutation({
+      mutationFn: (jobId: string) => mergeApi.undo(workspaceId, jobId),
+      onSuccess: (job) => {
+        remember(job);
+        void client.invalidateQueries({ queryKey: scope(identity.id, workspaceId), predicate: (q) => q.queryKey[4] !== "merges" });
+      },
+    }),
+  };
 }

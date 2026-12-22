@@ -36,6 +36,7 @@ export function CompanyActionDialogs({
   onClose,
   onDone,
   returnFocusTo,
+  onMerge,
 }: {
   workspaceId: string;
   company: Company | null;
@@ -43,6 +44,8 @@ export function CompanyActionDialogs({
   onClose: () => void;
   onDone: (message: string, company?: Company) => void;
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** Merge this company with a look-alike the edit form found. */
+  onMerge?: ((otherId: string) => void) | undefined;
 }) {
   const archive = useCompanyCommand(workspaceId, async (target: Company) => {
     await companiesApi.archive(workspaceId, target.id, target.version);
@@ -70,6 +73,7 @@ export function CompanyActionDialogs({
         open={action === "edit"}
         onOpenChange={(open) => !open && onClose()}
         onSaved={(saved) => onDone("Company saved.", saved)}
+        onMerge={onMerge}
       />
       <ReassignDialog<Company>
         workspaceId={workspaceId}

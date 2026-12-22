@@ -2,6 +2,7 @@
 import { contactFieldRules, hintDomain, normalizePhone } from "@folio/contracts/customers";
 import { ExternalLink, TriangleAlert } from "lucide-react";
 import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
 import { hintsApi, type CompanyHintInput, type PersonHintInput } from "./api";
 import { useDuplicateHints } from "./queries";
 
@@ -67,11 +68,14 @@ export function DuplicateHintPanel({
   title,
   note,
   hints,
+  onMerge,
 }: {
   id: string;
   title: string;
   note: string;
   hints: readonly DuplicateHint[];
+  /** Offered only when editing a record the viewer may merge; the caller opens the merge dialog. */
+  onMerge?: ((hintId: string) => void) | undefined;
 }) {
   return (
     <div id={id} role="status" aria-live="polite" className="min-w-0">
@@ -103,7 +107,14 @@ export function DuplicateHintPanel({
                   </a>
                   {hint.detail && <span className="text-ink-muted"> · {hint.detail}</span>}
                 </span>
-                <Badge>{hint.reason}</Badge>
+                <span className="flex items-center gap-2">
+                  <Badge>{hint.reason}</Badge>
+                  {onMerge && (
+                    <Button size="sm" variant="ghost" aria-label={`Merge with ${hint.name}`} onClick={() => onMerge(hint.id)}>
+                      Merge…
+                    </Button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
@@ -115,13 +126,22 @@ export function DuplicateHintPanel({
 }
 
 /** Possible duplicate contacts for the contact form. */
-export function ContactHints({ workspaceId, input }: { workspaceId: string; input: PersonHintInput | null }) {
+export function ContactHints({
+  workspaceId,
+  input,
+  onMerge,
+}: {
+  workspaceId: string;
+  input: PersonHintInput | null;
+  onMerge?: ((contactId: string) => void) | undefined;
+}) {
   const matches = useDuplicateHints(workspaceId, "contacts", input, hintsApi.contacts);
   return (
     <DuplicateHintPanel
       id="contact-duplicates"
       title="This person may already exist"
-      note="You can still save. Folio never merges records."
+      note={onMerge ? "You can still save, or merge the two contacts." : "You can still save."}
+      onMerge={onMerge}
       hints={matches.map((match) => ({
         id: match.id,
         href: `/w/${workspaceId}/contacts/${match.id}`,
@@ -134,13 +154,22 @@ export function ContactHints({ workspaceId, input }: { workspaceId: string; inpu
 }
 
 /** Similar companies for the company form. */
-export function CompanyHints({ workspaceId, input }: { workspaceId: string; input: CompanyHintInput | null }) {
+export function CompanyHints({
+  workspaceId,
+  input,
+  onMerge,
+}: {
+  workspaceId: string;
+  input: CompanyHintInput | null;
+  onMerge?: ((companyId: string) => void) | undefined;
+}) {
   const matches = useDuplicateHints(workspaceId, "companies", input, hintsApi.companies);
   return (
     <DuplicateHintPanel
       id="company-duplicates"
       title="Similar companies"
-      note="You can still save. Folio never merges records."
+      note={onMerge ? "You can still save, or merge the two companies." : "You can still save."}
+      onMerge={onMerge}
       hints={matches.map((match) => ({
         id: match.id,
         href: `/w/${workspaceId}/companies/${match.id}`,

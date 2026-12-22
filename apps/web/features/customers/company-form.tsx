@@ -65,12 +65,15 @@ export function CompanyFormDialog({
   open,
   onOpenChange,
   onSaved,
+  onMerge,
 }: {
   workspaceId: string;
   company?: Company | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (company: Company, created: boolean) => void;
+  /** When editing and the viewer may merge: offer "Merge…" on each look-alike; the form's edits are dropped. */
+  onMerge?: ((otherId: string) => void) | undefined;
 }) {
   const settings = useWorkspaceSettings(workspaceId);
   const owners = useOwnerOptions(workspaceId);
@@ -273,7 +276,7 @@ export function CompanyFormDialog({
                 error={errors.website?.message}
               />
             </div>
-            <CompanyHints workspaceId={workspaceId} input={hintInput} />
+            <CompanyHints workspaceId={workspaceId} input={hintInput} onMerge={company ? onMerge : undefined} />
             <FormField
               id="company-industry"
               label="Industry"

@@ -27,6 +27,7 @@ import type { Company } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
 import { CompanyContacts, ContactRowsSkeleton } from "./company-contacts";
 import { useCompany, useCompanyContacts } from "./queries";
+import { MergeBanner, MergeDialog, MergedFromNotice, useMergedRedirect } from "./merge-dialog";
 import { ButtonSkeleton, FactsSkeleton, RecordHeaderSkeleton } from "../../components/shared/skeletons";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -51,6 +52,9 @@ export function CompanyDetail() {
   const dismiss = useCallback(() => setToast(null), []);
   const [action, setAction] = useState<CompanyAction | null>(null);
   const more = useRef<HTMLButtonElement | null>(null);
+  const [merging, setMerging] = useState(false);
+  const [mergeWith, setMergeWith] = useState<string>();
+  useMergedRedirect(workspaceId, "companies", company.data?.mergedIntoId);
 
   // A company created from the list arrives with ?created=1: confirm it once, then drop the flag from the URL.
   useEffect(() => {
@@ -87,7 +91,8 @@ export function CompanyDetail() {
       </div>
     );
   }
-  if (!company.data || !membership.data) {
+  // A merged record is never shown: the page is on its way to the record it was merged into.
+  if (!company.data || !membership.data || company.data.mergedIntoId) {
     return (
       <div className="grid max-w-record grid-cols-1 gap-6" aria-busy="true">
         <LoadingStatus label="Loading company" />
@@ -101,6 +106,7 @@ export function CompanyDetail() {
   const me = membership.data;
   const actions = companyActions(me.permissions, data);
   const menuActions = actions.filter((a) => a === "reassign" || a === "archive");
+  const canMerge = me.permissions.includes("companies.merge") && !data.archivedAt;
   const owner = data.ownerName
     ? `${data.ownerName}${data.ownerMembershipId === me.membershipId ? " (you)" : ""}`
     : "Unassigned";
@@ -109,6 +115,8 @@ export function CompanyDetail() {
     <div className="grid max-w-record min-w-0 gap-6">
       {back}
       {failure === "refresh" && <RefreshFailure requestId={failureReference(company.error)} onRetry={() => void company.refetch()} />}
+      <MergedFromNotice noun="company" />
+      <MergeBanner workspaceId={workspaceId} onDone={setToast} />
       {data.archivedAt && (
         <div
           role="status"
@@ -142,7 +150,7 @@ export function CompanyDetail() {
         </div>
         <div className="flex shrink-0 gap-2">
           {actions.includes("edit") && <Button onClick={() => setAction("edit")}>Edit</Button>}
-          {menuActions.length > 0 && (
+          {(menuActions.length > 0 || canMerge) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button ref={more} size="icon" aria-label={`More actions for ${data.name}`}>
@@ -150,6 +158,7 @@ export function CompanyDetail() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                {canMerge && <DropdownMenuItem onSelect={() => setMerging(true)}>Merge…</DropdownMenuItem>}
                 {menuActions.includes("reassign") && (
                   <DropdownMenuItem onSelect={() => setAction("reassign")}>Reassign…</DropdownMenuItem>
                 )}
@@ -230,7 +239,30 @@ export function CompanyDetail() {
           setToast(message);
           if (!saved) void company.refetch();
         }}
+        onMerge={
+          canMerge
+            ? (otherId) => {
+                setAction(null);
+                setMergeWith(otherId);
+                setMerging(true);
+              }
+            : undefined
+        }
       />
+      {canMerge && merging && (
+        <MergeDialog
+          workspaceId={workspaceId}
+          entity="COMPANY"
+          record={data}
+          open={merging}
+          onClose={() => {
+            setMerging(false);
+            setMergeWith(undefined);
+          }}
+          returnFocusTo={more}
+          initialOtherId={mergeWith}
+        />
+      )}
       <Toast message={toast} onDismiss={dismiss} />
     </div>
   );

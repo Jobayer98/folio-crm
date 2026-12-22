@@ -87,6 +87,7 @@ export function ContactFormDialog({
   open,
   onOpenChange,
   onSaved,
+  onMerge,
 }: {
   workspaceId: string;
   contact?: Contact | undefined;
@@ -95,6 +96,8 @@ export function ContactFormDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (contact: Contact, created: boolean) => void;
+  /** When editing and the viewer may merge: offer "Merge…" on each look-alike; the form's edits are dropped. */
+  onMerge?: ((otherId: string) => void) | undefined;
 }) {
   const settings = useWorkspaceSettings(workspaceId);
   const owners = useOwnerOptions(workspaceId);
@@ -338,7 +341,7 @@ export function ContactFormDialog({
                 )}
               />
             </ContactMethodGroup>
-            <ContactHints workspaceId={workspaceId} input={hintInput} />
+            <ContactHints workspaceId={workspaceId} input={hintInput} onMerge={editing ? onMerge : undefined} />
             <FormField
               id="contact-job-title"
               label="Job title"
