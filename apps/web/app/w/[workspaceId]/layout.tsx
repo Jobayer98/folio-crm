@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
 import { GlobalSearch } from "../../../features/analytics/public";
+import { NotificationBell } from "../../../features/notifications/public";
 import { AppShell } from "../../../features/tenancy/app-shell";
 
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
-  return <AppShell search={<GlobalSearch />}>{children}</AppShell>;
+  return (
+    <AppShell search={<GlobalSearch />} actions={<NotificationBell />}>
+      {children}
+    </AppShell>
+  );
 }

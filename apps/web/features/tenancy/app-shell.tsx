@@ -124,6 +124,9 @@ const navigation: readonly NavGroup[] = [
 
 const items = navigation.flatMap((group) => group.items);
 
+/** Pages reached from the header rather than the sidebar, named in the breadcrumb. */
+const pagesOutsideNavigation: Record<string, string> = { "/notifications": "Notifications" };
+
 /** The group and section that own a path below the workspace (`""` for Home), and the sub-page within it. */
 function locate(rest: string) {
   const item = items.find((entry) => (entry.href === "" ? rest === "" : rest === entry.href || rest.startsWith(`${entry.href}/`)));
@@ -298,7 +301,7 @@ function Breadcrumb({ pathname, workspaceId }: { pathname: string; workspaceId: 
   const rest = pathname.slice(`/w/${workspaceId}`.length);
   const { group, item, page, parent } = locate(rest);
   const trail: Crumb[] = [];
-  if (!item) trail.push({ label: "Folio" });
+  if (!item) trail.push({ label: pagesOutsideNavigation[rest] ?? "Folio" });
   else {
     if (group && group.id !== "workspace") trail.push({ label: group.label, group: true });
     trail.push({ label: item.label, href: rest === item.href ? undefined : `/w/${workspaceId}${item.href}` });
@@ -366,8 +369,11 @@ function useCollapsedPreference() {
   return [collapsed, toggle] as const;
 }
 
-/** Authenticated shell for one workspace: sidebar, header with the given search, user menu and mobile drawer. */
-export function AppShell({ search, children }: { search?: ReactNode; children: ReactNode }) {
+/**
+ * Authenticated shell for one workspace: sidebar, header with the given search and actions, user menu and mobile drawer.
+ * One signal stream serves the header and the page.
+ */
+export function AppShell({ search, actions, children }: { search?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();
   const client = useQueryClient();
@@ -438,72 +444,77 @@ export function AppShell({ search, children }: { search?: ReactNode; children: R
 
   return (
     <TooltipProvider>
-      <div
-        className={cn(
-          "min-h-svh bg-surface text-sm text-ink md:grid",
-          animated && "transition-[grid-template-columns] duration-(--motion-slow) ease-standard motion-reduce:transition-none",
-          collapsed ? "md:grid-cols-[var(--sidebar-collapsed)_minmax(0,1fr)]" : "md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]",
-        )}
-      >
-        <aside
-          aria-label="Sidebar"
-          className="sticky top-0 hidden h-svh flex-col overflow-x-hidden border-r border-border-subtle bg-surface-subtle md:flex"
+      <SignalsProvider workspaceId={workspaceId}>
+        <div
+          className={cn(
+            "min-h-svh bg-surface text-sm text-ink md:grid",
+            animated && "transition-[grid-template-columns] duration-(--motion-slow) ease-standard motion-reduce:transition-none",
+            collapsed ? "md:grid-cols-[var(--sidebar-collapsed)_minmax(0,1fr)]" : "md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]",
+          )}
         >
-          {sidebar(false)}
-          <div className="shrink-0 border-t border-border-subtle p-3">
-            <Tooltip label="Expand sidebar" disabled={!collapsed}>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full justify-start gap-3 px-3 text-sm"
-                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                aria-expanded={!collapsed}
-                onClick={() => {
-                  setAnimated(true);
-                  toggleCollapsed();
-                }}
-              >
-                {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
-                <SidebarLabel hidden={collapsed}>Collapse</SidebarLabel>
-              </Button>
-            </Tooltip>
-          </div>
-        </aside>
-        <div className="flex min-w-0 flex-col">
-          <header className="sticky top-0 z-sticky flex h-header items-center gap-3 border-b border-border-subtle bg-surface px-4 md:px-6 lg:px-8">
-            <Sheet open={drawer} onOpenChange={setDrawer}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="-ml-2 md:hidden" aria-label="Open navigation">
-                  <Menu aria-hidden="true" />
+          <aside
+            aria-label="Sidebar"
+            className="sticky top-0 hidden h-svh flex-col overflow-x-hidden border-r border-border-subtle bg-surface-subtle md:flex"
+          >
+            {sidebar(false)}
+            <div className="shrink-0 border-t border-border-subtle p-3">
+              <Tooltip label="Expand sidebar" disabled={!collapsed}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start gap-3 px-3 text-sm"
+                  aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  aria-expanded={!collapsed}
+                  onClick={() => {
+                    setAnimated(true);
+                    toggleCollapsed();
+                  }}
+                >
+                  {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+                  <SidebarLabel hidden={collapsed}>Collapse</SidebarLabel>
                 </Button>
-              </SheetTrigger>
-              <SheetContent>
-                <SheetTitle className="sr-only">Navigation</SheetTitle>
-                <div className="flex min-h-0 flex-1 flex-col gap-2 pt-12">{sidebar(true)}</div>
-              </SheetContent>
-            </Sheet>
-            <Breadcrumb pathname={pathname} workspaceId={workspaceId} />
-            <div inert={switching}>{search}</div>
-            <UserMenu />
-          </header>
-          <main className="min-w-0 flex-1 px-4 pt-6 pb-12 md:px-6 lg:px-8 lg:pt-7">
-            {failureScope(membership) === "refresh" && (
-              <RefreshFailure requestId={failureReference(membership.error)} onRetry={() => void membership.refetch()} />
-            )}
-            {failureScope(membership) === "load" ? (
-              <ErrorState
-                message={failureMessage(membership.error)}
-                requestId={membership.error instanceof ApiFailure ? membership.error.requestId : undefined}
-                onRetry={() => void membership.refetch()}
-              />
-            ) : (
-              <SignalsProvider workspaceId={workspaceId}>
+              </Tooltip>
+            </div>
+          </aside>
+          <div className="flex min-w-0 flex-col">
+            <header className="sticky top-0 z-sticky flex h-header items-center gap-3 border-b border-border-subtle bg-surface px-4 md:px-6 lg:px-8">
+              <Sheet open={drawer} onOpenChange={setDrawer}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon" className="-ml-2 md:hidden" aria-label="Open navigation">
+                    <Menu aria-hidden="true" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent>
+                  <SheetTitle className="sr-only">Navigation</SheetTitle>
+                  <div className="flex min-h-0 flex-1 flex-col gap-2 pt-12">{sidebar(true)}</div>
+                </SheetContent>
+              </Sheet>
+              <Breadcrumb pathname={pathname} workspaceId={workspaceId} />
+              <div inert={switching}>{search}</div>
+              {actions && (
+                <div inert={switching} className="flex items-center gap-1">
+                  {actions}
+                </div>
+              )}
+              <UserMenu />
+            </header>
+            <main className="min-w-0 flex-1 px-4 pt-6 pb-12 md:px-6 lg:px-8 lg:pt-7">
+              {failureScope(membership) === "refresh" && (
+                <RefreshFailure requestId={failureReference(membership.error)} onRetry={() => void membership.refetch()} />
+              )}
+              {failureScope(membership) === "load" ? (
+                <ErrorState
+                  message={failureMessage(membership.error)}
+                  requestId={membership.error instanceof ApiFailure ? membership.error.requestId : undefined}
+                  onRetry={() => void membership.refetch()}
+                />
+              ) : (
                 <div key={workspaceId}>{children}</div>
-              </SignalsProvider>
-            )}
-          </main>
+              )}
+            </main>
+          </div>
         </div>
-      </div>
+      </SignalsProvider>
     </TooltipProvider>
   );
 }
