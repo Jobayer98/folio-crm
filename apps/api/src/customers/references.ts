@@ -43,6 +43,24 @@ export async function summaries(tx: Transaction, actor: ActorContext, ids: Custo
   return { companies: companyMap, contacts: contactMap };
 }
 
+/**
+ * The IDs of the contacts and of the companies the actor can see, archived ones included, as subqueries for another
+ * context's `IN` condition in the same unit of work. The visibility rule stays here; callers never read the tables.
+ */
+export async function visibleCustomerIds(tx: Transaction, actor: ActorContext) {
+  const [contactScope, companyScope] = [await recordScope(tx, actor, "contacts.read"), await recordScope(tx, actor, "companies.read")];
+  return {
+    contactIds: tx
+      .select({ id: contacts.id })
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, actor.workspaceId), contactScope.condition(contacts.ownerMembershipId, contacts.id))),
+    companyIds: tx
+      .select({ id: companies.id })
+      .from(companies)
+      .where(and(eq(companies.workspaceId, actor.workspaceId), companyScope.condition(companies.ownerMembershipId, companies.id))),
+  };
+}
+
 /** Not found (404) unless every ID exists in the workspace and is visible to the actor. */
 export async function assertVisible(tx: Transaction, actor: ActorContext, ids: CustomerIds) {
   const found = await summaries(tx, actor, ids);

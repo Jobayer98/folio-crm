@@ -60,6 +60,18 @@ export async function convertedLeadsFor(tx: Transaction, actor: ActorContext, in
 }
 
 /** A lead as another context may show it (`summaries`). */
+/**
+ * The IDs of the leads the actor can see, archived ones included, as a subquery for another context's `IN` condition
+ * in the same unit of work. The visibility rule stays here; callers never read the table. Wrapped in an object: a
+ * query returned bare from an async function would run.
+ */
+export async function visibleLeadIds(tx: Transaction, actor: ActorContext) {
+  const scope = await recordScope(tx, actor, "leads.read");
+  return {
+    leadIds: tx.select({ id: leads.id }).from(leads).where(and(eq(leads.workspaceId, actor.workspaceId), scope.condition(leads.ownerMembershipId, leads.id))),
+  };
+}
+
 export type LeadSummary = { id: string; restricted: false; name: string; archived: boolean } | { id: string; restricted: true };
 
 /**

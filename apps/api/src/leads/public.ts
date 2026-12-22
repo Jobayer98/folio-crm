@@ -13,6 +13,10 @@ export { LeadReports } from "./reports.js";
 export { leadConditionTarget } from "./conditions.js";
 // Acquisition creates leads for integrations and records which leads a submission matches.
 export { LeadInputInvalid, LeadPermissionMissing, createFromIntegration, duplicateLeadIds, type IntegrationLeadInput } from "./integration.js";
-// Conversations links email to leads by address (IDs only, regardless of visibility).
+// Conversations links email to leads by address (IDs only, regardless of visibility), applies its scope through the
+// leads a member can see, and creates a lead from a conversation through `Leads.createIn`, as that member.
 export { findActiveLeadIdsByEmail } from "./integration.js";
+export { visibleLeadIds } from "./references.js";
+export { Leads } from "./leads.js";
+export { CreateLeadInput } from "./types.js";
 export { leadAssignedEvent, type LeadAssignedPayloadV1 } from "./events.js";

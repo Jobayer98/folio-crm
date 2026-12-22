@@ -20,6 +20,6 @@ import { LeadSubjects } from "./subjects.js";
   imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [LeadsController],
   providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews, LeadImport, LeadExport, LeadReassign, LeadShares, LeadSubjects, LeadMerge],
-  exports: [LeadQueries, LeadReports],
+  exports: [LeadQueries, LeadReports, Leads],
 })
 export class LeadsModule {}

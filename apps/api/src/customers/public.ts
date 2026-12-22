@@ -3,6 +3,8 @@
 // Sales attaches companies and contacts to deals through `assertVisible` and shows them through `summaries`.
 export { hintPhone, limitDuplicateHints } from "./records.js";
 export { assertVisible, summaries, type CustomerIds, type CustomerSummary } from "./references.js";
+// Conversations applies its scope through the contacts and companies a member can see (BR-COM-006).
+export { visibleCustomerIds } from "./references.js";
 // Engagement composes a company's timeline from its visible contacts through `contactIdsForCompany`.
 export { contactIdsForCompany } from "./references.js";
 // Leads converts leads through `assertReusable` and `createForConversion`.
