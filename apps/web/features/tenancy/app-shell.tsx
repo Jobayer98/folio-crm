@@ -56,9 +56,9 @@ interface NavItem {
   icon: LucideIcon;
   /**
    * Sub-pages of a section, shown as tabs inside it and as the breadcrumb's last step. A page shows when the member
-   * holds its permission, or any one of a list.
+   * holds its permission, or any one of a list. `also` is a second kind of record a page lists, at its own address.
    */
-  pages?: ReadonlyArray<{ href: string; label: string; permission?: string | readonly string[]; record?: string }>;
+  pages?: ReadonlyArray<{ href: string; label: string; permission?: string | readonly string[]; record?: string; also?: { href: string; record: string } }>;
   /** Permission from the role matrix that the item needs; the server enforces it regardless. */
   permission?: string;
   /** What one record of the section is called, for the breadcrumb on its detail page ("Contact"). */
@@ -116,7 +116,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/teams", label: "Teams" },
           { href: "/pipelines", label: "Pipelines" },
           { href: "/customization", label: "Customization", permission: ["customization.manage", "tags.manage"] },
-          { href: "/integrations", label: "Integrations", permission: "integrations.read", record: "Connection" },
+          { href: "/integrations", label: "Integrations", permission: "integrations.read", record: "Connection", also: { href: "/forms", record: "Web form" } },
           { href: "/api-keys", label: "API keys", permission: "integrations.manage" },
           { href: "/inboxes", label: "Inboxes", permission: "inboxes.manage" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
@@ -138,7 +138,9 @@ function locate(rest: string) {
   const group = navigation.find((g) => item && g.items.includes(item));
   const page = item?.pages?.find((p) => `${item.href}${p.href}` === rest);
   // A record under a sub-page, such as one connection under Integrations.
-  const parent = page ? undefined : item?.pages?.find((p) => p.record && p.href !== "" && rest.startsWith(`${item.href}${p.href}/`));
+  const under = (href: string | undefined) => Boolean(item && href && rest.startsWith(`${item.href}${href}/`));
+  const owner = page ? undefined : item?.pages?.find((p) => (p.record && under(p.href)) || under(p.also?.href));
+  const parent = owner && { label: owner.label, href: owner.href, record: under(owner.also?.href) ? owner.also?.record : owner.record };
   return { group, item, page, parent };
 }
 

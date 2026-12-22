@@ -17,7 +17,7 @@ import { integrationsApi, type ConnectionDetail as Detail } from "./api";
 import { HiddenPage } from "./hidden-page";
 import { abilityText, lastDayText, reasonText, statusLabel } from "./labels";
 import { DeliveriesSection } from "./deliveries";
-import { CopyField } from "./copy-field";
+import { CopyField } from "../../components/shared/copy-field";
 import { useConnection } from "./queries";
 import { DisconnectDialog, useStartConnect } from "./oauth-actions";
 import { RenameDialog, RotateSecretDialog } from "./webhook-dialogs";

@@ -1,5 +1,6 @@
 "use client";
 import { createCaptureSourceInput, updateCaptureSourceInput } from "@folio/contracts/acquisition";
+import { createCaptureFormInput } from "@folio/contracts/capture-forms";
 import { useState } from "react";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
@@ -14,7 +15,13 @@ import { useCaptureCommand } from "./queries";
 
 type Form = { displayName: string; leadSource: string; owner: string };
 type Errors = Partial<Record<keyof Form, string>>;
-type Command = { create: Schema["CreateCaptureSourceInput"] } | { update: Schema["UpdateCaptureSourceInput"] };
+type Command =
+  | { create: Schema["CreateCaptureSourceInput"] }
+  | { createForm: Schema["CreateCaptureFormInput"] }
+  | { update: Schema["UpdateCaptureSourceInput"] };
+/** What both a connection's source and a web form have; both change through the source's own endpoint. */
+type Source = Pick<CaptureSourceDetail, "id" | "displayName" | "leadSource" | "defaultOwner" | "version">;
+type Saved = Pick<CaptureSourceDetail, "id" | "displayName">;
 
 const fieldOf: Record<string, keyof Form> = { displayName: "displayName", leadSource: "leadSource", defaultOwnerMembershipId: "owner" };
 
@@ -30,21 +37,24 @@ function useOwnerOptions(workspaceId: string, current: CaptureSourceDetail["defa
 }
 
 /**
- * Sets up lead capture for a connection, or changes its name, lead source and default owner. Only what changed is
- * sent on an edit.
+ * Sets up lead capture for a connection or creates a web form, or changes either's name, lead source and default owner.
+ * Only what changed is sent on an edit.
  */
 export function SourceDialog({
   connectionId,
   source,
   open,
   onOpenChange,
+  onCreated,
   onDone,
 }: {
-  connectionId: string;
+  /** The connection to set up; absent for a web form. */
+  connectionId?: string | undefined;
   /** The source being edited; absent to create one. */
-  source?: CaptureSourceDetail | undefined;
+  source?: Source | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCreated?: ((source: Saved) => void) | undefined;
   onDone: (message: string) => void;
 }) {
   const workspaceId = useWorkspaceId();
@@ -54,11 +64,10 @@ export function SourceDialog({
   const [key, setKey] = useState(() => crypto.randomUUID());
   const owners = useOwnerOptions(workspaceId, source?.defaultOwner);
   const leadSources = usePickList(workspaceId, "LEAD_SOURCE");
-  const save = useCaptureCommand(workspaceId, (command: Command) =>
-    "update" in command
-      ? acquisitionApi.update(workspaceId, source?.id ?? "", command.update)
-      : acquisitionApi.create(workspaceId, command.create, key),
-  );
+  const save = useCaptureCommand(workspaceId, (command: Command): Promise<Saved> => {
+    if ("update" in command) return acquisitionApi.update(workspaceId, source?.id ?? "", command.update);
+    return "create" in command ? acquisitionApi.create(workspaceId, command.create, key) : acquisitionApi.createForm(workspaceId, command.createForm, key);
+  });
   const close = (next: boolean) => {
     if (save.isPending) return;
     onOpenChange(next);
@@ -93,19 +102,22 @@ export function SourceDialog({
       if (!parsed.success) return setErrors(fieldErrors(parsed.error.issues));
       command = { update: parsed.data };
     } else {
-      const parsed = createCaptureSourceInput.safeParse({ connectionId, displayName: form.displayName, leadSource: form.leadSource || undefined, defaultOwnerMembershipId: owner });
+      const values = { displayName: form.displayName, leadSource: form.leadSource || undefined, defaultOwnerMembershipId: owner };
+      const connection = connectionId === undefined ? undefined : createCaptureSourceInput.safeParse({ ...values, connectionId });
+      const parsed = connection ?? createCaptureFormInput.safeParse(values);
       if (!parsed.success) {
         const next = fieldErrors(parsed.error.issues);
         if (next.leadSource) next.leadSource = "Choose where these leads come from.";
         return setErrors(next);
       }
-      command = { create: parsed.data };
+      command = connection?.success ? { create: connection.data } : { createForm: parsed.data };
     }
     setErrors({});
     save.mutate(command, {
       onSuccess: (saved) => {
-        onDone(source ? "Lead capture settings saved" : `${saved.displayName} set up. Map the incoming fields next.`);
+        onDone(source ? "Lead capture settings saved" : connectionId ? `${saved.displayName} set up. Map the incoming fields next.` : `${saved.displayName} created`);
         close(false);
+        if (!source) onCreated?.(saved);
       },
       onError: (error) => {
         if (error instanceof ApiFailure) {
@@ -123,8 +135,14 @@ export function SourceDialog({
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent
-        title={source ? "Lead capture settings" : "Set up lead capture"}
-        description={source ? undefined : "Each enquiry this webhook receives becomes a lead with these settings. Leads start as New."}
+        title={source ? (connectionId ? "Lead capture settings" : "Form settings") : connectionId ? "Set up lead capture" : "New form"}
+        description={
+          source
+            ? undefined
+            : connectionId
+              ? "Each enquiry this webhook receives becomes a lead with these settings. Leads start as New."
+              : "Folio hosts the form; you link to it or show it on your website. Each submission becomes a lead with these settings."
+        }
       >
         <form
           noValidate
@@ -139,8 +157,8 @@ export function SourceDialog({
             label="Name"
             required
             value={form.displayName}
-            maxLength={200}
-            placeholder="Website enquiry form"
+            maxLength={100}
+            placeholder={connectionId ? "Website enquiry form" : "Request a quote"}
             disabled={save.isPending}
             onChange={(event) => setForm({ ...form, displayName: event.target.value })}
             hint="Shown on each lead this source creates."
@@ -174,7 +192,7 @@ export function SourceDialog({
               <Button disabled={save.isPending}>Cancel</Button>
             </DialogClose>
             <Button type="submit" variant="primary" pending={save.isPending} pendingLabel="Saving…">
-              {source ? "Save" : "Set up"}
+              {source ? "Save" : connectionId ? "Set up" : "Create form"}
             </Button>
           </DialogFooter>
         </form>

@@ -5,8 +5,11 @@ export type CaptureSourceDetail = Schema["CaptureSourceDetail"];
 export type MappingTestResult = Schema["MappingTestResult"];
 export type LeadSubmission = Schema["LeadSubmission"];
 export type LeadCaptureHistoryItem = Schema["LeadCaptureHistoryItem"];
+export type CaptureForm = Schema["CaptureForm"];
+export type CaptureFormDetail = Schema["CaptureFormDetail"];
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/capture-sources`;
+const formsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/capture-forms`;
 
 export const acquisitionApi = {
   sources: (workspaceId: string, connectionId: string, signal?: AbortSignal) =>
@@ -32,4 +35,15 @@ export const acquisitionApi = {
     request<Schema["CaptureSourceResponse"]>(`${base(workspaceId)}/${sourceId}/${action}`, { method: "POST", body: { expectedVersion } }).then(
       (r) => r.data,
     ),
+
+  forms: (workspaceId: string, cursor: string | null, signal?: AbortSignal) =>
+    request<Schema["CaptureFormListResponse"]>(`${formsBase(workspaceId)}?${new URLSearchParams({ limit: "25", ...(cursor ? { cursor } : {}) })}`, { signal }),
+  form: (workspaceId: string, sourceId: string, signal?: AbortSignal) =>
+    request<Schema["CaptureFormResponse"]>(`${formsBase(workspaceId)}/${sourceId}`, { signal }).then((r) => r.data),
+  createForm: (workspaceId: string, body: Schema["CreateCaptureFormInput"], idempotencyKey: string) =>
+    request<Schema["CaptureFormResponse"]>(formsBase(workspaceId), { method: "POST", body, idempotencyKey }).then((r) => r.data),
+  saveForm: (workspaceId: string, sourceId: string, body: Schema["SaveCaptureFormInput"]) =>
+    request<Schema["CaptureFormResponse"]>(`${formsBase(workspaceId)}/${sourceId}/versions`, { method: "POST", body }).then((r) => r.data),
+  rotateForm: (workspaceId: string, sourceId: string, expectedVersion: number) =>
+    request<Schema["CaptureFormResponse"]>(`${formsBase(workspaceId)}/${sourceId}/rotate-address`, { method: "POST", body: { expectedVersion } }).then((r) => r.data),
 };

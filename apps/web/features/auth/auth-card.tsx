@@ -3,7 +3,8 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import signInArt from "./artwork/sign-in.webp";
 import signUpArt from "./artwork/sign-up.webp";
-import { authFont, Logo } from "./auth-layout";
+import { authFont } from "./auth-layout";
+import { Logo } from "./logo";
 
 /** Says only what ships: nothing here may promise a feature the product does not have. */
 const panels = {

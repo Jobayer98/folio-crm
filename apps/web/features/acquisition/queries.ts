@@ -24,6 +24,31 @@ export function useConnectionSource(workspaceId: string, connectionId: string, e
   });
 }
 
+/** The workspace's web forms, newest first. */
+export function useCaptureForms(workspaceId: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: [...key(identity.id, workspaceId), "forms"],
+    queryFn: ({ pageParam, signal }) => acquisitionApi.forms(workspaceId, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    enabled,
+    refetchOnMount: "always",
+  });
+}
+
+/** One web form with its current version. A missing one is the page's 404 to show. */
+export function useCaptureForm(workspaceId: string, sourceId: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...key(identity.id, workspaceId), "form", sourceId],
+    queryFn: ({ signal }) => acquisitionApi.form(workspaceId, sourceId, signal),
+    enabled: enabled && isRecordId(sourceId),
+    retry: (count, error) => count < 2 && !(error instanceof ApiFailure && error.status === 404),
+    refetchOnMount: "always",
+  });
+}
+
 /** A source's submissions, newest first, 10 a page. */
 export function useSourceSubmissions(workspaceId: string, sourceId: string) {
   const { identity } = useSession();

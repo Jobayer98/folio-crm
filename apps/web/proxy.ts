@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { apiOrigin } from "./lib/api-origin";
 
 const development = process.env.NODE_ENV === "development";
 
@@ -6,7 +7,7 @@ const development = process.env.NODE_ENV === "development";
  * Only scripts carrying this response's nonce run, plus the ones those load. Inline styles stay allowed: the overlay
  * and scroll-lock code injects style elements that cannot carry a nonce.
  */
-function contentSecurityPolicy(nonce: string) {
+function contentSecurityPolicy(nonce: string, frameAncestors: string) {
   return [
     "default-src 'self'",
     // The development server's error overlay and refresh evaluate code; a production build never does.
@@ -18,12 +19,27 @@ function contentSecurityPolicy(nonce: string) {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${frameAncestors}`,
   ].join("; ");
 }
 
-function page(request: NextRequest) {
-  const policy = contentSecurityPolicy(btoa(crypto.randomUUID()));
+/** The sites that may frame a web form's page; no site for any other page, or when the form cannot be read. */
+async function frameAncestors(pathname: string) {
+  const publicId = /^\/f\/([A-Za-z0-9_-]{22})\/?$/.exec(pathname)?.[1];
+  if (!publicId) return "'none'";
+  try {
+    const answer = await fetch(`${apiOrigin()}/public/forms/${publicId}`, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    if (!answer.ok) return "'none'";
+    const { data } = (await answer.json()) as { data: { allowedOrigins: string[] } };
+    // The API saves plain https origins only; anything else could add a directive of its own.
+    return data.allowedOrigins.filter((origin) => /^https:\/\/[a-z0-9.:[\]-]+$/i.test(origin)).join(" ") || "'none'";
+  } catch {
+    return "'none'";
+  }
+}
+
+async function page(request: NextRequest) {
+  const policy = contentSecurityPolicy(btoa(crypto.randomUUID()), await frameAncestors(request.nextUrl.pathname));
   // Next.js reads the nonce from the request's policy and puts it on every script it renders.
   const headers = new Headers(request.headers);
   headers.set("Content-Security-Policy", policy);
@@ -33,12 +49,9 @@ function page(request: NextRequest) {
 }
 
 export function proxy(request: NextRequest) {
-  if (!request.nextUrl.pathname.startsWith("/api/")) return page(request);
-  const upstream = new URL("http://127.0.0.1");
-  upstream.port = process.env.API_PORT ?? "3001";
-  upstream.pathname = request.nextUrl.pathname;
-  upstream.search = request.nextUrl.search;
-  return NextResponse.rewrite(upstream);
+  const { pathname, search } = request.nextUrl;
+  if (!pathname.startsWith("/api/") && !pathname.startsWith("/public/forms/")) return page(request);
+  return NextResponse.rewrite(new URL(`${pathname}${search}`, apiOrigin()));
 }
 
 export const config = {

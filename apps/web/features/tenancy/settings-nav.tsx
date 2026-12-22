@@ -29,7 +29,8 @@ export function SettingsNav() {
         {pages.map((page) => {
           const href = `/w/${workspaceId}/settings${page.href}`;
           // A section stays current on its own sub-pages, such as one connection under Integrations.
-          const active = pathname === href || (page.href !== "" && pathname.startsWith(`${href}/`));
+          const records = page.also && `/w/${workspaceId}/settings${page.also.href}/`;
+          const active = pathname === href || (page.href !== "" && pathname.startsWith(`${href}/`)) || Boolean(records && pathname.startsWith(records));
           return (
             <li key={page.label}>
               <Link

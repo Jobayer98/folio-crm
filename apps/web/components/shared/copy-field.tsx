@@ -1,7 +1,7 @@
 "use client";
 import { Copy } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "../../components/ui/button";
+import { Button } from "../ui/button";
 
 /** A read-only value with a Copy button, announced to screen readers once copied. */
 export function CopyField({ id, label, value, hint }: { id: string; label: string; value: string; hint?: string }) {

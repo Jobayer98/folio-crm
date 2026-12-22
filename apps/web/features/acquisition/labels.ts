@@ -1,5 +1,6 @@
 import type { AttributionKey, MappingRule, MappingTarget, Transform } from "@folio/contracts/acquisition";
 import { ApiFailure, failureMessage, regions } from "../tenancy/public";
+import type { CaptureForm } from "./api";
 
 export const sourceStatusLabel: Record<string, { label: string; tone: "success" | "warning" | "neutral" | "danger" }> = {
   DRAFT: { label: "Not active", tone: "neutral" },
@@ -91,6 +92,8 @@ const rejectionText: Record<string, string> = {
   PHONE_INVALID: "The phone number was not valid, so no lead was created.",
   FIELD_TOO_LONG: "A value was too long, so no lead was created.",
   PAYLOAD_NOT_JSON: "The enquiry was not a JSON object, so no lead was created.",
+  SPAM_SUSPECTED: "Looked like spam, so no lead was created. The visitor saw the normal message.",
+  CONSENT_MISSING: "Sent without the required consent, so no lead was created.",
 };
 /** Why a submission created no lead, in words; the codes are Acquisition §11's closed list. */
 export const rejectionReason = (code: string | null) => (code && rejectionText[code]) ?? "No lead was created.";
@@ -103,6 +106,7 @@ const commandText: Record<string, string> = {
   OWNER_INACTIVE: "Choose an active member of this workspace.",
   MAPPING_INCOMPLETE: "Map a last name and an email or phone first.",
   MAPPING_INVALID: "Check the highlighted fields and try again.",
+  FORM_INVALID: "Check the highlighted parts of the form and try again.",
   INVALID_TRANSITION: "Lead capture changed since the page loaded. The latest state is shown.",
 };
 
@@ -110,6 +114,15 @@ const commandText: Record<string, string> = {
 export function captureFailure(error: unknown) {
   if (error instanceof ApiFailure && Object.hasOwn(commandText, error.code)) return commandText[error.code] as string;
   return failureMessage(error);
+}
+
+/** The last seven days of a form in one line. */
+export function lastSevenDaysText({ created, spam, otherRejected }: CaptureForm["lastSevenDays"]) {
+  if (created + spam + otherRejected === 0) return "Nothing in the last 7 days";
+  const parts = [`${created} ${created === 1 ? "lead" : "leads"} in the last 7 days`];
+  if (spam) parts.push(`${spam} stopped as spam`);
+  if (otherRejected) parts.push(`${otherRejected} rejected`);
+  return parts.join(", ");
 }
 
 /** The Folio fields the mapping dialog offers, in its order. Attribution keys follow. */

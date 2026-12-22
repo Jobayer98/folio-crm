@@ -7,4 +7,4 @@ export { ArchivedCustomFieldFacts, CustomFieldFacts, CustomFieldInputs, CustomFi
 export { ColumnsMenu, CustomCell, CustomRowFacts, CustomTableCells, customSort, isCustomSort, readColumns, useCustomColumns, writeColumns, type CustomSort } from "./custom-columns";
 export { TagFacts, TagPicker, useTagDraft } from "./tags";
 export { ViewsBar, builtInView, stateOf, useViewAddress, useListViews, type ListState, type ListViews } from "./views";
-export type { SavedView } from "./api";
+export type { CustomField, SavedView } from "./api";

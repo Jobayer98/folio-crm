@@ -237,6 +237,8 @@ services:
       dockerfile: infrastructure/docker/Dockerfile
       target: web
     environment:
+      # The web server reads public forms from the API itself, for their pages.
+      API_URL: http://api:3001
       NODE_OPTIONS: --max-old-space-size=256
     # Next.js writes its image and fetch caches here; everything else is read-only.
     tmpfs:

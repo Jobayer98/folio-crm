@@ -9,7 +9,7 @@ import { Checkbox } from "../../components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { failureMessage, failureReference, useWorkspaceId } from "../tenancy/public";
 import { integrationsApi, type ApiKeyCreated } from "./api";
-import { CopyField } from "./copy-field";
+import { CopyField } from "../../components/shared/copy-field";
 import { useIntegrationsCommand } from "./queries";
 
 const recordTypes = [

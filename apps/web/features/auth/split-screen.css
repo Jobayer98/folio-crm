@@ -8,36 +8,6 @@ body:has(.auth-screen) { margin: 0; }
   background: var(--surface);
 }
 
-.auth-logo {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-.auth-mark-tile {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.25rem;
-  aspect-ratio: 1;
-  border-radius: 8px;
-  background: var(--logo-tile);
-}
-.auth-mark { position: relative; width: 62%; aspect-ratio: 1; }
-.auth-mark::before, .auth-mark::after {
-  content: "";
-  position: absolute;
-  width: 73%;
-  height: 50%;
-  border-radius: 10%;
-  transform: skewY(-22deg);
-}
-.auth-mark::before { top: 5%; left: 0; background: var(--brand-mark); }
-.auth-mark::after { bottom: 10%; right: 0; background: var(--brand-paper); }
 .auth-content { width: 100%; min-width: 0; max-width: var(--form-width); }
 .auth-header { display: grid; gap: var(--space-2); }
 .auth-content h1 {

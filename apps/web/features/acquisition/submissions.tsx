@@ -14,7 +14,7 @@ import { useSourceSubmissions } from "./queries";
  * The source's recent submissions (Acquisition §J): the lead each created, linked, or why none was. The submitted
  * values are never stored, so they are never shown.
  */
-export function RecentSubmissions({ sourceId, zone }: { sourceId: string; zone: string }) {
+export function RecentSubmissions({ sourceId, zone, empty = "Nothing has arrived since lead capture was set up." }: { sourceId: string; zone: string; empty?: string }) {
   const workspaceId = useWorkspaceId();
   const query = useSourceSubmissions(workspaceId, sourceId);
   const heading = (
@@ -48,7 +48,7 @@ export function RecentSubmissions({ sourceId, zone }: { sourceId: string; zone: 
       {failureScope(query) === "refresh" && <RefreshFailure requestId={failureReference(query.error)} onRetry={() => void query.refetch()} />}
       {heading}
       {rows.length === 0 ? (
-        <p className="m-0 text-sm text-ink-muted">Nothing has arrived since lead capture was set up.</p>
+        <p className="m-0 text-sm text-ink-muted">{empty}</p>
       ) : (
         <div className="min-w-0 overflow-x-auto rounded-control border border-border-subtle">
           <table className="w-full border-collapse text-left text-sm" aria-labelledby="capture-submissions">

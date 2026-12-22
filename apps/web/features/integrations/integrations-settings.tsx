@@ -10,6 +10,7 @@ import { TableSkeleton } from "../../components/shared/skeletons";
 import { Toast } from "../../components/shared/toast";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { FormsSection } from "../acquisition/public";
 import { formatInZone } from "../engagement/public";
 import { failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { integrationsApi, type Connection, type Provider } from "./api";
@@ -103,6 +104,7 @@ export function IntegrationsSettings() {
             }
             connecting={connect.isPending ? connecting : null}
           />
+          <FormsSection canManage={canManage} />
           <section aria-labelledby="connections-title" className="grid min-w-0 gap-3">
             <div className="grid gap-0.5">
               <h2 id="connections-title" className="m-0 text-base font-semibold text-ink">

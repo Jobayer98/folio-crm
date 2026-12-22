@@ -1,21 +1,11 @@
 import { Noto_Sans } from "next/font/google";
 import type { ReactNode } from "react";
+import { Logo } from "./logo";
 import "./split-screen.css";
 import "./auth-card.css";
 
 /** The face of the screens before a workspace. Self-hosted at build time like the app's own. */
 export const authFont = Noto_Sans({ subsets: ["latin", "latin-ext"], display: "swap" });
-
-export function Logo({ className }: { className: string }) {
-  return (
-    <p className={className}>
-      <span className="auth-mark-tile" aria-hidden="true">
-        <span className="auth-mark" />
-      </span>
-      <span>Folio CRM</span>
-    </p>
-  );
-}
 
 /**
  * The layout of the screens before a workspace other than sign in and registration (those use `AuthCard`): the logo
