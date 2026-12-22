@@ -2622,3 +2622,16 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 6. **Filter builder.** Lead source and lifecycle stage as filter-builder fields arrive with the custom descriptors in M14-C04. The lists' own quick filters ship now.
 
 **Status.** Accepted. Customization §G applies as written.
+
+## D157 · Custom field definitions: conflicts, built-in labels, audit and options · 2026-12-22
+
+**Context.** M14-C02 needs five details that Customization §E–§G and §J leave open.
+
+**Choice** (agent, under D84 and D151).
+1. **Conflicts.** A key in use (archived fields too) is 409 `FIELD_KEY_EXISTS`, as §G says. An active field with the same label is 409 `FIELD_LABEL_EXISTS`, a code §G does not name. A built-in field's label is 400 `INVALID_INPUT` on `label`.
+2. **Built-in labels.** The labels a custom field may not repeat are listed per record type in the shared contract (`builtInFieldLabels`), so the form and the server check the same list.
+3. **Audit.** Field changes are audited as §E lists: created, updated (old and new label, help text and required), archived, restored. Reordering fields is not audited. Option changes on a field's own list are audited as `option.*` with list `FIELD`.
+4. **A field's options.** A pick list field's options form an option set of kind `FIELD`, edited with the option operations and the same rules as system lists. `listOptionSets` returns system lists only; fields carry their options.
+5. **Restore and repeats, reading, order.** As D156: a restored field goes last; repeating archive or restore changes nothing; any member reads fields (`workspace.settings.read`). Move up and down buttons replace the mockup's drag handles.
+
+**Status.** Accepted. Customization §G applies as written, with `FIELD_LABEL_EXISTS` added.

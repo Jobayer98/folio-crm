@@ -3764,3 +3764,67 @@ Manual test steps:
 4. Archive "Trade fair". Expected: it leaves the lead form's choices; the lead still shows "Trade fair (archived)".
 5. Create a company with Lifecycle stage "Customer"; on Companies, filter "No stage". Expected: the company is not listed.
 6. As a Rep, open Settings. Expected: no Customization tab.
+
+### 2026-12-22 · M14-C02 Custom field definitions and Settings → Customization → Fields · DONE (D84, D150, D151)
+
+Summary: Owners and Admins define their own fields on leads, contacts, companies and deals (BR-CFG-003, BR-CFG-004). Values on records come in M14-C03.
+- **Definitions.** The eleven types; key `[a-z][a-z0-9_]{0,39}` unique per record type for ever; label unique among active fields and never a built-in field's label; help text up to 200; required flag; decimals 0–6 for numbers; at most 100 fields per record type, archived included. Key, type, decimals and options are fixed: sending them on update is 400 `FIELD_IMMUTABLE`.
+- **Pick list fields.** A SELECT or MULTI_SELECT field gets its own option set (kind `FIELD`), managed with the option operations of M14-C01.
+- **Operations.** `listCustomFields` (any member), `createCustomField` (idempotent), `updateCustomField`, `reorderCustomFields`, `archiveCustomField` and `restoreCustomField` (`customization.manage`). Writers of one record type are serialised. Audited as `custom-field.created`, `.updated` (old and new values), `.archived` and `.restored`.
+- **Erasure.** The customization purger removes fields, then options, then sets.
+- **Web.** Customization opens with a Fields panel: record type switch, rows with label, key, type ("Number (2 decimals)", "Pick list (3 options)"), Required or Optional, move up and down, and a menu with Edit, Options (pick list fields) and Archive. Archived fields have their own section with Restore. The New field dialog has label, key following the label, type choices with one-line explanations, decimals or options, help text and Required. The page splits into `settings.tsx`; the pick list panel is reused for a field's options. Audit labels for `custom-field.*`.
+
+Migration: `0042_custom_fields.sql`: `custom_field_definitions` with composite foreign keys to option sets and memberships, unique key per record type, unique option set, unique active label, checks tying decimals to NUMBER and the option set to pick list types, RLS, and REVOKE of DELETE and TRUNCATE for the app role. Additive.
+
+Decisions: D157 (`FIELD_LABEL_EXISTS`, built-in labels in the contract, audit list, field option sets, restore and repeats, move buttons).
+
+Files changed:
+- Database: `packages/database/{src/schema/customization.ts,migrations/0042_*,migrations/meta/*,tests/foundation.test.mjs}`.
+- Contracts: `packages/contracts/src/customization.ts`.
+- API contract: `docs/openapi/{openapi.yaml,shared/parameters.yaml,modules/customization/*}` and the generated files.
+- API: `apps/api/src/customization/{custom-fields,fields-controller,types,module,erasure,option-sets}.ts`, `apps/api/src/app.ts`.
+- Web: `apps/web/features/customization/{api,queries,labels,fields,pick-lists,settings,public}.ts|tsx`, `apps/web/app/w/[workspaceId]/settings/customization/loading.tsx`, `apps/web/components/shared/radio-group-field.tsx` (optional `listClassName`), `apps/web/features/audit/labels.ts`.
+- Tests (new): `customization-fields.test.mjs`, `customization-fields-browser.test.mjs`.
+
+Checks:
+- Contract: `pnpm api:check` reproduced the bundle; `pnpm api:diff HEAD` reports no breaking change.
+- Static: `pnpm typecheck` and `pnpm lint` pass; `pnpm architecture:check` 5/5; `pnpm docs:check` no problems.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| customization-fields | 13/13 |
+| customization-fields-browser | 6/6 |
+| customization-options | 12/12 |
+| customization-browser | 7/7 |
+| foundation | 4/4 |
+| audit-browser | 11/11 |
+| tenancy-permissions | 9/9 |
+
+Tests cover:
+- All eleven types created and listed in order with type, decimals, options, help text and required; fields per record type; audit contents.
+- Idempotency: the same key returns the same field; other details with it are 409; a missing key is 400.
+- Boundary input: key shape and length, blank and long labels, long help text, unknown type or record type, missing required flag, decimals missing, too large or on a non-number, options missing, empty, duplicated or on a non-pick-list, unknown properties, an `optionSetId` from the client, a built-in label (and the same label free on another record type), missing or unknown `entity` on the list.
+- AC-CFG-005: `FIELD_IMMUTABLE` for key, type, decimals, record type and options with the property named; `FIELD_KEY_EXISTS` (archived too); `FIELD_LABEL_EXISTS`; `FIELD_LIMIT` at 100 including archived, per record type.
+- Update: version conflict, empty change 400, unchanged values write nothing, built-in label 400, unknown field 404, audit old and new values.
+- Archive and restore: repeats unchanged, archived listed last and hidden by default, restore blocked by a taken label, restore to the end.
+- Reorder: full list, missing, unknown, duplicate and other-record-type lists refused.
+- A field's options added through its option set, audited as list `FIELD`; system list unaffected.
+- Manager and Rep: read allowed, every write 403, nothing changed.
+- AC-CFG-004 isolation: another workspace sees nothing and gets 404; under RLS a field cannot point at another workspace's option set (composite foreign key); app-role DELETE refused.
+- Concurrent creates of one key: one 201, one 409.
+- Erasure in batches of 7 removes fields, options and sets.
+- Browser: empty state; a field created by keyboard only with the key following the label; required, built-in label and duplicate key errors on their inputs; number and pick list fields with option keys suggested and duplicate options refused; edit with focus return; options dialog; reorder by keyboard; archive and restore; record type switch; Rep without controls; 390 px page and dialog; loading with `aria-busy`; failed load with Try again; no page errors.
+
+Seen in screenshots: Fields at 1440 px with three fields above the pick lists; the New field dialog at 390 px, full screen with its actions pinned.
+
+Not verified:
+- Drag to reorder (move buttons instead, D157).
+- Values on records, forms and record pages: M14-C03.
+
+Manual test steps:
+1. As an Owner, open Settings → Customization. Expected: Fields for Leads is empty, with New field.
+2. New field: label "Packaging type", type Pick list, options "Box" and "Bag". Expected: key `packaging_type`, option keys BOX and BAG; the row reads "Pick list (2 options)".
+3. Edit it and try to send a type change through the API. Expected: 400 `FIELD_IMMUTABLE`.
+4. Archive it, open Archived fields and Restore. Expected: it returns as the last field.
+5. As a Rep, open the page. Expected: fields listed, no buttons.
