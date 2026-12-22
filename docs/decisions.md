@@ -2860,3 +2860,19 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 8. **Web.** "Share…" in the record header menu of leads, contacts, companies and deals, for holders of `records.share`, on open records. The dialog lists shares, adds a member or team with "Can view" or "Can edit" (default "Can view"), and ends shares.
 
 **Status.** Accepted.
+
+## D171 · Signal stream: build choices · 2026-12-22
+
+**Context.** M17-C01 builds the signal stream (Platform §20, BR-PLT-015 to 017, D132). Some details were left to the build.
+
+**Choice** (agent, under D84 and D151).
+1. **Where it lives.** Platform holds `Signals.publish` and the per-process `SignalHub`. The route `GET /{workspaceId}/signals` (`openSignalStream`) is in Tenancy, behind the workspace pipeline with `members.read`, the permission every page already needs for `/me`.
+2. **After commit only.** `publish` must run inside the unit of work it announces; the message goes to Redis pub/sub after commit and is never awaited. Outside a unit of work it is a programming error. A failed send is logged.
+3. **Frames.** `signal` with `{topic, ids}` (at most 100 IDs), `resync` when the client comes back with `Last-Event-ID` or the Redis subscription reconnects, heartbeat comments, `retry: 5000`. Malformed messages on the channel are dropped.
+4. **Checks.** Every 5 minutes the session and the membership are read again; a refusal (401, 404) closes the stream, an outage does not.
+5. **Limits.** As proposed: 3 per member and workspace (the oldest closes), 1,000 per process (503 JSON), 25-second heartbeat, 30-minute lifetime. Measured: 1,000 streams about 40 MB, fan-out to 1,000 in 147 ms.
+6. **Proxies.** `Cache-Control: no-store, no-transform` and `X-Accel-Buffering: no`; Caddy flushes event streams by itself, so the Caddyfiles do not change.
+7. **First publishers.** Import jobs (validated, completed, failed, cancelled) and background exports (ready, failed) signal their creator. Notifications and conversations publish from M17-C03 and M18.
+8. **Web.** One `EventSource` per workspace page in the app shell; `useSignal(topic, handler)` refetches. Polling stays as the fallback. A refused stream is retried after a normal request, which restores an expired session, with a backoff from 5 seconds to a minute.
+
+**Status.** Accepted.

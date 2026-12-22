@@ -4551,3 +4551,45 @@ Security:
 - Shares widen read and edit only; archive, reassign, convert, merge and share check the role (TM-115).
 - Every end condition is tested, including team deletion and the sharer leaving (TM-198). TM-114 is verified by TC-TEN-014.
 - RLS on `record_shares`; another workspace's rows are invisible and cannot be inserted.
+
+### 2026-12-22 · M17-C01 Signal stream and publishing (D171)
+
+Baseline: 035cd27. Criteria: AC-PLT-052, 053, 054 (TC-PLT-021).
+
+What changed:
+- Platform: `Signals.publish(workspaceId, membershipIds, {topic, ids})` sends through Redis pub/sub after the unit of work commits; `SignalHub` holds this process's streams. Limits: 3 per member and workspace, 1,000 per process. Each stream has a heartbeat, a session and membership check, and a 30-minute lifetime. After a Redis reconnect every stream gets `resync`. Streams close before the HTTP server does.
+- Tenancy: `GET /{workspaceId}/signals` (`openSignalStream`, `members.read`), with `no-store, no-transform` and `X-Accel-Buffering: no`.
+- Data transfer: import jobs (validated, completed, failed, cancelled) and background exports (ready, failed) signal their creator.
+- Contract: `openSignalStream` (text/event-stream).
+- Web: one `EventSource` per workspace page in the app shell; `useSignal`. Imports and exports refetch on a signal; polling stays.
+- Audit: sentences for every action and record kind added in M14 to M16 (tags, saved views, imports, exports, merges, bulk reassignment, departments, custom roles, shares). The audit log had shown them as codes.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/signals.test.mjs` | 7/7 |
+| `node --test apps/api/tests/signals-browser.test.mjs` | 4/4 |
+| All non-browser API tests (concurrency 4) | 740/746. The same three files as before: `data-transfer-commit`, `security` `updateOption`, `mail` AC-PLT-024 |
+| All browser tests (concurrency 2) | 287/288; the one failure was the missing audit sentences, fixed; `audit-browser` then 11/11 |
+| `pnpm typecheck`, `pnpm lint` | pass, clean |
+| `pnpm architecture:check` | 7/7 |
+| `pnpm api:lint`, `api:check` | valid; bundle reproduced |
+| Measurement, 1,000 streams on one process | about 40 MB; one signal reached all 1,000 in 147 ms |
+
+Tests changed: `tenancy-permissions` (36 routes).
+
+Found and fixed during verification:
+- Opening a fourth stream for one member looped forever, because the eviction loop read a list that `close` had replaced.
+- Open streams kept `app.close()` waiting; they now end in `beforeApplicationShutdown`.
+
+Not verified:
+- The stream through the release stack's Caddy. Caddy flushes event streams by itself, and the API sends `no-transform`; checked only through the Next.js proxy.
+- Several API processes: delivery uses Redis pub/sub, so it should not depend on the process. Tested with one process.
+
+Manual test steps:
+1. Open Exports in a workspace and start an export of more than 5,000 rows. Expected: the list shows it as ready shortly after the worker finishes, without reloading.
+2. In the browser's network panel, `signals` stays open with `: heartbeat` every 25 seconds.
+
+Security:
+- Frames carry a topic and IDs only; they go to the named members of that workspace only (TM-129).
+- The session and membership are checked at open and every 5 minutes; signing out or deactivation closes the stream.

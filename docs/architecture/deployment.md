@@ -37,6 +37,7 @@ flowchart LR
 
 - Containers on a private network; PostgreSQL and Redis publish no ports. The metrics port is internal only ([observability](../standards/observability.md#3-metrics)).
 - Caddy terminates TLS (automatic certificates), sets security headers ([security](../security.md#input-and-output)), and forwards client addresses that the API trusts only from Caddy (D23).
+- The live signal stream (`GET /api/v1/workspaces/{id}/signals`, Platform §20) is a long-lived response. Caddy's `reverse_proxy` flushes `text/event-stream` at once, and the API sends `Cache-Control: no-store, no-transform` and `X-Accel-Buffering: no`, so no proxy setting changes (D171). Each API process holds at most 1,000 streams, about 40 MB.
 - Images: multi-stage builds, non-root users, pinned base image digests, read-only root filesystems where the runtime allows; scanned in CI before release ([security](../security.md#data-and-operations)).
 
 ## 3. Configuration and secrets

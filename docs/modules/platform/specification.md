@@ -410,6 +410,8 @@ signals.publish(workspaceId, membershipIds, { topic: "notifications" | "conversa
 
 Criteria: AC-PLT-052 to AC-PLT-054 ([acceptance criteria](acceptance-criteria.md#signal-stream-proposed-d132)). Threat: TM-129 in threat-model section 3l.
 
+Built in M17-C01 (D171). The BR-PLT-016 limits hold as proposed: 1,000 streams on one process took about 40 MB, and one signal reached all of them in 147 ms. The stream route sits in Tenancy, behind the workspace pipeline with `members.read`; Platform holds the hub and `Signals.publish`, which must run in the publishing unit of work.
+
 ## 21. Entitlements port and expansion registry kinds (proposed D140, D144)
 
 **Proposed (expansion batch D138; not accepted).** Two seams so that lower modules never depend on higher ones:
