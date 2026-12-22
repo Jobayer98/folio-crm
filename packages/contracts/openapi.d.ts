@@ -2688,6 +2688,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link a conversation to a contact, lead or company; the same record again answers 200 */
+        post: operations["linkConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a link; the conversation stays */
+        delete: operations["unlinkConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5033,6 +5067,14 @@ export interface components {
             lastSuccessAt: string | null;
             lastErrorCode: string | null;
         };
+        ChannelAccountSync: {
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** @enum {string|null} */
+            lastErrorCode: "GRANT_REFUSED" | "PROVIDER_UNAVAILABLE" | "NO_ADAPTER" | "CURSOR_INVALID" | null;
+            /** @description Seconds behind: since the last success, when the latest run failed. */
+            lagSeconds: number | null;
+        };
         ChannelAccountView: {
             /** Format: uuid */
             id: string;
@@ -5052,6 +5094,7 @@ export interface components {
             provider: string;
             providerName: string;
             connection: components["schemas"]["ChannelAccountConnection"];
+            sync: components["schemas"]["ChannelAccountSync"];
             /** Format: uuid */
             inboxId: string | null;
             /** Format: date-time */
@@ -5153,6 +5196,27 @@ export interface components {
         SetInboxChannelsInput: {
             expectedVersion: number;
             channelAccountIds: string[];
+        };
+        LinkConversationInput: {
+            /** @enum {string} */
+            recordType: "CONTACT" | "LEAD" | "COMPANY";
+            /** Format: uuid */
+            recordId: string;
+        };
+        ConversationLinkView: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            recordType: "CONTACT" | "LEAD" | "COMPANY";
+            /** Format: uuid */
+            recordId: string;
+            /** @enum {string} */
+            origin: "AUTO" | "MANUAL";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ConversationLinkResponse: {
+            data: components["schemas"]["ConversationLinkView"];
         };
     };
     responses: never;
@@ -21931,6 +21995,175 @@ export interface operations {
                 };
             };
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    linkConversation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkConversationInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationLinkResponse"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationLinkResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    unlinkConversation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                conversationId: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

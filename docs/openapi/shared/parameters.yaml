@@ -231,3 +231,17 @@ InboxId:
   schema:
     type: "string"
     format: "uuid"
+ConversationId:
+  name: "conversationId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
+LinkId:
+  name: "linkId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

@@ -17668,6 +17668,176 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "linkConversation",
+        "summary": "Link a conversation to a contact, lead or company; the same record again answers 200",
+        "description": "Workspace-scoped command for conversations.read. The conversation and the record must both be visible to the caller, or 404 NOT_FOUND, as if missing (BR-COM-006). Linking an unmatched conversation takes it out of the unmatched list. A new link is 201 and audited as conversation.linked; a record already linked answers its link with 200 and changes nothing. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ConversationId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkConversationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The record was linked already.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationLinkResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The new link.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links/{linkId}": {
+      "delete": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "unlinkConversation",
+        "summary": "Remove a link; the conversation stays",
+        "description": "Workspace-scoped command for conversations.read, on a conversation visible to the caller. Removes one link, automatic or manual; the conversation stays and is then seen only through its inbox, its mailbox or its other links. Audited as conversation.unlinked. An unknown link is 404 NOT_FOUND. Takes no body. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ConversationId"
+          },
+          {
+            "$ref": "#/components/parameters/LinkId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -27018,9 +27188,41 @@
           }
         }
       },
+      "ChannelAccountSync": {
+        "type": "object",
+        "description": "How far reading the mailbox has got (BR-COM-014): the last run that finished, why the last one stopped (null once a later run succeeds), and how many seconds behind it is. All null before the first run.",
+        "required": [
+          "lastSuccessAt",
+          "lastErrorCode",
+          "lagSeconds"
+        ],
+        "properties": {
+          "lastSuccessAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastErrorCode": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "GRANT_REFUSED",
+              "PROVIDER_UNAVAILABLE",
+              "NO_ADAPTER",
+              "CURSOR_INVALID"
+            ]
+          },
+          "lagSeconds": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        }
+      },
       "ChannelAccountView": {
         "type": "object",
-        "description": "A mailbox Folio reads and sends from (BR-COM-001). connection is the health of the Integrations connection behind it; inboxId the inbox it feeds, if any.",
+        "description": "A mailbox Folio reads and sends from (BR-COM-001). connection is the health of the Integrations connection behind it; sync how far reading it has got; inboxId the inbox it feeds, if any.",
         "required": [
           "id",
           "kind",
@@ -27032,6 +27234,7 @@
           "provider",
           "providerName",
           "connection",
+          "sync",
           "inboxId",
           "createdAt",
           "version"
@@ -27099,6 +27302,9 @@
           },
           "connection": {
             "$ref": "#/components/schemas/ChannelAccountConnection"
+          },
+          "sync": {
+            "$ref": "#/components/schemas/ChannelAccountSync"
           },
           "inboxId": {
             "type": "string",
@@ -27493,6 +27699,78 @@
             "maxItems": 100
           }
         }
+      },
+      "LinkConversationInput": {
+        "type": "object",
+        "required": [
+          "recordType",
+          "recordId"
+        ],
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "LEAD",
+              "COMPANY"
+            ]
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ConversationLinkView": {
+        "type": "object",
+        "description": "A conversation's link to one record (BR-COM-005). AUTO links come from matching addresses; MANUAL ones from a member.",
+        "required": [
+          "id",
+          "recordType",
+          "recordId",
+          "origin",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "LEAD",
+              "COMPANY"
+            ]
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "AUTO",
+              "MANUAL"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ConversationLinkResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ConversationLinkView"
+          }
+        }
       }
     },
     "parameters": {
@@ -27793,6 +28071,24 @@
       },
       "InboxId": {
         "name": "inboxId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ConversationId": {
+        "name": "conversationId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "LinkId": {
+        "name": "linkId",
         "in": "path",
         "required": true,
         "schema": {

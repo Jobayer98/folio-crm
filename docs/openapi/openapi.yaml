@@ -364,6 +364,10 @@ paths:
     $ref: "./modules/communication/paths.yaml#/inboxMembers"
   "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/channels":
     $ref: "./modules/communication/paths.yaml#/inboxChannels"
+  "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links":
+    $ref: "./modules/communication/paths.yaml#/conversationLinks"
+  "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links/{linkId}":
+    $ref: "./modules/communication/paths.yaml#/conversationLink"
 components:
   schemas:
     ErrorDetail:

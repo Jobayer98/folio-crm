@@ -17,10 +17,18 @@ ChannelAccountConnection:
     status: {type: string, enum: [ACTIVE, ERROR, NEEDS_REAUTH, SUSPENDED, REVOKED]}
     lastSuccessAt: {type: string, format: date-time, nullable: true}
     lastErrorCode: {type: string, nullable: true, maxLength: 50}
+ChannelAccountSync:
+  type: object
+  description: "How far reading the mailbox has got (BR-COM-014): the last run that finished, why the last one stopped (null once a later run succeeds), and how many seconds behind it is. All null before the first run."
+  required: [lastSuccessAt, lastErrorCode, lagSeconds]
+  properties:
+    lastSuccessAt: {type: string, format: date-time, nullable: true}
+    lastErrorCode: {type: string, nullable: true, enum: [GRANT_REFUSED, PROVIDER_UNAVAILABLE, NO_ADAPTER, CURSOR_INVALID]}
+    lagSeconds: {type: integer, nullable: true, minimum: 0, maximum: 2147483647}
 ChannelAccountView:
   type: object
-  description: "A mailbox Folio reads and sends from (BR-COM-001). connection is the health of the Integrations connection behind it; inboxId the inbox it feeds, if any."
-  required: [id, kind, channelType, address, displayName, status, owner, provider, providerName, connection, inboxId, createdAt, version]
+  description: "A mailbox Folio reads and sends from (BR-COM-001). connection is the health of the Integrations connection behind it; sync how far reading it has got; inboxId the inbox it feeds, if any."
+  required: [id, kind, channelType, address, displayName, status, owner, provider, providerName, connection, sync, inboxId, createdAt, version]
   properties:
     id: {type: string, format: uuid}
     kind: {type: string, enum: [PERSONAL, SHARED]}
@@ -39,6 +47,7 @@ ChannelAccountView:
     provider: {type: string, maxLength: 50}
     providerName: {type: string, maxLength: 100}
     connection: {$ref: "#/ChannelAccountConnection"}
+    sync: {$ref: "#/ChannelAccountSync"}
     inboxId: {type: string, format: uuid, nullable: true}
     createdAt: {type: string, format: date-time}
     version: {type: integer, minimum: 1, maximum: 2147483647}
@@ -150,3 +159,24 @@ SetInboxChannelsInput:
   properties:
     expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
     channelAccountIds: {type: array, items: {type: string, format: uuid}, maxItems: 100}
+LinkConversationInput:
+  type: object
+  required: [recordType, recordId]
+  properties:
+    recordType: {type: string, enum: [CONTACT, LEAD, COMPANY]}
+    recordId: {type: string, format: uuid}
+ConversationLinkView:
+  type: object
+  description: "A conversation's link to one record (BR-COM-005). AUTO links come from matching addresses; MANUAL ones from a member."
+  required: [id, recordType, recordId, origin, createdAt]
+  properties:
+    id: {type: string, format: uuid}
+    recordType: {type: string, enum: [CONTACT, LEAD, COMPANY]}
+    recordId: {type: string, format: uuid}
+    origin: {type: string, enum: [AUTO, MANUAL]}
+    createdAt: {type: string, format: date-time}
+ConversationLinkResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/ConversationLinkView"}

@@ -3288,6 +3288,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a conversation to a contact, lead or company; the same record again answers 200
+         * @description Workspace-scoped command for conversations.read. The conversation and the record must both be visible to the caller, or 404 NOT_FOUND, as if missing (BR-COM-006). Linking an unmatched conversation takes it out of the unmatched list. A new link is 201 and audited as conversation.linked; a record already linked answers its link with 200 and changes nothing. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["linkConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a link; the conversation stays
+         * @description Workspace-scoped command for conversations.read, on a conversation visible to the caller. Removes one link, automatic or manual; the conversation stays and is then seen only through its inbox, its mailbox or its other links. Audited as conversation.unlinked. An unknown link is 404 NOT_FOUND. Takes no body. Requires the configured Origin and CSRF proof.
+         */
+        delete: operations["unlinkConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5832,7 +5872,15 @@ export interface components {
             lastSuccessAt: string | null;
             lastErrorCode: string | null;
         };
-        /** @description A mailbox Folio reads and sends from (BR-COM-001). connection is the health of the Integrations connection behind it; inboxId the inbox it feeds, if any. */
+        /** @description How far reading the mailbox has got (BR-COM-014): the last run that finished, why the last one stopped (null once a later run succeeds), and how many seconds behind it is. All null before the first run. */
+        ChannelAccountSync: {
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** @enum {string|null} */
+            lastErrorCode: "GRANT_REFUSED" | "PROVIDER_UNAVAILABLE" | "NO_ADAPTER" | "CURSOR_INVALID" | null;
+            lagSeconds: number | null;
+        };
+        /** @description A mailbox Folio reads and sends from (BR-COM-001). connection is the health of the Integrations connection behind it; sync how far reading it has got; inboxId the inbox it feeds, if any. */
         ChannelAccountView: {
             /** Format: uuid */
             id: string;
@@ -5853,6 +5901,7 @@ export interface components {
             provider: string;
             providerName: string;
             connection: components["schemas"]["ChannelAccountConnection"];
+            sync: components["schemas"]["ChannelAccountSync"];
             /** Format: uuid */
             inboxId: string | null;
             /** Format: date-time */
@@ -5959,6 +6008,28 @@ export interface components {
         SetInboxChannelsInput: {
             expectedVersion: number;
             channelAccountIds: string[];
+        };
+        LinkConversationInput: {
+            /** @enum {string} */
+            recordType: "CONTACT" | "LEAD" | "COMPANY";
+            /** Format: uuid */
+            recordId: string;
+        };
+        /** @description A conversation's link to one record (BR-COM-005). AUTO links come from matching addresses; MANUAL ones from a member. */
+        ConversationLinkView: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            recordType: "CONTACT" | "LEAD" | "COMPANY";
+            /** Format: uuid */
+            recordId: string;
+            /** @enum {string} */
+            origin: "AUTO" | "MANUAL";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ConversationLinkResponse: {
+            data: components["schemas"]["ConversationLinkView"];
         };
     };
     responses: {
@@ -6335,6 +6406,8 @@ export interface components {
         ExportId: string;
         ChannelAccountId: string;
         InboxId: string;
+        ConversationId: string;
+        LinkId: string;
     };
     requestBodies: never;
     headers: {
@@ -14829,6 +14902,92 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    linkConversation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                conversationId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkConversationInput"];
+            };
+        };
+        responses: {
+            /** @description The record was linked already. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationLinkResponse"];
+                };
+            };
+            /** @description The new link. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationLinkResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    unlinkConversation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                conversationId: components["parameters"]["ConversationId"];
+                linkId: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
