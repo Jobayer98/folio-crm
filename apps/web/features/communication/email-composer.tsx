@@ -10,9 +10,10 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "../../components/ui/dialog";
 import { Textarea } from "../../components/ui/textarea";
 import { ApiFailure, failureMessage, failureReference, failureScope } from "../tenancy/public";
-import { type ConversationDetail, communicationApi, type QueuedEmail, type SendingAccount } from "./api";
+import { type ConversationDetail, communicationApi, type LinkedRecordType, type QueuedEmail, type SendingAccount } from "./api";
 import { useConversationCommand, useSendingAccounts, useTemplates } from "./queries";
 
+type LinkedRecord = { recordType: LinkedRecordType; recordId: string };
 /** The records whose fields fill a template. */
 type MergeRecords = { contactId?: string; leadId?: string; companyId?: string };
 
@@ -48,6 +49,7 @@ function EmailForm({
   from,
   to: firstTo,
   records,
+  record,
   onSent,
   cancel,
   onDirty,
@@ -59,6 +61,8 @@ function EmailForm({
   from: string;
   to: string;
   records: MergeRecords;
+  /** What a new conversation is about: it is linked to this record. */
+  record?: LinkedRecord | undefined;
   onSent: (sent: QueuedEmail) => void;
   cancel?: ReactNode;
   onDirty?: (dirty: boolean) => void;
@@ -77,7 +81,7 @@ function EmailForm({
   const templates = useTemplates(workspaceId, true);
   const send = useConversationCommand(workspaceId, ({ input, key }: { input: Parameters<typeof communicationApi.startEmail>[1]; key: string }) => {
     if (!conversationId) return communicationApi.startEmail(workspaceId, input, key);
-    const { subject: _continued, ...reply } = input;
+    const { subject: _continued, recordType: _type, recordId: _id, ...reply } = input;
     return communicationApi.reply(workspaceId, conversationId, reply, key);
   });
   const fill = useConversationCommand(workspaceId, (templateId: string) => communicationApi.renderTemplate(workspaceId, templateId, records));
@@ -90,7 +94,7 @@ function EmailForm({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const people = addressesIn(cc);
-    const input = { fromAccountId, to: addressesIn(to), ...(people.length ? { cc: people } : {}), body, ...(conversationId ? {} : { subject }) };
+    const input = { fromAccountId, to: addressesIn(to), ...(people.length ? { cc: people } : {}), body, ...(conversationId ? {} : { subject, ...record }) };
     const parsed = conversationId ? sendReplyInput.safeParse(input) : sendNewEmailInput.safeParse(input);
     if (!parsed.success) {
       const found = errorsOf(parsed.error.issues);
@@ -294,8 +298,24 @@ export function Composer({
   );
 }
 
-/** An email that starts a conversation. */
-export function NewEmailDialog({ workspaceId, accounts, onClose, onSent }: { workspaceId: string; accounts: readonly SendingAccount[]; onClose: () => void; onSent: (sent: QueuedEmail) => void }) {
+const mergeKey = { CONTACT: "contactId", LEAD: "leadId", COMPANY: "companyId" } as const;
+
+/** An email that starts a conversation; from a record's page, to its address and linked to it. */
+export function NewEmailDialog({
+  workspaceId,
+  accounts,
+  to = "",
+  record,
+  onClose,
+  onSent,
+}: {
+  workspaceId: string;
+  accounts: readonly SendingAccount[];
+  to?: string;
+  record?: LinkedRecord;
+  onClose: () => void;
+  onSent: (sent: QueuedEmail) => void;
+}) {
   const [dirty, setDirty] = useState(false);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -304,8 +324,9 @@ export function NewEmailDialog({ workspaceId, accounts, onClose, onSent }: { wor
           workspaceId={workspaceId}
           accounts={accounts}
           from={accounts[0]?.id ?? ""}
-          to=""
-          records={{}}
+          to={to}
+          record={record}
+          records={record ? { [mergeKey[record.recordType]]: record.recordId } : {}}
           onDirty={setDirty}
           onSent={onSent}
           cancel={

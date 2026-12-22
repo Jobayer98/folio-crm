@@ -21,6 +21,8 @@ export interface ConversationFilter {
   assignee?: "me" | "none" | undefined;
   matched?: "true" | "false" | undefined;
   q?: string | undefined;
+  recordType?: LinkedRecordType | "DEAL" | undefined;
+  recordId?: string | undefined;
 }
 
 const at = (workspaceId: string, rest: string) => `/api/v1/workspaces/${workspaceId}${rest}`;

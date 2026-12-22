@@ -4,11 +4,12 @@ import { contactName, formatPhone } from "@folio/contracts/customers";
 import { Archive, ChevronLeft, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Toast } from "../../components/shared/toast";
 import { Fact, RecordColumns } from "../../components/shared/record-layout";
+import { RecordTabs, RecordTabsSkeleton } from "../../components/shared/record-tabs";
 import { Avatar } from "../../components/ui/avatar";
 import { Person } from "../../components/shared/person";
 import { Badge } from "../../components/ui/badge";
@@ -36,7 +37,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
 /**
  * Contact detail. The company shows per BR-CUS-020; values render as text and long values wrap.
  */
-export function ContactDetail() {
+export function ContactDetail({ emails }: { emails?: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
   const { contactId } = useParams<{ contactId: string }>();
@@ -220,11 +221,7 @@ export function ContactDetail() {
             {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "contact", id: data.id }} targetName={name} />}
           </>
         }
-        main={
-          me.permissions.includes("activities.read") ? (
-            <ActivityTimeline target={{ type: "contact", id: data.id }} />
-          ) : undefined
-        }
+        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "contact", id: data.id }} /> : undefined} emails={emails} email={data.email} />}
       />
 
       <ContactActionDialogs
@@ -300,7 +297,11 @@ export function ContactSkeleton() {
             <TasksPanelSkeleton />
           </>
         }
-        main={<ActivityCardSkeleton />}
+        main={
+          <RecordTabsSkeleton>
+            <ActivityCardSkeleton />
+          </RecordTabsSkeleton>
+        }
       />
     </div>
   );

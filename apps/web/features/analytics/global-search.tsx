@@ -1,7 +1,7 @@
 "use client";
 import { searchLimits, searchText } from "@folio/contracts/analytics";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Building2, Inbox, KanbanSquare, Search, UsersRound, type LucideIcon } from "lucide-react";
+import { Building2, Inbox, KanbanSquare, Mails, Search, UsersRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
@@ -19,11 +19,13 @@ const kinds: ReadonlyArray<{ kind: Kind; label: string; icon: LucideIcon }> = [
   { kind: "contacts", label: "Contacts", icon: UsersRound },
   { kind: "deals", label: "Deals", icon: KanbanSquare },
   { kind: "leads", label: "Leads", icon: Inbox },
+  { kind: "conversations", label: "Conversations", icon: Mails },
 ];
+const pathOf = (kind: Kind, id: string) => (kind === "conversations" ? `inbox?conversation=${id}` : `${kind}/${id}`);
 const apple = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**
- * The header's search over leads, contacts, companies and deals. A button that looks like a search box (an icon below
+ * The header's search over leads, contacts, companies, deals and conversations. A button that looks like a search box (an icon below
  * 768 px) opens it, as does Ctrl+K or ⌘K. A modifier is needed because a single-letter shortcut gets in the way of
  * speech input.
  */
@@ -103,7 +105,7 @@ function SearchPanel({ onOpened }: { onOpened: () => void }) {
   const current = wanted !== null && wanted === asked && !search.isPlaceholderData;
   const results = wanted !== null ? search.data : undefined;
   const groups = kinds.map((group) => ({ ...group, hits: results?.[group.kind] ?? [] })).filter((group) => group.hits.length > 0);
-  const hits = groups.flatMap((group) => group.hits.map((hit) => ({ ...hit, href: `/w/${workspaceId}/${group.kind}/${hit.id}` })));
+  const hits = groups.flatMap((group) => group.hits.map((hit) => ({ ...hit, href: `/w/${workspaceId}/${pathOf(group.kind, hit.id)}` })));
   const failed = wanted !== null && search.isError;
   const place = Math.min(active, Math.max(0, hits.length - 1));
   // Matches are marked for the text they were found with.
@@ -137,7 +139,7 @@ function SearchPanel({ onOpened }: { onOpened: () => void }) {
         <Search className="size-4 shrink-0 text-ink-subtle" aria-hidden="true" />
         <input
           role="combobox"
-          aria-label="Search leads, contacts, companies and deals"
+          aria-label="Search leads, contacts, companies, deals and conversations"
           aria-expanded={hits.length > 0}
           aria-controls={listId}
           aria-autocomplete="list"
@@ -205,7 +207,7 @@ function SearchPanel({ onOpened }: { onOpened: () => void }) {
                     aria-selected={mine === place}
                     tabIndex={-1}
                     prefetch={false}
-                    href={`/w/${workspaceId}/${kind}/${hit.id}`}
+                    href={`/w/${workspaceId}/${pathOf(kind, hit.id)}`}
                     onClick={(event) => {
                       if (!event.metaKey && !event.ctrlKey && !event.shiftKey) onOpened();
                     }}

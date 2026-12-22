@@ -4,11 +4,12 @@ import { formatPhone } from "@folio/contracts/customers";
 import { Archive, ChevronLeft, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Toast } from "../../components/shared/toast";
 import { Fact, RecordColumns } from "../../components/shared/record-layout";
+import { RecordTabs, RecordTabsSkeleton } from "../../components/shared/record-tabs";
 import { Person } from "../../components/shared/person";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -36,7 +37,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
  * Company detail. Values render as text and long values wrap. The Contacts section lists only the contacts the viewer
  * can see.
  */
-export function CompanyDetail() {
+export function CompanyDetail({ emails }: { emails?: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
   const { companyId } = useParams<{ companyId: string }>();
@@ -224,11 +225,7 @@ export function CompanyDetail() {
             )}
           </>
         }
-        main={
-          me.permissions.includes("activities.read") ? (
-            <ActivityTimeline target={{ type: "company", id: data.id }} />
-          ) : undefined
-        }
+        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "company", id: data.id }} /> : undefined} emails={emails} email={undefined} />}
       />
 
       <CompanyActionDialogs
@@ -310,7 +307,11 @@ export function CompanySkeleton() {
             </div>
           </>
         }
-        main={<ActivityCardSkeleton />}
+        main={
+          <RecordTabsSkeleton>
+            <ActivityCardSkeleton />
+          </RecordTabsSkeleton>
+        }
       />
     </div>
   );

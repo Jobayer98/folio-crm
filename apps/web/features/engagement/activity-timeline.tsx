@@ -18,7 +18,7 @@ import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../componen
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
 import { ApiFailure, failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
-import { activitiesApi, type Activity, type ActivityTarget, type ActivityType, type TimelineActivity } from "./api";
+import { activitiesApi, type Activity, type ActivityTarget, type ActivityType, type TimelineActivity, type TimelineEmail } from "./api";
 import { useActivityCommand, useTimeline } from "./queries";
 import { formatInZone, fromZonedInput, toZonedInput, zoneAbbreviation } from "./time";
 import { ButtonSkeleton, FieldSkeleton, TextSkeleton, times, widthAt } from "../../components/shared/skeletons";
@@ -114,9 +114,28 @@ export function ActivityTimeline({ target }: { target: ActivityTarget }) {
   const can = (permission: string) => me.permissions.includes(permission);
   const failure = failureScope(timeline);
   const items = timeline.data?.pages.flatMap((page) => page.data) ?? [];
+  // Both lists of a page are cut from one order, so together they are the timeline.
+  const entries = [...items.map((activity) => ({ activity, at: activity.occurredAt })), ...(timeline.data?.pages.flatMap((page) => page.emails) ?? []).map((email) => ({ email, at: email.occurredAt }))].sort(
+    (a, b) => Date.parse(b.at) - Date.parse(a.at),
+  );
   const truncated = timeline.data?.pages.some((page) => page.relatedHistoryTruncated) ?? false;
   const editing = items.find((activity) => activity.id === editingId) ?? null;
   const archiving = items.find((activity) => activity.id === archivingId) ?? null;
+
+  const renderActivity = (activity: TimelineActivity) => (
+    <ActivityItem
+      key={activity.id}
+      workspaceId={workspaceId}
+      root={target}
+      activity={activity}
+      zone={zone}
+      mine={activity.authorMembershipId === me.membershipId}
+      canEdit={can("activities.update") && activity.authorMembershipId === me.membershipId}
+      canArchive={can("activities.archive")}
+      onEdit={() => setEditingId(activity.id)}
+      onArchive={() => setArchivingId(activity.id)}
+    />
+  );
 
   return (
     <section aria-labelledby="activity-heading" className="grid min-w-0 gap-4 rounded-surface border border-border-subtle bg-surface p-5">
@@ -143,26 +162,15 @@ export function ActivityTimeline({ target }: { target: ActivityTarget }) {
               <span>Some related history is not shown. This timeline includes activity from up to 500 related records.</span>
             </p>
           )}
-          {items.length === 0 ? (
+          {entries.length === 0 ? (
             <p className="m-0 rounded-control bg-surface-subtle px-4 py-6 text-center text-sm text-ink-muted">
               No activity yet. Log the first call or note.
             </p>
           ) : (
             <ol aria-label="Activities, newest first" className="m-0 grid list-none gap-0 p-0">
-              {items.map((activity) => (
-                <ActivityItem
-                  key={activity.id}
-                  workspaceId={workspaceId}
-                  root={target}
-                  activity={activity}
-                  zone={zone}
-                  mine={activity.authorMembershipId === me.membershipId}
-                  canEdit={can("activities.update") && activity.authorMembershipId === me.membershipId}
-                  canArchive={can("activities.archive")}
-                  onEdit={() => setEditingId(activity.id)}
-                  onArchive={() => setArchivingId(activity.id)}
-                />
-              ))}
+              {entries.map((entry) =>
+                "email" in entry ? <EmailItem key={entry.email.id} workspaceId={workspaceId} email={entry.email} zone={zone} /> : renderActivity(entry.activity),
+              )}
             </ol>
           )}
         </>
@@ -209,6 +217,32 @@ export function ActivityTimeline({ target }: { target: ActivityTarget }) {
       />
       <Toast message={toast} onDismiss={dismiss} />
     </section>
+  );
+}
+
+/** An email among the activities: who it is with, its subject and the way to its conversation. */
+function EmailItem({ workspaceId, email, zone }: { workspaceId: string; email: TimelineEmail; zone: string }) {
+  const who = email.correspondent?.name || email.correspondent?.address;
+  return (
+    <li className="relative flex min-w-0 gap-3 pb-5 last:pb-0 before:absolute before:top-9 before:bottom-1 before:left-4 before:w-px before:-translate-x-1/2 before:bg-border-subtle last:before:hidden">
+      <span className="relative grid size-8 shrink-0 place-items-center rounded-full border border-border-subtle bg-surface text-ink-muted" aria-hidden="true">
+        <Mail className="size-4" />
+      </span>
+      <div className="grid min-w-0 flex-1 gap-1 pt-1">
+        <p className="m-0 min-w-0 text-sm [overflow-wrap:anywhere]">
+          <span className="font-semibold text-ink">{email.direction === "INBOUND" ? "Email received" : "Email sent"}</span>
+          <span className="text-ink-subtle" aria-hidden="true">{" · "}</span>
+          <Link href={`/w/${workspaceId}/inbox?conversation=${email.conversationId}`} prefetch={false} className="record-link">
+            {email.subject || "(no subject)"}
+          </Link>
+        </p>
+        <p className="m-0 text-meta text-ink-subtle [overflow-wrap:anywhere]">
+          {who && `${email.direction === "INBOUND" ? "From" : "To"} ${who} · `}
+          <time dateTime={email.occurredAt}>{formatInZone(email.occurredAt, zone)}</time>
+        </p>
+        {email.preview && <p className="m-0 mt-0.5 line-clamp-2 text-sm text-ink-muted [overflow-wrap:anywhere]">{email.preview}</p>}
+      </div>
+    </li>
   );
 }
 

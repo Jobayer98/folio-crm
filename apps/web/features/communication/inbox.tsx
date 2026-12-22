@@ -1,5 +1,6 @@
 "use client";
 import { Inbox as InboxIcon, MessagesSquare, Plus } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -80,7 +81,7 @@ function listTime(iso: string, zone: string, now: number) {
     .join("");
 }
 
-function ListSkeleton() {
+export function ListSkeleton() {
   return (
     <ul aria-hidden="true" className="m-0 grid list-none p-0">
       {["w-3/5", "w-2/3", "w-1/2", "w-3/4", "w-2/5"].map((width) => (
@@ -121,15 +122,17 @@ export function InboxSkeleton() {
   );
 }
 
-function ConversationRow({ item, href, selected, zone, now }: { item: ConversationListItem; href: string; selected: boolean; zone: string; now: number }) {
+/** One conversation in a list. Without `selected`, on a record's page, it leads to the inbox. */
+export function ConversationRow({ item, href, selected, zone, now }: { item: ConversationListItem; href: string; selected?: boolean; zone: string; now: number }) {
   const name = item.correspondent?.name || item.correspondent?.address || "Unknown sender";
   const where = item.inbox?.name ?? (item.account.kind === "PERSONAL" ? "Personal mailbox" : item.account.address);
   const [first, ...more] = item.links;
   return (
     <li className="border-t border-border-subtle first:border-t-0">
-      <a
+      <Link
         href={href}
-        onClick={followInPage(href)}
+        onClick={selected === undefined ? undefined : followInPage(href)}
+        prefetch={false}
         data-conversation={item.id}
         aria-current={selected ? "true" : undefined}
         className={cn(
@@ -159,7 +162,7 @@ function ConversationRow({ item, href, selected, zone, now }: { item: Conversati
           )}
           <span className="ml-auto shrink-0 text-xs text-ink-subtle">{item.assignee?.name ?? "Unassigned"}</span>
         </span>
-      </a>
+      </Link>
     </li>
   );
 }

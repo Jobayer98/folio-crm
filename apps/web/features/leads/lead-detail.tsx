@@ -9,6 +9,7 @@ import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Toast } from "../../components/shared/toast";
 import { Fact, RecordColumns } from "../../components/shared/record-layout";
+import { RecordTabs, RecordTabsSkeleton } from "../../components/shared/record-tabs";
 import { Avatar } from "../../components/ui/avatar";
 import { Person } from "../../components/shared/person";
 import { Badge } from "../../components/ui/badge";
@@ -37,7 +38,7 @@ const progress: LeadStatus[] = ["NEW", "CONTACTED", "QUALIFIED"];
  * lead offers Convert; a converted lead's banner links to the records it produced (BR-LEA-019).
  */
 /** `arrival`: how the lead arrived, given by the route (Acquisition owns it); shown under the details. */
-export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
+export function LeadDetail({ arrival, emails }: { arrival?: ReactNode; emails?: ReactNode } = {}) {
   const workspaceId = useWorkspaceId();
   const { leadId } = useParams<{ leadId: string }>();
   const lead = useLead(workspaceId, leadId);
@@ -298,11 +299,7 @@ export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
           {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "lead", id: data.id }} targetName={name} />}
           </>
         }
-        main={
-          me.permissions.includes("activities.read") ? (
-            <ActivityTimeline target={{ type: "lead", id: data.id }} />
-          ) : undefined
-        }
+        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "lead", id: data.id }} /> : undefined} emails={emails} email={data.email} />}
       />
 
 
@@ -394,7 +391,11 @@ export function LeadSkeleton() {
             <TasksPanelSkeleton />
           </>
         }
-        main={<ActivityCardSkeleton />}
+        main={
+          <RecordTabsSkeleton>
+            <ActivityCardSkeleton />
+          </RecordTabsSkeleton>
+        }
       />
     </div>
   );

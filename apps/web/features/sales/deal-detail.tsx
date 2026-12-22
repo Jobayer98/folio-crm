@@ -5,13 +5,14 @@ import { dealContactLimit } from "@folio/contracts/sales";
 import { Archive, ChevronLeft, Ellipsis, Star, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Tabs, type TabItem } from "../../components/shared/tabs";
 import { Toast } from "../../components/shared/toast";
 import { Fact, RecordColumns } from "../../components/shared/record-layout";
+import { RecordTabs, RecordTabsSkeleton } from "../../components/shared/record-tabs";
 import { Person } from "../../components/shared/person";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -55,7 +56,7 @@ const sections: ReadonlyArray<TabItem<Tab>> = [
  * control (move, close, reopen) and the history tab. Every value is plain text. An archived deal is restored before its
  * stage changes.
  */
-export function DealDetail() {
+export function DealDetail({ emails }: { emails?: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const { dealId } = useParams<{ dealId: string }>();
   const deal = useDeal(workspaceId, dealId);
@@ -267,7 +268,7 @@ export function DealDetail() {
                 <DealContacts workspaceId={workspaceId} deal={data} canEdit={can("deals.update")} onToast={setToast} />
               </>
             }
-            main={can("activities.read") ? <ActivityTimeline target={{ type: "deal", id: data.id }} /> : undefined}
+            main={<RecordTabs activity={can("activities.read") ? <ActivityTimeline target={{ type: "deal", id: data.id }} /> : undefined} emails={emails} email={undefined} />}
           />
         </div>
       ) : (
@@ -729,7 +730,11 @@ export function DealSkeleton() {
             </div>
           </>
         }
-        main={<ActivityCardSkeleton />}
+        main={
+          <RecordTabsSkeleton>
+            <ActivityCardSkeleton />
+          </RecordTabsSkeleton>
+        }
       />
     </div>
   );

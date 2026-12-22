@@ -141,7 +141,7 @@ test("From sign-up to a won deal, with two people", async (t) => {
     await sam.goto(`${home}/dashboard`);
     await sam.getByText(/12,500/).first().waitFor();
     await sam.getByRole("button", { name: "Search", exact: true }).click();
-    await sam.getByRole("combobox", { name: "Search leads, contacts, companies and deals" }).fill("shop refit");
+    await sam.getByRole("combobox", { name: "Search leads, contacts, companies, deals and conversations" }).fill("shop refit");
     await sam.getByRole("option", { name: /Shop refit/ }).first().waitFor();
     await sam.keyboard.press("Escape");
     await sam.goto(`${home}/settings/audit`);

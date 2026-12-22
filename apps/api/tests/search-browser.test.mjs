@@ -57,7 +57,7 @@ test("TC-ANL-008 global search in Chromium", async (t) => {
   const snap = async (page, name) => {
     if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
   };
-  const box = (page) => page.getByRole("combobox", { name: "Search leads, contacts, companies and deals" });
+  const box = (page) => page.getByRole("combobox", { name: "Search leads, contacts, companies, deals and conversations" });
   const option = (page, name) => page.getByRole("option", { name });
 
   const page = await open(owner);

@@ -5,6 +5,7 @@ export type Activity = Schema["Activity"];
 export type ActivityType = Activity["type"];
 /** An activity as a timeline shows it, with the "From lead" marker. */
 export type TimelineActivity = Schema["TimelineActivity"];
+export type TimelineEmail = Schema["TimelineEmail"];
 export type TimelinePage = Schema["TimelineResponse"];
 export type LogActivityBody = Schema["LogActivityInput"];
 export type UpdateActivityBody = Omit<Schema["UpdateActivityInput"], "expectedVersion">;
