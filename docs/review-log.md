@@ -4840,3 +4840,32 @@ Security:
 - Every notice in a batch must carry the server's secret, compared in constant time; it never carries content.
 - The address check echoes the sender's text as plain text with `nosniff`, stores nothing, and is rate limited like every public request.
 - Folio holds no permission to change or delete mail.
+
+### 2026-12-23 · M18-C07, slices 1 and 2: email HTML and merge (D179)
+
+Baseline: 80312d5. Criteria: AC-COM-018; AC-COM-022, merge part (TC-COM-006, 009). The chore stays open.
+
+What changed:
+- API: `getMessageBody`; HTML cleaned before storage; `hasHtml` and `remoteImages` on messages; the merge participant for conversation links.
+- Database: an index for replies (migration 0060).
+- Web: emails in their own layout in a sandboxed frame, with "Show images"; "conversations" in the merge dialog's counts.
+- Dependency: `sanitize-html` 2.19.0, and its types for development.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/communication-html.test.mjs` | pass, with Chromium at 1440 and 390 px; screenshot at 1440 px checked |
+| Foundation, all communication, erasure, customers-merge, worker-handlers and security tests | 165/165 |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:check` | pass |
+| `pnpm audit --audit-level high` | nothing high; 5 moderate |
+
+Found and fixed during verification:
+- Two messages of a new thread processed at the same time could split it into two conversations (since M18-C02).
+
+Not verified:
+- The email layout in Firefox and Safari.
+- Real newsletters; the samples are written for the tests.
+
+Security:
+- 22 hostile samples are cleaned, and in Chromium none runs a script or asks for anything outside Folio until images are shown.
+- The document is 404 for anyone who does not see the conversation.

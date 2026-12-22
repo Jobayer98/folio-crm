@@ -2999,3 +2999,18 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 5. **Provider code `microsoft`**, since codes allow letters only.
 
 **Status.** Accepted. Publisher verification is the owner's (readiness item 26).
+
+## D179 · Conversations: email HTML, merge and thread order · 2026-12-23
+
+**Context.** M18-C07 is built in slices, because its attachments wait for the file scanner (readiness item 24). This covers the first two slices and a fault found on the way.
+
+**Choice** (agent, under D84 and D151).
+1. **Library.** `sanitize-html` 2.19.0 (MIT) cleans email HTML. Writing a sanitizer ourselves would be a known risk.
+2. **Cleaned before it is stored**, also in the inbound ledger. Text and table markup and layout styles stay; classes, IDs, `url()` and positioning go. HTML over 1 MiB (`[OPEN]`), or that does not fit the ledger row when compressed, is left out and the text shows.
+3. **Remote images** keep their address in Folio's own attribute. The document loads them only with `images=show`, over https.
+4. **The frame** has no `allow-scripts`, and the document's own Content-Security-Policy runs nothing. `allow-same-origin` is set so the page can fit the frame's height; without scripts the email cannot use it.
+5. **Emails stored before this** have no HTML and show their text. The daily reconciliation does not change them.
+6. **Merge.** A merged contact's or company's conversation links move to the survivor. A conversation linked to both keeps one link, and undo restores both. The merge counts gain `CONVERSATIONS`.
+7. **Thread order.** Messages of one mailbox are stored one at a time, and a message joins a reply to it that was stored first. Before, two messages of a new thread processed together could each start a conversation.
+
+**Status.** Accepted.
