@@ -280,7 +280,7 @@ export class Activities {
     await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       // The pipeline checked activities.archive with the role it read; recheck under this transaction.
-      if (!can(caller.role, "activities.archive")) throw forbidden();
+      if (!can(caller, "activities.archive")) throw forbidden();
       const current = await this.lockVisible(tx, caller, activityId);
       if (current.version !== expectedVersion) throw versionConflict();
       if (current.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This activity is already archived.");

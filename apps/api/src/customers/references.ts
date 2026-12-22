@@ -1,8 +1,8 @@
 import { contactName } from "@folio/contracts/customers";
 import { companies, contacts } from "@folio/database/schema/customers";
-import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
-import { visibilityScope, type ActorContext } from "../tenancy/public.js";
+import { recordScope, type ActorContext } from "../tenancy/public.js";
 
 /** A company or contact as another context may show it (`summaries`). */
 export type CustomerSummary =
@@ -20,22 +20,19 @@ export interface CustomerIds {
  * two apart.
  */
 export async function summaries(tx: Transaction, actor: ActorContext, ids: CustomerIds) {
-  const scope = await visibilityScope(tx, actor);
-  const owned = (column: typeof companies.ownerMembershipId | typeof contacts.ownerMembershipId): SQL | undefined =>
-    scope.all ? undefined : inArray(column, scope.membershipIds);
   const companyIds = [...new Set(ids.companyIds ?? [])];
   const contactIds = [...new Set(ids.contactIds ?? [])];
   const companyRows = companyIds.length
     ? await tx
         .select({ id: companies.id, name: companies.name, archivedAt: companies.archivedAt })
         .from(companies)
-        .where(and(eq(companies.workspaceId, actor.workspaceId), inArray(companies.id, companyIds), owned(companies.ownerMembershipId)))
+        .where(and(eq(companies.workspaceId, actor.workspaceId), inArray(companies.id, companyIds), (await recordScope(tx, actor, "companies.read")).condition(companies.ownerMembershipId)))
     : [];
   const contactRows = contactIds.length
     ? await tx
         .select({ id: contacts.id, firstName: contacts.firstName, lastName: contacts.lastName, email: contacts.email, archivedAt: contacts.archivedAt })
         .from(contacts)
-        .where(and(eq(contacts.workspaceId, actor.workspaceId), inArray(contacts.id, contactIds), owned(contacts.ownerMembershipId)))
+        .where(and(eq(contacts.workspaceId, actor.workspaceId), inArray(contacts.id, contactIds), (await recordScope(tx, actor, "contacts.read")).condition(contacts.ownerMembershipId)))
     : [];
   const companyMap = new Map<string, CustomerSummary>(companyIds.map((id) => [id, { id, restricted: true }]));
   for (const row of companyRows) companyMap.set(row.id, { id: row.id, restricted: false, name: row.name, archived: row.archivedAt !== null });
@@ -62,7 +59,7 @@ export async function assertVisible(tx: Transaction, actor: ActorContext, ids: C
  */
 export async function contactIdsForCompany(tx: Transaction, actor: ActorContext, companyId: string, limit: number) {
   if (limit < 1) return [];
-  const scope = await visibilityScope(tx, actor);
+  const scope = await recordScope(tx, actor, "contacts.read");
   const rows = await tx
     .select({ id: contacts.id })
     .from(contacts)
@@ -70,7 +67,7 @@ export async function contactIdsForCompany(tx: Transaction, actor: ActorContext,
       and(
         eq(contacts.workspaceId, actor.workspaceId),
         eq(contacts.companyId, companyId),
-        scope.all ? undefined : inArray(contacts.ownerMembershipId, scope.membershipIds),
+        scope.condition(contacts.ownerMembershipId),
       ),
     )
     .orderBy(desc(contacts.createdAt), asc(contacts.id))

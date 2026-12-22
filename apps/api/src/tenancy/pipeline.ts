@@ -99,7 +99,7 @@ export class WorkspacePipeline implements CanActivate {
     const id = workspaceId.toLowerCase();
     const actor = await this.database.run({ workspaceId: id }, (tx) => resolveActor(tx, userId, id));
     describeRequest({ workspaceId: actor.workspaceId, membershipId: actor.membershipId });
-    if (!allowed.some((permission) => can(actor.role, permission))) {
+    if (!allowed.some((permission) => can(actor, permission))) {
       throw apiError(403, "FORBIDDEN", "You do not have permission to do this.");
     }
     req.actor = actor;

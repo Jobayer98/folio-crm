@@ -1,9 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import { Participants, apiError, defineKind, type Transaction } from "../platform/public.js";
-import { can, type Permission } from "./permissions.js";
+import { can, isAdministrator, type Permission } from "./permissions.js";
 import type { ActorContext } from "./pipeline.js";
-import { visibilityScope, type VisibilityScope } from "./scope.js";
+import { RecordScope, recordScope } from "./scope.js";
 
 /** A connection, API key or automation rule acting in a workspace. Never a record owner. */
 export interface DelegatedPrincipal {
@@ -45,7 +45,7 @@ export const delegablePermissions: ReadonlySet<Permission> = new Set<Permission>
 
 /** Members by the role matrix; integrations and rules only within their ceiling, and only for delegable permissions. */
 export function principalCan(principal: Principal, permission: Permission): boolean {
-  if (principal.kind === "MEMBER") return can(principal.role, permission);
+  if (principal.kind === "MEMBER") return can(principal, permission);
   return principal.ceiling.has(permission) && delegablePermissions.has(permission);
 }
 
@@ -58,19 +58,23 @@ export function assertGrantableCeiling(creator: ActorContext, ceiling: Iterable<
     if (!delegablePermissions.has(permission)) {
       throw apiError(400, "PERMISSION_NOT_DELEGABLE", `The permission ${permission} cannot be given to an integration or a rule.`);
     }
-    if (!can(creator.role, permission)) {
+    if (!can(creator, permission)) {
       throw apiError(403, "FORBIDDEN", `You cannot give a permission you do not hold (${permission}).`);
     }
   }
-  if (visibility === "WORKSPACE" && creator.role !== "OWNER" && creator.role !== "ADMIN") {
+  if (visibility === "WORKSPACE" && !isAdministrator(creator)) {
     throw apiError(403, "FORBIDDEN", "Only an Owner or Admin can give workspace-wide visibility.");
   }
 }
 
-/** Members: their usual scope. Integrations and rules: everything, or nothing they did not create in this command. */
-export async function principalScope(tx: Transaction, principal: Principal): Promise<VisibilityScope> {
-  if (principal.kind === "MEMBER") return visibilityScope(tx, principal);
-  return principal.visibility === "WORKSPACE" ? { all: true } : { all: false, membershipIds: [] };
+/**
+ * Members: what `permission` reaches for them. Integrations and rules: everything, or nothing they did not create in
+ * this command; never more than their ceiling.
+ */
+export async function principalScope(tx: Transaction, principal: Principal, permission: Permission): Promise<RecordScope> {
+  if (principal.kind === "MEMBER") return recordScope(tx, principal, permission);
+  if (!principalCan(principal, permission)) return RecordScope.of([]);
+  return RecordScope.of(principal.visibility === "WORKSPACE" ? null : []);
 }
 
 /** The audit actor for a principal. */

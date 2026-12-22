@@ -319,6 +319,6 @@ function parseRules(rules: unknown): MappingRule[] {
 async function manager(tx: Transaction, actor: ActorContext) {
   const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
   if (caller.membershipId !== actor.membershipId) throw notFound();
-  if (!can(caller.role, "integrations.manage")) throw forbidden();
+  if (!can(caller, "integrations.manage")) throw forbidden();
   return caller;
 }

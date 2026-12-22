@@ -5,7 +5,7 @@ import { createApp } from "../dist/app.js";
 import { startWorker } from "../dist/worker.js";
 import { Database } from "../dist/platform/database.js";
 import { maskEmail } from "../dist/tenancy/invitations.js";
-import { visibilityScope } from "../dist/tenancy/scope.js";
+import { recordScope } from "../dist/tenancy/scope.js";
 import { client, startStack } from "./stack.mjs";
 
 const T = {
@@ -61,7 +61,14 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
   };
   const preview = (as, value) => call("POST", T.preview, { as, body: { token: value } });
   const accept = (as, value) => call("POST", T.accept, { as, body: { token: value } });
-  const scopeOf = (actor) => database.run({ workspaceId: actor.workspaceId }, (tx) => visibilityScope(tx, actor));
+  // The scope is opaque: read it back as the workspace's memberships it allows, which is the whole of its meaning.
+  const scopeOf = (actor) =>
+    database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const scope = await recordScope(tx, actor, "contacts.read");
+      if (scope.all) return { all: true };
+      const { rows } = await admin.query("select id from workspace_memberships where workspace_id = $1", [actor.workspaceId]);
+      return { all: false, membershipIds: rows.map((row) => row.id).filter((id) => scope.allows(id)).sort() };
+    });
 
   // TC-TEN-006: AC-TEN-032, 035, 036, 031, 033.
   await t.test("TC-TEN-006 issue, deliver, preview and accept an invitation", async () => {

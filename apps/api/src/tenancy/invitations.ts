@@ -76,7 +76,7 @@ const member = (caller: ActorContext) =>
 /** Re-reads the caller under the command's transaction: a demoted or deactivated caller is refused. */
 async function inviter(tx: Transaction, actor: ActorContext) {
   const caller = await reconfirmActor(tx, actor);
-  if (!can(caller.role, "invitations.manage")) throw forbidden();
+  if (!can(caller, "invitations.manage")) throw forbidden();
   return caller;
 }
 

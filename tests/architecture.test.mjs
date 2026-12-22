@@ -290,6 +290,52 @@ test("the outbound HTTP rule catches fetch, node:https and client packages", (t)
   ]);
 });
 
+/**
+ * BR-TEN-038: only Tenancy decides who sees and chooses what. Returns `file: rule` for each API file outside Tenancy
+ * that compares a workspace role by name or builds an owner condition itself instead of `RecordScope.condition`.
+ */
+export function scopeBypasses(root) {
+  const rules = [
+    [/\.role\s*[!=]==\s*"(?:OWNER|ADMIN|MANAGER|REP|CUSTOM)"|"(?:OWNER|ADMIN|MANAGER|REP|CUSTOM)"\s*[!=]==\s*[\w.]*\.role\b/, "role-name comparison"],
+    [/inArray\(\s*[\w.]*[oO]wnerMembershipId\b|\.membershipIds\b/, "owner condition outside Tenancy"],
+  ];
+  const found = [];
+  const dir = join(root, "apps/api/src");
+  if (!existsSync(dir)) return found;
+  for (const file of sources(dir)) {
+    const path = relative(root, file).split(sep).join("/");
+    if (path.startsWith("apps/api/src/tenancy/")) continue;
+    const text = readFileSync(file, "utf8");
+    for (const [pattern, rule] of rules) if (pattern.test(text)) found.push(`${path}: ${rule}`);
+  }
+  return found.sort();
+}
+
+test("visibility and assignment are decided by Tenancy alone (BR-TEN-038)", () => {
+  assert.deepEqual(scopeBypasses(repo), []);
+});
+
+test("the scope rule catches role names and hand-built owner conditions", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "folio-scope-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const write = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  write("apps/api/src/a/role.ts", "export const admin = (c: { role: string }) => c.role === \"ADMIN\";\n");
+  write("apps/api/src/a/reversed.ts", "export const rep = (c: { role: string }) => \"REP\" !== c.role;\n");
+  write("apps/api/src/b/owner.ts", "export const q = (s: any, t: any) => inArray(t.ownerMembershipId, s.ids);\n");
+  write("apps/api/src/b/ids.ts", "export const q = (s: any) => s.membershipIds;\n");
+  write("apps/api/src/tenancy/scope.ts", "export const ok = (c: { role: string }) => c.role === \"OWNER\";\n");
+  write("apps/api/src/c/clean.ts", "export const ok = (s: any, t: any) => s.condition(t.ownerMembershipId); export const worker = (role: string) => role === \"worker\";\n");
+  assert.deepEqual(scopeBypasses(root), [
+    "apps/api/src/a/reversed.ts: role-name comparison",
+    "apps/api/src/a/role.ts: role-name comparison",
+    "apps/api/src/b/ids.ts: owner condition outside Tenancy",
+    "apps/api/src/b/owner.ts: owner condition outside Tenancy",
+  ]);
+});
+
 test("member addresses for delivery stay out of request handling", () => {
   const users = [...sources(join(repo, "apps/api/src"))]
     .filter((file) => /DeliveryAddresses|emailOf/.test(readFileSync(file, "utf8")))

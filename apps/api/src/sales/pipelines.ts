@@ -447,7 +447,7 @@ export class Pipelines {
   /** Only Owner and Admin configure pipelines, checked again with the role read in this transaction. */
   private async manager(tx: Transaction, actor: ActorContext) {
     const caller = await this.caller(tx, actor);
-    if (!can(caller.role, "pipelines.manage")) throw forbidden();
+    if (!can(caller, "pipelines.manage")) throw forbidden();
     return caller;
   }
 

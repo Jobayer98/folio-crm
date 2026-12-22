@@ -3,7 +3,7 @@ import { leads } from "@folio/database/schema/leads";
 import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { Participants, apiError, type Transaction } from "../platform/public.js";
-import { ReassignParticipants, assertActiveMember, can, type ActorContext } from "../tenancy/public.js";
+import { ReassignParticipants, assertActiveMember, can, memberScope, type ActorContext } from "../tenancy/public.js";
 
 /** BR-LEA-013: converted and disqualified leads are final, so their owner never changes; only these move. */
 const openStatuses = ["NEW", "CONTACTED", "QUALIFIED"] as const;
@@ -18,7 +18,7 @@ export class LeadReassign implements OnModuleInit {
       name: "leads.leads",
       impl: {
         entity: "LEAD",
-        allowed: (actor) => can(actor.role, "leads.assign"),
+        allowed: (actor) => can(actor, "leads.assign"),
         count: async (tx, actor, from) => {
           const [row] = await tx.select({ count: sql<number>`count(*)::int` }).from(leads).where(movable(actor.workspaceId, from));
           return row?.count ?? 0;
@@ -39,9 +39,9 @@ async function reassign(
   cursor: string | null,
   limit: number,
 ) {
-  if (!can(actor.role, "leads.assign")) throw apiError(403, "FORBIDDEN", "You can't reassign leads.");
-  // BR-LEA-016: the new owner is an active member, within a Manager's teams.
-  await assertActiveMember(tx, actor, move.to, actor.role === "MANAGER" ? { inScopeOf: actor } : {});
+  if (!can(actor, "leads.assign")) throw apiError(403, "FORBIDDEN", "You can't reassign leads.");
+  // BR-LEA-016: the new owner is an active member, that the actor's permission reaches.
+  await assertActiveMember(tx, actor, move.to, { within: await memberScope(tx, actor, "leads.assign") });
   const candidates = await tx
     .select({ id: leads.id })
     .from(leads)

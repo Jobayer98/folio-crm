@@ -1,24 +1,97 @@
-import { teamMembers, teams, workspaceMemberships } from "@folio/database/schema/tenancy";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { departments, teamMembers, teams, workspaceMemberships } from "@folio/database/schema/tenancy";
+import { and, asc, eq, inArray, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { apiError, type Transaction } from "../platform/public.js";
+import { can, type Permission } from "./permissions.js";
 import type { ActorContext } from "./pipeline.js";
 
-/** Which records' owners an actor may see (BR-TEN-010). */
-export type VisibilityScope = { all: true } | { all: false; membershipIds: string[] };
+/**
+ * Which records one permission reaches (BR-TEN-038): every record, or only those owned by a set of members. Opaque:
+ * other contexts build their conditions with `condition` and `allows`, never from the owner list, so the rule of who
+ * sees what lives here alone.
+ */
+export class RecordScope {
+  readonly #owners: readonly string[] | null;
+
+  private constructor(owners: readonly string[] | null) {
+    this.#owners = owners;
+  }
+
+  /** @internal Tenancy only. */
+  static of(owners: readonly string[] | null): RecordScope {
+    return new RecordScope(owners === null ? null : [...new Set(owners)].sort());
+  }
+
+  /** Whether every record of the workspace is in scope. */
+  get all(): boolean {
+    return this.#owners === null;
+  }
+
+  /**
+   * The condition on a record's owner column, ANDed into the caller's query: `undefined` when every record is in scope,
+   * `false` when none is. An unassigned record (owner null) is in scope only when every record is.
+   */
+  condition(ownerColumn: SQLWrapper): SQL | undefined {
+    if (this.#owners === null) return undefined;
+    return this.#owners.length ? inArray(ownerColumn, [...this.#owners]) : sql`false`;
+  }
+
+  /** The same rule for a record already read. */
+  allows(ownerId: string | null): boolean {
+    return this.#owners === null || (ownerId !== null && this.#owners.includes(ownerId));
+  }
+}
+
+/**
+ * Whom an actor may choose for one permission (BR-TEN-038): as an owner or assignee, a reassignment source or target, or
+ * a report's member. Shares never widen it. Opaque like `RecordScope`.
+ */
+export class MemberScope {
+  readonly #members: readonly string[] | null;
+  readonly #self: string;
+
+  private constructor(members: readonly string[] | null, self: string) {
+    this.#members = members;
+    this.#self = self;
+  }
+
+  /** @internal Tenancy only. */
+  static of(members: readonly string[] | null, self: string): MemberScope {
+    return new MemberScope(members === null ? null : [...new Set(members)].sort(), self);
+  }
+
+  /** Any member of the workspace. */
+  get all(): boolean {
+    return this.#members === null;
+  }
+
+  /** Nobody: the actor does not hold the permission. */
+  get none(): boolean {
+    return this.#members !== null && this.#members.length === 0;
+  }
+
+  /** Only the actor themself. */
+  get onlySelf(): boolean {
+    return this.#members !== null && this.#members.length === 1 && this.#members[0] === this.#self;
+  }
+
+  allows(membershipId: string): boolean {
+    return this.#members === null || this.#members.includes(membershipId);
+  }
+}
 
 const managed = alias(teamMembers, "managed");
 
 /**
- * Owner and Admin: everything. Rep: their own records. Manager: their own plus every member, in any status, of the
- * teams where they hold the team-manager flag. Read inside the caller's unit of work, which carries the workspace
- * context, and never cached across requests, so a team change or a cleared flag applies on the next request. One query
- * on the `team_members_scope` index.
+ * The owners a member's role reaches. Owner and Admin: everything. Rep: their own records. Manager: their own plus every
+ * member, in any status, of the teams where they hold the team-manager flag. Read inside the caller's unit of work,
+ * which carries the workspace context, and never cached across requests, so a team change or a cleared flag applies
+ * on the next request. One query on the `team_members_scope` index.
  */
-export async function visibilityScope(tx: Transaction, actor: ActorContext): Promise<VisibilityScope> {
-  if (actor.role === "OWNER" || actor.role === "ADMIN") return { all: true };
-  if (actor.role !== "MANAGER") return { all: false, membershipIds: [actor.membershipId] };
-  const teams = tx
+async function reach(tx: Transaction, actor: ActorContext): Promise<readonly string[] | null> {
+  if (actor.role === "OWNER" || actor.role === "ADMIN") return null;
+  if (actor.role !== "MANAGER") return [actor.membershipId];
+  const teamIds = tx
     .select({ teamId: managed.teamId })
     .from(managed)
     .where(
@@ -31,17 +104,41 @@ export async function visibilityScope(tx: Transaction, actor: ActorContext): Pro
   const rows = await tx
     .selectDistinct({ membershipId: teamMembers.membershipId })
     .from(teamMembers)
-    .where(and(eq(teamMembers.workspaceId, actor.workspaceId), inArray(teamMembers.teamId, teams)));
-  const ids = new Set([actor.membershipId, ...rows.map((row) => row.membershipId)]);
-  return { all: false, membershipIds: [...ids].sort() };
+    .where(and(eq(teamMembers.workspaceId, actor.workspaceId), inArray(teamMembers.teamId, teamIds)));
+  return [actor.membershipId, ...rows.map((row) => row.membershipId)];
 }
 
 /**
- * The scope of a report (BR-ANL-009): the actor's own, or only one member's records. A member outside the actor's scope,
- * or one who is not in the workspace, is 403. The member may be deactivated: their records still count.
+ * `recordScope`: the records the member may reach through `permission` (for example `deals.read` for a list,
+ * `deals.update` for an edit). A permission the member does not hold reaches nothing, so a combined read (search, the
+ * dashboard, a timeline) shows no entity whose read the member lacks.
  */
-export async function reportScope(tx: Transaction, actor: ActorContext, ownerMembershipId: string | undefined): Promise<VisibilityScope> {
-  const scope = await visibilityScope(tx, actor);
+export async function recordScope(tx: Transaction, actor: ActorContext, permission: Permission): Promise<RecordScope> {
+  if (!can(actor, permission)) return RecordScope.of([]);
+  return RecordScope.of(await reach(tx, actor));
+}
+
+/**
+ * `memberScope`: the members the actor may choose through `permission` (for example `deals.reassign` to give a deal to
+ * someone else, `members.reassign` for a reassignment's source and target). A permission the member does not hold
+ * allows nobody; a Rep's own scope allows only themself.
+ */
+export async function memberScope(tx: Transaction, actor: ActorContext, permission: Permission): Promise<MemberScope> {
+  if (!can(actor, permission)) return MemberScope.of([], actor.membershipId);
+  return MemberScope.of(await reach(tx, actor), actor.membershipId);
+}
+
+/**
+ * The scope of a report (BR-ANL-009): what `permission` reaches, or only one member's records. A member outside the
+ * actor's scope, or one who is not in the workspace, is 403. The member may be deactivated: their records still count.
+ */
+export async function reportScope(
+  tx: Transaction,
+  actor: ActorContext,
+  permission: Permission,
+  ownerMembershipId: string | undefined,
+): Promise<RecordScope> {
+  const scope = await recordScope(tx, actor, permission);
   if (!ownerMembershipId) return scope;
   const allowed = scope.all
     ? (
@@ -50,9 +147,9 @@ export async function reportScope(tx: Transaction, actor: ActorContext, ownerMem
           .from(workspaceMemberships)
           .where(and(eq(workspaceMemberships.workspaceId, actor.workspaceId), eq(workspaceMemberships.id, ownerMembershipId)))
       ).length > 0
-    : scope.membershipIds.includes(ownerMembershipId);
+    : scope.allows(ownerMembershipId);
   if (!allowed) throw apiError(403, "FORBIDDEN", "You can only report on members whose records you can see.");
-  return { all: false, membershipIds: [ownerMembershipId] };
+  return RecordScope.of([ownerMembershipId]);
 }
 
 /** The teams a member belongs to, by name, read inside the caller's unit of work so a team change applies at once. */
@@ -73,4 +170,19 @@ export async function teamNames(tx: Transaction, workspaceId: string, ids: reado
     .from(teams)
     .where(and(eq(teams.workspaceId, workspaceId), inArray(teams.id, [...ids])));
   return new Map(rows.map((row) => [row.id, row.name]));
+}
+
+/**
+ * The members of every team in the given departments, any status: what a `DEPARTMENT` scope reaches (BR-TEN-034).
+ * Used by custom roles; built-in roles never reach through departments.
+ */
+export async function departmentMembers(tx: Transaction, workspaceId: string, departmentIds: readonly string[]): Promise<string[]> {
+  if (departmentIds.length === 0) return [];
+  const rows = await tx
+    .selectDistinct({ membershipId: teamMembers.membershipId })
+    .from(teamMembers)
+    .innerJoin(teams, and(eq(teams.workspaceId, teamMembers.workspaceId), eq(teams.id, teamMembers.teamId)))
+    .innerJoin(departments, and(eq(departments.workspaceId, teams.workspaceId), eq(departments.id, teams.departmentId)))
+    .where(and(eq(teamMembers.workspaceId, workspaceId), inArray(departments.id, [...departmentIds])));
+  return rows.map((row) => row.membershipId).sort();
 }

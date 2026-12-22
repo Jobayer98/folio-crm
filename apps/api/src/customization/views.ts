@@ -11,7 +11,7 @@ import { customFieldDefinitions, memberViewDefaults, savedViews } from "@folio/d
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { Database, Participants, apiError, defineKind, notFound, type Transaction } from "../platform/public.js";
-import { can, resolveActor, teamNames, teamsOf, type ActorContext } from "../tenancy/public.js";
+import { can, isAdministrator, resolveActor, teamNames, teamsOf, type ActorContext } from "../tenancy/public.js";
 import type { AppliedView, SavedViewView, ViewProblem } from "./types.js";
 
 type ViewRow = typeof savedViews.$inferSelect;
@@ -287,7 +287,7 @@ export class SavedViews {
       .for("update");
     if (!row) throw notFound();
     const mine = row.createdByMembershipId === caller.membershipId;
-    const admin = row.visibility !== "PRIVATE" && (caller.role === "OWNER" || caller.role === "ADMIN");
+    const admin = row.visibility !== "PRIVATE" && isAdministrator(caller);
     if (!mine && !admin) {
       // A private view of someone else stays hidden; a shared one the caller can see is refused plainly.
       const teams = await teamsOf(tx, caller);
@@ -325,11 +325,11 @@ function visibleTo(actor: Pick<ActorContext, "membershipId">, teamIds: string[])
 
 /** Team views need `views.share` and one of the caller's own teams; workspace views need `customization.manage`. */
 async function mayShare(tx: Transaction, caller: Caller, visibility: ViewVisibility, teamId: string | undefined) {
-  if (visibility === "WORKSPACE" && !can(caller.role, "customization.manage")) {
+  if (visibility === "WORKSPACE" && !can(caller, "customization.manage")) {
     throw apiError(403, "FORBIDDEN", "Only owners and admins can share a view with the whole workspace.");
   }
   if (visibility === "TEAM") {
-    if (!can(caller.role, "views.share")) throw apiError(403, "FORBIDDEN", "Only owners, admins and managers can share a view with a team.");
+    if (!can(caller, "views.share")) throw apiError(403, "FORBIDDEN", "Only owners, admins and managers can share a view with a team.");
     const teams = await teamsOf(tx, caller);
     if (!teams.some((team) => team.id === teamId?.toLowerCase())) throw apiError(403, "FORBIDDEN", "Share a view only with a team you belong to.");
   }
@@ -431,7 +431,7 @@ function view(row: ViewRow, caller: Caller, checked: Checked, names: Map<string,
     teamId: row.teamId,
     teamName: row.teamId ? (names.get(row.teamId) ?? null) : null,
     mine,
-    canEdit: mine || (row.visibility !== "PRIVATE" && (caller.role === "OWNER" || caller.role === "ADMIN")),
+    canEdit: mine || (row.visibility !== "PRIVATE" && isAdministrator(caller)),
     isDefault,
     needsAttention: checked.problems.length > 0,
     problems: checked.problems,

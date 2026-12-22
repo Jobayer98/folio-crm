@@ -20,7 +20,7 @@ import {
   type IdempotentResult,
   type Transaction,
 } from "../platform/public.js";
-import { MemberDirectory, can, visibilityScope, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
+import { MemberDirectory, can, isAdministrator, recordScope, type ActorContext, type RecordScope } from "../tenancy/public.js";
 import { Companies } from "./companies.js";
 import { Contacts } from "./contacts.js";
 import { MergeParticipants, type MergeMove, type MergeParticipant } from "./merge-kind.js";
@@ -102,7 +102,7 @@ export class Merges implements OnModuleInit {
   async preview(actor: ActorContext, entity: MergeEntity, input: PreviewMergeInput): Promise<MergePreview> {
     const counts = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor, entity);
-      const scope = await visibilityScope(tx, caller);
+      const scope = await recordScope(tx, caller, kinds[entity].permission);
       const [survivor, loser] = await this.lockPair(tx, caller, scope, entity, input.survivorId, input.loserId, false);
       await this.assertMergeable(tx, entity, survivor, loser);
       const target = { workspaceId: caller.workspaceId, entity, survivorId: survivor.id, loserId: loser.id };
@@ -132,7 +132,7 @@ export class Merges implements OnModuleInit {
 
   private async start(tx: Transaction, actor: ActorContext, entity: MergeEntity, input: MergeRecordsInput): Promise<JobRow> {
     const caller = await this.caller(tx, actor, entity);
-    const scope = await visibilityScope(tx, caller);
+    const scope = await recordScope(tx, caller, kinds[entity].permission);
     const [survivor, loser] = await this.lockPair(tx, caller, scope, entity, input.survivorId, input.loserId, true);
     await this.assertMergeable(tx, entity, survivor, loser);
     if (survivor.version !== input.expectedVersions.survivor || loser.version !== input.expectedVersions.loser) throw versionConflict();
@@ -399,7 +399,7 @@ export class Merges implements OnModuleInit {
 
   private async caller(tx: Transaction, actor: ActorContext, entity: MergeEntity) {
     const caller = await currentCaller(tx, actor);
-    if (!can(caller.role, kinds[entity].permission)) throw forbidden();
+    if (!can(caller, kinds[entity].permission)) throw forbidden();
     return caller;
   }
 
@@ -407,9 +407,9 @@ export class Merges implements OnModuleInit {
    * Both records, locked in ID order so two merges of the same pair cannot deadlock. A record outside the caller's scope
    * looks missing (404); an ID of the other kind is 409, as merging across kinds is never allowed.
    */
-  private async lockPair(tx: Transaction, caller: ActorContext, scope: VisibilityScope, entity: MergeEntity, survivorId: string, loserId: string, forUpdate: boolean) {
+  private async lockPair(tx: Transaction, caller: ActorContext, scope: RecordScope, entity: MergeEntity, survivorId: string, loserId: string, forUpdate: boolean) {
     const t = tableOf(entity);
-    const inScope: SQL | undefined = scope.all ? undefined : inArray(t.ownerMembershipId, scope.membershipIds);
+    const inScope: SQL | undefined = scope.condition(t.ownerMembershipId);
     const query = tx
       .select()
       .from(t)
@@ -452,7 +452,7 @@ export class Merges implements OnModuleInit {
   /** The creator, an Owner or an Admin sees a merge; anyone else gets 404. */
   private async visible(tx: Transaction, caller: ActorContext, jobId: string, forUpdate = false): Promise<JobRow> {
     const conditions: SQL[] = [eq(mergeJobs.workspaceId, caller.workspaceId), eq(mergeJobs.id, jobId)];
-    if (caller.role !== "OWNER" && caller.role !== "ADMIN") conditions.push(eq(mergeJobs.createdByMembershipId, caller.membershipId));
+    if (!isAdministrator(caller)) conditions.push(eq(mergeJobs.createdByMembershipId, caller.membershipId));
     const query = tx.select().from(mergeJobs).where(and(...conditions));
     const [row] = forUpdate ? await query.for("update") : await query;
     if (!row) throw notFound();

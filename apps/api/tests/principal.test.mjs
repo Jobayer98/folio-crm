@@ -140,8 +140,16 @@ test("TC-PLT-013 principals in a real unit of work", async (t) => {
 
   await t.test("visibility: workspace-wide or none for non-members", async () => {
     await database.run({ workspaceId: ws.id }, async (tx) => {
-      assert.deepEqual(await principalScope(tx, integration(ws.id, [], { visibility: "WORKSPACE" })), { all: true });
-      assert.deepEqual(await principalScope(tx, integration(ws.id, [])), { all: false, membershipIds: [] });
+      const everyone = await principalScope(tx, integration(ws.id, ["leads.read"], { visibility: "WORKSPACE" }), "leads.read");
+      assert.equal(everyone.all, true);
+      const none = await principalScope(tx, integration(ws.id, ["leads.read"]), "leads.read");
+      assert.equal(none.all, false);
+      for (const id of ws.memberships) assert.equal(none.allows(id), false);
+      assert.equal(none.allows(null), false);
+      // A permission outside the ceiling reaches nothing, even with workspace-wide visibility.
+      const outside = await principalScope(tx, integration(ws.id, [], { visibility: "WORKSPACE" }), "leads.read");
+      assert.equal(outside.all, false);
+      for (const id of ws.memberships) assert.equal(outside.allows(id), false);
     });
   });
 

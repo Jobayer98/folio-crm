@@ -48,7 +48,7 @@ export class Erasure {
         .for("update");
       if (!current) throw notFound();
       const caller = await reconfirmActor(tx, actor);
-      if (!can(caller.role, "workspace.erase")) throw forbidden();
+      if (!can(caller, "workspace.erase")) throw forbidden();
       if (!passwordMatches || input.confirmName !== current.name) throw mismatch();
       const [row] = await tx
         .update(workspaces)
@@ -94,7 +94,7 @@ export class Erasure {
             .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.userId, userId), eq(memberships.status, "ACTIVE")))
         : [];
       if (!current || !member) throw notFound();
-      if (!can(member.role as WorkspaceRole, "workspace.erase")) throw forbidden();
+      if (!can({ role: member.role as WorkspaceRole }, "workspace.erase")) throw forbidden();
       if (current.status !== "ERASURE_REQUESTED") throw apiError(409, "NOT_REQUESTED", "Erasure of this workspace is not requested.");
       if (current.startedAt) throw apiError(409, "ERASURE_STARTED", "Erasure has started and can no longer be cancelled.");
       await tx

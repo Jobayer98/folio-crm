@@ -32,7 +32,7 @@ import {
   type Transaction,
 } from "../platform/public.js";
 import { filterLimits } from "@folio/contracts/analytics";
-import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
+import { MemberDirectory, can, recordScope, workspaceSettings, type ActorContext, type RecordScope } from "../tenancy/public.js";
 import { contactQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import {
@@ -136,10 +136,8 @@ const companyArchived = () =>
   });
 
 /** Rows the actor may see: Owner and Admin everything; others only owners in their scope. */
-const inScope = (scope: VisibilityScope): SQL | undefined =>
-  scope.all ? undefined : inArray(contacts.ownerMembershipId, scope.membershipIds);
-const companyInScope = (scope: VisibilityScope): SQL | undefined =>
-  scope.all ? undefined : inArray(companies.ownerMembershipId, scope.membershipIds);
+const inScope = (scope: RecordScope): SQL | undefined => scope.condition(contacts.ownerMembershipId);
+const companyInScope = (scope: RecordScope): SQL | undefined => scope.condition(companies.ownerMembershipId);
 
 /** The display name as sorted and searched: first then last name, either of which may be absent. */
 const fullName = sql`concat_ws(' ', ${contacts.firstName}, ${contacts.lastName})`;
@@ -196,11 +194,11 @@ export class Contacts {
       : undefined;
     const { rows, total, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const none = { rows: [] as Array<ContactRow & { position: string }>, total: 0, links: new Map<string, CompanyLink>() };
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "contacts.read");
       // Unassigned contacts are visible to Owner and Admin only; for others the filter matches nothing.
       if (query.owner === "unassigned" && !scope.all) return none;
       // Filtering by a company the viewer cannot see shows nothing, so the filter never confirms a hidden company.
-      if (query.companyId && !(await this.companyLinks(tx, actor.workspaceId, scope, [query.companyId])).size) return none;
+      if (query.companyId && !(await this.companyLinks(tx, actor, [query.companyId])).size) return none;
       const key = sortColumn[sort];
       // The same conditions bound the page and the total, so the total counts only contacts the viewer may see.
       const matching = and(
@@ -236,7 +234,7 @@ export class Contacts {
         .limit(limit + 1)
         .offset(query.page ? (query.page - 1) * limit : 0)) as Array<ContactRow & { position: string }>;
       const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(contacts).where(matching);
-      const links = await this.companyLinks(tx, actor.workspaceId, scope, rows.slice(0, limit).map((row) => row.companyId));
+      const links = await this.companyLinks(tx, actor, rows.slice(0, limit).map((row) => row.companyId));
       return { rows, total: counted?.total ?? 0, links };
     });
     const page = rows.slice(0, limit);
@@ -261,7 +259,7 @@ export class Contacts {
    */
   async query(actor: ActorContext, body: unknown) {
     const { query, compiled, rows, total, links, applied } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const { query, compiled, matching, scope, applied } = await this.plan(tx, actor, body);
+      const { query, compiled, matching, applied } = await this.plan(tx, actor, body);
       const found = (await tx
         .select({ ...columns, position: compiled.position })
         .from(contacts)
@@ -270,7 +268,7 @@ export class Contacts {
         .limit(compiled.fetch)
         .offset(compiled.offset)) as Array<ContactRow & { position: Array<string | null> }>;
       const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(contacts).where(matching);
-      const links = await this.companyLinks(tx, actor.workspaceId, scope, found.slice(0, query.limit).map((row) => row.companyId));
+      const links = await this.companyLinks(tx, actor, found.slice(0, query.limit).map((row) => row.companyId));
       return { query, compiled, rows: found, total: counted?.total ?? 0, links, applied };
     });
     return { data: await this.views(actor, rows.slice(0, query.limit), links), nextCursor: compiled.nextCursor(rows), total, ...(applied ? { view: applied } : {}) };
@@ -282,7 +280,7 @@ export class Contacts {
    */
   async exportPage(actor: ActorContext, body: Record<string, unknown>, keys: readonly string[], cursor: string | null): Promise<ExportPage> {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const { query, fields, compiled, matching, scope } = await this.plan(tx, actor, { ...body, limit: filterLimits.pageSize, ...(cursor ? { cursor } : {}) });
+      const { query, fields, compiled, matching } = await this.plan(tx, actor, { ...body, limit: filterLimits.pageSize, ...(cursor ? { cursor } : {}) });
       const found = (await tx
         .select({ id: contacts.id, companyId: contacts.companyId, position: compiled.position, ...exportSelection(fields, keys) })
         .from(contacts)
@@ -290,7 +288,7 @@ export class Contacts {
         .orderBy(...compiled.orderBy)
         .limit(compiled.fetch)) as Array<Record<string, unknown> & { id: string; companyId: string | null; position: Array<string | null> }>;
       const page = found.slice(0, query.limit);
-      const links = keys.includes("company") ? await this.companyLinks(tx, actor.workspaceId, scope, page.map((row) => row.companyId)) : new Map<string, CompanyLink>();
+      const links = keys.includes("company") ? await this.companyLinks(tx, actor, page.map((row) => row.companyId)) : new Map<string, CompanyLink>();
       const counted = cursor ? undefined : (await tx.select({ total: sql<number>`count(*)::int` }).from(contacts).where(matching))[0];
       return {
         rows: page.map((row) => exportValues(row, keys.length)),
@@ -308,9 +306,9 @@ export class Contacts {
     // A saved view is checked again here, and joined with AND inside the scope below (BR-CFG-011).
     const resolved = asked.viewId ? await this.savedViews.resolve(tx, actor, "CONTACT", asked.viewId, describeFields(fields)) : undefined;
     const query = resolved ? withView(asked, resolved) : asked;
-    const scope = await visibilityScope(tx, actor);
+    const scope = await recordScope(tx, actor, "contacts.read");
     const { timezone } = await workspaceSettings(tx, actor.workspaceId);
-    const visible = new Set((await this.companyLinks(tx, actor.workspaceId, scope, referencedIds(query, "company"))).keys());
+    const visible = new Set((await this.companyLinks(tx, actor, referencedIds(query, "company"))).keys());
     const compiled = compileQuery(fields, sql`${contacts.id}`, query, {
       workspaceId: actor.workspaceId,
       timeZone: timezone,
@@ -334,7 +332,7 @@ export class Contacts {
   async search(actor: ActorContext, text: string, limit: number): Promise<SearchHit[]> {
     const match = textMatch(text, searched);
     const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "contacts.read");
       return tx
         .select({ id: contacts.id, firstName: contacts.firstName, lastName: contacts.lastName, email: contacts.email })
         .from(contacts)
@@ -350,13 +348,13 @@ export class Contacts {
 
   async get(actor: ActorContext, contactId: string) {
     const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "contacts.read");
       const [found] = (await tx
         .select(columns)
         .from(contacts)
         .where(and(eq(contacts.workspaceId, actor.workspaceId), eq(contacts.id, contactId), inScope(scope)))) as ContactRow[];
       if (!found) throw notFound();
-      return { row: found, links: await this.companyLinks(tx, actor.workspaceId, scope, [found.companyId]) };
+      return { row: found, links: await this.companyLinks(tx, actor, [found.companyId]) };
     });
     return { data: (await this.views(actor, [row], links))[0] };
   }
@@ -364,8 +362,7 @@ export class Contacts {
   async create(actor: ActorContext, input: CreateContactInput) {
     const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const created = await this.createIn(tx, actor, input);
-      const scope = await visibilityScope(tx, await currentCaller(tx, actor));
-      return { row: created, links: await this.companyLinks(tx, actor.workspaceId, scope, [created.companyId]) };
+      return { row: created, links: await this.companyLinks(tx, await currentCaller(tx, actor), [created.companyId]) };
     });
     return { data: (await this.views(actor, [row], links))[0] };
   }
@@ -376,7 +373,6 @@ export class Contacts {
    */
   async createIn(tx: Transaction, actor: ActorContext, input: CreateContactInput, importJobId?: string): Promise<ContactRow> {
     const caller = await currentCaller(tx, actor);
-    const scope = await visibilityScope(tx, caller);
     // BR-CFG-013: a stage from the workspace's list, active for a new value.
     await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
     const fieldSet = await customFieldSet(tx, actor.workspaceId, "CONTACT");
@@ -391,7 +387,7 @@ export class Contacts {
       false,
       "contact",
     );
-    if (input.companyId) await this.lockLinkable(tx, caller.workspaceId, scope, input.companyId);
+    if (input.companyId) await this.lockLinkable(tx, caller, input.companyId);
     const [created] = (await guardEmail(() =>
       tx
         .insert(contacts)
@@ -427,8 +423,7 @@ export class Contacts {
   async update(actor: ActorContext, contactId: string, input: UpdateContactInput) {
     const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await currentCaller(tx, actor);
-      const scope = await visibilityScope(tx, caller);
-      const current = await this.lockVisible(tx, caller, scope, contactId);
+      const current = await this.lockVisible(tx, caller, await recordScope(tx, caller, "contacts.update"), contactId);
       if (current.version !== input.expectedVersion) throw versionConflict();
 
       const next: Partial<Pick<typeof contacts.$inferInsert, EditableField>> = {};
@@ -447,7 +442,7 @@ export class Contacts {
       }
       if (input.companyId !== undefined && input.companyId !== current.companyId) {
         // A new link needs a visible, active company; unlinking is always allowed.
-        if (input.companyId !== null) await this.lockLinkable(tx, caller.workspaceId, scope, input.companyId);
+        if (input.companyId !== null) await this.lockLinkable(tx, caller, input.companyId);
         next.companyId = input.companyId;
       }
       // BR-CUS-011: after a field change the contact still has a last name and an email or phone. A contact created
@@ -471,7 +466,7 @@ export class Contacts {
       }
       let owner: string | null | undefined;
       if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {
-        if (!can(caller.role, "contacts.reassign")) throw forbidden();
+        if (!(await recordScope(tx, caller, "contacts.reassign")).allows(current.ownerMembershipId)) throw forbidden();
         owner = await chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null, "contact");
       }
       // BR-CFG-009: the record's new set of tags; ones it has may stay even if archived since.
@@ -485,7 +480,7 @@ export class Contacts {
       }
       const fields = Object.keys(next) as EditableField[];
       if (fields.length === 0 && owner === undefined && customValues === undefined && tagIds === undefined) {
-        return { row: current, links: await this.companyLinks(tx, actor.workspaceId, scope, [current.companyId]) };
+        return { row: current, links: await this.companyLinks(tx, caller, [current.companyId]) };
       }
 
       const [updated] = (await guardEmail(() =>
@@ -518,7 +513,7 @@ export class Contacts {
           changes: { ownerMembershipId: { old: current.ownerMembershipId, new: owner } },
         });
       }
-      return { row: updated, links: await this.companyLinks(tx, actor.workspaceId, scope, [updated.companyId]) };
+      return { row: updated, links: await this.companyLinks(tx, caller, [updated.companyId]) };
     });
     return { data: (await this.views(actor, [row], links))[0] };
   }
@@ -526,8 +521,8 @@ export class Contacts {
   async archive(actor: ActorContext, contactId: string, expectedVersion: number) {
     await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await currentCaller(tx, actor);
-      if (!can(caller.role, "contacts.archive")) throw forbidden();
-      const current = await this.lockVisible(tx, caller, await visibilityScope(tx, caller), contactId);
+      if (!can(caller, "contacts.archive")) throw forbidden();
+      const current = await this.lockVisible(tx, caller, await recordScope(tx, caller, "contacts.archive"), contactId);
       if (current.version !== expectedVersion) throw versionConflict();
       if (current.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This contact is already archived.");
       await tx
@@ -546,9 +541,8 @@ export class Contacts {
   async restore(actor: ActorContext, contactId: string, expectedVersion: number) {
     const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await currentCaller(tx, actor);
-      if (!can(caller.role, "contacts.archive")) throw forbidden();
-      const scope = await visibilityScope(tx, caller);
-      const current = await this.lockVisible(tx, caller, scope, contactId);
+      if (!can(caller, "contacts.archive")) throw forbidden();
+      const current = await this.lockVisible(tx, caller, await recordScope(tx, caller, "contacts.archive"), contactId);
       if (current.version !== expectedVersion) throw versionConflict();
       if (!current.archivedAt) throw apiError(409, "NOT_ARCHIVED", "This contact is not archived.");
       // BR-CUS-025: a merged contact comes back only through undo, which also returns what moved.
@@ -568,7 +562,7 @@ export class Contacts {
         entityId: current.id,
         changes: { archived: { old: true, new: false } },
       });
-      return { row: restored, links: await this.companyLinks(tx, actor.workspaceId, scope, [restored.companyId]) };
+      return { row: restored, links: await this.companyLinks(tx, caller, [restored.companyId]) };
     });
     return { data: (await this.views(actor, [row], links))[0] };
   }
@@ -581,7 +575,7 @@ export class Contacts {
    */
   async duplicates(actor: ActorContext, query: FindDuplicateContactsQuery) {
     const { rows, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "contacts.read");
       const phone = await hintPhone(tx, actor.workspaceId, query.phone, query.phoneRegion);
       // Postgres lowercases the input exactly as it derived normalized_email, so both sides agree.
       const emailMatch = query.email === undefined ? sql`false` : sql`${contacts.normalizedEmail} = lower(${query.email})`;
@@ -608,7 +602,7 @@ export class Contacts {
         )
         .orderBy(desc(contacts.updatedAt), asc(contacts.id))
         .limit(duplicateHintLimit);
-      return { rows, links: await this.companyLinks(tx, actor.workspaceId, scope, rows.map((row) => row.companyId)) };
+      return { rows, links: await this.companyLinks(tx, actor, rows.map((row) => row.companyId)) };
     });
     return {
       data: rows.map((row) => ({
@@ -621,7 +615,7 @@ export class Contacts {
   }
 
   /** Locks a contact the caller may see (and so edit, archive within role rights), or 404. */
-  private async lockVisible(tx: Transaction, caller: ActorContext, scope: VisibilityScope, contactId: string) {
+  private async lockVisible(tx: Transaction, caller: ActorContext, scope: RecordScope, contactId: string) {
     const [row] = (await tx
       .select(columns)
       .from(contacts)
@@ -635,7 +629,9 @@ export class Contacts {
    * A company a contact may be linked to: in this workspace, visible to the caller (404 otherwise) and active (409).
    * The share lock holds off a concurrent archive until this unit commits.
    */
-  private async lockLinkable(tx: Transaction, workspaceId: string, scope: VisibilityScope, companyId: string) {
+  private async lockLinkable(tx: Transaction, caller: ActorContext, companyId: string) {
+    const workspaceId = caller.workspaceId;
+    const scope = await recordScope(tx, caller, "companies.read");
     const [company] = await tx
       .select({ archivedAt: companies.archivedAt })
       .from(companies)
@@ -646,10 +642,12 @@ export class Contacts {
   }
 
   /** Names and archive state of the linked companies the viewer can see; hidden ones are left out (BR-CUS-020). */
-  private async companyLinks(tx: Transaction, workspaceId: string, scope: VisibilityScope, ids: Array<string | null>) {
+  private async companyLinks(tx: Transaction, viewer: ActorContext, ids: Array<string | null>) {
+    const workspaceId = viewer.workspaceId;
     const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
     const links = new Map<string, CompanyLink>();
     if (!wanted.length) return links;
+    const scope = await recordScope(tx, viewer, "companies.read");
     const rows = await tx
       .select({ id: companies.id, name: companies.name, archivedAt: companies.archivedAt })
       .from(companies)

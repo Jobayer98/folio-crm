@@ -47,10 +47,12 @@ import {
   can,
   isActiveMember,
   resolveActor,
-  visibilityScope,
+  memberScope,
+  recordScope,
   workspaceSettings,
   type ActorContext,
-  type VisibilityScope,
+  type Permission,
+  type RecordScope,
 } from "../tenancy/public.js";
 import { leadQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
@@ -151,8 +153,7 @@ const member = (caller: ActorContext) =>
   ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
 
 /** Rows the actor may see: Owner and Admin everything; others only owners in their scope. */
-const inScope = (scope: VisibilityScope): SQL | undefined =>
-  scope.all ? undefined : inArray(leads.ownerMembershipId, scope.membershipIds);
+const inScope = (scope: RecordScope): SQL | undefined => scope.condition(leads.ownerMembershipId);
 
 /** BR-LEA-020: the display name, as sorted. */
 const displayName = sql`coalesce(nullif(concat_ws(' ', ${leads.firstName}, ${leads.lastName}), ''), ${leads.companyName}, ${leads.email}, ${leads.phone})`;
@@ -205,7 +206,7 @@ export class Leads {
         )
       : undefined;
     const { rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "leads.read");
       // Unassigned leads are visible to Owner and Admin only; for others the filter matches nothing.
       if (query.owner === "unassigned" && !scope.all) return { rows: [] as Array<LeadRow & { position: string }>, total: 0 };
       const key = sortColumn[sort];
@@ -307,7 +308,7 @@ export class Leads {
     // A saved view is checked again here, and joined with AND inside the scope below (BR-CFG-011).
     const resolved = asked.viewId ? await this.savedViews.resolve(tx, actor, "LEAD", asked.viewId, describeFields(fields)) : undefined;
     const query = resolved ? withView(asked, resolved) : asked;
-    const scope = await visibilityScope(tx, actor);
+    const scope = await recordScope(tx, actor, "leads.read");
     const { timezone } = await workspaceSettings(tx, actor.workspaceId);
     const compiled = compileQuery(fields, sql`${leads.id}`, query, {
       workspaceId: actor.workspaceId,
@@ -331,7 +332,7 @@ export class Leads {
   async search(actor: ActorContext, text: string, limit: number): Promise<SearchHit[]> {
     const match = textMatch(text, searched);
     const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "leads.read");
       return tx
         .select(columns)
         .from(leads)
@@ -347,7 +348,7 @@ export class Leads {
 
   async get(actor: ActorContext, leadId: string) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "leads.read");
       const [found] = (await tx
         .select(columns)
         .from(leads)
@@ -479,9 +480,9 @@ export class Leads {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       // The pipeline checked leads.assign with the role it read; recheck under this transaction.
-      if (!can(caller.role, "leads.assign")) throw forbidden();
+      if (!can(caller, "leads.assign")) throw forbidden();
       // A Manager never sees an unassigned lead, so assigning one is 404 like any lead outside scope.
-      const current = await this.lockOpen(tx, caller, leadId, input.expectedVersion);
+      const current = await this.lockOpen(tx, caller, leadId, input.expectedVersion, "leads.assign");
       if (input.ownerMembershipId === current.ownerMembershipId) return current;
       const owner = await this.chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null);
       const [updated] = (await tx
@@ -536,8 +537,8 @@ export class Leads {
   async archive(actor: ActorContext, leadId: string, expectedVersion: number) {
     await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      if (!can(caller.role, "leads.archive")) throw forbidden();
-      const current = await this.lockVisible(tx, caller, leadId);
+      if (!can(caller, "leads.archive")) throw forbidden();
+      const current = await this.lockVisible(tx, caller, leadId, "leads.archive");
       if (current.version !== expectedVersion) throw versionConflict();
       if (current.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This lead is already archived.");
       await tx
@@ -556,8 +557,8 @@ export class Leads {
   async restore(actor: ActorContext, leadId: string, expectedVersion: number) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      if (!can(caller.role, "leads.archive")) throw forbidden();
-      const current = await this.lockVisible(tx, caller, leadId);
+      if (!can(caller, "leads.archive")) throw forbidden();
+      const current = await this.lockVisible(tx, caller, leadId, "leads.archive");
       if (current.version !== expectedVersion) throw versionConflict();
       if (!current.archivedAt) throw apiError(409, "NOT_ARCHIVED", "This lead is not archived.");
       const [restored] = (await tx
@@ -587,12 +588,12 @@ export class Leads {
   async convert(actor: ActorContext, leadId: string, key: string, input: ConvertLeadInput) {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      if (!can(caller.role, "leads.convert")) throw forbidden();
+      if (!can(caller, "leads.convert")) throw forbidden();
       await this.findVisible(tx, caller, leadId);
       const scope = { kind: "MEMBERSHIP", id: caller.membershipId, workspaceId: caller.workspaceId } as const;
       const result = await idempotent(tx, { scope, operation: "convertLead", key, input: { leadId, ...input } }, async () => {
         // Concurrent conversions wait here; the later one finds the lead Converted (409 LEAD_FINAL).
-        const lead = await this.lockVisible(tx, caller, leadId);
+        const lead = await this.lockVisible(tx, caller, leadId, "leads.convert");
         // BR-LEA-021: archival is a gate of its own, checked first and under the same row lock as archive and restore,
         // so a concurrent archive and conversion commit exactly one outcome.
         if (lead.archivedAt) throw leadArchived();
@@ -653,7 +654,7 @@ export class Leads {
    */
   async duplicates(actor: ActorContext, query: FindDuplicateLeadsQuery) {
     const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "leads.read");
       const phone = await hintPhone(tx, actor.workspaceId, query.phone, query.phoneRegion);
       if (query.email === undefined && phone === null) return [];
       // Postgres lowercases the input exactly as it derived normalized_email, so both sides agree.
@@ -703,7 +704,7 @@ export class Leads {
 
   /** A lead the caller may see, or 404; no lock. */
   private async findVisible(tx: Transaction, caller: ActorContext, leadId: string) {
-    const scope = await visibilityScope(tx, caller);
+    const scope = await recordScope(tx, caller, "leads.read");
     const [row] = await tx
       .select({ id: leads.id })
       .from(leads)
@@ -711,9 +712,9 @@ export class Leads {
     if (!row) throw notFound();
   }
 
-  /** Locks a lead the caller may see (and so edit within role rights), or 404. */
-  private async lockVisible(tx: Transaction, caller: ActorContext, leadId: string): Promise<LeadRow> {
-    const scope = await visibilityScope(tx, caller);
+  /** Locks a lead that `permission` reaches for the caller, or 404. */
+  private async lockVisible(tx: Transaction, caller: ActorContext, leadId: string, permission: Permission = "leads.update"): Promise<LeadRow> {
+    const scope = await recordScope(tx, caller, permission);
     const [row] = (await tx
       .select(columns)
       .from(leads)
@@ -724,8 +725,8 @@ export class Leads {
   }
 
   /** A visible lead that may still change: final leads are 409 LEAD_FINAL, stale versions 409. */
-  private async lockOpen(tx: Transaction, caller: ActorContext, leadId: string, expectedVersion: number) {
-    const current = await this.lockVisible(tx, caller, leadId);
+  private async lockOpen(tx: Transaction, caller: ActorContext, leadId: string, expectedVersion: number, permission: Permission = "leads.update") {
+    const current = await this.lockVisible(tx, caller, leadId, permission);
     if (isFinalLead(current.status)) throw leadFinal();
     if (current.version !== expectedVersion) throw versionConflict();
     return current;
@@ -733,21 +734,21 @@ export class Leads {
 
   /**
    * BR-LEA-016 (capture follows BR-CUS-015): `null` unassigns (Owner and Admin only); nobody, Owner and Admin included,
-   * assigns an unassigned lead to themselves; a Rep only names themselves; a Manager chooses members in scope (403
-   * otherwise); every chosen member must be active (400).
+   * assigns an unassigned lead to themselves; others are chosen from the members `leads.assign` reaches (a Rep only
+   * themselves, a Manager members in scope; 403 otherwise); every chosen member must be active (400).
    */
   private async chooseOwner(tx: Transaction, caller: ActorContext, owner: string | null, wasUnassigned: boolean) {
-    const ownerAdmin = caller.role === "OWNER" || caller.role === "ADMIN";
+    const people = await memberScope(tx, caller, "leads.assign");
     if (owner === null) {
-      if (!ownerAdmin) throw forbidden("Only Owners and Admins can leave a lead unassigned.");
+      if (!people.all) throw forbidden("Only Owners and Admins can leave a lead unassigned.");
       return null;
     }
     if (owner === caller.membershipId) {
       if (wasUnassigned) throw forbidden("You can't assign an unassigned lead to yourself. Ask another Owner or Admin.");
       return owner;
     }
-    if (caller.role === "REP") throw forbidden("You can only capture leads that you own.");
-    await assertActiveMember(tx, caller, owner, caller.role === "MANAGER" ? { inScopeOf: caller } : {});
+    if (people.none || people.onlySelf) throw forbidden("You can only capture leads that you own.");
+    await assertActiveMember(tx, caller, owner, { within: people });
     return owner;
   }
 

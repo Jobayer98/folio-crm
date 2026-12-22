@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { leads } from "@folio/database/schema/leads";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { Database, endOfDay, startOfDay } from "../platform/public.js";
 import { reportScope, workspaceSettings, type ActorContext } from "../tenancy/public.js";
 
@@ -16,14 +16,14 @@ export class LeadReports {
   ): Promise<{ created: number; converted: number }> {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const { timezone } = await workspaceSettings(tx, actor.workspaceId);
-      const scope = await reportScope(tx, actor, query.ownerMembershipId);
+      const scope = await reportScope(tx, actor, "leads.read", query.ownerMembershipId);
       const [row] = await tx
         .select({ created: sql<number>`count(*)::int`, converted: sql<number>`count(${leads.convertedAt})::int` })
         .from(leads)
         .where(
           and(
             eq(leads.workspaceId, actor.workspaceId),
-            scope.all ? undefined : inArray(leads.ownerMembershipId, scope.membershipIds),
+            scope.condition(leads.ownerMembershipId),
             isNull(leads.archivedAt),
             sql`${leads.createdAt} >= ${startOfDay(query.from, timezone)} and ${leads.createdAt} < ${endOfDay(query.to, timezone)}`,
           ),

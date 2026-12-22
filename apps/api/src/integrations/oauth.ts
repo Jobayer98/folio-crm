@@ -183,7 +183,7 @@ export class OAuthConnections implements OnModuleInit {
   ) {
     const caller = await this.callerOf(tx, stored, userId);
     const { descriptor } = registered;
-    const held = new Set<string>(permissionsOf(caller.role));
+    const held = new Set<string>(permissionsOf(caller));
     const ceiling = Object.values(descriptor.ceilingByCapability)
       .flat()
       .filter((permission, place, all) => held.has(permission) && all.indexOf(permission) === place);
@@ -273,7 +273,7 @@ export class OAuthConnections implements OnModuleInit {
   /** The member who started the flow, still active and still allowed to manage integrations. */
   private async callerOf(tx: Transaction, stored: StoredState, userId: string) {
     const caller = await resolveActor(tx, userId, stored.workspace_id).catch(() => null);
-    if (!caller || caller.membershipId !== stored.membership_id || !can(caller.role, "integrations.manage")) {
+    if (!caller || caller.membershipId !== stored.membership_id || !can(caller, "integrations.manage")) {
       throw new CallbackFailure("OAUTH_STATE_INVALID");
     }
     return caller;
@@ -297,7 +297,7 @@ interface StoredState extends Record<string, unknown> {
 export async function manager(tx: Transaction, actor: ActorContext) {
   const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
   if (caller.membershipId !== actor.membershipId) throw notFound();
-  if (!can(caller.role, "integrations.manage")) throw forbidden();
+  if (!can(caller, "integrations.manage")) throw forbidden();
   return caller;
 }
 

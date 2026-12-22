@@ -3,7 +3,7 @@ import { companies, contacts } from "@folio/database/schema/customers";
 import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { Participants, apiError, type Transaction } from "../platform/public.js";
-import { ReassignParticipants, assertActiveMember, can, type ActorContext, type ReassignParticipant } from "../tenancy/public.js";
+import { ReassignParticipants, assertActiveMember, can, memberScope, type ActorContext, type ReassignParticipant } from "../tenancy/public.js";
 
 type Table = typeof companies | typeof contacts;
 
@@ -27,15 +27,15 @@ function participant(
   const movable = (workspaceId: string, from: string) => and(eq(table.workspaceId, workspaceId), eq(table.ownerMembershipId, from), isNull(table.archivedAt));
   return {
     entity,
-    allowed: (actor) => can(actor.role, permission),
+    allowed: (actor) => can(actor, permission),
     count: async (tx, actor, from) => {
       const [row] = await tx.select({ count: sql<number>`count(*)::int` }).from(table).where(movable(actor.workspaceId, from));
       return row?.count ?? 0;
     },
     reassign: async (tx: Transaction, actor: ActorContext, move, cursor, limit) => {
-      if (!can(actor.role, permission)) throw apiError(403, "FORBIDDEN", `You can't reassign ${noun === "company" ? "companies" : "contacts"}.`);
-      // BR-CUS-015: the new owner is an active member, within a Manager's teams.
-      await assertActiveMember(tx, actor, move.to, actor.role === "MANAGER" ? { inScopeOf: actor } : {});
+      if (!can(actor, permission)) throw apiError(403, "FORBIDDEN", `You can't reassign ${noun === "company" ? "companies" : "contacts"}.`);
+      // BR-CUS-015: the new owner is an active member the actor's reassign permission reaches.
+      await assertActiveMember(tx, actor, move.to, { within: await memberScope(tx, actor, permission) });
       const candidates = await tx
         .select({ id: table.id })
         .from(table)

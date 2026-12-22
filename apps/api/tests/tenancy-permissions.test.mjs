@@ -26,6 +26,7 @@ const expected = {
   "invitations.manage": ownerAdmin,
   "teams.read": all,
   "teams.manage": ownerAdmin,
+  "departments.manage": ownerAdmin,
   "audit.read": ownerAdmin,
   "companies.read": all,
   "companies.create": all,
@@ -74,16 +75,16 @@ test("TC-TEN-001 role matrix grants exactly the specified permissions and denies
   assert.deepEqual([...permissions].sort(), Object.keys(expected).sort(), "catalogue matches the specifications");
   for (const role of all) {
     for (const [permission, roles] of Object.entries(expected)) {
-      assert.equal(can(role, permission), roles.includes(role), `${role} ${permission}`);
+      assert.equal(can({ role }, permission), roles.includes(role), `${role} ${permission}`);
     }
     assert.deepEqual(
-      [...permissionsOf(role)].sort(),
+      [...permissionsOf({ role })].sort(),
       Object.keys(expected).filter((permission) => expected[permission].includes(role)).sort(),
       role,
     );
   }
-  assert.equal(can("OWNER", "deals.delete-everything"), false, "unknown permissions are denied");
-  assert.equal(can("owner", "workspace.settings.read"), false, "roles are exact");
+  assert.equal(can({ role: "OWNER" }, "deals.delete-everything"), false, "unknown permissions are denied");
+  assert.equal(can({ role: "owner" }, "workspace.settings.read"), false, "roles are exact");
 });
 
 // TC-TEN-001 AC-TEN-057: every permission a controller declares exists in the table, and every workspace route in
@@ -115,7 +116,7 @@ test("TC-TEN-001 every workspace route declares permissions that exist in the ta
       }
     }
   }
-  assert.equal(workspaceRoutes, 23);
+  assert.equal(workspaceRoutes, 27);
   assert.deepEqual(ownResolution, ["TenancyController.cancelErasure"]);
   assert.deepEqual(outside.sort(), [
     "InvitationAcceptanceController.accept", "InvitationAcceptanceController.join", "InvitationAcceptanceController.preview",

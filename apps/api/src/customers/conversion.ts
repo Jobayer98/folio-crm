@@ -1,8 +1,8 @@
 import { companies, contacts } from "@folio/database/schema/customers";
-import { and, eq, inArray, type SQL } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { apiError, notFound, type Transaction } from "../platform/public.js";
-import { visibilityScope, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
+import { recordScope, type ActorContext } from "../tenancy/public.js";
 import { databaseError, member, storedPhone } from "./records.js";
 
 /** The new contact's fields, already validated by the caller's contract (`convertContactFields`). */
@@ -14,30 +14,28 @@ export interface ConversionContactFields {
   phoneRegion?: string | undefined;
 }
 
-const owned = (column: typeof companies.ownerMembershipId | typeof contacts.ownerMembershipId, scope: VisibilityScope): SQL | undefined =>
-  scope.all ? undefined : inArray(column, scope.membershipIds);
-
 /**
  * `assertReusable` (Leads conversion): each record exists, is visible to the actor (404 otherwise, the same as missing)
  * and is active (409). The rows are share-locked, so they cannot be archived before the caller's transaction commits.
  * Reuse never changes the record (BR-LEA-018).
  */
 export async function assertReusable(tx: Transaction, actor: ActorContext, ids: { contactId?: string | undefined; companyId?: string | undefined }) {
-  const scope = await visibilityScope(tx, actor);
   if (ids.companyId) {
+    const scope = await recordScope(tx, actor, "companies.read");
     const [company] = await tx
       .select({ archivedAt: companies.archivedAt })
       .from(companies)
-      .where(and(eq(companies.workspaceId, actor.workspaceId), eq(companies.id, ids.companyId), owned(companies.ownerMembershipId, scope)))
+      .where(and(eq(companies.workspaceId, actor.workspaceId), eq(companies.id, ids.companyId), scope.condition(companies.ownerMembershipId)))
       .for("share");
     if (!company) throw notFound();
     if (company.archivedAt) throw apiError(409, "COMPANY_ARCHIVED", "The company you chose is archived.");
   }
   if (ids.contactId) {
+    const scope = await recordScope(tx, actor, "contacts.read");
     const [contact] = await tx
       .select({ archivedAt: contacts.archivedAt })
       .from(contacts)
-      .where(and(eq(contacts.workspaceId, actor.workspaceId), eq(contacts.id, ids.contactId), owned(contacts.ownerMembershipId, scope)))
+      .where(and(eq(contacts.workspaceId, actor.workspaceId), eq(contacts.id, ids.contactId), scope.condition(contacts.ownerMembershipId)))
       .for("share");
     if (!contact) throw notFound();
     if (contact.archivedAt) throw apiError(409, "CONTACT_ARCHIVED", "The contact you chose is archived.");

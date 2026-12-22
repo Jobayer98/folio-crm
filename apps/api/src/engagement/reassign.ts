@@ -3,7 +3,7 @@ import { tasks } from "@folio/database/schema/engagement";
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
 import { Participants, apiError, type Transaction } from "../platform/public.js";
-import { ReassignParticipants, can, memberActor, visibilityScope, type ActorContext } from "../tenancy/public.js";
+import { ReassignParticipants, can, memberActor, memberScope, type ActorContext } from "../tenancy/public.js";
 import { cancelScheduled } from "./reminders.js";
 import { describeTargets, targetOf } from "./targets.js";
 
@@ -20,7 +20,7 @@ export class TaskReassign implements OnModuleInit {
       name: "engagement.tasks",
       impl: {
         entity: "TASK",
-        allowed: (actor) => can(actor.role, "tasks.update") && actor.role !== "REP",
+        allowed: (actor) => can(actor, "tasks.update") && can(actor, "members.reassign"),
         count: async (tx, actor, from) => {
           const [row] = await tx.select({ count: sql<number>`count(*)::int` }).from(tasks).where(movable(actor.workspaceId, from));
           return row?.count ?? 0;
@@ -40,11 +40,9 @@ async function reassign(
   cursor: string | null,
   limit: number,
 ) {
-  if (actor.role === "REP") throw apiError(403, "FORBIDDEN", "You can only assign tasks to yourself.");
-  if (actor.role === "MANAGER") {
-    const scope = await visibilityScope(tx, actor);
-    if (!scope.all && !scope.membershipIds.includes(move.to)) throw apiError(403, "FORBIDDEN", "You can only assign tasks to members of your teams.");
-  }
+  const people = await memberScope(tx, actor, "tasks.update");
+  if (people.none || people.onlySelf) throw apiError(403, "FORBIDDEN", "You can only assign tasks to yourself.");
+  if (!people.allows(move.to)) throw apiError(403, "FORBIDDEN", "You can only assign tasks to members of your teams.");
   const assignee = await memberActor(tx, actor, move.to);
   if (!assignee) throw apiError(400, "INACTIVE_MEMBER", "Choose an active member of this workspace.");
   const candidates = await tx

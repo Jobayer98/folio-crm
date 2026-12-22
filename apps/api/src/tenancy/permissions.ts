@@ -22,6 +22,7 @@ const matrix = {
   "invitations.manage": OWNER_ADMIN,
   "teams.read": ALL,
   "teams.manage": OWNER_ADMIN,
+  "departments.manage": OWNER_ADMIN,
   "audit.read": OWNER_ADMIN,
   // BR-TEN-039: a Manager only between members of the teams they manage (enforced by the reassignment).
   "members.reassign": NOT_REP,
@@ -78,13 +79,29 @@ export type Permission = keyof typeof matrix;
 /** Every permission in the table, for the catalogue check. */
 export const permissions = Object.keys(matrix) as Permission[];
 
-/** Deny by default: an unknown permission or role is never granted (BR-TEN-030). */
-export function can(role: WorkspaceRole, permission: Permission): boolean {
+/** Deny by default: an unknown permission or role is never granted (BR-TEN-030). Tenancy-internal: others ask `can`. */
+export function roleCan(role: WorkspaceRole, permission: Permission): boolean {
   if (!Object.hasOwn(matrix, permission)) return false;
   return (matrix[permission] as readonly WorkspaceRole[]).includes(role);
 }
 
-/** The role's column of the matrix. */
-export function permissionsOf(role: WorkspaceRole): Permission[] {
-  return permissions.filter((permission) => can(role, permission));
+/**
+ * Whether the member holds the permission. Takes the member, not a role name, so the rule of who holds what lives
+ * here alone (BR-TEN-038).
+ */
+export function can(member: { role: WorkspaceRole }, permission: Permission): boolean {
+  return roleCan(member.role, permission);
+}
+
+/** Every permission the member holds. */
+export function permissionsOf(member: { role: WorkspaceRole }): Permission[] {
+  return permissions.filter((permission) => can(member, permission));
+}
+
+/**
+ * Owners and Admins: the workspace's administrators, who see every job and unassigned work. Anything else, including
+ * a role added later, is not.
+ */
+export function isAdministrator(member: { role: WorkspaceRole }): boolean {
+  return member.role === "OWNER" || member.role === "ADMIN";
 }

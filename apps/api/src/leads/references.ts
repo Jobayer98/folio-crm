@@ -2,7 +2,7 @@ import { leadName } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
-import { visibilityScope, type ActorContext } from "../tenancy/public.js";
+import { recordScope, type ActorContext } from "../tenancy/public.js";
 
 /**
  * Not found (404) unless every lead exists in the workspace and is visible to the actor: Owner and Admin see every lead,
@@ -12,7 +12,7 @@ import { visibilityScope, type ActorContext } from "../tenancy/public.js";
 export async function assertVisible(tx: Transaction, actor: ActorContext, leadIds: readonly string[]) {
   const ids = [...new Set(leadIds)];
   if (ids.length === 0) return;
-  const scope = await visibilityScope(tx, actor);
+  const scope = await recordScope(tx, actor, "leads.read");
   const rows = await tx
     .select({ id: leads.id })
     .from(leads)
@@ -20,7 +20,7 @@ export async function assertVisible(tx: Transaction, actor: ActorContext, leadId
       and(
         eq(leads.workspaceId, actor.workspaceId),
         inArray(leads.id, ids),
-        scope.all ? undefined : inArray(leads.ownerMembershipId, scope.membershipIds),
+        scope.condition(leads.ownerMembershipId),
       ),
     );
   if (rows.length !== ids.length) throw notFound();
@@ -42,7 +42,7 @@ export async function convertedLeadsFor(tx: Transaction, actor: ActorContext, in
       : "companyId" in into
         ? eq(leads.convertedCompanyId, into.companyId)
         : eq(leads.convertedDealId, into.dealId);
-  const scope = await visibilityScope(tx, actor);
+  const scope = await recordScope(tx, actor, "leads.read");
   const rows = await tx
     .select({ id: leads.id })
     .from(leads)
@@ -51,7 +51,7 @@ export async function convertedLeadsFor(tx: Transaction, actor: ActorContext, in
         eq(leads.workspaceId, actor.workspaceId),
         eq(leads.status, "CONVERTED"),
         produced,
-        scope.all ? undefined : inArray(leads.ownerMembershipId, scope.membershipIds),
+        scope.condition(leads.ownerMembershipId),
       ),
     )
     .orderBy(desc(leads.convertedAt), asc(leads.id))
@@ -71,7 +71,7 @@ export async function summaries(tx: Transaction, actor: ActorContext, leadIds: r
   const ids = [...new Set(leadIds)];
   const found = new Map<string, LeadSummary>(ids.map((id) => [id, { id, restricted: true }]));
   if (ids.length === 0) return found;
-  const scope = await visibilityScope(tx, actor);
+  const scope = await recordScope(tx, actor, "leads.read");
   const rows = await tx
     .select({
       id: leads.id,
@@ -87,7 +87,7 @@ export async function summaries(tx: Transaction, actor: ActorContext, leadIds: r
       and(
         eq(leads.workspaceId, actor.workspaceId),
         inArray(leads.id, ids),
-        scope.all ? undefined : inArray(leads.ownerMembershipId, scope.membershipIds),
+        scope.condition(leads.ownerMembershipId),
       ),
     );
   for (const row of rows) found.set(row.id, { id: row.id, restricted: false, name: leadName(row), archived: row.archivedAt !== null });

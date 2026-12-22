@@ -11,7 +11,7 @@ export {
   type MemberSummary,
   type WorkspaceSettings,
 } from "./directory.js";
-export { can, permissions, permissionsOf, type Permission } from "./permissions.js";
+export { can, isAdministrator, permissions, permissionsOf, type Permission } from "./permissions.js";
 export {
   PrincipalResolverParticipants,
   PrincipalResolvers,
@@ -36,5 +36,6 @@ export {
   resolveActor,
   type ActorContext,
 } from "./pipeline.js";
-export { reportScope, teamNames, teamsOf, visibilityScope, type VisibilityScope } from "./scope.js";
+// The scope classes are types only here: no other context can construct one (BR-TEN-038).
+export { memberScope, recordScope, reportScope, teamNames, teamsOf, type MemberScope, type RecordScope } from "./scope.js";
 export { REASSIGN_BATCH, ReassignParticipants, reassignOrder, type ReassignBatch, type ReassignEntity, type ReassignParticipant } from "./reassign.js";

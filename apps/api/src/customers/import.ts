@@ -17,7 +17,7 @@ import {
   type ImportRow,
   type Transaction,
 } from "../platform/public.js";
-import { visibilityScope, type VisibilityScope } from "../tenancy/public.js";
+import { recordScope, type RecordScope } from "../tenancy/public.js";
 import { Companies } from "./companies.js";
 import { Contacts } from "./contacts.js";
 
@@ -47,7 +47,7 @@ const contactFields: ImportField[] = [
   owner,
 ];
 
-const sees = (scope: VisibilityScope, ownerId: string | null) => scope.all || (ownerId !== null && scope.membershipIds.includes(ownerId));
+const sees = (scope: RecordScope, ownerId: string | null) => scope.allows(ownerId);
 
 /**
  * Registers companies and contacts as importable records (Data transfer §H). Rows are created through the owners' own
@@ -111,7 +111,7 @@ export class CustomerImport implements OnModuleInit {
           .limit(1);
         const keys = [`domain:${made.domain}`];
         if (!existing) return { keys, duplicate: null };
-        const scope = await visibilityScope(sp, actor);
+        const scope = await recordScope(sp, actor, "companies.read");
         return { keys, duplicate: { field: "domain", id: sees(scope, existing.owner) ? existing.id : null } };
       },
     );
@@ -119,7 +119,8 @@ export class CustomerImport implements OnModuleInit {
 
   private async placeContact(tx: Transaction, actor: ImportActor, row: ImportRow): Promise<ImportPlacement> {
     const reader = await oncePerBatch<ImportTextReader>(row.batch, "contacts.reader", () => importTextReader(tx, actor.workspaceId, "CONTACT"));
-    const scope = await oncePerBatch<VisibilityScope>(row.batch, "contacts.scope", () => visibilityScope(tx, actor));
+    const scope = await oncePerBatch<RecordScope>(row.batch, "contacts.scope", () => recordScope(tx, actor, "contacts.read"));
+    const companyScope = await oncePerBatch<RecordScope>(row.batch, "companies.scope", () => recordScope(tx, actor, "companies.read"));
     const stageText = cell(row.values, "lifecycleStage");
     const custom = customCells(row.values);
     const email = cell(row.values, "email");
@@ -155,7 +156,7 @@ export class CustomerImport implements OnModuleInit {
         .from(companies)
         .where(and(eq(companies.workspaceId, actor.workspaceId), isNull(companies.archivedAt), eq(sql`lower(btrim(${companies.name}))`, companyName.toLowerCase())))
         .orderBy(asc(companies.createdAt), asc(companies.id));
-      const visible = named.filter((company) => sees(scope, company.owner));
+      const visible = named.filter((company) => sees(companyScope, company.owner));
       if (visible.length === 1) companyId = visible[0]?.id;
       else if (visible.length > 1) warnings.push("COMPANY_AMBIGUOUS");
       else if (row.createMissingCompanies) {

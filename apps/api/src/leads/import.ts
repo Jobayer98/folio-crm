@@ -16,7 +16,7 @@ import {
   type ImportRow,
   type Transaction,
 } from "../platform/public.js";
-import { visibilityScope } from "../tenancy/public.js";
+import { recordScope } from "../tenancy/public.js";
 import { Leads } from "./leads.js";
 
 /** Lead fields a CSV column may fill (Data transfer BR-DAT-004); the company is the free-text company name. */
@@ -94,7 +94,6 @@ async function match(tx: Transaction, actor: ImportActor, id: string) {
     .limit(1);
   const existing = found[0];
   if (!existing) return { keys, duplicate: null };
-  const scope = await visibilityScope(tx, actor);
-  const visible = scope.all || (existing.owner !== null && scope.membershipIds.includes(existing.owner));
+  const visible = (await recordScope(tx, actor, "leads.read")).allows(existing.owner);
   return { keys, duplicate: { field: made?.email && existing.email === made.email ? "email" : "phone", id: visible ? existing.id : null } };
 }

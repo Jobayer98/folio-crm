@@ -1,5 +1,5 @@
 import { leads } from "@folio/database/schema/leads";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { ConditionTarget, Transaction } from "../platform/public.js";
 import { principalScope, workspaceSettings, type Principal } from "../tenancy/public.js";
 import { leadFields } from "./fields.js";
@@ -9,9 +9,9 @@ import { leadFields } from "./fields.js";
  * own: this workspace, the principal's visibility, and active leads only.
  */
 export async function leadConditionTarget(tx: Transaction, principal: Principal): Promise<ConditionTarget> {
-  const scope = await principalScope(tx, principal);
+  const scope = await principalScope(tx, principal, "leads.read");
   const { timezone } = await workspaceSettings(tx, principal.workspaceId);
-  const visible = scope.all ? sql`true` : scope.membershipIds.length ? inArray(leads.ownerMembershipId, scope.membershipIds) : sql`false`;
+  const visible = scope.condition(leads.ownerMembershipId) ?? sql`true`;
   return {
     table: leads,
     id: sql`${leads.id}`,

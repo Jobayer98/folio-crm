@@ -51,7 +51,7 @@ function sqlState(error: unknown): string | undefined {
 /** Re-reads the caller under the command's transaction; a demoted caller gets 403. */
 async function manager(tx: Transaction, actor: ActorContext) {
   const caller = await reconfirmActor(tx, actor);
-  if (!can(caller.role, "teams.manage")) throw forbidden();
+  if (!can(caller, "teams.manage")) throw forbidden();
   return caller;
 }
 

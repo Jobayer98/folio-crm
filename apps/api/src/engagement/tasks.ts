@@ -4,7 +4,7 @@ import { reminders, tasks } from "@folio/database/schema/engagement";
 import { and, asc, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
-import { MemberDirectory, memberActor, resolveActor, visibilityScope, type ActorContext } from "../tenancy/public.js";
+import { MemberDirectory, isAdministrator, memberActor, memberScope, resolveActor, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import { assertRemindAt, cancelScheduled, remindersOf, scheduleReminder, type ReminderView } from "./reminders.js";
 import { ReminderDelivery } from "./reminder-delivery.js";
@@ -98,8 +98,8 @@ const assigneeNotAllowed = (message: string) =>
 const reminderClosed = () => apiError(409, "INVALID_TRANSITION", "This reminder was already sent or cancelled.");
 const member = (caller: ActorContext): AuditActor => ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId });
 
-/** BR-ENG-021: only Owner and Admin see and assign a task nobody has. */
-const seesUnassigned = (actor: ActorContext) => actor.role === "OWNER" || actor.role === "ADMIN";
+/** BR-ENG-021: only Owner and Admin see and assign a task nobody has, and list anyone's tasks. */
+const seesUnassigned = (actor: ActorContext) => isAdministrator(actor);
 
 /** What a task is shown with besides its row: its record's name and its reminders. */
 interface Surroundings {
@@ -426,19 +426,16 @@ export class Tasks {
   }
 
   /**
-   * BR-ENG-013 and BR-ENG-002: a Rep assigns only themselves, a Manager members in their scope, Owner and Admin anyone;
-   * the assignee must be Active and able to see the target. Every refusal is 400 ASSIGNEE_NOT_ALLOWED. The membership
-   * is share-locked, so a concurrent deactivation cannot slip in before this transaction commits.
+   * BR-ENG-013 and BR-ENG-002: the caller assigns the members `tasks.update` reaches for them (a Rep only themselves,
+   * a Manager members of their teams, Owner and Admin anyone); the assignee must be Active and able to see the target.
+   * Every refusal is 400 ASSIGNEE_NOT_ALLOWED. The membership is share-locked, so a concurrent deactivation cannot slip
+   * in before this transaction commits.
    */
   private async assertAssignable(tx: Transaction, caller: ActorContext, assigneeId: string, target: RecordTarget) {
     if (assigneeId !== caller.membershipId) {
-      if (caller.role === "REP") throw assigneeNotAllowed("You can only assign tasks to yourself.");
-      if (caller.role === "MANAGER") {
-        const scope = await visibilityScope(tx, caller);
-        if (!scope.all && !scope.membershipIds.includes(assigneeId)) {
-          throw assigneeNotAllowed("You can only assign tasks to members of your teams.");
-        }
-      }
+      const people = await memberScope(tx, caller, "tasks.update");
+      if (people.none || people.onlySelf) throw assigneeNotAllowed("You can only assign tasks to yourself.");
+      if (!people.allows(assigneeId)) throw assigneeNotAllowed("You can only assign tasks to members of your teams.");
     }
     const assignee = await memberActor(tx, caller, assigneeId);
     if (!assignee) throw assigneeNotAllowed("Choose an active member of this workspace.");

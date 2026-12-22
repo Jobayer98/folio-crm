@@ -38,6 +38,9 @@ export const exportReadyEvent = { type: "data-transfer.export-ready", version: 1
 /** A technical ceiling on one stored file, far above 100,000 rows of 50 columns; not a business limit. */
 const MAX_FILE_BYTES = 256 * 1024 * 1024;
 
+/** The exporting member left or lost `data.export` while the file was being written. */
+class ExporterGone extends Error {}
+
 type JobRow = typeof exportJobs.$inferSelect;
 const plural: Record<ExportEntity, string> = { LEAD: "leads", CONTACT: "contacts", COMPANY: "companies", DEAL: "deals" };
 const readPermission = { LEAD: "leads.read", CONTACT: "contacts.read", COMPANY: "companies.read", DEAL: "deals.read" } as const;
@@ -77,7 +80,7 @@ export class Exports implements OnModuleInit {
    */
   async create(actor: ActorContext, input: CreateExportInput, res: Response): Promise<CreatedExport> {
     const caller = await this.database.run({ workspaceId: actor.workspaceId }, (tx) => member(tx, actor));
-    if (!can(caller.role, readPermission[input.entity])) throw apiError(403, "FORBIDDEN", "You can't read this list.");
+    if (!can(caller, readPermission[input.entity])) throw apiError(403, "FORBIDDEN", "You can't read this list.");
     const participant = this.participant(input.entity);
     const fields = await participant.fields(caller);
     const known = new Set(fields.map((field) => field.key));
@@ -211,7 +214,7 @@ export class Exports implements OnModuleInit {
       const [row] = await tx.select().from(exportJobs).where(and(eq(exportJobs.workspaceId, workspaceId), eq(exportJobs.id, exportId)));
       if (row?.status !== "RUNNING" || !row.blobKey) return null;
       const actor = await memberActor(tx, row, row.createdByMembershipId);
-      return { row, actor: actor && can(actor.role, "data.export") ? actor : null, settings: await workspaceSettings(tx, workspaceId) };
+      return { row, actor: actor && can(actor, "data.export") ? actor : null, settings: await workspaceSettings(tx, workspaceId) };
     });
     if (!loaded) return;
     const { row, actor, settings } = loaded;
@@ -220,7 +223,9 @@ export class Exports implements OnModuleInit {
     let rows = 0;
     try {
       const participant = this.participant(row.entity);
-      const lines = this.lines(actor, participant, row, settings, null, () => (rows += 1));
+      // BR-TEN-038: each page is read as the member is now, so a role change or a lost permission applies mid-file.
+      const refresh = () => this.exporter(row);
+      const lines = this.lines(actor, participant, row, settings, null, () => (rows += 1), refresh);
       const written = await this.blobs.put(key, Readable.from(lines), { contentType: "text/csv", maxBytes: MAX_FILE_BYTES });
       await this.database.run({ workspaceId }, async (tx) => {
         const [done] = await tx
@@ -244,8 +249,15 @@ export class Exports implements OnModuleInit {
     } catch (error) {
       log.error("Export stopped.", { errorCode: failureCode(error) });
       await this.blobs.delete(key).catch(() => {});
-      await this.fail(row, "INTERRUPTED");
+      await this.fail(row, error instanceof ExporterGone ? "EXPORTER_INACTIVE" : "INTERRUPTED");
     }
+  }
+
+  /** The exporting member as they are now, or `ExporterGone` when they left or lost `data.export`. */
+  private async exporter(row: JobRow): Promise<ExportActor> {
+    const actor = await this.database.run({ workspaceId: row.workspaceId }, (tx) => memberActor(tx, row, row.createdByMembershipId));
+    if (!actor || !can(actor, "data.export")) throw new ExporterGone();
+    return actor;
   }
 
   private async fail(row: JobRow, code: "EXPORTER_INACTIVE" | "INTERRUPTED") {
@@ -271,6 +283,7 @@ export class Exports implements OnModuleInit {
     settings: { timezone: string; currency: string },
     first: Awaited<ReturnType<ExportParticipant["page"]>> | null,
     counted: () => void = () => {},
+    refresh?: () => Promise<ExportActor>,
   ): AsyncGenerator<string> {
     const fields = await participant.fields(actor);
     const layout = exportLayout(row.columns, { fields, timeZone: settings.timezone, currency: settings.currency });
@@ -286,6 +299,7 @@ export class Exports implements OnModuleInit {
       }
       if (chunk) yield chunk;
       if (!page.nextCursor) return;
+      if (refresh) actor = await refresh();
       page = await participant.page(actor, { ...row.query }, row.columns, page.nextCursor);
     }
   }

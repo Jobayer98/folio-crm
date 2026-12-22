@@ -9,7 +9,7 @@ import {
   type UpdateCompanyInput,
 } from "@folio/contracts/customers";
 import { companies } from "@folio/database/schema/customers";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
 import { SavedViews, assertOption, assertTags, customFieldSet, readCustomValues, writeCustomValues, withView } from "../customization/public.js";
@@ -28,7 +28,7 @@ import {
   type Transaction,
 } from "../platform/public.js";
 import { filterLimits } from "@folio/contracts/analytics";
-import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
+import { MemberDirectory, can, recordScope, workspaceSettings, type ActorContext, type Permission, type RecordScope } from "../tenancy/public.js";
 import { companyQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import { chooseOwner, currentCaller, forbidden, member, prefixPattern, storedPhone } from "./records.js";
@@ -105,8 +105,8 @@ const versionConflict = () =>
   apiError(409, "VERSION_CONFLICT", "This company changed since you loaded it. Reload and try again.");
 
 /** Rows the actor may see: Owner and Admin everything; others only owners in their scope. */
-const inScope = (scope: VisibilityScope): SQL | undefined =>
-  scope.all ? undefined : inArray(companies.ownerMembershipId, scope.membershipIds);
+const inScope = (scope: RecordScope): SQL | undefined =>
+  scope.condition(companies.ownerMembershipId);
 
 /** What a text search looks through. */
 const searched = [sql`${companies.name}`, sql`${companies.domain}`];
@@ -149,7 +149,7 @@ export class Companies {
         )
       : undefined;
     const { rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "companies.read");
       // Unassigned companies are visible to Owner and Admin only; for others the filter matches nothing.
       if (query.owner === "unassigned" && !scope.all) return { rows: [], total: 0 };
       const key = sortColumn[sort];
@@ -251,7 +251,7 @@ export class Companies {
     // A saved view is checked again here, and joined with AND inside the scope below (BR-CFG-011).
     const resolved = asked.viewId ? await this.savedViews.resolve(tx, actor, "COMPANY", asked.viewId, describeFields(fields)) : undefined;
     const query = resolved ? withView(asked, resolved) : asked;
-    const scope = await visibilityScope(tx, actor);
+    const scope = await recordScope(tx, actor, "companies.read");
     const { timezone } = await workspaceSettings(tx, actor.workspaceId);
     const compiled = compileQuery(fields, sql`${companies.id}`, query, {
       workspaceId: actor.workspaceId,
@@ -275,7 +275,7 @@ export class Companies {
   async search(actor: ActorContext, text: string, limit: number): Promise<SearchHit[]> {
     const match = textMatch(text, searched);
     const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "companies.read");
       return tx
         .select({ id: companies.id, title: companies.name, detail: companies.domain })
         .from(companies)
@@ -288,7 +288,7 @@ export class Companies {
 
   async get(actor: ActorContext, companyId: string) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "companies.read");
       const [found] = (await tx
         .select(columns)
         .from(companies)
@@ -388,7 +388,7 @@ export class Companies {
       }
       let owner: string | null | undefined;
       if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {
-        if (!can(caller.role, "companies.reassign")) throw forbidden();
+        if (!(await recordScope(tx, caller, "companies.reassign")).allows(current.ownerMembershipId)) throw forbidden();
         owner = await chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null, "company");
       }
       // BR-CFG-009: the record's new set of tags; ones it has may stay even if archived since.
@@ -441,8 +441,8 @@ export class Companies {
   async archive(actor: ActorContext, companyId: string, expectedVersion: number) {
     await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await currentCaller(tx, actor);
-      if (!can(caller.role, "companies.archive")) throw forbidden();
-      const current = await this.lockVisible(tx, caller, companyId);
+      if (!can(caller, "companies.archive")) throw forbidden();
+      const current = await this.lockVisible(tx, caller, companyId, "companies.archive");
       if (current.version !== expectedVersion) throw versionConflict();
       if (current.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This company is already archived.");
       await tx
@@ -461,8 +461,8 @@ export class Companies {
   async restore(actor: ActorContext, companyId: string, expectedVersion: number) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await currentCaller(tx, actor);
-      if (!can(caller.role, "companies.archive")) throw forbidden();
-      const current = await this.lockVisible(tx, caller, companyId);
+      if (!can(caller, "companies.archive")) throw forbidden();
+      const current = await this.lockVisible(tx, caller, companyId, "companies.archive");
       if (current.version !== expectedVersion) throw versionConflict();
       if (!current.archivedAt) throw apiError(409, "NOT_ARCHIVED", "This company is not archived.");
       // BR-CUS-025: a merged company comes back only through undo, which also returns what moved.
@@ -503,7 +503,7 @@ export class Companies {
       ...(name === undefined ? [] : [desc(sql`lower(${companies.name}) = lower(${name})`)]),
     ];
     const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "companies.read");
       return tx
         .select({
           id: companies.id,
@@ -536,8 +536,8 @@ export class Companies {
   }
 
   /** Locks a company the caller may see (and so edit, archive within role rights), or 404. */
-  private async lockVisible(tx: Transaction, caller: ActorContext, companyId: string): Promise<CompanyRow> {
-    const scope = await visibilityScope(tx, caller);
+  private async lockVisible(tx: Transaction, caller: ActorContext, companyId: string, permission: Permission = "companies.update"): Promise<CompanyRow> {
+    const scope = await recordScope(tx, caller, permission);
     const [row] = (await tx
       .select(columns)
       .from(companies)

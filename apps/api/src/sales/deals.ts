@@ -43,10 +43,12 @@ import {
   can,
   lockCurrency,
   resolveActor,
-  visibilityScope,
+  memberScope,
+  recordScope,
   workspaceSettings,
   type ActorContext,
-  type VisibilityScope,
+  type Permission,
+  type RecordScope,
 } from "../tenancy/public.js";
 import { dealQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
@@ -169,8 +171,7 @@ const storedAmount = (value: string) => {
 };
 
 /** Owner and Admin see every deal, unassigned included; others the deals whose owner is in their scope. */
-const inScope = (scope: VisibilityScope): SQL | undefined =>
-  scope.all ? undefined : inArray(deals.ownerMembershipId, scope.membershipIds);
+const inScope = (scope: RecordScope): SQL | undefined => scope.condition(deals.ownerMembershipId);
 
 const sortColumn: Record<DealSort, SQL> = {
   title: sql`lower(${deals.title})`,
@@ -227,7 +228,7 @@ export class Deals {
     const position = query.cursor ? decodeCursor(query.cursor, actor.workspaceId, filter, validSortValue[sort]) : undefined;
     const { loaded, total, more, last } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      const scope = await visibilityScope(tx, caller);
+      const scope = await recordScope(tx, caller, "deals.read");
       if (query.owner === "unassigned" && !scope.all) {
         return { loaded: await this.load(tx, caller, []), total: 0, more: false, last: undefined };
       }
@@ -343,7 +344,7 @@ export class Deals {
     const resolved = asked.viewId ? await this.savedViews.resolve(tx, actor, "DEAL", asked.viewId, describeFields(fields)) : undefined;
     const query = resolved ? withView(asked, resolved) : asked;
     const caller = await this.caller(tx, actor);
-    const scope = await visibilityScope(tx, caller);
+    const scope = await recordScope(tx, caller, "deals.read");
     const { timezone } = await workspaceSettings(tx, actor.workspaceId);
     const named = await summaries(tx, caller, { companyIds: referencedIds(query, "company") });
     const visible = new Set([...named.companies.values()].flatMap((company) => (company.restricted ? [] : [company.id])));
@@ -370,7 +371,7 @@ export class Deals {
   async search(actor: ActorContext, text: string, limit: number): Promise<SearchHit[]> {
     const match = textMatch(text, searched);
     const rows = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await visibilityScope(tx, actor);
+      const scope = await recordScope(tx, actor, "deals.read");
       return tx
         .select({ id: deals.id, title: deals.title, detail: pipelineStages.name })
         .from(deals)
@@ -394,7 +395,7 @@ export class Deals {
   async create(actor: ActorContext, input: CreateDealInput) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      if (!can(caller.role, "deals.create")) throw forbidden();
+      if (!can(caller, "deals.create")) throw forbidden();
       const created = await createDealIn(tx, caller, { ...input, enforceCustomRequired: true }, () =>
         this.chooseOwner(tx, caller, input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId, false),
       );
@@ -424,7 +425,8 @@ export class Deals {
         next.companyId = input.companyId;
       }
       if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {
-        if (!can(caller.role, "deals.reassign")) throw forbidden("You can't reassign deals.");
+        if (!can(caller, "deals.reassign")) throw forbidden("You can't reassign deals.");
+        if (!(await recordScope(tx, caller, "deals.reassign")).allows(current.ownerMembershipId)) throw forbidden("You can't reassign deals.");
         next.ownerMembershipId = await this.chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null);
       }
       let customChanged: string[] = [];
@@ -684,7 +686,7 @@ export class Deals {
     const limit = query.limit ?? boardPage.default;
     const result = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      const scope = await visibilityScope(tx, caller);
+      const scope = await recordScope(tx, caller, "deals.read");
       const [pipeline] = await tx
         .select({ id: pipelines.id })
         .from(pipelines)
@@ -815,8 +817,8 @@ export class Deals {
   async archive(actor: ActorContext, dealId: string, expectedVersion: number) {
     await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      if (!can(caller.role, "deals.archive")) throw forbidden();
-      const current = await this.lockDeal(tx, caller, dealId, expectedVersion);
+      if (!can(caller, "deals.archive")) throw forbidden();
+      const current = await this.lockDeal(tx, caller, dealId, expectedVersion, false, "deals.archive");
       if (current.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This deal is already archived.");
       await tx.update(deals).set({ archivedAt: now, version: current.version + 1, updatedAt: now }).where(eq(deals.id, current.id));
       await append(tx, member(caller), { action: "deal.archived", entityType: "deal", entityId: current.id, changes: { archived: { old: false, new: true } } });
@@ -826,7 +828,7 @@ export class Deals {
   async restore(actor: ActorContext, dealId: string, expectedVersion: number) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      if (!can(caller.role, "deals.archive")) throw forbidden();
+      if (!can(caller, "deals.archive")) throw forbidden();
       // The deal's stage is locked too (pipeline → stage → deal), so an open deal returns at the end of its column
       // without sharing a position with a deal placed meanwhile (BR-SAL-019).
       const seen = await this.findVisible(tx, caller, dealId);
@@ -836,7 +838,7 @@ export class Deals {
         .from(pipelineStages)
         .where(eq(pipelineStages.id, seen.stageId))
         .for("update");
-      const current = await this.findVisible(tx, caller, dealId, true);
+      const current = await this.findVisible(tx, caller, dealId, true, "deals.archive");
       if (current.version !== expectedVersion) throw versionConflict();
       if (current.stageId !== seen.stageId) throw versionConflict();
       if (!current.archivedAt) throw apiError(409, "NOT_ARCHIVED", "This deal is not archived.");
@@ -916,8 +918,9 @@ export class Deals {
     return current;
   }
 
-  private async findVisible(tx: Transaction, caller: ActorContext, dealId: string, lock = false) {
-    const scope = await visibilityScope(tx, caller);
+  /** A deal `permission` reaches for the caller (by default: read, or update when locking), or 404. */
+  private async findVisible(tx: Transaction, caller: ActorContext, dealId: string, lock = false, permission: Permission = lock ? "deals.update" : "deals.read") {
+    const scope = await recordScope(tx, caller, permission);
     const query = tx
       .select(columns)
       .from(deals)
@@ -934,11 +937,11 @@ export class Deals {
    * takes that key-share lock anyway, and taken after the deal's lock it deadlocks with a reorder that holds the stage
    * and waits for this deal. If the deal moves between the two reads, its version changed and the check fails.
    */
-  private async lockDeal(tx: Transaction, caller: ActorContext, dealId: string, expectedVersion: number, lockStage = false) {
+  private async lockDeal(tx: Transaction, caller: ActorContext, dealId: string, expectedVersion: number, lockStage = false, permission: Permission = "deals.update") {
     const seen = await this.findVisible(tx, caller, dealId);
     await tx.select({ id: pipelines.id }).from(pipelines).where(eq(pipelines.id, seen.pipelineId)).for("share");
     if (lockStage) await tx.select({ id: pipelineStages.id }).from(pipelineStages).where(eq(pipelineStages.id, seen.stageId)).for("key share");
-    const current = await this.findVisible(tx, caller, dealId, true);
+    const current = await this.findVisible(tx, caller, dealId, true, permission);
     if (current.version !== expectedVersion) throw versionConflict();
     return current;
   }
@@ -1077,21 +1080,21 @@ export class Deals {
 
   /**
    * BR-SAL-021 (follows BR-CUS-015): `null` unassigns (Owner and Admin only); nobody assigns an unassigned deal to
-   * themselves; a Rep names only themselves; a Manager chooses members in scope (403 otherwise); every chosen member
-   * must be active (400).
+   * themselves; others are chosen from the members `deals.reassign` reaches (a Rep only themselves, a Manager members
+   * in scope; 403 otherwise); every chosen member must be active (400).
    */
   private async chooseOwner(tx: Transaction, caller: ActorContext, owner: string | null, wasUnassigned: boolean) {
-    const ownerAdmin = caller.role === "OWNER" || caller.role === "ADMIN";
+    const people = await memberScope(tx, caller, "deals.reassign");
     if (owner === null) {
-      if (!ownerAdmin) throw forbidden("Only Owners and Admins can leave a deal unassigned.");
+      if (!people.all) throw forbidden("Only Owners and Admins can leave a deal unassigned.");
       return null;
     }
     if (owner === caller.membershipId) {
       if (wasUnassigned) throw forbidden("You can't assign an unassigned deal to yourself. Ask another Owner or Admin.");
       return owner;
     }
-    if (caller.role === "REP") throw forbidden("You can only create deals that you own.");
-    await assertActiveMember(tx, caller, owner, caller.role === "MANAGER" ? { inScopeOf: caller } : {});
+    if (people.none || people.onlySelf) throw forbidden("You can only create deals that you own.");
+    await assertActiveMember(tx, caller, owner, { within: people });
     return owner;
   }
 
@@ -1192,7 +1195,7 @@ const staleNeighbour = () =>
 async function positionIn(tx: Transaction, caller: ActorContext, stageId: string, dealId: string, neighbours: Neighbours): Promise<number> {
   const named = [neighbours.afterDealId, neighbours.beforeDealId].filter((id): id is string => id !== undefined);
   if (named.includes(dealId)) throw invalidInput("afterDealId", "Name the cards around the new place, not the deal itself.");
-  const scope = await visibilityScope(tx, caller);
+  const scope = await recordScope(tx, caller, "deals.read");
   const found = named.length
     ? await tx
         .select({ id: deals.id, sortOrder: deals.sortOrder, stageId: deals.stageId, closedAt: deals.closedAt, archivedAt: deals.archivedAt })

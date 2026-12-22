@@ -1,9 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { DashboardQuery, FunnelQuery, StageDurationQuery } from "@folio/contracts/reports";
 import { dealHistory, deals, pipelineStages, pipelines } from "@folio/database/schema/sales";
-import { and, asc, eq, gte, inArray, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 import { Database, endOfDay, notFound, startOfDay, type Transaction } from "../platform/public.js";
-import { reportScope, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
+import { recordScope, reportScope, workspaceSettings, type ActorContext, type RecordScope } from "../tenancy/public.js";
 
 /** Sales' part of the dashboard. Money is an exact decimal string; a figure that would divide by zero is null. */
 export interface SalesAggregates {
@@ -21,8 +21,7 @@ export interface SalesAggregates {
   salesCycleDays: number | null;
 }
 
-const inScope = (scope: VisibilityScope): SQL | undefined =>
-  scope.all ? undefined : inArray(deals.ownerMembershipId, scope.membershipIds);
+const inScope = (scope: RecordScope): SQL | undefined => scope.condition(deals.ownerMembershipId);
 /** Amounts have two decimals; sums of many stay exact, because PostgreSQL adds them as decimals. */
 const money = (expression: SQL) => sql<string>`round(coalesce(${expression}, 0), 2)::text`;
 
@@ -38,7 +37,7 @@ export class SalesReports {
   aggregates(actor: ActorContext, query: DashboardQuery): Promise<SalesAggregates> {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const { currency, timezone } = await workspaceSettings(tx, actor.workspaceId);
-      const scope = await reportScope(tx, actor, query.ownerMembershipId);
+      const scope = await reportScope(tx, actor, "deals.read", query.ownerMembershipId);
       if (query.pipelineId) await this.pipeline(tx, actor, query.pipelineId);
       const open = sql`${deals.closedAt} is null`;
       const closed = (category: "WON" | "LOST") =>
@@ -69,7 +68,7 @@ export class SalesReports {
       const some = await tx
         .select({ id: deals.id })
         .from(deals)
-        .where(and(eq(deals.workspaceId, actor.workspaceId), inScope(await visibilityScope(tx, actor)), isNull(deals.archivedAt)))
+        .where(and(eq(deals.workspaceId, actor.workspaceId), inScope(await recordScope(tx, actor, "deals.read")), isNull(deals.archivedAt)))
         .limit(1);
       return { currency, timezone, hasDeals: some.length > 0, ...row };
     });
@@ -82,7 +81,7 @@ export class SalesReports {
   funnel(actor: ActorContext, query: FunnelQuery) {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const { currency } = await workspaceSettings(tx, actor.workspaceId);
-      const scope = await reportScope(tx, actor, query.ownerMembershipId);
+      const scope = await reportScope(tx, actor, "deals.read", query.ownerMembershipId);
       const pipeline = await this.pipeline(tx, actor, query.pipelineId);
       const count = sql<number>`count(${deals.id})::int`;
       const stages = await tx
@@ -116,7 +115,7 @@ export class SalesReports {
   stageDurations(actor: ActorContext, query: StageDurationQuery) {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const { timezone } = await workspaceSettings(tx, actor.workspaceId);
-      const scope = await reportScope(tx, actor, query.ownerMembershipId);
+      const scope = await reportScope(tx, actor, "deals.read", query.ownerMembershipId);
       const pipeline = await this.pipeline(tx, actor, query.pipelineId);
       // The next entry is looked up before the period's end is applied: a visit may well end later. Older entries cannot
       // matter and leave early, which saves sorting them; the day's margin allows for entries a moment out of order.

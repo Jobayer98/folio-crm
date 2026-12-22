@@ -6,7 +6,7 @@ import { IdentityDirectory } from "../auth/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { can } from "./permissions.js";
 import type { ActorContext } from "./pipeline.js";
-import { visibilityScope } from "./scope.js";
+import type { MemberScope } from "./scope.js";
 
 /** A member as other contexts may show them (`describeMembers`). */
 export interface MemberSummary {
@@ -49,25 +49,22 @@ export async function isActiveMember(tx: Transaction, actor: Pick<ActorContext, 
 
 /**
  * `assertActiveMember`: the membership must be Active in the actor's workspace (400 INACTIVE_MEMBER otherwise, also for
- * an unknown or foreign ID, so a caller learns nothing about other workspaces) and, with `inScopeOf`, inside that
- * actor's visibility scope (403 FORBIDDEN). Runs in the caller's unit of work and takes a share lock on the membership,
- * so a concurrent deactivation (which locks it for update) waits for the caller's commit or is seen by it: a record is
- * never assigned to a member whose deactivation committed first.
+ * an unknown or foreign ID, so a caller learns nothing about other workspaces) and, with `within`, allowed by that
+ * member scope (403 FORBIDDEN). Runs in the caller's unit of work and takes a share lock on the membership, so a
+ * concurrent deactivation (which locks it for update) waits for the caller's commit or is seen by it: a record is never
+ * assigned to a member whose deactivation committed first.
  */
 export async function assertActiveMember(
   tx: Transaction,
-  actor: ActorContext,
+  actor: Pick<ActorContext, "workspaceId">,
   membershipId: string,
-  options: { inScopeOf?: ActorContext } = {},
+  options: { within?: MemberScope } = {},
 ): Promise<void> {
   if (!(await isActiveMember(tx, actor, membershipId))) {
     throw apiError(400, "INACTIVE_MEMBER", "Choose an active member of this workspace.");
   }
-  if (options.inScopeOf) {
-    const scope = await visibilityScope(tx, options.inScopeOf);
-    if (!scope.all && !scope.membershipIds.includes(membershipId)) {
-      throw apiError(403, "FORBIDDEN", "You can only choose members of your teams.");
-    }
+  if (options.within && !options.within.allows(membershipId)) {
+    throw apiError(403, "FORBIDDEN", "You can only choose members of your teams.");
   }
 }
 
@@ -154,7 +151,7 @@ export class MemberDirectory {
         .where(and(eq(memberships.workspaceId, actor.workspaceId), inArray(memberships.id, ids))),
     );
     const people = await this.identity.describeUsers(rows.map((row) => row.userId));
-    const withEmail = can(actor.role, "members.email.read");
+    const withEmail = can(actor, "members.email.read");
     return new Map(
       rows.map((row) => {
         const person = people.get(row.userId);

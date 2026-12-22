@@ -25,7 +25,7 @@ const newSecret = () => `whsec_${randomBytes(32).toString("base64url")}`;
 async function manager(tx: Transaction, actor: ActorContext) {
   const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
   if (caller.membershipId !== actor.membershipId) throw notFound();
-  if (!can(caller.role, "integrations.manage")) throw forbidden();
+  if (!can(caller, "integrations.manage")) throw forbidden();
   return caller;
 }
 
@@ -57,7 +57,7 @@ export class Webhooks {
         const id = randomUUID();
         const publicId = randomBytes(16).toString("base64url");
         // BR-INT-006: the capability's permissions that the creator holds, frozen now.
-        const held = new Set<string>(permissionsOf(caller.role));
+        const held = new Set<string>(permissionsOf(caller));
         const ceiling = (customWebhook.ceilingByCapability["lead-source"] ?? []).filter((permission) => held.has(permission));
         await tx.insert(connections).values({
           id,

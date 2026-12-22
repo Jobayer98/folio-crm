@@ -1,7 +1,7 @@
 import { dealContacts, dealHistory, deals } from "@folio/database/schema/sales";
 import { and, asc, desc, eq, exists, inArray, or, sql } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
-import { visibilityScope, type ActorContext } from "../tenancy/public.js";
+import { recordScope, type ActorContext } from "../tenancy/public.js";
 
 /**
  * Not found (404) unless every deal exists in the workspace and is visible to the actor: Owner and Admin see every
@@ -11,7 +11,7 @@ import { visibilityScope, type ActorContext } from "../tenancy/public.js";
 export async function assertVisible(tx: Transaction, actor: ActorContext, dealIds: readonly string[]) {
   const ids = [...new Set(dealIds)];
   if (ids.length === 0) return;
-  const scope = await visibilityScope(tx, actor);
+  const scope = await recordScope(tx, actor, "deals.read");
   const rows = await tx
     .select({ id: deals.id })
     .from(deals)
@@ -19,7 +19,7 @@ export async function assertVisible(tx: Transaction, actor: ActorContext, dealId
       and(
         eq(deals.workspaceId, actor.workspaceId),
         inArray(deals.id, ids),
-        scope.all ? undefined : inArray(deals.ownerMembershipId, scope.membershipIds),
+        scope.condition(deals.ownerMembershipId),
       ),
     );
   if (rows.length !== ids.length) throw notFound();
@@ -55,7 +55,7 @@ export async function dealIdsFor(tx: Transaction, actor: ActorContext, relation:
         ),
   ].filter((condition) => condition !== undefined);
   if (limit < 1 || related.length === 0) return [];
-  const scope = await visibilityScope(tx, actor);
+  const scope = await recordScope(tx, actor, "deals.read");
   const rows = await tx
     .select({ id: deals.id })
     .from(deals)
@@ -63,7 +63,7 @@ export async function dealIdsFor(tx: Transaction, actor: ActorContext, relation:
       and(
         eq(deals.workspaceId, actor.workspaceId),
         or(...related),
-        scope.all ? undefined : inArray(deals.ownerMembershipId, scope.membershipIds),
+        scope.condition(deals.ownerMembershipId),
       ),
     )
     .orderBy(desc(deals.createdAt), asc(deals.id))
@@ -83,7 +83,7 @@ export async function summaries(tx: Transaction, actor: ActorContext, dealIds: r
   const ids = [...new Set(dealIds)];
   const found = new Map<string, DealSummary>(ids.map((id) => [id, { id, restricted: true }]));
   if (ids.length === 0) return found;
-  const scope = await visibilityScope(tx, actor);
+  const scope = await recordScope(tx, actor, "deals.read");
   const rows = await tx
     .select({ id: deals.id, title: deals.title, archivedAt: deals.archivedAt })
     .from(deals)
@@ -91,7 +91,7 @@ export async function summaries(tx: Transaction, actor: ActorContext, dealIds: r
       and(
         eq(deals.workspaceId, actor.workspaceId),
         inArray(deals.id, ids),
-        scope.all ? undefined : inArray(deals.ownerMembershipId, scope.membershipIds),
+        scope.condition(deals.ownerMembershipId),
       ),
     );
   for (const row of rows) found.set(row.id, { id: row.id, restricted: false, title: row.title, archived: row.archivedAt !== null });

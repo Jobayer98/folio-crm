@@ -17,7 +17,7 @@ import {
   type ImportGroup,
   type Transaction,
 } from "../platform/public.js";
-import { MemberDirectory, isActiveMember, resolveActor, type ActorContext } from "../tenancy/public.js";
+import { MemberDirectory, isActiveMember, isAdministrator, resolveActor, type ActorContext } from "../tenancy/public.js";
 import { CsvProblem, parseCsv, toCsv } from "./csv.js";
 import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { ImportRunner } from "./process.js";
@@ -460,7 +460,7 @@ function rowCursor(value: string, workspaceId: string, filter: string): number {
 }
 
 function seesAll(caller: ActorContext) {
-  return caller.role === "OWNER" || caller.role === "ADMIN";
+  return isAdministrator(caller);
 }
 
 async function member(tx: Transaction, actor: ActorContext): Promise<ActorContext> {

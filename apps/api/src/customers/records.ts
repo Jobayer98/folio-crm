@@ -1,7 +1,7 @@
 import { normalizePhone } from "@folio/contracts/customers";
 import type { Response } from "express";
 import { apiError, notFound, type RateLimiter, type Transaction } from "../platform/public.js";
-import { assertActiveMember, resolveActor, workspaceSettings, type ActorContext } from "../tenancy/public.js";
+import { assertActiveMember, memberScope, resolveActor, workspaceSettings, type ActorContext } from "../tenancy/public.js";
 
 // Rules that companies and contacts share (Customers BR-CUS-013, BR-CUS-015).
 
@@ -49,9 +49,10 @@ export async function currentCaller(tx: Transaction, actor: ActorContext): Promi
 }
 
 /**
- * BR-CUS-015: who may own a record the caller creates or reassigns. `null` unassigns (Owner and Admin only). Nobody
- * assigns an unassigned record to themselves. A Rep only names themselves; a Manager chooses members in scope (403
- * otherwise); every chosen member must be active (400).
+ * BR-CUS-015: who may own a record the caller creates or reassigns, by the members the caller's reassign permission
+ * reaches. `null` unassigns (only who reaches everyone). Nobody assigns an unassigned record to themselves. Without the
+ * permission the caller only names themselves; otherwise members in that scope (403 otherwise); every chosen member
+ * must be active (400).
  */
 export async function chooseOwner(
   tx: Transaction,
@@ -60,17 +61,17 @@ export async function chooseOwner(
   wasUnassigned: boolean,
   noun: "company" | "contact",
 ) {
-  const ownerAdmin = caller.role === "OWNER" || caller.role === "ADMIN";
+  const people = await memberScope(tx, caller, noun === "company" ? "companies.reassign" : "contacts.reassign");
   if (owner === null) {
-    if (!ownerAdmin) throw forbidden(`Only Owners and Admins can leave a ${noun} unassigned.`);
+    if (!people.all) throw forbidden(`Only Owners and Admins can leave a ${noun} unassigned.`);
     return null;
   }
   if (owner === caller.membershipId) {
     if (wasUnassigned) throw forbidden(`You can't assign an unassigned ${noun} to yourself. Ask another Owner or Admin.`);
     return owner;
   }
-  if (caller.role === "REP") throw forbidden(`You can only create ${noun === "company" ? "companies" : "contacts"} that you own.`);
-  await assertActiveMember(tx, caller, owner, caller.role === "MANAGER" ? { inScopeOf: caller } : {});
+  if (people.none || people.onlySelf) throw forbidden(`You can only create ${noun === "company" ? "companies" : "contacts"} that you own.`);
+  await assertActiveMember(tx, caller, owner, { within: people });
   return owner;
 }
 

@@ -179,7 +179,7 @@ export class Workspaces {
       if (!current) throw notFound();
       // The pipeline read the role in an earlier transaction; re-check it under the row lock.
       const caller = await reconfirmActor(tx, actor);
-      if (!can(caller.role, "workspace.settings.update")) {
+      if (!can(caller, "workspace.settings.update")) {
         throw apiError(403, "FORBIDDEN", "You do not have permission to change workspace settings.");
       }
       if (current.version !== input.expectedVersion) {
@@ -216,6 +216,6 @@ export class Workspaces {
   }
 
   myMembership(actor: ActorContext) {
-    return { data: { membershipId: actor.membershipId, role: actor.role, permissions: permissionsOf(actor.role) } };
+    return { data: { membershipId: actor.membershipId, role: actor.role, permissions: permissionsOf(actor) } };
   }
 }

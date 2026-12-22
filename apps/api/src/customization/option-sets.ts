@@ -263,6 +263,6 @@ export class OptionSets {
 async function manager(tx: Transaction, actor: ActorContext) {
   const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
   if (caller.membershipId !== actor.membershipId) throw notFound();
-  if (!can(caller.role, "customization.manage")) throw forbidden();
+  if (!can(caller, "customization.manage")) throw forbidden();
   return caller;
 }

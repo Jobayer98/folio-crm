@@ -6,7 +6,7 @@ import { append } from "../audit/public.js";
 import { IdentityDirectory } from "../auth/public.js";
 import { Database, apiError, notFound } from "../platform/public.js";
 import { after, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
-import { can } from "./permissions.js";
+import { can, roleCan } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
 
 const DEFAULT_PAGE = 25;
@@ -57,7 +57,7 @@ export class Memberships {
     );
     const page = rows.slice(0, limit) as Array<MembershipRow & { position: string }>;
     const people = await this.identity.describeUsers(page.map((row) => row.userId));
-    const withEmail = can(actor.role, "members.email.read");
+    const withEmail = can(actor, "members.email.read");
     const last = page.at(-1);
     return {
       data: page.map((row) => this.view(row, people.get(row.userId), withEmail)),
@@ -162,17 +162,17 @@ export class Memberships {
       return { row, caller };
     });
     const people = await this.identity.describeUsers([result.row.userId]);
-    return { data: this.view(result.row, people.get(result.row.userId), can(result.caller, "members.email.read")) };
+    return { data: this.view(result.row, people.get(result.row.userId), roleCan(result.caller, "members.email.read")) };
   }
 
   /** BR-TEN-004 and the Admin-on-Admin rule. */
   private authorize(role: WorkspaceRole, target: MembershipRow, input: UpdateMembershipInput) {
     if (input.status === "DEACTIVATED") {
-      if (!can(role, "members.deactivate")) throw forbidden();
+      if (!roleCan(role, "members.deactivate")) throw forbidden();
       if (role !== "OWNER" && (target.role === "OWNER" || target.role === "ADMIN")) throw forbidden();
       return;
     }
-    if (!can(role, "members.role.update")) throw forbidden();
+    if (!roleCan(role, "members.role.update")) throw forbidden();
     if (role === "OWNER") return;
     const movable: WorkspaceRole[] = ["MANAGER", "REP"];
     if (!movable.includes(target.role) || !input.role || !movable.includes(input.role)) throw forbidden();

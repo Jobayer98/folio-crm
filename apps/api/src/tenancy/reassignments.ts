@@ -7,9 +7,9 @@ import { Database, ErasurePurgers, JobQueues, Jobs, Participants, apiError, fail
 import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { MemberDirectory, memberActor } from "./directory.js";
 import { resolveActor, type ActorContext } from "./pipeline.js";
-import { can } from "./permissions.js";
+import { can, isAdministrator } from "./permissions.js";
 import { REASSIGN_BATCH, ReassignParticipants, reassignOrder, type ReassignParticipant } from "./reassign.js";
-import { visibilityScope } from "./scope.js";
+import { memberScope } from "./scope.js";
 import type { ReassignmentJob, ReassignmentListResponse, ReassignmentPreview } from "./types.js";
 
 export const REASSIGN_JOB = "tenancy.reassign";
@@ -231,15 +231,11 @@ export class Reassignments implements OnModuleInit {
     const job = await lock(tx, workspaceId, jobId);
     if (!job || (job.status !== "QUEUED" && job.status !== "RUNNING")) return false;
     const actor = await memberActor(tx, job, job.createdByMembershipId);
-    if (!actor || !can(actor.role, "members.reassign")) return this.fail(tx, job, "ACTOR_INACTIVE");
+    if (!actor || !can(actor, "members.reassign")) return this.fail(tx, job, "ACTOR_INACTIVE");
     const target = await memberActor(tx, job, job.targetMembershipId);
     if (!target) return this.fail(tx, job, "TARGET_INACTIVE");
-    if (actor.role === "MANAGER") {
-      const scope = await visibilityScope(tx, actor);
-      if (!scope.all && !(scope.membershipIds.includes(job.sourceMembershipId) && scope.membershipIds.includes(job.targetMembershipId))) {
-        return this.fail(tx, job, "TARGET_NOT_ALLOWED");
-      }
-    }
+    const people = await memberScope(tx, actor, "members.reassign");
+    if (!people.allows(job.sourceMembershipId) || !people.allows(job.targetMembershipId)) return this.fail(tx, job, "TARGET_NOT_ALLOWED");
     const next = this.ordered().find((participant) => job.entities.includes(participant.entity) && job.cursors[participant.entity] !== "done");
     if (!next) {
       const [done] = await tx
@@ -303,7 +299,7 @@ export class Reassignments implements OnModuleInit {
   private async caller(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
     const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
     if (caller.membershipId !== actor.membershipId) throw notFound();
-    if (!can(caller.role, "members.reassign")) throw apiError(403, "FORBIDDEN", "You can't reassign records.");
+    if (!can(caller, "members.reassign")) throw apiError(403, "FORBIDDEN", "You can't reassign records.");
     return caller;
   }
 
@@ -311,10 +307,7 @@ export class Reassignments implements OnModuleInit {
   private async checkSource(tx: Transaction, caller: ActorContext, sourceId: string) {
     const known = await this.members.describeMembers(caller, [sourceId]);
     if (!known.has(sourceId)) throw apiError(404, "NOT_FOUND", "This member was not found.");
-    if (caller.role === "MANAGER") {
-      const scope = await visibilityScope(tx, caller);
-      if (!scope.all && !scope.membershipIds.includes(sourceId)) throw outsideTeams();
-    }
+    if (!(await memberScope(tx, caller, "members.reassign")).allows(sourceId)) throw outsideTeams();
   }
 
   /**
@@ -325,10 +318,7 @@ export class Reassignments implements OnModuleInit {
     if (targetId === sourceId) throw targetNotAllowed("Choose someone other than the member whose records move.");
     const target = await memberActor(tx, caller, targetId);
     if (!target) throw targetNotAllowed("Choose an active member of this workspace.");
-    if (caller.role === "MANAGER") {
-      const scope = await visibilityScope(tx, caller);
-      if (!scope.all && !scope.membershipIds.includes(targetId)) throw targetNotAllowed("Choose a member of a team you manage.");
-    }
+    if (!(await memberScope(tx, caller, "members.reassign")).allows(targetId)) throw targetNotAllowed("Choose a member of a team you manage.");
   }
 
   private async visible(tx: Transaction, caller: ActorContext, jobId: string, forUpdate = false): Promise<JobRow> {
@@ -383,7 +373,7 @@ const oneRunning = (error: unknown) => {
   return cause?.code === "23505" && cause.constraint === "reassignment_jobs_one_running";
 };
 
-const seesAll = (caller: ActorContext) => caller.role === "OWNER" || caller.role === "ADMIN";
+const seesAll = (caller: ActorContext) => isAdministrator(caller);
 
 async function lock(tx: Transaction, workspaceId: string, jobId: string): Promise<JobRow | undefined> {
   const [row] = await tx
