@@ -3060,6 +3060,234 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/channel-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your own mailboxes, and shared ones for an Owner or Admin
+         * @description Workspace-scoped read for mailbox.connect (every role). A member sees their own PERSONAL mailboxes; a member with integrations.manage (Owner, Admin) also sees every SHARED one. Another member's personal mailbox is never listed here. Each mailbox carries the health of its Integrations connection.
+         */
+        get: operations["listChannelAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the mailbox providers this server offers
+         * @description Workspace-scoped read for mailbox.connect. The MAILBOX providers whose server credentials are set; empty when none is configured.
+         */
+        get: operations["listMailboxProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start connecting your own mailbox, or a shared one as an Owner or Admin
+         * @description Workspace-scoped command for mailbox.connect. kind PERSONAL connects the caller's own mailbox (BR-INT-018); kind SHARED needs integrations.manage (403 otherwise). 400 PROVIDER_NOT_AVAILABLE for a provider that is not a configured mailbox provider. Returns the provider's consent address with a single-use state bound to the member and session, valid 10 minutes; limited to 10 starts per member per 10 minutes. When the member comes back, the connection and its mailbox account are made in one transaction; the member lands on My mailbox (personal) or Settings, Inboxes (shared). Requires the configured Origin and CSRF proof.
+         */
+        post: operations["startMailboxConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a mailbox and its health
+         * @description Workspace-scoped read for mailbox.connect: the caller's own personal mailbox, or a shared one for integrations.manage. Anything else is 404.
+         */
+        get: operations["getChannelAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a mailbox: no sync or sending until resumed
+         * @description Workspace-scoped command by the owner of a personal mailbox, or integrations.manage for a shared one (others get 404). Pausing a paused mailbox changes nothing. 409 VERSION_CONFLICT for a stale expectedVersion; 409 ACCOUNT_DISCONNECTED for a disconnected one. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["pauseChannelAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a paused mailbox
+         * @description As pauseChannelAccount, back to ACTIVE. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["resumeChannelAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disconnect a mailbox: sync and sending stop now, access is revoked
+         * @description Workspace-scoped command by the owner of a personal mailbox, or integrations.manage for a shared one (others get 404). In one transaction the Integrations connection is revoked and the mailbox leaves its inbox; revocation at the provider runs afterwards. Audited as channel-account.disconnected. 409 ACCOUNT_DISCONNECTED when already disconnected. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["disconnectChannelAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/inboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your inboxes, or every inbox for an Owner or Admin
+         * @description Workspace-scoped read for conversations.read (every role). A member sees the inboxes they belong to; inboxes.manage (Owner, Admin) sees all. Members are listed while active; mailboxes with their status.
+         */
+        get: operations["listInboxes"];
+        put?: never;
+        /**
+         * Create an inbox
+         * @description Workspace-scoped command for inboxes.manage (Owner, Admin). name 1 to 60 characters, unique in the workspace ignoring case (409 DUPLICATE_NAME); teamId a team of this workspace (400 TEAM_NOT_FOUND); assignmentStrategy UNASSIGNED by default. Audited as inbox.created. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createInbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an inbox; its mailboxes stay connected
+         * @description Workspace-scoped command for inboxes.manage. Removes the inbox, its member list and which mailboxes feed it; the mailboxes stay connected. Audited as inbox.deleted. Takes no body. Requires the configured Origin and CSRF proof.
+         */
+        delete: operations["deleteInbox"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename an inbox, or change its team or default assignment
+         * @description Workspace-scoped command for inboxes.manage. teamId null removes the team. 409 VERSION_CONFLICT for a stale expectedVersion, 409 DUPLICATE_NAME. Audited as inbox.updated with the changes. Requires the configured Origin and CSRF proof.
+         */
+        patch: operations["updateInbox"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace an inbox's members
+         * @description Workspace-scoped command for inboxes.manage. The whole list, at most 1,000, each once; every member must be active (400 MEMBER_NOT_ACTIVE). Each member added or removed is audited (inbox.member-added, inbox.member-removed). 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.
+         */
+        put: operations["setInboxMembers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the mailboxes that feed an inbox
+         * @description Workspace-scoped command for inboxes.manage. The whole list, at most 100, each once. A mailbox already feeding another inbox is 409 ACCOUNT_IN_USE; a disconnected one 409 ACCOUNT_DISCONNECTED; an unknown mailbox, or another member's personal one, 400 ACCOUNT_NOT_FOUND. Audited as inbox.updated. 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.
+         */
+        put: operations["setInboxChannels"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4812,6 +5040,11 @@ export interface components {
             provider: string;
             providerName: string;
             displayName: string;
+            /**
+             * @description PERSONAL: a member's own mailbox, made by createdBy (BR-INT-018). Listed to Owners and Admins, who may disconnect it.
+             * @enum {string}
+             */
+            scope: "WORKSPACE" | "PERSONAL";
             /** @enum {string} */
             status: "ACTIVE" | "ERROR" | "NEEDS_REAUTH" | "SUSPENDED" | "REVOKED";
             statusReason: string | null;
@@ -4844,6 +5077,11 @@ export interface components {
             provider: string;
             providerName: string;
             displayName: string;
+            /**
+             * @description PERSONAL: a member's own mailbox, made by createdBy (BR-INT-018). Listed to Owners and Admins, who may disconnect it.
+             * @enum {string}
+             */
+            scope: "WORKSPACE" | "PERSONAL";
             /** @enum {string} */
             status: "ACTIVE" | "ERROR" | "NEEDS_REAUTH" | "SUSPENDED" | "REVOKED";
             statusReason: string | null;
@@ -5586,6 +5824,142 @@ export interface components {
         UpdateNotificationPreferencesInput: {
             preferences: components["schemas"]["NotificationPreferenceChange"][];
         };
+        /** @description Whether Folio can still reach the mailbox: its connection's status, last success and last error code. */
+        ChannelAccountConnection: {
+            /** @enum {string} */
+            status: "ACTIVE" | "ERROR" | "NEEDS_REAUTH" | "SUSPENDED" | "REVOKED";
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            lastErrorCode: string | null;
+        };
+        /** @description A mailbox Folio reads and sends from (BR-COM-001). connection is the health of the Integrations connection behind it; inboxId the inbox it feeds, if any. */
+        ChannelAccountView: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "PERSONAL" | "SHARED";
+            /** @enum {string} */
+            channelType: "EMAIL";
+            address: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "PAUSED" | "DISCONNECTED";
+            /** @description The member a PERSONAL mailbox belongs to; null for a shared one. */
+            owner: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            provider: string;
+            providerName: string;
+            connection: components["schemas"]["ChannelAccountConnection"];
+            /** Format: uuid */
+            inboxId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        ChannelAccountListResponse: {
+            data: components["schemas"]["ChannelAccountView"][];
+        };
+        MailboxProvider: {
+            code: string;
+            name: string;
+        };
+        MailboxProviderListResponse: {
+            data: components["schemas"]["MailboxProvider"][];
+        };
+        StartMailboxConnectionInput: {
+            provider: string;
+            /** @enum {string} */
+            kind: "PERSONAL" | "SHARED";
+        };
+        /** @description Where to send the member's whole page to approve access at the provider. */
+        MailboxConnectionStart: {
+            /**
+             * Format: uri
+             * @description Send the whole page here. Valid until expiresAt, once.
+             */
+            authorizationUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        MailboxConnectionStartResponse: {
+            data: components["schemas"]["MailboxConnectionStart"];
+        };
+        ChannelAccountResponse: {
+            data: components["schemas"]["ChannelAccountView"];
+        };
+        ChannelVersionInput: {
+            expectedVersion: number;
+        };
+        InboxMember: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        };
+        InboxChannel: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "PERSONAL" | "SHARED";
+            address: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "PAUSED" | "DISCONNECTED";
+        };
+        /** @description An inbox (BR-COM-002). members lists active members only; channels the mailboxes that feed it. */
+        InboxView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            team: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            /** @enum {string} */
+            assignmentStrategy: "UNASSIGNED" | "ROUND_ROBIN";
+            members: components["schemas"]["InboxMember"][];
+            channels: components["schemas"]["InboxChannel"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        InboxListResponse: {
+            data: components["schemas"]["InboxView"][];
+        };
+        CreateInboxInput: {
+            name: string;
+            /** Format: uuid */
+            teamId?: string | null;
+            /** @enum {string} */
+            assignmentStrategy?: "UNASSIGNED" | "ROUND_ROBIN";
+        };
+        InboxResponse: {
+            data: components["schemas"]["InboxView"];
+        };
+        /** @description At least one of name, teamId and assignmentStrategy besides expectedVersion. */
+        UpdateInboxInput: {
+            expectedVersion: number;
+            name?: string;
+            /** Format: uuid */
+            teamId?: string | null;
+            /** @enum {string} */
+            assignmentStrategy?: "UNASSIGNED" | "ROUND_ROBIN";
+        };
+        /** @description The whole list: members left out are removed. Each must be an active member. */
+        SetInboxMembersInput: {
+            expectedVersion: number;
+            membershipIds: string[];
+        };
+        /** @description The whole list of mailboxes feeding the inbox. A mailbox feeds at most one inbox; a personal one only by its owner's choice. */
+        SetInboxChannelsInput: {
+            expectedVersion: number;
+            channelAccountIds: string[];
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -5959,6 +6333,8 @@ export interface components {
         SourceId: string;
         ImportJobId: string;
         ExportId: string;
+        ChannelAccountId: string;
+        InboxId: string;
     };
     requestBodies: never;
     headers: {
@@ -13963,6 +14339,495 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listChannelAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailboxes the caller may see. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAccountListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listMailboxProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Providers whose app registration is configured. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxProviderListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    startMailboxConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartMailboxConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description Where to send the member. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxConnectionStartResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getChannelAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                accountId: components["parameters"]["ChannelAccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailbox. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAccountResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    pauseChannelAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                accountId: components["parameters"]["ChannelAccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The mailbox, PAUSED. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAccountResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    resumeChannelAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                accountId: components["parameters"]["ChannelAccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The mailbox, ACTIVE. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAccountResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    disconnectChannelAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                accountId: components["parameters"]["ChannelAccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The mailbox, DISCONNECTED. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAccountResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listInboxes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inboxes by name. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createInbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInboxInput"];
+            };
+        };
+        responses: {
+            /** @description The new inbox, without members or mailboxes. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    deleteInbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                inboxId: components["parameters"]["InboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateInbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                inboxId: components["parameters"]["InboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInboxInput"];
+            };
+        };
+        responses: {
+            /** @description The inbox. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setInboxMembers: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                inboxId: components["parameters"]["InboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetInboxMembersInput"];
+            };
+        };
+        responses: {
+            /** @description The inbox. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setInboxChannels: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                inboxId: components["parameters"]["InboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetInboxChannelsInput"];
+            };
+        };
+        responses: {
+            /** @description The inbox. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];

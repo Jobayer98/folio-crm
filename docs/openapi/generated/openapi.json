@@ -65,6 +65,10 @@
       "description": "Data transfer: CSV imports of companies, contacts and leads."
     },
     {
+      "name": "communication",
+      "description": "Conversations: mailboxes connected to the workspace and the inboxes they feed."
+    },
+    {
       "name": "notifications",
       "description": "Notifications: the caller's in-app notifications and which kinds they receive."
     }
@@ -16646,6 +16650,1024 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/channel-accounts": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "listChannelAccounts",
+        "summary": "List your own mailboxes, and shared ones for an Owner or Admin",
+        "description": "Workspace-scoped read for mailbox.connect (every role). A member sees their own PERSONAL mailboxes; a member with integrations.manage (Owner, Admin) also sees every SHARED one. Another member's personal mailbox is never listed here. Each mailbox carries the health of its Integrations connection.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The mailboxes the caller may see.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelAccountListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/providers": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "listMailboxProviders",
+        "summary": "List the mailbox providers this server offers",
+        "description": "Workspace-scoped read for mailbox.connect. The MAILBOX providers whose server credentials are set; empty when none is configured.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Providers whose app registration is configured.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxProviderListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/connect": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "startMailboxConnection",
+        "summary": "Start connecting your own mailbox, or a shared one as an Owner or Admin",
+        "description": "Workspace-scoped command for mailbox.connect. kind PERSONAL connects the caller's own mailbox (BR-INT-018); kind SHARED needs integrations.manage (403 otherwise). 400 PROVIDER_NOT_AVAILABLE for a provider that is not a configured mailbox provider. Returns the provider's consent address with a single-use state bound to the member and session, valid 10 minutes; limited to 10 starts per member per 10 minutes. When the member comes back, the connection and its mailbox account are made in one transaction; the member lands on My mailbox (personal) or Settings, Inboxes (shared). Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartMailboxConnectionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where to send the member.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxConnectionStartResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "getChannelAccount",
+        "summary": "Read a mailbox and its health",
+        "description": "Workspace-scoped read for mailbox.connect: the caller's own personal mailbox, or a shared one for integrations.manage. Anything else is 404.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ChannelAccountId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The mailbox.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelAccountResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}/pause": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "pauseChannelAccount",
+        "summary": "Pause a mailbox: no sync or sending until resumed",
+        "description": "Workspace-scoped command by the owner of a personal mailbox, or integrations.manage for a shared one (others get 404). Pausing a paused mailbox changes nothing. 409 VERSION_CONFLICT for a stale expectedVersion; 409 ACCOUNT_DISCONNECTED for a disconnected one. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ChannelAccountId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The mailbox, PAUSED.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelAccountResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}/resume": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "resumeChannelAccount",
+        "summary": "Resume a paused mailbox",
+        "description": "As pauseChannelAccount, back to ACTIVE. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ChannelAccountId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The mailbox, ACTIVE.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelAccountResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}/disconnect": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "disconnectChannelAccount",
+        "summary": "Disconnect a mailbox: sync and sending stop now, access is revoked",
+        "description": "Workspace-scoped command by the owner of a personal mailbox, or integrations.manage for a shared one (others get 404). In one transaction the Integrations connection is revoked and the mailbox leaves its inbox; revocation at the provider runs afterwards. Audited as channel-account.disconnected. 409 ACCOUNT_DISCONNECTED when already disconnected. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ChannelAccountId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The mailbox, DISCONNECTED.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelAccountResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/inboxes": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "listInboxes",
+        "summary": "List your inboxes, or every inbox for an Owner or Admin",
+        "description": "Workspace-scoped read for conversations.read (every role). A member sees the inboxes they belong to; inboxes.manage (Owner, Admin) sees all. Members are listed while active; mailboxes with their status.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Inboxes by name.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "createInbox",
+        "summary": "Create an inbox",
+        "description": "Workspace-scoped command for inboxes.manage (Owner, Admin). name 1 to 60 characters, unique in the workspace ignoring case (409 DUPLICATE_NAME); teamId a team of this workspace (400 TEAM_NOT_FOUND); assignmentStrategy UNASSIGNED by default. Audited as inbox.created. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInboxInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new inbox, without members or mailboxes.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}": {
+      "patch": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "updateInbox",
+        "summary": "Rename an inbox, or change its team or default assignment",
+        "description": "Workspace-scoped command for inboxes.manage. teamId null removes the team. 409 VERSION_CONFLICT for a stale expectedVersion, 409 DUPLICATE_NAME. Audited as inbox.updated with the changes. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/InboxId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInboxInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The inbox.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "deleteInbox",
+        "summary": "Delete an inbox; its mailboxes stay connected",
+        "description": "Workspace-scoped command for inboxes.manage. Removes the inbox, its member list and which mailboxes feed it; the mailboxes stay connected. Audited as inbox.deleted. Takes no body. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/InboxId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/members": {
+      "put": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "setInboxMembers",
+        "summary": "Replace an inbox's members",
+        "description": "Workspace-scoped command for inboxes.manage. The whole list, at most 1,000, each once; every member must be active (400 MEMBER_NOT_ACTIVE). Each member added or removed is audited (inbox.member-added, inbox.member-removed). 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/InboxId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInboxMembersInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The inbox.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/channels": {
+      "put": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "setInboxChannels",
+        "summary": "Replace the mailboxes that feed an inbox",
+        "description": "Workspace-scoped command for inboxes.manage. The whole list, at most 100, each once. A mailbox already feeding another inbox is 409 ACCOUNT_IN_USE; a disconnected one 409 ACCOUNT_DISCONNECTED; an unknown mailbox, or another member's personal one, 400 ACCOUNT_NOT_FOUND. Audited as inbox.updated. 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/InboxId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInboxChannelsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The inbox.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -22921,6 +23943,7 @@
           "provider",
           "providerName",
           "displayName",
+          "scope",
           "status",
           "statusReason",
           "externalAccountName",
@@ -22944,6 +23967,14 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "WORKSPACE",
+              "PERSONAL"
+            ],
+            "description": "PERSONAL: a member's own mailbox, made by createdBy (BR-INT-018). Listed to Owners and Admins, who may disconnect it."
           },
           "status": {
             "type": "string",
@@ -23045,6 +24076,7 @@
           "provider",
           "providerName",
           "displayName",
+          "scope",
           "status",
           "statusReason",
           "externalAccountName",
@@ -23075,6 +24107,14 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "WORKSPACE",
+              "PERSONAL"
+            ],
+            "description": "PERSONAL: a member's own mailbox, made by createdBy (BR-INT-018). Listed to Owners and Admins, who may disconnect it."
           },
           "status": {
             "type": "string",
@@ -25946,6 +26986,513 @@
             }
           }
         }
+      },
+      "ChannelAccountConnection": {
+        "type": "object",
+        "description": "Whether Folio can still reach the mailbox: its connection's status, last success and last error code.",
+        "required": [
+          "status",
+          "lastSuccessAt",
+          "lastErrorCode"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ERROR",
+              "NEEDS_REAUTH",
+              "SUSPENDED",
+              "REVOKED"
+            ]
+          },
+          "lastSuccessAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastErrorCode": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50
+          }
+        }
+      },
+      "ChannelAccountView": {
+        "type": "object",
+        "description": "A mailbox Folio reads and sends from (BR-COM-001). connection is the health of the Integrations connection behind it; inboxId the inbox it feeds, if any.",
+        "required": [
+          "id",
+          "kind",
+          "channelType",
+          "address",
+          "displayName",
+          "status",
+          "owner",
+          "provider",
+          "providerName",
+          "connection",
+          "inboxId",
+          "createdAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "SHARED"
+            ]
+          },
+          "channelType": {
+            "type": "string",
+            "enum": [
+              "EMAIL"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED",
+              "DISCONNECTED"
+            ]
+          },
+          "owner": {
+            "type": "object",
+            "nullable": true,
+            "description": "The member a PERSONAL mailbox belongs to; null for a shared one.",
+            "required": [
+              "membershipId",
+              "name"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "providerName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "connection": {
+            "$ref": "#/components/schemas/ChannelAccountConnection"
+          },
+          "inboxId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "ChannelAccountListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelAccountView"
+            }
+          }
+        }
+      },
+      "MailboxProvider": {
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "MailboxProviderListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailboxProvider"
+            }
+          }
+        }
+      },
+      "StartMailboxConnectionInput": {
+        "type": "object",
+        "required": [
+          "provider",
+          "kind"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "maxLength": 50,
+            "pattern": "^[a-z]+(-[a-z]+)*$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "SHARED"
+            ]
+          }
+        }
+      },
+      "MailboxConnectionStart": {
+        "type": "object",
+        "description": "Where to send the member's whole page to approve access at the provider.",
+        "required": [
+          "authorizationUrl",
+          "expiresAt"
+        ],
+        "properties": {
+          "authorizationUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Send the whole page here. Valid until expiresAt, once."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MailboxConnectionStartResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MailboxConnectionStart"
+          }
+        }
+      },
+      "ChannelAccountResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ChannelAccountView"
+          }
+        }
+      },
+      "ChannelVersionInput": {
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "InboxMember": {
+        "type": "object",
+        "required": [
+          "membershipId",
+          "name"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "InboxChannel": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "address",
+          "displayName",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "SHARED"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED",
+              "DISCONNECTED"
+            ]
+          }
+        }
+      },
+      "InboxView": {
+        "type": "object",
+        "description": "An inbox (BR-COM-002). members lists active members only; channels the mailboxes that feed it.",
+        "required": [
+          "id",
+          "name",
+          "team",
+          "assignmentStrategy",
+          "members",
+          "channels",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "team": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 60
+              }
+            }
+          },
+          "assignmentStrategy": {
+            "type": "string",
+            "enum": [
+              "UNASSIGNED",
+              "ROUND_ROBIN"
+            ]
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxMember"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxChannel"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "InboxListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxView"
+            }
+          }
+        }
+      },
+      "CreateInboxInput": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "assignmentStrategy": {
+            "type": "string",
+            "enum": [
+              "UNASSIGNED",
+              "ROUND_ROBIN"
+            ]
+          }
+        }
+      },
+      "InboxResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InboxView"
+          }
+        }
+      },
+      "UpdateInboxInput": {
+        "type": "object",
+        "description": "At least one of name, teamId and assignmentStrategy besides expectedVersion.",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "assignmentStrategy": {
+            "type": "string",
+            "enum": [
+              "UNASSIGNED",
+              "ROUND_ROBIN"
+            ]
+          }
+        }
+      },
+      "SetInboxMembersInput": {
+        "type": "object",
+        "description": "The whole list: members left out are removed. Each must be an active member.",
+        "required": [
+          "expectedVersion",
+          "membershipIds"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "membershipIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 1000
+          }
+        }
+      },
+      "SetInboxChannelsInput": {
+        "type": "object",
+        "description": "The whole list of mailboxes feeding the inbox. A mailbox feeds at most one inbox; a personal one only by its owner's choice.",
+        "required": [
+          "expectedVersion",
+          "channelAccountIds"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "channelAccountIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 100
+          }
+        }
       }
     },
     "parameters": {
@@ -26228,6 +27775,24 @@
       },
       "ExportId": {
         "name": "exportId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ChannelAccountId": {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "InboxId": {
+        "name": "inboxId",
         "in": "path",
         "required": true,
         "schema": {

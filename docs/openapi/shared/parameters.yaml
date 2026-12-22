@@ -217,3 +217,17 @@ ShareId:
   schema:
     type: "string"
     format: "uuid"
+ChannelAccountId:
+  name: "accountId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
+InboxId:
+  name: "inboxId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

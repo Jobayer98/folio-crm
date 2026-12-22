@@ -1,0 +1,152 @@
+MailboxProvider:
+  type: object
+  required: [code, name]
+  properties:
+    code: {type: string, maxLength: 50}
+    name: {type: string, maxLength: 100}
+MailboxProviderListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/MailboxProvider"}}
+ChannelAccountConnection:
+  type: object
+  description: "Whether Folio can still reach the mailbox: its connection's status, last success and last error code."
+  required: [status, lastSuccessAt, lastErrorCode]
+  properties:
+    status: {type: string, enum: [ACTIVE, ERROR, NEEDS_REAUTH, SUSPENDED, REVOKED]}
+    lastSuccessAt: {type: string, format: date-time, nullable: true}
+    lastErrorCode: {type: string, nullable: true, maxLength: 50}
+ChannelAccountView:
+  type: object
+  description: "A mailbox Folio reads and sends from (BR-COM-001). connection is the health of the Integrations connection behind it; inboxId the inbox it feeds, if any."
+  required: [id, kind, channelType, address, displayName, status, owner, provider, providerName, connection, inboxId, createdAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    kind: {type: string, enum: [PERSONAL, SHARED]}
+    channelType: {type: string, enum: [EMAIL]}
+    address: {type: string, maxLength: 254}
+    displayName: {type: string, maxLength: 100}
+    status: {type: string, enum: [ACTIVE, PAUSED, DISCONNECTED]}
+    owner:
+      type: object
+      nullable: true
+      description: "The member a PERSONAL mailbox belongs to; null for a shared one."
+      required: [membershipId, name]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string, maxLength: 200}
+    provider: {type: string, maxLength: 50}
+    providerName: {type: string, maxLength: 100}
+    connection: {$ref: "#/ChannelAccountConnection"}
+    inboxId: {type: string, format: uuid, nullable: true}
+    createdAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1, maximum: 2147483647}
+ChannelAccountResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/ChannelAccountView"}
+ChannelAccountListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/ChannelAccountView"}}
+StartMailboxConnectionInput:
+  type: object
+  required: [provider, kind]
+  properties:
+    provider: {type: string, maxLength: 50, pattern: "^[a-z]+(-[a-z]+)*$"}
+    kind: {type: string, enum: [PERSONAL, SHARED]}
+MailboxConnectionStart:
+  type: object
+  description: "Where to send the member's whole page to approve access at the provider."
+  required: [authorizationUrl, expiresAt]
+  properties:
+    authorizationUrl: {type: string, format: uri, description: "Send the whole page here. Valid until expiresAt, once."}
+    expiresAt: {type: string, format: date-time}
+MailboxConnectionStartResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/MailboxConnectionStart"}
+ChannelVersionInput:
+  type: object
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+InboxMember:
+  type: object
+  required: [membershipId, name]
+  properties:
+    membershipId: {type: string, format: uuid}
+    name: {type: string, maxLength: 200}
+InboxChannel:
+  type: object
+  required: [id, kind, address, displayName, status]
+  properties:
+    id: {type: string, format: uuid}
+    kind: {type: string, enum: [PERSONAL, SHARED]}
+    address: {type: string, maxLength: 254}
+    displayName: {type: string, maxLength: 100}
+    status: {type: string, enum: [ACTIVE, PAUSED, DISCONNECTED]}
+InboxView:
+  type: object
+  description: "An inbox (BR-COM-002). members lists active members only; channels the mailboxes that feed it."
+  required: [id, name, team, assignmentStrategy, members, channels, createdAt, updatedAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, maxLength: 60}
+    team:
+      type: object
+      nullable: true
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, maxLength: 60}
+    assignmentStrategy: {type: string, enum: [UNASSIGNED, ROUND_ROBIN]}
+    members: {type: array, items: {$ref: "#/InboxMember"}}
+    channels: {type: array, items: {$ref: "#/InboxChannel"}}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1, maximum: 2147483647}
+InboxResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/InboxView"}
+InboxListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/InboxView"}}
+CreateInboxInput:
+  type: object
+  required: [name]
+  properties:
+    name: {type: string, minLength: 1, maxLength: 60}
+    teamId: {type: string, format: uuid, nullable: true}
+    assignmentStrategy: {type: string, enum: [UNASSIGNED, ROUND_ROBIN]}
+UpdateInboxInput:
+  type: object
+  description: "At least one of name, teamId and assignmentStrategy besides expectedVersion."
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    name: {type: string, minLength: 1, maxLength: 60}
+    teamId: {type: string, format: uuid, nullable: true}
+    assignmentStrategy: {type: string, enum: [UNASSIGNED, ROUND_ROBIN]}
+SetInboxMembersInput:
+  type: object
+  description: "The whole list: members left out are removed. Each must be an active member."
+  required: [expectedVersion, membershipIds]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    membershipIds: {type: array, items: {type: string, format: uuid}, maxItems: 1000}
+SetInboxChannelsInput:
+  type: object
+  description: "The whole list of mailboxes feeding the inbox. A mailbox feeds at most one inbox; a personal one only by its owner's choice."
+  required: [expectedVersion, channelAccountIds]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    channelAccountIds: {type: array, items: {type: string, format: uuid}, maxItems: 100}

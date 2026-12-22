@@ -24,12 +24,16 @@ IntegrationProviderListResponse:
     data: {type: array, items: {$ref: "#/IntegrationProvider"}}
 IntegrationConnection:
   type: object
-  required: [id, provider, providerName, displayName, status, statusReason, externalAccountName, lastSuccessAt, lastErrorAt, lastErrorCode, createdBy, createdAt, version]
+  required: [id, provider, providerName, displayName, scope, status, statusReason, externalAccountName, lastSuccessAt, lastErrorAt, lastErrorCode, createdBy, createdAt, version]
   properties:
     id: {type: string, format: uuid}
     provider: {type: string}
     providerName: {type: string}
     displayName: {type: string}
+    scope:
+      type: string
+      enum: [WORKSPACE, PERSONAL]
+      description: "PERSONAL: a member's own mailbox, made by createdBy (BR-INT-018). Listed to Owners and Admins, who may disconnect it."
     status: {type: string, enum: [ACTIVE, ERROR, NEEDS_REAUTH, SUSPENDED, REVOKED]}
     statusReason: {type: string, nullable: true}
     externalAccountName: {type: string, nullable: true}
@@ -54,12 +58,16 @@ IntegrationCreator:
     name: {type: string}
 IntegrationConnectionDetail:
   type: object
-  required: [id, provider, providerName, displayName, status, statusReason, externalAccountName, lastSuccessAt, lastErrorAt, lastErrorCode, createdBy, createdAt, version, authKind, externalAccountId, grantedScopes, ceiling, intakePath, revokedAt, last24Hours]
+  required: [id, provider, providerName, displayName, scope, status, statusReason, externalAccountName, lastSuccessAt, lastErrorAt, lastErrorCode, createdBy, createdAt, version, authKind, externalAccountId, grantedScopes, ceiling, intakePath, revokedAt, last24Hours]
   properties:
     id: {type: string, format: uuid}
     provider: {type: string}
     providerName: {type: string}
     displayName: {type: string}
+    scope:
+      type: string
+      enum: [WORKSPACE, PERSONAL]
+      description: "PERSONAL: a member's own mailbox, made by createdBy (BR-INT-018). Listed to Owners and Admins, who may disconnect it."
     status: {type: string, enum: [ACTIVE, ERROR, NEEDS_REAUTH, SUSPENDED, REVOKED]}
     statusReason: {type: string, nullable: true}
     externalAccountName: {type: string, nullable: true}

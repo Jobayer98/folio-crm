@@ -47,6 +47,9 @@ tags:
     name: "data-transfer"
     description: "Data transfer: CSV imports of companies, contacts and leads."
   -
+    name: "communication"
+    description: "Conversations: mailboxes connected to the workspace and the inboxes they feed."
+  -
     name: "notifications"
     description: "Notifications: the caller's in-app notifications and which kinds they receive."
 security: []
@@ -339,6 +342,28 @@ paths:
     $ref: "./modules/notifications/paths.yaml#/markRead"
   "/api/v1/workspaces/{workspaceId}/me/notification-preferences":
     $ref: "./modules/notifications/paths.yaml#/preferences"
+  "/api/v1/workspaces/{workspaceId}/channel-accounts":
+    $ref: "./modules/communication/paths.yaml#/channelAccounts"
+  "/api/v1/workspaces/{workspaceId}/channel-accounts/providers":
+    $ref: "./modules/communication/paths.yaml#/mailboxProviders"
+  "/api/v1/workspaces/{workspaceId}/channel-accounts/connect":
+    $ref: "./modules/communication/paths.yaml#/connect"
+  "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}":
+    $ref: "./modules/communication/paths.yaml#/channelAccount"
+  "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}/pause":
+    $ref: "./modules/communication/paths.yaml#/pause"
+  "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}/resume":
+    $ref: "./modules/communication/paths.yaml#/resume"
+  "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}/disconnect":
+    $ref: "./modules/communication/paths.yaml#/disconnect"
+  "/api/v1/workspaces/{workspaceId}/inboxes":
+    $ref: "./modules/communication/paths.yaml#/inboxes"
+  "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}":
+    $ref: "./modules/communication/paths.yaml#/inbox"
+  "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/members":
+    $ref: "./modules/communication/paths.yaml#/inboxMembers"
+  "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/channels":
+    $ref: "./modules/communication/paths.yaml#/inboxChannels"
 components:
   schemas:
     ErrorDetail:
