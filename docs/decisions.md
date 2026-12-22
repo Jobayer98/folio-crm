@@ -2662,3 +2662,18 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 5. **Spike S-A: not met.** Results are in the review log. Two runs: with values, and the same fields without values. Without values, the Owner's plain list of about 90,000 visible leads is already over budget (p95 349 ms), and so is a sort by a custom field. Custom conditions cost about as much as built-in ones. The remaining cost is counting and sorting very large visible sets, so the spec's fallback, a typed side table, would not fix it. JSONB storage is kept, and the decision on large lists goes to the owner (readiness checklist item 22).
 
 **Status.** Accepted for 1–4. Item 5 is open: AC-CFG-020 is not met.
+
+## D160 · Tags · 2026-12-22
+
+**Context.** M14-C05 builds tags (BR-CFG-009). The spec fixes names, the 20-per-record limit and the permission split. It leaves the colours, the workspace limit and some details open.
+
+**Choice** (agent, under D84 and D151).
+1. **Colours.** `GRAY`, `BLUE`, `TEAL`, `GREEN`, `AMBER`, `RED`, `PURPLE`, `PINK`, as tokens `--tag-*`. Six reuse the status tones; purple and pink are new. The colour is a decorative dot, and the name stays in ink text.
+2. **Workspace limit.** 500 tags, archived ones included (`tagsPerWorkspace`, error `TAG_LIMIT`). `[OPEN]` until the owner sets it.
+3. **No restore.** The spec lists no restore operation. An archived tag's name is free for a new tag.
+4. **Record counts.** Settings shows how many records use each tag across the workspace. Only members with `tags.manage` get the counts; other members get `null`.
+5. **Audit.** Owners audit a tag change as `tagIds: {old, new}`, holding tag IDs, never names.
+6. **Filter.** The field `tags` offers "is any of" (array overlap) and "is not set"/"is set". Archived tags stay as choices, marked "(archived)".
+7. **Settings.** Managers see Settings → Customization with the Tags section only.
+
+**Status.** Accepted, except item 2, which stays `[OPEN]`.

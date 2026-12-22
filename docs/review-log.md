@@ -3955,3 +3955,70 @@ Manual test steps:
 1. Add a pick list field "Interest" on leads and set it on two leads. Open Leads → Columns → tick Interest. Expected: an Interest column; the address has `columns=interest`.
 2. Add filter → Field: Interest → is → Wholesale → Apply. Expected: only the matching leads.
 3. Clear filters. Expected: the Interest column stays.
+
+### 2026-12-22 · M14-C05 Tags · DONE (D84, D150, D151)
+
+Summary: Workspaces define tags and members tag records (REQ-CFG-005, AC-CFG-010, BR-CFG-009).
+- **Tags.** Name 1–40 characters, unique case-insensitive among active tags; 8 colours; archived, never deleted. `listTags`, `createTag`, `updateTag`, `archiveTag` with version checks, `TAG_EXISTS` and `TAG_LIMIT` (500, `[OPEN]`). Audited as `tag.created`, `tag.updated`, `tag.archived`. New permission `tags.manage` (Owner, Admin, Manager).
+- **Records.** Leads, contacts, companies and deals take `tagIds` (at most 20, unique) in create and update, under the record's own permission. Only newly added tags must be active tags of the workspace, so a kept archived tag survives an edit. Owners audit `tagIds` as old and new IDs.
+- **Lists.** Field `tags` filters with "is any of" (array overlap, GIN index) and "is not set"/"is set".
+- **Web.** Settings → Customization → Tags: name, colour, record count, New, Edit and Archive dialogs, archived tags folded away. Managers see only this section. Forms have a tag picker (removable chips and a searchable list of active tags). Record pages show tags as chips, archived ones marked.
+
+Migration: `0044_tags.sql`. It adds the `tags` table (RLS, no DELETE or TRUNCATE for the app role) and `tag_ids uuid[]` with a check of at most 20 and a GIN index on `leads`, `contacts`, `companies` and `deals`. It only adds; nothing is dropped.
+
+Decisions: D160. Readiness checklist item 23 (workspace limit).
+
+Files:
+- Database: `packages/database/src/schema/{customization,customers,leads,sales}.ts`, `migrations/0044_tags.sql`, `meta/_journal.json` and the snapshot, `tests/foundation.test.mjs` (count 45, table `tags`).
+- Contracts: `packages/contracts/src/{customization,customers,leads,sales}.ts`.
+- API contract: `docs/openapi/modules/customization/{paths,schemas}.yaml`, the owners' `schemas.yaml`, the customers `paths.yaml` examples, `shared/parameters.yaml` (`TagId`), `openapi.yaml`, and the regenerated files.
+- API: `apps/api/src/customization/{tags,tags-controller,types,module,public,erasure}.ts`, `apps/api/src/{leads,customers,sales}/tag-usage.ts` (new), and the owners' `fields.ts`, `types.ts` and `module.ts`, `leads.ts`, `companies.ts`, `contacts.ts`, `deals.ts`, `tenancy/permissions.ts`, `app.ts` (strict inputs).
+- Web: `apps/web/app/design-system.css` (`--tag-*`), `features/customization/{tags.tsx,api.ts,queries.ts,settings.tsx,public.ts}`, `features/tenancy/{app-shell,settings-nav}.tsx`, the four forms and record pages.
+- Spec: `docs/modules/tenancy/specification.md` (row `tags.manage`).
+- Tests: new `customization-tags.test.mjs` (TC-CFG-004 tags part) and `customization-tags-browser.test.mjs` (TC-CFG-007 tags part). Changed: `query.test.mjs` and `filter-browser.test.mjs` (the new `tags` field added to the expected lists), and `tenancy-permissions.test.mjs` (`tags.manage`). Nothing removed.
+
+Checks:
+- Contract: `pnpm api:check` reproduced the bundle. `pnpm api:diff HEAD` found no breaking changes.
+- Static: `pnpm typecheck`, `pnpm lint` and `pnpm architecture:check` (5/5) pass.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| customization-tags, customization-tags-browser | 9/9, 7/7 |
+| query, conditions, search, reports | 15/15, 5/5, 7/7, 14/14 |
+| leads, contacts, companies, deals, lead-conversion, acquisition-processing | 18, 16, 15, 20, 19, 13 (all pass) |
+| tenancy-permissions, foundation | 9/9, 4/4 |
+| customization-values, -query, -fields, -options | 8/8, 9/9, 13/13, 12/12 |
+| filter-browser, customization-browser, -values-browser, -columns-browser, -fields-browser | 9/9, 7/7, 6/6, 6/6, 6/6 |
+| leads, contacts, companies, deals browser | 1/1 each |
+
+Tests cover:
+- Create, rename, recolour and archive, including refusals: Rep 403; bad name or colour 400; unknown field 400; duplicate name 409 (case-insensitive); stale version 409; unknown tag 404.
+- Archiving twice and saving unchanged values are no-ops. An archived tag's name is free again.
+- Tag IDs on all four record types. Refused with 400 and nothing stored: unknown, other-workspace, repeated or malformed IDs, 21 tags, and a newly added archived tag. The database check also refuses 21.
+- Keeping an archived tag on edit works. A Rep can tag their own lead.
+- Audit carries old and new IDs. Record counts go to managers; Reps get `null`.
+- Filters "is any of" and "is not set" on every list. A tag that is not a choice is refused.
+- The workspace limit, with archived tags counted.
+- RLS isolation; the app role cannot delete tags; erasure empties the workspace's tags and leaves another workspace's.
+- Browser:
+  - A Manager sees only Tags. Empty state, a name error, a duplicate name error, and the colour chosen by keyboard.
+  - Edit returns focus to the menu. A Rep has no Customization tab.
+  - The picker adds and removes tags; the update sends only the new set.
+  - Chips show on the record page; an archived tag is kept and marked, and no longer offered.
+  - The leads filter by tag works. At 390 px, Settings and the form fit with no sideways scroll.
+
+Seen in screenshots: Tags section at 1440 px; the New tag dialog with the colour grid; the lead form picker at 390 px with an archived chip.
+
+Not verified:
+- Tags as list columns: the spec asks for filters only.
+- Saved views: M14-C06.
+
+Manual test steps:
+1. As a Manager, open Settings → Customization. Expected: only the Tags section.
+2. New tag → "Newsletter", Teal → Create tag. Expected: the toast "Tag “Newsletter” created." and a row with 0 records.
+3. As an Owner, edit a contact → Add a tag → Newsletter → Save. Expected: a Newsletter chip under Tags on the contact page.
+4. Archive Newsletter in Settings. Expected: the contact shows "Newsletter (archived)", and the picker no longer offers it.
+5. Contacts → Add filter → Tags → is any of → Newsletter (archived) → Apply. Expected: only that contact.
+
+Security: tag writes need `tags.manage`, checked on the server. Record tagging uses the owner's update policy. Tag IDs are checked under RLS and against the workspace, and every value is a bound parameter.
