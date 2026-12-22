@@ -320,7 +320,7 @@ test("TC-ACQ-004 deliveries become leads, once, with their submission", async (t
     const participants = app.get(Participants);
     const purger = participants.find(ErasurePurgers, "acquisition.workspace");
     assert.ok(purger);
-    assert.deepEqual(participants.find(ErasurePurgers, "integrations.workspace").after, ["acquisition.workspace"]);
+    assert.deepEqual(participants.find(ErasurePurgers, "integrations.workspace").after, ["acquisition.workspace", "communication.workspace"]);
     const db = drizzle(admin);
     let removed = 0;
     for (let round = 0; round < 20; round += 1) {

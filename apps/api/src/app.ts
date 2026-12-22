@@ -7,6 +7,7 @@ import { readTrustedProxies } from "@folio/config/env";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { HealthModule } from "./health/module.js";
 import { AuthModule } from "./auth/module.js";
+import { CommunicationModule } from "./communication/module.js";
 import { PlatformModule } from "./platform/module.js";
 import { TenancyModule } from "./tenancy/module.js";
 import { CustomersModule } from "./customers/module.js";
@@ -23,7 +24,7 @@ import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, observeRequests } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, CommunicationModule],
 })
 export class ApiModule {}
 
@@ -79,6 +80,7 @@ export function openapi(app: INestApplication) {
     .addTag("customization", "Customization: the workspace's pick lists, such as lead sources and lifecycle stages.")
     .addTag("acquisition", "Acquisition: lead capture sources and their field mappings, for a workspace's Owners and Admins.")
     .addTag("data-transfer", "Data transfer: CSV imports of companies, contacts and leads.")
+    .addTag("communication", "Conversations: mailboxes connected to the workspace and the inboxes they feed.")
     .addTag("notifications", "Notifications: the caller's in-app notifications and which kinds they receive.")
     .addCookieAuth(
       "folio_csrf",

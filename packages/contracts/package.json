@@ -20,7 +20,8 @@
     "./analytics": "./dist/analytics.js",
     "./reports": "./dist/reports.js",
     "./data-transfer": "./dist/data-transfer.js",
-    "./notifications": "./dist/notifications.js"
+    "./notifications": "./dist/notifications.js",
+    "./communication": "./dist/communication.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
