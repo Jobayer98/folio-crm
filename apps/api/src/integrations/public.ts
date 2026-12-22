@@ -19,3 +19,5 @@ export { connectionAttentionEvent, type ConnectionAttentionPayloadV1 } from "./e
 export { ConnectionListeners, type ConnectedConnection, type ConnectionListener } from "./listeners.js";
 export { Disconnections } from "./disconnect.js";
 export { OAuthConnections, type ConnectionScope } from "./oauth.js";
+// The public API authenticates its callers with keys and acts as the key's principal.
+export { API_KEY_RESOLVER, ApiKeys } from "./api-keys.js";

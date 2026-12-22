@@ -14,7 +14,9 @@ import {
 } from "@nestjs/swagger";
 import {
   connectionVersionInput,
+  createApiKeyInput,
   createWebhookInput,
+  listApiKeysQuery,
   listConnectionsQuery,
   listDeliveriesQuery,
   rotateSecretInput,
@@ -40,12 +42,17 @@ import {
 } from "../platform/public.js";
 import { RequestAuthentication } from "../auth/public.js";
 import { RequirePermission, actorOf } from "../tenancy/public.js";
+import { ApiKeys } from "./api-keys.js";
 import { Connections } from "./connections.js";
 import { CUSTOM_WEBHOOK_ENDPOINT, Deliveries, PROVIDER_WEBHOOK_ENDPOINT } from "./deliveries.js";
 import { Disconnections } from "./disconnect.js";
 import { DeliveryHistory } from "./history.js";
 import { OAuthConnections } from "./oauth.js";
 import {
+  ApiKeyCreatedResponse,
+  ApiKeyListResponse,
+  ApiKeyResponse,
+  CreateApiKeyInput,
   CreateWebhookInput,
   IntegrationConnectionListResponse,
   IntegrationConnectionResponse,
@@ -264,6 +271,64 @@ export class IntegrationsController {
     const input = rotateSecretInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
     return this.webhooks.rotate(actorOf(req), connectionId, input.data.expectedVersion);
+  }
+}
+
+/** Settings → API keys (BR-INT-013 to 015): Owners and Admins only. A key's secret is in the creation response only. */
+@ApiTags("integrations")
+@Controller("api/v1/workspaces/:workspaceId/api-keys")
+export class ApiKeysController {
+  constructor(@Inject(ApiKeys) private readonly keys: ApiKeys) {}
+
+  @Get()
+  @RequirePermission("integrations.manage")
+  @readOperation()
+  @ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } })
+  @ApiQuery({ name: "cursor", required: false, schema: { type: "string", maxLength: 1024 } })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "listApiKeys", summary: "List the workspace's API keys, newest first" })
+  @ApiOkResponse({ type: ApiKeyListResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  list(@Req() req: Request): Promise<ApiKeyListResponse> {
+    const query = listApiKeysQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return this.keys.list(actorOf(req), query.data);
+  }
+
+  @Post()
+  @RequirePermission("integrations.manage")
+  @commandOperation()
+  @ApiHeader({ name: "Idempotency-Key", required: true, schema: { type: "string", pattern: "^[A-Za-z0-9_-]{1,64}$" } })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "createApiKey", summary: "Create an API key; its secret is shown once" })
+  @ApiBody({ type: CreateApiKeyInput })
+  @ApiCreatedResponse({ type: ApiKeyCreatedResponse })
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  async create(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<ApiKeyCreatedResponse> {
+    noQuery(req);
+    const key = req.get("idempotency-key");
+    if (key === undefined) throw idempotencyKeyRequired();
+    if (!idempotencyKey.safeParse(key).success) throw apiError(400, "INVALID_INPUT", "Invalid Idempotency-Key header.");
+    const input = createApiKeyInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    const result = await this.keys.create(actorOf(req), input.data, key);
+    res.status(result.status);
+    return result.body;
+  }
+
+  @Post(":apiKeyId/revoke")
+  @RequirePermission("integrations.manage")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("apiKeyId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "revokeApiKey", summary: "Revoke an API key; it stops at once" })
+  @ApiOkResponse({ type: ApiKeyResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  revoke(@Req() req: Request): Promise<ApiKeyResponse> {
+    const id = pathId(req, "apiKeyId", "API key");
+    noQuery(req);
+    return this.keys.revoke(actorOf(req), id);
   }
 }
 

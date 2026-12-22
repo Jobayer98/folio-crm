@@ -2020,6 +2020,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace's API keys, newest first
+         * @description Workspace-scoped read for integrations.manage (Owner and Admin). Includes expired and revoked keys. Never returns a secret. nextCursor is null on the last page; a cursor of another workspace is 400.
+         */
+        get: operations["listApiKeys"];
+        put?: never;
+        /**
+         * Create an API key; its secret is shown once
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). ceiling holds permissions of leads, contacts and companies that the creator holds; anything else, or a read or update permission with visibility NONE, is 400 CEILING_NOT_ALLOWED. expiresInDays is 30, 90, 180 or 365; more than 365 is 400 EXPIRY_TOO_LONG. A workspace has at most 20 active keys (409 KEY_LIMIT). The whole key is in this response only; a repeat with the same Idempotency-Key returns the key with secret null. Audited as api-key.created, never with the secret. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["createApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/api-keys/{apiKeyId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an API key; it stops at once
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). The key authenticates nothing from now on and cannot be restored. Revoking a revoked key changes nothing and returns it. Audited as api-key.revoked. Requires the configured Origin and CSRF proof. No body.
+         */
+        post: operations["revokeApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/integrations/providers": {
         parameters: {
             query?: never;
@@ -5368,6 +5412,63 @@ export interface components {
             data: components["schemas"]["AuditLogEntry"][];
             nextCursor: string | null;
         };
+        /** @description Who created the connection. It keeps working if they leave or change role. */
+        IntegrationCreator: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        };
+        ApiKey: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The public part of the key, after fk_. */
+            prefix: string;
+            /** @description The permissions the key may use. */
+            ceiling: string[];
+            /**
+             * @description WORKSPACE keys may read every record; NONE keys only create.
+             * @enum {string}
+             */
+            visibility: "NONE" | "WORKSPACE";
+            /** @enum {string} */
+            status: "ACTIVE" | "EXPIRED" | "REVOKED";
+            createdBy: components["schemas"]["IntegrationCreator"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description At most a minute behind.
+             */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        ApiKeyListResponse: {
+            data: components["schemas"]["ApiKey"][];
+            nextCursor: string | null;
+        };
+        CreateApiKeyInput: {
+            name: string;
+            ceiling: string[];
+            /** @enum {string} */
+            visibility: "NONE" | "WORKSPACE";
+            /** @description 30, 90, 180 or 365. */
+            expiresInDays: number;
+        };
+        ApiKeyCreated: {
+            key: components["schemas"]["ApiKey"];
+            /** @description The whole key, shown once. Null when the same Idempotency-Key is sent again: the secret is never stored readable. */
+            secret: string | null;
+        };
+        ApiKeyCreatedResponse: {
+            data: components["schemas"]["ApiKeyCreated"];
+        };
+        ApiKeyResponse: {
+            data: components["schemas"]["ApiKey"];
+        };
         IntegrationProvider: {
             code: string;
             name: string;
@@ -5383,12 +5484,6 @@ export interface components {
         };
         IntegrationProviderListResponse: {
             data: components["schemas"]["IntegrationProvider"][];
-        };
-        /** @description Who created the connection. It keeps working if they leave or change role. */
-        IntegrationCreator: {
-            /** Format: uuid */
-            membershipId: string;
-            name: string;
         };
         IntegrationConnection: {
             /** Format: uuid */
@@ -7024,6 +7119,7 @@ export interface components {
         ActivityId: string;
         TaskId: string;
         ReminderId: string;
+        ApiKeyId: string;
         ConnectionId: string;
         DeliveryId: string;
         OptionSetId: string;
@@ -12716,6 +12812,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listApiKeys: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of keys. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createApiKey: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Booking system",
+                 *       "ceiling": [
+                 *         "leads.create"
+                 *       ],
+                 *       "visibility": "NONE",
+                 *       "expiresInDays": 90
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateApiKeyInput"];
+            };
+        };
+        responses: {
+            /** @description The key, and its secret once. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyCreatedResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    revokeApiKey: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                apiKeyId: components["parameters"]["ApiKeyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The revoked key. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

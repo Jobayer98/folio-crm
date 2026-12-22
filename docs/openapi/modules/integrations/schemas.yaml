@@ -194,3 +194,65 @@ IntegrationDeliveryResponse:
   required: [data]
   properties:
     data: {$ref: "#/IntegrationDelivery"}
+ApiKey:
+  type: object
+  required: [id, name, prefix, ceiling, visibility, status, createdBy, createdAt, expiresAt, lastUsedAt, revokedAt]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    prefix: {type: string, pattern: "^[A-Za-z0-9]{8}$", description: "The public part of the key, after fk_."}
+    ceiling:
+      type: array
+      description: The permissions the key may use.
+      items: {type: string}
+    visibility:
+      type: string
+      enum: [NONE, WORKSPACE]
+      description: WORKSPACE keys may read every record; NONE keys only create.
+    status: {type: string, enum: [ACTIVE, EXPIRED, REVOKED]}
+    createdBy: {$ref: "#/IntegrationCreator"}
+    createdAt: {type: string, format: date-time}
+    expiresAt: {type: string, format: date-time}
+    lastUsedAt: {type: string, format: date-time, nullable: true, description: At most a minute behind.}
+    revokedAt: {type: string, format: date-time, nullable: true}
+ApiKeyListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/ApiKey"}
+    nextCursor: {type: string, nullable: true}
+ApiKeyResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/ApiKey"}
+CreateApiKeyInput:
+  type: object
+  additionalProperties: false
+  required: [name, ceiling, visibility, expiresInDays]
+  properties:
+    name: {type: string, minLength: 1, maxLength: 100}
+    ceiling:
+      type: array
+      minItems: 1
+      maxItems: 20
+      uniqueItems: true
+      items: {type: string}
+    visibility: {type: string, enum: [NONE, WORKSPACE]}
+    expiresInDays: {type: integer, minimum: 1, description: "30, 90, 180 or 365."}
+ApiKeyCreated:
+  type: object
+  required: [key, secret]
+  properties:
+    key: {$ref: "#/ApiKey"}
+    secret:
+      type: string
+      nullable: true
+      description: "The whole key, shown once. Null when the same Idempotency-Key is sent again: the secret is never stored readable."
+ApiKeyCreatedResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/ApiKeyCreated"}

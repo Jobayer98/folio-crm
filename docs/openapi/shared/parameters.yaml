@@ -118,6 +118,13 @@ ReminderId:
   schema:
     type: "string"
     format: "uuid"
+ApiKeyId:
+  name: "apiKeyId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
 ConnectionId:
   name: "connectionId"
   in: "path"

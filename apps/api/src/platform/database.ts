@@ -32,6 +32,8 @@ export interface TransactionContext {
   publicTargetHash?: string;
   /** One unresolved inbound delivery that this work may read and resolve (Platform §18). Never combined. */
   inboundDeliveryId?: string;
+  /** The public part of an API key, for finding that key only. Never combined. */
+  apiKeyPrefix?: string;
 }
 
 /** An error the unit of work rolls back and passes on as it is, instead of reporting the service unavailable. */
@@ -53,6 +55,7 @@ interface Unit {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sha256 = /^[0-9a-f]{64}$/;
+const keyPrefix = /^[A-Za-z0-9]{8}$/;
 const retryable = new Set(["40001", "40P01"]);
 const MAX_ATTEMPTS = 3;
 
@@ -118,6 +121,10 @@ export class Database implements OnApplicationShutdown {
       if (Object.keys(context).length > 1) throw new Error("A public target lookup runs without other context.");
     }
     if (context.inboundDeliveryId && Object.keys(context).length > 1) throw new Error("An inbound delivery runs without other context.");
+    if (context.apiKeyPrefix !== undefined) {
+      if (!keyPrefix.test(context.apiKeyPrefix)) throw new Error("API key context must be a key prefix.");
+      if (Object.keys(context).length > 1) throw new Error("An API key lookup runs without other context.");
+    }
     const outer = this.units.getStore();
     if (outer) {
       if (
@@ -127,7 +134,8 @@ export class Database implements OnApplicationShutdown {
         (context.invitationTokenHash && context.invitationTokenHash !== outer.context.invitationTokenHash) ||
         (context.eventId && context.eventId !== outer.context.eventId) ||
         (context.publicTargetHash && context.publicTargetHash !== outer.context.publicTargetHash) ||
-        (context.inboundDeliveryId && context.inboundDeliveryId !== outer.context.inboundDeliveryId)
+        (context.inboundDeliveryId && context.inboundDeliveryId !== outer.context.inboundDeliveryId) ||
+        (context.apiKeyPrefix && context.apiKeyPrefix !== outer.context.apiKeyPrefix)
       ) {
         throw new Error("A nested unit of work cannot change the transaction context.");
       }
@@ -143,6 +151,7 @@ export class Database implements OnApplicationShutdown {
         ["app.system_job", context.systemJob],
         ["app.public_target_hash", context.publicTargetHash],
         ["app.inbound_delivery_id", context.inboundDeliveryId],
+        ["app.api_key_prefix", context.apiKeyPrefix],
       ] as const
     ).flatMap(([name, value]) => (value ? [sql`set_config(${name}, ${value}, true)`] : []));
     for (let attempt = 1; ; attempt += 1) {

@@ -71,3 +71,34 @@ export const listDeliveriesQuery = z.strictObject({
     .optional(),
 });
 export type ListDeliveriesQuery = z.infer<typeof listDeliveriesQuery>;
+
+/** What an API key may be allowed to do: the leads, contacts and companies part of the delegable permissions. */
+export const apiKeyPermissions = [
+  "leads.create", "leads.read", "leads.update", "leads.assign",
+  "contacts.create", "contacts.read", "contacts.update",
+  "companies.create", "companies.read", "companies.update",
+] as const;
+export type ApiKeyPermission = (typeof apiKeyPermissions)[number];
+export const apiKeyVisibilities = ["NONE", "WORKSPACE"] as const;
+/** The lifetimes a creator picks from, in days (BR-INT-013). */
+export const apiKeyLifetimes = [30, 90, 180, 365] as const;
+
+/** `listApiKeys`. */
+export const listApiKeysQuery = listConnectionsQuery.pick({ cursor: true, limit: true });
+export type ListApiKeysQuery = z.infer<typeof listApiKeysQuery>;
+
+/**
+ * `createApiKey`: the shape only. Which permissions and lifetimes are allowed has its own error codes, so the server
+ * decides those after this.
+ */
+export const createApiKeyInput = z.strictObject({
+  name: displayName,
+  ceiling: z
+    .array(z.string().max(50).regex(/^[a-z]+(\.[a-z]+)+$/, "Use a permission code."))
+    .min(1, "Choose at least one thing the key may do.")
+    .max(20)
+    .refine((codes) => new Set(codes).size === codes.length, "Each permission may appear once."),
+  visibility: z.enum(apiKeyVisibilities, { error: "Choose whether the key may read records." }),
+  expiresInDays: z.number({ error: "Choose when the key expires." }).int().min(1),
+});
+export type CreateApiKeyInput = z.infer<typeof createApiKeyInput>;

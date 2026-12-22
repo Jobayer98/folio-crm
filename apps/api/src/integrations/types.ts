@@ -132,3 +132,44 @@ export class IntegrationDeliveryListResponse {
 export class IntegrationDeliveryResponse {
   @ApiProperty({ type: IntegrationDelivery }) data!: IntegrationDelivery;
 }
+
+const keyStatuses = ["ACTIVE", "EXPIRED", "REVOKED"];
+export class ApiKey {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String, pattern: "^[A-Za-z0-9]{8}$", description: "The public part of the key, after fk_." }) prefix!: string;
+  @ApiProperty({ type: String, isArray: true, description: "The permissions the key may use." }) ceiling!: string[];
+  @ApiProperty({ type: String, enum: ["NONE", "WORKSPACE"], description: "WORKSPACE keys may read every record; NONE keys only create." })
+  visibility!: "NONE" | "WORKSPACE";
+  @ApiProperty({ type: String, enum: keyStatuses }) status!: "ACTIVE" | "EXPIRED" | "REVOKED";
+  @ApiProperty({ type: IntegrationCreator }) createdBy!: IntegrationCreator;
+  @ApiProperty({ type: String, format: "date-time" }) createdAt!: string;
+  @ApiProperty({ type: String, format: "date-time" }) expiresAt!: string;
+  @ApiProperty({ ...instant, description: "At most a minute behind." }) lastUsedAt!: string | null;
+  @ApiProperty(instant) revokedAt!: string | null;
+}
+export class ApiKeyListResponse {
+  @ApiProperty({ type: [ApiKey] }) data!: ApiKey[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+export class ApiKeyResponse {
+  @ApiProperty({ type: ApiKey }) data!: ApiKey;
+}
+export class CreateApiKeyInput {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 100 }) name!: string;
+  @ApiProperty({ type: String, isArray: true, minItems: 1, maxItems: 20, uniqueItems: true }) ceiling!: string[];
+  @ApiProperty({ type: String, enum: ["NONE", "WORKSPACE"] }) visibility!: string;
+  @ApiProperty({ type: "integer", minimum: 1, description: "30, 90, 180 or 365." }) expiresInDays!: number;
+}
+export class ApiKeyCreated {
+  @ApiProperty({ type: ApiKey }) key!: ApiKey;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The whole key, shown once. Null when the same Idempotency-Key is sent again: the secret is never stored readable.",
+  })
+  secret!: string | null;
+}
+export class ApiKeyCreatedResponse {
+  @ApiProperty({ type: ApiKeyCreated }) data!: ApiKeyCreated;
+}

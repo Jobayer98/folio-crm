@@ -1,5 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import {
+  apiKeys,
   integrationAccountRoutes as routes,
   integrationConnections as connections,
   integrationCredentials as credentialRows,
@@ -14,7 +15,7 @@ import { IntegrationProviders } from "./registry.js";
 export const INTEGRATIONS_ERASURE = "integrations.workspace";
 
 /** Children before parents: every table here references the connections table or the workspace only. */
-const tables = [runs, states, credentialRows, routes, connections] as const;
+const tables = [apiKeys, runs, states, credentialRows, routes, connections] as const;
 
 /**
  * Integrations' part of a workspace's erasure (BR-INT-011, AC-INT-020). First, outside any transaction, each

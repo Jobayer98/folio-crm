@@ -242,6 +242,10 @@ paths:
     $ref: "./modules/analytics/paths.yaml#/stageDuration"
   "/api/v1/workspaces/{workspaceId}/audit":
     $ref: "./modules/audit/paths.yaml#/entries"
+  "/api/v1/workspaces/{workspaceId}/api-keys":
+    $ref: "./modules/integrations/paths.yaml#/apiKeys"
+  "/api/v1/workspaces/{workspaceId}/api-keys/{apiKeyId}/revoke":
+    $ref: "./modules/integrations/paths.yaml#/revokeApiKey"
   "/api/v1/workspaces/{workspaceId}/integrations/providers":
     $ref: "./modules/integrations/paths.yaml#/providers"
   "/api/v1/workspaces/{workspaceId}/integrations/connections":
