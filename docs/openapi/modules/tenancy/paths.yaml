@@ -1650,3 +1650,138 @@ role:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+recordShares:
+  get:
+    tags: [tenancy]
+    operationId: listRecordShares
+    summary: List who a record is shared with
+    description: >-
+      Workspace-scoped read. Needs an edit right on the record through the role, never through a share (BR-TEN-037): a
+      record the caller cannot see is 404, one they see but cannot edit through their role is 403. entity is lead,
+      contact, company or deal; any other value is 404. Reject query parameters.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ShareEntity"
+      - $ref: "../../shared/parameters.yaml#/RecordId"
+    responses:
+      "200":
+        description: The record's shares, oldest first.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/RecordShareListResponse"}
+            example:
+              data:
+                - shareId: "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f"
+                  granteeType: "MEMBER"
+                  granteeId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b"
+                  granteeName: "Priya Nair"
+                  access: "READ"
+                  createdByMembershipId: "9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+                  createdAt: "2026-12-22T09:30:00.000Z"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [tenancy]
+    operationId: shareRecord
+    summary: Share a record with a member or a team
+    description: >-
+      Workspace-scoped command for records.share (Owner, Admin, Manager; grantable to custom roles), plus an edit right on
+      the record through the role. The grantee is an active member other than the caller (400 INACTIVE_MEMBER) or a team
+      of the workspace (404). Sharing again with the same grantee changes the access. At most 50 shares per record (409
+      SHARE_LIMIT); an archived or merged record is 409 RECORD_CLOSED. Locks the record while it shares. Audited as
+      record.shared. Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ShareEntity"
+      - $ref: "../../shared/parameters.yaml#/RecordId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ShareRecordInput"}
+          example: {granteeType: "MEMBER", granteeId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b", access: "READ"}
+    responses:
+      "201":
+        description: The share as it is now.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/RecordShareResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+recordShare:
+  delete:
+    tags: [tenancy]
+    operationId: revokeRecordShare
+    summary: End a share
+    description: >-
+      Workspace-scoped command for records.share. The member who shared may end it; anyone else needs an edit right on
+      the record through the role. Audited as record.unshared. Requires the configured Origin and CSRF proof; no body.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ShareEntity"
+      - $ref: "../../shared/parameters.yaml#/RecordId"
+      - $ref: "../../shared/parameters.yaml#/ShareId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "204":
+        description: Ended.
+        headers:
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

@@ -195,3 +195,25 @@ RoleId:
   schema:
     type: "string"
     format: "uuid"
+ShareEntity:
+  name: "entity"
+  in: "path"
+  required: true
+  description: "The kind of record shared."
+  schema:
+    type: "string"
+    enum: ["lead", "contact", "company", "deal"]
+RecordId:
+  name: "recordId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
+ShareId:
+  name: "shareId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

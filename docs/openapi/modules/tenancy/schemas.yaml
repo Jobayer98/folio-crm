@@ -592,3 +592,37 @@ UpdateRoleInput:
       minItems: 1
       maxItems: 100
       items: {$ref: "./schemas.yaml#/RoleGrant"}
+RecordShare:
+  type: object
+  required: [shareId, granteeType, granteeId, granteeName, access, createdByMembershipId, createdAt]
+  properties:
+    shareId: {type: string, format: uuid}
+    granteeType: {type: string, enum: [MEMBER, TEAM]}
+    granteeId: {type: string, format: uuid}
+    granteeName: {type: string, maxLength: 200}
+    access:
+      type: string
+      enum: [READ, EDIT]
+      description: READ opens the record; EDIT also lets the grantee edit it. Neither archives, reassigns, converts, merges or re-shares (BR-TEN-037).
+    createdByMembershipId: {type: string, format: uuid}
+    createdAt: {type: string, format: date-time}
+RecordShareResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/RecordShare"}
+RecordShareListResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: {$ref: "./schemas.yaml#/RecordShare"}
+ShareRecordInput:
+  type: object
+  additionalProperties: false
+  required: [granteeType, granteeId, access]
+  properties:
+    granteeType: {type: string, enum: [MEMBER, TEAM]}
+    granteeId: {type: string, format: uuid}
+    access: {type: string, enum: [READ, EDIT]}

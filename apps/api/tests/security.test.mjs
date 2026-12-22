@@ -17,8 +17,9 @@ const operations = Object.entries(bundle.paths)
       .map(([method, operation]) => ({ method: method.toUpperCase(), path, id: operation.operationId, operation })),
   );
 const commands = operations.filter((o) => o.method !== "GET");
+// A path enum such as the shared record kind gets a valid value, so each check reaches the part it tests; IDs are random.
 const address = (template, workspaceId, fill = randomUUID) =>
-  template.replace("{workspaceId}", workspaceId).replace(/\{[^}]+\}/g, () => fill());
+  template.replace("{workspaceId}", workspaceId).replace(/\{([^}]+)\}/g, (_, name) => (name === "entity" ? "lead" : fill()));
 
 test("Every workspace operation refuses the wrong caller and the malformed request", async (t) => {
   const { admin, user, workspace, appRole, redisCommand, redisContainer, exec, cleanup } = await startStack(t, "folio_security_test");

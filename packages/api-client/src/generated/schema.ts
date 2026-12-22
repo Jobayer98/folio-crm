@@ -652,6 +652,50 @@ export interface paths {
         patch: operations["updateRole"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/shares/{entity}/{recordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List who a record is shared with
+         * @description Workspace-scoped read. Needs an edit right on the record through the role, never through a share (BR-TEN-037): a record the caller cannot see is 404, one they see but cannot edit through their role is 403. entity is lead, contact, company or deal; any other value is 404. Reject query parameters.
+         */
+        get: operations["listRecordShares"];
+        put?: never;
+        /**
+         * Share a record with a member or a team
+         * @description Workspace-scoped command for records.share (Owner, Admin, Manager; grantable to custom roles), plus an edit right on the record through the role. The grantee is an active member other than the caller (400 INACTIVE_MEMBER) or a team of the workspace (404). Sharing again with the same grantee changes the access. At most 50 shares per record (409 SHARE_LIMIT); an archived or merged record is 409 RECORD_CLOSED. Locks the record while it shares. Audited as record.shared. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["shareRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/shares/{entity}/{recordId}/{shareId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a share
+         * @description Workspace-scoped command for records.share. The member who shared may end it; anyone else needs an edit right on the record through the role. Audited as record.unshared. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["revokeRecordShare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/reassignments": {
         parameters: {
             query?: never;
@@ -4143,6 +4187,38 @@ export interface components {
             description?: string | null;
             grants?: components["schemas"]["RoleGrant"][];
         };
+        RecordShare: {
+            /** Format: uuid */
+            shareId: string;
+            /** @enum {string} */
+            granteeType: "MEMBER" | "TEAM";
+            /** Format: uuid */
+            granteeId: string;
+            granteeName: string;
+            /**
+             * @description READ opens the record; EDIT also lets the grantee edit it. Neither archives, reassigns, converts, merges or re-shares (BR-TEN-037).
+             * @enum {string}
+             */
+            access: "READ" | "EDIT";
+            /** Format: uuid */
+            createdByMembershipId: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RecordShareListResponse: {
+            data: components["schemas"]["RecordShare"][];
+        };
+        ShareRecordInput: {
+            /** @enum {string} */
+            granteeType: "MEMBER" | "TEAM";
+            /** Format: uuid */
+            granteeId: string;
+            /** @enum {string} */
+            access: "READ" | "EDIT";
+        };
+        RecordShareResponse: {
+            data: components["schemas"]["RecordShare"];
+        };
         ReassignmentMember: {
             /** Format: uuid */
             membershipId: string;
@@ -5719,6 +5795,10 @@ export interface components {
         DealId: string;
         DepartmentId: string;
         RoleId: string;
+        /** @description The kind of record shared. */
+        ShareEntity: "lead" | "contact" | "company" | "deal";
+        RecordId: string;
+        ShareId: string;
         ActivityId: string;
         TaskId: string;
         ReminderId: string;
@@ -7520,6 +7600,141 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listRecordShares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The kind of record shared. */
+                entity: components["parameters"]["ShareEntity"];
+                recordId: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record's shares, oldest first. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "shareId": "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+                     *           "granteeType": "MEMBER",
+                     *           "granteeId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *           "granteeName": "Priya Nair",
+                     *           "access": "READ",
+                     *           "createdByMembershipId": "9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                     *           "createdAt": "2026-12-22T09:30:00.000Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RecordShareListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    shareRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The kind of record shared. */
+                entity: components["parameters"]["ShareEntity"];
+                recordId: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "granteeType": "MEMBER",
+                 *       "granteeId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                 *       "access": "READ"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ShareRecordInput"];
+            };
+        };
+        responses: {
+            /** @description The share as it is now. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordShareResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    revokeRecordShare: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The kind of record shared. */
+                entity: components["parameters"]["ShareEntity"];
+                recordId: components["parameters"]["RecordId"];
+                shareId: components["parameters"]["ShareId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
