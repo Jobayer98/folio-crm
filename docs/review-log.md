@@ -4268,3 +4268,61 @@ Manual test steps:
 4. As another member, open the file URL. Expected: 404.
 
 Security: rows come only from the owner's list query as the member; columns only from the list's published fields. Stored files have no bearer link and are downloadable only by their creator, with an audit entry. Expiry and the purge remove files; erasure deletes them. Formula neutralization covers every cell, labels included. The hourly limit protects against bulk extraction.
+
+### 2026-12-22 · M16-C01 Bulk reassignment: job, participants, resume; reassign screen · DONE (D84, D150, D151)
+
+Summary: Owners and Admins, and Managers within their teams, move a member's open leads, contacts, companies, deals and open tasks to another active member in one background job. The job shows progress, can be cancelled after the batch in progress, resumes after a failure without moving anything twice, and audits every moved record with the job ID (REQ-TEN-016, REQ-TEN-017; AC-TEN-058–062, 071).
+- **API.** `previewReassignment`, `createReassignment` (202), `listReassignments`, `getReassignment`, `cancelReassignment`, `resumeReassignment` (added, D165). Permission `members.reassign` (Owner, Admin, Manager).
+- **Participants.** Leads, Customers (contacts, companies), Sales (deals) and Engagement (tasks) register the B2 kind `reassign`, each through its own assign rule and audit (`*.reassigned` with `reassignmentJobId`). Tasks the new assignee cannot see stay and count as skipped; their scheduled reminders are cancelled with `reassigned`.
+- **Worker.** Job `tenancy.reassign` (batches of 200, cursor and counts committed with each batch) and recovery `tenancy.reassignment-recovery` every 5 minutes. Erasure purger `tenancy.reassignments`.
+- **Web.** Settings → Members → member menu → Reassign records: from, to, preview counts, "Move only open deals", live progress, cancel, resume, recent reassignments.
+
+Migration: `0049_reassignments.sql` adds `reassignment_jobs` with composite keys, checks, a partial unique index (one queued or running job per source), RLS, no DELETE for the app role, and a read policy for system job `reassignment-recovery`. Only adds.
+
+Decisions: D165.
+
+Files:
+- Database: `packages/database/src/schema/tenancy.ts`, the migration, journal and snapshot, `tests/foundation.test.mjs` (count 50, `reassignment_jobs`).
+- Contracts: `packages/contracts/src/tenancy.ts`.
+- API contract: `docs/openapi/modules/tenancy/{paths,schemas}.yaml`, `openapi.yaml`. Generated files regenerated.
+- API: `tenancy/{reassign,reassignments,reassignments-controller}.ts` (new), `tenancy/{module,permissions,public,types}.ts`; `{leads,customers,sales,engagement}/reassign.ts` (new) and their `module.ts`; `platform/database.ts`; `app.ts`.
+- Web: `features/tenancy/{api,queries}.ts`, `members-settings.tsx` (menu item), `reassign-records.tsx` (new), `app/w/[workspaceId]/settings/members/reassign/{page,loading}.tsx` (new).
+- Docs: Tenancy spec (BR-TEN-031, §F, §H, contract row).
+- Tests: new `tenancy-reassign.test.mjs` (TC-TEN-011) and `tenancy-reassign-browser.test.mjs` (TC-TEN-015); `tenancy-permissions.test.mjs` adds `members.reassign` and the six routes (23). Nothing removed.
+
+Checks (baseline 0476d6a):
+- Contract: `pnpm api:lint` and `pnpm api:check` exit 0, bundle reproduced. `pnpm api:diff HEAD`: no breaking changes.
+- Static: `pnpm typecheck` (10/10), `pnpm lint`, `pnpm architecture:check` (5/5), `pnpm docs:check` exit 0. `pnpm --filter @folio/web build` exit 0.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| tenancy-reassign, tenancy-reassign-browser | 11/11, 5/5 |
+| tenancy, tenancy-permissions, members, teams-invitations, audit | 8, 9, 7, 11, 8 (all pass) |
+| leads, leads-integration, contacts, companies, deals, tasks | 18, 8, 16, 15, 20, 19 (all pass) |
+| tenancy-members-, journey-, loading-states-, home-browser | 1, 7, 11, 8 (all pass) |
+| data-transfer-export, foundation | 10/10, 4/4 |
+
+Tests cover:
+- Eligibility: target is the source, deactivated, in another workspace, or outside a Manager's teams (400 `TARGET_NOT_ALLOWED`); a Manager's source outside their teams and a Rep (403); an unknown source (404); bad entities and extra fields (400); no session (401).
+- A deactivated member's book moved by an Admin: preview equals moved plus skipped per kind; final, archived and closed records stay; a hidden task stays; the reminder is cancelled; one audit entry per record with the job ID, by the actor.
+- One job per source, including two requests at once (one 202, one 409).
+- Cancel while a batch waits on a row lock: stops after that batch with 400 moved. A fault mid-batch: FAILED `INTERRUPTED` after 200, resume, 450 moved with exactly one audit entry each, a duplicate run does nothing.
+- A row changed by another transaction during the batch: skipped, the other change stands.
+- The actor demoted (`ACTOR_INACTIVE`) or the target deactivated (`TARGET_INACTIVE`); resume re-checks the target.
+- Listing and paging; a Manager sees only their jobs; RLS, no DELETE, recovery queues only the stalled job; erasure in batches, workspace by workspace.
+- Browser, keyboard only: member menu → Reassign records, preview, choose the target, untick Contacts, move; Queued, then Completed with counts; 390 px without sideways scroll; resume of a stopped job; no entry for a Rep.
+
+Seen in screenshots: the form and the result at 1440 and 390 px. Fixed after review: kinds with nothing to move showed full "0 of 0" bars; the form now has the content width.
+
+Not verified:
+- The worker process running the job through Redis end to end; tests call the job handler in the API process.
+- A Manager using the screen in the browser (covered by the API test).
+
+Manual test steps:
+1. Settings → Members → a member's menu → Reassign records. Expected: From preset, counts per kind.
+2. Choose To, untick a kind → Move N records. Expected: progress per kind, then Completed with the count moved.
+3. Open the records. Expected: the new owner; the audit log shows `*.reassigned` entries.
+4. Start a second reassignment for the same member while one runs. Expected: "This member's records are already being moved."
+
+Security: every batch re-checks the actor's permission and scope and the target; each owner applies its own assign rule inside the workspace's RLS context; nothing moves outside the source's records; no DELETE for the app role; jobs are visible only to Owners, Admins and their Manager creator.

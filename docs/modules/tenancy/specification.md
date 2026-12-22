@@ -349,7 +349,7 @@ When someone leaves, an Owner or Admin moves all their leads, contacts, companie
 
 | ID | Rule |
 |---|---|
-| BR-TEN-031 | **Reassignment scope.** Source: any member, active or not. Target: an active member, different from the source, within the actor's scope, whose role may own each chosen entity. Entities chosen from leads, contacts, companies, deals and open tasks; optionally only open leads (`NEW`, `CONTACTED`, `QUALIFIED`) and open deals. A Manager may reassign only between members of teams they manage |
+| BR-TEN-031 | **Reassignment scope.** Source: any member, active or not. Target: an active member, different from the source, within the actor's scope, whose role may own each chosen entity. Entities chosen from leads, contacts, companies, deals and open tasks; optionally only open deals. Leads move only while open (`NEW`, `CONTACTED`, `QUALIFIED`): converted and disqualified leads keep their owner (BR-LEA-013, D165). A Manager may reassign only between members of teams they manage |
 | BR-TEN-032 | **Reassignment job.** States `QUEUED → RUNNING → COMPLETED`, `RUNNING → CANCELLED` (after the current batch), `RUNNING → FAILED` (resumable to `RUNNING`). Each B2 `reassign` participant moves records in batches of 200 in its own unit of work through its own assign rule, with a cursor stored on the job, so a resume never moves a record twice. One running job per source member |
 | BR-TEN-033 | **Reassignment audit.** Each moved record is audited by its owner as `*.reassigned` with the job ID; the job itself as `reassignment.started`, `.completed`, `.cancelled`, `.failed` with counts. Reminders follow the task rules already in Engagement |
 | BR-TEN-034 | **Departments.** Name 1–60, unique case-insensitive; contains whole teams, and a team is in at most one department; an optional head who is an active member. Deleting a department is allowed when it has no teams. A department scope means: records owned by members (any status) of any team in it |
@@ -365,7 +365,7 @@ Audited actions: those of BR-TEN-033; `department.created`, `.updated`, `.delete
 
 | Table | Columns (all with `workspace_id`, composite keys, RLS) |
 |---|---|
-| `reassignment_jobs` | `id`, `source_membership_id`, `target_membership_id`, `entities` (text[]), `open_only`, `status`, `cursors` (jsonb per participant), `moved_counts` (jsonb), `failure_code`, `created_by_membership_id`, `created_at`, `finished_at`, `version` |
+| `reassignment_jobs` | `id`, `source_membership_id`, `target_membership_id`, `entities` (text[]), `open_only`, `status`, `cursors` (jsonb per participant), `preview_counts`, `moved_counts`, `skipped_counts` (jsonb), `failure_code`, `created_by_membership_id`, `created_at`, `updated_at`, `finished_at`, `version`; one `QUEUED` or `RUNNING` job per source (partial unique index) (D165) |
 | `departments` | `id`, `name`, `head_membership_id` (nullable), `created_at`, `version`; `teams.department_id` added (nullable, composite FK) |
 | `custom_roles` | `id`, `name`, `description` (≤ 200), `created_by_membership_id`, `created_at`, `updated_at`, `version`; `memberships.custom_role_id` added (nullable, set exactly when `role = 'CUSTOM'`) |
 | `custom_role_grants` | PK `(workspace_id, role_id, permission)`, `scope` (nullable for non-record permissions) |
@@ -378,7 +378,7 @@ Audited actions: those of BR-TEN-033; `department.created`, `.updated`, `.delete
 | Operation ID | Method and path | Permission | Notes |
 |---|---|---|---|
 | `previewReassignment` | POST `/{workspaceId}/reassignments/preview` | `members.reassign` | Counts per entity, no change |
-| `createReassignment`, `getReassignment`, `listReassignments`, `cancelReassignment` | `/{workspaceId}/reassignments…` | `members.reassign` | 202 job; 400 `TARGET_NOT_ALLOWED`; 409 `JOB_RUNNING` |
+| `createReassignment`, `getReassignment`, `listReassignments`, `cancelReassignment`, `resumeReassignment` | `/{workspaceId}/reassignments…` | `members.reassign` | 202 job; 400 `TARGET_NOT_ALLOWED`; 409 `JOB_RUNNING`, `VERSION_CONFLICT`, `INVALID_TRANSITION`. Resume added by D165 |
 | `listDepartments`, `createDepartment`, `updateDepartment`, `deleteDepartment` | `/{workspaceId}/departments…` | read: any member; write: `departments.manage` | 409 `DEPARTMENT_HAS_TEAMS` |
 | `listRoles`, `getRole`, `createRole`, `updateRole`, `deleteRole` | `/{workspaceId}/roles…` | read: `members.read`; write: `roles.manage` | 400 `GRANT_NOT_ALLOWED` naming the permission; 409 `ROLE_IN_USE` |
 | `updateMemberRole` (existing) | | | Accepts `{role: "CUSTOM", customRoleId}` |
@@ -388,7 +388,7 @@ Audited actions: those of BR-TEN-033; `department.created`, `.updated`, `.delete
 
 | Contract | Kind | Notes |
 |---|---|---|
-| B2 kind `reassign` (defined here): `reassign(uow, actor, from, to, options, cursor, limit) → {moved, next?}` | Registered by CUS, LEA, SAL, ENG | Each uses its own assign rule and audit |
+| B2 kind `reassign` (defined here): `allowed(actor)`, `count(uow, actor, from, options)`, `reassign(uow, actor, from, to, options, cursor, limit) → {moved, skipped, next}` (D165) | Registered by CUS, LEA, SAL, ENG | Each uses its own assign rule and audit |
 | Tenancy public `recordArchived(uow, entity, id)` | Called by CUS, LEA, SAL in their archive and purge units of work | Ends the record's shares (owners call down into Tenancy) |
 | `visibilityScope(actor)` (changed shape, BR-TEN-038) | CUS, LEA, SAL, ENG, ANL, CFG, DAT, COM, FIL | The compiler change ships in the same chore as departments |
 

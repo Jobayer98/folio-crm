@@ -2742,3 +2742,23 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 9. **Web.** An Export dialog on the four lists: count, columns preselected from the list, keyboard move up and down instead of dragging. A `/w/{ws}/exports` page lists the member's exports with downloads. The page header's actions now wrap at 320 px.
 
 **Status.** Accepted.
+
+## D165 · Bulk reassignment: job, participants, resume and the screen · 2026-12-22
+
+**Context.** M16-C01 builds bulk reassignment (BR-TEN-031 to BR-TEN-033, AC-TEN-058 to 062 and 071). Some details are open or conflict with existing rules.
+
+**Choice** (agent, under D84 and D151).
+1. **Final leads never move.** BR-TEN-031 made "open only" optional for leads, but BR-LEA-013 says converted and disqualified leads keep their owner, and BR-TEN-032 says each participant applies its own assign rule. Leads therefore always move open only; `openOnly` applies to deals. Archived records never move.
+2. **Who may receive.** Every built-in role may own every reassigned entity, so the "role may own" check refuses no one today. The target must be active, not the source, and within a Manager's teams (400 `TARGET_NOT_ALLOWED`). Tasks follow BR-ENG-013: a task whose record the new assignee cannot see stays and counts as skipped; reminders still scheduled are cancelled with reason `reassigned`.
+3. **Order and batches.** Leads, contacts, companies, deals, then tasks, so a task can follow its record's new owner. Batches of 200 per unit of work. Each batch re-checks the actor (still holding `members.reassign`), the target and a Manager's scope, and stores its cursor with the moved and skipped counts in the same commit.
+4. **States.** `QUEUED → RUNNING → COMPLETED`; `QUEUED` or `RUNNING → CANCELLED` (after the batch in progress, which holds the job row); `RUNNING → FAILED`. Failure codes: `ACTOR_INACTIVE`, `TARGET_INACTIVE`, `TARGET_NOT_ALLOWED`, `INTERRUPTED`. Each change bumps `version`; cancel and resume take `expectedVersion` (409 `VERSION_CONFLICT`, 409 `INVALID_TRANSITION` from the wrong state).
+5. **Resume operation added.** `resumeReassignment` puts a `FAILED` job back to `QUEUED`; it continues from its cursors, so nothing moves twice. The spec named the transition but no operation. Resume re-checks the target.
+6. **One job per source.** A partial unique index on the source while `QUEUED` or `RUNNING`; a concurrent second request gets 409 `JOB_RUNNING`.
+7. **Skipped records.** Each participant selects candidates, then updates them with its conditions re-checked on the row as it is now. A record changed meanwhile is skipped and counted, not overwritten.
+8. **Queue.** The job runs on the shared job queue as `tenancy.reassign`, not a queue of its own, because the queue registry has unrelated uncommitted local changes that this work must not touch. A recovery task every 5 minutes queues again any job left `QUEUED` or `RUNNING` for 10 minutes (system job `reassignment-recovery`). A batch that waits on a row lock longer than the pool's 5 s lock timeout fails the job with `INTERRUPTED`, which the member can resume.
+9. **Visibility.** Owners and Admins see every job; a Manager sees the jobs they started (others are 404).
+10. **Erasure.** Tenancy registers the erasure purger `tenancy.reassignments`, which deletes the workspace's jobs in batches before the memberships they reference.
+11. **Web.** Settings → Members → member menu → Reassign records (`/settings/members/reassign?from=`). From, to, a preview count per kind, "Move only open deals", live progress per kind, cancel, resume, and recent reassignments. `?job=` keeps the progress view on reload.
+
+**Status.** Accepted.
+
