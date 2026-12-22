@@ -4452,3 +4452,53 @@ Manual test steps:
 4. Sign in as a Rep. Expected: the list without Create or actions.
 
 Security: department writes need `departments.manage`; RLS on `departments`; the head grants nothing. Scopes cannot be built outside Tenancy. A permission a role lacks reaches no records.
+
+### 2026-12-22 · M16-C04 Custom roles with team and department scopes (D169)
+
+Baseline: 842e5a6. Criteria: AC-TEN-063, 064, 065, 069, 072, 073 (TC-TEN-013, TC-TEN-015).
+
+What changed:
+- Database: `custom_roles` and `custom_role_grants` with RLS; `workspace_memberships.custom_role_id`, set exactly when the role is `CUSTOM` (check and composite FK, restrict) (migration `0052_custom_roles`).
+- Tenancy:
+  - Grants are read with the actor in the request's transaction. `can()` answers for `CUSTOM` from the grants.
+  - Each scope reaches as defined: `OWN`, `TEAM`, `DEPARTMENT`, `ALL`.
+  - Roles API: `listRoles`, `getRole` (`members.read`); `createRole`, `updateRole`, `deleteRole` (`roles.manage`).
+  - `updateMembership` accepts `{role: "CUSTOM", customRoleId}` with the ceiling and no self-assignment.
+  - A re-invited holder gets the invitation's built-in role.
+- Contract: the role schemas; `Member.customRoleId` and `customRoleName`; `WorkspaceRole` gains `CUSTOM`. The 24 workspace reads that lacked 403 now document it; the security sweep requires it on every workspace operation.
+- Config: `CUSTOM_ROLES_MAX` (1–200, default 20, `[OPEN]`).
+- Web:
+  - Settings → Roles & permissions: built-in roles read-only, with expandable permissions; custom roles with grants grouped by area; create, edit and delete; loading, empty and error states.
+  - Members → Change role offers custom roles.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/tenancy-roles.test.mjs` | 9/9 |
+| `node --test apps/api/tests/tenancy-roles-browser.test.mjs` | 5/5 |
+| All non-browser API tests (concurrency 4) | 717/723. The same three files as at M16-C03: `data-transfer-commit` (13/13 alone), `security` `updateOption` 404 (known since M15-C01), `mail` AC-PLT-024 (pre-existing worker config order). The new 403 sweep passes |
+| Tenancy and leads browser suites (5 files) | 13/13 |
+| `packages/database` foundation | 4/4 |
+| `pnpm typecheck`, `pnpm lint` | pass, clean |
+| `pnpm architecture:check` | 7/7 |
+| `pnpm api:lint`, `api:check` | valid, no new warnings; bundle reproduced |
+| `pnpm docs:check` | no problems |
+
+Tests changed: `tenancy-permissions` (`roles.manage`, 32 routes, a custom-role case); `security` (403 now required, stricter).
+
+Seen in screenshots: the role editor at 1440 and 390 px; the roles list with grants grouped by area; a Rep's read-only page at 390 px with no sideways scroll.
+
+Not verified:
+- An Admin's ceiling against a permission they lack. No allow-listed permission is outside an Admin's role today, so the check is unit-level only.
+- Erasure of the new tables: M11-C02.
+
+Manual test steps:
+1. Settings → Roles & permissions as an Owner → Create role "Lead desk", See leads: Their own. Expected: the toast, and the card under Custom roles.
+2. Members → a Rep → Change role → Lead desk. Expected: "… is now Lead desk"; that member sees only their own leads.
+3. Delete Lead desk. Expected: "Members still hold this role…".
+4. Edit the role to Their teams'. Expected: the holder sees their teams' leads on the next load.
+
+Security:
+- Grants come from an allow-list, checked on create, edit, delete and assignment. Only Owners and Admins manage roles, and nobody gives themself a custom role.
+- Grants are read per request and never cached; a custom role without grants holds nothing.
+- RLS on both tables. TM-113 is verified by AC-TEN-064 and AC-TEN-072.

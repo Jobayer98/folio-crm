@@ -2821,3 +2821,26 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 7. **Erasure** of `departments` comes with the workspace purge rows in M11-C02, like the other W1 tables.
 
 **Status.** Accepted.
+
+## D169 · Custom roles: build choices · 2026-12-22
+
+**Context.** M16-C04 builds custom roles (BR-TEN-034 to 036, D167). Some details were left to the build.
+
+**Choice** (agent, under D84 and D151; the restrictive option wherever there was a choice).
+1. **Grants travel with the actor.** The pipeline and `memberActor` read a custom role's grants in the request's own transaction. `can()` answers from them, and a `CUSTOM` role without grants holds nothing. A stored grant outside the catalogue is ignored.
+2. **Scope reach.**
+   - `TEAM`: the holder plus every member, in any status, of each team the holder belongs to.
+   - `DEPARTMENT`: that, plus every member of every team in the departments of those teams. A holder whose teams have no department gets the `TEAM` reach.
+   - `OWN`, and a grant without a scope: the holder's own records.
+3. **Ceiling.** Scopes rank `OWN` < `TEAM` < `DEPARTMENT` < `ALL`. A grant must be on the allow-list, held by the caller, and no wider than the caller's own scope. The same check runs on create, edit, delete and assignment. Owners and Admins reach `ALL`, so today the ceiling binds only through the allow-list.
+4. **Self and order.** Nobody gives themself a custom role or changes their own while holding one (403). An Admin moves members between Manager, Rep and custom roles. The last-Owner check still comes first.
+5. **Deleting a role.** It is refused with 409 `ROLE_IN_USE` while an active member holds it. Deactivated holders, whose role cannot otherwise change, move to Rep, and the `role.deleted` audit entry lists them. A re-invited former holder gets the invitation's built-in role.
+6. **Limit.** `CUSTOM_ROLES_MAX`, 1–200, default 20, `[OPEN]`. Over the limit: 409 `ROLE_LIMIT`.
+7. **403 on reads.** Any workspace read can now answer 403, for a custom role without the permission. The 24 read operations that did not document 403 now do, and the security sweep requires 403 on every workspace operation.
+8. **Web.**
+   - Settings → Roles & permissions: built-in roles read-only, custom roles with grants grouped by area.
+   - The editor offers one select per permission ("No", or a scope or "Yes"). A new role starts with the four basics a member needs to use the app (see settings, members, teams, pipelines).
+   - Members → Change role lists the custom roles.
+9. **Erasure** of `custom_roles` and `custom_role_grants` comes with the workspace purge in M11-C02, like departments.
+
+**Status.** Accepted.
