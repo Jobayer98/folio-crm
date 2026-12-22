@@ -3288,6 +3288,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the conversations the caller can see, newest activity first
+         * @description Workspace-scoped read for conversations.read, inside the caller's conversation scope (BR-COM-006): their own mailbox, inboxes they belong to, shared mailboxes for those who manage inboxes, and conversations linked to a record they can see. status takes one status or several separated by commas. assignee is me, none or a member's ID. A record filter needs both recordType and recordId, and a record the caller can see (404 otherwise). q matches the subject and participants' addresses and names. Pages of 1 to 50 (25 by default) with a cursor bound to the filter.
+         */
+        get: operations["listConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count the open and pending conversations of each inbox view
+         * @description Workspace-scoped read for conversations.read: mine, unassigned, unmatched and all open or pending conversations inside the caller's conversation scope, for one inbox or mailbox or for all.
+         */
+        get: operations["countConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one conversation with its latest messages and notes
+         * @description Workspace-scoped read for conversations.read. A conversation outside the caller's scope is 404. Includes participants, links (a record the caller cannot see is unnamed), company suggestions, who may be assigned, the latest assignment changes and the latest 50 messages and notes.
+         */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the messages and notes before a point, oldest first
+         * @description Workspace-scoped read for conversations.read, on a conversation in the caller's scope. before is the cursor from the conversation or an earlier page; 50 a page.
+         */
+        get: operations["listConversationMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign a conversation to a member of its inbox, or to nobody
+         * @description Workspace-scoped command for conversations.read by a member who works the conversation: a member of its inbox, its personal mailbox's owner, or for a shared mailbox one who manages inboxes (403 otherwise). The assignee must be an active member of the inbox or the personal mailbox's owner (400 ASSIGNEE_NOT_ALLOWED). Each change is kept in the history, audited as conversation.assigned and emits conversation-assigned. 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["assignConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a conversation open, pending or closed
+         * @description Workspace-scoped command for conversations.read by a member who works the conversation (403 otherwise). Audited as conversation.status-changed. New inbound mail reopens a pending or closed conversation. 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["setConversationStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an internal note, which is never sent
+         * @description Workspace-scoped command for conversations.read, on a conversation in the caller's scope. Plain text of 1 to 10,000 characters, visible to everyone who sees the conversation. A note has no send path (BR-COM-009). Requires the configured Origin and CSRF proof.
+         */
+        post: operations["addConversationNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/create-lead": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a lead from a conversation and link it
+         * @description Workspace-scoped command for conversations.read and leads.create (403 without), on a conversation in the caller's scope. The body is createLead's; the lead is created under every Leads rule as the caller, then linked, which takes the conversation out of the unmatched list. Audited as lead.created and conversation.linked. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createLeadFromConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links": {
         parameters: {
             query?: never;
@@ -5802,7 +5962,7 @@ export interface components {
             data: components["schemas"]["ExportJobView"];
         };
         /** @enum {string} */
-        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION";
+        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY";
         /** @description What the notification is about, as the caller may see it now; href is a path in the web app. */
         NotificationSubject: {
             /** @enum {string} */
@@ -6009,11 +6169,206 @@ export interface components {
             expectedVersion: number;
             channelAccountIds: string[];
         };
-        LinkConversationInput: {
+        /** @description The mailbox a conversation came through. */
+        ConversationAccountRef: {
+            /** Format: uuid */
+            id: string;
+            address: string;
+            /** @enum {string} */
+            kind: "PERSONAL" | "SHARED";
+        };
+        /** @description A linked record the reader can see, by name. */
+        ConversationRecordRef: {
             /** @enum {string} */
             recordType: "CONTACT" | "LEAD" | "COMPANY";
             /** Format: uuid */
             recordId: string;
+            name: string;
+        };
+        /** @description A conversation as a list shows it (BR-COM-006): only conversations in the reader's scope are listed. */
+        ConversationListItem: {
+            /** Format: uuid */
+            id: string;
+            subject: string;
+            /** @enum {string} */
+            status: "OPEN" | "PENDING" | "CLOSED";
+            /** @description False while it is in the unmatched list. */
+            matched: boolean;
+            /** Format: date-time */
+            lastMessageAt: string;
+            /** @description The start of the latest email's text; never a note. */
+            preview: string;
+            /** @description Who the conversation is with: the latest sender, or the first recipient of mail sent from Folio's side. */
+            correspondent: {
+                address: string;
+                name: string | null;
+            } | null;
+            inbox: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            account: components["schemas"]["ConversationAccountRef"];
+            assignee: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            /** @description Linked records the reader can see. */
+            links: components["schemas"]["ConversationRecordRef"][];
+        };
+        ConversationListResponse: {
+            data: components["schemas"]["ConversationListItem"][];
+            nextCursor: string | null;
+        };
+        /** @description How many open or pending conversations each view of the inbox holds, inside the reader's scope. */
+        ConversationCounts: {
+            mine: number;
+            unassigned: number;
+            unmatched: number;
+            open: number;
+        };
+        ConversationCountsResponse: {
+            data: components["schemas"]["ConversationCounts"];
+        };
+        ConversationParticipant: {
+            address: string;
+            name: string | null;
+            /** @enum {string} */
+            role: "FROM" | "TO" | "CC";
+        };
+        /** @description A link of the conversation; name is null for a record the reader cannot see. */
+        ConversationLinkDetail: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            recordType: "CONTACT" | "LEAD" | "COMPANY";
+            /** Format: uuid */
+            recordId: string;
+            /** @enum {string} */
+            origin: "AUTO" | "MANUAL";
+            name: string | null;
+        };
+        ConversationSuggestion: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        ConversationMemberRef: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        };
+        /** @description One change of the assignee; actor is null when the inbox's default strategy made it. */
+        ConversationAssignmentEntry: {
+            from: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            to: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            actor: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            at: string;
+        };
+        /** @description A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009). */
+        ConversationMessage: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            direction: "INBOUND" | "OUTBOUND";
+            /** @enum {string} */
+            visibility: "EXTERNAL" | "INTERNAL";
+            from: {
+                address: string;
+                name: string | null;
+            } | null;
+            author: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            to: string[];
+            cc: string[];
+            subject: string;
+            /** @description Plain text. */
+            text: string;
+            /** @description The text was cut at the stored limit. */
+            truncated: boolean;
+            /** Format: date-time */
+            sentAt: string;
+            /** @enum {string|null} */
+            status: "QUEUED" | "SENDING" | "SENT" | "DELIVERED" | "FAILED" | null;
+        };
+        /** @description One conversation with its latest messages and notes, oldest first. */
+        ConversationDetail: {
+            /** Format: uuid */
+            id: string;
+            subject: string;
+            /** @enum {string} */
+            status: "OPEN" | "PENDING" | "CLOSED";
+            matched: boolean;
+            /** Format: date-time */
+            lastMessageAt: string;
+            inbox: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            account: components["schemas"]["ConversationAccountRef"];
+            assignee: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            version: number;
+            /** @description Whether the reader may assign it and change its status (BR-COM-007). */
+            canWork: boolean;
+            participants: components["schemas"]["ConversationParticipant"][];
+            links: components["schemas"]["ConversationLinkDetail"][];
+            /** @description Companies whose domain is a participant's, not yet linked (BR-COM-005). */
+            suggestedCompanies: components["schemas"]["ConversationSuggestion"][];
+            /** @description Who may be assigned; empty unless canWork. */
+            assignees: components["schemas"]["ConversationMemberRef"][];
+            /** @description The latest 20 changes, newest first. */
+            history: components["schemas"]["ConversationAssignmentEntry"][];
+            /** @description The latest 50, oldest first. */
+            messages: components["schemas"]["ConversationMessage"][];
+            /** @description Pass as before to list earlier messages. */
+            messagesBefore: string | null;
+        };
+        ConversationResponse: {
+            data: components["schemas"]["ConversationDetail"];
+        };
+        ConversationMessagePage: {
+            /** @description Oldest first. */
+            data: components["schemas"]["ConversationMessage"][];
+            /** @description Pass as `before` for the messages before these. */
+            before: string | null;
+        };
+        AssignConversationInput: {
+            expectedVersion: number;
+            /** Format: uuid */
+            assigneeMembershipId: string | null;
+        };
+        SetConversationStatusInput: {
+            expectedVersion: number;
+            /** @enum {string} */
+            status: "OPEN" | "PENDING" | "CLOSED";
+        };
+        AddConversationNoteInput: {
+            body: string;
+        };
+        ConversationMessageResponse: {
+            data: components["schemas"]["ConversationMessage"];
         };
         /** @description A conversation's link to one record (BR-COM-005). AUTO links come from matching addresses; MANUAL ones from a member. */
         ConversationLinkView: {
@@ -6027,6 +6382,20 @@ export interface components {
             origin: "AUTO" | "MANUAL";
             /** Format: date-time */
             createdAt: string;
+        };
+        ConversationLead: {
+            /** Format: uuid */
+            leadId: string;
+            link: components["schemas"]["ConversationLinkView"];
+        };
+        ConversationLeadResponse: {
+            data: components["schemas"]["ConversationLead"];
+        };
+        LinkConversationInput: {
+            /** @enum {string} */
+            recordType: "CONTACT" | "LEAD" | "COMPANY";
+            /** Format: uuid */
+            recordId: string;
         };
         ConversationLinkResponse: {
             data: components["schemas"]["ConversationLinkView"];
@@ -14901,6 +15270,310 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listConversations: {
+        parameters: {
+            query?: {
+                inboxId?: string;
+                accountId?: string;
+                status?: string;
+                assignee?: string;
+                matched?: "true" | "false";
+                recordType?: "CONTACT" | "LEAD" | "COMPANY";
+                recordId?: string;
+                q?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    countConversations: {
+        parameters: {
+            query?: {
+                inboxId?: string;
+                accountId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationCountsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                conversationId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listConversationMessages: {
+        parameters: {
+            query: {
+                before: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                conversationId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationMessagePage"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    assignConversation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                conversationId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignConversationInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setConversationStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                conversationId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetConversationStatusInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    addConversationNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                conversationId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddConversationNoteInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationMessageResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createLeadFromConversation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                conversationId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLeadInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationLeadResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];

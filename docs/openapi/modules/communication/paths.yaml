@@ -663,3 +663,377 @@ conversationLink:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+conversations:
+  get:
+    tags: [communication]
+    operationId: listConversations
+    summary: "List the conversations the caller can see, newest activity first"
+    description: >-
+      Workspace-scoped read for conversations.read, inside the caller's conversation scope (BR-COM-006): their own mailbox, inboxes they belong to, shared mailboxes for those who manage inboxes, and conversations linked to a record they can see. status takes one status or several separated by commas. assignee is me, none or a member's ID. A record filter needs both recordType and recordId, and a record the caller can see (404 otherwise). q matches the subject and participants' addresses and names. Pages of 1 to 50 (25 by default) with a cursor bound to the filter.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: inboxId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: accountId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, pattern: "^(OPEN|PENDING|CLOSED)(,(OPEN|PENDING|CLOSED)){0,2}$"}
+      - name: assignee
+        in: query
+        required: false
+        schema: {type: string, maxLength: 36}
+      - name: matched
+        in: query
+        required: false
+        schema: {type: string, enum: ["true", "false"]}
+      - name: recordType
+        in: query
+        required: false
+        schema: {type: string, enum: [CONTACT, LEAD, COMPANY]}
+      - name: recordId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: q
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 100}
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 1024}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 50}
+    responses:
+      "200":
+        description: OK.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ConversationListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+conversationCounts:
+  get:
+    tags: [communication]
+    operationId: countConversations
+    summary: "Count the open and pending conversations of each inbox view"
+    description: >-
+      Workspace-scoped read for conversations.read: mine, unassigned, unmatched and all open or pending conversations inside the caller's conversation scope, for one inbox or mailbox or for all.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: inboxId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: accountId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+    responses:
+      "200":
+        description: OK.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ConversationCountsResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+conversation:
+  get:
+    tags: [communication]
+    operationId: getConversation
+    summary: "Read one conversation with its latest messages and notes"
+    description: >-
+      Workspace-scoped read for conversations.read. A conversation outside the caller's scope is 404. Includes participants, links (a record the caller cannot see is unnamed), company suggestions, who may be assigned, the latest assignment changes and the latest 50 messages and notes.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ConversationId"
+    responses:
+      "200":
+        description: OK.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ConversationResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+conversationMessages:
+  get:
+    tags: [communication]
+    operationId: listConversationMessages
+    summary: "List the messages and notes before a point, oldest first"
+    description: >-
+      Workspace-scoped read for conversations.read, on a conversation in the caller's scope. before is the cursor from the conversation or an earlier page; 50 a page.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ConversationId"
+      - name: before
+        in: query
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 1024}
+    responses:
+      "200":
+        description: OK.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ConversationMessagePage"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+conversationAssign:
+  post:
+    tags: [communication]
+    operationId: assignConversation
+    summary: "Assign a conversation to a member of its inbox, or to nobody"
+    description: >-
+      Workspace-scoped command for conversations.read by a member who works the conversation: a member of its inbox, its personal mailbox's owner, or for a shared mailbox one who manages inboxes (403 otherwise). The assignee must be an active member of the inbox or the personal mailbox's owner (400 ASSIGNEE_NOT_ALLOWED). Each change is kept in the history, audited as conversation.assigned and emits conversation-assigned. 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ConversationId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/AssignConversationInput"}
+    responses:
+      "200":
+        description: OK.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ConversationResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+conversationStatus:
+  post:
+    tags: [communication]
+    operationId: setConversationStatus
+    summary: "Mark a conversation open, pending or closed"
+    description: >-
+      Workspace-scoped command for conversations.read by a member who works the conversation (403 otherwise). Audited as conversation.status-changed. New inbound mail reopens a pending or closed conversation. 409 VERSION_CONFLICT. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ConversationId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SetConversationStatusInput"}
+    responses:
+      "200":
+        description: OK.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ConversationResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+conversationNotes:
+  post:
+    tags: [communication]
+    operationId: addConversationNote
+    summary: "Add an internal note, which is never sent"
+    description: >-
+      Workspace-scoped command for conversations.read, on a conversation in the caller's scope. Plain text of 1 to 10,000 characters, visible to everyone who sees the conversation. A note has no send path (BR-COM-009). Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ConversationId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/AddConversationNoteInput"}
+    responses:
+      "201":
+        description: Created.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ConversationMessageResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+conversationCreateLead:
+  post:
+    tags: [communication]
+    operationId: createLeadFromConversation
+    summary: "Create a lead from a conversation and link it"
+    description: >-
+      Workspace-scoped command for conversations.read and leads.create (403 without), on a conversation in the caller's scope. The body is createLead's; the lead is created under every Leads rule as the caller, then linked, which takes the conversation out of the unmatched list. Audited as lead.created and conversation.linked. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ConversationId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "../leads/schemas.yaml#/CreateLeadInput"}
+    responses:
+      "201":
+        description: Created.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ConversationLeadResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

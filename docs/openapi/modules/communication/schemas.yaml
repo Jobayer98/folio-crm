@@ -180,3 +180,237 @@ ConversationLinkResponse:
   required: [data]
   properties:
     data: {$ref: "#/ConversationLinkView"}
+ConversationAccountRef:
+  type: object
+  description: "The mailbox a conversation came through."
+  required: [id, address, kind]
+  properties:
+    id: {type: string, format: uuid}
+    address: {type: string, maxLength: 254}
+    kind: {type: string, enum: [PERSONAL, SHARED]}
+ConversationRecordRef:
+  type: object
+  description: "A linked record the reader can see, by name."
+  required: [recordType, recordId, name]
+  properties:
+    recordType: {type: string, enum: [CONTACT, LEAD, COMPANY]}
+    recordId: {type: string, format: uuid}
+    name: {type: string, maxLength: 500}
+ConversationListItem:
+  type: object
+  description: "A conversation as a list shows it (BR-COM-006): only conversations in the reader's scope are listed."
+  required: [id, subject, status, matched, lastMessageAt, preview, correspondent, inbox, account, assignee, links]
+  properties:
+    id: {type: string, format: uuid}
+    subject: {type: string, maxLength: 500}
+    status: {type: string, enum: [OPEN, PENDING, CLOSED]}
+    matched: {type: boolean, description: "False while it is in the unmatched list."}
+    lastMessageAt: {type: string, format: date-time}
+    preview: {type: string, maxLength: 200, description: "The start of the latest email's text; never a note."}
+    correspondent:
+      type: object
+      nullable: true
+      description: "Who the conversation is with: the latest sender, or the first recipient of mail sent from Folio's side."
+      required: [address, name]
+      properties:
+        address: {type: string, maxLength: 254}
+        name: {type: string, nullable: true, maxLength: 200}
+    inbox:
+      type: object
+      nullable: true
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, maxLength: 60}
+    account: {$ref: "#/ConversationAccountRef"}
+    assignee:
+      type: object
+      nullable: true
+      required: [membershipId, name]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string, maxLength: 200}
+    links: {type: array, items: {$ref: "#/ConversationRecordRef"}, description: "Linked records the reader can see."}
+ConversationListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data: {type: array, items: {$ref: "#/ConversationListItem"}}
+    nextCursor: {type: string, nullable: true}
+ConversationCounts:
+  type: object
+  description: "How many open or pending conversations each view of the inbox holds, inside the reader's scope."
+  required: [mine, unassigned, unmatched, open]
+  properties:
+    mine: {type: integer, minimum: 0}
+    unassigned: {type: integer, minimum: 0}
+    unmatched: {type: integer, minimum: 0}
+    open: {type: integer, minimum: 0}
+ConversationCountsResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/ConversationCounts"}
+ConversationMessage:
+  type: object
+  description: "A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009)."
+  required: [id, direction, visibility, from, author, to, cc, subject, text, truncated, sentAt, status]
+  properties:
+    id: {type: string, format: uuid}
+    direction: {type: string, enum: [INBOUND, OUTBOUND]}
+    visibility: {type: string, enum: [EXTERNAL, INTERNAL]}
+    from:
+      type: object
+      nullable: true
+      required: [address, name]
+      properties:
+        address: {type: string, maxLength: 254}
+        name: {type: string, nullable: true, maxLength: 200}
+    author:
+      type: object
+      nullable: true
+      required: [membershipId, name]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string, maxLength: 200}
+    to: {type: array, items: {type: string, maxLength: 254}, maxItems: 500}
+    cc: {type: array, items: {type: string, maxLength: 254}, maxItems: 500}
+    subject: {type: string, maxLength: 500}
+    text: {type: string, description: "Plain text."}
+    truncated: {type: boolean, description: "The text was cut at the stored limit."}
+    sentAt: {type: string, format: date-time}
+    status: {type: string, nullable: true, enum: [QUEUED, SENDING, SENT, DELIVERED, FAILED]}
+ConversationMessageResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/ConversationMessage"}
+ConversationMessagePage:
+  type: object
+  required: [data, before]
+  properties:
+    data: {type: array, items: {$ref: "#/ConversationMessage"}, description: "Oldest first."}
+    before: {type: string, nullable: true, description: "Pass as `before` for the messages before these."}
+ConversationParticipant:
+  type: object
+  required: [address, name, role]
+  properties:
+    address: {type: string, maxLength: 254}
+    name: {type: string, nullable: true, maxLength: 200}
+    role: {type: string, enum: [FROM, TO, CC]}
+ConversationLinkDetail:
+  type: object
+  description: "A link of the conversation; name is null for a record the reader cannot see."
+  required: [id, recordType, recordId, origin, name]
+  properties:
+    id: {type: string, format: uuid}
+    recordType: {type: string, enum: [CONTACT, LEAD, COMPANY]}
+    recordId: {type: string, format: uuid}
+    origin: {type: string, enum: [AUTO, MANUAL]}
+    name: {type: string, nullable: true, maxLength: 500}
+ConversationSuggestion:
+  type: object
+  required: [id, name]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, maxLength: 500}
+ConversationMemberRef:
+  type: object
+  required: [membershipId, name]
+  properties:
+    membershipId: {type: string, format: uuid}
+    name: {type: string, maxLength: 200}
+ConversationAssignmentEntry:
+  type: object
+  description: "One change of the assignee; actor is null when the inbox's default strategy made it."
+  required: [from, to, actor, at]
+  properties:
+    from:
+      type: object
+      nullable: true
+      required: [membershipId, name]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string, maxLength: 200}
+    to:
+      type: object
+      nullable: true
+      required: [membershipId, name]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string, maxLength: 200}
+    actor:
+      type: object
+      nullable: true
+      required: [membershipId, name]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string, maxLength: 200}
+    at: {type: string, format: date-time}
+ConversationDetail:
+  type: object
+  description: "One conversation with its latest messages and notes, oldest first."
+  required: [id, subject, status, matched, lastMessageAt, inbox, account, assignee, version, canWork, participants, links, suggestedCompanies, assignees, history, messages, messagesBefore]
+  properties:
+    id: {type: string, format: uuid}
+    subject: {type: string, maxLength: 500}
+    status: {type: string, enum: [OPEN, PENDING, CLOSED]}
+    matched: {type: boolean}
+    lastMessageAt: {type: string, format: date-time}
+    inbox:
+      type: object
+      nullable: true
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, maxLength: 60}
+    account: {$ref: "#/ConversationAccountRef"}
+    assignee:
+      type: object
+      nullable: true
+      required: [membershipId, name]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string, maxLength: 200}
+    version: {type: integer, minimum: 1, maximum: 2147483647}
+    canWork: {type: boolean, description: "Whether the reader may assign it and change its status (BR-COM-007)."}
+    participants: {type: array, items: {$ref: "#/ConversationParticipant"}}
+    links: {type: array, items: {$ref: "#/ConversationLinkDetail"}}
+    suggestedCompanies: {type: array, items: {$ref: "#/ConversationSuggestion"}, description: "Companies whose domain is a participant's, not yet linked (BR-COM-005)."}
+    assignees: {type: array, items: {$ref: "#/ConversationMemberRef"}, description: "Who may be assigned; empty unless canWork."}
+    history: {type: array, items: {$ref: "#/ConversationAssignmentEntry"}, description: "The latest 20 changes, newest first."}
+    messages: {type: array, items: {$ref: "#/ConversationMessage"}, description: "The latest 50, oldest first."}
+    messagesBefore: {type: string, nullable: true, description: "Pass as before to list earlier messages."}
+ConversationResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/ConversationDetail"}
+AssignConversationInput:
+  type: object
+  required: [expectedVersion, assigneeMembershipId]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    assigneeMembershipId: {type: string, format: uuid, nullable: true}
+SetConversationStatusInput:
+  type: object
+  required: [expectedVersion, status]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    status: {type: string, enum: [OPEN, PENDING, CLOSED]}
+AddConversationNoteInput:
+  type: object
+  required: [body]
+  properties:
+    body: {type: string, minLength: 1, maxLength: 10000}
+ConversationLead:
+  type: object
+  required: [leadId, link]
+  properties:
+    leadId: {type: string, format: uuid}
+    link: {$ref: "#/ConversationLinkView"}
+ConversationLeadResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/ConversationLead"}

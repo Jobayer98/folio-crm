@@ -364,6 +364,22 @@ paths:
     $ref: "./modules/communication/paths.yaml#/inboxMembers"
   "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/channels":
     $ref: "./modules/communication/paths.yaml#/inboxChannels"
+  "/api/v1/workspaces/{workspaceId}/conversations":
+    $ref: "./modules/communication/paths.yaml#/conversations"
+  "/api/v1/workspaces/{workspaceId}/conversations/counts":
+    $ref: "./modules/communication/paths.yaml#/conversationCounts"
+  "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}":
+    $ref: "./modules/communication/paths.yaml#/conversation"
+  "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/messages":
+    $ref: "./modules/communication/paths.yaml#/conversationMessages"
+  "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/assign":
+    $ref: "./modules/communication/paths.yaml#/conversationAssign"
+  "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/status":
+    $ref: "./modules/communication/paths.yaml#/conversationStatus"
+  "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/notes":
+    $ref: "./modules/communication/paths.yaml#/conversationNotes"
+  "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/create-lead":
+    $ref: "./modules/communication/paths.yaml#/conversationCreateLead"
   "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links":
     $ref: "./modules/communication/paths.yaml#/conversationLinks"
   "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links/{linkId}":
