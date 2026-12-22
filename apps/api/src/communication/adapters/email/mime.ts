@@ -1,0 +1,167 @@
+import type { MailAddress, OutboundMail } from "../../adapters.js";
+
+/** One line without control characters: nothing in a value can start another header. */
+const line = (value: string) => value.replace(/[\p{Cc}\p{Cs}]+/gu, " ").trim();
+
+/** RFC 2047: text beyond ASCII as base64 words of at most 75 characters, cut between code points. */
+export function encodeWords(value: string): string {
+  const text = line(value);
+  if (/^[\x20-\x7e]*$/.test(text) && !text.includes("=?")) return text;
+  const words: string[] = [];
+  let chunk = "";
+  for (const char of text) {
+    if (Buffer.byteLength(chunk + char) > 45) {
+      words.push(chunk);
+      chunk = "";
+    }
+    chunk += char;
+  }
+  words.push(chunk);
+  return words.map((word) => `=?UTF-8?B?${Buffer.from(word).toString("base64")}?=`).join("\r\n ");
+}
+
+function mailbox({ address, name }: MailAddress): string {
+  const label = name ? line(name) : "";
+  if (!label) return address;
+  return /^[\x20-\x7e]*$/.test(label) ? `"${label.replace(/["\\]/g, "\\$&")}" <${address}>` : `${encodeWords(label)} <${address}>`;
+}
+
+/** An email as RFC 5322 text: plain UTF-8, base64, with the Message-ID Folio chose. */
+export function rfcMessage(mail: OutboundMail, date = new Date()): Buffer {
+  const id = (value: string) => `<${line(value).replace(/[<>\s]/g, "")}>`;
+  const headers = [
+    `From: ${mailbox(mail.from)}`,
+    `To: ${mail.to.map(line).join(",\r\n ")}`,
+    ...(mail.cc.length ? [`Cc: ${mail.cc.map(line).join(",\r\n ")}`] : []),
+    `Subject: ${encodeWords(mail.subject)}`,
+    `Message-ID: ${id(mail.rfcMessageId)}`,
+    ...(mail.inReplyTo ? [`In-Reply-To: ${id(mail.inReplyTo)}`] : []),
+    ...(mail.references?.length ? [`References: ${mail.references.map(id).join("\r\n ")}`] : []),
+    `Date: ${date.toUTCString().replace("GMT", "+0000")}`,
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+  ];
+  const body = Buffer.from(mail.text.replace(/\r?\n/g, "\r\n")).toString("base64").replace(/.{76}/g, "$&\r\n");
+  return Buffer.from(`${headers.join("\r\n")}\r\n\r\n${body}\r\n`);
+}
+
+/** Bytes as text: UTF-8 when they are valid UTF-8, else the declared charset, else UTF-8 with replacements. */
+export function decodeText(bytes: Buffer, charset?: string): string {
+  for (const label of ["utf-8", charset]) {
+    if (!label) continue;
+    try {
+      return new TextDecoder(label, { fatal: true }).decode(bytes);
+    } catch {
+      // Not valid in this charset, or a charset the platform does not know: try the next.
+    }
+  }
+  return bytes.toString("utf8");
+}
+
+/** RFC 2047 words in a header back to text; anything else stays as it is. */
+export function decodeWords(value: string): string {
+  return value
+    .replace(/(\?=)\s+(=\?)/g, "$1$2")
+    .replace(/=\?([\w-]{1,40})\?([bq])\?([^?\s]*)\?=/gi, (_, charset: string, encoding: string, data: string) => {
+      const bytes =
+        encoding.toLowerCase() === "b"
+          ? Buffer.from(data, "base64")
+          : Buffer.from(data.replace(/_/g, " ").replace(/=([0-9a-f]{2})/gi, (__, hex: string) => String.fromCharCode(Number.parseInt(hex, 16))), "latin1");
+      return decodeText(bytes, charset);
+    });
+}
+
+/** The addresses of a header such as `"Tanaka, Mei" <mei@x.test>, ops@x.test`. Quotes and comments keep their commas. */
+export function parseAddresses(header: string | undefined): MailAddress[] {
+  const parts: string[] = [];
+  let part = "";
+  let quoted = false;
+  let depth = 0;
+  const value = header ?? "";
+  for (let i = 0; i < value.length; i += 1) {
+    const char = value[i] as string;
+    if (quoted && char === "\\") {
+      part += value[i + 1] ?? "";
+      i += 1;
+      continue;
+    }
+    if (char === '"' && depth === 0) quoted = !quoted;
+    else if (!quoted && char === "(") depth += 1;
+    else if (!quoted && char === ")" && depth > 0) depth -= 1;
+    else if (!quoted && depth === 0 && (char === "," || char === ";")) {
+      parts.push(part);
+      part = "";
+    } else if (depth === 0) part += char;
+  }
+  parts.push(part);
+  return parts.flatMap((entry): MailAddress[] => {
+    const angle = entry.lastIndexOf("<");
+    const end = entry.indexOf(">", angle);
+    if (angle >= 0 && end > angle) {
+      const name = decodeWords(entry.slice(0, angle).trim());
+      return [{ address: entry.slice(angle + 1, end).trim().toLowerCase(), ...(name ? { name } : {}) }];
+    }
+    // A group's label ("Team: a@x.test") is not part of the address.
+    const address = entry.slice(entry.lastIndexOf(":") + 1).trim().toLowerCase();
+    return address.includes("@") ? [{ address }] : [];
+  });
+}
+
+const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const HTML_CHARS = 1_000_000;
+/** Elements whose content is not text to read. */
+const HIDDEN = new Set(["style", "script", "head", "title"]);
+const BREAKS = new Set(["br", "/p", "/div", "/tr", "/h1", "/h2", "/h3", "/h4", "/h5", "/h6", "/li", "/table", "/blockquote"]);
+
+function entity(whole: string, decimal?: string, hex?: string, name?: string): string {
+  if (name) return entities[name.toLowerCase()] ?? whole;
+  const point = decimal ? Number(decimal) : Number.parseInt(hex ?? "", 16);
+  return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff) ? String.fromCodePoint(point) : "";
+}
+
+/**
+ * Readable text for an email that has only HTML. It is for reading and search: the result is always treated as plain
+ * text, never as markup. The input is hostile, so it is read once from start to end: no expression looks back over it.
+ */
+export function textOfHtml(html: string): string {
+  const source = html.slice(0, HTML_CHARS);
+  // Only ASCII letters change, so positions in both strings stay the same.
+  const lower = source.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+  const out: string[] = [];
+  let i = 0;
+  while (i < source.length) {
+    const open = source.indexOf("<", i);
+    out.push(source.slice(i, open < 0 ? undefined : open).replace(/\s+/g, " "));
+    if (open < 0) break;
+    if (lower.startsWith("<!--", open)) {
+      const end = lower.indexOf("-->", open + 4);
+      if (end < 0) break;
+      i = end + 3;
+      continue;
+    }
+    const name = /^\/?[a-z][a-z0-9]{0,20}/.exec(lower.slice(open + 1, open + 24))?.[0];
+    if (!name && lower[open + 1] !== "!" && lower[open + 1] !== "?") {
+      out.push("<");
+      i = open + 1;
+      continue;
+    }
+    const close = source.indexOf(">", open);
+    if (close < 0) break;
+    i = close + 1;
+    if (name && HIDDEN.has(name)) {
+      const end = lower.indexOf(`</${name}`, i);
+      if (end < 0) break;
+      i = end;
+    } else if (name && BREAKS.has(name)) out.push("\n");
+    else if (name === "li") out.push("- ");
+  }
+  return out
+    .join("")
+    .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]{2,8}));/gi, entity)
+    .split("\n")
+    .map((text) => text.replace(/[ \t]+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
