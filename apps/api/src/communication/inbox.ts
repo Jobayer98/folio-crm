@@ -15,14 +15,15 @@ import {
   messages,
 } from "@folio/database/schema/communication";
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, desc, eq, exists, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, getTableColumns, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { assertVisible as assertCustomersVisible, companyIdsByDomain, summaries as customerSummaries } from "../customers/public.js";
 import { Leads, assertVisible as assertLeadsVisible, summaries as leadSummaries } from "../leads/public.js";
-import { Database, apiError, type Transaction } from "../platform/public.js";
+import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, isAdministrator, type ActorContext } from "../tenancy/public.js";
 import { assignableMembers, assignmentHistory, recordAssignment } from "./assignment.js";
 import { ConversationAudience } from "./audience.js";
+import { REMOTE_IMAGE, emailDocument } from "./html.js";
 import { before, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { type ScopedConversation, conversationScope, visibleConversation, worksOn } from "./scope.js";
 import type {
@@ -70,7 +71,14 @@ const rowColumns = {
   version: conversations.version,
 };
 
-type MessageRow = typeof messages.$inferSelect;
+const { bodyHtml, ...plainColumns } = getTableColumns(messages);
+/** A message without its HTML, which can be large: a thread only needs to know that there is some. */
+export const messageColumns = {
+  ...plainColumns,
+  hasHtml: sql<boolean>`${bodyHtml} is not null`,
+  remoteImages: sql<boolean>`coalesce(position(${REMOTE_IMAGE} in ${bodyHtml}) > 0, false)`,
+};
+type MessageRow = Omit<typeof messages.$inferSelect, "bodyHtml"> & { hasHtml: boolean; remoteImages: boolean };
 /** A failed send can be tried again by its author or an Owner or Admin; one that bounced reached the provider already. */
 export const mayRetry = (actor: ActorContext, row: Pick<MessageRow, "status" | "failureCode" | "authorMembershipId">) =>
   row.status === "FAILED" && row.failureCode !== "BOUNCED" && (row.authorMembershipId === actor.membershipId || isAdministrator(actor));
@@ -86,6 +94,8 @@ export const messageView = (actor: ActorContext, row: MessageRow, names: Names):
   subject: row.subject,
   text: row.bodyText,
   truncated: row.truncated,
+  hasHtml: row.hasHtml,
+  remoteImages: row.remoteImages,
   sentAt: iso(row.sentAt),
   status: row.status,
   failureCode: row.failureCode,
@@ -183,6 +193,20 @@ export class Conversations {
     return { data: loaded.rows.map((row) => messageView(actor, row, names)), before: loaded.before };
   }
 
+  /** `getMessageBody` (BR-COM-012): an email's cleaned HTML as a document for a sandboxed frame. 404 when it has none. */
+  async body(actor: ActorContext, messageId: string, images: boolean) {
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const [row] = await tx
+        .select({ conversationId: messages.conversationId, html: messages.bodyHtml })
+        .from(messages)
+        .where(and(eq(messages.workspaceId, actor.workspaceId), eq(messages.id, messageId)));
+      if (!row) throw notFound();
+      await visibleConversation(tx, actor, row.conversationId);
+      if (!row.html) throw notFound();
+      return emailDocument(row.html, images);
+    });
+  }
+
   /** `assignConversation` (BR-COM-007). */
   async assign(actor: ActorContext, conversationId: string, input: AssignConversationInput) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
@@ -248,7 +272,7 @@ export class Conversations {
           bodyText: input.body,
           authorMembershipId: actor.membershipId,
         })
-        .returning();
+        .returning(messageColumns);
       if (!note) throw new Error("A note insert returns its row.");
       await this.audience.announce(tx, actor.workspaceId, [conversationId]);
       return note;
@@ -462,7 +486,7 @@ export class Conversations {
   /** Up to 50 messages and notes before `position` (the latest without one), returned oldest first. */
   private async messagePage(tx: Transaction, actor: ActorContext, conversationId: string, position: { at: string; id: string } | null) {
     const rows = await tx
-      .select({ row: messages, position: microseconds(messages.sentAt) })
+      .select({ ...messageColumns, position: microseconds(messages.sentAt) })
       .from(messages)
       .where(
         and(
@@ -476,9 +500,9 @@ export class Conversations {
     const shown = rows.slice(0, MESSAGES);
     const oldest = shown.at(-1);
     return {
-      rows: shown.map((entry) => entry.row).reverse(),
-      before: rows.length > MESSAGES && oldest ? encodeCursor(actor.workspaceId, `messages:${conversationId}`, { at: oldest.position, id: oldest.row.id }) : null,
-      memberIds: shown.flatMap((entry) => entry.row.authorMembershipId ?? []),
+      rows: shown.map(({ position: _position, ...row }) => row).reverse(),
+      before: rows.length > MESSAGES && oldest ? encodeCursor(actor.workspaceId, `messages:${conversationId}`, { at: oldest.position, id: oldest.id }) : null,
+      memberIds: shown.flatMap((row) => row.authorMembershipId ?? []),
     };
   }
 

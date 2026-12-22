@@ -29773,6 +29773,124 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/messages/{messageId}/body": {
+      "get": {
+        "operationId": "getMessageBody",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "messageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "images",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "show"
+              ]
+            },
+            "description": "show: load remote images, which tells their senders that the email was opened."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document. Its Content-Security-Policy runs no script.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "summary": "Read an email's sanitized HTML as a document for a sandboxed frame",
+        "tags": [
+          "communication"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links": {
       "post": {
         "operationId": "linkConversation",
@@ -39646,6 +39764,14 @@
             "type": "boolean",
             "description": "The text was cut at the stored limit."
           },
+          "hasHtml": {
+            "type": "boolean",
+            "description": "getMessageBody shows this email's own layout."
+          },
+          "remoteImages": {
+            "type": "boolean",
+            "description": "The layout has remote images, hidden until the reader asks for them (BR-COM-012)."
+          },
           "sentAt": {
             "type": "string",
             "format": "date-time"
@@ -39683,6 +39809,8 @@
           "subject",
           "text",
           "truncated",
+          "hasHtml",
+          "remoteImages",
           "sentAt",
           "status",
           "failureCode",

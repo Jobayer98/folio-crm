@@ -195,6 +195,8 @@ export class ConversationMessage {
   @ApiProperty({ type: String, maxLength: 500 }) subject!: string;
   @ApiProperty({ type: String, description: "Plain text." }) text!: string;
   @ApiProperty({ type: Boolean, description: "The text was cut at the stored limit." }) truncated!: boolean;
+  @ApiProperty({ type: Boolean, description: "getMessageBody shows this email's own layout." }) hasHtml!: boolean;
+  @ApiProperty({ type: Boolean, description: "The layout has remote images, hidden until the reader asks for them (BR-COM-012)." }) remoteImages!: boolean;
   @ApiProperty({ type: String, format: "date-time" }) sentAt!: string;
   @ApiProperty({ type: String, nullable: true, enum: ["QUEUED", "SENDING", "SENT", "DELIVERED", "FAILED"] }) status!: string | null;
   @ApiProperty({ type: String, nullable: true, maxLength: 60, description: "Why the latest attempt to send it failed." }) failureCode!: string | null;

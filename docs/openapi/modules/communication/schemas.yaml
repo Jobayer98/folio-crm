@@ -254,7 +254,7 @@ ConversationCountsResponse:
 ConversationMessage:
   type: object
   description: "A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009)."
-  required: [id, direction, visibility, from, author, to, cc, subject, text, truncated, sentAt, status, failureCode, canRetry]
+  required: [id, direction, visibility, from, author, to, cc, subject, text, truncated, hasHtml, remoteImages, sentAt, status, failureCode, canRetry]
   properties:
     id: {type: string, format: uuid}
     direction: {type: string, enum: [INBOUND, OUTBOUND]}
@@ -278,6 +278,8 @@ ConversationMessage:
     subject: {type: string, maxLength: 500}
     text: {type: string, description: "Plain text."}
     truncated: {type: boolean, description: "The text was cut at the stored limit."}
+    hasHtml: {type: boolean, description: "getMessageBody shows this email's own layout."}
+    remoteImages: {type: boolean, description: "The layout has remote images, hidden until the reader asks for them (BR-COM-012)."}
     sentAt: {type: string, format: date-time}
     status: {type: string, nullable: true, enum: [QUEUED, SENDING, SENT, DELIVERED, FAILED]}
     failureCode: {type: string, nullable: true, maxLength: 60, description: "Why the latest attempt to send it failed."}

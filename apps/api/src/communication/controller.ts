@@ -7,6 +7,7 @@ import {
   countConversationsQuery,
   listConversationMessagesQuery,
   listConversationsQuery,
+  messageBodyQuery,
   setConversationStatusInput,
   createInboxInput,
   linkConversationInput,
@@ -470,5 +471,32 @@ export class ConversationsController {
     const input = createLeadInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
     return this.conversations.createLead(actorOf(req), conversationId, input.data);
+  }
+}
+
+/** An email's own layout, for a sandboxed frame (BR-COM-012). */
+@ApiTags("communication")
+@Controller("api/v1/workspaces/:workspaceId/messages")
+export class MessageBodyController {
+  constructor(@Inject(Conversations) private readonly conversations: Conversations) {}
+
+  @Get(":messageId/body")
+  @RequirePermission("conversations.read")
+  @readOperation()
+  @ApiQuery({ name: "images", required: false, schema: { type: "string", enum: ["show"] }, description: "show: load remote images, which tells their senders that the email was opened." })
+  @uuidParam("messageId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getMessageBody", summary: "Read an email's sanitized HTML as a document for a sandboxed frame" })
+  @ApiOkResponse({ description: "The document. Its Content-Security-Policy runs no script.", content: { "text/html": { schema: { type: "string" } } } })
+  @errors(400, 401, 403, 404, 429, 503)
+  async body(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<string> {
+    const messageId = pathId(req, "messageId", "message");
+    const query = messageBodyQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    const { body, policy } = await this.conversations.body(actorOf(req), messageId, query.data.images === "show");
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Content-Security-Policy", policy);
+    res.setHeader("Referrer-Policy", "no-referrer");
+    return body;
   }
 }

@@ -3516,6 +3516,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/messages/{messageId}/body": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an email's sanitized HTML as a document for a sandboxed frame
+         * @description Workspace-scoped read for conversations.read, on an email in a conversation the caller sees (BR-COM-012). The HTML was cleaned when it was stored; the response's Content-Security-Policy runs no script, sends no form and loads remote images only with images=show. 404 when the email has no HTML.
+         */
+        get: operations["getMessageBody"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/messages/{messageId}/retry": {
         parameters: {
             query?: never;
@@ -6386,6 +6406,10 @@ export interface components {
             text: string;
             /** @description The text was cut at the stored limit. */
             truncated: boolean;
+            /** @description getMessageBody shows this email's own layout. */
+            hasHtml: boolean;
+            /** @description The layout has remote images, hidden until the reader asks for them (BR-COM-012). */
+            remoteImages: boolean;
             /** Format: date-time */
             sentAt: string;
             /** @enum {string|null} */
@@ -15992,6 +16016,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getMessageBody: {
+        parameters: {
+            query?: {
+                /** @description show: load remote images, which tells their senders that the email was opened. */
+                images?: "show";
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document. Its Content-Security-Policy runs no script. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Security-Policy"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];

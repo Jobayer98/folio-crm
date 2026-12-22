@@ -386,6 +386,8 @@ paths:
     $ref: "./modules/communication/paths.yaml#/conversationLinks"
   "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links/{linkId}":
     $ref: "./modules/communication/paths.yaml#/conversationLink"
+  "/api/v1/workspaces/{workspaceId}/messages/{messageId}/body":
+    $ref: "./modules/communication/paths.yaml#/messageBody"
   "/api/v1/workspaces/{workspaceId}/messages/{messageId}/retry":
     $ref: "./modules/communication/paths.yaml#/messageRetry"
   "/api/v1/workspaces/{workspaceId}/message-templates":

@@ -21,7 +21,7 @@ import { MemberDirectory, can, memberActor, type ActorContext } from "../tenancy
 import { MailboxAdapters, SendRefused, type OutboundMail } from "./adapters.js";
 import { recordAssignment } from "./assignment.js";
 import { ConversationAudience } from "./audience.js";
-import { mayRetry, messageView } from "./inbox.js";
+import { mayRetry, messageColumns, messageView } from "./inbox.js";
 import { visibleConversation } from "./scope.js";
 import type { QueuedEmail, SendingAccount } from "./types.js";
 
@@ -232,7 +232,7 @@ export class Sending implements OnModuleInit {
 
   private async answer(actor: ActorContext, sent: { conversationId: string; messageId: string }): Promise<{ data: QueuedEmail }> {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const [found] = await tx.select().from(messages).where(and(eq(messages.workspaceId, actor.workspaceId), eq(messages.id, sent.messageId)));
+      const [found] = await tx.select(messageColumns).from(messages).where(and(eq(messages.workspaceId, actor.workspaceId), eq(messages.id, sent.messageId)));
       return found;
     });
     if (!row) throw notFound();

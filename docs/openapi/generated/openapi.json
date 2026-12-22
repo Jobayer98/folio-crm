@@ -18815,6 +18815,89 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/messages/{messageId}/body": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "getMessageBody",
+        "summary": "Read an email's sanitized HTML as a document for a sandboxed frame",
+        "description": "Workspace-scoped read for conversations.read, on an email in a conversation the caller sees (BR-COM-012). The HTML was cleaned when it was stored; the response's Content-Security-Policy runs no script, sends no form and loads remote images only with images=show. 404 when the email has no HTML.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/MessageId"
+          },
+          {
+            "name": "images",
+            "in": "query",
+            "required": false,
+            "description": "show: load remote images, which tells their senders that the email was opened.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "show"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document. Its Content-Security-Policy runs no script.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "Content-Security-Policy": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/messages/{messageId}/retry": {
       "post": {
         "tags": [
@@ -29431,6 +29514,8 @@
           "subject",
           "text",
           "truncated",
+          "hasHtml",
+          "remoteImages",
           "sentAt",
           "status",
           "failureCode",
@@ -29519,6 +29604,14 @@
           "truncated": {
             "type": "boolean",
             "description": "The text was cut at the stored limit."
+          },
+          "hasHtml": {
+            "type": "boolean",
+            "description": "getMessageBody shows this email's own layout."
+          },
+          "remoteImages": {
+            "type": "boolean",
+            "description": "The layout has remote images, hidden until the reader asks for them (BR-COM-012)."
           },
           "sentAt": {
             "type": "string",

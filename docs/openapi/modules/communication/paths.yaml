@@ -1405,3 +1405,48 @@ messageTemplateRender:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+
+messageBody:
+  get:
+    tags: [communication]
+    operationId: getMessageBody
+    summary: "Read an email's sanitized HTML as a document for a sandboxed frame"
+    description: >-
+      Workspace-scoped read for conversations.read, on an email in a conversation the caller sees (BR-COM-012). The HTML
+      was cleaned when it was stored; the response's Content-Security-Policy runs no script, sends no form and loads
+      remote images only with images=show. 404 when the email has no HTML.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/MessageId"
+      - name: images
+        in: query
+        required: false
+        description: "show: load remote images, which tells their senders that the email was opened."
+        schema: {type: string, enum: [show]}
+    responses:
+      "200":
+        description: "The document. Its Content-Security-Policy runs no script."
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Content-Security-Policy:
+            schema: {type: string}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          text/html:
+            schema: {type: string}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

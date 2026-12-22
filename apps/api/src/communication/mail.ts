@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import {
   channelAccounts as accounts,
   conversationLinks as links,
@@ -14,6 +15,7 @@ import { InboundRejected, type InboundDelivery, type Transaction } from "../plat
 import type { MailAddress, MailboxMessage } from "./adapters.js";
 import { assignNew } from "./assignment.js";
 import { messageReceived } from "./events.js";
+import { cleanHtml } from "./html.js";
 
 /** The inbound ledger's source for mailbox messages; each row is one message of one account. */
 export const MAIL_SOURCE = "communication.mail";
@@ -31,7 +33,11 @@ const ADDRESS = /^[^@\s]{1,64}@[^@\s]{1,252}$/;
 /** Control characters and lone surrogates, except tab and line breaks. */
 const CONTROL = /(?![\t\n\r])[\p{Cc}\p{Cs}]/gu;
 
-/** A message as Folio keeps it: bounded, addresses lower case, no HTML until it can be sanitized. */
+/** HTML compresses well: a cleaned body of 1 MiB usually fits one ledger row this way. */
+const packed = (html: string) => brotliCompressSync(html, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).toString("base64");
+const unpacked = (value: string) => brotliDecompressSync(Buffer.from(value, "base64"), { maxOutputLength: 1_048_576 }).toString("utf8");
+
+/** A message as Folio keeps it: bounded, addresses lower case, HTML cleaned. */
 export interface NormalizedMail {
   externalId: string;
   threadId: string | null;
@@ -45,6 +51,8 @@ export interface NormalizedMail {
   sentAt: string;
   text: string;
   truncated: boolean;
+  /** The cleaned HTML, compressed, in base64. Uncleaned HTML never reaches the database, not even the ledger. */
+  html?: string;
   sent: boolean;
 }
 
@@ -84,6 +92,7 @@ export function normalizeMail(message: MailboxMessage): NormalizedMail | null {
   // A cut inside a multi-byte character leaves a replacement character at the end.
   if (Buffer.byteLength(text) > TEXT_BYTES) kept = kept.replace(/\uFFFD$/, "");
   const threadId = message.threadId ? clip(message.threadId, 255) : "";
+  const html = message.html ? cleanHtml(message.html.replace(CONTROL, "")) : null;
   return {
     externalId,
     threadId: threadId === "" ? null : threadId,
@@ -97,6 +106,7 @@ export function normalizeMail(message: MailboxMessage): NormalizedMail | null {
     sentAt: sentAt.toISOString(),
     text: kept,
     truncated: Buffer.byteLength(text) > TEXT_BYTES,
+    ...(html ? { html: packed(html) } : {}),
     sent: message.sent,
   };
 }
@@ -119,13 +129,18 @@ function largest(count: number, fits: (n: number) => boolean) {
 
 /**
  * The ledger row's body for a kept message. JSON escaping and long recipient lists can pass the ledger's 256 KiB even
- * within the field bounds: then the text is cut first, and only if that is not enough are the recipients' names, then
+ * within the field bounds: then the HTML goes first, since the text says the same, then the text is cut, and only if
+ * that is not enough are the recipients' names, then
  * the recipients that do not fit, dropped. One message can never stop a mailbox's sync. Without text and recipients,
  * the remaining bounded fields always fit.
  */
 export function mailPayload(mail: NormalizedMail): Buffer {
   const whole = encoded(mail);
   if (whole.length <= PAYLOAD_BYTES) return whole;
+  if (mail.html) {
+    const { html: _dropped, ...rest } = mail;
+    return mailPayload(rest);
+  }
   const chars = Array.from(mail.text);
   const withText = (base: NormalizedMail, n: number) => ({ ...base, text: chars.slice(0, n).join(""), truncated: mail.truncated || n < chars.length });
   const fits = (base: NormalizedMail) => encoded(withText(base, 0)).length <= PAYLOAD_BYTES;
@@ -342,6 +357,7 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
     sentAt,
     subject: mail.subject,
     bodyText: mail.text,
+    bodyHtml: mail.html ? unpacked(mail.html) : null,
     truncated: mail.truncated,
   }).returning({ id: messages.id });
   if (!message) throw new Error("A message insert returns its row.");

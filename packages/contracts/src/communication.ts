@@ -245,3 +245,6 @@ export const renderTemplateInput = z.strictObject({
   companyId: id("Choose a company.").optional(),
 });
 export type RenderTemplateInput = z.infer<typeof renderTemplateInput>;
+
+/** `getMessageBody`: remote images only when asked for. */
+export const messageBodyQuery = z.strictObject({ images: z.literal("show", "Use show.").optional() });
