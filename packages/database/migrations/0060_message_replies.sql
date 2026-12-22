@@ -1,0 +1,1 @@
+CREATE INDEX "messages_in_reply_to" ON "messages" USING btree ("workspace_id","channel_account_id","in_reply_to") WHERE "messages"."in_reply_to" is not null;

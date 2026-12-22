@@ -182,7 +182,7 @@ test("TC-COM-002 inbound mail", async (t) => {
   const processLedger = async () => {
     const { rows } = await admin.query(
       `select id, workspace_id from outbox_events o where type = 'platform.inbound-received'
-         and not exists (select 1 from processed_events p where p.event_id = o.id and p.handler = 'platform.inbound-process')`,
+         and not exists (select 1 from processed_events p where p.event_id = o.id and p.handler = 'platform.inbound-process') order by occurred_at, id`,
     );
     for (const row of rows) await consumer.consume({ eventId: row.id, handler: "platform.inbound-process", workspaceId: row.workspace_id });
   };
@@ -332,6 +332,24 @@ test("TC-COM-002 inbound mail", async (t) => {
     await run(personal);
     const personalOnes = await conversationsOf(personal);
     assert.ok(personalOnes.every((row) => row.id !== threaded.id));
+  });
+
+  await t.test("AC-COM-006: a thread stays one conversation when its messages are processed together or backwards", async () => {
+    const pending = async () => (await admin.query("select id, workspace_id from outbox_events o where type = 'platform.inbound-received' and not exists (select 1 from processed_events p where p.event_id = o.id) order by occurred_at, id")).rows;
+    const handle = (row) => consumer.consume({ eventId: row.id, handler: "platform.inbound-process", workspaceId: row.workspace_id });
+    const to = [{ address: "sales@lanternbay.test" }];
+    const ofThread = async (mails) => (await admin.query("select distinct conversation_id from messages where external_message_id = any($1)", [mails.map((entry) => entry.externalId)])).rows.length;
+    const together = Array.from({ length: 6 }, () => mail({ from: { address: "jo@known.test" }, to, threadId: "t-together" }));
+    box("sales@lanternbay.test").push(...together);
+    await sync.sync({ workspaceId: ws.id, accountId: shared.id });
+    await Promise.all((await pending()).map(handle));
+    assert.equal(await ofThread(together), 1, "at once");
+    const question = mail({ from: { address: "jo@known.test" }, to });
+    const answer = mail({ from: { address: "jo@known.test" }, to, inReplyTo: question.rfcMessageId });
+    box("sales@lanternbay.test").push(question, answer);
+    await sync.sync({ workspaceId: ws.id, accountId: shared.id });
+    for (const row of (await pending()).reverse()) await handle(row);
+    assert.equal(await ofThread([question, answer]), 1, "the answer first");
   });
 
   await t.test("AC-COM-007: matched people are linked; a company by domain is only suggested; manual links need sight of both", async () => {

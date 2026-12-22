@@ -176,7 +176,7 @@ interface Resolution {
 /**
  * BR-COM-003 and 004: who the message is with, among active contacts and leads (IDs only, regardless of visibility),
  * and which stored conversation of the account it continues: by `In-Reply-To` or `References`, then the provider's
- * thread ID.
+ * thread ID, then a stored reply to it, since messages are not always processed in the order they were written.
  */
 async function resolve(tx: Transaction, account: MailAccount, mail: NormalizedMail): Promise<Resolution> {
   const people = externalAddresses(account, mail);
@@ -207,6 +207,15 @@ async function resolve(tx: Transaction, account: MailAccount, mail: NormalizedMa
       .orderBy(desc(conversations.lastMessageAt))
       .limit(1);
     conversationId = thread?.id ?? null;
+  }
+  if (!conversationId && mail.rfcMessageId) {
+    const [answer] = await tx
+      .select({ conversationId: messages.conversationId })
+      .from(messages)
+      .where(and(eq(messages.workspaceId, account.workspaceId), eq(messages.channelAccountId, account.id), eq(messages.inReplyTo, mail.rfcMessageId)))
+      .orderBy(messages.sentAt)
+      .limit(1);
+    conversationId = answer?.conversationId ?? null;
   }
   return { contacts: [...new Set(contacts.map((row) => row.id))], leads: [...new Set(leads.map((row) => row.id))], conversationId };
 }
@@ -274,6 +283,8 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
   if (!account) throw new InboundRejected("ACCOUNT_NOT_FOUND", { discardPayload: true });
   if (account.status === "DISCONNECTED") throw new InboundRejected("ACCOUNT_DISCONNECTED", { discardPayload: true });
   const mail = JSON.parse(delivery.payload.toString("utf8")) as NormalizedMail;
+  // One message of a mailbox at a time: two of a new thread stored together would each start a conversation.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`communication.mail:${account.id}`}, 0))`);
   if (await stored(tx, account, mail.externalId)) return undefined;
   if (await adopted(tx, account, mail)) return undefined;
   const found = await resolve(tx, account, mail);

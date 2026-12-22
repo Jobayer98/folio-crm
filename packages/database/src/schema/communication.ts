@@ -368,6 +368,7 @@ export const messages = pgTable(
     ),
     uniqueIndex("messages_external_key").on(t.workspaceId, t.channelAccountId, t.externalMessageId).where(sql`${t.externalMessageId} is not null`),
     index("messages_rfc").on(t.workspaceId, t.channelAccountId, t.rfcMessageId).where(sql`${t.rfcMessageId} is not null`),
+    index("messages_in_reply_to").on(t.workspaceId, t.channelAccountId, t.inReplyTo).where(sql`${t.inReplyTo} is not null`),
     index("messages_conversation").on(t.workspaceId, t.conversationId, t.sentAt),
     index("messages_unsent").on(t.workspaceId, t.createdAt).where(sql`${t.status} in ('QUEUED', 'SENDING')`),
   ],
