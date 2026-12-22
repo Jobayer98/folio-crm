@@ -3028,3 +3028,18 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 6. **Erasure.** Conversations' purger already runs before inboxes and accounts. Customers and Leads have no purger of their own yet; M11-C02 must run theirs after it (D174 item 10).
 
 **Status.** Accepted.
+
+## D181 · Integrations: API keys · 2026-12-23
+
+**Context.** M19-C01 builds the keys for the public API (Integrations REQ-INT-010, BR-INT-013 to 015).
+
+**Choice** (agent, under D84 and D151).
+1. **Prefix unique across workspaces**, not only within one. A request names no workspace until its key is found, so one prefix must mean one key. Row security shows the lookup that one row, for reading only.
+2. **What a key may have:** the leads, contacts and companies permissions only (`leads.assign` included). A key with visibility `NONE` only creates: `*.read` and `*.update` with it are 400 `CEILING_NOT_ALLOWED`.
+3. **The page asks per record type** (create, read, update) instead of the mockup's flat list with one "may read" switch, so a key can read contacts without reading leads. Visibility follows from the choice. Ticking Update ticks Read, because the answer to an update is the record.
+4. **The same 401** also covers a workspace awaiting erasure.
+5. **A key keeps working** when its creator leaves or changes role, as connections do (BR-INT-007).
+6. **"Expires soon"** shows from 14 days before the end. Display only.
+7. **Limit:** 20 active keys stays `[OPEN]` (proposed in the specification). Expired and revoked keys do not count. The billing entitlement `api_keys` applies once billing is built.
+
+**Status.** Accepted.

@@ -162,12 +162,12 @@ One `RUNNING` run per connection and kind (partial unique index). Items found by
 |---|---|---|
 | `id`, `workspace_id` | uuid | |
 | `name` | text | 1–100 characters |
-| `prefix` | text | 8 characters, shown in lists, unique per workspace |
+| `prefix` | text | 8 characters, shown in lists, unique across workspaces (D181) |
 | `secret_hash` | bytea | SHA-256 of the 256-bit secret (a fast hash is right for a high-entropy random secret) |
 | `ceiling` | text[] | Delegable permissions ∩ creator's permissions (BR-PLT-006) |
 | `visibility` | text | `NONE` or `WORKSPACE` (only an Owner or Admin creator may grant `WORKSPACE`) |
 | `created_by_membership_id` | uuid | |
-| `expires_at` | timestamptz | Required. Maximum lifetime `[OPEN]` (recommendation 1 year) |
+| `expires_at` | timestamptz | Required. At most 1 year (BR-INT-013) |
 | `last_used_at`, `revoked_at`, `created_at` | timestamptz | `last_used_at` written at most once a minute |
 
 Lookup is by `prefix` through a context-keyed policy on `app.api_key_prefix`, followed by a constant-time hash comparison.

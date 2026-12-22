@@ -4898,3 +4898,33 @@ Not verified:
 - Firefox and Safari.
 
 Run afterwards, with the owner's uncommitted versions: `loading-states-browser` and `motion-browser`, 18/18 with the new row of tabs.
+
+### 2026-12-23 · M19-C01, API keys (D181)
+
+Baseline: 3359d01. Criteria: AC-INT-022 to 024 (TC-INT-010). The HTTP side of AC-INT-023 (the 401) and AC-INT-024 (create but not list) needs the public API and is tested with M19-C02.
+
+What changed:
+- Database: `api_keys` with row security and a read-only lookup by prefix (migration 0062).
+- API: `listApiKeys`, `createApiKey`, `revokeApiKey`; the key as an `INTEGRATION` principal; erasure removes keys.
+- Web: Settings → API keys, with a creation dialog, the key shown once, and revoking. Audit log names for both changes.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/api-keys.test.mjs` | 13/13 |
+| `node --test apps/api/tests/api-keys-browser.test.mjs` | 7/7 in Chromium at 1440 and 390 px; screenshots checked |
+| Foundation, integrations (API, health, browser), principal, audit and shell-browser tests | 86/86 |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:check` | pass |
+| `pnpm api:diff 3359d01` | no breaking changes |
+
+Found and fixed during verification:
+- The page said "Something went wrong" when the key limit was reached; the new error codes now have their own text.
+
+Security:
+- Only the SHA-256 of the secret is stored. The test looks for the secret in the keys, audit, idempotency and outbox tables and finds none.
+- Missing, malformed, wrong, unknown, expired and revoked keys get the same 401.
+- Six keys requested together at 18 of 20: exactly two are created.
+
+Manual test: Settings → API keys → New key. Expected: the key shows once, the list shows its prefix, and Revoke marks it.
+
+Not verified: Firefox and Safari; Swagger UI by hand.
