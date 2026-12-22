@@ -116,6 +116,7 @@ YAML in `docs/openapi/modules/communication.yaml` at chore time.
 | Operation ID | Method and path | Permission | Notes |
 |---|---|---|---|
 | `listChannelAccounts`, `getChannelAccount` | `/{workspaceId}/channel-accounts…` | Own personal accounts; all shared for Owner, Admin | Health included |
+| `listMailboxProviders` | GET `/{workspaceId}/channel-accounts/providers` | `mailbox.connect` | The mailbox providers set up on this server (D173) |
 | `startMailboxConnection` | POST `/{workspaceId}/channel-accounts/connect` | `mailbox.connect` (personal) or `integrations.manage` (shared) | `{provider, kind}` → INT OAuth start (BR-INT changes in §H) |
 | `pauseChannelAccount`, `resumeChannelAccount`, `disconnectChannelAccount` | POST `…/{accountId}/pause` etc. | Owner of a personal account; `integrations.manage` for shared | Disconnect revokes through INT |
 | `listInboxes`, `createInbox`, `updateInbox`, `deleteInbox`, `setInboxMembers`, `setInboxChannels` | `/{workspaceId}/inboxes…` | read: any member (own inboxes); write: `inboxes.manage` | 409 `INBOX_HAS_CONVERSATIONS` on delete with open conversations |

@@ -82,7 +82,7 @@ YAML in `docs/openapi/modules/notifications.yaml` at chore time.
 |---|---|---|---|---|---|
 | `listNotifications` | GET `/{workspaceId}/me/notifications` | Any member (own only) | `unreadOnly?`, `since?`, `cursor?`, `limit?` | 200 page of composed items and `unreadCount` | — |
 | `markNotificationsRead` | POST `/{workspaceId}/me/notifications/read` | Own | `{ids[] \| all: true}` | 200 `unreadCount` | 400 |
-| `getNotificationPreferences`, `updateNotificationPreferences` | GET, PUT `/{workspaceId}/me/notification-preferences` | Own | `{kind: enabled}` | 200 | 400 `KIND_MANDATORY` |
+| `getNotificationPreferences`, `updateNotificationPreferences` | GET, PUT `/{workspaceId}/me/notification-preferences` | Own | `{preferences: [{kind, enabled}]}` (D172) | 200 | 400 `KIND_MANDATORY` |
 
 ## H. Cross-module contracts
 

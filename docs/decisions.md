@@ -2876,3 +2876,41 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 8. **Web.** One `EventSource` per workspace page in the app shell; `useSignal(topic, handler)` refetches. Polling stays as the fallback. A refused stream is retried after a normal request, which restores an expired session, with a backoff from 5 seconds to a minute.
 
 **Status.** Accepted.
+
+## D172 · Notifications: build choices · 2026-12-22
+
+**Context.** M17-C03 builds in-app notifications (Notifications §E to §J, BR-NTF-001 to 007, D132). Some details were left to the build. M17-C02 (files) waits for the owner's scanner decision (spike S-E), so C03 was built first; it depends only on C01.
+
+**Choice** (agent, under D84 and D151).
+1. **Order.** M17-C03 before M17-C02. S-E results are recorded below; adding a ClamAV container is a new service process, which the owner decides (readiness item 24). M18-C01 to C06 do not need files and go ahead; M18-C07 waits for M17-C02.
+2. **Events.** `leads.lead-assigned`, `sales.deal-assigned`, `engagement.task-assigned` and `integrations.connection-attention` (all v1) are emitted in the producer's transaction: create with an owner, assign, bulk reassignment (with `jobId`), lead capture, imports (the import's job ID), onboarding tasks, and a connection turning `ERROR` or `NEEDS_REAUTH`. The import and export events from M15 are now consumed.
+3. **Fan-out in the worker.** One handler per event in the notifications module; the worker now loads it. Rows are unique per event and recipient; rows with a job ID upsert one row per recipient, kind and job, raising `itemCount` and making it unread again.
+4. **Self rule.** The actor gets nothing, except for `IMPORT_FINISHED` and `EXPORT_READY`: those report the end of the recipient's own job, which is their point.
+5. **Subjects.** Each owning module registers a notification-subject participant that names its records as the reader may see them now, with a link. Rows the reader can't see are left out of the page and the count.
+6. **Count.** `unreadCount` counts the visible unread rows among the newest 500 (shown as "99+" on the bell).
+7. **Cursor.** Bound to workspace and member; it keeps PostgreSQL's full timestamp text, so rows within one millisecond are neither skipped nor repeated.
+8. **Preferences body.** `{preferences: [{kind, enabled}]}` instead of the spec's `{kind: enabled}` shorthand: one strict, listable shape. Kinds left out keep their setting.
+9. **Retention.** `NOTIFICATION_READ_DAYS` (90) and `NOTIFICATION_UNREAD_DAYS` (180), 30 to 3,650. `[OPEN]` until the owner sets them (BR-NTF-005).
+10. **Permission.** The routes need `members.read`, which every member holds; each read and write is limited to the caller's membership by the service and by a restrictive RLS policy.
+11. **Web.** A bell in the header (count, panel with the 10 newest, mark all read, link to the page) and `/w/{id}/notifications` (Unread and All, preferences with switches; the mandatory kind is locked). Refetch on the `notifications` signal, polling every 60 seconds as the fallback. The app shell's one signal stream now wraps the header too.
+
+**Spike S-E (TC-FIL-005), measured with clamav/clamav:1.4 on the local host:** ready after 25 s; about 1.01 GiB RAM; EICAR detected in 6 ms; median 23 ms for 1 MiB, 132 ms for 10 MiB, 350 ms for 25 MiB (worst 1.8 s). Target p95 under 60 s: met. Script: `scripts/spike-scanner.mjs`.
+
+**Status.** Accepted. Choice 1 leaves the scanner decision to the owner.
+
+## D173 · Conversations: mailboxes and inboxes build choices · 2026-12-22
+
+**Context.** M18-C01 builds mailbox accounts, inboxes, their members and feeding mailboxes (Conversations BR-COM-001, 002, 017; Integrations BR-INT-018). Some details were left to the build. Verifying M17-C03 also found a worker gap.
+
+**Choice** (agent, under D84 and D151).
+1. **Personal connections.** `integration_connections` gains `scope` (`WORKSPACE`, `PERSONAL`) and `owner_membership_id`; a check ties an owner to `PERSONAL`. The OAuth state stores the scope; the callback reads it after consuming the state, so the consume function is unchanged. A mailbox provider must return the mailbox's address, or the callback fails with `PROVIDER_UNAVAILABLE`.
+2. **One account per connection, in the same transaction.** Integrations calls `ConnectionListeners` when a connection is created or revoked; Conversations creates or marks the account and audits it. A listener, not an event: the account must exist when the member lands back on the page.
+3. **Return addresses.** A personal mailbox returns to `/w/{id}/mailbox`, a shared one to Settings → Inboxes, with `?connected=` or `?error=`.
+4. **Who sees accounts.** The account list shows members their own mailboxes, and Owners and Admins the shared ones. Owners and Admins see members' personal mailboxes only in Integrations, marked "Personal", where they can disconnect them (AC-INT-027). Settings → Inboxes therefore lists shared mailboxes only, unlike the mockup. The inbox mailbox picker offers the shared mailboxes and the caller's own (BR-COM-002), with a warning that the inbox's members will read it.
+5. **Deactivation.** `tenancy.membership-deactivated` v1 is emitted with the deactivation. Integrations' consumer revokes the member's personal connections as SYSTEM; the listener marks their accounts disconnected. Conversations needs no consumer. Inbox membership rows stay for a return; views list active members only.
+6. **Operations.** `listMailboxProviders` added for the connect button. `deleteInbox` takes no version, like departments. `INBOX_HAS_CONVERSATIONS` comes with conversations (M18-C02). Request bounds: 1,000 members and 100 mailboxes; no limit on the number of inboxes.
+7. **Permissions.** `conversations.read`, `conversations.reply`, `mailbox.connect` (all roles), `inboxes.manage` (Owner, Admin), `templates.manage` (all but Rep). Custom roles may be granted all but `inboxes.manage`. Integrations connection views gain `scope`.
+8. **Worker fix.** The worker did not load the Integrations, Acquisition and Data transfer modules, so import and export jobs, webhook lead capture and token revocation were queued but never ran outside tests (since M13 and M15). Fixed in 4ce625a; `worker-handlers.test.mjs` now checks the worker registers every job, event handler and participant the API does.
+9. **Web.** Settings → Inboxes (inboxes with edit, members, mailboxes and delete; shared mailboxes with connect, pause, resume and disconnect) and "My mailbox" in the account menu, with a plain statement of what Folio keeps.
+
+**Status.** Accepted.

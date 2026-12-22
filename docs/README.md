@@ -10,9 +10,9 @@ A CRM for small businesses such as agencies, retailers and small B2B teams. A sa
 
 | | |
 |---|---|
-| **Built** | The MVP, M01 to M09: sign-in, workspaces and roles, leads, contacts, companies, pipelines and deals, activities and tasks, reminders and email, search, dashboard and reports, hardening. Then M12 platform pieces, M13 integrations and lead capture, M14 customization (fields, pick lists, tags, saved views), M15 CSV import and export, and M16 bulk reassignment, merge of contacts and companies, departments with one scope API in every module, custom roles and record sharing. It runs locally in Docker |
+| **Built** | The MVP, M01 to M09: sign-in, workspaces and roles, leads, contacts, companies, pipelines and deals, activities and tasks, reminders and email, search, dashboard and reports, hardening. Then M12 platform pieces, M13 integrations and lead capture, M14 customization (fields, pick lists, tags, saved views), M15 CSV import and export, M16 bulk reassignment, merge of contacts and companies, departments with one scope API in every module, custom roles and record sharing, and M17 live signals and in-app notifications. It runs locally in Docker |
 | **In progress** | M10 release: the release stack, backups and demo data are done. You deploy it to a host of your choice (D102) |
-| **Next to build** | M17 to M20 (D151; M16 is built, D165, D166, D168 to D170), then M11-C02 and M24 billing. [Build order](implementation-plan.md#build-order) |
+| **Next to build** | M18 email conversations: mailboxes and inboxes are built (D173), the inbound pipeline is next. Then M19 and M20 (D151), then M11-C02 and M24 billing. M17 files wait for your scanner choice (readiness item 24). [Build order](implementation-plan.md#build-order) |
 | **Designed, waiting for your review** | Every post-MVP and expansion feature, with mockups: decisions D129 to D149. Summary in the [consistency review](planning/post-mvp-consistency-review.md) |
 | **Status of every chore** | [progress.md](progress.md) |
 

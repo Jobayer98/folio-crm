@@ -88,19 +88,19 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | Event | Producer | Consumers | Payload | Milestone |
 |---|---|---|---|---|
 | EVT-leads.lead-created.v1 | LEA | AUT | `leadId`, `ownerMembershipId`, `source` | M20 (D135) |
-| EVT-leads.lead-assigned.v1 | LEA (create with owner, assign, bulk reassignment, capture, routing) | NTF, AUT | `leadId`, `fromMembershipId`, `toMembershipId`, `jobId?` | M17 (D132) |
+| EVT-leads.lead-assigned.v1 | LEA (create with owner, assign, bulk reassignment, capture, routing) | NTF, AUT | `leadId`, `fromMembershipId`, `toMembershipId`, `jobId?` | Emitted and consumed from M17 (D172) |
 | EVT-leads.lead-status-changed.v1 | LEA | AUT | `leadId`, `from`, `to` | M20 (D135) |
 | EVT-leads.lead-converted.v1 | LEA | AUT | `leadId`, `contactId`, `companyId?`, `dealId?` | M20 (D135) |
 | EVT-customers.contact-created.v1, EVT-customers.company-created.v1 | CUS | AUT | Record ID, owner | M20 (D135) |
 | EVT-sales.deal-created.v1 | SAL | AUT | `dealId`, `pipelineId`, `stageId`, owner | M20 (D135) |
-| EVT-sales.deal-assigned.v1 | SAL | NTF, AUT | `dealId`, from, to, `jobId?` | M17 (D132) |
+| EVT-sales.deal-assigned.v1 | SAL | NTF, AUT | `dealId`, `fromMembershipId`, `toMembershipId`, `jobId?` | Emitted and consumed from M17 (D172) |
 | EVT-sales.deal-stage-changed.v1, EVT-sales.deal-lost.v1 | SAL | AUT | `dealId`, `pipelineId`, from and to stage | M20 (D135) |
-| EVT-engagement.task-assigned.v1 | ENG | NTF | `taskId`, `assigneeMembershipId` | M17 (D132) |
+| EVT-engagement.task-assigned.v1 | ENG | NTF | `taskId`, `assigneeMembershipId`, `jobId?` | Emitted and consumed from M17 (D172) |
 | EVT-engagement.task-completed.v1 | ENG | AUT | `taskId`, target | M20 (D135) |
-| EVT-tenancy.membership-deactivated.v1 | TEN | INT (personal connections), COM (personal accounts), AUT (rule authors) | `membershipId` | M18 (D133) |
+| EVT-tenancy.membership-deactivated.v1 | TEN | INT (revokes personal connections; COM marks their accounts through the connection listener), AUT (rule authors) | `membershipId` | Emitted and consumed from M18 (D173) |
 | EVT-tenancy.membership-role-changed.v1 | TEN | AUT (rule authors) | `membershipId`, from, to | M20 (D135) |
-| EVT-data-transfer.import-finished.v1, EVT-data-transfer.export-ready.v1 | DAT | NTF | `importJobId`, `entity`, `createdByMembershipId`, created, duplicate and error counts; `exportId`, `createdByMembershipId`, `rowCount` | Emitted from M15 (D164); consumed from M17 (D132) |
-| EVT-integrations.connection-attention.v1 | INT | NTF | `connectionId`, `status` | M17 (D132) |
+| EVT-data-transfer.import-finished.v1, EVT-data-transfer.export-ready.v1 | DAT | NTF | `importJobId`, `entity`, `createdByMembershipId`, created, duplicate and error counts; `exportId`, `createdByMembershipId`, `rowCount` | Emitted from M15 (D164); consumed from M17 (D172) |
+| EVT-integrations.connection-attention.v1 | INT | NTF | `connectionId`, `status` (`ERROR` or `NEEDS_REAUTH`) | Emitted and consumed from M17 (D172) |
 | EVT-acquisition.lead-captured.v1 | ACQ | AUT | `submissionId`, `leadId`, `sourceId` | M20 (D135) |
 | EVT-communication.message-received.v1 | COM | NTF, AUT | `conversationId`, `messageId`, `inboxId`, `matched` | M18 (D133) |
 | EVT-communication.conversation-assigned.v1 | COM | NTF, AUT | `conversationId`, from, to | M18 (D133) |
@@ -127,8 +127,6 @@ Under D28 an event is emitted only when a consumer is approved. These are named 
 | `leads.lead-created` | LEA | No MVP consumer | Routing rules (CAP-070), notifications (CAP-036) |
 | `leads.lead-converted` | LEA | Audit and timeline are synchronous | Automation (CAP-071) |
 | `sales.deal-stage-changed`, `sales.deal-lost`, `sales.deal-reopened` | SAL | Reports read deal history through Sales' public interface (D64), not through events | Automation, notifications |
-| `tenancy.membership-deactivated` | TEN | Reminders recheck the assignee before sending | Notifications, Conversations reassignment |
-| `engagement.task-assigned` | ENG | No in-app notifications in the MVP | Notifications (CAP-036) |
 
 ## 4. Background jobs (not domain events)
 

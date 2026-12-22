@@ -4593,3 +4593,72 @@ Manual test steps:
 Security:
 - Frames carry a topic and IDs only; they go to the named members of that workspace only (TM-129).
 - The session and membership are checked at open and every 5 minutes; signing out or deactivation closes the stream.
+
+### 2026-12-22 · M17-C03 Notifications (D172)
+
+Baseline: 4a7759a. Criteria: AC-NTF-001 to 008 (TC-NTF-001, 002).
+
+What changed:
+- Events: `leads.lead-assigned`, `sales.deal-assigned`, `engagement.task-assigned` and `integrations.connection-attention` (v1), emitted in the producer's transaction.
+- Notifications: fan-out in the worker, one row per event and recipient (bulk jobs collapse to one row with a count); list, unread count, mark read, mark all read, preferences; retention purge (`NOTIFICATION_READ_DAYS`, `NOTIFICATION_UNREAD_DAYS`, `[OPEN]`).
+- Subjects: each owning module names its records for the reader; rows the reader can't see are left out.
+- Web: header bell with count and panel; `/w/{id}/notifications` with Unread, All and preferences.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/notifications.test.mjs` | 9/9 |
+| `node --test apps/api/tests/notifications-browser.test.mjs` | 5/5 |
+| All browser tests, one at a time | 50/51 suites; `deal-moves-browser` failed, see below; 5/5 after the fix |
+| All non-browser API tests | 756/767. Known: `data-transfer-commit` (TC-DAT-003), `mail` AC-PLT-024, `security` `updateOption`. `onboarding` 6, see below |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:check` | pass, clean, 7/7, bundle reproduced |
+
+Found and fixed during verification:
+- A new deal now emits `sales.deal-assigned`, so `deal-moves`, `deal-moves-browser` and `onboarding` counted one outbox row more than they expected. Their helpers now leave that event out and still fail on any other unexpected row (2506666 and the M18-C01 docs commit).
+- The worker loaded only some modules: import and export jobs, webhook lead capture and token revocation never ran outside tests (since M13 and M15). Fixed in 4ce625a with `worker-handlers.test.mjs` (D173 item 8).
+
+Not verified:
+- The bell's live update through the release stack's proxy; checked through the Next.js proxy only.
+
+Manual test steps:
+1. As an Owner, assign a lead to a Rep. Expected: the Rep's bell shows 1 within seconds; the panel names the lead.
+2. As the Rep, turn off "Lead assigned to me" and get another lead. Expected: no new notification.
+
+Security:
+- Every read and write is limited to the caller's membership by the service and a restrictive RLS policy.
+- A notification names a record only while the reader may see it.
+
+### 2026-12-22 · M18-C01 Mailboxes and inboxes (D173)
+
+Baseline: 4ce625a. Criteria: AC-COM-001, 002, 020; AC-INT-027 (TC-COM-001, TC-COM-008 settings part, TC-INT-012).
+
+What changed:
+- Database: `channel_accounts`, `inboxes`, `inbox_channels`, `inbox_members` (migration 0055, RLS); connections gain `scope` and `owner_membership_id`; OAuth states keep the scope.
+- Tenancy: five conversation permissions; `tenancy.membership-deactivated` v1.
+- Integrations: personal mailbox connections; connection listeners; the deactivated member's personal connections are revoked; `scope` on connection views.
+- API: 11 operations for mailboxes and inboxes; erasure purger before Integrations'.
+- Web: Settings → Inboxes; "My mailbox" in the account menu; "Personal" on Integrations connections; audit sentences.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/communication-accounts.test.mjs` | 12/12 |
+| `node --test apps/api/tests/communication-settings-browser.test.mjs` | 9/9; screenshots at 1440 and 390 px checked |
+| `node --test packages/database/tests/foundation.test.mjs` | 4/4 |
+| Browser regressions: `integrations-oauth`, `audit`, `tenancy-roles`, `notifications`, `deal-moves` | all pass; `integrations-browser` 8/10 once under load, 10/10 on a re-run |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:lint`, `pnpm api:check` | pass, clean, 7/7, valid, bundle reproduced |
+
+Found and fixed during verification:
+- Disconnecting a mailbox or deleting an inbox showed no confirmation: the refetch removed the row before the call's `onSuccess` ran. The refresh is no longer awaited.
+
+Not verified:
+- `shell-browser` cases 14 and 15 expect "Sign out" as the account menu's only item; "My mailbox" is now the first (Conversations §J). The file holds uncommitted work of the owner and was left untouched: its expected list needs "My mailbox" added.
+
+Manual test steps:
+1. As an Owner, open Settings → Inboxes, connect a shared mailbox, create an inbox, choose its members and mailboxes. Expected: the inbox row lists both; the mailbox row names the inbox.
+2. As a Rep, open the account menu → My mailbox. Expected: "What Folio keeps", then connect, pause, resume and disconnect.
+
+Security:
+- Another member's personal mailbox is never listed in Conversations; Owners and Admins see it only in Integrations (TM-146).
+- A deactivated member's personal connections are revoked in the event's unit of work.
+- RLS on the four tables; another workspace's IDs answer 404.

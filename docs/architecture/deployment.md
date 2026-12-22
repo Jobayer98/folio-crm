@@ -63,6 +63,7 @@ All configuration comes from environment variables validated at start-up by `pac
 | `INBOUND_PAYLOAD_DAYS` | API, worker | Optional. Days an inbound delivery's raw body is kept, 1–30; 7 when not set. `[OPEN]` until the owner sets inbound retention (W10) |
 | `EXPORT_MAX_ROWS`, `EXPORT_PER_HOUR`, `EXPORT_RETENTION_DAYS` | API, worker | Optional. Rows one export may hold (100,000), exports one member may start per hour (10), days a stored export is kept (7). `[OPEN]` until the owner sets them (Data transfer BR-DAT-012, D164) |
 | `MERGE_UNDO_HOURS` | API | Optional. Hours a contact or company merge can be undone, 1–720; 24 when not set. `[OPEN]` until the owner sets the undo window (Customers BR-CUS-026, D166) |
+| `NOTIFICATION_READ_DAYS`, `NOTIFICATION_UNREAD_DAYS` | Worker | Optional. Days a read (90) or unread (180) notification is kept, 30–3,650. `[OPEN]` until the owner sets retention (Notifications BR-NTF-005, D172) |
 | `CUSTOM_ROLES_MAX` | API | Optional. Custom roles a workspace may define, 1–200; 20 when not set. `[OPEN]` until the owner sets the limit (Tenancy BR-TEN-035, D169) |
 | `MAIL_TRANSPORT` | API, worker | `smtp` in production; `mailpit` (default) is local only |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Worker | The provider (D11, D88). Port 587 uses STARTTLS, 465 TLS; unencrypted is refused in production |
