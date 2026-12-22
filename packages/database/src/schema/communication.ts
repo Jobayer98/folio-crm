@@ -321,6 +321,8 @@ export const messages = pgTable(
     status: text("status").$type<MessageStatus>(),
     authorMembershipId: uuid("author_membership_id"),
     idempotencyKey: text("idempotency_key"),
+    /** Why the latest attempt to send it failed; set exactly while it is FAILED. */
+    failureCode: text("failure_code"),
     createdAt: instant("created_at").defaultNow().notNull(),
   },
   (t) => [
@@ -347,6 +349,7 @@ export const messages = pgTable(
       "messages_status",
       sql`(${t.status} is null) or (${t.direction} = 'OUTBOUND' and ${t.visibility} = 'EXTERNAL' and ${t.status} in ('QUEUED', 'SENDING', 'SENT', 'DELIVERED', 'FAILED'))`,
     ),
+    check("messages_failure_code", sql`(${t.status} is not distinct from 'FAILED') = (${t.failureCode} is not null) and char_length(${t.failureCode}) between 1 and 60`),
     check("messages_external_message_id", sql`char_length(${t.externalMessageId}) between 1 and 255`),
     check("messages_rfc_message_id", sql`char_length(${t.rfcMessageId}) between 1 and 998`),
     check("messages_in_reply_to", sql`char_length(${t.inReplyTo}) between 1 and 998`),
@@ -364,6 +367,60 @@ export const messages = pgTable(
     uniqueIndex("messages_external_key").on(t.workspaceId, t.channelAccountId, t.externalMessageId).where(sql`${t.externalMessageId} is not null`),
     index("messages_rfc").on(t.workspaceId, t.channelAccountId, t.rfcMessageId).where(sql`${t.rfcMessageId} is not null`),
     index("messages_conversation").on(t.workspaceId, t.conversationId, t.sentAt),
+    index("messages_unsent").on(t.workspaceId, t.createdAt).where(sql`${t.status} in ('QUEUED', 'SENDING')`),
+  ],
+);
+
+/** What happened to a message Folio sent, append-only (BR-COM-008). The message's status only moves forward with it. */
+export const messageDeliveryEvents = pgTable(
+  "message_delivery_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    messageId: uuid("message_id").notNull(),
+    event: text("event").$type<"SENT" | "DELIVERED" | "BOUNCED" | "FAILED">().notNull(),
+    code: text("code"),
+    at: instant("at").defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "message_delivery_events_message_fk",
+      columns: [t.workspaceId, t.messageId],
+      foreignColumns: [messages.workspaceId, messages.id],
+    }).onDelete("cascade"),
+    check("message_delivery_events_event", sql`${t.event} in ('SENT', 'DELIVERED', 'BOUNCED', 'FAILED')`),
+    check("message_delivery_events_code", sql`char_length(${t.code}) between 1 and 60`),
+    index("message_delivery_events_message").on(t.workspaceId, t.messageId, t.at),
+  ],
+);
+
+/** Saved email texts with merge fields (BR-COM-010): a member's own, or shared with the workspace. */
+export const messageTemplates = pgTable(
+  "message_templates",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    name: text("name").notNull(),
+    subject: text("subject").notNull().default(""),
+    body: text("body").notNull(),
+    visibility: text("visibility").$type<"PERSONAL" | "SHARED">().notNull(),
+    ownerMembershipId: uuid("owner_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [
+    unique("message_templates_tenant_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "message_templates_owner_fk",
+      columns: [t.workspaceId, t.ownerMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("message_templates_name", sql`char_length(${t.name}) between 1 and 60`),
+    check("message_templates_subject", sql`char_length(${t.subject}) <= 200`),
+    check("message_templates_body", sql`char_length(${t.body}) between 1 and 20000`),
+    check("message_templates_visibility", sql`${t.visibility} in ('PERSONAL', 'SHARED')`),
+    index("message_templates_owner").on(t.workspaceId, t.ownerMembershipId),
   ],
 );
 
