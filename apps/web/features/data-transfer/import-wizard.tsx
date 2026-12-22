@@ -1,5 +1,5 @@
 "use client";
-import { Check, ChevronLeft, CircleCheck, FileUp, Info } from "lucide-react";
+import { Check, ChevronLeft, CircleCheck, Download, FileUp, Info, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type DragEvent, useId, useMemo, useRef, useState } from "react";
@@ -17,7 +17,7 @@ import { cn } from "../../lib/cn";
 import { ApiFailure, failureReference, failureScope, roleLabel, useMembers, useMembership, useWorkspaceId } from "../tenancy/public";
 import { dataTransferApi, type ImportColumn, type ImportEntity, type ImportJob } from "./api";
 import { entityLabels, fileSize, importEntities, importFailure, isImportEntity, maxBytes } from "./labels";
-import { useImportJob, useRememberJob } from "./queries";
+import { useImportIssues, useImportJob, useRememberJob } from "./queries";
 
 const steps = ["Upload", "Map columns", "Review", "Import"] as const;
 
@@ -57,8 +57,8 @@ function Steps({ current }: { current: number }) {
 const panel = "grid min-w-0 gap-5 rounded-control border border-border-subtle bg-surface p-4 md:p-6";
 
 /**
- * The import wizard at `/w/{workspaceId}/imports/new` (Data transfer §J): upload a CSV, then map its columns. The job's
- * ID is in the address (`?job=`), so leaving and coming back resumes at the job's step.
+ * The import wizard at `/w/{workspaceId}/imports/new` (Data transfer §J): upload a CSV, map its columns, review the
+ * dry run, then import. The job's ID is in the address (`?job=`), so leaving and coming back resumes at the job's step.
  */
 export function ImportWizard() {
   const workspaceId = useWorkspaceId();
@@ -69,6 +69,7 @@ export function ImportWizard() {
   const asked = params.get("entity");
   const membership = useMembership(workspaceId);
   const job = useImportJob(workspaceId, jobId);
+  const [remapping, setRemapping] = useState(false);
   const entity: ImportEntity = job.data?.entity ?? (isImportEntity(asked) ? asked : "LEAD");
   const labels = entityLabels[entity];
   const back = `/w/${workspaceId}/${labels.list}`;
@@ -81,6 +82,11 @@ export function ImportWizard() {
       </Link>
       <PageHeader
         title={`Import ${labels.plural}`}
+        actions={
+          <Button asChild variant="ghost">
+            <Link href={`/w/${workspaceId}/imports`}>All imports</Link>
+          </Button>
+        }
         description={
           job.data
             ? `${job.data.fileName} · ${job.data.rowCount.toLocaleString("en")} ${job.data.rowCount === 1 ? "row" : "rows"}. Nothing is saved until you confirm.`
@@ -143,25 +149,31 @@ export function ImportWizard() {
       </div>
     );
   }
+  const data = job.data;
+  const step = data.status === "UPLOADED" || data.status === "MAPPED" || (data.status === "VALIDATED" && remapping) ? 1 : data.status === "VALIDATING" || data.status === "VALIDATED" ? 2 : 3;
   return (
     <div className="grid min-w-0 gap-6">
       {header}
       {scope === "refresh" && <RefreshFailure requestId={failureReference(job.error)} onRetry={() => void job.refetch()} />}
-      <Steps current={1} />
-      {job.data.status === "CANCELLED" ? (
+      <Steps current={data.status === "CANCELLED" ? 1 : step} />
+      {data.status === "CANCELLED" ? (
         <section className={panel} aria-labelledby="import-cancelled">
           <h2 id="import-cancelled" className="m-0 text-base font-semibold">
             This import was cancelled
           </h2>
-          <p className="m-0 text-sm text-ink-muted">Nothing from {job.data.fileName} was imported. Its rows are deleted after 7 days.</p>
+          <p className="m-0 text-sm text-ink-muted">Nothing more from {data.fileName} will be imported. Its rows are deleted after 7 days.</p>
           <div>
             <Button asChild variant="primary">
-              <Link href={`${pathname}?entity=${job.data.entity}`}>Start a new import</Link>
+              <Link href={`${pathname}?entity=${data.entity}`}>Start a new import</Link>
             </Button>
           </div>
         </section>
+      ) : step === 1 ? (
+        <MappingStep key={data.id} job={data} back={back} onChecked={() => setRemapping(false)} />
+      ) : step === 2 ? (
+        <ReviewStep job={data} onRemap={() => setRemapping(true)} />
       ) : (
-        <MappingStep key={job.data.id} job={job.data} back={back} />
+        <ImportStep job={data} back={back} />
       )}
     </div>
   );
@@ -313,7 +325,7 @@ function missingOf(job: ImportJob, chosen: ReadonlyMap<number, string>) {
 }
 
 /** Step 2: each column of the file with an example and the field it fills (BR-DAT-004), then the owner options. */
-function MappingStep({ job, back }: { job: ImportJob; back: string }) {
+function MappingStep({ job, back, onChecked }: { job: ImportJob; back: string; onChecked: () => void }) {
   const workspaceId = useWorkspaceId();
   const remember = useRememberJob(workspaceId);
   const owners = useDefaultOwners(workspaceId);
@@ -328,7 +340,6 @@ function MappingStep({ job, back }: { job: ImportJob; back: string }) {
   const [createCompanies, setCreateCompanies] = useState(job.mapping?.createMissingCompanies ?? false);
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [failure, setFailure] = useState<{ message: string; requestId?: string | undefined } | null>(null);
-  const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelPending, setCancelPending] = useState(false);
@@ -348,7 +359,6 @@ function MappingStep({ job, back }: { job: ImportJob; back: string }) {
       .slice(0, 2)
       .join(" · ");
   const pick = (index: number, field: string) => {
-    setSaved(false);
     setFailure(null);
     setErrors({});
     setChosen((current) => {
@@ -372,14 +382,16 @@ function MappingStep({ job, back }: { job: ImportJob; back: string }) {
     setPending(true);
     try {
       const columns: ImportColumn[] = job.headers.map((_, index) => ({ index, field: chosen.get(index) ?? null }));
-      const next = await dataTransferApi.saveMapping(workspaceId, job.id, {
+      const mapped = await dataTransferApi.saveMapping(workspaceId, job.id, {
         expectedVersion: job.version,
         columns,
         defaultOwnerMembershipId: defaultOwner || null,
         ...(job.entity === "CONTACT" && managesAll ? { createMissingCompanies: createCompanies } : {}),
       });
-      remember(next);
-      setSaved(true);
+      remember(mapped);
+      // BR-DAT-008: the dry run starts at once; the review step follows its progress.
+      remember(await dataTransferApi.validateImport(workspaceId, job.id, mapped.version));
+      onChecked();
     } catch (error) {
       setFailure({ message: importFailure(error), requestId: failureReference(error) });
     } finally {
@@ -475,10 +487,7 @@ function MappingStep({ job, back }: { job: ImportJob; back: string }) {
             value={defaultOwner}
             emptyLabel={owners.selfLabel}
             options={owners.others}
-            onValueChange={(next) => {
-              setSaved(false);
-              setDefaultOwner(next);
-            }}
+            onValueChange={setDefaultOwner}
             hint="Rows without an Owner column value get this owner."
             disabled={pending || !owners.ready}
           />
@@ -491,10 +500,7 @@ function MappingStep({ job, back }: { job: ImportJob; back: string }) {
       </div>
       {job.entity === "CONTACT" && managesAll && (
         <div className="flex items-start gap-2">
-          <Checkbox id="import-create-companies" checked={createCompanies} onCheckedChange={(state) => {
-              setSaved(false);
-              setCreateCompanies(state === true);
-            }} disabled={pending} className="mt-0.5" />
+          <Checkbox id="import-create-companies" checked={createCompanies} onCheckedChange={(state) => setCreateCompanies(state === true)} disabled={pending} className="mt-0.5" />
           <label htmlFor="import-create-companies" className="text-sm">
             Create companies that don’t exist yet (otherwise the contact is imported without a company)
           </label>
@@ -518,12 +524,6 @@ function MappingStep({ job, back }: { job: ImportJob; back: string }) {
           </div>
         )}
         {failure && <ErrorState message={failure.message} requestId={failure.requestId} />}
-        {saved && (
-          <p className="m-0 flex items-start gap-2 rounded-control bg-success-tint px-4 py-3 text-sm text-ink">
-            <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-            Mapping saved. Checking the rows is the next step.
-          </p>
-        )}
       </div>
 
       <div className="flex flex-wrap justify-end gap-2">
@@ -536,8 +536,8 @@ function MappingStep({ job, back }: { job: ImportJob; back: string }) {
           </Button>
         )}
         {isMine && (
-          <Button variant="primary" pending={pending} pendingLabel="Saving…" onClick={() => void save()}>
-            Save mapping
+          <Button variant="primary" pending={pending} pendingLabel="Starting the check…" onClick={() => void save()}>
+            Check rows
           </Button>
         )}
       </div>
@@ -555,6 +555,241 @@ function MappingStep({ job, back }: { job: ImportJob; back: string }) {
         error={cancelError}
         onConfirm={() => void cancel()}
       />
+    </section>
+  );
+}
+
+/** A determinate progress bar with its label; `value` of `max` rows. */
+function Progress({ label, value, max }: { label: string; value: number; max: number }) {
+  const percent = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={`${value.toLocaleString("en")} of ${max.toLocaleString("en")} rows`}
+      className="h-2 w-full overflow-hidden rounded-full bg-surface-muted"
+    >
+      <div className="h-full rounded-full bg-action transition-[width] duration-(--motion-base) motion-reduce:transition-none" style={{ width: `${percent}%` }} />
+    </div>
+  );
+}
+
+function Metric({ label, value, foot }: { label: string; value: number; foot: string }) {
+  return (
+    <div className="grid min-w-0 gap-1 rounded-control border border-border-subtle bg-surface p-4">
+      <span className="text-meta text-ink-muted">{label}</span>
+      <span className="text-2xl font-semibold tabular-nums">{value.toLocaleString("en")}</span>
+      <span className="text-meta text-ink-muted">{foot}</span>
+    </div>
+  );
+}
+
+/** Step 3, Review: the dry run's progress, then its counts and the rows that will not be imported. */
+function ReviewStep({ job, onRemap }: { job: ImportJob; onRemap: () => void }) {
+  const workspaceId = useWorkspaceId();
+  const remember = useRememberJob(workspaceId);
+  const issues = useImportIssues(workspaceId, job);
+  const labels = entityLabels[job.entity];
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<{ message: string; requestId?: string | undefined } | null>(null);
+
+  if (job.status === "VALIDATING") {
+    return (
+      <section className={panel} aria-labelledby="checking-heading">
+        <h2 id="checking-heading" className="m-0 text-base font-semibold">
+          Checking {job.rowCount.toLocaleString("en")} rows
+        </h2>
+        <Progress label="Rows checked" value={job.processedCount} max={job.rowCount} />
+        <p className="m-0 text-sm text-ink-muted" aria-live="polite">
+          {job.processedCount.toLocaleString("en")} of {job.rowCount.toLocaleString("en")} checked. Nothing is created yet. You can leave this page; the check continues.
+        </p>
+      </section>
+    );
+  }
+
+  const start = async () => {
+    setPending(true);
+    setFailure(null);
+    try {
+      remember(await dataTransferApi.commitImport(workspaceId, job.id, job.version));
+    } catch (error) {
+      setFailure({ message: importFailure(error), requestId: failureReference(error) });
+      setPending(false);
+    }
+  };
+  const notImported = job.errorCount + job.duplicateCount;
+  return (
+    <section className="grid min-w-0 gap-5" aria-labelledby="review-heading">
+      <h2 id="review-heading" className="sr-only">
+        Review
+      </h2>
+      <div className="grid gap-3 md:grid-cols-3">
+        <Metric label="Ready" value={job.readyCount} foot={`Will become ${labels.plural}`} />
+        <Metric label="Already in Folio" value={job.duplicateCount} foot="Skipped, nothing changed" />
+        <Metric label="Errors" value={job.errorCount} foot="Fix in the file and import again" />
+      </div>
+      {notImported > 0 && (
+        <div className="grid min-w-0 gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="issues-heading" className="m-0 text-base font-semibold">
+              Rows that won’t be imported
+            </h3>
+            <Button asChild size="sm" variant="ghost">
+              <a href={dataTransferApi.issuesHref(workspaceId, job.id)} download>
+                <Download aria-hidden="true" />
+                Download these rows
+              </a>
+            </Button>
+          </div>
+          {failureScope(issues) === "load" ? (
+            <ErrorState message={importFailure(issues.error)} requestId={failureReference(issues.error)} onRetry={() => void issues.refetch()} />
+          ) : !issues.data ? (
+            <div className="grid gap-2" aria-busy="true">
+              <LoadingStatus label="Loading the rows" />
+              {times(3).map((place) => (
+                <Skeleton key={place} className="h-9 rounded-control" />
+              ))}
+            </div>
+          ) : (
+            <div className="min-w-0 overflow-x-auto rounded-control border border-border-subtle">
+              <table className="w-full border-collapse text-left text-sm" aria-labelledby="issues-heading">
+                <thead className="bg-surface-subtle text-xs text-ink-subtle">
+                  <tr>
+                    <th scope="col" className="w-20 px-3 py-2 font-medium">
+                      Row
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Reason
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {issues.data.rows.map((row) => (
+                    <tr key={row.rowNo} className="border-t border-border-subtle align-top">
+                      <td className="px-3 py-2 tabular-nums">{row.rowNo}</td>
+                      <td className="px-3 py-2 [overflow-wrap:anywhere]">
+                        {row.verdict === "DUPLICATE" && <Badge tone="neutral" className="mr-2">Duplicate</Badge>}
+                        {row.reason}
+                        {row.duplicateOfId && (
+                          <>
+                            {" "}
+                            <Link href={`/w/${workspaceId}/${labels.list}/${row.duplicateOfId}`}>Open the existing record</Link>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {issues.data.more && <p className="m-0 border-t border-border-subtle px-3 py-2 text-meta text-ink-muted">Showing the first rows. Download the file for all of them.</p>}
+            </div>
+          )}
+        </div>
+      )}
+      {failure && <ErrorState message={failure.message} requestId={failure.requestId} />}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" onClick={onRemap} disabled={pending}>
+          Back to mapping
+        </Button>
+        {job.readyCount > 0 ? (
+          <Button variant="primary" pending={pending} pendingLabel="Starting…" onClick={() => void start()}>
+            Import {job.readyCount.toLocaleString("en")} {job.readyCount === 1 ? labels.singular : labels.plural}
+          </Button>
+        ) : (
+          <p className="m-0 self-center text-sm text-ink-muted">No row is ready. Fix the file and upload it again.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const failures: Record<string, string> = {
+  IMPORTER_INACTIVE: "The import stopped because the member who started it was deactivated.",
+  INTERRUPTED: "The import stopped before it finished. Nothing was created twice; resume it to import the rest.",
+};
+
+/** Step 4: the import's progress, then its result, or why it stopped and how to resume. */
+function ImportStep({ job, back }: { job: ImportJob; back: string }) {
+  const workspaceId = useWorkspaceId();
+  const remember = useRememberJob(workspaceId);
+  const labels = entityLabels[job.entity];
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<{ message: string; requestId?: string | undefined } | null>(null);
+  const resume = async () => {
+    setPending(true);
+    setFailure(null);
+    try {
+      remember(await dataTransferApi.commitImport(workspaceId, job.id, job.version));
+    } catch (error) {
+      setFailure({ message: importFailure(error), requestId: failureReference(error) });
+    } finally {
+      setPending(false);
+    }
+  };
+  if (job.status === "COMMITTING") {
+    return (
+      <section className={panel} aria-labelledby="importing-heading">
+        <h2 id="importing-heading" className="m-0 text-base font-semibold">
+          Importing {job.readyCount.toLocaleString("en")} {labels.plural}
+        </h2>
+        <Progress label="Rows imported" value={job.processedCount} max={job.readyCount} />
+        <p className="m-0 text-sm text-ink-muted" aria-live="polite">
+          {job.processedCount.toLocaleString("en")} of {job.readyCount.toLocaleString("en")} done. You can leave this page; the import continues.
+        </p>
+      </section>
+    );
+  }
+  const notImported = job.errorCount + job.duplicateCount;
+  return (
+    <section className={panel} aria-labelledby="result-heading">
+      {job.status === "FAILED" ? (
+        <>
+          <h2 id="result-heading" className="m-0 flex items-center gap-2 text-base font-semibold">
+            <TriangleAlert className="size-5 text-warning" aria-hidden="true" />
+            The import stopped
+          </h2>
+          <p className="m-0 text-sm">{failures[job.failureCode ?? ""] ?? failures.INTERRUPTED}</p>
+          <p className="m-0 text-sm text-ink-muted">
+            {job.createdCount.toLocaleString("en")} of {job.readyCount.toLocaleString("en")} {labels.plural} were created before it stopped.
+          </p>
+        </>
+      ) : (
+        <>
+          <h2 id="result-heading" className="m-0 flex items-center gap-2 text-base font-semibold">
+            <CircleCheck className="size-5 text-success" aria-hidden="true" />
+            Imported {job.createdCount.toLocaleString("en")} {labels.plural}
+          </h2>
+          <p className="m-0 text-sm text-ink-muted">
+            {notImported === 0
+              ? "Every row was imported."
+              : `${job.duplicateCount.toLocaleString("en")} skipped because they are already in Folio, ${job.errorCount.toLocaleString("en")} with errors.`}
+          </p>
+        </>
+      )}
+      {failure && <ErrorState message={failure.message} requestId={failure.requestId} />}
+      <div className="flex flex-wrap gap-2">
+        {job.status === "FAILED" && job.failureCode !== "IMPORTER_INACTIVE" && (
+          <Button variant="primary" pending={pending} pendingLabel="Resuming…" onClick={() => void resume()}>
+            Resume import
+          </Button>
+        )}
+        {job.status === "COMPLETED" && (
+          <Button asChild variant="primary">
+            <Link href={back}>Go to {labels.plural}</Link>
+          </Button>
+        )}
+        {notImported > 0 && !job.cellsPurgedAt && (
+          <Button asChild variant="ghost">
+            <a href={dataTransferApi.issuesHref(workspaceId, job.id)} download>
+              <Download aria-hidden="true" />
+              Download rows not imported
+            </a>
+          </Button>
+        )}
+      </div>
     </section>
   );
 }

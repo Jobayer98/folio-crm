@@ -1,10 +1,10 @@
 import { ApiFailure, failureMessage } from "../tenancy/public";
 import type { ImportEntity } from "./api";
 
-export const entityLabels: Record<ImportEntity, { plural: string; title: string; list: string }> = {
-  LEAD: { plural: "leads", title: "Leads", list: "leads" },
-  CONTACT: { plural: "contacts", title: "Contacts", list: "contacts" },
-  COMPANY: { plural: "companies", title: "Companies", list: "companies" },
+export const entityLabels: Record<ImportEntity, { singular: string; plural: string; title: string; list: string }> = {
+  LEAD: { singular: "lead", plural: "leads", title: "Leads", list: "leads" },
+  CONTACT: { singular: "contact", plural: "contacts", title: "Contacts", list: "contacts" },
+  COMPANY: { singular: "company", plural: "companies", title: "Companies", list: "companies" },
 };
 
 export const importEntities: ImportEntity[] = ["LEAD", "CONTACT", "COMPANY"];
@@ -32,6 +32,8 @@ const codes: Record<string, string> = {
   OWNER_NOT_ALLOWED: "Choose an active member as the default owner.",
   INVALID_TRANSITION: "This import can no longer be changed. Start a new import.",
   VERSION_CONFLICT: "This import changed in another tab. Reload the page to see the latest mapping.",
+  NOTHING_TO_IMPORT: "No row is ready to import. Fix the file and upload it again.",
+  CELLS_PURGED: "These rows were removed after seven days and can no longer be downloaded.",
   NOT_FOUND: "This import is not available. It may belong to someone else.",
 };
 
