@@ -53,14 +53,37 @@ TimelineActivity:
     createdAt: {type: string, format: date-time}
     updatedAt: {type: string, format: date-time}
     fromLead: {type: boolean}
+TimelineEmail:
+  type: object
+  description: "An email of a conversation linked to the record or to one its timeline is composed from, inside the caller's conversation scope. Internal notes are never here."
+  required: [id, conversationId, direction, subject, preview, correspondent, occurredAt]
+  properties:
+    id: {type: string, format: uuid}
+    conversationId: {type: string, format: uuid}
+    direction: {type: string, enum: [INBOUND, OUTBOUND]}
+    subject: {type: string, maxLength: 500}
+    preview: {type: string, maxLength: 200}
+    correspondent:
+      type: object
+      nullable: true
+      required: [address, name]
+      properties:
+        address: {type: string, maxLength: 254}
+        name: {type: string, nullable: true, maxLength: 200}
+    occurredAt: {type: string, format: date-time}
 TimelineResponse:
   type: object
-  required: [data, nextCursor, relatedHistoryTruncated]
+  description: "One page in one order: data and emails together hold at most limit entries, newest first by occurredAt."
+  required: [data, emails, nextCursor, relatedHistoryTruncated]
   properties:
     data:
       type: array
       maxItems: 100
       items: {$ref: "#/TimelineActivity"}
+    emails:
+      type: array
+      maxItems: 100
+      items: {$ref: "#/TimelineEmail"}
     nextCursor: {type: string, nullable: true}
     relatedHistoryTruncated:
       type: boolean

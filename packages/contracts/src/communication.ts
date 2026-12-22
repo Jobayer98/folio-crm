@@ -98,7 +98,8 @@ const conversationFilter = {
 export const listConversationsQuery = z
   .strictObject({
     ...conversationFilter,
-    recordType: z.enum(["CONTACT", "LEAD", "COMPANY"], "Choose a contact, lead or company.").optional(),
+    /** A deal stands for its contacts. */
+    recordType: z.enum(["CONTACT", "LEAD", "COMPANY", "DEAL"], "Choose a contact, lead, company or deal.").optional(),
     recordId: id("Choose a record.").optional(),
     cursor: z.string().min(1).max(1024).optional(),
     limit: z

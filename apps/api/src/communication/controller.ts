@@ -342,7 +342,7 @@ export class ConversationsController {
   @ApiQuery({ name: "cursor", required: false, schema: { type: "string", minLength: 1, maxLength: 1024 } })
   @ApiQuery({ name: "q", required: false, schema: { type: "string", minLength: 1, maxLength: 100 } })
   @ApiQuery({ name: "recordId", required: false, schema: { type: "string", format: "uuid" } })
-  @ApiQuery({ name: "recordType", required: false, schema: { type: "string", enum: ["CONTACT", "LEAD", "COMPANY"] } })
+  @ApiQuery({ name: "recordType", required: false, schema: { type: "string", enum: ["CONTACT", "LEAD", "COMPANY", "DEAL"] } })
   @ApiQuery({ name: "matched", required: false, schema: { type: "string", enum: ["true", "false"] } })
   @ApiQuery({ name: "assignee", required: false, schema: { type: "string", maxLength: 36 }, description: "me, none or a member's ID." })
   @ApiQuery({ name: "status", required: false, schema: { type: "string", pattern: "^(OPEN|PENDING|CLOSED)(,(OPEN|PENDING|CLOSED)){0,2}$" } })

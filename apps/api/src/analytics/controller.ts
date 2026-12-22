@@ -2,6 +2,7 @@ import { Controller, Get, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import { ApiBody, ApiExtraModels, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import { filterableEntities, searchLimits, searchText, type FieldDescriptor, type FilterableEntity } from "@folio/contracts/analytics";
 import type { Request } from "express";
+import { Conversations } from "../communication/public.js";
 import { CompanyListResponse, ContactListResponse, CustomerQueries } from "../customers/public.js";
 import { LeadListResponse, LeadQueries } from "../leads/public.js";
 import { apiError, commandOperation, errors, noQuery, notFound, readOperation, uuidParam } from "../platform/public.js";
@@ -22,6 +23,7 @@ export class AnalyticsController {
     @Inject(LeadQueries) private readonly leads: LeadQueries,
     @Inject(CustomerQueries) private readonly customers: CustomerQueries,
     @Inject(SalesQueries) private readonly sales: SalesQueries,
+    @Inject(Conversations) private readonly conversations: Conversations,
   ) {}
 
   @Get("metadata/:entity/fields")
@@ -107,7 +109,7 @@ export class AnalyticsController {
   @HttpCode(200)
   @commandOperation()
   @uuidParam("workspaceId")
-  @ApiOperation({ operationId: "searchRecords", summary: "Search visible leads, contacts, companies and deals" })
+  @ApiOperation({ operationId: "searchRecords", summary: "Search visible leads, contacts, companies, deals and conversations" })
   @ApiBody({ type: SearchInput })
   @ApiOkResponse({ type: SearchResponse })
   @errors(400, 401, 403, 404, 413, 429, 503)
@@ -129,6 +131,7 @@ export class AnalyticsController {
         contacts: await this.customers.searchContacts(actor, text, perType),
         companies: await this.customers.searchCompanies(actor, text, perType),
         deals: await this.sales.search(actor, text, perType),
+        conversations: await this.conversations.search(actor, text, perType),
       },
     };
   }

@@ -1930,7 +1930,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Search visible leads, contacts, companies and deals
+         * Search visible leads, contacts, companies, deals and conversations
          * @description Workspace-scoped read for leads.read, contacts.read, companies.read and deals.read, sent as POST so that the text stays out of addresses and logs; it needs the configured Origin and CSRF proof. It changes nothing and can be repeated. q is 2 to 100 characters after trimming; case does not matter, and %, _ and \ match literally. Leads are searched by name, company name and email, contacts by name and email, companies by name and domain, deals by title. Each list holds at most 10 active records the viewer can see: those where q starts a field first, then the most recently updated. Nothing says whether there are more. detail tells records with the same title apart: a company name, email or domain, or a deal's stage.
          */
         post: operations["searchRecords"];
@@ -3317,7 +3317,7 @@ export interface paths {
         };
         /**
          * List the conversations the caller can see, newest activity first
-         * @description Workspace-scoped read for conversations.read, inside the caller's conversation scope (BR-COM-006): their own mailbox, inboxes they belong to, shared mailboxes for those who manage inboxes, and conversations linked to a record they can see. status takes one status or several separated by commas. assignee is me, none or a member's ID. A record filter needs both recordType and recordId, and a record the caller can see (404 otherwise). q matches the subject and participants' addresses and names. Pages of 1 to 50 (25 by default) with a cursor bound to the filter.
+         * @description Workspace-scoped read for conversations.read, inside the caller's conversation scope (BR-COM-006): their own mailbox, inboxes they belong to, shared mailboxes for those who manage inboxes, and conversations linked to a record they can see. status takes one status or several separated by commas. assignee is me, none or a member's ID. A record filter needs both recordType and recordId, and a record the caller can see (404 otherwise). A deal stands for its contacts. q matches the subject, participants' addresses and names, and whole words in emails and notes. Pages of 1 to 50 (25 by default) with a cursor bound to the filter.
          */
         get: operations["listConversations"];
         put?: never;
@@ -4603,8 +4603,10 @@ export interface components {
         ActivityResponse: {
             data: components["schemas"]["Activity"];
         };
+        /** @description One page in one order: data and emails together hold at most limit entries, newest first by occurredAt. */
         TimelineResponse: {
             data: components["schemas"]["TimelineActivity"][];
+            emails: components["schemas"]["TimelineEmail"][];
             nextCursor: string | null;
             /** @description True when the record has more visible related records than the 500 a timeline composes from (BR-ENG-022), so some related history is not shown. Counts only records the caller can see, so it reveals nothing about hidden ones. The same on every page of one timeline unless the data changes between pages. */
             relatedHistoryTruncated: boolean;
@@ -5143,6 +5145,23 @@ export interface components {
             updatedAt: string;
             fromLead: boolean;
         };
+        /** @description An email of a conversation linked to the record or to one its timeline is composed from, inside the caller's conversation scope. Internal notes are never here. */
+        TimelineEmail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            conversationId: string;
+            /** @enum {string} */
+            direction: "INBOUND" | "OUTBOUND";
+            subject: string;
+            preview: string;
+            correspondent: {
+                address: string;
+                name: string | null;
+            } | null;
+            /** Format: date-time */
+            occurredAt: string;
+        };
         FieldOption: {
             value: string;
             label: string;
@@ -5227,6 +5246,7 @@ export interface components {
             contacts: components["schemas"]["SearchResult"][];
             companies: components["schemas"]["SearchResult"][];
             deals: components["schemas"]["SearchResult"][];
+            conversations: components["schemas"]["SearchResult"][];
         };
         SearchResponse: {
             data: components["schemas"]["SearchResults"];
@@ -15556,7 +15576,7 @@ export interface operations {
                 status?: string;
                 assignee?: string;
                 matched?: "true" | "false";
-                recordType?: "CONTACT" | "LEAD" | "COMPANY";
+                recordType?: "CONTACT" | "LEAD" | "COMPANY" | "DEAL";
                 recordId?: string;
                 q?: string;
                 cursor?: string;

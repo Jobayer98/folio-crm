@@ -669,7 +669,7 @@ conversations:
     operationId: listConversations
     summary: "List the conversations the caller can see, newest activity first"
     description: >-
-      Workspace-scoped read for conversations.read, inside the caller's conversation scope (BR-COM-006): their own mailbox, inboxes they belong to, shared mailboxes for those who manage inboxes, and conversations linked to a record they can see. status takes one status or several separated by commas. assignee is me, none or a member's ID. A record filter needs both recordType and recordId, and a record the caller can see (404 otherwise). q matches the subject and participants' addresses and names. Pages of 1 to 50 (25 by default) with a cursor bound to the filter.
+      Workspace-scoped read for conversations.read, inside the caller's conversation scope (BR-COM-006): their own mailbox, inboxes they belong to, shared mailboxes for those who manage inboxes, and conversations linked to a record they can see. status takes one status or several separated by commas. assignee is me, none or a member's ID. A record filter needs both recordType and recordId, and a record the caller can see (404 otherwise). A deal stands for its contacts. q matches the subject, participants' addresses and names, and whole words in emails and notes. Pages of 1 to 50 (25 by default) with a cursor bound to the filter.
     security:
       - accessCookie: []
     parameters:
@@ -697,7 +697,7 @@ conversations:
       - name: recordType
         in: query
         required: false
-        schema: {type: string, enum: [CONTACT, LEAD, COMPANY]}
+        schema: {type: string, enum: [CONTACT, LEAD, COMPANY, DEAL]}
       - name: recordId
         in: query
         required: false

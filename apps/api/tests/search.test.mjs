@@ -42,7 +42,7 @@ test("TC-ANL-004 search over leads, contacts, companies and deals", async (t) =>
     assert.equal(res.status, 200, JSON.stringify(res.body));
     return Object.fromEntries(Object.entries(res.body.data).map(([kind, list]) => [kind, list.map((hit) => hit.title)]));
   };
-  const nothing = { leads: [], contacts: [], companies: [], deals: [] };
+  const nothing = { leads: [], contacts: [], companies: [], deals: [], conversations: [] };
 
   const made = await call("POST", "/api/v1/workspaces/{workspaceId}/pipelines", {
     path: `/api/v1/workspaces/${ws.id}/pipelines`,
@@ -81,7 +81,7 @@ test("TC-ANL-004 search over leads, contacts, companies and deals", async (t) =>
     assert.deepEqual(data.deals.map((hit) => [hit.title, hit.detail]), [["Website for Sam", "Proposal"]]);
     assert.deepEqual(await find("sam lee"), { ...nothing, contacts: ["Sam Lee"] }, "the whole name");
     assert.deepEqual(await find("nobody at all"), nothing);
-    for (const kind of Object.keys(nothing)) assert.deepEqual(Object.keys(data[kind][0]).sort(), ["detail", "id", "title"], "a summary only");
+    for (const kind of ["leads", "contacts", "companies", "deals"]) assert.deepEqual(Object.keys(data[kind][0]).sort(), ["detail", "id", "title"], "a summary only");
   });
 
   await t.test("AC-ANL-015: 2 to 100 characters, as plain text", async () => {
@@ -110,7 +110,7 @@ test("TC-ANL-004 search over leads, contacts, companies and deals", async (t) =>
     const res = await ask({ q: "kestrel" }, rep);
     assert.deepEqual([res.body.data.leads, res.body.data.companies, res.body.data.deals], [[], [], []]);
     assert.deepEqual(Object.keys(res.body), ["data"]);
-    assert.deepEqual(Object.keys(res.body.data).sort(), ["companies", "contacts", "deals", "leads"], "no total and no sign of more");
+    assert.deepEqual(Object.keys(res.body.data).sort(), ["companies", "contacts", "conversations", "deals", "leads"], "no total and no sign of more");
   });
 
   await t.test("AC-ANL-017: archived records are left out", async () => {

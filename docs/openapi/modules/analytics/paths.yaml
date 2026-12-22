@@ -261,7 +261,7 @@ searchRecords:
   post:
     tags: [analytics]
     operationId: searchRecords
-    summary: Search visible leads, contacts, companies and deals
+    summary: Search visible leads, contacts, companies, deals and conversations
     description: >-
       Workspace-scoped read for leads.read, contacts.read, companies.read and deals.read, sent as POST so that the text
       stays out of addresses and logs; it needs the configured Origin and CSRF proof. It changes nothing and can be

@@ -17,6 +17,7 @@ import {
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, exists, getTableColumns, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { contactIdsOfDeal } from "../sales/public.js";
 import { assertVisible as assertCustomersVisible, companyIdsByDomain, summaries as customerSummaries } from "../customers/public.js";
 import { Leads, assertVisible as assertLeadsVisible, summaries as leadSummaries } from "../leads/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
@@ -71,14 +72,14 @@ const rowColumns = {
   version: conversations.version,
 };
 
-const { bodyHtml, ...plainColumns } = getTableColumns(messages);
+const { bodyHtml, search: words, ...plainColumns } = getTableColumns(messages);
 /** A message without its HTML, which can be large: a thread only needs to know that there is some. */
 export const messageColumns = {
   ...plainColumns,
   hasHtml: sql<boolean>`${bodyHtml} is not null`,
   remoteImages: sql<boolean>`coalesce(position(${REMOTE_IMAGE} in ${bodyHtml}) > 0, false)`,
 };
-type MessageRow = Omit<typeof messages.$inferSelect, "bodyHtml"> & { hasHtml: boolean; remoteImages: boolean };
+type MessageRow = Omit<typeof messages.$inferSelect, "bodyHtml" | "search"> & { hasHtml: boolean; remoteImages: boolean };
 /** A failed send can be tried again by its author or an Owner or Admin; one that bounced reached the provider already. */
 export const mayRetry = (actor: ActorContext, row: Pick<MessageRow, "status" | "failureCode" | "authorMembershipId">) =>
   row.status === "FAILED" && row.failureCode !== "BOUNCED" && (row.authorMembershipId === actor.membershipId || isAdministrator(actor));
@@ -129,7 +130,7 @@ export class Conversations {
     const position = cursor ? decodeCursor(cursor, actor.workspaceId, key) : null;
     const size = limit ?? PAGE;
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      if (query.recordType && query.recordId) await assertRecordVisible(tx, actor, query.recordType, query.recordId);
+      const about = query.recordType && query.recordId ? await this.aboutRecord(tx, actor, query.recordType, query.recordId) : undefined;
       const rows = await tx
         .select({ ...rowColumns, position: microseconds(conversations.lastMessageAt) })
         .from(conversations)
@@ -138,6 +139,7 @@ export class Conversations {
             eq(conversations.workspaceId, actor.workspaceId),
             await conversationScope(tx, actor),
             ...this.filters(tx, actor, query),
+            about,
             position ? before(conversations.lastMessageAt, conversations.id, position) : undefined,
           ),
         )
@@ -325,8 +327,6 @@ export class Conversations {
   }
 
   private filters(tx: Transaction, actor: ActorContext, query: ListConversationsQuery): Array<SQL | undefined> {
-    const recordColumn = query.recordType === "CONTACT" ? links.contactId : query.recordType === "LEAD" ? links.leadId : links.companyId;
-    const pattern = query.q ? likePattern(query.q) : null;
     return [
       query.inboxId ? eq(conversations.inboxId, query.inboxId) : undefined,
       query.accountId ? eq(conversations.channelAccountId, query.accountId) : undefined,
@@ -339,32 +339,68 @@ export class Conversations {
             ? eq(conversations.assigneeMembershipId, query.assignee)
             : undefined,
       query.matched ? eq(conversations.matched, query.matched === "true") : undefined,
-      query.recordId
-        ? exists(
-            tx
-              .select({ one: sql`1` })
-              .from(links)
-              .where(and(eq(links.workspaceId, conversations.workspaceId), eq(links.conversationId, conversations.id), eq(recordColumn, query.recordId))),
-          )
-        : undefined,
-      pattern
-        ? or(
-            sql`${conversations.subject} ilike ${pattern} escape '\\'`,
-            exists(
-              tx
-                .select({ one: sql`1` })
-                .from(participants)
-                .where(
-                  and(
-                    eq(participants.workspaceId, conversations.workspaceId),
-                    eq(participants.conversationId, conversations.id),
-                    sql`(${participants.address} ilike ${pattern} escape '\\' or ${participants.displayName} ilike ${pattern} escape '\\')`,
-                  ),
-                ),
-            ),
-          )
-        : undefined,
+      query.q ? this.matching(tx, query.q) : undefined,
     ];
+  }
+
+  /** Conversations linked to a record the reader can see (404 otherwise). A deal stands for its contacts. */
+  private async aboutRecord(tx: Transaction, actor: ActorContext, recordType: "CONTACT" | "LEAD" | "COMPANY" | "DEAL", recordId: string): Promise<SQL> {
+    let about: SQL;
+    if (recordType === "DEAL") {
+      const contactIds = await contactIdsOfDeal(tx, actor, recordId);
+      if (contactIds.length === 0) return sql`false`;
+      about = inArray(links.contactId, contactIds);
+    } else {
+      await assertRecordVisible(tx, actor, recordType, recordId);
+      about = eq(recordType === "CONTACT" ? links.contactId : recordType === "LEAD" ? links.leadId : links.companyId, recordId);
+    }
+    return exists(
+      tx
+        .select({ one: sql`1` })
+        .from(links)
+        .where(and(eq(links.workspaceId, conversations.workspaceId), eq(links.conversationId, conversations.id), about)),
+    );
+  }
+
+  /** The text in the subject or in a participant's address or name, or its words in an email or note. */
+  private matching(tx: Transaction, text: string) {
+    const pattern = likePattern(text);
+    return or(
+      sql`${conversations.subject} ilike ${pattern} escape '\\'`,
+      exists(
+        tx
+          .select({ one: sql`1` })
+          .from(participants)
+          .where(
+            and(
+              eq(participants.workspaceId, conversations.workspaceId),
+              eq(participants.conversationId, conversations.id),
+              sql`(${participants.address} ilike ${pattern} escape '\\' or ${participants.displayName} ilike ${pattern} escape '\\')`,
+            ),
+          ),
+      ),
+      exists(
+        tx
+          .select({ one: sql`1` })
+          .from(messages)
+          .where(and(eq(messages.workspaceId, conversations.workspaceId), eq(messages.conversationId, conversations.id), sql`${words} @@ websearch_to_tsquery('simple', ${text})`)),
+      ),
+    );
+  }
+
+  /** For the header's search: conversations the reader may see that match, newest activity first. */
+  async search(actor: ActorContext, text: string, limit: number): Promise<Array<{ id: string; title: string; detail: string | null }>> {
+    if (!can(actor, "conversations.read")) return [];
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const rows = await tx
+        .select(rowColumns)
+        .from(conversations)
+        .where(and(eq(conversations.workspaceId, actor.workspaceId), await conversationScope(tx, actor), this.matching(tx, text)))
+        .orderBy(desc(conversations.lastMessageAt), desc(conversations.id))
+        .limit(limit);
+      const { value } = await this.items(tx, actor, rows);
+      return value.map((item) => ({ id: item.id, title: item.subject || "(no subject)", detail: item.correspondent?.name ?? item.correspondent?.address ?? null }));
+    });
   }
 
   /** List items for a page of conversations, with member IDs to name afterwards. */

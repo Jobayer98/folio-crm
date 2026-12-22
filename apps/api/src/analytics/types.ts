@@ -75,6 +75,7 @@ export class SearchResults {
   @ApiProperty(hits) contacts!: SearchResult[];
   @ApiProperty(hits) companies!: SearchResult[];
   @ApiProperty(hits) deals!: SearchResult[];
+  @ApiProperty(hits) conversations!: SearchResult[];
 }
 export class SearchResponse {
   @ApiProperty({ type: SearchResults }) data!: SearchResults;

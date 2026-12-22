@@ -17,12 +17,14 @@ import { Sending } from "./sending.js";
 import { CommunicationMerge } from "./merge.js";
 import { MailboxSync } from "./sync.js";
 import { MessageTemplates } from "./templates.js";
+import { ConversationTimeline } from "./timeline.js";
 
 /** Conversations: mailbox accounts on Integrations connections, the inboxes they feed, and the mail they bring in. */
 @Module({
   imports: [AuthModule, TenancyModule, IntegrationsModule, LeadsModule],
   // SendingController first: its fixed address "sending" would otherwise be read as an account's ID.
   controllers: [SendingController, TemplatesController, ChannelAccountsController, InboxesController, ConversationsController, MessageBodyController, ConversationLinksController],
-  providers: [ChannelAccounts, Inboxes, MailboxSync, ConversationAudience, Conversations, ConversationLinks, Sending, MessageTemplates, Gmail, Microsoft365, CommunicationMerge, CommunicationErasure],
+  providers: [ChannelAccounts, Inboxes, MailboxSync, ConversationAudience, Conversations, ConversationLinks, Sending, MessageTemplates, Gmail, Microsoft365, CommunicationMerge, ConversationTimeline, CommunicationErasure],
+  exports: [Conversations],
 })
 export class CommunicationModule {}

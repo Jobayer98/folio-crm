@@ -125,12 +125,13 @@ SearchResult:
     detail: {type: string, nullable: true}
 SearchResults:
   type: object
-  required: [leads, contacts, companies, deals]
+  required: [leads, contacts, companies, deals, conversations]
   properties:
     leads: {type: array, maxItems: 10, items: {$ref: "#/SearchResult"}}
     contacts: {type: array, maxItems: 10, items: {$ref: "#/SearchResult"}}
     companies: {type: array, maxItems: 10, items: {$ref: "#/SearchResult"}}
     deals: {type: array, maxItems: 10, items: {$ref: "#/SearchResult"}}
+    conversations: {type: array, maxItems: 10, items: {$ref: "#/SearchResult"}}
 SearchResponse:
   type: object
   required: [data]

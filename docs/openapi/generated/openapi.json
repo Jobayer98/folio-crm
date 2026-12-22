@@ -10984,7 +10984,7 @@
           "analytics"
         ],
         "operationId": "searchRecords",
-        "summary": "Search visible leads, contacts, companies and deals",
+        "summary": "Search visible leads, contacts, companies, deals and conversations",
         "description": "Workspace-scoped read for leads.read, contacts.read, companies.read and deals.read, sent as POST so that the text stays out of addresses and logs; it needs the configured Origin and CSRF proof. It changes nothing and can be repeated. q is 2 to 100 characters after trimming; case does not matter, and %, _ and \\ match literally. Leads are searched by name, company name and email, contacts by name and email, companies by name and domain, deals by title. Each list holds at most 10 active records the viewer can see: those where q starts a field first, then the most recently updated. Nothing says whether there are more. detail tells records with the same title apart: a company name, email or domain, or a deal's stage.",
         "security": [
           {
@@ -17739,7 +17739,7 @@
         ],
         "operationId": "listConversations",
         "summary": "List the conversations the caller can see, newest activity first",
-        "description": "Workspace-scoped read for conversations.read, inside the caller's conversation scope (BR-COM-006): their own mailbox, inboxes they belong to, shared mailboxes for those who manage inboxes, and conversations linked to a record they can see. status takes one status or several separated by commas. assignee is me, none or a member's ID. A record filter needs both recordType and recordId, and a record the caller can see (404 otherwise). q matches the subject and participants' addresses and names. Pages of 1 to 50 (25 by default) with a cursor bound to the filter.",
+        "description": "Workspace-scoped read for conversations.read, inside the caller's conversation scope (BR-COM-006): their own mailbox, inboxes they belong to, shared mailboxes for those who manage inboxes, and conversations linked to a record they can see. status takes one status or several separated by commas. assignee is me, none or a member's ID. A record filter needs both recordType and recordId, and a record the caller can see (404 otherwise). A deal stands for its contacts. q matches the subject, participants' addresses and names, and whole words in emails and notes. Pages of 1 to 50 (25 by default) with a cursor bound to the filter.",
         "security": [
           {
             "accessCookie": []
@@ -17806,7 +17806,8 @@
               "enum": [
                 "CONTACT",
                 "LEAD",
-                "COMPANY"
+                "COMPANY",
+                "DEAL"
               ]
             }
           },
@@ -22784,8 +22785,10 @@
       },
       "TimelineResponse": {
         "type": "object",
+        "description": "One page in one order: data and emails together hold at most limit entries, newest first by occurredAt.",
         "required": [
           "data",
+          "emails",
           "nextCursor",
           "relatedHistoryTruncated"
         ],
@@ -22795,6 +22798,13 @@
             "maxItems": 100,
             "items": {
               "$ref": "#/components/schemas/TimelineActivity"
+            }
+          },
+          "emails": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TimelineEmail"
             }
           },
           "nextCursor": {
@@ -24680,6 +24690,67 @@
           }
         }
       },
+      "TimelineEmail": {
+        "type": "object",
+        "description": "An email of a conversation linked to the record or to one its timeline is composed from, inside the caller's conversation scope. Internal notes are never here.",
+        "required": [
+          "id",
+          "conversationId",
+          "direction",
+          "subject",
+          "preview",
+          "correspondent",
+          "occurredAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "INBOUND",
+              "OUTBOUND"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "preview": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "correspondent": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "address",
+              "name"
+            ],
+            "properties": {
+              "address": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "name": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 200
+              }
+            }
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "FieldOption": {
         "type": "object",
         "required": [
@@ -25030,7 +25101,8 @@
           "leads",
           "contacts",
           "companies",
-          "deals"
+          "deals",
+          "conversations"
         ],
         "properties": {
           "leads": {
@@ -25055,6 +25127,13 @@
             }
           },
           "deals": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            }
+          },
+          "conversations": {
             "type": "array",
             "maxItems": 10,
             "items": {
