@@ -92,6 +92,8 @@ export interface DealFilters {
   page: number;
   /** Keys of the workspace's own fields shown as columns, in order. */
   columns: string[];
+  /** The open saved view's ID, `all` for the built-in list chosen on purpose, or empty. */
+  savedView: string;
 }
 
 const deals = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/deals`;
@@ -99,13 +101,14 @@ const deal = (workspaceId: string, dealId: string) => `${deals(workspaceId)}/${d
 
 /** Deals through the shared workspace transport. Every command sends the deal's version. */
 export const dealsApi = {
-  list: (workspaceId: string, filters: DealFilters, signal?: AbortSignal) => {
+  /** With `viewId`, an unchanged saved view: the server applies its filter and sort. */
+  list: (workspaceId: string, filters: DealFilters, signal?: AbortSignal, viewId?: string) => {
     // Only the query operation sorts by custom fields; the quick filters arrive as `filter` (see `fetchFilters`).
-    if (filters.filter || isCustomSort(filters.sort)) {
+    if (viewId || filters.filter || isCustomSort(filters.sort)) {
       const { filter, q, archived, limit, page, sort, direction } = filters;
       // Filtered deals cannot be sorted by their last change, which no column offers either.
       const field = sort === "updatedAt" ? "createdAt" : sort;
-      return queryRecords<DealPage>(workspaceId, "deals", { filter, q, archived, limit, page, sort: [{ field, direction }] }, signal);
+      return queryRecords<DealPage>(workspaceId, "deals", { filter, q, archived, limit, page, sort: [{ field, direction }], viewId }, signal);
     }
     const params = new URLSearchParams({
       limit: String(filters.limit),

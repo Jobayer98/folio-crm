@@ -19,10 +19,22 @@ import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { FilterButton, UnusableFilter, isUnusableFilter } from "../analytics/public";
 import { companyChoice, useOwnerOptions } from "../customers/public";
-import { ColumnsMenu, CustomRowFacts, CustomTableCells, customSort, useCustomColumns } from "../customization/public";
+import {
+  ColumnsMenu,
+  CustomRowFacts,
+  CustomTableCells,
+  ViewsBar,
+  builtInView,
+  customSort,
+  stateOf,
+  useCustomColumns,
+  useViewAddress,
+  useListViews,
+  type SavedView,
+} from "../customization/public";
 import { failureReference, failureScope, type Schema } from "../tenancy/public";
 import { pageSizes, type Deal, type DealFilters, type Pipeline } from "./api";
-import { defaultFilters, isFiltered, noQuickFilters, quickConditions, readFilters, writeFilters } from "./filters";
+import { defaultFilters, filtersOf, isFiltered, listState, noQuickFilters, quickConditions, readFilters, writeFilters } from "./filters";
 import { categoryTone, dealFailure, dealStateLabel, formatMoney, stageLabel } from "./labels";
 import { useDealPage } from "./queries";
 
@@ -41,6 +53,7 @@ export function DealsList({
   pipelines,
   canCreate,
   onCreate,
+  onToast,
 }: {
   workspaceId: string;
   me: Schema["MyMembership"];
@@ -48,18 +61,30 @@ export function DealsList({
   pipelines: readonly Pipeline[];
   canCreate: boolean;
   onCreate: () => void;
+  onToast: (message: string) => void;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const filters = useMemo(() => readFilters(new URLSearchParams(params.toString())), [params]);
   const owners = useOwnerOptions(workspaceId);
   const custom = useCustomColumns(workspaceId, "DEAL", filters.columns);
-  const page = useDealPage(workspaceId, filters);
+  const state = useMemo(() => listState(filters), [filters]);
+  const views = useListViews(workspaceId, "DEAL", filters.savedView, state);
+  const page = useDealPage(workspaceId, filters, views.cleanId);
 
   // Filter and sort changes are history entries; typing a search only replaces the current entry. Any change but the
   // page number starts again at page 1.
   const setFilters = (next: Partial<DealFilters>, mode: "push" | "replace" = "push") =>
     setUrl(`${pathname}${writeFilters({ ...filters, page: 1, ...next })}`, mode);
+  // A view replaces the filter, columns and sort; the built-in list is marked when a default view would open instead.
+  const openView = (view: SavedView | null, mode: "push" | "replace" = "push") =>
+    setUrl(
+      `${pathname}${writeFilters(
+        view ? filtersOf(stateOf(view), view.id, filters.limit) : { ...defaultFilters, limit: filters.limit, savedView: views.defaultView ? builtInView : "" },
+      )}`,
+      mode,
+    );
+  useViewAddress(views, params.toString(), openView);
   const [search, setSearch] = useState(filters.q);
   useEffect(() => setSearch(filters.q), [filters.q]);
   const applySearch = useRef<(q: string) => void>(() => {});
@@ -118,6 +143,14 @@ export function DealsList({
 
   return (
     <div className="grid min-w-0 gap-4">
+      <ViewsBar
+        views={views}
+        allLabel="All deals"
+        noun="deals"
+        onOpen={(view) => openView(view)}
+        onDone={onToast}
+        needsAttention={page.data?.view?.needsAttention ? page.data.view : undefined}
+      />
       <search className="flex flex-wrap items-end gap-3" aria-label="Filter deals">
         <SearchInput
           id="deals-search"
@@ -208,7 +241,7 @@ export function DealsList({
           ))}
         </fieldset>
         {(isFiltered(filters) || filters.archived !== "false") && (
-          <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit, columns: filters.columns })}`)}>
+          <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit, columns: filters.columns, savedView: filters.savedView })}`)}>
             Clear filters
           </Button>
         )}

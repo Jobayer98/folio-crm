@@ -18,6 +18,15 @@ export function useCustomFields(workspaceId: string, entity: CustomFieldEntity) 
   });
 }
 
+/** The saved views of one list the member may use, each already checked by the server against today's fields. */
+export function useSavedViews(workspaceId: string, entity: CustomFieldEntity) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...scope(identity.id, workspaceId), "saved-views", entity],
+    queryFn: ({ signal }) => customizationApi.savedViews(workspaceId, entity, signal),
+  });
+}
+
 /**
  * The workspace's tags, archived ones too: records keep archived tags and show their names. Record counts come only
  * to members who manage tags.

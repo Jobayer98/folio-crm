@@ -9,9 +9,13 @@ export type CustomFieldType = CustomField["type"];
 export type CreateCustomFieldBody = Schema["CreateCustomFieldInput"];
 export type UpdateCustomFieldBody = Schema["UpdateCustomFieldInput"];
 export type Tag = Schema["TagView"];
+export type SavedView = Schema["SavedViewView"];
+export type CreateSavedViewBody = Schema["CreateSavedViewInput"];
+export type UpdateSavedViewBody = Schema["UpdateSavedViewInput"];
 export type TagColor = Tag["color"];
 
 const tagsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/tags`;
+const viewsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/saved-views`;
 const fieldsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/custom-fields`;
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/option-sets`;
@@ -50,6 +54,18 @@ export const customizationApi = {
     request<Schema["TagResponse"]>(tagsBase(workspaceId), { method: "POST", body }).then((r) => r.data),
   updateTag: (workspaceId: string, tagId: string, body: Schema["UpdateTagInput"]) =>
     request<Schema["TagResponse"]>(`${tagsBase(workspaceId)}/${tagId}`, { method: "PATCH", body }).then((r) => r.data),
+  savedViews: (workspaceId: string, entity: CustomFieldEntity, signal?: AbortSignal) =>
+    request<Schema["SavedViewListResponse"]>(`${viewsBase(workspaceId)}?entity=${entity}`, { signal }).then((r) => r.data),
+  createView: (workspaceId: string, body: CreateSavedViewBody) =>
+    request<Schema["SavedViewResponse"]>(viewsBase(workspaceId), { method: "POST", body }).then((r) => r.data),
+  updateView: (workspaceId: string, viewId: string, body: UpdateSavedViewBody) =>
+    request<Schema["SavedViewResponse"]>(`${viewsBase(workspaceId)}/${viewId}`, { method: "PATCH", body }).then((r) => r.data),
+  deleteView: (workspaceId: string, view: SavedView) =>
+    request<void>(`${viewsBase(workspaceId)}/${view.id}?expectedVersion=${view.version}`, { method: "DELETE" }),
+  setDefaultView: (workspaceId: string, entity: CustomFieldEntity, savedViewId: string | null) =>
+    request<Schema["DefaultViewResponse"]>(`/api/v1/workspaces/${workspaceId}/me/default-views/${entity}`, { method: "PUT", body: { savedViewId } }).then(
+      (r) => r.data,
+    ),
   archiveTag: (workspaceId: string, tag: Tag) =>
     request<Schema["TagResponse"]>(`${tagsBase(workspaceId)}/${tag.id}/archive`, { method: "POST", body: { expectedVersion: tag.version } }).then((r) => r.data),
 };

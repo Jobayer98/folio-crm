@@ -25,6 +25,8 @@ export interface CompanyFilters {
   page: number;
   /** Keys of the workspace's own fields shown as columns, in order. */
   columns: string[];
+  /** The open saved view's ID, `all` for the built-in list chosen on purpose, or empty. */
+  savedView: string;
 }
 export const pageSizes = [20, 30, 50] as const;
 export type PageSize = (typeof pageSizes)[number];
@@ -32,21 +34,23 @@ export type PageSize = (typeof pageSizes)[number];
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/companies`;
 
 /** A filtered page in the query operations' terms; `names` are the fields that sorting by name means. */
-const recordPage = ({ filter, q, limit, page, status, sort, direction }: CompanyFilters, names: string[]) => ({
+const recordPage = ({ filter, q, limit, page, status, sort, direction }: CompanyFilters, names: string[], viewId?: string) => ({
   filter,
   q,
   limit,
   page,
   archived: ({ active: "false", archived: "true", all: "all" } as const)[status],
   sort: (sort === "name" ? names : [sort]).map((field) => ({ field, direction })),
+  viewId,
 });
 
 /** Companies through the shared workspace transport: CSRF, session restore, standard errors. */
 export const companiesApi = {
-  list: (workspaceId: string, filters: CompanyFilters, signal?: AbortSignal) => {
+  /** With `viewId`, an unchanged saved view: the server applies its filter and sort. */
+  list: (workspaceId: string, filters: CompanyFilters, signal?: AbortSignal, viewId?: string) => {
     // Only the query operation sorts by custom fields; the quick filters arrive as `filter` (see `fetchFilters`).
-    if (filters.filter || isCustomSort(filters.sort)) {
-      return queryRecords<CompanyPage>(workspaceId, "companies", recordPage(filters, ["name"]), signal);
+    if (viewId || filters.filter || isCustomSort(filters.sort)) {
+      return queryRecords<CompanyPage>(workspaceId, "companies", recordPage(filters, ["name"], viewId), signal);
     }
     const params = new URLSearchParams({
       limit: String(filters.limit),
@@ -90,9 +94,9 @@ const contactsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}
 
 /** Contacts through the shared workspace transport: CSRF, session restore, standard errors. */
 export const contactsApi = {
-  list: (workspaceId: string, filters: ContactFilters, signal?: AbortSignal) => {
-    if (filters.filter || isCustomSort(filters.sort)) {
-      return queryRecords<ContactPage>(workspaceId, "contacts", recordPage(filters, ["firstName", "lastName"]), signal);
+  list: (workspaceId: string, filters: ContactFilters, signal?: AbortSignal, viewId?: string) => {
+    if (viewId || filters.filter || isCustomSort(filters.sort)) {
+      return queryRecords<ContactPage>(workspaceId, "contacts", recordPage(filters, ["firstName", "lastName"], viewId), signal);
     }
     const params = new URLSearchParams({
       limit: String(filters.limit),

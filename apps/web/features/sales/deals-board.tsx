@@ -123,6 +123,7 @@ export function DealsBoard() {
             pipelines={list}
             canCreate={canCreateDeal}
             onCreate={() => setCreatingDeal(true)}
+            onToast={setToast}
           />
         </div>
       ) : (

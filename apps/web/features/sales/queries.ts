@@ -12,8 +12,8 @@ const keys = {
     [...scope(userId, workspaceId), "pipelines", { includeArchived }] as const,
   deals: (userId: string, workspaceId: string) => [...scope(userId, workspaceId), "deals"] as const,
   // Shown columns change no answer, so they are not part of the key.
-  dealPage: (userId: string, workspaceId: string, { columns: _columns, ...filters }: DealFilters) =>
-    [...scope(userId, workspaceId), "deals", "list", filters] as const,
+  dealPage: (userId: string, workspaceId: string, { columns: _columns, ...filters }: DealFilters, viewId?: string) =>
+    [...scope(userId, workspaceId), "deals", "list", filters, viewId ?? null] as const,
   deal: (userId: string, workspaceId: string, dealId: string) => [...scope(userId, workspaceId), "deals", "one", dealId] as const,
   history: (userId: string, workspaceId: string, dealId: string) =>
     [...scope(userId, workspaceId), "deals", "history", dealId] as const,
@@ -64,11 +64,11 @@ export function usePipelineCommand<I, O>(workspaceId: string, run: (input: I) =>
 }
 
 /** One numbered page of visible deals with the visible total. The previous page stays while the next loads. */
-export function useDealPage(workspaceId: string, filters: DealFilters) {
+export function useDealPage(workspaceId: string, filters: DealFilters, viewId?: string) {
   const { identity } = useSession();
   return useQuery({
-    queryKey: keys.dealPage(identity.id, workspaceId, filters),
-    queryFn: ({ signal }) => dealsApi.list(workspaceId, fetchFilters(filters), signal),
+    queryKey: keys.dealPage(identity.id, workspaceId, filters, viewId),
+    queryFn: ({ signal }) => dealsApi.list(workspaceId, fetchFilters(filters), signal, viewId),
     placeholderData: keepPreviousData,
   });
 }

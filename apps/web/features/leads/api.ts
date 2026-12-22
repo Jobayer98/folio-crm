@@ -33,6 +33,8 @@ export interface LeadFilters {
   page: number;
   /** Keys of the workspace's own fields shown as columns, in order. */
   columns: string[];
+  /** The open saved view's ID, `all` for the built-in list chosen on purpose, or empty. */
+  savedView: string;
 }
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/leads`;
@@ -40,12 +42,13 @@ const one = (workspaceId: string, leadId: string) => `${base(workspaceId)}/${lea
 
 /** Leads through the shared workspace transport: CSRF, session restore, standard errors. */
 export const leadsApi = {
-  list: (workspaceId: string, filters: LeadFilters, signal?: AbortSignal) => {
+  /** With `viewId`, an unchanged saved view: the server applies its filter and sort. */
+  list: (workspaceId: string, filters: LeadFilters, signal?: AbortSignal, viewId?: string) => {
     // Only the query operation sorts by custom fields; the quick filters arrive as `filter` (see `fetchFilters`).
-    if (filters.filter || isCustomSort(filters.sort)) {
+    if (viewId || filters.filter || isCustomSort(filters.sort)) {
       const { filter, q, archived, limit, page, sort, direction } = filters;
       const keys = sort === "name" ? ["firstName", "lastName"] : [sort];
-      return queryRecords<LeadPage>(workspaceId, "leads", { filter, q, archived, limit, page, sort: keys.map((field) => ({ field, direction })) }, signal);
+      return queryRecords<LeadPage>(workspaceId, "leads", { filter, q, archived, limit, page, sort: keys.map((field) => ({ field, direction })), viewId }, signal);
     }
     const params = new URLSearchParams({
       limit: String(filters.limit),

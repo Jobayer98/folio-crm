@@ -31,8 +31,21 @@ import { FilterButton, UnusableFilter, isUnusableFilter } from "../analytics/pub
 import { useOwnerOptions } from "../customers/public";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
 import { pageSizes, type Lead, type LeadFilters } from "./api";
-import { defaultFilters, isFiltered, noQuickFilters, quickConditions, readFilters, writeFilters } from "./filters";
-import { ColumnsMenu, CustomRowFacts, CustomTableCells, customSort, useCustomColumns, usePickList } from "../customization/public";
+import { defaultFilters, filtersOf, isFiltered, listState, noQuickFilters, quickConditions, readFilters, writeFilters } from "./filters";
+import {
+  ColumnsMenu,
+  CustomRowFacts,
+  CustomTableCells,
+  ViewsBar,
+  builtInView,
+  customSort,
+  stateOf,
+  useCustomColumns,
+  useViewAddress,
+  useListViews,
+  usePickList,
+  type SavedView,
+} from "../customization/public";
 import { statusLabel, statusTone, statuses } from "./labels";
 import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
 import { LeadFormDialog } from "./lead-form";
@@ -69,7 +82,9 @@ export function LeadsList() {
   const sources = usePickList(workspaceId, "LEAD_SOURCE");
   const custom = useCustomColumns(workspaceId, "LEAD", filters.columns);
   const me = membership.data;
-  const page = useLeadPage(workspaceId, filters);
+  const state = useMemo(() => listState(filters), [filters]);
+  const views = useListViews(workspaceId, "LEAD", filters.savedView, state);
+  const page = useLeadPage(workspaceId, filters, views.cleanId);
   const [creating, setCreating] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const dismiss = useCallback(() => setToast(null), []);
@@ -80,6 +95,17 @@ export function LeadsList() {
   // the page number starts again at page 1.
   const setFilters = (next: Partial<LeadFilters>, mode: "push" | "replace" = "push") =>
     setUrl(`${pathname}${writeFilters({ ...filters, page: 1, ...next })}`, mode);
+  // A view replaces the filter, columns and sort; the built-in list is marked when a default view would open instead.
+  const openView = (view: SavedView | null, mode: "push" | "replace" = "push") =>
+    setUrl(
+      `${pathname}${writeFilters(
+        view
+          ? filtersOf(stateOf(view), view.id, filters.limit)
+          : { ...defaultFilters, limit: filters.limit, savedView: views.defaultView ? builtInView : "" },
+      )}`,
+      mode,
+    );
+  useViewAddress(views, params.toString(), openView);
 
   const [search, setSearch] = useState(filters.q);
   useEffect(() => setSearch(filters.q), [filters.q]);
@@ -193,6 +219,15 @@ export function LeadsList() {
         }
       />
 
+      <ViewsBar
+        views={views}
+        allLabel="All leads"
+        noun="leads"
+        onOpen={(view) => openView(view)}
+        onDone={setToast}
+        needsAttention={page.data?.view?.needsAttention ? page.data.view : undefined}
+      />
+
       <div className="grid gap-3">
         {!filters.filter && (
           <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
@@ -278,7 +313,7 @@ export function LeadsList() {
             ))}
           </fieldset>
           {(isFiltered(filters) || filters.archived !== "false") && (
-            <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit, columns: filters.columns })}`)}>
+            <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit, columns: filters.columns, savedView: filters.savedView })}`)}>
               Clear filters
             </Button>
           )}
@@ -309,7 +344,7 @@ export function LeadsList() {
           onCreate={() => setCreating(true)}
           onReset={() =>
             setUrl(
-              isFiltered(filters) ? `${pathname}${writeFilters({ ...defaultFilters, archived: filters.archived, columns: filters.columns })}` : pathname,
+              isFiltered(filters) ? `${pathname}${writeFilters({ ...defaultFilters, archived: filters.archived, columns: filters.columns, savedView: filters.savedView })}` : pathname,
             )
           }
         />

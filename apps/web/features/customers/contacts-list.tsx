@@ -33,9 +33,22 @@ import { CompanyPicker } from "./company-picker";
 import { ContactActionDialogs, contactActions, type ContactAction } from "./contact-actions";
 import { ContactCompany } from "./contact-company";
 import { ContactFormDialog } from "./contact-form";
-import { defaultContactFilters, isFiltered, quickConditions, readContactFilters, writeFilters } from "./filters";
+import { defaultContactFilters, filtersOf, isFiltered, listState, quickConditions, readContactFilters, writeFilters } from "./filters";
 import { companyChoice } from "./company-choice";
-import { ColumnsMenu, CustomRowFacts, CustomTableCells, customSort, useCustomColumns, usePickList } from "../customization/public";
+import {
+  ColumnsMenu,
+  CustomRowFacts,
+  CustomTableCells,
+  ViewsBar,
+  builtInView,
+  customSort,
+  stateOf,
+  useCustomColumns,
+  useViewAddress,
+  useListViews,
+  usePickList,
+  type SavedView,
+} from "../customization/public";
 import { LifecycleFilter } from "./lifecycle";
 import { useOwnerOptions } from "./owners";
 import { useCompany, useContactPage } from "./queries";
@@ -63,7 +76,9 @@ export function ContactsList() {
   const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
   const custom = useCustomColumns(workspaceId, "CONTACT", filters.columns);
   const me = membership.data;
-  const page = useContactPage(workspaceId, filters);
+  const state = useMemo(() => listState(filters, "lastName"), [filters]);
+  const views = useListViews(workspaceId, "CONTACT", filters.savedView, state);
+  const page = useContactPage(workspaceId, filters, views.cleanId);
   // The company filter shows the chosen company's name, which a pasted URL does not carry.
   const filterCompany = useCompany(workspaceId, filters.companyId, Boolean(filters.companyId));
   const [creating, setCreating] = useState(false);
@@ -76,6 +91,18 @@ export function ContactsList() {
   // current entry. Changing a filter, the sort or the page size starts again at page 1.
   const setFilters = (next: Partial<ContactFilters>, mode: "push" | "replace" = "push") =>
     setUrl(`${pathname}${writeFilters({ ...filters, page: 1, ...next }, defaultContactFilters)}`, mode);
+  // A view replaces the filter, columns and sort; the built-in list is marked when a default view would open instead.
+  const openView = (view: SavedView | null, mode: "push" | "replace" = "push") =>
+    setUrl(
+      `${pathname}${writeFilters(
+        view
+          ? filtersOf(stateOf(view), view.id, filters.limit, defaultContactFilters, ["firstName", "lastName"])
+          : { ...defaultContactFilters, limit: filters.limit, savedView: views.defaultView ? builtInView : "" },
+        defaultContactFilters,
+      )}`,
+      mode,
+    );
+  useViewAddress(views, params.toString(), openView);
 
   // Search is debounced 300 ms; the query aborts when the key changes.
   const [search, setSearch] = useState(filters.q);
@@ -202,6 +229,15 @@ export function ContactsList() {
         }
       />
 
+      <ViewsBar
+        views={views}
+        allLabel="All contacts"
+        noun="contacts"
+        onOpen={(view) => openView(view)}
+        onDone={setToast}
+        needsAttention={page.data?.view?.needsAttention ? page.data.view : undefined}
+      />
+
       <search className="flex flex-wrap items-end gap-3" aria-label="Filter contacts">
         <SearchInput
           id="contacts-search"
@@ -289,7 +325,7 @@ export function ContactsList() {
           <Button
             variant="ghost"
             onClick={() =>
-              setUrl(`${pathname}${writeFilters({ ...defaultContactFilters, limit: filters.limit, columns: filters.columns }, defaultContactFilters)}`)
+              setUrl(`${pathname}${writeFilters({ ...defaultContactFilters, limit: filters.limit, columns: filters.columns, savedView: filters.savedView }, defaultContactFilters)}`)
             }
           >
             Clear filters
@@ -322,7 +358,7 @@ export function ContactsList() {
           onReset={() =>
             setUrl(
               isFiltered(filters)
-                ? `${pathname}${writeFilters({ ...defaultContactFilters, status: filters.status, columns: filters.columns }, defaultContactFilters)}`
+                ? `${pathname}${writeFilters({ ...defaultContactFilters, status: filters.status, columns: filters.columns, savedView: filters.savedView }, defaultContactFilters)}`
                 : pathname,
             )
           }

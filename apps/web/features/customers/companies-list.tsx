@@ -30,8 +30,21 @@ import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureRefer
 import { pageSizes, type Company, type CompanyFilters } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
 import { CompanyFormDialog } from "./company-form";
-import { defaultFilters, isFiltered, quickConditions, readFilters, writeFilters } from "./filters";
-import { ColumnsMenu, CustomRowFacts, CustomTableCells, customSort, useCustomColumns, usePickList } from "../customization/public";
+import { defaultFilters, filtersOf, isFiltered, listState, quickConditions, readFilters, writeFilters } from "./filters";
+import {
+  ColumnsMenu,
+  CustomRowFacts,
+  CustomTableCells,
+  ViewsBar,
+  builtInView,
+  customSort,
+  stateOf,
+  useCustomColumns,
+  useViewAddress,
+  useListViews,
+  usePickList,
+  type SavedView,
+} from "../customization/public";
 import { LifecycleFilter } from "./lifecycle";
 import { useOwnerOptions } from "./owners";
 import { useCompanyPage } from "./queries";
@@ -56,7 +69,9 @@ export function CompaniesList() {
   const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
   const custom = useCustomColumns(workspaceId, "COMPANY", filters.columns);
   const me = membership.data;
-  const page = useCompanyPage(workspaceId, filters);
+  const state = useMemo(() => listState(filters, "name"), [filters]);
+  const views = useListViews(workspaceId, "COMPANY", filters.savedView, state);
+  const page = useCompanyPage(workspaceId, filters, views.cleanId);
   const [creating, setCreating] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const dismiss = useCallback(() => setToast(null), []);
@@ -68,6 +83,17 @@ export function CompaniesList() {
   // Changing a filter, the sort or the page size starts again at page 1; only the pagination sets `page`.
   const setFilters = (next: Partial<CompanyFilters>, mode: "push" | "replace" = "push") =>
     setUrl(`${pathname}${writeFilters({ ...filters, page: 1, ...next })}`, mode);
+  // A view replaces the filter, columns and sort; the built-in list is marked when a default view would open instead.
+  const openView = (view: SavedView | null, mode: "push" | "replace" = "push") =>
+    setUrl(
+      `${pathname}${writeFilters(
+        view
+          ? filtersOf(stateOf(view), view.id, filters.limit, defaultFilters, ["name"])
+          : { ...defaultFilters, limit: filters.limit, savedView: views.defaultView ? builtInView : "" },
+      )}`,
+      mode,
+    );
+  useViewAddress(views, params.toString(), openView);
 
   // Search is debounced 300 ms; the query aborts when the key changes.
   const [search, setSearch] = useState(filters.q);
@@ -184,6 +210,15 @@ export function CompaniesList() {
         }
       />
 
+      <ViewsBar
+        views={views}
+        allLabel="All companies"
+        noun="companies"
+        onOpen={(view) => openView(view)}
+        onDone={setToast}
+        needsAttention={page.data?.view?.needsAttention ? page.data.view : undefined}
+      />
+
       <search className="flex flex-wrap items-end gap-3" aria-label="Filter companies">
         <SearchInput
           id="companies-search"
@@ -244,7 +279,7 @@ export function CompaniesList() {
           ))}
         </fieldset>
         {(isFiltered(filters) || filters.status !== "active") && (
-          <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit, columns: filters.columns })}`)}>
+          <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit, columns: filters.columns, savedView: filters.savedView })}`)}>
             Clear filters
           </Button>
         )}
@@ -272,7 +307,7 @@ export function CompaniesList() {
           query={filters.q}
           canCreate={canCreate}
           onCreate={() => setCreating(true)}
-          onReset={() => setUrl(isFiltered(filters) ? `${pathname}${writeFilters({ ...defaultFilters, status: filters.status, columns: filters.columns })}` : pathname)}
+          onReset={() => setUrl(isFiltered(filters) ? `${pathname}${writeFilters({ ...defaultFilters, status: filters.status, columns: filters.columns, savedView: filters.savedView })}` : pathname)}
         />
       ) : (
         <>

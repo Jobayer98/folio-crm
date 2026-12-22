@@ -20,15 +20,15 @@ const scope = (userId: string, workspaceId: string) => ["identity", userId, "wor
 const keys = {
   companies: (userId: string, workspaceId: string) => [...scope(userId, workspaceId), "companies"] as const,
   // Shown columns change no answer, so they are not part of a list's key.
-  companyPage: (userId: string, workspaceId: string, { columns: _columns, ...filters }: CompanyFilters) =>
-    [...scope(userId, workspaceId), "companies", "list", filters] as const,
+  companyPage: (userId: string, workspaceId: string, { columns: _columns, ...filters }: CompanyFilters, viewId?: string) =>
+    [...scope(userId, workspaceId), "companies", "list", filters, viewId ?? null] as const,
   company: (userId: string, workspaceId: string, companyId: string) =>
     [...scope(userId, workspaceId), "companies", "one", companyId] as const,
   companySearch: (userId: string, workspaceId: string, q: string) =>
     [...scope(userId, workspaceId), "companies", "search", q] as const,
   contacts: (userId: string, workspaceId: string) => [...scope(userId, workspaceId), "contacts"] as const,
-  contactPage: (userId: string, workspaceId: string, { columns: _columns, ...filters }: ContactFilters) =>
-    [...scope(userId, workspaceId), "contacts", "list", filters] as const,
+  contactPage: (userId: string, workspaceId: string, { columns: _columns, ...filters }: ContactFilters, viewId?: string) =>
+    [...scope(userId, workspaceId), "contacts", "list", filters, viewId ?? null] as const,
   companyContacts: (userId: string, workspaceId: string, companyId: string) =>
     [...scope(userId, workspaceId), "contacts", "company", companyId] as const,
   contact: (userId: string, workspaceId: string, contactId: string) =>
@@ -52,11 +52,11 @@ export function useContactTotal(workspaceId: string, enabled: boolean) {
 }
 
 /** One numbered page with the visible total. The previous page stays on screen while the next one loads. */
-export function useCompanyPage(workspaceId: string, filters: CompanyFilters) {
+export function useCompanyPage(workspaceId: string, filters: CompanyFilters, viewId?: string) {
   const { identity } = useSession();
   return useQuery({
-    queryKey: keys.companyPage(identity.id, workspaceId, filters),
-    queryFn: ({ signal }) => companiesApi.list(workspaceId, fetchFilters(filters), signal),
+    queryKey: keys.companyPage(identity.id, workspaceId, filters, viewId),
+    queryFn: ({ signal }) => companiesApi.list(workspaceId, fetchFilters(filters), signal, viewId),
     placeholderData: keepPreviousData,
   });
 }
@@ -113,11 +113,11 @@ export function useCompanyCommand<I>(workspaceId: string, run: (input: I) => Pro
   });
 }
 
-export function useContactPage(workspaceId: string, filters: ContactFilters) {
+export function useContactPage(workspaceId: string, filters: ContactFilters, viewId?: string) {
   const { identity } = useSession();
   return useQuery({
-    queryKey: keys.contactPage(identity.id, workspaceId, filters),
-    queryFn: ({ signal }) => contactsApi.list(workspaceId, fetchFilters(filters), signal),
+    queryKey: keys.contactPage(identity.id, workspaceId, filters, viewId),
+    queryFn: ({ signal }) => contactsApi.list(workspaceId, fetchFilters(filters), signal, viewId),
     placeholderData: keepPreviousData,
   });
 }

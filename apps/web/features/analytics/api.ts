@@ -21,17 +21,21 @@ interface RecordPage {
   sort: SortKey[];
   limit: number;
   page: number;
+  /** A saved view the server applies; the list then sends neither its filter nor its sort. */
+  viewId?: string | undefined;
 }
 
 /**
  * One numbered page of the records a filter matches, in the shape of the entity's list. The filter may come from any
  * link, so the server judges it: one it cannot use fails with `INVALID_FILTER`.
  */
-export function queryRecords<T>(workspaceId: string, entity: FilterableEntity, { filter, q, ...rest }: RecordPage, signal?: AbortSignal) {
+export function queryRecords<T>(workspaceId: string, entity: FilterableEntity, { filter, q, viewId, sort, ...rest }: RecordPage, signal?: AbortSignal) {
   return request<T>(`/api/v1/workspaces/${workspaceId}/${entity}/query`, {
     method: "POST",
-    // No filter is sent when a list is only sorted by one of the workspace's own fields.
-    body: { ...(filter ? { filter: parseFilter(filter) } : {}), ...(q.trim() ? { q: q.trim() } : {}), ...rest },
+    // No filter is sent when a list is only sorted by one of the workspace's own fields, nor when a view brings its own.
+    body: viewId
+      ? { viewId, ...(q.trim() ? { q: q.trim() } : {}), ...rest }
+      : { ...(filter ? { filter: parseFilter(filter) } : {}), ...(q.trim() ? { q: q.trim() } : {}), sort, ...rest },
     ...(signal ? { signal } : {}),
   });
 }
