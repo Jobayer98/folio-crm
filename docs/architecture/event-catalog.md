@@ -75,7 +75,7 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | Attribute | Value |
 |---|---|
 | Producer | MOD-INT, after a delivery is verified, stored in the inbound ledger and its workspace resolved ([Integrations §12](../modules/integrations/specification.md#12-flows)) |
-| Consumers | MOD-ACQ for the `lead-source` capability ([Acquisition §H](../modules/acquisition/specification.md#h-cross-module-contracts)); MOD-COM for `mailbox` later |
+| Consumers | MOD-ACQ for the `lead-source` capability ([Acquisition §H](../modules/acquisition/specification.md#h-cross-module-contracts)); MOD-COM for `mailbox`: a notice only queues a sync of the account, from M18 (D174) |
 | Payload | `deliveryId`, `connectionId`, `capability` |
 | Idempotency | Consumer marker, plus the unique submission per source and external ID (BR-ACQ-005) |
 | Consumer re-check | The connection is still receiving and the source still active; notices are read from the ledger under RLS, never from the event |

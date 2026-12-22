@@ -4662,3 +4662,39 @@ Security:
 - Another member's personal mailbox is never listed in Conversations; Owners and Admins see it only in Integrations (TM-146).
 - A deactivated member's personal connections are revoked in the event's unit of work.
 - RLS on the four tables; another workspace's IDs answer 404.
+
+### 2026-12-22 · M18-C02 Inbound pipeline (D174)
+
+Baseline: 8cdd4b8. Criteria: AC-COM-003 to 007, 019 (TC-COM-002).
+
+What changed:
+- Database: `conversations`, `conversation_participants`, `conversation_links`, `messages`, `channel_sync_states` (migration 0056, RLS); policy `channel_accounts_sync_job` for the poll.
+- Platform: `InboundRejected` can delete the payload at once; system job `mailbox-sync`.
+- Integrations: `AccessTokens.refused`; per-provider notices routed by capability. Acquisition ignores mailbox deliveries.
+- Customers and Leads: ID-only lookups by email and by company domain.
+- API: `MailboxSync` (sync job, 5-minute poll, notice consumer), mail normalization and storage, `linkConversation` and `unlinkConversation`, `sync` on mailbox views, erasure of the new tables.
+- Web: the mailbox table shows a failing sync, why and how far behind; labels for `SYNC_FAILED` and `ACCOUNT_NOT_FOUND`.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/communication-inbound.test.mjs` | 11/11 |
+| `node --test apps/api/tests/communication-settings-browser.test.mjs` | 10/10; failing-sync screenshots at 1440 and 390 px checked |
+| Regressions: acquisition (3 files), communication-accounts, erasure, inbound, integrations (4 files), security, tenancy-permissions, worker-handlers, database foundation | 146/148; the 2 are the known `security` `updateOption` case. Re-run after the last fixes: 50/50 |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:lint`, `pnpm api:check` | pass, clean, pass, valid, bundle reproduced |
+
+Found and fixed during verification:
+- A message with 500 named recipients or many escaped characters passed the ledger's 256 KiB as JSON, and one sender with 500 recipients passed the 500-address lookup. Either would have stopped the mailbox's sync for good. The payload now shrinks to fit and lookups run in batches (D174 item 7).
+
+Not verified:
+- Real providers: the Gmail and Microsoft 365 adapters come with M18-C05 and C06, which need their verification notes.
+- The poll and sync jobs in the running worker; the test calls `MailboxSync` directly.
+
+Manual test steps:
+1. Without a provider adapter, a connected mailbox shows "Sync failing" and "Provider not supported yet" once its first sync runs.
+2. In Settings → Inboxes, a mailbox whose sync failed shows "Sync failing" and, on wide screens, the reason and lag.
+
+Security:
+- A personal mailbox's private mail is classified before any write and never stored; a ledger row records only that it was discarded (TM-130).
+- A notice cannot inject content: messages are read from the provider (TM-136); a forged notice gets 404.
+- Links need sight of both the conversation and the record; anything else is 404.

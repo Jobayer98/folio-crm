@@ -98,12 +98,12 @@ All tables: `workspace_id`, composite tenant keys, RLS on `app.workspace_id`, mi
 | `conversation_participants` | `conversation_id`, `role` (`FROM`, `TO`, `CC`), `address` (normalized), `display_name` (≤ 200); unique per conversation and address |
 | `conversation_links` | `id`, `conversation_id`, `contact_id`, `lead_id`, `company_id` (exactly one set, composite FKs), `origin` (`AUTO`, `MANUAL`), `created_by_membership_id` |
 | `conversation_assignments` | Append-only: `conversation_id`, `from_membership_id`, `to_membership_id`, `actor_kind`, `actor_id`, `at` |
-| `messages` | `id`, `conversation_id`, `direction` (`INBOUND`, `OUTBOUND`), `visibility` (`EXTERNAL`, `INTERNAL`), `external_message_id` (unique per account when set), `rfc_message_id`, `in_reply_to`, `sent_at`, `subject`, `body_html` (sanitized), `body_text`, `truncated`, `status` (outbound only), `author_membership_id`, `idempotency_key`, `created_at`. Append-only except outbound `status` |
+| `messages` | `id`, `conversation_id`, `direction` (`INBOUND`, `OUTBOUND`), `visibility` (`EXTERNAL`, `INTERNAL`), `external_message_id` (unique per account when set), `rfc_message_id`, `in_reply_to`, `from_address`, `from_name`, `to_addresses`, `cc_addresses` (at most 500 together, D174), `sent_at`, `subject`, `body_html` (sanitized; null until sanitized rendering), `body_text` (≤ 192 KiB, D174), `truncated`, `status` (outbound only), `author_membership_id`, `idempotency_key`, `created_at`. Append-only except outbound `status` |
 | `message_attachments` | `message_id`, `file_id` (FIL), `name`, `size`; placeholder rows until registered |
 | `message_delivery_events` | Append-only: `message_id`, `event` (`SENT`, `DELIVERED`, `BOUNCED`, `FAILED`), `code`, `at` |
 | `channel_identities` | Reserved for messaging channels: provider-scoped identifiers linked to a contact or lead (communication review C8). Created in the first messaging chore, not in M18 |
 | `message_templates` | `id`, `name`, `subject`, `body`, `visibility`, `owner_membership_id`, `created_at`, `version` |
-| `channel_sync_states` | `channel_account_id`, `cursor` (opaque, ≤ 2 KiB), `last_success_at`, `last_error_code`, `lag_seconds`, `next_reconcile_at` |
+| `channel_sync_states` | `channel_account_id`, `cursor` (opaque, ≤ 2 KiB), `last_success_at`, `last_error_code`, `last_error_at`, `lag_seconds`, `next_reconcile_at` |
 
 Search: `body_text` and `subject` are searchable through a `tsvector` column, inside the conversation scope (Analytics search gains a "Conversations" group in M18-C07).
 

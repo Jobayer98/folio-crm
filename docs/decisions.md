@@ -2914,3 +2914,21 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 9. **Web.** Settings → Inboxes (inboxes with edit, members, mailboxes and delete; shared mailboxes with connect, pause, resume and disconnect) and "My mailbox" in the account menu, with a plain statement of what Folio keeps.
 
 **Status.** Accepted.
+
+## D174 · Conversations: inbound pipeline build choices · 2026-12-22
+
+**Context.** M18-C02 builds the inbound pipeline with a fake adapter: resolution, threading, links, the unmatched list and sync state (Conversations BR-COM-003 to 005, 014). Some details were left to the build.
+
+**Choice** (agent, under D84 and D151).
+1. **Through the inbound ledger.** A sync job per account reads pages from the provider's adapter outside any transaction and puts each message in the ledger (source `communication.mail`, ID a hash of account and message). The ledger's processor stores the conversation, participants, message and automatic links in one unit of work. The cursor moves only after its page is in the ledger.
+2. **Private mail is never written.** A personal mailbox's message is classified before the ledger write; a private one gets an empty ledger row. The processor resolves again; a message that has become private is refused `DISCARDED_PRIVATE` and its payload deleted at once (`InboundRejected` gains `discardPayload`).
+3. **Notices only ask for a sync.** A mailbox provider's verified notice reaches the `mailbox` capability's consumer, which records the delivery and queues a sync. Nothing is taken from it. The per-provider hook now routes by the provider's category (`mailbox` or `lead-source`), and Acquisition ignores deliveries of other capabilities.
+4. **Polling across workspaces.** A poll every 5 minutes queues a sync for every active account. It runs as system job `mailbox-sync`, which a new RLS policy lets read active channel accounts only.
+5. **Reconciliation and history.** With no cursor, or a day after the last full read, a sync reads the last 30 days again (BR-COM-013, `[OPEN]` until the owner sets it). At most 20 pages per run.
+6. **Failures.** A refused grant marks every connection of the grant `NEEDS_REAUTH` (new `AccessTokens.refused`); an outage records `SYNC_FAILED` on the connection. The account's `sync` shows the last success, the last error code (`GRANT_REFUSED`, `PROVIDER_UNAVAILABLE`, `NO_ADAPTER`, `CURSOR_INVALID`) and the lag in seconds.
+7. **Bounds.** Plain text up to 192 KiB, marked truncated beyond, so a message fits one 256 KiB ledger row. When escaping or 500 named recipients still pass that, the text is cut, then names, then recipients beyond what fits are dropped: one message never stops a sync. Lookups take addresses in batches of 500. `body_html` stays null until sanitized rendering (M18-C07), where the 1 MiB limit applies.
+8. **Columns.** `messages` gains `from_address`, `from_name`, `to_addresses` and `cc_addresses` (at most 500 together), so a message shows who it was between without its conversation's participants. `channel_sync_states` gains `last_error_at`.
+9. **Links.** `linkConversation` and `unlinkConversation`, for `conversations.read`. Both the conversation and the record must be visible, or 404. The same record again answers its link with 200. Company suggestions match participants' domains exactly, among companies the reader sees. Until conversation scope (M18-C03), a conversation is visible to its mailbox's owner, Owners and Admins for shared mailboxes, its inbox's members, and readers of a linked record.
+10. **Erasure order.** Conversations' purger removes messages, links, participants, conversations and sync states before inboxes and accounts. The Customers and Leads purgers (M11-C02) must run after `communication.workspace`, since links reference their records.
+
+**Status.** Accepted.
