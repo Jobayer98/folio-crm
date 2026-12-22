@@ -207,3 +207,73 @@ export const tagIdsInput = z
   .array(z.string().uuid("Choose tags from the list."))
   .max(tagsPerRecord, `Use at most ${tagsPerRecord} tags.`)
   .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, "Choose each tag once.");
+
+/** BR-CFG-010: who may use a saved view. */
+export const viewVisibilities = ["PRIVATE", "TEAM", "WORKSPACE"] as const;
+export type ViewVisibility = (typeof viewVisibilities)[number];
+/** Views one member has created, across entities (BR-CFG-010). */
+export const viewsPerMember = 50;
+/** Columns one view may show (BR-CFG-010). */
+export const viewColumns = 20;
+
+export const viewName = z
+  .string()
+  .transform((value) => value.trim())
+  .pipe(
+    z
+      .string()
+      .min(1, "Enter a name.")
+      .max(60, "Use up to 60 characters.")
+      .refine((value) => !/\p{Cc}/u.test(value), "Remove control characters."),
+  );
+/** The field keys a view shows as columns, each once. Which keys exist is the entity's to say. */
+export const viewColumnsInput = z
+  .array(z.string().min(1).max(100))
+  .max(viewColumns, `Show at most ${viewColumns} columns.`)
+  .refine((keys) => new Set(keys).size === keys.length, "Show each column once.");
+export const viewSortInput = z.strictObject({ field: z.string().min(1).max(100), direction: z.enum(["asc", "desc"], "Use asc or desc.") }).nullable();
+const visibility = z.enum(viewVisibilities, "Choose who can use the view.");
+const teamId = z.string().uuid("Choose one of your teams.");
+
+export const listSavedViewsQuery = z.strictObject({ entity: z.enum(customFieldEntities, "Choose leads, contacts, companies or deals.") });
+export type ListSavedViewsQuery = z.infer<typeof listSavedViewsQuery>;
+
+/** The filter is a Platform filter tree, checked against the entity's fields by the server. */
+export const createSavedViewInput = z
+  .strictObject({
+    entity: z.enum(customFieldEntities, "Choose leads, contacts, companies or deals."),
+    name: viewName,
+    filter: z.unknown().optional(),
+    columns: viewColumnsInput.optional(),
+    sort: viewSortInput.optional(),
+    visibility,
+    teamId: teamId.optional(),
+  })
+  .refine((input) => (input.visibility === "TEAM") === (input.teamId !== undefined), {
+    message: "Choose a team for a team view, and only then.",
+    path: ["teamId"],
+  });
+export type CreateSavedViewInput = z.infer<typeof createSavedViewInput>;
+
+export const updateSavedViewInput = z
+  .strictObject({
+    expectedVersion: version,
+    name: viewName.optional(),
+    filter: z.unknown().optional(),
+    columns: viewColumnsInput.optional(),
+    sort: viewSortInput.optional(),
+    visibility: visibility.optional(),
+    teamId: teamId.nullable().optional(),
+  })
+  .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion"), { message: "Change something about the view.", path: ["body"] });
+export type UpdateSavedViewInput = z.infer<typeof updateSavedViewInput>;
+
+export const setDefaultViewInput = z.strictObject({ savedViewId: z.string().uuid("Choose a view from the list.").nullable() });
+export type SetDefaultViewInput = z.infer<typeof setDefaultViewInput>;
+export const deleteSavedViewQuery = z.strictObject({
+  expectedVersion: z
+    .string()
+    .regex(/^[1-9][0-9]{0,9}$/, "Use the version you loaded.")
+    .transform(Number)
+    .refine((value) => value <= 2147483647, "Use the version you loaded."),
+});

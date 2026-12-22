@@ -160,3 +160,10 @@ TagId:
   schema:
     type: "string"
     format: "uuid"
+SavedViewId:
+  name: "viewId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

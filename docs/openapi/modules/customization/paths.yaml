@@ -721,3 +721,213 @@ archiveTag:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+savedViews:
+  get:
+    tags: [customization]
+    operationId: listSavedViews
+    summary: "List the saved views of one list the caller may use"
+    description: >-
+      Workspace-scoped read for any active member (BR-CFG-010 to BR-CFG-012). The caller's own views, workspace views, and team views of the caller's teams, for one entity, by name. Each view is checked against the list's fields as they are now: needsAttention is true when a field, column or sort no longer exists or is no longer allowed, and problems names each part with its path. isDefault marks the caller's default view; a default the caller can no longer use is not returned, so the list opens with the built-in default.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - {name: entity, in: query, required: true, schema: {type: string, enum: [LEAD, CONTACT, COMPANY, DEAL]}}
+    responses:
+      "200":
+        description: The views.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SavedViewListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [customization]
+    operationId: createSavedView
+    summary: "Save a list's filter, columns and sort as a view"
+    description: >-
+      A view of one entity: a name of 1 to 60 characters, a filter tree, at most 20 columns and one sort, each checked against the list's fields (400 INVALID_FILTER naming the path). Visibility PRIVATE for any member; TEAM needs views.share and one of the caller's own teams; WORKSPACE needs customization.manage (403 otherwise). A member has at most 50 views (409 VIEW_LIMIT), and a name already used by the caller for the same entity, case-insensitive, is 409 VIEW_EXISTS. Shared views are audited as saved-view.created. Workspace-scoped command for any active member. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/CreateSavedViewInput"}
+    responses:
+      "201":
+        description: The view.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SavedViewResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+savedView:
+  patch:
+    tags: [customization]
+    operationId: updateSavedView
+    summary: "Rename, change or share a saved view"
+    description: >-
+      By the view's creator, or by an Owner or Admin when the view is shared (403 for another member who can see it; 404 when the caller cannot). A new filter, columns or sort is checked like a new view; a new visibility needs the same permissions as creating one. Values equal to the stored ones write nothing; a stale expectedVersion is 409 VERSION_CONFLICT. Shared views, before or after the change, are audited as saved-view.updated with the changed keys. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/SavedViewId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/UpdateSavedViewInput"}
+    responses:
+      "200":
+        description: The view.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SavedViewResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  delete:
+    tags: [customization]
+    operationId: deleteSavedView
+    summary: "Delete a saved view"
+    description: >-
+      By the view's creator, or by an Owner or Admin when the view is shared. Members who chose it as their default fall back to the built-in list. expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Shared views are audited as saved-view.deleted. Requires the configured Origin and CSRF proof; no body.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/SavedViewId"
+      - name: expectedVersion
+        in: query
+        required: true
+        schema: {type: integer, minimum: 1, maximum: 2147483647}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "204":
+        description: Deleted.
+        headers:
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+defaultView:
+  put:
+    tags: [customization]
+    operationId: setDefaultView
+    summary: "Choose the view a list opens with, or the built-in list"
+    description: >-
+      The caller's default view for one entity (BR-CFG-012): a view the caller may use for that entity (404 otherwise), or null for the built-in list. Workspace-scoped command for any active member; not audited. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - {name: entity, in: path, required: true, schema: {type: string, enum: [LEAD, CONTACT, COMPANY, DEAL]}}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SetDefaultViewInput"}
+    responses:
+      "200":
+        description: The default view.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/DefaultViewResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

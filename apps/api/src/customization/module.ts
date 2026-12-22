@@ -8,12 +8,14 @@ import { CustomFieldsController } from "./fields-controller.js";
 import { OptionSets } from "./option-sets.js";
 import { Tags } from "./tags.js";
 import { TagsController } from "./tags-controller.js";
+import { SavedViews } from "./views.js";
+import { SavedViewsController } from "./views-controller.js";
 
-/** Customization: the workspace's pick lists, custom fields and tags, and with a later chore its saved views. */
+/** Customization: the workspace's pick lists, custom fields, tags and saved views. */
 @Module({
   imports: [AuthModule, TenancyModule],
-  controllers: [OptionSetsController, CustomFieldsController, TagsController],
-  providers: [OptionSets, CustomFields, Tags, CustomizationErasure],
-  exports: [OptionSets, CustomFields, Tags],
+  controllers: [OptionSetsController, CustomFieldsController, TagsController, SavedViewsController],
+  providers: [OptionSets, CustomFields, Tags, SavedViews, CustomizationErasure],
+  exports: [OptionSets, CustomFields, Tags, SavedViews],
 })
 export class CustomizationModule {}

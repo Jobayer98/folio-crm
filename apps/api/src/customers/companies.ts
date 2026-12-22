@@ -12,7 +12,7 @@ import { companies } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
-import { assertOption, assertTags, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
+import { SavedViews, assertOption, assertTags, customFieldSet, readCustomValues, writeCustomValues, withView } from "../customization/public.js";
 import { Database, apiError, compileQuery, describeFields, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { companyQueryFields } from "./fields.js";
@@ -116,6 +116,7 @@ export class Companies {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
+    @Inject(SavedViews) private readonly savedViews: SavedViews,
   ) {}
 
   async list(actor: ActorContext, query: ListCompaniesQuery) {
@@ -190,9 +191,12 @@ export class Companies {
    * visible matches.
    */
   async query(actor: ActorContext, body: unknown) {
-    const { query, compiled, rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+    const { query, compiled, rows, total, applied } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const fields = await companyQueryFields(tx, actor.workspaceId);
-      const query = parseQuery(fields, body);
+      const asked = parseQuery(fields, body);
+      // A saved view is checked again here, and joined with AND inside the scope below (BR-CFG-011).
+      const resolved = asked.viewId ? await this.savedViews.resolve(tx, actor, "COMPANY", asked.viewId, describeFields(fields)) : undefined;
+      const query = resolved ? withView(asked, resolved) : asked;
       const scope = await visibilityScope(tx, actor);
       const { timezone } = await workspaceSettings(tx, actor.workspaceId);
       const compiled = compileQuery(fields, sql`${companies.id}`, query, {
@@ -215,9 +219,9 @@ export class Companies {
         .limit(compiled.fetch)
         .offset(compiled.offset)) as Array<CompanyRow & { position: Array<string | null> }>;
       const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(companies).where(matching);
-      return { query, compiled, rows: found, total: counted?.total ?? 0 };
+      return { query, compiled, rows: found, total: counted?.total ?? 0, applied: resolved?.applied };
     });
-    return { data: await this.views(actor, rows.slice(0, query.limit)), nextCursor: compiled.nextCursor(rows), total };
+    return { data: await this.views(actor, rows.slice(0, query.limit)), nextCursor: compiled.nextCursor(rows), total, ...(applied ? { view: applied } : {}) };
   }
 
   /**

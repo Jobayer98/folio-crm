@@ -2144,6 +2144,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/saved-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the saved views of one list the caller may use
+         * @description Workspace-scoped read for any active member (BR-CFG-010 to BR-CFG-012). The caller's own views, workspace views, and team views of the caller's teams, for one entity, by name. Each view is checked against the list's fields as they are now: needsAttention is true when a field, column or sort no longer exists or is no longer allowed, and problems names each part with its path. isDefault marks the caller's default view; a default the caller can no longer use is not returned, so the list opens with the built-in default.
+         */
+        get: operations["listSavedViews"];
+        put?: never;
+        /**
+         * Save a list's filter, columns and sort as a view
+         * @description A view of one entity: a name of 1 to 60 characters, a filter tree, at most 20 columns and one sort, each checked against the list's fields (400 INVALID_FILTER naming the path). Visibility PRIVATE for any member; TEAM needs views.share and one of the caller's own teams; WORKSPACE needs customization.manage (403 otherwise). A member has at most 50 views (409 VIEW_LIMIT), and a name already used by the caller for the same entity, case-insensitive, is 409 VIEW_EXISTS. Shared views are audited as saved-view.created. Workspace-scoped command for any active member. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createSavedView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/saved-views/{viewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a saved view
+         * @description By the view's creator, or by an Owner or Admin when the view is shared. Members who chose it as their default fall back to the built-in list. expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Shared views are audited as saved-view.deleted. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["deleteSavedView"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename, change or share a saved view
+         * @description By the view's creator, or by an Owner or Admin when the view is shared (403 for another member who can see it; 404 when the caller cannot). A new filter, columns or sort is checked like a new view; a new visibility needs the same permissions as creating one. Values equal to the stored ones write nothing; a stale expectedVersion is 409 VERSION_CONFLICT. Shared views, before or after the change, are audited as saved-view.updated with the changed keys. Requires the configured Origin and CSRF proof.
+         */
+        patch: operations["updateSavedView"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/me/default-views/{entity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the view a list opens with, or the built-in list
+         * @description The caller's default view for one entity (BR-CFG-012): a view the caller may use for that entity (404 otherwise), or null for the built-in list. Workspace-scoped command for any active member; not audited. Requires the configured Origin and CSRF proof.
+         */
+        put: operations["setDefaultView"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/capture-sources": {
         parameters: {
             query?: never;
@@ -2690,6 +2758,8 @@ export interface components {
             nextCursor: string | null;
             /** @description Companies matching the filters inside the viewer's scope (D57). Hidden companies never count. */
             total: number;
+            /** @description The saved view a query applied (`viewId`). */
+            view?: components["schemas"]["AppliedView"];
         };
         /** @description Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015). */
         CreateCompanyInput: {
@@ -2778,6 +2848,8 @@ export interface components {
             nextCursor: string | null;
             /** @description Contacts matching the filters inside the viewer's scope. Hidden contacts never count. */
             total: number;
+            /** @description The saved view a query applied (`viewId`). */
+            view?: components["schemas"]["AppliedView"];
         };
         /** @description lastName is required, and so is at least one of email and phone (BR-CUS-011, D62: 400 with the field error under lastName or emailOrPhone). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form; it is compared lowercase for uniqueness (BR-CUS-014) and must be at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. companyId must name an active company the caller can see. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015). */
         CreateContactInput: {
@@ -2891,6 +2963,8 @@ export interface components {
             nextCursor: string | null;
             /** @description Leads matching the filters inside the viewer's scope (D61). Hidden leads never count. */
             total: number;
+            /** @description The saved view a query applied (`viewId`). */
+            view?: components["schemas"]["AppliedView"];
         };
         /** @description lastName is required, and so is at least one of email and phone (BR-LEA-010, D62: 400 with the field error under lastName or emailOrPhone). companyName is optional (B2C leads have none). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form, at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. source is a key of the workspace's lead source list (BR-CFG-014), active for a new value, or null (AC-LEA-003). ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005). */
         CreateLeadInput: {
@@ -3154,6 +3228,8 @@ export interface components {
             data: components["schemas"]["Deal"][];
             nextCursor: string | null;
             total: number;
+            /** @description The saved view a query applied (`viewId`). */
+            view?: components["schemas"]["AppliedView"];
         };
         DealContactInput: {
             /** Format: uuid */
@@ -3424,6 +3500,20 @@ export interface components {
         };
         /** @description The record's tags (BR-CFG-009). */
         TagIds: string[];
+        ViewProblem: {
+            path: string;
+            /** @description The field key the problem is about, when there is one. */
+            field?: string;
+            message: string;
+        };
+        AppliedView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description True when the view was not applied: the default list is shown instead. */
+            needsAttention: boolean;
+            problems: components["schemas"]["ViewProblem"][];
+        };
         /** @description Custom values by field key; null clears a value. Each value is checked against its field's type. */
         CustomFieldsInput: {
             [key: string]: unknown;
@@ -3579,6 +3669,11 @@ export interface components {
              */
             archived: "false" | "true" | "all";
             q?: string;
+            /**
+             * Format: uuid
+             * @description A saved view to apply: its filter joins `filter` with AND; its sort applies when `sort` is empty.
+             */
+            viewId?: string;
         };
         SearchInput: {
             q: string;
@@ -3981,6 +4076,89 @@ export interface components {
             name?: string;
             /** @enum {string} */
             color?: "GRAY" | "BLUE" | "TEAL" | "GREEN" | "AMBER" | "RED" | "PURPLE" | "PINK";
+        };
+        SavedViewView: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            entity: "LEAD" | "CONTACT" | "COMPANY" | "DEAL";
+            name: string;
+            /** @description Absent when the view has no filter. */
+            filter?: components["schemas"]["FilterGroup"];
+            columns: string[];
+            /** @description Absent when the view keeps the list's default order. */
+            sort?: components["schemas"]["SortKey"];
+            /** @enum {string} */
+            visibility: "PRIVATE" | "TEAM" | "WORKSPACE";
+            /** Format: uuid */
+            teamId: string | null;
+            teamName: string | null;
+            /** @description The caller created it. */
+            mine: boolean;
+            /** @description The caller may rename, change or delete it. */
+            canEdit: boolean;
+            /** @description The caller's default view for this list. */
+            isDefault: boolean;
+            needsAttention: boolean;
+            problems: components["schemas"]["ViewProblem"][];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SavedViewListResponse: {
+            data: components["schemas"]["SavedViewView"][];
+        };
+        CreateSavedViewInput: {
+            /** @enum {string} */
+            entity: "LEAD" | "CONTACT" | "COMPANY" | "DEAL";
+            name: string;
+            filter?: components["schemas"]["FilterGroup"];
+            columns?: string[];
+            sort?: components["schemas"]["SortKey"];
+            /** @enum {string} */
+            visibility: "PRIVATE" | "TEAM" | "WORKSPACE";
+            /**
+             * Format: uuid
+             * @description Required for a team view, one of the caller's teams.
+             */
+            teamId?: string;
+        };
+        SavedViewResponse: {
+            data: components["schemas"]["SavedViewView"];
+        };
+        UpdateSavedViewInput: {
+            expectedVersion: number;
+            name?: string;
+            /** @description A filter tree like FilterGroup; null removes the filter. */
+            filter?: {
+                [key: string]: unknown;
+            } | null;
+            columns?: string[];
+            /** @description One sort key, with both field and direction; null keeps the list's default order. */
+            sort?: {
+                field?: string;
+                /** @enum {string} */
+                direction?: "asc" | "desc";
+            } | null;
+            /** @enum {string} */
+            visibility?: "PRIVATE" | "TEAM" | "WORKSPACE";
+            /** Format: uuid */
+            teamId?: string | null;
+        };
+        SetDefaultViewInput: {
+            /** Format: uuid */
+            savedViewId: string | null;
+        };
+        DefaultView: {
+            /** @enum {string} */
+            entity: "LEAD" | "CONTACT" | "COMPANY" | "DEAL";
+            /** Format: uuid */
+            savedViewId: string | null;
+        };
+        DefaultViewResponse: {
+            data: components["schemas"]["DefaultView"];
         };
         CaptureSource: {
             /** Format: uuid */
@@ -4511,6 +4689,7 @@ export interface components {
         OptionKey: string;
         CustomFieldId: string;
         TagId: string;
+        SavedViewId: string;
         SourceId: string;
     };
     requestBodies: never;
@@ -10143,6 +10322,198 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listSavedViews: {
+        parameters: {
+            query: {
+                entity: "LEAD" | "CONTACT" | "COMPANY" | "DEAL";
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The views. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createSavedView: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSavedViewInput"];
+            };
+        };
+        responses: {
+            /** @description The view. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    deleteSavedView: {
+        parameters: {
+            query: {
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                viewId: components["parameters"]["SavedViewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateSavedView: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                viewId: components["parameters"]["SavedViewId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSavedViewInput"];
+            };
+        };
+        responses: {
+            /** @description The view. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedViewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setDefaultView: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                entity: "LEAD" | "CONTACT" | "COMPANY" | "DEAL";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDefaultViewInput"];
+            };
+        };
+        responses: {
+            /** @description The default view. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultViewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];

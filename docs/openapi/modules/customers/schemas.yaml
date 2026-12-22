@@ -87,6 +87,9 @@ CompanyListResponse:
       type: integer
       minimum: 0
       description: Companies matching the filters inside the viewer's scope (D57). Hidden companies never count.
+    view:
+      allOf: [{$ref: "../customization/schemas.yaml#/AppliedView"}]
+      description: The saved view a query applied (`viewId`).
 CreateCompanyInput:
   type: object
   additionalProperties: false
@@ -301,6 +304,9 @@ ContactListResponse:
       type: integer
       minimum: 0
       description: Contacts matching the filters inside the viewer's scope. Hidden contacts never count.
+    view:
+      allOf: [{$ref: "../customization/schemas.yaml#/AppliedView"}]
+      description: The saved view a query applied (`viewId`).
 CreateContactInput:
   type: object
   additionalProperties: false

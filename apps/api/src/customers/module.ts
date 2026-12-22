@@ -1,17 +1,19 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/module.js";
+import { CustomizationModule } from "../customization/module.js";
 import { TenancyModule } from "../tenancy/module.js";
 import { Companies } from "./companies.js";
 import { Contacts } from "./contacts.js";
 import { CompaniesController, ContactsController } from "./controller.js";
 import { CustomerQueries } from "./queries.js";
+import { CustomerListViews } from "./list-views.js";
 import { CustomerTagUsage } from "./tag-usage.js";
 
 /** Customers: companies and contacts. */
 @Module({
-  imports: [AuthModule, TenancyModule],
+  imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [CompaniesController, ContactsController],
-  providers: [Companies, Contacts, CustomerQueries, CustomerTagUsage],
+  providers: [Companies, Contacts, CustomerQueries, CustomerTagUsage, CustomerListViews],
   exports: [CustomerQueries],
 })
 export class CustomersModule {}

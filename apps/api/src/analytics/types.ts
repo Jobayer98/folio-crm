@@ -57,6 +57,8 @@ export class RecordQueryInput {
   @ApiPropertyOptional({ type: "integer", minimum: 1, maximum: 10000 }) page?: number;
   @ApiPropertyOptional({ type: String, enum: ["false", "true", "all"], default: "false" }) archived?: string;
   @ApiPropertyOptional({ type: String, minLength: 1, maxLength: 100 }) q?: string;
+  @ApiPropertyOptional({ type: String, format: "uuid", description: "A saved view to apply: its filter joins `filter` with AND; its sort applies when `sort` is empty." })
+  viewId?: string;
 }
 
 export class SearchInput {

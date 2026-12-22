@@ -193,3 +193,124 @@ TagIdsInput:
   maxItems: 20
   uniqueItems: true
   items: {type: string, format: uuid}
+ViewProblem:
+  type: object
+  required: [path, message]
+  properties:
+    path: {type: string, maxLength: 200}
+    field: {type: string, maxLength: 100, description: "The field key the problem is about, when there is one."}
+    message: {type: string, maxLength: 300}
+SavedViewView:
+  type: object
+  required: [id, entity, name, columns, visibility, teamId, teamName, mine, canEdit, isDefault, needsAttention, problems, version, createdAt, updatedAt]
+  properties:
+    id: {type: string, format: uuid}
+    entity: {type: string, enum: [LEAD, CONTACT, COMPANY, DEAL]}
+    name: {type: string, minLength: 1, maxLength: 60}
+    filter:
+      allOf: [{$ref: "../analytics/schemas.yaml#/FilterGroup"}]
+      description: Absent when the view has no filter.
+    columns:
+      type: array
+      items: {type: string, maxLength: 100}
+      maxItems: 20
+    sort:
+      allOf: [{$ref: "../analytics/schemas.yaml#/SortKey"}]
+      description: Absent when the view keeps the list's default order.
+    visibility: {type: string, enum: [PRIVATE, TEAM, WORKSPACE]}
+    teamId: {type: string, format: uuid, nullable: true}
+    teamName: {type: string, nullable: true}
+    mine: {type: boolean, description: The caller created it.}
+    canEdit: {type: boolean, description: "The caller may rename, change or delete it."}
+    isDefault: {type: boolean, description: The caller's default view for this list.}
+    needsAttention: {type: boolean}
+    problems:
+      type: array
+      items: {$ref: "#/ViewProblem"}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+SavedViewListResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/SavedViewView"}
+SavedViewResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/SavedViewView"}
+CreateSavedViewInput:
+  type: object
+  additionalProperties: false
+  required: [entity, name, visibility]
+  properties:
+    entity: {type: string, enum: [LEAD, CONTACT, COMPANY, DEAL]}
+    name: {type: string, minLength: 1, maxLength: 60}
+    filter:
+      allOf: [{$ref: "../analytics/schemas.yaml#/FilterGroup"}]
+    columns:
+      type: array
+      items: {type: string, maxLength: 100}
+      maxItems: 20
+      uniqueItems: true
+    sort:
+      allOf: [{$ref: "../analytics/schemas.yaml#/SortKey"}]
+    visibility: {type: string, enum: [PRIVATE, TEAM, WORKSPACE]}
+    teamId: {type: string, format: uuid, description: "Required for a team view, one of the caller's teams."}
+UpdateSavedViewInput:
+  type: object
+  additionalProperties: false
+  minProperties: 2
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    name: {type: string, minLength: 1, maxLength: 60}
+    filter:
+      type: object
+      nullable: true
+      additionalProperties: true
+      description: A filter tree like FilterGroup; null removes the filter.
+    columns:
+      type: array
+      items: {type: string, maxLength: 100}
+      maxItems: 20
+      uniqueItems: true
+    sort:
+      type: object
+      nullable: true
+      properties:
+        field: {type: string, maxLength: 100}
+        direction: {type: string, enum: [asc, desc]}
+      description: One sort key, with both field and direction; null keeps the list's default order.
+    visibility: {type: string, enum: [PRIVATE, TEAM, WORKSPACE]}
+    teamId: {type: string, format: uuid, nullable: true}
+DefaultView:
+  type: object
+  required: [entity, savedViewId]
+  properties:
+    entity: {type: string, enum: [LEAD, CONTACT, COMPANY, DEAL]}
+    savedViewId: {type: string, format: uuid, nullable: true}
+DefaultViewResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/DefaultView"}
+SetDefaultViewInput:
+  type: object
+  additionalProperties: false
+  required: [savedViewId]
+  properties:
+    savedViewId: {type: string, format: uuid, nullable: true}
+AppliedView:
+  type: object
+  required: [id, name, needsAttention, problems]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, minLength: 1, maxLength: 60}
+    needsAttention: {type: boolean, description: "True when the view was not applied: the default list is shown instead."}
+    problems:
+      type: array
+      items: {$ref: "#/ViewProblem"}

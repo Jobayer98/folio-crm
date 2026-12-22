@@ -51,6 +51,8 @@ export interface RecordQuery {
   archived: "false" | "true" | "all";
   /** The same text search as the entity's list. */
   q?: string | undefined;
+  /** A saved view whose filter is joined with AND to `filter`, and whose sort is used when `sort` is empty. */
+  viewId?: string | undefined;
 }
 
 export const isGroup = (node: FilterNode): node is FilterGroup => "op" in node;
@@ -165,7 +167,7 @@ export function checkFilter(raw: unknown, fields: readonly FieldDescriptor[], pa
 /** Checks a whole query body (BR-ANL-001). Throws `FilterProblem` naming the first thing that is wrong. */
 export function checkQuery(raw: unknown, fields: readonly FieldDescriptor[]): RecordQuery {
   if (!isObject(raw)) throw new FilterProblem("body", "Send a JSON object.");
-  onlyKeys(raw, ["filter", "sort", "limit", "cursor", "page", "archived", "q"], "body");
+  onlyKeys(raw, ["filter", "sort", "limit", "cursor", "page", "archived", "q", "viewId"], "body");
   const filter = raw.filter === undefined ? undefined : checkFilter(raw.filter, fields);
   const sorts: unknown = raw.sort ?? [];
   if (!Array.isArray(sorts)) throw new FilterProblem("sort", "Send a list of sort fields.");
@@ -198,7 +200,14 @@ export function checkQuery(raw: unknown, fields: readonly FieldDescriptor[]): Re
     const length = Array.from(q).length;
     if (length < 1 || length > 100 || /[\p{Cc}\p{Cs}]/u.test(q)) throw new FilterProblem("q", "Enter 1 to 100 characters.");
   }
-  return { filter, sort, limit, cursor: raw.cursor, page, archived, q };
+  let viewId: string | undefined;
+  if (raw.viewId !== undefined) {
+    if (typeof raw.viewId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw.viewId)) {
+      throw new FilterProblem("viewId", "Choose a view from the list.");
+    }
+    viewId = raw.viewId.toLowerCase();
+  }
+  return { filter, sort, limit, cursor: raw.cursor, page, archived, q, viewId };
 }
 
 export const searchLimits = { minLength: 2, maxLength: 100, perType: 10 } as const;

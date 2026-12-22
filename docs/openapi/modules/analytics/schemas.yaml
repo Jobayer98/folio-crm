@@ -106,6 +106,10 @@ RecordQueryInput:
     page: {type: integer, minimum: 1, maximum: 10000}
     archived: {type: string, enum: ["false", "true", all], default: "false"}
     q: {type: string, minLength: 1, maxLength: 100}
+    viewId:
+      type: string
+      format: uuid
+      description: "A saved view to apply: its filter joins `filter` with AND; its sort applies when `sort` is empty."
 SearchInput:
   type: object
   additionalProperties: false

@@ -1,5 +1,5 @@
-import { teamMembers, workspaceMemberships } from "@folio/database/schema/tenancy";
-import { and, eq, inArray } from "drizzle-orm";
+import { teamMembers, teams, workspaceMemberships } from "@folio/database/schema/tenancy";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { apiError, type Transaction } from "../platform/public.js";
 import type { ActorContext } from "./pipeline.js";
@@ -53,4 +53,24 @@ export async function reportScope(tx: Transaction, actor: ActorContext, ownerMem
     : scope.membershipIds.includes(ownerMembershipId);
   if (!allowed) throw apiError(403, "FORBIDDEN", "You can only report on members whose records you can see.");
   return { all: false, membershipIds: [ownerMembershipId] };
+}
+
+/** The teams a member belongs to, by name, read inside the caller's unit of work so a team change applies at once. */
+export async function teamsOf(tx: Transaction, actor: Pick<ActorContext, "workspaceId" | "membershipId">): Promise<Array<{ id: string; name: string }>> {
+  return tx
+    .select({ id: teams.id, name: teams.name })
+    .from(teamMembers)
+    .innerJoin(teams, and(eq(teams.workspaceId, teamMembers.workspaceId), eq(teams.id, teamMembers.teamId)))
+    .where(and(eq(teamMembers.workspaceId, actor.workspaceId), eq(teamMembers.membershipId, actor.membershipId)))
+    .orderBy(asc(sql`lower(${teams.name})`), asc(teams.id));
+}
+
+/** Team names by ID within the workspace, for showing who a team view is for. Unknown IDs are left out. */
+export async function teamNames(tx: Transaction, workspaceId: string, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: teams.id, name: teams.name })
+    .from(teams)
+    .where(and(eq(teams.workspaceId, workspaceId), inArray(teams.id, [...ids])));
+  return new Map(rows.map((row) => [row.id, row.name]));
 }

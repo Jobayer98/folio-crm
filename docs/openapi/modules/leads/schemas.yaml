@@ -108,6 +108,9 @@ LeadListResponse:
       type: integer
       minimum: 0
       description: Leads matching the filters inside the viewer's scope (D61). Hidden leads never count.
+    view:
+      allOf: [{$ref: "../customization/schemas.yaml#/AppliedView"}]
+      description: The saved view a query applied (`viewId`).
 CreateLeadInput:
   type: object
   additionalProperties: false

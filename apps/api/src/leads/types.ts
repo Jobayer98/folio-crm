@@ -1,6 +1,6 @@
 import { leadStatuses } from "@folio/contracts/leads";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "../customization/public.js";
+import { AppliedView, customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "../customization/public.js";
 
 // Swagger mirrors of docs/openapi/modules/leads/schemas.yaml for the migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/leads, not these classes.
@@ -48,6 +48,7 @@ export class LeadListResponse {
   @ApiProperty({ type: [Lead] }) data!: Lead[];
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
   @ApiProperty({ type: "integer", minimum: 0 }) total!: number;
+  @ApiProperty({ type: AppliedView, required: false, description: "The saved view a query applied (`viewId`)." }) view?: AppliedView;
 }
 export class CreateLeadInput {
   @ApiPropertyOptional(shortText) firstName?: string | null;

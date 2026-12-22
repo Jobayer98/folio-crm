@@ -4,5 +4,6 @@ export { OptionDefaultReferences, assertOption, isActiveOption, type OptionDefau
 export { customFieldSet, readCustomValues, writeCustomValues, type CustomFieldSet } from "./custom-values.js";
 export { customDescriptors, pickListChoices } from "./descriptors.js";
 export { TagUsages, assertTags, tagDescriptor, type TagUsage } from "./tags.js";
-export { customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "./types.js";
+export { SavedViews, ViewEntities, withView, type ViewEntity } from "./views.js";
+export { AppliedView, customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "./types.js";
 export { CustomizationModule } from "./module.js";

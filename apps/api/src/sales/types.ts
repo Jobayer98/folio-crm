@@ -1,6 +1,6 @@
 import { stageCategories } from "@folio/contracts/sales";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "../customization/public.js";
+import { AppliedView, customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "../customization/public.js";
 
 // Swagger mirrors of docs/openapi/modules/sales/schemas.yaml for the migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/sales, not these classes.
@@ -150,6 +150,7 @@ export class DealListResponse {
   @ApiProperty({ type: [Deal], maxItems: 100 }) data!: Deal[];
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
   @ApiProperty({ type: "integer", minimum: 0 }) total!: number;
+  @ApiProperty({ type: AppliedView, required: false, description: "The saved view a query applied (`viewId`)." }) view?: AppliedView;
 }
 export class DealContactInput {
   @ApiProperty(uuid) contactId!: string;

@@ -247,6 +247,12 @@ paths:
     $ref: "./modules/customization/paths.yaml#/tag"
   "/api/v1/workspaces/{workspaceId}/tags/{tagId}/archive":
     $ref: "./modules/customization/paths.yaml#/archiveTag"
+  "/api/v1/workspaces/{workspaceId}/saved-views":
+    $ref: "./modules/customization/paths.yaml#/savedViews"
+  "/api/v1/workspaces/{workspaceId}/saved-views/{viewId}":
+    $ref: "./modules/customization/paths.yaml#/savedView"
+  "/api/v1/workspaces/{workspaceId}/me/default-views/{entity}":
+    $ref: "./modules/customization/paths.yaml#/defaultView"
   "/api/v1/workspaces/{workspaceId}/capture-sources":
     $ref: "./modules/acquisition/paths.yaml#/sources"
   "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}":

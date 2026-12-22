@@ -224,6 +224,7 @@ Prohibited: other modules reading Tenancy tables, caching a scope across request
 | `integrations.manage` (from M13, D119) | ✓ | ✓ | | |
 | `customization.manage` (from M14, Customization BR-CFG-015) | ✓ | ✓ | | |
 | `tags.manage` (from M14, Customization BR-CFG-015) | ✓ | ✓ | ✓ | |
+| `views.share` (from M14, Customization BR-CFG-015) | ✓ | ✓ | ✓ | |
 
 Note on Admin role changes: requirements say only the Owner can appoint an Admin and an Admin cannot modify an Owner's membership. Whether an Admin may change or deactivate **another Admin** is not stated. *Settled by this specification (D30):* no; Admin-to-Admin changes need the Owner role.
 

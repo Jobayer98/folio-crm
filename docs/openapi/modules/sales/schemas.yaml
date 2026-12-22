@@ -276,6 +276,9 @@ DealListResponse:
       items: {$ref: "#/Deal"}
     nextCursor: {type: string, nullable: true}
     total: {type: integer, minimum: 0}
+    view:
+      allOf: [{$ref: "../customization/schemas.yaml#/AppliedView"}]
+      description: The saved view a query applied (`viewId`).
 DealContactInput:
   type: object
   additionalProperties: false

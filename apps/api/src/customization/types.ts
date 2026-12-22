@@ -1,4 +1,4 @@
-import { ApiProperty, type ApiPropertyOptions } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional, type ApiPropertyOptions } from "@nestjs/swagger";
 
 const uuid = { type: String, format: "uuid" } as const;
 const version = { type: "integer", minimum: 1, maximum: 2147483647 } as const;
@@ -134,3 +134,85 @@ export const tagIdsWrite: ApiPropertyOptions = {
   uniqueItems: true,
   description: "The record's whole set of tags, each once. New ones must be active; ones the record has may stay.",
 };
+
+const entity = { type: String, enum: ["LEAD", "CONTACT", "COMPANY", "DEAL"] } as const;
+const visibility = { type: String, enum: ["PRIVATE", "TEAM", "WORKSPACE"] } as const;
+const viewName = { type: String, minLength: 1, maxLength: 60 } as const;
+const columns = { type: "array", items: { type: "string", maxLength: 100 }, maxItems: 20 } as const;
+const ref = (name: string, description?: string): ApiPropertyOptions =>
+  ({ allOf: [{ $ref: `#/components/schemas/${name}` }], ...(description ? { description } : {}) }) as ApiPropertyOptions;
+
+/** One part of a stored view that today's fields no longer accept (BR-CFG-011). */
+export class ViewProblem {
+  @ApiProperty({ type: String, maxLength: 200 }) path!: string;
+  @ApiProperty({ type: String, maxLength: 100, required: false, description: "The field key the problem is about, when there is one." }) field?: string;
+  @ApiProperty({ type: String, maxLength: 300 }) message!: string;
+}
+export class SavedViewView {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(entity) entity!: string;
+  @ApiProperty(viewName) name!: string;
+  @ApiPropertyOptional(ref("FilterGroup", "Absent when the view has no filter.")) filter?: unknown;
+  @ApiProperty(columns) columns!: string[];
+  @ApiPropertyOptional(ref("SortKey", "Absent when the view keeps the list's default order.")) sort?: unknown;
+  @ApiProperty(visibility) visibility!: string;
+  @ApiProperty({ ...uuid, nullable: true }) teamId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) teamName!: string | null;
+  @ApiProperty({ type: Boolean, description: "The caller created it." }) mine!: boolean;
+  @ApiProperty({ type: Boolean, description: "The caller may rename, change or delete it." }) canEdit!: boolean;
+  @ApiProperty({ type: Boolean, description: "The caller's default view for this list." }) isDefault!: boolean;
+  @ApiProperty({ type: Boolean }) needsAttention!: boolean;
+  @ApiProperty({ type: [ViewProblem] }) problems!: ViewProblem[];
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty({ type: String, format: "date-time" }) createdAt!: string;
+  @ApiProperty({ type: String, format: "date-time" }) updatedAt!: string;
+}
+export class SavedViewListResponse {
+  @ApiProperty({ type: [SavedViewView] }) data!: SavedViewView[];
+}
+export class SavedViewResponse {
+  @ApiProperty({ type: SavedViewView }) data!: SavedViewView;
+}
+export class CreateSavedViewInput {
+  @ApiProperty(entity) entity!: string;
+  @ApiProperty(viewName) name!: string;
+  @ApiPropertyOptional(ref("FilterGroup")) filter?: unknown;
+  @ApiProperty({ ...columns, uniqueItems: true, required: false }) columns?: string[];
+  @ApiPropertyOptional(ref("SortKey")) sort?: unknown;
+  @ApiProperty(visibility) visibility!: string;
+  @ApiProperty({ ...uuid, required: false, description: "Required for a team view, one of the caller's teams." }) teamId?: string;
+}
+export class UpdateSavedViewInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty({ ...viewName, required: false }) name?: string;
+  @ApiPropertyOptional({ type: "object", nullable: true, additionalProperties: true, description: "A filter tree like FilterGroup; null removes the filter." } as unknown as ApiPropertyOptions)
+  filter?: unknown;
+  @ApiProperty({ ...columns, uniqueItems: true, required: false }) columns?: string[];
+  @ApiPropertyOptional({
+    type: "object",
+    nullable: true,
+    properties: { field: { type: "string", maxLength: 100 }, direction: { type: "string", enum: ["asc", "desc"] } },
+    description: "One sort key, with both field and direction; null keeps the list's default order.",
+  } as unknown as ApiPropertyOptions)
+  sort?: unknown;
+  @ApiProperty({ ...visibility, required: false }) visibility?: string;
+  @ApiProperty({ ...uuid, nullable: true, required: false }) teamId?: string | null;
+}
+export class DefaultView {
+  @ApiProperty(entity) entity!: string;
+  @ApiProperty({ ...uuid, nullable: true }) savedViewId!: string | null;
+}
+export class DefaultViewResponse {
+  @ApiProperty({ type: DefaultView }) data!: DefaultView;
+}
+export class SetDefaultViewInput {
+  @ApiProperty({ ...uuid, nullable: true }) savedViewId!: string | null;
+}
+
+/** The saved view a list query applied (`viewId`), with what no longer holds; owners add it to their list response. */
+export class AppliedView {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(viewName) name!: string;
+  @ApiProperty({ type: Boolean, description: "True when the view was not applied: the default list is shown instead." }) needsAttention!: boolean;
+  @ApiProperty({ type: [ViewProblem] }) problems!: ViewProblem[];
+}

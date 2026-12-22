@@ -1,17 +1,19 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/module.js";
+import { CustomizationModule } from "../customization/module.js";
 import { TenancyModule } from "../tenancy/module.js";
 import { LeadsController } from "./controller.js";
 import { Leads } from "./leads.js";
 import { LeadQueries } from "./queries.js";
 import { LeadReports } from "./reports.js";
+import { LeadListViews } from "./list-views.js";
 import { LeadTagUsage } from "./tag-usage.js";
 
 /** Leads: capture, assignment, status changes, archive and conversion. */
 @Module({
-  imports: [AuthModule, TenancyModule],
+  imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [LeadsController],
-  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage],
+  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews],
   exports: [LeadQueries, LeadReports],
 })
 export class LeadsModule {}

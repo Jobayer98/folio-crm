@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "../customization/public.js";
+import { AppliedView, customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "../customization/public.js";
 
 // Swagger mirrors of docs/openapi/modules/customers/schemas.yaml for the migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/customers, not these classes.
@@ -42,6 +42,7 @@ export class CompanyListResponse {
   @ApiProperty({ type: [Company] }) data!: Company[];
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
   @ApiProperty({ type: "integer", minimum: 0 }) total!: number;
+  @ApiProperty({ type: AppliedView, required: false, description: "The saved view a query applied (`viewId`)." }) view?: AppliedView;
 }
 export class CreateCompanyInput {
   @ApiProperty(name) name!: string;
@@ -105,6 +106,7 @@ export class ContactListResponse {
   @ApiProperty({ type: [Contact] }) data!: Contact[];
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
   @ApiProperty({ type: "integer", minimum: 0 }) total!: number;
+  @ApiProperty({ type: AppliedView, required: false, description: "The saved view a query applied (`viewId`)." }) view?: AppliedView;
 }
 const lastName = { type: String, minLength: 1, maxLength: 200 } as const;
 

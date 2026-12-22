@@ -35,4 +35,4 @@ export {
   resolveActor,
   type ActorContext,
 } from "./pipeline.js";
-export { reportScope, visibilityScope, type VisibilityScope } from "./scope.js";
+export { reportScope, teamNames, teamsOf, visibilityScope, type VisibilityScope } from "./scope.js";
