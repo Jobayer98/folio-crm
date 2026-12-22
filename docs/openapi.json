@@ -4628,6 +4628,859 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/contacts/merge/preview": {
+      "post": {
+        "operationId": "previewContactMerge",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewMergeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactMergePreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Show two contacts side by side and what a merge would move",
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/contacts/merge": {
+      "post": {
+        "operationId": "mergeContacts",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeRecordsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeJobResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Merge one contact into another",
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/companies/merge/preview": {
+      "post": {
+        "operationId": "previewCompanyMerge",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewMergeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyMergePreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Show two companies side by side and what a merge would move",
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/companies/merge": {
+      "post": {
+        "operationId": "mergeCompanies",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeRecordsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeJobResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Merge one company into another",
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/merges/{jobId}": {
+      "get": {
+        "operationId": "getMerge",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeJobResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "summary": "Read a merge with its progress and whether it can be undone",
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/merges/{jobId}/undo": {
+      "post": {
+        "operationId": "undoMerge",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeJobResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Undo a merge while nothing involved has changed",
+        "tags": [
+          "customers"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/companies": {
       "get": {
         "operationId": "listCompanies",
@@ -24005,6 +24858,428 @@
         ],
         "additionalProperties": false
       },
+      "PreviewMergeInput": {
+        "type": "object",
+        "properties": {
+          "survivorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "loserId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "survivorId",
+          "loserId"
+        ],
+        "additionalProperties": false
+      },
+      "Contact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\+[1-9][0-9]{1,14}$"
+          },
+          "jobTitle": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "customFields": {
+            "type": "object",
+            "description": "Custom values by field key: text, decimal and date strings, booleans, or lists of option keys.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          "tagIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 20
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "companyName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "companyArchived": {
+            "type": "boolean"
+          },
+          "companyRestricted": {
+            "type": "boolean"
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ownerName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "mergedIntoId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The record this one was merged into (BR-CUS-025)."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "email",
+          "phone",
+          "jobTitle",
+          "lifecycleStage",
+          "customFields",
+          "tagIds",
+          "companyId",
+          "companyName",
+          "companyArchived",
+          "companyRestricted",
+          "ownerMembershipId",
+          "ownerName",
+          "archivedAt",
+          "mergedIntoId",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "MergePreviewCount": {
+        "type": "object",
+        "properties": {
+          "participant": {
+            "type": "string"
+          },
+          "records": {
+            "type": "string",
+            "enum": [
+              "CONTACTS",
+              "DEALS",
+              "DEAL_CONTACTS",
+              "LEADS",
+              "ACTIVITIES",
+              "TASKS"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "participant",
+          "records",
+          "count"
+        ]
+      },
+      "ContactMergePreview": {
+        "type": "object",
+        "properties": {
+          "survivor": {
+            "$ref": "#/components/schemas/Contact"
+          },
+          "loser": {
+            "$ref": "#/components/schemas/Contact"
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergePreviewCount"
+            }
+          }
+        },
+        "required": [
+          "survivor",
+          "loser",
+          "counts"
+        ]
+      },
+      "ContactMergePreviewResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ContactMergePreview"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "MergeVersions": {
+        "type": "object",
+        "properties": {
+          "survivor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "loser": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "survivor",
+          "loser"
+        ],
+        "additionalProperties": false
+      },
+      "MergeRecordsInput": {
+        "type": "object",
+        "properties": {
+          "survivorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "loserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resolution": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "SURVIVOR",
+                "LOSER"
+              ]
+            },
+            "maxProperties": 100,
+            "description": "The winning side per field key: a built-in field or `customFields.<key>`. An omitted field keeps the survivor's value."
+          },
+          "expectedVersions": {
+            "$ref": "#/components/schemas/MergeVersions"
+          }
+        },
+        "required": [
+          "survivorId",
+          "loserId",
+          "resolution",
+          "expectedVersions"
+        ],
+        "additionalProperties": false
+      },
+      "MergeCount": {
+        "type": "object",
+        "properties": {
+          "participant": {
+            "type": "string"
+          },
+          "records": {
+            "type": "string",
+            "enum": [
+              "CONTACTS",
+              "DEALS",
+              "DEAL_CONTACTS",
+              "LEADS",
+              "ACTIVITIES",
+              "TASKS"
+            ]
+          },
+          "preview": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "What the merge counted when it started."
+          },
+          "moved": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "participant",
+          "records",
+          "preview",
+          "moved"
+        ]
+      },
+      "MergeMember": {
+        "type": "object",
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "membershipId",
+          "name"
+        ]
+      },
+      "MergeJob": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "COMPANY"
+            ]
+          },
+          "survivorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "loserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RUNNING",
+              "COMPLETED",
+              "FAILED",
+              "UNDONE"
+            ]
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergeCount"
+            }
+          },
+          "failureCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "undoUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "undoable": {
+            "type": "boolean",
+            "description": "Completed and inside the undo window; undo still checks nothing changed."
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/MergeMember"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "undoneAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "entity",
+          "survivorId",
+          "loserId",
+          "status",
+          "counts",
+          "failureCode",
+          "undoUntil",
+          "undoable",
+          "createdBy",
+          "version",
+          "createdAt",
+          "finishedAt",
+          "undoneAt"
+        ]
+      },
+      "MergeJobResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MergeJob"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "Company": {
         "type": "object",
         "properties": {
@@ -24090,6 +25365,12 @@
             "format": "date-time",
             "nullable": true
           },
+          "mergedIntoId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The record this one was merged into (BR-CUS-025)."
+          },
           "version": {
             "type": "integer",
             "minimum": 1
@@ -24117,9 +25398,43 @@
           "ownerMembershipId",
           "ownerName",
           "archivedAt",
+          "mergedIntoId",
           "version",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "CompanyMergePreview": {
+        "type": "object",
+        "properties": {
+          "survivor": {
+            "$ref": "#/components/schemas/Company"
+          },
+          "loser": {
+            "$ref": "#/components/schemas/Company"
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergePreviewCount"
+            }
+          }
+        },
+        "required": [
+          "survivor",
+          "loser",
+          "counts"
+        ]
+      },
+      "CompanyMergePreviewResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CompanyMergePreview"
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "ViewProblem": {
@@ -24426,137 +25741,6 @@
           "expectedVersion"
         ],
         "additionalProperties": false
-      },
-      "Contact": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "firstName": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 200
-          },
-          "lastName": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 200
-          },
-          "email": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 254
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^\\+[1-9][0-9]{1,14}$"
-          },
-          "jobTitle": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 200
-          },
-          "lifecycleStage": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^[A-Z0-9_]{1,40}$"
-          },
-          "customFields": {
-            "type": "object",
-            "description": "Custom values by field key: text, decimal and date strings, booleans, or lists of option keys.",
-            "additionalProperties": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              ]
-            }
-          },
-          "tagIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "maxItems": 20
-          },
-          "companyId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "companyName": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 200
-          },
-          "companyArchived": {
-            "type": "boolean"
-          },
-          "companyRestricted": {
-            "type": "boolean"
-          },
-          "ownerMembershipId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "ownerName": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 200
-          },
-          "archivedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "firstName",
-          "lastName",
-          "email",
-          "phone",
-          "jobTitle",
-          "lifecycleStage",
-          "customFields",
-          "tagIds",
-          "companyId",
-          "companyName",
-          "companyArchived",
-          "companyRestricted",
-          "ownerMembershipId",
-          "ownerName",
-          "archivedAt",
-          "version",
-          "createdAt",
-          "updatedAt"
-        ]
       },
       "ContactListResponse": {
         "type": "object",

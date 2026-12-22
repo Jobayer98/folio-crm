@@ -3,7 +3,7 @@ Company:
   description: >-
     A customer company (Customers §F). Optional text fields are null when not set. Every value is plain text and is
     rendered as text by clients (AC-CUS-026). archivedAt is set while the company is archived (REQ-CUS-005).
-  required: [id, name, domain, website, industry, lifecycleStage, customFields, tagIds, phone, address, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
+  required: [id, name, domain, website, industry, lifecycleStage, customFields, tagIds, phone, address, ownerMembershipId, ownerName, archivedAt, mergedIntoId, version, createdAt, updatedAt]
   properties:
     customFields: {$ref: "../customization/schemas.yaml#/CustomFieldValues"}
     tagIds: {$ref: "../customization/schemas.yaml#/TagIds"}
@@ -56,6 +56,11 @@ Company:
       type: string
       format: date-time
       nullable: true
+    mergedIntoId:
+      type: string
+      format: uuid
+      nullable: true
+      description: The record this one was merged into (BR-CUS-025); set only on an archived, merged record.
     version:
       type: integer
       minimum: 1
@@ -210,7 +215,7 @@ Contact:
     plain text and is rendered as text by clients (AC-CUS-026). New contacts have a lastName and an email or phone (D62); contacts created before D62 may lack them until edited. The
     company link is shown per BR-CUS-020: companyId and companyName are set only when the viewer can see the linked
     company; companyRestricted is true when the contact is linked to a company the viewer cannot see.
-  required: [id, firstName, lastName, email, phone, jobTitle, lifecycleStage, customFields, tagIds, companyId, companyName, companyArchived, companyRestricted, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
+  required: [id, firstName, lastName, email, phone, jobTitle, lifecycleStage, customFields, tagIds, companyId, companyName, companyArchived, companyRestricted, ownerMembershipId, ownerName, archivedAt, mergedIntoId, version, createdAt, updatedAt]
   properties:
     customFields: {$ref: "../customization/schemas.yaml#/CustomFieldValues"}
     tagIds: {$ref: "../customization/schemas.yaml#/TagIds"}
@@ -273,6 +278,11 @@ Contact:
       type: string
       format: date-time
       nullable: true
+    mergedIntoId:
+      type: string
+      format: uuid
+      nullable: true
+      description: The record this one was merged into (BR-CUS-025); set only on an archived, merged record.
     version:
       type: integer
       minimum: 1
@@ -489,3 +499,104 @@ ContactDuplicatesResponse:
       maxItems: 5
       items:
         $ref: "./schemas.yaml#/ContactDuplicate"
+PreviewMergeInput:
+  type: object
+  additionalProperties: false
+  required: [survivorId, loserId]
+  properties:
+    survivorId: {type: string, format: uuid}
+    loserId: {type: string, format: uuid, description: "The record that is archived and merged into the survivor; not the survivor."}
+MergeVersions:
+  type: object
+  additionalProperties: false
+  required: [survivor, loser]
+  properties:
+    survivor: {type: integer, minimum: 1, maximum: 2147483647}
+    loser: {type: integer, minimum: 1, maximum: 2147483647}
+MergeRecordsInput:
+  type: object
+  additionalProperties: false
+  required: [survivorId, loserId, resolution, expectedVersions]
+  properties:
+    survivorId: {type: string, format: uuid}
+    loserId: {type: string, format: uuid}
+    resolution:
+      type: object
+      maxProperties: 100
+      description: "The winning side per field key: a built-in field or `customFields.<key>`. An omitted field keeps the survivor's value."
+      additionalProperties: {type: string, enum: [SURVIVOR, LOSER]}
+    expectedVersions: {$ref: "#/MergeVersions"}
+MergePreviewCount:
+  type: object
+  required: [participant, records, count]
+  properties:
+    participant: {type: string}
+    records: {type: string, enum: [CONTACTS, DEALS, DEAL_CONTACTS, LEADS, ACTIVITIES, TASKS]}
+    count: {type: integer, minimum: 0}
+ContactMergePreview:
+  type: object
+  required: [survivor, loser, counts]
+  properties:
+    survivor: {$ref: "#/Contact"}
+    loser: {$ref: "#/Contact"}
+    counts:
+      type: array
+      items: {$ref: "#/MergePreviewCount"}
+ContactMergePreviewResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/ContactMergePreview"}
+CompanyMergePreview:
+  type: object
+  required: [survivor, loser, counts]
+  properties:
+    survivor: {$ref: "#/Company"}
+    loser: {$ref: "#/Company"}
+    counts:
+      type: array
+      items: {$ref: "#/MergePreviewCount"}
+CompanyMergePreviewResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/CompanyMergePreview"}
+MergeCount:
+  type: object
+  required: [participant, records, preview, moved]
+  properties:
+    participant: {type: string}
+    records: {type: string, enum: [CONTACTS, DEALS, DEAL_CONTACTS, LEADS, ACTIVITIES, TASKS]}
+    preview: {type: integer, minimum: 0, description: "What the merge counted when it started."}
+    moved: {type: integer, minimum: 0}
+MergeMember:
+  type: object
+  required: [membershipId, name]
+  properties:
+    membershipId: {type: string, format: uuid}
+    name: {type: string}
+MergeJob:
+  type: object
+  required: [id, entity, survivorId, loserId, status, counts, failureCode, undoUntil, undoable, createdBy, version, createdAt, finishedAt, undoneAt]
+  properties:
+    id: {type: string, format: uuid}
+    entity: {type: string, enum: [CONTACT, COMPANY]}
+    survivorId: {type: string, format: uuid}
+    loserId: {type: string, format: uuid}
+    status: {type: string, enum: [RUNNING, COMPLETED, FAILED, UNDONE]}
+    counts:
+      type: array
+      items: {$ref: "#/MergeCount"}
+    failureCode: {type: string, nullable: true}
+    undoUntil: {type: string, format: date-time}
+    undoable: {type: boolean, description: "Completed and inside the undo window; undo still checks nothing changed."}
+    createdBy: {$ref: "#/MergeMember"}
+    version: {type: integer, minimum: 1, maximum: 2147483647}
+    createdAt: {type: string, format: date-time}
+    finishedAt: {type: string, format: date-time, nullable: true}
+    undoneAt: {type: string, format: date-time, nullable: true}
+MergeJobResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/MergeJob"}

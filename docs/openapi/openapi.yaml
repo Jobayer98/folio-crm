@@ -114,6 +114,10 @@ paths:
     $ref: "./modules/customers/paths.yaml#/companies"
   "/api/v1/workspaces/{workspaceId}/companies/duplicates":
     $ref: "./modules/customers/paths.yaml#/companyDuplicates"
+  "/api/v1/workspaces/{workspaceId}/companies/merge":
+    $ref: "./modules/customers/paths.yaml#/companyMerge"
+  "/api/v1/workspaces/{workspaceId}/companies/merge/preview":
+    $ref: "./modules/customers/paths.yaml#/companyMergePreview"
   "/api/v1/workspaces/{workspaceId}/companies/{companyId}":
     $ref: "./modules/customers/paths.yaml#/company"
   "/api/v1/workspaces/{workspaceId}/companies/{companyId}/restore":
@@ -122,6 +126,14 @@ paths:
     $ref: "./modules/customers/paths.yaml#/contacts"
   "/api/v1/workspaces/{workspaceId}/contacts/duplicates":
     $ref: "./modules/customers/paths.yaml#/contactDuplicates"
+  "/api/v1/workspaces/{workspaceId}/contacts/merge":
+    $ref: "./modules/customers/paths.yaml#/contactMerge"
+  "/api/v1/workspaces/{workspaceId}/contacts/merge/preview":
+    $ref: "./modules/customers/paths.yaml#/contactMergePreview"
+  "/api/v1/workspaces/{workspaceId}/merges/{jobId}":
+    $ref: "./modules/customers/paths.yaml#/merge"
+  "/api/v1/workspaces/{workspaceId}/merges/{jobId}/undo":
+    $ref: "./modules/customers/paths.yaml#/mergeUndo"
   "/api/v1/workspaces/{workspaceId}/contacts/{contactId}":
     $ref: "./modules/customers/paths.yaml#/contact"
   "/api/v1/workspaces/{workspaceId}/contacts/{contactId}/restore":

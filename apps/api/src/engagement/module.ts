@@ -7,11 +7,12 @@ import { OnboardingTasks } from "./onboarding.js";
 import { TaskReassign } from "./reassign.js";
 import { ReminderDelivery } from "./reminder-delivery.js";
 import { Tasks } from "./tasks.js";
+import { EngagementMerge } from "./merge.js";
 
 /** Engagement: activities, record timelines, tasks and their reminders. */
 @Module({
   imports: [AuthModule, TenancyModule],
   controllers: [EngagementController],
-  providers: [Activities, Tasks, ReminderDelivery, OnboardingTasks, TaskReassign],
+  providers: [Activities, Tasks, ReminderDelivery, OnboardingTasks, TaskReassign, EngagementMerge],
 })
 export class EngagementModule {}

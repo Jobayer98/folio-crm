@@ -79,6 +79,7 @@ companies:
                   ownerMembershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b"
                   ownerName: "Priya Nair"
                   archivedAt: null
+                  mergedIntoId: null
                   version: 1
                   createdAt: "2026-12-05T09:30:00.000Z"
                   updatedAt: "2026-12-05T09:30:00.000Z"
@@ -408,6 +409,7 @@ contacts:
                   ownerMembershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b"
                   ownerName: "Priya Nair"
                   archivedAt: null
+                  mergedIntoId: null
                   version: 1
                   createdAt: "2026-12-06T09:30:00.000Z"
                   updatedAt: "2026-12-06T09:30:00.000Z"
@@ -775,6 +777,279 @@ contactDuplicates:
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+contactMergePreview:
+  post:
+    tags: [customers]
+    operationId: previewContactMerge
+    summary: Show two contacts side by side and what a merge would move
+    description: >-
+      Workspace-scoped for contacts.merge (Owner, Admin, Manager). Both contacts must be active, editable by the member and not in another merge (409 MERGE_NOT_ALLOWED with the reason). Returns both records and how many rows each participant would move. Changes nothing. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/PreviewMergeInput"}
+          example: {survivorId: "11111111-2222-4333-8444-555555555555", loserId: "66666666-7777-4888-9999-000000000000"}
+    responses:
+      "200":
+        description: Both records and the counts.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ContactMergePreviewResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+contactMerge:
+  post:
+    tags: [customers]
+    operationId: mergeContacts
+    summary: Merge one contact into another
+    description: >-
+      Workspace-scoped command for contacts.merge (BR-CUS-022 to BR-CUS-025). Archives the loser as MERGED with mergedIntoId, writes the winning value of each field named in resolution on the survivor (omitted fields keep the survivor's value; tags are the union, at most 20), audits both, and starts a job that re-points every reference to the survivor. expectedVersions must match (409 VERSION_CONFLICT). 409 MERGE_NOT_ALLOWED for an archived, merged or busy record or two records of different kinds. Idempotent per member and key. Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/IdempotencyKey"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/MergeRecordsInput"}
+          example: {survivorId: "11111111-2222-4333-8444-555555555555", loserId: "66666666-7777-4888-9999-000000000000", resolution: {email: LOSER}, expectedVersions: {survivor: 3, loser: 1}}
+    responses:
+      "202":
+        description: The running merge job.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/MergeJobResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+companyMergePreview:
+  post:
+    tags: [customers]
+    operationId: previewCompanyMerge
+    summary: Show two companies side by side and what a merge would move
+    description: >-
+      Workspace-scoped for companies.merge (Owner, Admin, Manager). Both companies must be active, editable by the member and not in another merge (409 MERGE_NOT_ALLOWED with the reason). Returns both records and how many rows each participant would move. Changes nothing. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/PreviewMergeInput"}
+          example: {survivorId: "11111111-2222-4333-8444-555555555555", loserId: "66666666-7777-4888-9999-000000000000"}
+    responses:
+      "200":
+        description: Both records and the counts.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/CompanyMergePreviewResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+companyMerge:
+  post:
+    tags: [customers]
+    operationId: mergeCompanies
+    summary: Merge one company into another
+    description: >-
+      Workspace-scoped command for companies.merge (BR-CUS-022 to BR-CUS-025). Archives the loser as MERGED with mergedIntoId, writes the winning value of each field named in resolution on the survivor (omitted fields keep the survivor's value; tags are the union, at most 20), audits both, and starts a job that re-points every reference to the survivor. expectedVersions must match (409 VERSION_CONFLICT). 409 MERGE_NOT_ALLOWED for an archived, merged or busy record or two records of different kinds. Idempotent per member and key. Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/IdempotencyKey"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/MergeRecordsInput"}
+          example: {survivorId: "11111111-2222-4333-8444-555555555555", loserId: "66666666-7777-4888-9999-000000000000", resolution: {email: LOSER}, expectedVersions: {survivor: 3, loser: 1}}
+    responses:
+      "202":
+        description: The running merge job.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/MergeJobResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+merge:
+  get:
+    tags: [customers]
+    operationId: getMerge
+    summary: Read a merge with its progress and whether it can be undone
+    description: >-
+      For the member who merged, an Owner or an Admin (others 404); requires contacts.merge or companies.merge.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: jobId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    responses:
+      "200":
+        description: The merge job.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/MergeJobResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+mergeUndo:
+  post:
+    tags: [customers]
+    operationId: undoMerge
+    summary: Undo a merge while nothing involved has changed
+    description: >-
+      BR-CUS-026. Within the undo window (MERGE_UNDO_HOURS, 24 by default) and only while both records and every moved row are as the merge left them: the rows go back, the survivor's prior values return and the loser is restored. 409 MERGE_UNDO_CONFLICT after a change or before the job completes; 409 UNDO_EXPIRED after the window. For the member who merged, an Owner or an Admin. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: jobId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "200":
+        description: The undone merge.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/MergeJobResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
       "429":
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":

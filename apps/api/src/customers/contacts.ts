@@ -67,6 +67,8 @@ export interface ContactView {
   ownerMembershipId: string | null;
   ownerName: string | null;
   archivedAt: string | null;
+  /** The record this one was merged into (BR-CUS-025). */
+  mergedIntoId: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -85,6 +87,7 @@ interface ContactRow {
   companyId: string | null;
   ownerMembershipId: string | null;
   archivedAt: Date | null;
+  mergedIntoId: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -109,6 +112,7 @@ const columns = {
   companyId: contacts.companyId,
   ownerMembershipId: contacts.ownerMembershipId,
   archivedAt: contacts.archivedAt,
+  mergedIntoId: contacts.mergedIntoId,
   version: contacts.version,
   createdAt: contacts.createdAt,
   updatedAt: contacts.updatedAt,
@@ -547,6 +551,8 @@ export class Contacts {
       const current = await this.lockVisible(tx, caller, scope, contactId);
       if (current.version !== expectedVersion) throw versionConflict();
       if (!current.archivedAt) throw apiError(409, "NOT_ARCHIVED", "This contact is not archived.");
+      // BR-CUS-025: a merged contact comes back only through undo, which also returns what moved.
+      if (current.mergedIntoId) throw apiError(409, "MERGED", "This contact was merged into another. Undo the merge to bring it back.");
       // BR-CUS-017: an email taken by an active contact meanwhile fails on the index; it stays archived.
       const [restored] = (await guardEmail(() =>
         tx
@@ -677,6 +683,7 @@ export class Contacts {
         ownerMembershipId: row.ownerMembershipId,
         ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
         archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+        mergedIntoId: row.mergedIntoId,
         version: row.version,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),

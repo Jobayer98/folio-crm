@@ -11,12 +11,16 @@ import { CustomerExport } from "./export.js";
 import { CustomerReassign } from "./reassign.js";
 import { CustomerImport } from "./import.js";
 import { CustomerTagUsage } from "./tag-usage.js";
+import { CompanyMergeController, ContactMergeController, MergesController } from "./merge-controller.js";
+import { CustomerMergeParticipants } from "./merge-participants.js";
+import { Merges } from "./merges.js";
 
 /** Customers: companies and contacts. */
 @Module({
   imports: [AuthModule, CustomizationModule, TenancyModule],
-  controllers: [CompaniesController, ContactsController],
-  providers: [Companies, Contacts, CustomerQueries, CustomerTagUsage, CustomerListViews, CustomerImport, CustomerExport, CustomerReassign],
+  // The merge routes come first, so `/contacts/merge` is never read as a contact ID.
+  controllers: [ContactMergeController, CompanyMergeController, MergesController, CompaniesController, ContactsController],
+  providers: [Companies, Contacts, CustomerQueries, CustomerTagUsage, CustomerListViews, CustomerImport, CustomerExport, CustomerReassign, Merges, CustomerMergeParticipants],
   exports: [CustomerQueries],
 })
 export class CustomersModule {}

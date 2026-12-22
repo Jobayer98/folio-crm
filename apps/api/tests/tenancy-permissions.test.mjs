@@ -32,11 +32,13 @@ const expected = {
   "companies.update": all,
   "companies.reassign": notRep,
   "companies.archive": notRep,
+  "companies.merge": notRep,
   "contacts.read": all,
   "contacts.create": all,
   "contacts.update": all,
   "contacts.reassign": notRep,
   "contacts.archive": notRep,
+  "contacts.merge": notRep,
   "leads.read": all,
   "leads.update": all,
   "leads.create": all,
@@ -199,8 +201,9 @@ test("TC-CUS-006 every Customers route declares permissions that exist in the ta
   assert.deepEqual(declared.sort(), [
     "archive:companies.archive?expectedVersion", "archive:contacts.archive?expectedVersion", "create:companies.create",
     "create:contacts.create", "duplicates:companies.read", "duplicates:contacts.read", "get:companies.read",
-    "get:contacts.read", "list:companies.read", "list:contacts.read",
-    "restore:companies.archive", "restore:contacts.archive", "update:companies.update", "update:contacts.update",
+    "get:contacts.merge|companies.merge", "get:contacts.read", "list:companies.read", "list:contacts.read",
+    "merge:companies.merge", "merge:contacts.merge", "preview:companies.merge", "preview:contacts.merge",
+    "restore:companies.archive", "restore:contacts.archive", "undo:contacts.merge|companies.merge", "update:companies.update", "update:contacts.update",
   ]);
 });
 

@@ -31,6 +31,7 @@ export class Company {
   @ApiProperty(nullableUuid) ownerMembershipId!: string | null;
   @ApiProperty({ type: String, nullable: true, maxLength: 200 }) ownerName!: string | null;
   @ApiProperty({ type: String, format: "date-time", nullable: true }) archivedAt!: string | null;
+  @ApiProperty({ ...nullableUuid, description: "The record this one was merged into (BR-CUS-025)." }) mergedIntoId!: string | null;
   @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
   @ApiProperty(instant) createdAt!: string;
   @ApiProperty(instant) updatedAt!: string;
@@ -95,6 +96,7 @@ export class Contact {
   @ApiProperty(nullableUuid) ownerMembershipId!: string | null;
   @ApiProperty({ type: String, nullable: true, maxLength: 200 }) ownerName!: string | null;
   @ApiProperty({ type: String, format: "date-time", nullable: true }) archivedAt!: string | null;
+  @ApiProperty({ ...nullableUuid, description: "The record this one was merged into (BR-CUS-025)." }) mergedIntoId!: string | null;
   @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
   @ApiProperty(instant) createdAt!: string;
   @ApiProperty(instant) updatedAt!: string;
@@ -159,3 +161,84 @@ export class ContactDuplicate {
 export class ContactDuplicatesResponse {
   @ApiProperty({ type: [ContactDuplicate], maxItems: 5 }) data!: ContactDuplicate[];
 }
+
+const mergeRecords = ["CONTACTS", "DEALS", "DEAL_CONTACTS", "LEADS", "ACTIVITIES", "TASKS"];
+const merged = { type: "integer", minimum: 0 } as const;
+export class PreviewMergeInput {
+  @ApiProperty(uuid) survivorId!: string;
+  @ApiProperty(uuid) loserId!: string;
+}
+export class MergeVersions {
+  @ApiProperty(version) survivor!: number;
+  @ApiProperty(version) loser!: number;
+}
+export class MergeRecordsInput {
+  @ApiProperty(uuid) survivorId!: string;
+  @ApiProperty(uuid) loserId!: string;
+  @ApiProperty({
+    type: "object",
+    additionalProperties: { type: "string", enum: ["SURVIVOR", "LOSER"] },
+    maxProperties: 100,
+    description: "The winning side per field key: a built-in field or `customFields.<key>`. An omitted field keeps the survivor's value.",
+  })
+  resolution!: Record<string, string>;
+  @ApiProperty({ type: MergeVersions }) expectedVersions!: MergeVersions;
+}
+export class MergePreviewCount {
+  @ApiProperty({ type: String }) participant!: string;
+  @ApiProperty({ type: String, enum: mergeRecords }) records!: string;
+  @ApiProperty(merged) count!: number;
+}
+export class ContactMergePreview {
+  @ApiProperty({ type: Contact }) survivor!: Contact;
+  @ApiProperty({ type: Contact }) loser!: Contact;
+  @ApiProperty({ type: [MergePreviewCount] }) counts!: MergePreviewCount[];
+}
+export class ContactMergePreviewResponse {
+  @ApiProperty({ type: ContactMergePreview }) data!: ContactMergePreview;
+}
+export class CompanyMergePreview {
+  @ApiProperty({ type: Company }) survivor!: Company;
+  @ApiProperty({ type: Company }) loser!: Company;
+  @ApiProperty({ type: [MergePreviewCount] }) counts!: MergePreviewCount[];
+}
+export class CompanyMergePreviewResponse {
+  @ApiProperty({ type: CompanyMergePreview }) data!: CompanyMergePreview;
+}
+export class MergeCount {
+  @ApiProperty({ type: String }) participant!: string;
+  @ApiProperty({ type: String, enum: mergeRecords }) records!: string;
+  @ApiProperty({ ...merged, description: "What the merge counted when it started." }) preview!: number;
+  @ApiProperty(merged) moved!: number;
+}
+export class MergeMember {
+  @ApiProperty(uuid) membershipId!: string;
+  @ApiProperty({ type: String }) name!: string;
+}
+export class MergeJob {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, enum: ["CONTACT", "COMPANY"] }) entity!: string;
+  @ApiProperty(uuid) survivorId!: string;
+  @ApiProperty(uuid) loserId!: string;
+  @ApiProperty({ type: String, enum: ["RUNNING", "COMPLETED", "FAILED", "UNDONE"] }) status!: string;
+  @ApiProperty({ type: [MergeCount] }) counts!: MergeCount[];
+  @ApiProperty({ type: String, nullable: true }) failureCode!: string | null;
+  @ApiProperty(instant) undoUntil!: string;
+  @ApiProperty({ type: Boolean, description: "Completed and inside the undo window; undo still checks nothing changed." }) undoable!: boolean;
+  @ApiProperty({ type: MergeMember }) createdBy!: MergeMember;
+  @ApiProperty(version) version!: number;
+  @ApiProperty(instant) createdAt!: string;
+  @ApiProperty({ ...instant, nullable: true }) finishedAt!: string | null;
+  @ApiProperty({ ...instant, nullable: true }) undoneAt!: string | null;
+}
+export class MergeJobResponse {
+  @ApiProperty({ type: MergeJob }) data!: MergeJob;
+}
+
+/** `previewMerge` as the service returns it; each side is the entity's own view. */
+export interface MergePreview {
+  survivor: Record<string, unknown>;
+  loser: Record<string, unknown>;
+  counts: Array<{ participant: string; records: string; count: number }>;
+}
+export type MergeJobView = MergeJob;

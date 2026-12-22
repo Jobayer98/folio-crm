@@ -700,6 +700,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/companies/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge one company into another
+         * @description Workspace-scoped command for companies.merge (BR-CUS-022 to BR-CUS-025). Archives the loser as MERGED with mergedIntoId, writes the winning value of each field named in resolution on the survivor (omitted fields keep the survivor's value; tags are the union, at most 20), audits both, and starts a job that re-points every reference to the survivor. expectedVersions must match (409 VERSION_CONFLICT). 409 MERGE_NOT_ALLOWED for an archived, merged or busy record or two records of different kinds. Idempotent per member and key. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["mergeCompanies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/companies/merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show two companies side by side and what a merge would move
+         * @description Workspace-scoped for companies.merge (Owner, Admin, Manager). Both companies must be active, editable by the member and not in another merge (409 MERGE_NOT_ALLOWED with the reason). Returns both records and how many rows each participant would move. Changes nothing. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["previewCompanyMerge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/companies/{companyId}": {
         parameters: {
             query?: never;
@@ -786,6 +826,86 @@ export interface paths {
         get: operations["findDuplicateContacts"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/contacts/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge one contact into another
+         * @description Workspace-scoped command for contacts.merge (BR-CUS-022 to BR-CUS-025). Archives the loser as MERGED with mergedIntoId, writes the winning value of each field named in resolution on the survivor (omitted fields keep the survivor's value; tags are the union, at most 20), audits both, and starts a job that re-points every reference to the survivor. expectedVersions must match (409 VERSION_CONFLICT). 409 MERGE_NOT_ALLOWED for an archived, merged or busy record or two records of different kinds. Idempotent per member and key. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["mergeContacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/contacts/merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show two contacts side by side and what a merge would move
+         * @description Workspace-scoped for contacts.merge (Owner, Admin, Manager). Both contacts must be active, editable by the member and not in another merge (409 MERGE_NOT_ALLOWED with the reason). Returns both records and how many rows each participant would move. Changes nothing. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["previewContactMerge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/merges/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a merge with its progress and whether it can be undone
+         * @description For the member who merged, an Owner or an Admin (others 404); requires contacts.merge or companies.merge.
+         */
+        get: operations["getMerge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/merges/{jobId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a merge while nothing involved has changed
+         * @description BR-CUS-026. Within the undo window (MERGE_UNDO_HOURS, 24 by default) and only while both records and every moved row are as the merge left them: the rows go back, the survivor's prior values return and the loser is restored. 409 MERGE_UNDO_CONFLICT after a change or before the job completes; 409 UNDO_EXPIRED after the window. For the member who merged, an Owner or an Admin. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["undoMerge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3055,6 +3175,11 @@ export interface components {
             ownerName: string | null;
             /** Format: date-time */
             archivedAt: string | null;
+            /**
+             * Format: uuid
+             * @description The record this one was merged into (BR-CUS-025); set only on an archived, merged record.
+             */
+            mergedIntoId: string | null;
             version: number;
             /** Format: date-time */
             createdAt: string;
@@ -3145,6 +3270,11 @@ export interface components {
             ownerName: string | null;
             /** Format: date-time */
             archivedAt: string | null;
+            /**
+             * Format: uuid
+             * @description The record this one was merged into (BR-CUS-025); set only on an archived, merged record.
+             */
+            mergedIntoId: string | null;
             version: number;
             /** Format: date-time */
             createdAt: string;
@@ -3909,6 +4039,94 @@ export interface components {
         };
         /** @description The record's whole set of tags, each once. New ones must be active tags; ones the record has may stay even if archived since. */
         TagIdsInput: string[];
+        MergeVersions: {
+            survivor: number;
+            loser: number;
+        };
+        MergeRecordsInput: {
+            /** Format: uuid */
+            survivorId: string;
+            /** Format: uuid */
+            loserId: string;
+            /** @description The winning side per field key: a built-in field or `customFields.<key>`. An omitted field keeps the survivor's value. */
+            resolution: {
+                [key: string]: "SURVIVOR" | "LOSER";
+            };
+            expectedVersions: components["schemas"]["MergeVersions"];
+        };
+        MergeCount: {
+            participant: string;
+            /** @enum {string} */
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS";
+            /** @description What the merge counted when it started. */
+            preview: number;
+            moved: number;
+        };
+        MergeMember: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        };
+        MergeJob: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            entity: "CONTACT" | "COMPANY";
+            /** Format: uuid */
+            survivorId: string;
+            /** Format: uuid */
+            loserId: string;
+            /** @enum {string} */
+            status: "RUNNING" | "COMPLETED" | "FAILED" | "UNDONE";
+            counts: components["schemas"]["MergeCount"][];
+            failureCode: string | null;
+            /** Format: date-time */
+            undoUntil: string;
+            /** @description Completed and inside the undo window; undo still checks nothing changed. */
+            undoable: boolean;
+            createdBy: components["schemas"]["MergeMember"];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: date-time */
+            undoneAt: string | null;
+        };
+        MergeJobResponse: {
+            data: components["schemas"]["MergeJob"];
+        };
+        PreviewMergeInput: {
+            /** Format: uuid */
+            survivorId: string;
+            /**
+             * Format: uuid
+             * @description The record that is archived and merged into the survivor; not the survivor.
+             */
+            loserId: string;
+        };
+        MergePreviewCount: {
+            participant: string;
+            /** @enum {string} */
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS";
+            count: number;
+        };
+        CompanyMergePreview: {
+            survivor: components["schemas"]["Company"];
+            loser: components["schemas"]["Company"];
+            counts: components["schemas"]["MergePreviewCount"][];
+        };
+        CompanyMergePreviewResponse: {
+            data: components["schemas"]["CompanyMergePreview"];
+        };
+        ContactMergePreview: {
+            survivor: components["schemas"]["Contact"];
+            loser: components["schemas"]["Contact"];
+            counts: components["schemas"]["MergePreviewCount"][];
+        };
+        ContactMergePreviewResponse: {
+            data: components["schemas"]["ContactMergePreview"];
+        };
         /** @description A card on the board. Every value is plain text, rendered as text (AC-SAL-039). */
         BoardDeal: {
             /** Format: uuid */
@@ -6974,6 +7192,7 @@ export interface operations {
                      *           "ownerMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
                      *           "ownerName": "Priya Nair",
                      *           "archivedAt": null,
+                     *           "mergedIntoId": null,
                      *           "version": 1,
                      *           "createdAt": "2026-12-05T09:30:00.000Z",
                      *           "updatedAt": "2026-12-05T09:30:00.000Z"
@@ -7086,6 +7305,109 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    mergeCompanies: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "survivorId": "11111111-2222-4333-8444-555555555555",
+                 *       "loserId": "66666666-7777-4888-9999-000000000000",
+                 *       "resolution": {
+                 *         "email": "LOSER"
+                 *       },
+                 *       "expectedVersions": {
+                 *         "survivor": 3,
+                 *         "loser": 1
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["MergeRecordsInput"];
+            };
+        };
+        responses: {
+            /** @description The running merge job. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    previewCompanyMerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "survivorId": "11111111-2222-4333-8444-555555555555",
+                 *       "loserId": "66666666-7777-4888-9999-000000000000"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PreviewMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Both records and the counts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyMergePreviewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
@@ -7302,6 +7624,7 @@ export interface operations {
                      *           "ownerMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
                      *           "ownerName": "Priya Nair",
                      *           "archivedAt": null,
+                     *           "mergedIntoId": null,
                      *           "version": 1,
                      *           "createdAt": "2026-12-06T09:30:00.000Z",
                      *           "updatedAt": "2026-12-06T09:30:00.000Z"
@@ -7418,6 +7741,178 @@ export interface operations {
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    mergeContacts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "survivorId": "11111111-2222-4333-8444-555555555555",
+                 *       "loserId": "66666666-7777-4888-9999-000000000000",
+                 *       "resolution": {
+                 *         "email": "LOSER"
+                 *       },
+                 *       "expectedVersions": {
+                 *         "survivor": 3,
+                 *         "loser": 1
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["MergeRecordsInput"];
+            };
+        };
+        responses: {
+            /** @description The running merge job. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    previewContactMerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "survivorId": "11111111-2222-4333-8444-555555555555",
+                 *       "loserId": "66666666-7777-4888-9999-000000000000"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PreviewMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Both records and the counts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMergePreviewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The merge job. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    undoMerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The undone merge. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

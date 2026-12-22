@@ -12,12 +12,13 @@ import { DealExport } from "./export.js";
 import { DealReassign } from "./reassign.js";
 import { DealListViews } from "./list-views.js";
 import { DealTagUsage } from "./tag-usage.js";
+import { SalesMerge } from "./merge.js";
 
 /** Sales: pipelines and stages; deals, contacts and history. */
 @Module({
   imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [PipelinesController, DealsController],
-  providers: [Pipelines, Deals, SalesQueries, SalesReports, DealTagUsage, DealListViews, DealExport, DealReassign],
+  providers: [Pipelines, Deals, SalesQueries, SalesReports, DealTagUsage, DealListViews, DealExport, DealReassign, SalesMerge],
   exports: [SalesQueries, SalesReports],
 })
 export class SalesModule {}

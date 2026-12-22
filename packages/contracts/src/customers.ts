@@ -450,3 +450,29 @@ export function hintDomain(value: string): string | null {
   const parsed = domain.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
+
+/** Built-in fields a merge resolves side by side (BR-CUS-023); custom fields add `customFields.<key>`. */
+export const contactMergeFields = ["firstName", "lastName", "email", "phone", "jobTitle", "companyId", "lifecycleStage", "ownerMembershipId"] as const;
+export const companyMergeFields = ["name", "domain", "website", "industry", "phone", "address", "lifecycleStage", "ownerMembershipId"] as const;
+export const mergeSides = ["SURVIVOR", "LOSER"] as const;
+const mergeFieldKey = /^(?:[a-zA-Z]{1,40}|customFields\.[a-z][a-z0-9_]{0,39})$/;
+const recordId = z.string().uuid("Choose a record.");
+
+/** `previewMerge`: both records side by side and what would move; nothing changes. */
+export const previewMergeInput = z
+  .strictObject({ survivorId: recordId, loserId: recordId })
+  .refine((input) => input.survivorId.toLowerCase() !== input.loserId.toLowerCase(), { message: "Choose two different records.", path: ["loserId"] });
+export type PreviewMergeInput = z.infer<typeof previewMergeInput>;
+
+/** `mergeRecords` (BR-CUS-022 to BR-CUS-024): the winning side per field; an omitted field keeps the survivor's value. */
+export const mergeRecordsInput = z
+  .strictObject({
+    survivorId: recordId,
+    loserId: recordId,
+    resolution: z
+      .record(z.string().regex(mergeFieldKey, "Unknown field."), z.enum(mergeSides))
+      .refine((value) => Object.keys(value).length <= 100, "Too many fields."),
+    expectedVersions: z.strictObject({ survivor: version, loser: version }),
+  })
+  .refine((input) => input.survivorId.toLowerCase() !== input.loserId.toLowerCase(), { message: "Choose two different records.", path: ["loserId"] });
+export type MergeRecordsInput = z.infer<typeof mergeRecordsInput>;

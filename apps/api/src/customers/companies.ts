@@ -52,6 +52,8 @@ export interface CompanyView {
   ownerMembershipId: string | null;
   ownerName: string | null;
   archivedAt: string | null;
+  /** The record this one was merged into (BR-CUS-025). */
+  mergedIntoId: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -70,6 +72,7 @@ interface CompanyRow {
   tagIds: string[];
   ownerMembershipId: string | null;
   archivedAt: Date | null;
+  mergedIntoId: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -88,6 +91,7 @@ const columns = {
   tagIds: companies.tagIds,
   ownerMembershipId: companies.ownerMembershipId,
   archivedAt: companies.archivedAt,
+  mergedIntoId: companies.mergedIntoId,
   version: companies.version,
   createdAt: companies.createdAt,
   updatedAt: companies.updatedAt,
@@ -461,6 +465,8 @@ export class Companies {
       const current = await this.lockVisible(tx, caller, companyId);
       if (current.version !== expectedVersion) throw versionConflict();
       if (!current.archivedAt) throw apiError(409, "NOT_ARCHIVED", "This company is not archived.");
+      // BR-CUS-025: a merged company comes back only through undo, which also returns what moved.
+      if (current.mergedIntoId) throw apiError(409, "MERGED", "This company was merged into another. Undo the merge to bring it back.");
       const [restored] = (await tx
         .update(companies)
         .set({ archivedAt: null, version: current.version + 1, updatedAt: sql`statement_timestamp()` })
@@ -561,6 +567,7 @@ export class Companies {
       ownerMembershipId: row.ownerMembershipId,
       ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
       archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+      mergedIntoId: row.mergedIntoId,
       version: row.version,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),

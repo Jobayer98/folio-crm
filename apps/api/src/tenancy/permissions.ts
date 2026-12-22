@@ -31,11 +31,13 @@ const matrix = {
   "companies.update": ALL,
   "companies.reassign": NOT_REP,
   "companies.archive": NOT_REP,
+  "companies.merge": NOT_REP,
   "contacts.read": ALL,
   "contacts.create": ALL,
   "contacts.update": ALL,
   "contacts.reassign": NOT_REP,
   "contacts.archive": NOT_REP,
+  "contacts.merge": NOT_REP,
   // Leads
   "leads.read": ALL,
   "leads.update": ALL,

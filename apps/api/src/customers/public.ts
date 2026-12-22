@@ -12,3 +12,5 @@ export { CustomerQueries } from "./queries.js";
 export { CompanyListResponse, ContactListResponse } from "./types.js";
 // Acquisition records which contacts a captured lead matches (IDs only, regardless of visibility).
 export { duplicateContactIds } from "./integration.js";
+// Sales, Leads and Engagement re-point their references to a merged contact or company through `merge` participants.
+export { MergeParticipants, columnMerge, type MergeMove, type MergeParticipant, type MergeTarget } from "./merge-kind.js";
