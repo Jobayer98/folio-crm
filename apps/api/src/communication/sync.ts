@@ -25,6 +25,7 @@ import {
   type Transaction,
 } from "../platform/public.js";
 import { MailboxAdapters, type MailboxMessage } from "./adapters.js";
+import { ConversationAudience } from "./audience.js";
 import { MAIL_SOURCE, type MailAccount, classifyMail, ledgerId, mailPayload, normalizeMail, storeMail } from "./mail.js";
 
 const SYNC_JOB = "communication.mailbox-sync";
@@ -63,6 +64,7 @@ export class MailboxSync implements OnModuleInit {
     @Inject(Deliveries) private readonly deliveries: Deliveries,
     @Inject(AccessTokens) private readonly tokens: AccessTokens,
     @Inject(ConnectionHealth) private readonly health: ConnectionHealth,
+    @Inject(ConversationAudience) private readonly audience: ConversationAudience,
   ) {}
 
   onModuleInit() {
@@ -72,7 +74,8 @@ export class MailboxSync implements OnModuleInit {
         source: MAIL_SOURCE,
         retentionDays: readInboundPayloadDays(process.env),
         process: async (tx, delivery) => {
-          await storeMail(tx, delivery);
+          const stored = await storeMail(tx, delivery);
+          if (stored) await this.audience.announce(tx, delivery.workspaceId, [stored.conversationId]);
           return undefined;
         },
       },

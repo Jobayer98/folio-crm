@@ -68,3 +68,85 @@ export const linkConversationInput = z.strictObject({
   recordId: id("Choose a record."),
 });
 export type LinkConversationInput = z.infer<typeof linkConversationInput>;
+
+export const conversationStatuses = ["OPEN", "PENDING", "CLOSED"] as const;
+export type ConversationStatus = (typeof conversationStatuses)[number];
+
+/** Free text in a query: 1–100 code points, no control characters. */
+const queryText = z
+  .string()
+  .trim()
+  .min(1, "Enter something to search for.")
+  .refine((value) => Array.from(value).length <= 100 && !/[\p{Cc}\p{Cs}]/u.test(value), "Use up to 100 characters without control characters.");
+
+/** Which conversations a list or count covers, always inside the member's conversation scope (BR-COM-006). */
+const conversationFilter = {
+  inboxId: id("Choose an inbox.").optional(),
+  accountId: id("Choose a mailbox.").optional(),
+  /** One status, or several separated by commas: `OPEN,PENDING` is every conversation not closed. */
+  status: z
+    .string()
+    .regex(/^(OPEN|PENDING|CLOSED)(,(OPEN|PENDING|CLOSED)){0,2}$/, "Use OPEN, PENDING or CLOSED, separated by commas.")
+    .transform((value) => [...new Set(value.split(","))] as ConversationStatus[])
+    .optional(),
+  assignee: z.union([z.enum(["me", "none"]), id("Choose a member.")], "Use me, none or a member's ID.").optional(),
+  matched: z.enum(["true", "false"], "Use true or false.").optional(),
+  q: queryText.optional(),
+};
+
+/** `listConversations`: newest activity first, 1–50 a page (25 by default). A record filter needs both its type and ID. */
+export const listConversationsQuery = z
+  .strictObject({
+    ...conversationFilter,
+    recordType: z.enum(["CONTACT", "LEAD", "COMPANY"], "Choose a contact, lead or company.").optional(),
+    recordId: id("Choose a record.").optional(),
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z
+      .string()
+      .regex(/^[1-9][0-9]?$/, "Use a whole number from 1 to 50.")
+      .transform(Number)
+      .refine((value) => value <= 50, "Use a whole number from 1 to 50.")
+      .optional(),
+  })
+  .refine((query) => (query.recordType === undefined) === (query.recordId === undefined), {
+    message: "Give both the record's type and its ID.",
+    path: ["recordId"],
+  });
+export type ListConversationsQuery = z.infer<typeof listConversationsQuery>;
+
+/** `countConversations`: the counts the inbox's views show, for one inbox or mailbox or for all. */
+export const countConversationsQuery = z.strictObject({
+  inboxId: conversationFilter.inboxId,
+  accountId: conversationFilter.accountId,
+});
+export type CountConversationsQuery = z.infer<typeof countConversationsQuery>;
+
+/** `listConversationMessages`: the page of messages before a cursor, oldest first. */
+export const listConversationMessagesQuery = z.strictObject({ before: z.string().min(1).max(1024) });
+export type ListConversationMessagesQuery = z.infer<typeof listConversationMessagesQuery>;
+
+/** `assignConversation`: an active member of the conversation's inbox, its personal mailbox's owner, or nobody. */
+export const assignConversationInput = z.strictObject({
+  expectedVersion: version,
+  assigneeMembershipId: id("Choose a member.").nullable(),
+});
+export type AssignConversationInput = z.infer<typeof assignConversationInput>;
+
+/** `setConversationStatus`. */
+export const setConversationStatusInput = z.strictObject({
+  expectedVersion: version,
+  status: z.enum(conversationStatuses, "Choose open, pending or closed."),
+});
+export type SetConversationStatusInput = z.infer<typeof setConversationStatusInput>;
+
+/** An internal note's text (BR-COM-009): 1–10,000 code points of plain text; line breaks and tabs are kept. */
+export const noteBody = z
+  .string()
+  .trim()
+  .min(1, "Write the note.")
+  .refine((value) => Array.from(value).length <= 10_000, "Use up to 10,000 characters.")
+  .refine((value) => !/(?![\t\n\r])[\p{Cc}\p{Cs}]/u.test(value), "Remove control characters.");
+
+/** `addConversationNote`. */
+export const addConversationNoteInput = z.strictObject({ body: noteBody });
+export type AddConversationNoteInput = z.infer<typeof addConversationNoteInput>;

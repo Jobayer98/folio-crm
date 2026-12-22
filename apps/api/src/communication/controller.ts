@@ -1,7 +1,13 @@
 import { Controller, Delete, Get, HttpCode, Inject, Patch, Post, Put, Req, Res } from "@nestjs/common";
-import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import {
+  addConversationNoteInput,
+  assignConversationInput,
   channelVersionInput,
+  countConversationsQuery,
+  listConversationMessagesQuery,
+  listConversationsQuery,
+  setConversationStatusInput,
   createInboxInput,
   linkConversationInput,
   setInboxChannelsInput,
@@ -9,18 +15,29 @@ import {
   startMailboxConnectionInput,
   updateInboxInput,
 } from "@folio/contracts/communication";
+import { createLeadInput } from "@folio/contracts/leads";
 import type { Request, Response } from "express";
 import { RequestAuthentication } from "../auth/public.js";
 import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { RequirePermission, actorOf } from "../tenancy/public.js";
 import { ChannelAccounts } from "./accounts.js";
 import { ConversationLinks } from "./conversations.js";
+import { Conversations } from "./inbox.js";
 import { Inboxes } from "./inboxes.js";
+import { CreateLeadInput } from "../leads/public.js";
 import {
+  AddConversationNoteInput,
+  AssignConversationInput,
   ChannelAccountListResponse,
   ChannelAccountResponse,
   ChannelVersionInput,
+  ConversationCountsResponse,
+  ConversationLeadResponse,
   ConversationLinkResponse,
+  ConversationListResponse,
+  ConversationMessagePage,
+  ConversationMessageResponse,
+  ConversationResponse,
   CreateInboxInput,
   InboxListResponse,
   InboxResponse,
@@ -28,6 +45,7 @@ import {
   MailboxConnectionStartResponse,
   MailboxProviderListResponse,
   SetInboxChannelsInput,
+  SetConversationStatusInput,
   SetInboxMembersInput,
   StartMailboxConnectionInput,
   UpdateInboxInput,
@@ -299,5 +317,158 @@ export class ConversationLinksController {
     noQuery(req);
     noBody(req);
     await this.links.unlink(actorOf(req), conversationId, linkId);
+  }
+}
+
+const conversationFilters = [
+  { name: "inboxId", schema: { type: "string", format: "uuid" } },
+  { name: "accountId", schema: { type: "string", format: "uuid" } },
+] as const;
+
+/**
+ * Conversations as members work them (BR-COM-006, 007, 009, 011). Every member holds `conversations.read`; which
+ * conversations they see, and whether they may assign one, the service decides through the conversation scope.
+ */
+@ApiTags("communication")
+@Controller("api/v1/workspaces/:workspaceId/conversations")
+export class ConversationsController {
+  constructor(@Inject(Conversations) private readonly conversations: Conversations) {}
+
+  @Get()
+  @RequirePermission("conversations.read")
+  @readOperation()
+  @ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 50 } })
+  @ApiQuery({ name: "cursor", required: false, schema: { type: "string", minLength: 1, maxLength: 1024 } })
+  @ApiQuery({ name: "q", required: false, schema: { type: "string", minLength: 1, maxLength: 100 } })
+  @ApiQuery({ name: "recordId", required: false, schema: { type: "string", format: "uuid" } })
+  @ApiQuery({ name: "recordType", required: false, schema: { type: "string", enum: ["CONTACT", "LEAD", "COMPANY"] } })
+  @ApiQuery({ name: "matched", required: false, schema: { type: "string", enum: ["true", "false"] } })
+  @ApiQuery({ name: "assignee", required: false, schema: { type: "string", maxLength: 36 }, description: "me, none or a member's ID." })
+  @ApiQuery({ name: "status", required: false, schema: { type: "string", pattern: "^(OPEN|PENDING|CLOSED)(,(OPEN|PENDING|CLOSED)){0,2}$" } })
+  @ApiQuery({ ...conversationFilters[1], required: false })
+  @ApiQuery({ ...conversationFilters[0], required: false })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "listConversations", summary: "List the conversations the caller can see, newest activity first" })
+  @ApiOkResponse({ type: ConversationListResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  list(@Req() req: Request): Promise<ConversationListResponse> {
+    const query = listConversationsQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return this.conversations.list(actorOf(req), query.data);
+  }
+
+  @Get("counts")
+  @RequirePermission("conversations.read")
+  @readOperation()
+  @ApiQuery({ ...conversationFilters[1], required: false })
+  @ApiQuery({ ...conversationFilters[0], required: false })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "countConversations", summary: "Count the open and pending conversations of each inbox view" })
+  @ApiOkResponse({ type: ConversationCountsResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  counts(@Req() req: Request): Promise<ConversationCountsResponse> {
+    const query = countConversationsQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return this.conversations.counts(actorOf(req), query.data);
+  }
+
+  @Get(":conversationId")
+  @RequirePermission("conversations.read")
+  @readOperation()
+  @uuidParam("conversationId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getConversation", summary: "Read one conversation with its latest messages and notes" })
+  @ApiOkResponse({ type: ConversationResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  get(@Req() req: Request): Promise<ConversationResponse> {
+    const conversationId = pathId(req, "conversationId", "conversation");
+    noQuery(req);
+    return this.conversations.get(actorOf(req), conversationId);
+  }
+
+  @Get(":conversationId/messages")
+  @RequirePermission("conversations.read")
+  @readOperation()
+  @ApiQuery({ name: "before", required: true, schema: { type: "string", minLength: 1, maxLength: 1024 } })
+  @uuidParam("conversationId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "listConversationMessages", summary: "List the messages and notes before a point, oldest first" })
+  @ApiOkResponse({ type: ConversationMessagePage })
+  @errors(400, 401, 403, 404, 429, 503)
+  messages(@Req() req: Request): Promise<ConversationMessagePage> {
+    const conversationId = pathId(req, "conversationId", "conversation");
+    const query = listConversationMessagesQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return this.conversations.messagesBefore(actorOf(req), conversationId, query.data.before);
+  }
+
+  @Post(":conversationId/assign")
+  @HttpCode(200)
+  @RequirePermission("conversations.read")
+  @commandOperation()
+  @uuidParam("conversationId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "assignConversation", summary: "Assign a conversation to a member of its inbox, or to nobody" })
+  @ApiBody({ type: AssignConversationInput })
+  @ApiOkResponse({ type: ConversationResponse })
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  assign(@Req() req: Request): Promise<ConversationResponse> {
+    const conversationId = pathId(req, "conversationId", "conversation");
+    noQuery(req);
+    const input = assignConversationInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.conversations.assign(actorOf(req), conversationId, input.data);
+  }
+
+  @Post(":conversationId/status")
+  @HttpCode(200)
+  @RequirePermission("conversations.read")
+  @commandOperation()
+  @uuidParam("conversationId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "setConversationStatus", summary: "Mark a conversation open, pending or closed" })
+  @ApiBody({ type: SetConversationStatusInput })
+  @ApiOkResponse({ type: ConversationResponse })
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  setStatus(@Req() req: Request): Promise<ConversationResponse> {
+    const conversationId = pathId(req, "conversationId", "conversation");
+    noQuery(req);
+    const input = setConversationStatusInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.conversations.setStatus(actorOf(req), conversationId, input.data);
+  }
+
+  @Post(":conversationId/notes")
+  @RequirePermission("conversations.read")
+  @commandOperation()
+  @uuidParam("conversationId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "addConversationNote", summary: "Add an internal note, which is never sent" })
+  @ApiBody({ type: AddConversationNoteInput })
+  @ApiCreatedResponse({ type: ConversationMessageResponse })
+  @errors(400, 401, 403, 404, 413, 429, 503)
+  addNote(@Req() req: Request): Promise<ConversationMessageResponse> {
+    const conversationId = pathId(req, "conversationId", "conversation");
+    noQuery(req);
+    const input = addConversationNoteInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.conversations.addNote(actorOf(req), conversationId, input.data);
+  }
+
+  @Post(":conversationId/create-lead")
+  @RequirePermission("conversations.read")
+  @commandOperation()
+  @uuidParam("conversationId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "createLeadFromConversation", summary: "Create a lead from a conversation and link it" })
+  @ApiBody({ type: CreateLeadInput })
+  @ApiCreatedResponse({ type: ConversationLeadResponse })
+  @errors(400, 401, 403, 404, 413, 429, 503)
+  createLead(@Req() req: Request): Promise<ConversationLeadResponse> {
+    const conversationId = pathId(req, "conversationId", "conversation");
+    noQuery(req);
+    const input = createLeadInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.conversations.createLead(actorOf(req), conversationId, input.data);
   }
 }

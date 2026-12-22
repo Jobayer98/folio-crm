@@ -134,3 +134,144 @@ export class ConversationLinkView {
 export class ConversationLinkResponse {
   @ApiProperty({ type: ConversationLinkView }) data!: ConversationLinkView;
 }
+
+const statuses = ["OPEN", "PENDING", "CLOSED"];
+const memberRef = nullableObject(["membershipId", "name"], { membershipId: { type: "string", format: "uuid" }, name: { type: "string", maxLength: 200 } });
+const party = nullableObject(["address", "name"], { address: { type: "string", maxLength: 254 }, name: { type: "string", nullable: true, maxLength: 200 } });
+const inboxRef = nullableObject(["id", "name"], { id: { type: "string", format: "uuid" }, name: { type: "string", maxLength: 60 } });
+type Member = { membershipId: string; name: string } | null;
+type Party = { address: string; name: string | null } | null;
+
+/** The mailbox a conversation came through. */
+export class ConversationAccountRef {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, maxLength: 254 }) address!: string;
+  @ApiProperty({ type: String, enum: kinds }) kind!: "PERSONAL" | "SHARED";
+}
+/** A linked record the reader can see, by name. */
+export class ConversationRecordRef {
+  @ApiProperty({ type: String, enum: recordTypes }) recordType!: "CONTACT" | "LEAD" | "COMPANY";
+  @ApiProperty(uuid) recordId!: string;
+  @ApiProperty({ type: String, maxLength: 500 }) name!: string;
+}
+/** A conversation as a list shows it (BR-COM-006): only conversations in the reader's scope are listed. */
+export class ConversationListItem {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, maxLength: 500 }) subject!: string;
+  @ApiProperty({ type: String, enum: statuses }) status!: "OPEN" | "PENDING" | "CLOSED";
+  @ApiProperty({ type: Boolean, description: "False while it is in the unmatched list." }) matched!: boolean;
+  @ApiProperty({ type: String, format: "date-time" }) lastMessageAt!: string;
+  @ApiProperty({ type: String, maxLength: 200, description: "The start of the latest email's text; never a note." }) preview!: string;
+  @ApiProperty({ ...party, description: "Who the conversation is with: the latest sender, or the first recipient of mail sent from Folio's side." })
+  correspondent!: Party;
+  @ApiProperty(inboxRef) inbox!: { id: string; name: string } | null;
+  @ApiProperty({ type: ConversationAccountRef }) account!: ConversationAccountRef;
+  @ApiProperty(memberRef) assignee!: Member;
+  @ApiProperty({ type: [ConversationRecordRef], description: "Linked records the reader can see." }) links!: ConversationRecordRef[];
+}
+export class ConversationListResponse {
+  @ApiProperty({ type: [ConversationListItem] }) data!: ConversationListItem[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+/** How many open or pending conversations each view of the inbox holds, inside the reader's scope. */
+export class ConversationCounts {
+  @ApiProperty({ type: "integer", minimum: 0 }) mine!: number;
+  @ApiProperty({ type: "integer", minimum: 0 }) unassigned!: number;
+  @ApiProperty({ type: "integer", minimum: 0 }) unmatched!: number;
+  @ApiProperty({ type: "integer", minimum: 0 }) open!: number;
+}
+export class ConversationCountsResponse {
+  @ApiProperty({ type: ConversationCounts }) data!: ConversationCounts;
+}
+/** A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009). */
+export class ConversationMessage {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, enum: ["INBOUND", "OUTBOUND"] }) direction!: "INBOUND" | "OUTBOUND";
+  @ApiProperty({ type: String, enum: ["EXTERNAL", "INTERNAL"] }) visibility!: "EXTERNAL" | "INTERNAL";
+  @ApiProperty(party) from!: Party;
+  @ApiProperty(memberRef) author!: Member;
+  @ApiProperty({ type: "array", items: { type: "string", maxLength: 254 }, maxItems: 500 }) to!: string[];
+  @ApiProperty({ type: "array", items: { type: "string", maxLength: 254 }, maxItems: 500 }) cc!: string[];
+  @ApiProperty({ type: String, maxLength: 500 }) subject!: string;
+  @ApiProperty({ type: String, description: "Plain text." }) text!: string;
+  @ApiProperty({ type: Boolean, description: "The text was cut at the stored limit." }) truncated!: boolean;
+  @ApiProperty({ type: String, format: "date-time" }) sentAt!: string;
+  @ApiProperty({ type: String, nullable: true, enum: ["QUEUED", "SENDING", "SENT", "DELIVERED", "FAILED"] }) status!: string | null;
+}
+export class ConversationMessageResponse {
+  @ApiProperty({ type: ConversationMessage }) data!: ConversationMessage;
+}
+export class ConversationMessagePage {
+  @ApiProperty({ type: [ConversationMessage], description: "Oldest first." }) data!: ConversationMessage[];
+  @ApiProperty({ type: String, nullable: true, description: "Pass as `before` for the messages before these." }) before!: string | null;
+}
+export class ConversationParticipant {
+  @ApiProperty({ type: String, maxLength: 254 }) address!: string;
+  @ApiProperty({ type: String, nullable: true, maxLength: 200 }) name!: string | null;
+  @ApiProperty({ type: String, enum: ["FROM", "TO", "CC"] }) role!: "FROM" | "TO" | "CC";
+}
+/** A link of the conversation; `name` is null for a record the reader cannot see. */
+export class ConversationLinkDetail {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, enum: recordTypes }) recordType!: "CONTACT" | "LEAD" | "COMPANY";
+  @ApiProperty(uuid) recordId!: string;
+  @ApiProperty({ type: String, enum: ["AUTO", "MANUAL"] }) origin!: "AUTO" | "MANUAL";
+  @ApiProperty({ type: String, nullable: true, maxLength: 500 }) name!: string | null;
+}
+export class ConversationSuggestion {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, maxLength: 500 }) name!: string;
+}
+export class ConversationMemberRef {
+  @ApiProperty(uuid) membershipId!: string;
+  @ApiProperty({ type: String, maxLength: 200 }) name!: string;
+}
+/** One change of the assignee; `actor` is null when the inbox's default strategy made it. */
+export class ConversationAssignmentEntry {
+  @ApiProperty(memberRef) from!: Member;
+  @ApiProperty(memberRef) to!: Member;
+  @ApiProperty(memberRef) actor!: Member;
+  @ApiProperty({ type: String, format: "date-time" }) at!: string;
+}
+/** One conversation with its latest messages and notes, oldest first. */
+export class ConversationDetail {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, maxLength: 500 }) subject!: string;
+  @ApiProperty({ type: String, enum: statuses }) status!: "OPEN" | "PENDING" | "CLOSED";
+  @ApiProperty({ type: Boolean }) matched!: boolean;
+  @ApiProperty({ type: String, format: "date-time" }) lastMessageAt!: string;
+  @ApiProperty(inboxRef) inbox!: { id: string; name: string } | null;
+  @ApiProperty({ type: ConversationAccountRef }) account!: ConversationAccountRef;
+  @ApiProperty(memberRef) assignee!: Member;
+  @ApiProperty(version) version!: number;
+  @ApiProperty({ type: Boolean, description: "Whether the reader may assign it and change its status (BR-COM-007)." }) canWork!: boolean;
+  @ApiProperty({ type: [ConversationParticipant] }) participants!: ConversationParticipant[];
+  @ApiProperty({ type: [ConversationLinkDetail] }) links!: ConversationLinkDetail[];
+  @ApiProperty({ type: [ConversationSuggestion], description: "Companies whose domain is a participant's, not yet linked (BR-COM-005)." })
+  suggestedCompanies!: ConversationSuggestion[];
+  @ApiProperty({ type: [ConversationMemberRef], description: "Who may be assigned; empty unless canWork." }) assignees!: ConversationMemberRef[];
+  @ApiProperty({ type: [ConversationAssignmentEntry], description: "The latest 20 changes, newest first." }) history!: ConversationAssignmentEntry[];
+  @ApiProperty({ type: [ConversationMessage], description: "The latest 50, oldest first." }) messages!: ConversationMessage[];
+  @ApiProperty({ type: String, nullable: true, description: "Pass as `before` to list earlier messages." }) messagesBefore!: string | null;
+}
+export class ConversationResponse {
+  @ApiProperty({ type: ConversationDetail }) data!: ConversationDetail;
+}
+export class AssignConversationInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty({ type: String, format: "uuid", nullable: true }) assigneeMembershipId!: string | null;
+}
+export class SetConversationStatusInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty({ type: String, enum: statuses }) status!: string;
+}
+export class AddConversationNoteInput {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 10000 }) body!: string;
+}
+export class ConversationLead {
+  @ApiProperty(uuid) leadId!: string;
+  @ApiProperty({ type: ConversationLinkView }) link!: ConversationLinkView;
+}
+export class ConversationLeadResponse {
+  @ApiProperty({ type: ConversationLead }) data!: ConversationLead;
+}

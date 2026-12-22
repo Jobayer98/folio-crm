@@ -12,6 +12,8 @@ import { findActiveContactIdsByEmail } from "../customers/public.js";
 import { findActiveLeadIdsByEmail } from "../leads/public.js";
 import { InboundRejected, type InboundDelivery, type Transaction } from "../platform/public.js";
 import type { MailAddress, MailboxMessage } from "./adapters.js";
+import { assignNew } from "./assignment.js";
+import { messageReceived } from "./events.js";
 
 /** The inbound ledger's source for mailbox messages; each row is one message of one account. */
 export const MAIL_SOURCE = "communication.mail";
@@ -225,23 +227,27 @@ async function accountOf(tx: Transaction, delivery: InboundDelivery): Promise<Ma
 }
 
 /**
- * The ledger's processor for one message (BR-COM-003 to 005), in the delivery's unit of work: the conversation, its
- * participants, the message and the automatic links commit together. Resolution runs again here, against the data as
- * it is now; a message that has become private is refused and its payload deleted at once.
+ * The ledger's processor for one message (BR-COM-003 to 005, 007), in the delivery's unit of work: the conversation,
+ * its participants, the message, the automatic links, a new conversation's default assignment and the
+ * `message-received` event commit together. Resolution runs again here, against the data as it is now; a message that
+ * has become private is refused and its payload deleted at once. Returns the conversation, or undefined for a repeat.
  */
-export async function storeMail(tx: Transaction, delivery: InboundDelivery): Promise<void> {
+export async function storeMail(tx: Transaction, delivery: InboundDelivery): Promise<{ conversationId: string } | undefined> {
   if (!delivery.payload || delivery.payload.length === 0) throw new InboundRejected("DISCARDED_PRIVATE", { discardPayload: true });
   const account = await accountOf(tx, delivery);
   if (!account) throw new InboundRejected("ACCOUNT_NOT_FOUND", { discardPayload: true });
   if (account.status === "DISCONNECTED") throw new InboundRejected("ACCOUNT_DISCONNECTED", { discardPayload: true });
   const mail = JSON.parse(delivery.payload.toString("utf8")) as NormalizedMail;
-  if (await stored(tx, account, mail.externalId)) return;
+  if (await stored(tx, account, mail.externalId)) return undefined;
   const found = await resolve(tx, account, mail);
   const matched = found.contacts.length > 0 || found.leads.length > 0;
   if (!matched && !found.conversationId && account.kind === "PERSONAL") throw new InboundRejected("DISCARDED_PRIVATE", { discardPayload: true });
 
   const sentAt = new Date(mail.sentAt);
   let conversationId = found.conversationId;
+  let inboxId: string | null = null;
+  let assignee: string | null = null;
+  const newConversation = !conversationId;
   if (conversationId) {
     // A reply joins its thread, which stays kept even if nobody in it matches any more (BR-COM-004). New inbound mail
     // reopens a pending or closed conversation (BR-COM-007).
@@ -255,6 +261,12 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
         updatedAt: sql`statement_timestamp()`,
       })
       .where(and(eq(conversations.workspaceId, account.workspaceId), eq(conversations.id, conversationId)));
+    const [current] = await tx
+      .select({ inboxId: conversations.inboxId, assignee: conversations.assigneeMembershipId })
+      .from(conversations)
+      .where(and(eq(conversations.workspaceId, account.workspaceId), eq(conversations.id, conversationId)));
+    inboxId = current?.inboxId ?? null;
+    assignee = current?.assignee ?? null;
   } else {
     const [feeds] = await tx
       .select({ inboxId: inboxChannels.inboxId })
@@ -274,6 +286,8 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
       .returning({ id: conversations.id });
     if (!created) throw new Error("A conversation insert returns its row.");
     conversationId = created.id;
+    inboxId = feeds?.inboxId ?? null;
+    assignee = await assignNew(tx, account.workspaceId, conversationId, inboxId);
   }
 
   const roles = [
@@ -290,7 +304,7 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
       .onConflictDoNothing();
   }
 
-  await tx.insert(messages).values({
+  const [message] = await tx.insert(messages).values({
     workspaceId: account.workspaceId,
     conversationId,
     channelAccountId: account.id,
@@ -307,7 +321,8 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
     subject: mail.subject,
     bodyText: mail.text,
     truncated: mail.truncated,
-  });
+  }).returning({ id: messages.id });
+  if (!message) throw new Error("A message insert returns its row.");
 
   // BR-COM-005: every matched contact and lead is linked; companies are only ever suggested.
   const auto = [
@@ -320,4 +335,12 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
       .values(auto.map((record) => ({ workspaceId: account.workspaceId, conversationId: conversationId as string, origin: "AUTO" as const, ...record })))
       .onConflictDoNothing();
   }
+  if (!mail.sent) {
+    const [state] = await tx
+      .select({ matched: conversations.matched })
+      .from(conversations)
+      .where(and(eq(conversations.workspaceId, account.workspaceId), eq(conversations.id, conversationId)));
+    await messageReceived(tx, { conversationId, messageId: message.id, inboxId, matched: state?.matched ?? matched, assigneeMembershipId: assignee, newConversation });
+  }
+  return { conversationId };
 }
