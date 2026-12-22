@@ -254,7 +254,7 @@ ConversationCountsResponse:
 ConversationMessage:
   type: object
   description: "A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009)."
-  required: [id, direction, visibility, from, author, to, cc, subject, text, truncated, sentAt, status]
+  required: [id, direction, visibility, from, author, to, cc, subject, text, truncated, sentAt, status, failureCode, canRetry]
   properties:
     id: {type: string, format: uuid}
     direction: {type: string, enum: [INBOUND, OUTBOUND]}
@@ -280,6 +280,8 @@ ConversationMessage:
     truncated: {type: boolean, description: "The text was cut at the stored limit."}
     sentAt: {type: string, format: date-time}
     status: {type: string, nullable: true, enum: [QUEUED, SENDING, SENT, DELIVERED, FAILED]}
+    failureCode: {type: string, nullable: true, maxLength: 60, description: "Why the latest attempt to send it failed."}
+    canRetry: {type: boolean, description: "Whether the reader may send a failed message again."}
 ConversationMessageResponse:
   type: object
   required: [data]
@@ -414,3 +416,112 @@ ConversationLeadResponse:
   required: [data]
   properties:
     data: {$ref: "#/ConversationLead"}
+SendingAccount:
+  type: object
+  description: "A mailbox the caller may send from (BR-COM-008): their own, or a shared one of an inbox they belong to."
+  required: [id, kind, address, displayName]
+  properties:
+    id: {type: string, format: uuid}
+    kind: {type: string, enum: [PERSONAL, SHARED]}
+    address: {type: string, maxLength: 254}
+    displayName: {type: string, maxLength: 100}
+SendingAccountListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/SendingAccount"}}
+SendReplyInput:
+  type: object
+  description: "At most 50 different people in to and cc together."
+  required: [fromAccountId, to, body]
+  properties:
+    fromAccountId: {type: string, format: uuid}
+    to: {type: array, items: {type: string, format: email, maxLength: 254}, minItems: 1, maxItems: 50}
+    cc: {type: array, items: {type: string, format: email, maxLength: 254}, maxItems: 50}
+    body: {type: string, minLength: 1, maxLength: 50000}
+    subject: {type: string, maxLength: 200}
+SendNewEmailInput:
+  type: object
+  description: "At most 50 different people in to and cc together. recordType and recordId come together."
+  required: [fromAccountId, to, body, subject]
+  properties:
+    fromAccountId: {type: string, format: uuid}
+    to: {type: array, items: {type: string, format: email, maxLength: 254}, minItems: 1, maxItems: 50}
+    cc: {type: array, items: {type: string, format: email, maxLength: 254}, maxItems: 50}
+    body: {type: string, minLength: 1, maxLength: 50000}
+    subject: {type: string, minLength: 1, maxLength: 200}
+    recordType: {type: string, enum: [CONTACT, LEAD, COMPANY]}
+    recordId: {type: string, format: uuid}
+QueuedEmail:
+  type: object
+  description: "An email accepted for sending, and the conversation it is in."
+  required: [conversationId, message]
+  properties:
+    conversationId: {type: string, format: uuid}
+    message: {$ref: "#/ConversationMessage"}
+QueuedEmailResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/QueuedEmail"}
+MessageTemplate:
+  type: object
+  description: "A saved email text (BR-COM-010); canEdit says whether the reader may change or delete it."
+  required: [id, name, subject, body, visibility, owner, canEdit, updatedAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, maxLength: 60}
+    subject: {type: string, maxLength: 200}
+    body: {type: string, maxLength: 20000}
+    visibility: {type: string, enum: [PERSONAL, SHARED]}
+    owner: {$ref: "#/ConversationMemberRef"}
+    canEdit: {type: boolean}
+    updatedAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1, maximum: 2147483647}
+MessageTemplateResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/MessageTemplate"}
+MessageTemplateListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/MessageTemplate"}}
+CreateTemplateInput:
+  type: object
+  required: [name, body, visibility]
+  properties:
+    name: {type: string, minLength: 1, maxLength: 60}
+    subject: {type: string, maxLength: 200}
+    body: {type: string, minLength: 1, maxLength: 20000}
+    visibility: {type: string, enum: [PERSONAL, SHARED]}
+UpdateTemplateInput:
+  type: object
+  description: "At least one change besides expectedVersion."
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    name: {type: string, minLength: 1, maxLength: 60}
+    subject: {type: string, maxLength: 200}
+    body: {type: string, minLength: 1, maxLength: 20000}
+    visibility: {type: string, enum: [PERSONAL, SHARED]}
+RenderTemplateInput:
+  type: object
+  properties:
+    contactId: {type: string, format: uuid}
+    leadId: {type: string, format: uuid}
+    companyId: {type: string, format: uuid}
+RenderedTemplate:
+  type: object
+  description: "A template with its fields filled in; missing names the fields that came out empty."
+  required: [subject, body, missing]
+  properties:
+    subject: {type: string}
+    body: {type: string}
+    missing: {type: array, items: {type: string, maxLength: 100}}
+RenderedTemplateResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/RenderedTemplate"}

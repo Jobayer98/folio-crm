@@ -245,3 +245,17 @@ LinkId:
   schema:
     type: "string"
     format: "uuid"
+MessageId:
+  name: "messageId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
+TemplateId:
+  name: "templateId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

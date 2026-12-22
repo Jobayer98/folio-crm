@@ -3120,6 +3120,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/sending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the mailboxes the caller may send from
+         * @description Workspace-scoped read for conversations.reply: the caller's own active mailboxes and the active shared ones of inboxes they belong to.
+         */
+        get: operations["listSendingAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}": {
         parameters: {
             query?: never;
@@ -3301,7 +3321,11 @@ export interface paths {
          */
         get: operations["listConversations"];
         put?: never;
-        post?: never;
+        /**
+         * Send an email that starts a conversation
+         * @description Workspace-scoped command for conversations.reply (BR-COM-008). Stores the email as QUEUED in a new conversation assigned to the caller, links it to the given record and to contacts and leads with these addresses, and sends it in the background. The mailbox must be the caller's own or a shared one of an inbox they belong to, or 403; a paused one is 409 ACCOUNT_INACTIVE. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["sendNewEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3361,7 +3385,11 @@ export interface paths {
          */
         get: operations["listConversationMessages"];
         put?: never;
-        post?: never;
+        /**
+         * Send an email in a conversation
+         * @description Workspace-scoped command for conversations.reply on a conversation in the caller's scope (BR-COM-008). Stores the email as QUEUED and sends it in the background; a failure shows on the message with its reason. The mailbox must be the caller's own or a shared one of an inbox they belong to, or 403; a paused one is 409 ACCOUNT_INACTIVE. Without a subject it continues the conversation's. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["sendReply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3483,6 +3511,94 @@ export interface paths {
          * @description Workspace-scoped command for conversations.read, on a conversation visible to the caller. Removes one link, automatic or manual; the conversation stays and is then seen only through its inbox, its mailbox or its other links. Audited as conversation.unlinked. An unknown link is 404 NOT_FOUND. Takes no body. Requires the configured Origin and CSRF proof.
          */
         delete: operations["unlinkConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/messages/{messageId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a failed email again
+         * @description Workspace-scoped command for conversations.reply, for the email's author or an Owner or Admin who sees the conversation. 409 MESSAGE_NOT_FAILED unless its latest attempt failed; a bounced email can't be sent again. Takes no body. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["retryMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/message-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the shared email templates and the caller's own
+         * @description Workspace-scoped read for conversations.reply (BR-COM-010). Another member's own templates are never listed.
+         */
+        get: operations["listTemplates"];
+        put?: never;
+        /**
+         * Create an email template
+         * @description Workspace-scoped command for conversations.reply; a SHARED template needs templates.manage. Audited as template.created. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/message-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an email template
+         * @description Workspace-scoped command for the owner of a personal template, or templates.manage for a shared one. Emails already sent are unchanged. Audited as template.deleted. Takes no body. Requires the configured Origin and CSRF proof.
+         */
+        delete: operations["deleteTemplate"];
+        options?: never;
+        head?: never;
+        /**
+         * Change an email template
+         * @description Workspace-scoped command for the owner of a personal template, or templates.manage for a shared one. 409 VERSION_CONFLICT. Audited as template.updated. Requires the configured Origin and CSRF proof.
+         */
+        patch: operations["updateTemplate"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/message-templates/{templateId}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill a template's fields from records the caller can see
+         * @description Workspace-scoped command for conversations.reply that changes nothing. A record the caller cannot see is 404. An unknown field, or one without a value, comes out empty and is named in missing. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["renderTemplate"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6096,6 +6212,18 @@ export interface components {
         MailboxConnectionStartResponse: {
             data: components["schemas"]["MailboxConnectionStart"];
         };
+        /** @description A mailbox the caller may send from (BR-COM-008): their own, or a shared one of an inbox they belong to. */
+        SendingAccount: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "PERSONAL" | "SHARED";
+            address: string;
+            displayName: string;
+        };
+        SendingAccountListResponse: {
+            data: components["schemas"]["SendingAccount"][];
+        };
         ChannelAccountResponse: {
             data: components["schemas"]["ChannelAccountView"];
         };
@@ -6221,6 +6349,61 @@ export interface components {
             data: components["schemas"]["ConversationListItem"][];
             nextCursor: string | null;
         };
+        /** @description At most 50 different people in to and cc together. recordType and recordId come together. */
+        SendNewEmailInput: {
+            /** Format: uuid */
+            fromAccountId: string;
+            to: string[];
+            cc?: string[];
+            body: string;
+            subject: string;
+            /** @enum {string} */
+            recordType?: "CONTACT" | "LEAD" | "COMPANY";
+            /** Format: uuid */
+            recordId?: string;
+        };
+        /** @description A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009). */
+        ConversationMessage: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            direction: "INBOUND" | "OUTBOUND";
+            /** @enum {string} */
+            visibility: "EXTERNAL" | "INTERNAL";
+            from: {
+                address: string;
+                name: string | null;
+            } | null;
+            author: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            to: string[];
+            cc: string[];
+            subject: string;
+            /** @description Plain text. */
+            text: string;
+            /** @description The text was cut at the stored limit. */
+            truncated: boolean;
+            /** Format: date-time */
+            sentAt: string;
+            /** @enum {string|null} */
+            status: "QUEUED" | "SENDING" | "SENT" | "DELIVERED" | "FAILED" | null;
+            /** @description Why the latest attempt to send it failed. */
+            failureCode: string | null;
+            /** @description Whether the reader may send a failed message again. */
+            canRetry: boolean;
+        };
+        /** @description An email accepted for sending, and the conversation it is in. */
+        QueuedEmail: {
+            /** Format: uuid */
+            conversationId: string;
+            message: components["schemas"]["ConversationMessage"];
+        };
+        QueuedEmailResponse: {
+            data: components["schemas"]["QueuedEmail"];
+        };
         /** @description How many open or pending conversations each view of the inbox holds, inside the reader's scope. */
         ConversationCounts: {
             mine: number;
@@ -6279,35 +6462,6 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
-        /** @description A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009). */
-        ConversationMessage: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            direction: "INBOUND" | "OUTBOUND";
-            /** @enum {string} */
-            visibility: "EXTERNAL" | "INTERNAL";
-            from: {
-                address: string;
-                name: string | null;
-            } | null;
-            author: {
-                /** Format: uuid */
-                membershipId: string;
-                name: string;
-            } | null;
-            to: string[];
-            cc: string[];
-            subject: string;
-            /** @description Plain text. */
-            text: string;
-            /** @description The text was cut at the stored limit. */
-            truncated: boolean;
-            /** Format: date-time */
-            sentAt: string;
-            /** @enum {string|null} */
-            status: "QUEUED" | "SENDING" | "SENT" | "DELIVERED" | "FAILED" | null;
-        };
         /** @description One conversation with its latest messages and notes, oldest first. */
         ConversationDetail: {
             /** Format: uuid */
@@ -6354,6 +6508,15 @@ export interface components {
             /** @description Pass as `before` for the messages before these. */
             before: string | null;
         };
+        /** @description At most 50 different people in to and cc together. */
+        SendReplyInput: {
+            /** Format: uuid */
+            fromAccountId: string;
+            to: string[];
+            cc?: string[];
+            body: string;
+            subject?: string;
+        };
         AssignConversationInput: {
             expectedVersion: number;
             /** Format: uuid */
@@ -6399,6 +6562,60 @@ export interface components {
         };
         ConversationLinkResponse: {
             data: components["schemas"]["ConversationLinkView"];
+        };
+        /** @description A saved email text (BR-COM-010); canEdit says whether the reader may change or delete it. */
+        MessageTemplate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            subject: string;
+            body: string;
+            /** @enum {string} */
+            visibility: "PERSONAL" | "SHARED";
+            owner: components["schemas"]["ConversationMemberRef"];
+            canEdit: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        MessageTemplateListResponse: {
+            data: components["schemas"]["MessageTemplate"][];
+        };
+        CreateTemplateInput: {
+            name: string;
+            subject?: string;
+            body: string;
+            /** @enum {string} */
+            visibility: "PERSONAL" | "SHARED";
+        };
+        MessageTemplateResponse: {
+            data: components["schemas"]["MessageTemplate"];
+        };
+        /** @description At least one change besides expectedVersion. */
+        UpdateTemplateInput: {
+            expectedVersion: number;
+            name?: string;
+            subject?: string;
+            body?: string;
+            /** @enum {string} */
+            visibility?: "PERSONAL" | "SHARED";
+        };
+        RenderTemplateInput: {
+            /** Format: uuid */
+            contactId?: string;
+            /** Format: uuid */
+            leadId?: string;
+            /** Format: uuid */
+            companyId?: string;
+        };
+        /** @description A template with its fields filled in; missing names the fields that came out empty. */
+        RenderedTemplate: {
+            subject: string;
+            body: string;
+            missing: string[];
+        };
+        RenderedTemplateResponse: {
+            data: components["schemas"]["RenderedTemplate"];
         };
     };
     responses: {
@@ -6777,6 +6994,8 @@ export interface components {
         InboxId: string;
         ConversationId: string;
         LinkId: string;
+        MessageId: string;
+        TemplateId: string;
     };
     requestBodies: never;
     headers: {
@@ -14887,6 +15106,36 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    listSendingAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailboxes. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendingAccountListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     getChannelAccount: {
         parameters: {
             query?: never;
@@ -15316,6 +15565,49 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    sendNewEmail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendNewEmailInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted for sending. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuedEmailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     countConversations: {
         parameters: {
             query?: {
@@ -15409,6 +15701,50 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    sendReply: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                conversationId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendReplyInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted for sending. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuedEmailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
@@ -15661,6 +15997,229 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    retryMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted for sending. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuedEmailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates, by name. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    deleteTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    renderTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenderTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The filled text. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderedTemplateResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

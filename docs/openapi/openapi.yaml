@@ -348,6 +348,8 @@ paths:
     $ref: "./modules/communication/paths.yaml#/mailboxProviders"
   "/api/v1/workspaces/{workspaceId}/channel-accounts/connect":
     $ref: "./modules/communication/paths.yaml#/connect"
+  "/api/v1/workspaces/{workspaceId}/channel-accounts/sending":
+    $ref: "./modules/communication/paths.yaml#/sendingAccounts"
   "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}":
     $ref: "./modules/communication/paths.yaml#/channelAccount"
   "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}/pause":
@@ -384,6 +386,14 @@ paths:
     $ref: "./modules/communication/paths.yaml#/conversationLinks"
   "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/links/{linkId}":
     $ref: "./modules/communication/paths.yaml#/conversationLink"
+  "/api/v1/workspaces/{workspaceId}/messages/{messageId}/retry":
+    $ref: "./modules/communication/paths.yaml#/messageRetry"
+  "/api/v1/workspaces/{workspaceId}/message-templates":
+    $ref: "./modules/communication/paths.yaml#/messageTemplates"
+  "/api/v1/workspaces/{workspaceId}/message-templates/{templateId}":
+    $ref: "./modules/communication/paths.yaml#/messageTemplate"
+  "/api/v1/workspaces/{workspaceId}/message-templates/{templateId}/render":
+    $ref: "./modules/communication/paths.yaml#/messageTemplateRender"
 components:
   schemas:
     ErrorDetail:

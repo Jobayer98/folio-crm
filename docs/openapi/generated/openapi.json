@@ -16863,6 +16863,69 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/channel-accounts/sending": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "listSendingAccounts",
+        "summary": "List the mailboxes the caller may send from",
+        "description": "Workspace-scoped read for conversations.reply: the caller's own active mailboxes and the active shared ones of inboxes they belong to.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The mailboxes.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendingAccountListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/channel-accounts/{accountId}": {
       "get": {
         "tags": [
@@ -17830,6 +17893,93 @@
             "$ref": "#/components/responses/ApiUnavailable"
           }
         }
+      },
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "sendNewEmail",
+        "summary": "Send an email that starts a conversation",
+        "description": "Workspace-scoped command for conversations.reply (BR-COM-008). Stores the email as QUEUED in a new conversation assigned to the caller, links it to the given record and to contacts and leads with these addresses, and sends it in the background. The mailbox must be the caller's own or a shared one of an inbox they belong to, or 403; a paused one is 409 ACCOUNT_INACTIVE. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendNewEmailInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted for sending.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuedEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
       }
     },
     "/api/v1/workspaces/{workspaceId}/conversations/counts": {
@@ -18045,6 +18195,96 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "sendReply",
+        "summary": "Send an email in a conversation",
+        "description": "Workspace-scoped command for conversations.reply on a conversation in the caller's scope (BR-COM-008). Stores the email as QUEUED and sends it in the background; a failure shows on the message with its reason. The mailbox must be the caller's own or a shared one of an inbox they belong to, or 403; a paused one is 409 ACCOUNT_INACTIVE. Without a subject it continues the conversation's. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ConversationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendReplyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted for sending.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuedEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
           "429": {
             "$ref": "#/components/responses/ApiRateLimited"
@@ -18565,6 +18805,457 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/messages/{messageId}/retry": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "retryMessage",
+        "summary": "Send a failed email again",
+        "description": "Workspace-scoped command for conversations.reply, for the email's author or an Owner or Admin who sees the conversation. 409 MESSAGE_NOT_FAILED unless its latest attempt failed; a bounced email can't be sent again. Takes no body. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/MessageId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted for sending.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuedEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/message-templates": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "listTemplates",
+        "summary": "List the shared email templates and the caller's own",
+        "description": "Workspace-scoped read for conversations.reply (BR-COM-010). Another member's own templates are never listed.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The templates, by name.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTemplateListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "createTemplate",
+        "summary": "Create an email template",
+        "description": "Workspace-scoped command for conversations.reply; a SHARED template needs templates.manage. Audited as template.created. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTemplateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/message-templates/{templateId}": {
+      "patch": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "updateTemplate",
+        "summary": "Change an email template",
+        "description": "Workspace-scoped command for the owner of a personal template, or templates.manage for a shared one. 409 VERSION_CONFLICT. Audited as template.updated. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TemplateId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTemplateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The template.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "deleteTemplate",
+        "summary": "Delete an email template",
+        "description": "Workspace-scoped command for the owner of a personal template, or templates.manage for a shared one. Emails already sent are unchanged. Audited as template.deleted. Takes no body. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TemplateId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/message-templates/{templateId}/render": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "renderTemplate",
+        "summary": "Fill a template's fields from records the caller can see",
+        "description": "Workspace-scoped command for conversations.reply that changes nothing. A record the caller cannot see is 404. An unknown field, or one without a value, comes out empty and is named in missing. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TemplateId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenderTemplateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The filled text.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderedTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
           "429": {
             "$ref": "#/components/responses/ApiRateLimited"
@@ -28156,6 +28847,51 @@
           }
         }
       },
+      "SendingAccount": {
+        "type": "object",
+        "description": "A mailbox the caller may send from (BR-COM-008): their own, or a shared one of an inbox they belong to.",
+        "required": [
+          "id",
+          "kind",
+          "address",
+          "displayName"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "SHARED"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "SendingAccountListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SendingAccount"
+            }
+          }
+        }
+      },
       "ChannelAccountResponse": {
         "type": "object",
         "required": [
@@ -28624,6 +29360,221 @@
           }
         }
       },
+      "SendNewEmailInput": {
+        "type": "object",
+        "description": "At most 50 different people in to and cc together. recordType and recordId come together.",
+        "required": [
+          "fromAccountId",
+          "to",
+          "body",
+          "subject"
+        ],
+        "properties": {
+          "fromAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "email",
+              "maxLength": 254
+            },
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "email",
+              "maxLength": 254
+            },
+            "maxItems": 50
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50000
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "LEAD",
+              "COMPANY"
+            ]
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ConversationMessage": {
+        "type": "object",
+        "description": "A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009).",
+        "required": [
+          "id",
+          "direction",
+          "visibility",
+          "from",
+          "author",
+          "to",
+          "cc",
+          "subject",
+          "text",
+          "truncated",
+          "sentAt",
+          "status",
+          "failureCode",
+          "canRetry"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "INBOUND",
+              "OUTBOUND"
+            ]
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "EXTERNAL",
+              "INTERNAL"
+            ]
+          },
+          "from": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "address",
+              "name"
+            ],
+            "properties": {
+              "address": {
+                "type": "string",
+                "maxLength": 254
+              },
+              "name": {
+                "type": "string",
+                "nullable": true,
+                "maxLength": 200
+              }
+            }
+          },
+          "author": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "membershipId",
+              "name"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 254
+            },
+            "maxItems": 500
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 254
+            },
+            "maxItems": 500
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "text": {
+            "type": "string",
+            "description": "Plain text."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "The text was cut at the stored limit."
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "QUEUED",
+              "SENDING",
+              "SENT",
+              "DELIVERED",
+              "FAILED"
+            ]
+          },
+          "failureCode": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60,
+            "description": "Why the latest attempt to send it failed."
+          },
+          "canRetry": {
+            "type": "boolean",
+            "description": "Whether the reader may send a failed message again."
+          }
+        }
+      },
+      "QueuedEmail": {
+        "type": "object",
+        "description": "An email accepted for sending, and the conversation it is in.",
+        "required": [
+          "conversationId",
+          "message"
+        ],
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ConversationMessage"
+          }
+        }
+      },
+      "QueuedEmailResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/QueuedEmail"
+          }
+        }
+      },
       "ConversationCounts": {
         "type": "object",
         "description": "How many open or pending conversations each view of the inbox holds, inside the reader's scope.",
@@ -28835,124 +29786,6 @@
           }
         }
       },
-      "ConversationMessage": {
-        "type": "object",
-        "description": "A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009).",
-        "required": [
-          "id",
-          "direction",
-          "visibility",
-          "from",
-          "author",
-          "to",
-          "cc",
-          "subject",
-          "text",
-          "truncated",
-          "sentAt",
-          "status"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "INBOUND",
-              "OUTBOUND"
-            ]
-          },
-          "visibility": {
-            "type": "string",
-            "enum": [
-              "EXTERNAL",
-              "INTERNAL"
-            ]
-          },
-          "from": {
-            "type": "object",
-            "nullable": true,
-            "required": [
-              "address",
-              "name"
-            ],
-            "properties": {
-              "address": {
-                "type": "string",
-                "maxLength": 254
-              },
-              "name": {
-                "type": "string",
-                "nullable": true,
-                "maxLength": 200
-              }
-            }
-          },
-          "author": {
-            "type": "object",
-            "nullable": true,
-            "required": [
-              "membershipId",
-              "name"
-            ],
-            "properties": {
-              "membershipId": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "name": {
-                "type": "string",
-                "maxLength": 200
-              }
-            }
-          },
-          "to": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 254
-            },
-            "maxItems": 500
-          },
-          "cc": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 254
-            },
-            "maxItems": 500
-          },
-          "subject": {
-            "type": "string",
-            "maxLength": 500
-          },
-          "text": {
-            "type": "string",
-            "description": "Plain text."
-          },
-          "truncated": {
-            "type": "boolean",
-            "description": "The text was cut at the stored limit."
-          },
-          "sentAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "status": {
-            "type": "string",
-            "nullable": true,
-            "enum": [
-              "QUEUED",
-              "SENDING",
-              "SENT",
-              "DELIVERED",
-              "FAILED"
-            ]
-          }
-        }
-      },
       "ConversationDetail": {
         "type": "object",
         "description": "One conversation with its latest messages and notes, oldest first.",
@@ -29126,6 +29959,49 @@
           }
         }
       },
+      "SendReplyInput": {
+        "type": "object",
+        "description": "At most 50 different people in to and cc together.",
+        "required": [
+          "fromAccountId",
+          "to",
+          "body"
+        ],
+        "properties": {
+          "fromAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "email",
+              "maxLength": 254
+            },
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "email",
+              "maxLength": 254
+            },
+            "maxItems": 50
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50000
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
       "AssignConversationInput": {
         "type": "object",
         "required": [
@@ -29287,6 +30163,204 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/ConversationLinkView"
+          }
+        }
+      },
+      "MessageTemplate": {
+        "type": "object",
+        "description": "A saved email text (BR-COM-010); canEdit says whether the reader may change or delete it.",
+        "required": [
+          "id",
+          "name",
+          "subject",
+          "body",
+          "visibility",
+          "owner",
+          "canEdit",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "SHARED"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/ConversationMemberRef"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "MessageTemplateListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessageTemplate"
+            }
+          }
+        }
+      },
+      "CreateTemplateInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "body",
+          "visibility"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "SHARED"
+            ]
+          }
+        }
+      },
+      "MessageTemplateResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MessageTemplate"
+          }
+        }
+      },
+      "UpdateTemplateInput": {
+        "type": "object",
+        "description": "At least one change besides expectedVersion.",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "PERSONAL",
+              "SHARED"
+            ]
+          }
+        }
+      },
+      "RenderTemplateInput": {
+        "type": "object",
+        "properties": {
+          "contactId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "leadId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RenderedTemplate": {
+        "type": "object",
+        "description": "A template with its fields filled in; missing names the fields that came out empty.",
+        "required": [
+          "subject",
+          "body",
+          "missing"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        }
+      },
+      "RenderedTemplateResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RenderedTemplate"
           }
         }
       }
@@ -29607,6 +30681,24 @@
       },
       "LinkId": {
         "name": "linkId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "MessageId": {
+        "name": "messageId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "TemplateId": {
+        "name": "templateId",
         "in": "path",
         "required": true,
         "schema": {
