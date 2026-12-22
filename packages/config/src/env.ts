@@ -206,6 +206,18 @@ export function readMergeUndoHours(env: Environment) {
  * Custom roles a workspace may define (Tenancy BR-TEN-035). The default is the specification's proposal, provisional until
  * the owner sets it.
  */
+/**
+ * How long notifications are kept, in days (Notifications BR-NTF-005, `[OPEN]`): read ones 90 and unread ones 180 until the
+ * owner sets them. Never under 30, the floor the database policy enforces.
+ */
+export function readNotificationRetention(env: Environment) {
+  const days = (key: string, fallback: number) => {
+    const value = integer(env, key, 3650, fallback);
+    if (value < 30) throw new Error(`${key} must be at least 30`);
+    return value;
+  };
+  return { readDays: days("NOTIFICATION_READ_DAYS", 90), unreadDays: days("NOTIFICATION_UNREAD_DAYS", 180) };
+}
 export function readCustomRolesMax(env: Environment) {
   return integer(env, "CUSTOM_ROLES_MAX", 200, 20);
 }

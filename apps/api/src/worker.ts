@@ -7,13 +7,14 @@ import { webOrigin } from "./auth/public.js";
 import { CustomersModule } from "./customers/module.js";
 import { EngagementModule } from "./engagement/module.js";
 import { LeadsModule } from "./leads/module.js";
+import { NotificationsModule } from "./notifications/module.js";
 import { PlatformModule } from "./platform/module.js";
 import { WorkerRuntime, frameworkLog, nameMetrics, nameService, startTracing, type RuntimeOptions } from "./platform/public.js";
 import { SalesModule } from "./sales/module.js";
 import { TenancyModule } from "./tenancy/module.js";
 
 /** The same modules as the API, without HTTP: each owner's event and job handlers run in its own code. */
-@Module({ imports: [PlatformModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule] })
+@Module({ imports: [PlatformModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, NotificationsModule] })
 class WorkerModule {}
 
 /**

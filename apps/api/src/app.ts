@@ -18,11 +18,12 @@ import { IntegrationsModule } from "./integrations/module.js";
 import { AcquisitionModule } from "./acquisition/module.js";
 import { CustomizationModule } from "./customization/module.js";
 import { DataTransferModule } from "./data-transfer/module.js";
+import { NotificationsModule } from "./notifications/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, observeRequests } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule],
 })
 export class ApiModule {}
 
@@ -78,6 +79,7 @@ export function openapi(app: INestApplication) {
     .addTag("customization", "Customization: the workspace's pick lists, such as lead sources and lifecycle stages.")
     .addTag("acquisition", "Acquisition: lead capture sources and their field mappings, for a workspace's Owners and Admins.")
     .addTag("data-transfer", "Data transfer: CSV imports of companies, contacts and leads.")
+    .addTag("notifications", "Notifications: the caller's in-app notifications and which kinds they receive.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },

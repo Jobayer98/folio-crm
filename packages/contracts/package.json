@@ -19,7 +19,8 @@
     "./custom-values": "./dist/custom-values.js",
     "./analytics": "./dist/analytics.js",
     "./reports": "./dist/reports.js",
-    "./data-transfer": "./dist/data-transfer.js"
+    "./data-transfer": "./dist/data-transfer.js",
+    "./notifications": "./dist/notifications.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
