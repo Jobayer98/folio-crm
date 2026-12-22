@@ -4,7 +4,7 @@ export { requestErasureCompletionMail } from "./erasure.js";
 export { DeliveryAddresses } from "./delivery.js";
 export {
   MemberDirectory,
-  assertActiveMember,
+  assertActiveMember, membersWithPermission,
   isActiveMember,
   memberActor,
   workspaceSettings,

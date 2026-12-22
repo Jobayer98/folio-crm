@@ -4,7 +4,7 @@ import { workspaceMemberships as memberships, workspaces } from "@folio/database
 import { and, eq, inArray } from "drizzle-orm";
 import { IdentityDirectory } from "../auth/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
-import { can } from "./permissions.js";
+import { can, type Permission } from "./permissions.js";
 import { grantsOf, type ActorContext } from "./pipeline.js";
 import type { MemberScope } from "./scope.js";
 
@@ -45,6 +45,23 @@ export async function isActiveMember(tx: Transaction, actor: Pick<ActorContext, 
     )
     .for("share");
   return Boolean(row);
+}
+
+/**
+ * `membersWithPermission`: the active members whose role holds `permission` now (custom roles through their grants),
+ * for messages that go to whoever may act, such as Owners and Admins (Notifications). Read in the caller's unit of work.
+ */
+export async function membersWithPermission(tx: Transaction, workspaceId: string, permission: Permission): Promise<string[]> {
+  const rows = await tx
+    .select({ id: memberships.id, role: memberships.role, customRoleId: memberships.customRoleId })
+    .from(memberships)
+    .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.status, "ACTIVE")));
+  const found: string[] = [];
+  for (const row of rows) {
+    const grants = row.role === "CUSTOM" ? await grantsOf(tx, workspaceId, row.customRoleId) : undefined;
+    if (can({ role: row.role as WorkspaceRole, ...(grants ? { grants } : {}) }, permission)) found.push(row.id);
+  }
+  return found;
 }
 
 /**

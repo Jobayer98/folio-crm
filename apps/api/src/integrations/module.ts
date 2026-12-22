@@ -15,13 +15,14 @@ import { ConnectionPrincipals } from "./principals.js";
 import { AccessTokens } from "./tokens.js";
 import { Webhooks } from "./webhooks.js";
 import { IntegrationProviders, customWebhook } from "./registry.js";
+import { ConnectionSubjects } from "./subjects.js";
 
 /** Integrations: the provider registry and the workspace's connections to providers. */
 @Module({
   imports: [AuthModule, TenancyModule],
   controllers: [IntegrationsController, OAuthCallbackController, WebhookIntakeController, ProviderIntakeController],
   providers: [IntegrationProviders, Connections, Credentials, Deliveries, Webhooks, OAuthConnections, AccessTokens, Disconnections, ConnectionPrincipals,
-    ConnectionHealth, DeliveryHistory, SyncRuns, IntegrationsErasure],
+    ConnectionHealth, DeliveryHistory, SyncRuns, IntegrationsErasure, ConnectionSubjects],
   exports: [IntegrationProviders, Deliveries, AccessTokens, ConnectionPrincipals, ConnectionHealth, SyncRuns],
 })
 export class IntegrationsModule implements OnModuleInit {

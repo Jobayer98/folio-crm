@@ -100,3 +100,4 @@ export {
   type QueryField,
   type SearchHit,
 } from "./query.js";
+export { NotificationSubjects, type DescribedSubject, type NotificationSubject } from "./notification-subjects.js";
