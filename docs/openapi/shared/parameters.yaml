@@ -146,3 +146,10 @@ OptionKey:
   schema:
     type: "string"
     pattern: "^[A-Z0-9_]{1,40}$"
+CustomFieldId:
+  name: "fieldId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

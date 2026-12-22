@@ -244,7 +244,7 @@ export class OptionSets {
       action,
       entityType: "option-set",
       entityId: set.id,
-      changes: { set: set.purpose, ...changes },
+      changes: { set: set.purpose ?? "FIELD", ...changes },
     });
   }
 

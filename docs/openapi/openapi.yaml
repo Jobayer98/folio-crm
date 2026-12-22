@@ -231,6 +231,16 @@ paths:
     $ref: "./modules/customization/paths.yaml#/archiveOption"
   "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}/restore":
     $ref: "./modules/customization/paths.yaml#/restoreOption"
+  "/api/v1/workspaces/{workspaceId}/custom-fields":
+    $ref: "./modules/customization/paths.yaml#/customFields"
+  "/api/v1/workspaces/{workspaceId}/custom-fields/order":
+    $ref: "./modules/customization/paths.yaml#/customFieldOrder"
+  "/api/v1/workspaces/{workspaceId}/custom-fields/{fieldId}":
+    $ref: "./modules/customization/paths.yaml#/customField"
+  "/api/v1/workspaces/{workspaceId}/custom-fields/{fieldId}/archive":
+    $ref: "./modules/customization/paths.yaml#/archiveCustomField"
+  "/api/v1/workspaces/{workspaceId}/custom-fields/{fieldId}/restore":
+    $ref: "./modules/customization/paths.yaml#/restoreCustomField"
   "/api/v1/workspaces/{workspaceId}/capture-sources":
     $ref: "./modules/acquisition/paths.yaml#/sources"
   "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}":

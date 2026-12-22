@@ -49,3 +49,108 @@ export const reorderOptionsInput = z.strictObject({
 });
 export type ReorderOptionsInput = z.infer<typeof reorderOptionsInput>;
 export const optionVersionInput = z.strictObject({ expectedVersion: version });
+
+export const customFieldEntities = ["LEAD", "CONTACT", "COMPANY", "DEAL"] as const;
+export type CustomFieldEntity = (typeof customFieldEntities)[number];
+export const customFieldTypes = ["TEXT", "LONG_TEXT", "NUMBER", "MONEY", "DATE", "BOOLEAN", "SELECT", "MULTI_SELECT", "URL", "EMAIL", "PHONE"] as const;
+export type CustomFieldType = (typeof customFieldTypes)[number];
+/** BR-CFG-003: at most 100 fields per entity, archived ones included. */
+export const customFieldLimit = 100;
+const optionTypes: readonly CustomFieldType[] = ["SELECT", "MULTI_SELECT"];
+export const hasOptions = (type: CustomFieldType) => optionTypes.includes(type);
+
+/**
+ * BR-CFG-003: the built-in fields' labels, which a custom field's label may not repeat (compared case-insensitively),
+ * so forms, filters and exports never show two fields with one name.
+ */
+export const builtInFieldLabels: Record<CustomFieldEntity, readonly string[]> = {
+  LEAD: ["First name", "Last name", "Company name", "Email", "Phone", "Source", "Status", "Owner", "Created", "Last updated"],
+  CONTACT: ["First name", "Last name", "Email", "Phone", "Job title", "Company", "Lifecycle stage", "Owner", "Created", "Last updated"],
+  COMPANY: ["Name", "Domain", "Website", "Industry", "Phone", "Address", "Lifecycle stage", "Owner", "Created", "Last updated"],
+  DEAL: ["Title", "Amount", "Pipeline", "Stage", "Expected close date", "Company", "Contacts", "Owner", "Closing amount", "Loss reason", "State", "Created", "Last updated", "Closed"],
+};
+
+/** BR-CFG-003: a field key, fixed once saved. */
+export const fieldKey = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, "Start with a small letter; use up to 40 small letters, digits or _.");
+
+/** A suggested key for a new field label: small letters, digits and _, starting with a letter, at most 40. */
+export function fieldKeyFromLabel(label: string) {
+  const key = label
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^[^a-z]+|_+$/g, "")
+    .slice(0, 40)
+    .replace(/_+$/g, "");
+  return key;
+}
+
+/** Help text: trimmed, at most 200 characters; empty means none. */
+const helpText = z
+  .string()
+  .transform((value) => value.trim())
+  .pipe(z.string().max(200, "Use up to 200 characters.").refine((value) => !/\p{Cc}/u.test(value), "Remove control characters."))
+  .transform((value) => (value === "" ? null : value));
+
+export const listCustomFieldsQuery = z.strictObject({
+  entity: z.enum(customFieldEntities),
+  includeArchived: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+});
+export type ListCustomFieldsQuery = z.infer<typeof listCustomFieldsQuery>;
+
+export const createCustomFieldInput = z
+  .strictObject({
+    entity: z.enum(customFieldEntities),
+    key: fieldKey,
+    label: optionLabel,
+    type: z.enum(customFieldTypes),
+    helpText: helpText.nullable().optional(),
+    required: z.boolean(),
+    numberScale: z.number().int().min(0, "Use 0 to 6 decimals.").max(6, "Use 0 to 6 decimals.").optional(),
+    options: z.array(addOptionInput).min(1, "Add at least one option.").max(optionLimit, `Use at most ${optionLimit} options.`).optional(),
+  })
+  .superRefine((input, context) => {
+    if (input.type === "NUMBER" && input.numberScale === undefined) {
+      context.addIssue({ code: "custom", path: ["numberScale"], message: "Choose how many decimals." });
+    }
+    if (input.type !== "NUMBER" && input.numberScale !== undefined) {
+      context.addIssue({ code: "custom", path: ["numberScale"], message: "Only number fields have decimals." });
+    }
+    if (hasOptions(input.type) && input.options === undefined) {
+      context.addIssue({ code: "custom", path: ["options"], message: "Add at least one option." });
+    }
+    if (!hasOptions(input.type) && input.options !== undefined) {
+      context.addIssue({ code: "custom", path: ["options"], message: "Only pick list fields have options." });
+    }
+    const options = input.options ?? [];
+    if (new Set(options.map((option) => option.key)).size !== options.length) {
+      context.addIssue({ code: "custom", path: ["options"], message: "Give each option its own key." });
+    }
+    if (new Set(options.map((option) => option.label.toLowerCase())).size !== options.length) {
+      context.addIssue({ code: "custom", path: ["options"], message: "Give each option its own label." });
+    }
+    if (builtInFieldLabels[input.entity].some((label) => label.toLowerCase() === input.label.toLowerCase())) {
+      context.addIssue({ code: "custom", path: ["label"], message: "A built-in field already has this label." });
+    }
+  });
+export type CreateCustomFieldInput = z.infer<typeof createCustomFieldInput>;
+
+/** Properties a saved field never changes (BR-CFG-004); sending one is 400 `FIELD_IMMUTABLE`. */
+export const immutableFieldProperties = ["entity", "key", "type", "numberScale", "options"] as const;
+export const updateCustomFieldInput = z
+  .strictObject({ expectedVersion: version, label: optionLabel.optional(), helpText: helpText.nullable().optional(), required: z.boolean().optional() })
+  .refine((input) => input.label !== undefined || input.helpText !== undefined || input.required !== undefined, {
+    message: "Change at least one detail.",
+    path: ["body"],
+  });
+export type UpdateCustomFieldInput = z.infer<typeof updateCustomFieldInput>;
+export const reorderCustomFieldsInput = z.strictObject({
+  entity: z.enum(customFieldEntities),
+  fieldIds: z
+    .array(z.string().uuid())
+    .min(1, "List every active field once.")
+    .max(customFieldLimit)
+    .refine((ids) => new Set(ids).size === ids.length, "List every active field once."),
+});
+export type ReorderCustomFieldsInput = z.infer<typeof reorderCustomFieldsInput>;

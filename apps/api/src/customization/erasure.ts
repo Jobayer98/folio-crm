@@ -1,14 +1,14 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { optionSetOptions, optionSets } from "@folio/database/schema/customization";
+import { customFieldDefinitions, optionSetOptions, optionSets } from "@folio/database/schema/customization";
 import { sql } from "drizzle-orm";
 import { ErasurePurgers, Participants, type Transaction } from "../platform/public.js";
 
 export const CUSTOMIZATION_ERASURE = "customization.workspace";
 
-// Options first: they name their sets.
-const tables = [optionSetOptions, optionSets];
+// Children first: fields name their option sets, and options name their sets.
+const tables = [customFieldDefinitions, optionSetOptions, optionSets];
 
-/** REQ-CFG-011: a workspace's erasure removes its pick lists and their options. */
+/** REQ-CFG-011: a workspace's erasure removes its custom fields, pick lists and their options. */
 @Injectable()
 export class CustomizationErasure implements OnModuleInit {
   constructor(@Inject(Participants) private readonly participants: Participants) {}
