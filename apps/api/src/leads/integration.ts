@@ -1,7 +1,7 @@
 import { normalizePhone } from "@folio/contracts/customers";
 import { createLeadInput } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { leadAssigned } from "./events.js";
 import { isActiveOption } from "../customization/public.js";
@@ -131,6 +131,21 @@ export async function duplicateLeadIds(
     .orderBy(desc(leads.updatedAt), desc(leads.id))
     .limit(Math.min(Math.max(1, limit), DUPLICATE_LIMIT));
   return rows.map((row) => row.id);
+}
+
+/**
+ * `findActiveLeadIdsByEmail`: active leads whose normalized email is one of `emails`, with that email. IDs only and
+ * regardless of visibility: a caller links or filters, never shows them as they are (BR-COM-003).
+ */
+export async function findActiveLeadIdsByEmail(tx: Transaction, workspaceId: string, emails: readonly string[]): Promise<Array<{ id: string; email: string }>> {
+  const wanted = [...new Set(emails.map((email) => email.toLowerCase()))];
+  if (wanted.length === 0) return [];
+  if (wanted.length > 500) throw new Error("Look up at most 500 addresses at once.");
+  const rows = await tx
+    .select({ id: leads.id, email: leads.normalizedEmail })
+    .from(leads)
+    .where(and(eq(leads.workspaceId, workspaceId), isNull(leads.archivedAt), inArray(leads.normalizedEmail, wanted)));
+  return rows.flatMap((row) => (row.email ? [{ id: row.id, email: row.email }] : []));
 }
 
 /** Blank values from a mapping count as absent, as an empty form field does. */

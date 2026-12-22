@@ -13,4 +13,6 @@ export { LeadReports } from "./reports.js";
 export { leadConditionTarget } from "./conditions.js";
 // Acquisition creates leads for integrations and records which leads a submission matches.
 export { LeadInputInvalid, LeadPermissionMissing, createFromIntegration, duplicateLeadIds, type IntegrationLeadInput } from "./integration.js";
+// Conversations links email to leads by address (IDs only, regardless of visibility).
+export { findActiveLeadIdsByEmail } from "./integration.js";
 export { leadAssignedEvent, type LeadAssignedPayloadV1 } from "./events.js";
