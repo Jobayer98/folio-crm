@@ -3885,3 +3885,73 @@ Manual test steps:
 2. Save without it. Expected: "Enter Badge number." under the field, focus on it, nothing saved.
 3. Fill it and save. Expected: the lead page shows Badge number among the details.
 4. Archive the field in Settings, then reopen the lead. Expected: "Archived fields" with the value, and no input in Edit lead.
+
+### 2026-12-22 · M14-C04 Custom descriptors in filters, sorts and columns · DONE except AC-CFG-020 (D84, D150, D151)
+
+Summary: The workspace's own fields work like built-in fields in lists (REQ-CFG-004, REQ-CFG-008, AC-CFG-009).
+- **Descriptors.** `getFieldDescriptors` lists the active custom fields after the built-in ones (`custom.<key>`, source `CUSTOM`), per workspace. Lead source and the new lifecycle stage filter on contacts and companies take their choices from the pick lists.
+- **Compiler.** New type `number`. A `matchAny` hook lets an owner replace "is"/"is any of" with containment. Customization builds each expression from the field ID and validated type; values are always parameters. Owners read their fields once per unit of work and parse the query inside it.
+- **Web.** A Columns menu on the lead, contact, company and deal lists lets members show custom fields (address `columns=`, at most 20). Clicking a sortable custom header sorts by it through the query operation, keeping the quick filters. Stacked rows below 768 px list the chosen columns. The filter builder offers custom fields with their choices, and a decimal keypad for numbers.
+- **Benchmark.** `apps/api/benchmarks/custom-values.mjs` (TC-CFG-008, spike S-A) is kept as a repeatable script.
+
+Migration: none. The GIN indexes come from M14-C03.
+
+Decisions: D159 (descriptors, `number`, containment, contract widening, columns, S-A result). Readiness checklist item 22.
+
+Spike S-A (100,000 leads, 20 custom fields, 815 bytes of values per lead, 30 rounds, this laptop). p95 in ms for Owner, Manager and Rep; Owner sees about 90,000:
+
+| Question | With values | Fields without values |
+|---|---|---|
+| Plain list, newest first | 408 / 183 / 82 | 349 / 193 / 64 |
+| Status and created | 79 / 86 / 70 | 94 / 247 / 116 |
+| Pick list equality | 225 / 281 / 85 | 223 / 100 / 61 |
+| Number range | 481 / 267 / 126 | 105 / 67 / 62 |
+| Multi-select containment | 444 / 313 / 85 | 196 / 102 / 41 |
+| All three together | 197 / 172 / 94 | 163 / 80 / 42 |
+| Three with status, sorted by number | 277 / 164 / 99 | 316 / 200 / 86 |
+| Sort by money | 341 / 156 / 292 | 345 / 346 / 77 |
+
+Result: **not met**. The over-budget cases are the Owner's very large lists, and the plain list is over budget even without values. The cost is counting and sorting about 90,000 visible rows, so it is not the JSONB storage. Run-to-run noise on this machine is large (for example the Manager's "status and created" at 86 and 247 ms). Owner decision: readiness checklist item 22.
+
+Files changed:
+- Contracts: `packages/contracts/src/analytics.ts` (`number`, source `CUSTOM`).
+- API contract: `docs/openapi/modules/analytics/{schemas,paths}.yaml` and the generated files.
+- API: `apps/api/src/platform/query.ts`, `apps/api/src/customization/{descriptors,public}.ts`, `apps/api/src/{leads,customers,sales}/{fields,queries}.ts`, `leads.ts`, `companies.ts`, `contacts.ts`, `deals.ts`, `apps/api/src/analytics/{controller,types}.ts`.
+- Web: `apps/web/features/customization/{custom-columns.tsx,custom-values.tsx,public.ts}`, `apps/web/components/ui/dropdown-menu.tsx` (checkbox item), `apps/web/features/analytics/{api,quick,public,filter-builder}.ts|tsx`, the lead, customer and deal `api.ts`, `filters.ts`, `queries.ts` and list pages.
+- Tests: new `customization-query.test.mjs`, `customization-columns-browser.test.mjs`, `benchmarks/custom-values.mjs`. Changed `query.test.mjs` (lifecycle stage added to the expected contact and company fields; nothing removed). `customization-values-browser.test.mjs` renamed to its spec ID TC-CFG-007 and uses `textContent`.
+
+Checks:
+- Contract: `pnpm api:check` reproduced the bundle. `pnpm api:diff HEAD` reports 2 errors, both `response-property-enum-value-added` (`number`, `CUSTOM`), accepted in D159.
+- Static: `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check` 5/5.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| customization-query | 9/9 alone, three runs; failed once in the batch run, at setup, with no error printed (unexplained) |
+| customization-columns-browser | 6/6 |
+| query, conditions, search, reports | 15/15, 5/5, 7/7, 14/14 |
+| leads, contacts, companies, deals, lead-conversion, acquisition-processing | 18, 16, 15, 20, 19, 13 (all pass) |
+| customization-values, customization-values-browser, customization-fields-browser | 8/8, 6/6, 6/6 |
+| filter-browser, leads, contacts, companies, deals browser | 9/9, 1/1 each |
+
+Tests cover:
+- Metadata: types, operators, sortability, order, choices; archived fields absent; no SQL, columns or field IDs published; per workspace.
+- Filters of every type, with built-in fields and in nested groups; literal `%`, `_` and `\`; phone punctuation.
+- Sorts with empty values last, and keyset pages across a custom sort.
+- Refusals: unknown, archived and raw-column fields, bad numbers and dates, unknown options, wrong operators, unsortable fields.
+- Injection fixtures return no extra rows and change nothing.
+- Rep scope and other workspaces still apply.
+- Pick list choices on lead source and lifecycle stage.
+- Contact, company and deal custom filters and sorts.
+- Browser: Columns menu by keyboard; columns kept in the address and after clearing filters; custom sort both ways with a quick filter; filter builder fields and multi-select operators; deal column; an empty menu pointing Owners to Settings and telling Reps there are none; 390 px stacked rows.
+
+Seen in screenshots: leads with two custom columns at 1440 px; stacked rows with custom values at 390 px.
+
+Not verified:
+- AC-CFG-020 (see above).
+- Saved views of columns: M14-C06.
+
+Manual test steps:
+1. Add a pick list field "Interest" on leads and set it on two leads. Open Leads → Columns → tick Interest. Expected: an Interest column; the address has `columns=interest`.
+2. Add filter → Field: Interest → is → Wholesale → Apply. Expected: only the matching leads.
+3. Clear filters. Expected: the Interest column stays.

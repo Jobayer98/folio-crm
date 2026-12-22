@@ -2649,3 +2649,16 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 6. **Tags.** Tags (`tag_ids`) arrive with M14-C05, not with values.
 
 **Status.** Accepted. Customization §G applies as written, with `INVALID_INPUT` for value errors.
+
+## D159 · Custom query descriptors and the spike S-A result · 2026-12-22
+
+**Context.** M14-C04 makes custom fields filterable, sortable and showable. Its entry condition, spike S-A, measures 100,000 leads with 20 custom fields against the lead list budget (p95 under 300 ms).
+
+**Choice** (agent, under D84 and D151).
+1. **Descriptors.** Active custom fields are published after the built-in ones with key `custom.<key>` and source `CUSTOM`. Archived fields are not offered. Expressions are built in Customization from the field ID and type, and every value is bound as a parameter. Pick lists, multi-selects and yes/no match by JSONB containment (`@>`), which the GIN index serves.
+2. **Types.** The query contract gains the type `number` (signed, up to 6 decimals). Yes/no is an enum with `true` and `false`. A multi-select offers "is any of" and "is not set". Lead source and lifecycle stage take their choices from the pick lists; lifecycle stage becomes a filter field on contacts and companies.
+3. **Contract.** `pnpm api:diff` reports the added response enum values (`number`, `CUSTOM`) as breaking. Our web client is the only consumer and falls back to a text input for an unknown type, so they are accepted, as D156 did.
+4. **Columns.** Lists show chosen custom columns from the address (`columns=a,b`, at most 20). A custom sort goes through the query operation, with the quick filters sent as one filter.
+5. **Spike S-A: not met.** Results are in the review log. Two runs: with values, and the same fields without values. Without values, the Owner's plain list of about 90,000 visible leads is already over budget (p95 349 ms), and so is a sort by a custom field. Custom conditions cost about as much as built-in ones. The remaining cost is counting and sorting very large visible sets, so the spec's fallback, a typed side table, would not fix it. JSONB storage is kept, and the decision on large lists goes to the owner (readiness checklist item 22).
+
+**Status.** Accepted for 1–4. Item 5 is open: AC-CFG-020 is not met.
