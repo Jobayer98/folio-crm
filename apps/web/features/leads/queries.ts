@@ -1,7 +1,8 @@
 "use client";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { useSession } from "../tenancy/public";
-import { leadsApi, type Lead, type LeadFilters } from "./api";
+import { leadsApi, scoringApi, type Lead, type LeadFilters } from "./api";
 import { fetchFilters } from "./filters";
 
 // Keys start with the identity and the workspace, like Tenancy's, so a workspace or identity change drops them.
@@ -12,6 +13,8 @@ const keys = {
     ["identity", userId, "workspace", workspaceId, "leads", "list", filters, viewId ?? null] as const,
   one: (userId: string, workspaceId: string, leadId: string) =>
     ["identity", userId, "workspace", workspaceId, "leads", "one", leadId] as const,
+  // Not under `leads`: changing a lead does not change the rules.
+  scoring: (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "lead-scoring"] as const,
 };
 
 /**
@@ -48,5 +51,53 @@ export function useLeadCommand<I>(workspaceId: string, run: (input: I) => Promis
       if (lead) client.setQueryData(keys.one(identity.id, workspaceId, lead.id), lead);
     },
     onSettled: () => client.invalidateQueries({ queryKey: keys.all(identity.id, workspaceId) }),
+  });
+}
+
+/** How often the rescoring's progress is read while it runs. */
+const PROGRESS_MS = 3000;
+
+/** The scoring rules in use and any saved since. While leads are being rescored it follows the progress, then reloads the leads. */
+export function useScoring(workspaceId: string, enabled = true) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: [...keys.scoring(identity.id, workspaceId), "state"],
+    queryFn: ({ signal }) => scoringApi.get(workspaceId, signal),
+    refetchInterval: ({ state }) => (state.data?.models.some((model) => model.rescoring?.done === false) ? PROGRESS_MS : false),
+    enabled,
+  });
+  const running = query.data?.models.some((model) => model.rescoring?.done === false) ?? false;
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && !running) void client.invalidateQueries({ queryKey: keys.all(identity.id, workspaceId) });
+    wasRunning.current = running;
+  }, [running, client, identity.id, workspaceId]);
+  return query;
+}
+
+/** Every version of the rules, newest first. */
+export function useScoringVersions(workspaceId: string) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: [...keys.scoring(identity.id, workspaceId), "versions"],
+    queryFn: ({ pageParam, signal }) => scoringApi.versions(workspaceId, pageParam, signal),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+  });
+}
+
+/** A change to the rules. It also changes the score fields that lists filter by, and in time every lead. */
+export function useScoringCommand<I, O>(workspaceId: string, run: (input: I) => Promise<O>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: keys.scoring(identity.id, workspaceId) }),
+        client.invalidateQueries({ queryKey: ["identity", identity.id, "workspace", workspaceId, "fields", "leads"] }),
+        client.invalidateQueries({ queryKey: keys.all(identity.id, workspaceId) }),
+      ]),
   });
 }

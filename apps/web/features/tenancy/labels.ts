@@ -30,6 +30,7 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
       ["leads.assign", "Assign leads to others"],
       ["leads.archive", "Archive and restore leads"],
       ["leads.convert", "Convert leads"],
+      ["scoring.manage", "Set up lead scoring"],
     ],
   },
   {

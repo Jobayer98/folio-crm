@@ -135,9 +135,9 @@ const toNode = (node: DraftNode): FilterNode => (isDraftGroup(node) ? { op: node
 
 /**
  * The address's text for a finished draft (empty when it has no conditions), or what is wrong: by condition ID, or
- * under `all` for the filter as a whole.
+ * under `all` for the filter as a whole. `forLink`: the filter goes into an address, which has a limit of its own.
  */
-export function finishDraft(draft: DraftGroup, fields: readonly FieldDescriptor[]): { raw: string } | { errors: Record<string, string> } {
+export function finishDraft(draft: DraftGroup, fields: readonly FieldDescriptor[], forLink = true): { raw: string } | { errors: Record<string, string> } {
   const leaves = draftLeaves(draft);
   if (leaves.length === 0) return { raw: "" };
   const errors: Record<string, string> = {};
@@ -153,7 +153,7 @@ export function finishDraft(draft: DraftGroup, fields: readonly FieldDescriptor[
   if (Object.keys(errors).length) return { errors };
   try {
     const raw = JSON.stringify(checkFilter(toNode(draft), fields));
-    return encodeURIComponent(raw).length > longestFilter ? { errors: { all: "This filter is too long for a link. Use fewer values." } } : { raw };
+    return forLink && encodeURIComponent(raw).length > longestFilter ? { errors: { all: "This filter is too long for a link. Use fewer values." } } : { raw };
   } catch (error) {
     if (!(error instanceof FilterProblem)) throw error;
     return { errors: { all: error.message } };

@@ -1,7 +1,7 @@
 "use client";
 import { filterLimits, type FieldDescriptor, type FilterableEntity, type FilterLeaf } from "@folio/contracts/analytics";
 import { ListFilter, ListPlus, Plus, Trash2, TriangleAlert, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { ComboboxField, type ComboboxOption } from "../../components/shared/combobox-field";
 import { DateField } from "../../components/shared/date-field";
 import { ErrorState } from "../../components/shared/error-state";
@@ -65,6 +65,34 @@ interface Props extends Choices {
   onApply: (filter: string) => void;
 }
 
+interface ConditionProps extends Choices {
+  workspaceId: string;
+  entity: FilterableEntity;
+  /** The stored condition as JSON; empty for a new one. */
+  value: string;
+  /** Fields this condition may not use. */
+  exclude?: ReadonlySet<string>;
+  /** Fields of the dialog's own, above the conditions and in the same form. */
+  children?: ReactNode;
+  submitLabel: string;
+  /** Checks the dialog's own fields; false keeps the dialog open. */
+  check: () => boolean;
+  /** Called with the finished condition as JSON. */
+  onApply: (condition: string) => void;
+}
+
+/** The builder for a condition that is stored rather than put in a link: at least one condition is required. */
+export function ConditionEditor({ children, ...props }: ConditionProps) {
+  return <Builder {...props} quick={[]} onDone={() => undefined} stored={{ before: children, submitLabel: props.submitLabel, check: props.check }} />;
+}
+
+interface Stored {
+  before: ReactNode;
+  submitLabel: string;
+  check: () => boolean;
+}
+type BuilderProps = Props & { exclude?: ReadonlySet<string>; stored?: Stored; onDone: () => void };
+
 /** Opens the filter builder from a list's toolbar, and says how many conditions are in use. */
 export function FilterButton(props: Props) {
   const [open, setOpen] = useState(false);
@@ -107,9 +135,9 @@ export function UnusableFilter({ onClear }: { onClear: () => void }) {
   );
 }
 
-function Builder(props: Props & { onDone: () => void }) {
+function Builder(props: BuilderProps) {
   const fields = useFields(props.workspaceId, props.entity, true);
-  if (fields.data) return <BuilderForm {...props} fields={fields.data} />;
+  if (fields.data) return <BuilderForm {...props} fields={fields.data.filter((field) => !props.exclude?.has(field.key))} />;
   if (fields.isError) {
     return (
       <ErrorState message={failureMessage(fields.error)} requestId={failureReference(fields.error)} onRetry={() => void fields.refetch()} />
@@ -127,7 +155,7 @@ function Builder(props: Props & { onDone: () => void }) {
   );
 }
 
-function BuilderForm({ fields, value, quick, onApply, onDone, entity, ...choices }: Props & { fields: FieldDescriptor[]; onDone: () => void }) {
+function BuilderForm({ fields, value, quick, onApply, onDone, entity, stored, exclude: _exclude, ...choices }: BuilderProps & { fields: FieldDescriptor[] }) {
   const [{ draft: opened, unusable }] = useState(() => openDraft(value, quick, fields));
   const [draft, setDraft] = useState(opened);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -147,13 +175,18 @@ function BuilderForm({ fields, value, quick, onApply, onDone, entity, ...choices
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const result = finishDraft(draft, fields);
+    const ready = stored?.check() ?? true;
+    const finished = finishDraft(draft, fields, !stored);
+    const result = stored && "raw" in finished && !finished.raw ? { errors: { all: "Add at least one condition." } as Record<string, string> } : finished;
     if ("raw" in result) {
+      if (!ready) return;
       onApply(result.raw);
       onDone();
       return;
     }
     setErrors(result.errors);
+    // The dialog's own fields come first; it moves focus to them.
+    if (!ready) return;
     const first = draftLeaves(draft).find((leaf) => result.errors[leaf.id]);
     if (first) focusNext.current = `${first.id}-value`;
   };
@@ -308,9 +341,10 @@ function BuilderForm({ fields, value, quick, onApply, onDone, entity, ...choices
 
   return (
     <form noValidate onSubmit={submit} className="grid min-w-0 gap-4">
+      {stored?.before}
       {unusable && (
         <p role="status" className="m-0 rounded-control bg-warning-tint px-3 py-2 text-sm">
-          The filter in this link can't be used, so this starts a new one.
+          {stored ? "The saved condition no longer works because something it uses is gone, so this starts a new one." : "The filter in this link can't be used, so this starts a new one."}
         </p>
       )}
       {group(draft, 1, "Conditions")}
@@ -325,21 +359,23 @@ function BuilderForm({ fields, value, quick, onApply, onDone, entity, ...choices
         </p>
       )}
       <DialogFooter>
-        <Button
-          variant="ghost"
-          className="md:mr-auto"
-          onClick={() => {
-            onApply("");
-            onDone();
-          }}
-        >
-          Clear
-        </Button>
+        {!stored && (
+          <Button
+            variant="ghost"
+            className="md:mr-auto"
+            onClick={() => {
+              onApply("");
+              onDone();
+            }}
+          >
+            Clear
+          </Button>
+        )}
         <DialogClose asChild>
           <Button>Cancel</Button>
         </DialogClose>
         <Button variant="primary" type="submit">
-          Apply filters
+          {stored?.submitLabel ?? "Apply filters"}
         </Button>
       </DialogFooter>
     </form>

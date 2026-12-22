@@ -27,6 +27,7 @@ const messages: Record<string, string> = {
   UNAUTHORIZED: "Your session has ended. Sign in again to continue.",
   FORBIDDEN: "You do not have permission to do this.",
   NOT_FOUND: "This item is no longer available. The list has been refreshed.",
+  MODEL_INVALID: "Check the highlighted rules and bands and try again.",
   WORKSPACE_LIMIT: `You already own the maximum of ${ownedWorkspaceCap} workspaces.`,
   IDEMPOTENCY_CONFLICT: "This request was already used. Refresh the page and try again.",
   VERSION_CONFLICT: "Someone changed these settings while you were editing. The latest values are shown.",

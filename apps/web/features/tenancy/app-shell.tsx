@@ -116,6 +116,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/teams", label: "Teams" },
           { href: "/pipelines", label: "Pipelines" },
           { href: "/customization", label: "Customization", permission: ["customization.manage", "tags.manage"] },
+          { href: "/scoring", label: "Lead scoring", permission: "scoring.manage" },
           { href: "/integrations", label: "Integrations", permission: "integrations.read", record: "Connection", also: { href: "/forms", record: "Web form" } },
           { href: "/api-keys", label: "API keys", permission: "integrations.manage" },
           { href: "/inboxes", label: "Inboxes", permission: "inboxes.manage" },

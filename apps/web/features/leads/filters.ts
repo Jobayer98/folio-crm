@@ -2,7 +2,7 @@ import { optionKey } from "@folio/contracts/customization";
 import { leadStatuses } from "@folio/contracts/leads";
 import { ownerConditions, quickFilter, type FilterLeaf } from "../analytics/public";
 import { builtInView, isCustomSort, readColumns, writeColumns, type ListState } from "../customization/public";
-import { pageSizes, type LeadFilters, type LeadSource, type LeadStatus, type PageSize } from "./api";
+import { pageSizes, sortedByQuery, type LeadFilters, type LeadSource, type LeadStatus, type PageSize } from "./api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,7 +42,7 @@ export function readFilters(params: URLSearchParams): LeadFilters {
     owner: owner === "unassigned" || UUID.test(owner) ? owner.toLowerCase() : "",
     source: optionKey.safeParse(params.get("source")).success ? (params.get("source") as LeadSource) : "",
     archived: pick(params.get("archived"), ["false", "true", "all"] as const, "false"),
-    sort: isCustomSort(params.get("sort") ?? "") ? (params.get("sort") as LeadFilters["sort"]) : pick(params.get("sort"), ["createdAt", "updatedAt", "name"] as const, "createdAt"),
+    sort: isCustomSort(params.get("sort") ?? "") ? (params.get("sort") as LeadFilters["sort"]) : pick(params.get("sort"), ["createdAt", "updatedAt", "name", "score"] as const, "createdAt"),
     direction: pick(params.get("direction"), ["asc", "desc"] as const, "desc"),
     limit: (pageSizes as readonly number[]).includes(Number(params.get("limit"))) ? (Number(params.get("limit")) as PageSize) : 20,
     page: /^[1-9][0-9]{0,4}$/.test(params.get("page") ?? "") ? Math.min(Number(params.get("page")), 10000) : 1,
@@ -76,9 +76,9 @@ export function quickConditions({ status, owner, source }: LeadFilters): FilterL
   return conditions;
 }
 
-/** What the list asks for: a list sorted by a custom field goes through the query operation, its quick filters as one filter. */
+/** What the list asks for: a list sorted by a custom field or by score goes through the query operation, its quick filters as one filter. */
 export const fetchFilters = (filters: LeadFilters): LeadFilters =>
-  isCustomSort(filters.sort) && !filters.filter ? { ...filters, filter: quickFilter(quickConditions(filters)) } : filters;
+  sortedByQuery(filters.sort) && !filters.filter ? { ...filters, filter: quickFilter(quickConditions(filters)) } : filters;
 
 
 /** The list as a saved view keeps it, quick filters as conditions: the default order (newest first) is no sort, and "name" sorts by last name. */
@@ -92,7 +92,7 @@ export function listState(filters: LeadFilters): ListState {
 export function filtersOf(state: ListState, viewId: string, limit: LeadFilters["limit"]): LeadFilters {
   const field = state.sort?.field;
   const sort: LeadFilters["sort"] | null =
-    field === "lastName" || field === "firstName" ? "name" : field === "createdAt" || field === "updatedAt" ? field : field && isCustomSort(field) ? field : null;
+    field === "lastName" || field === "firstName" ? "name" : field === "createdAt" || field === "updatedAt" || field === "score" ? field : field && isCustomSort(field) ? field : null;
   return {
     ...defaultFilters,
     limit,

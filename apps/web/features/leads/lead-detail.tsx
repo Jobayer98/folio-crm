@@ -26,7 +26,8 @@ import { ArchivedCustomFieldFacts, CustomFieldFacts, TagFacts, usePickList } fro
 import { statusLabel, statusTone } from "./labels";
 import { ConvertLeadDialog } from "./convert-dialog";
 import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
-import { useLead, useLeadCommand } from "./queries";
+import { useLead, useLeadCommand, useScoring } from "./queries";
+import { ScoreButton } from "./score-badge";
 import { ButtonSkeleton, FactsSkeleton, RecordHeaderSkeleton } from "../../components/shared/skeletons";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -43,6 +44,7 @@ export function LeadDetail({ arrival, emails }: { arrival?: ReactNode; emails?: 
   const { leadId } = useParams<{ leadId: string }>();
   const lead = useLead(workspaceId, leadId);
   const sources = usePickList(workspaceId, "LEAD_SOURCE");
+  const bands = useScoring(workspaceId).data?.models.find((model) => model.status === "ACTIVE")?.bands;
   // Requested with the record, not after it, so the page fills in one step.
   useTimeline(workspaceId, { type: "lead", id: leadId });
   useRecordTitle(lead.data ? leadName(lead.data) : undefined);
@@ -173,6 +175,12 @@ export function LeadDetail({ arrival, emails }: { arrival?: ReactNode; emails?: 
               <Badge>Unassigned</Badge>
             )}
             {data.archivedAt && <Badge tone="warning">Archived</Badge>}
+            {bands && (
+              <span className="inline-flex items-center gap-2">
+                <span aria-hidden="true">Score</span>
+                <ScoreButton lead={data} bands={bands} />
+              </span>
+            )}
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">

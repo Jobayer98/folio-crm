@@ -50,7 +50,8 @@ import {
 import { statusLabel, statusTone, statuses } from "./labels";
 import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
 import { LeadFormDialog } from "./lead-form";
-import { useLeadPage } from "./queries";
+import { useLeadPage, useScoring } from "./queries";
+import { ScoreButton } from "./score-badge";
 
 const actionLabel: Record<LeadAction, string> = {
   edit: "Edit",
@@ -86,6 +87,8 @@ export function LeadsList() {
   const state = useMemo(() => listState(filters), [filters]);
   const views = useListViews(workspaceId, "LEAD", filters.savedView, state);
   const page = useLeadPage(workspaceId, filters, views.cleanId);
+  // The score shows once the workspace scores its leads. Without an answer the list is complete except for that column.
+  const bands = useScoring(workspaceId).data?.models.find((model) => model.status === "ACTIVE")?.bands;
   const [creating, setCreating] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const dismiss = useCallback(() => setToast(null), []);
@@ -137,12 +140,14 @@ export function LeadsList() {
   const ownerLabel = (lead: Lead) =>
     lead.ownerName ? `${lead.ownerName}${lead.ownerMembershipId === me?.membershipId ? " (you)" : ""}` : null;
 
-  const sortHeader = (sort: LeadFilters["sort"], label: string) => {
+  // With the score shown, the table has no room for the date next to the sidebar on a tablet.
+  const createdClass = bands ? "max-lg:hidden" : undefined;
+  const sortHeader = (sort: LeadFilters["sort"], label: string, className?: string) => {
     const active = filters.sort === sort;
     return (
       <th
         scope="col"
-        className="px-4 py-2.5 font-medium"
+        className={cn("px-4 py-2.5 font-medium", className)}
         aria-sort={active ? (filters.direction === "asc" ? "ascending" : "descending") : undefined}
       >
         <button
@@ -382,7 +387,8 @@ export function LeadsList() {
                   <th scope="col" className="px-4 py-2.5 font-medium">
                     Owner
                   </th>
-                  {sortHeader("createdAt", "Created")}
+                  {bands && sortHeader("score", "Score")}
+                  {sortHeader("createdAt", "Created", createdClass)}
                   {custom.columns.map((field) =>
                     custom.sortable(field) ? (
                       <Fragment key={field.id}>{sortHeader(customSort(field.key), field.label)}</Fragment>
@@ -416,7 +422,12 @@ export function LeadsList() {
                     </td>
                     <td className="hidden px-4 py-3 text-ink-muted lg:table-cell">{sources.label(lead.source) ?? "—"}</td>
                     <td className="max-w-56 px-4 py-3 [overflow-wrap:anywhere]"><OwnerName name={ownerLabel(lead)} /></td>
-                    <td className="px-4 py-3 whitespace-nowrap text-ink-muted">{dateFormat.format(new Date(lead.createdAt))}</td>
+                    {bands && (
+                      <td className="px-4 py-2 whitespace-nowrap">
+                        <ScoreButton lead={lead} bands={bands} />
+                      </td>
+                    )}
+                    <td className={cn("px-4 py-3 whitespace-nowrap text-ink-muted", createdClass)}>{dateFormat.format(new Date(lead.createdAt))}</td>
                     <CustomTableCells columns={custom.columns} values={lead.customFields} currency={custom.currency} />
                     <td className="px-2 py-2">{rowMenu(lead)}</td>
                   </tr>
@@ -441,6 +452,12 @@ export function LeadsList() {
                     {lead.archivedAt && <Badge tone="warning">Archived</Badge>}
                     <span className="[overflow-wrap:anywhere]">{ownerLabel(lead) ?? "Unassigned"}</span>
                   </span>
+                  {bands && (
+                    <span className="flex items-center gap-2 text-sm text-ink-muted">
+                      <span aria-hidden="true">Score</span>
+                      <ScoreButton lead={lead} bands={bands} />
+                    </span>
+                  )}
                   <CustomRowFacts columns={custom.columns} values={lead.customFields} currency={custom.currency} />
                 </div>
                 {rowMenu(lead)}

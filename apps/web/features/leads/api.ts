@@ -26,7 +26,7 @@ export interface LeadFilters {
   filter: string;
   archived: "false" | "true" | "all";
   /** A built-in sort, or `custom.<key>` for one of the workspace's own fields. */
-  sort: "createdAt" | "updatedAt" | "name" | CustomSort;
+  sort: "createdAt" | "updatedAt" | "name" | "score" | CustomSort;
   direction: "asc" | "desc";
   limit: PageSize;
   /** 1-based page number. */
@@ -40,12 +40,15 @@ export interface LeadFilters {
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/leads`;
 const one = (workspaceId: string, leadId: string) => `${base(workspaceId)}/${leadId}`;
 
+/** Only the query operation sorts by custom fields and by score. */
+export const sortedByQuery = (sort: LeadFilters["sort"]) => sort === "score" || isCustomSort(sort);
+
 /** Leads through the shared workspace transport: CSRF, session restore, standard errors. */
 export const leadsApi = {
   /** With `viewId`, an unchanged saved view: the server applies its filter and sort. */
   list: (workspaceId: string, filters: LeadFilters, signal?: AbortSignal, viewId?: string) => {
-    // Only the query operation sorts by custom fields; the quick filters arrive as `filter` (see `fetchFilters`).
-    if (viewId || filters.filter || isCustomSort(filters.sort)) {
+    // The quick filters arrive as `filter` (see `fetchFilters`).
+    if (viewId || filters.filter || sortedByQuery(filters.sort)) {
       const { filter, q, archived, limit, page, sort, direction } = filters;
       const keys = sort === "name" ? ["firstName", "lastName"] : [sort];
       return queryRecords<LeadPage>(workspaceId, "leads", { filter, q, archived, limit, page, sort: keys.map((field) => ({ field, direction })), viewId }, signal);
@@ -100,3 +103,22 @@ export const leadHints = (workspaceId: string, input: PersonHintInput, signal?: 
   request<Schema["LeadDuplicatesResponse"]>(`${base(workspaceId)}/duplicates?${personHintParams(input)}`, { signal }).then(
     (r) => r.data,
   );
+
+export type ScoringModel = Schema["ScoringModel"];
+export type ScoringModelState = Schema["ScoringModelState"];
+export type ScoringModelInput = Pick<Schema["SaveScoringModelInput"], "rules" | "bands">;
+export type LeadScore = Schema["LeadScore"];
+
+const scoring = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/scoring-model`;
+
+export const scoringApi = {
+  get: (workspaceId: string, signal?: AbortSignal) => request<Schema["ScoringModelStateResponse"]>(scoring(workspaceId), { signal }).then((r) => r.data),
+  versions: (workspaceId: string, before: number | undefined, signal?: AbortSignal) =>
+    request<Schema["ScoringModelVersionListResponse"]>(`${scoring(workspaceId)}/versions?limit=10${before ? `&before=${before}` : ""}`, { signal }),
+  save: (workspaceId: string, expectedVersion: number, model: ScoringModelInput) =>
+    request<Schema["ScoringModelResponse"]>(`${scoring(workspaceId)}/versions`, { method: "POST", body: { expectedVersion, ...model } }).then((r) => r.data),
+  activate: (workspaceId: string, version: number) =>
+    request<Schema["ScoringModelResponse"]>(`${scoring(workspaceId)}/versions/${version}/activate`, { method: "POST" }).then((r) => r.data),
+  test: (workspaceId: string, leadId: string, model: ScoringModelInput) =>
+    request<Schema["LeadScoreResponse"]>(`${scoring(workspaceId)}/test`, { method: "POST", body: { ...model, leadId } }).then((r) => r.data),
+};
