@@ -67,7 +67,8 @@ export class SendRefused extends Error {}
 
 /** Sending from a mailbox. Called outside any transaction. Throws `GrantRefused`, `ProviderUnavailable` or `SendRefused`. */
 export interface OutboundSend {
-  send(accessToken: string, mail: OutboundMail): Promise<{ externalId: string; threadId?: string | undefined }>;
+  /** `externalId` is left out when the provider does not say it: the copy in Sent brings it with a later sync. */
+  send(accessToken: string, mail: OutboundMail): Promise<{ externalId?: string | undefined; threadId?: string | undefined }>;
 }
 
 /** A mailbox provider's adapter, registered by its module next to its Integrations provider of the same code. */

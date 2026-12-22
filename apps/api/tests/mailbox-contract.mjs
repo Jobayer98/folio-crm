@@ -101,6 +101,7 @@ export async function mailboxContract(t, { adapter, provider }) {
   });
 
   await t.test("a message keeps who, when, its thread and its text; names are decoded", async () => {
+    // A minute old by the time it shows: providers do not show mail the moment it arrives.
     const at = Date.now() - 60_000;
     const id = provider.add({
       at,

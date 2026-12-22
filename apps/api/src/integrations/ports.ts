@@ -48,6 +48,8 @@ export interface WebhookVerifier {
   verify(raw: Buffer, headers: ReceivedHeaders, secrets: readonly Buffer[]): boolean | Promise<boolean>;
   /** Answers the provider's subscription check, or null when the request is not one. */
   handshake?(query: Readonly<Record<string, string>>, verifyToken: string): string | null;
+  /** For a provider that checks a new address with an empty POST: the text to answer, or null when it is not one. */
+  validate?(query: Readonly<Record<string, string>>): string | null;
 }
 
 export interface DeliveryParser {

@@ -353,16 +353,18 @@ export class Sending implements OnModuleInit {
     });
   }
 
-  private async sent(workspaceId: string, messageId: string, result: { externalId: string; threadId?: string | undefined }) {
+  private async sent(workspaceId: string, messageId: string, result: { externalId?: string | undefined; threadId?: string | undefined }) {
     await this.database.run({ workspaceId }, async (tx) => {
       const where = and(eq(messages.workspaceId, workspaceId), eq(messages.id, messageId));
       const [message] = await tx.select().from(messages).where(where).for("update");
       if (!message) return;
       // A provider that replaces the Message-ID lets a sync store the sent copy first: the message Folio wrote stays.
-      await tx
-        .delete(messages)
-        .where(and(eq(messages.workspaceId, workspaceId), eq(messages.channelAccountId, message.channelAccountId), eq(messages.externalMessageId, result.externalId), ne(messages.id, messageId)));
-      await tx.update(messages).set({ externalMessageId: result.externalId }).where(where);
+      if (result.externalId) {
+        await tx
+          .delete(messages)
+          .where(and(eq(messages.workspaceId, workspaceId), eq(messages.channelAccountId, message.channelAccountId), eq(messages.externalMessageId, result.externalId), ne(messages.id, messageId)));
+        await tx.update(messages).set({ externalMessageId: result.externalId }).where(where);
+      }
       if (result.threadId) {
         await tx
           .update(conversations)

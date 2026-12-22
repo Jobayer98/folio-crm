@@ -91,6 +91,8 @@ export class Deliveries implements OnModuleInit {
         },
         verify: async (target, req, raw) => {
           const found = this.providers.usable(target.id);
+          // An address check carries no body and stores nothing; anything with a body must prove itself.
+          if (raw.length === 0) return this.validation(target.id, req) !== null;
           const secret = found?.descriptor.webhookSecretVar ? process.env[found.descriptor.webhookSecretVar] : undefined;
           return Boolean(secret && (await found?.adapter.verifier?.verify(raw, req.headers, [Buffer.from(secret)])));
         },
@@ -144,6 +146,12 @@ export class Deliveries implements OnModuleInit {
       const stored = await this.ledger.receive({ workspaceId: null, source, targetId: null, externalId: notice.externalObjectId, body });
       if (stored.deliveryId) await this.ledger.rejectUnresolved(stored.deliveryId, "ROUTE_NOT_FOUND");
     }
+  }
+
+  /** The answer to a provider that checks its address with an empty POST, or null when the request is not that. */
+  validation(provider: string, req: Request): string | null {
+    const query = Object.fromEntries(Object.entries(req.query).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+    return this.providers.usable(provider)?.adapter.verifier?.validate?.(query) ?? null;
   }
 
   /** The provider's subscription check, answered only for an enabled per-provider intake. */
