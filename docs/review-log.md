@@ -4502,3 +4502,52 @@ Security:
 - Grants come from an allow-list, checked on create, edit, delete and assignment. Only Owners and Admins manage roles, and nobody gives themself a custom role.
 - Grants are read per request and never cached; a custom role without grants holds nothing.
 - RLS on both tables. TM-113 is verified by AC-TEN-064 and AC-TEN-072.
+
+### 2026-12-22 · M16-C05 Record sharing (D170)
+
+Baseline: 508a92a. Criteria: AC-TEN-066, 067, 068, 070 (TC-TEN-014, TC-TEN-015).
+
+What changed:
+- Database: `record_shares` with RLS; one grantee (member or team), access `READ` or `EDIT`; team shares cascade with the team (migration `0053_record_shares`).
+- Tenancy:
+  - `recordScope` adds the actor's member and team shares to the `*.read` and `*.update` scopes of leads, contacts, companies and deals. `condition(owner, id)` and `allows(owner, id)` count shares only when given the record's ID.
+  - Shares API: `listRecordShares`, `shareRecord`, `revokeRecordShare` at `/shares/{entity}/{recordId}`; `records.share` (Owner, Admin, Manager; grantable).
+  - `recordShareEnded` and the `share` participant kind; deactivation ends a member's received and created shares.
+- Owners (Customers, Leads, Sales): register share participants; end shares on archive, owner change, lead assignment, conversion, bulk reassignment and merge (the loser). A command the role scope does not reach, on a record the caller can open, is 403, not 404.
+- Contract: the three operations, `RecordShare`, `ShareRecordInput`, path parameters `ShareEntity`, `RecordId`, `ShareId`.
+- Web: "Share…" in the record header menu of leads, contacts, companies and deals; the share dialog (add a member or team, Can view or Can edit, list, end a share; loading, empty and error states).
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/tenancy-shares.test.mjs` | 10/10 |
+| `node --test apps/api/tests/tenancy-shares-browser.test.mjs` | 5/5 |
+| All non-browser API tests (concurrency 4) | 733/739. The same three files as at M16-C04: `data-transfer-commit`, `security` `updateOption` 404 (known since M15-C01), `mail` AC-PLT-024 |
+| Tenancy, merge, conversion, leads, contacts and deals browser suites | 25/25 after the fixes below |
+| `packages/database` foundation | 4/4 |
+| `pnpm typecheck`, `pnpm lint` | pass, clean |
+| `pnpm architecture:check` | 7/7 |
+| `pnpm api:lint`, `api:check` | valid; bundle reproduced |
+| `pnpm docs:check` | no problems |
+
+Tests changed: `tenancy-permissions` (`records.share`, 35 routes); `security` (the `{entity}` path value is now a valid kind, so the body checks are reached; stricter).
+
+Found and fixed during verification:
+- "Share…" first in the contact and company menus broke keyboard Merge; it now sits above Archive.
+- After a share, access returns to "Can view", so the next share is never wider by accident.
+
+Seen in screenshots: the dialog with a member and a team share at 1440 px; the dialog at 390 px with a long list and no sideways scroll.
+
+Not verified:
+- Purge of `record_shares` with the workspace: M11-C02.
+- Shares on the lead, contact and deal pages in the browser: the same dialog, tested on the company page only.
+
+Manual test steps:
+1. As a Manager, open a company of a team member → More actions → Share… → choose a Rep, Can edit → Share. Expected: "Shared with …", the row with "Can edit".
+2. Sign in as that Rep. Expected: the company opens and saves edits; no Share or Archive action.
+3. Archive the company as the Owner, restore it. Expected: the Rep no longer sees it.
+
+Security:
+- Shares widen read and edit only; archive, reassign, convert, merge and share check the role (TM-115).
+- Every end condition is tested, including team deletion and the sharer leaving (TM-198). TM-114 is verified by TC-TEN-014.
+- RLS on `record_shares`; another workspace's rows are invisible and cannot be inserted.

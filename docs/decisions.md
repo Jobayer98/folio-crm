@@ -2844,3 +2844,19 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 9. **Erasure** of `custom_roles` and `custom_role_grants` comes with the workspace purge in M11-C02, like departments.
 
 **Status.** Accepted.
+
+## D170 · Record sharing: build choices · 2026-12-22
+
+**Context.** M16-C05 builds record shares (BR-TEN-037, BR-TEN-038). The semantics stay `[OPEN]` for the owner; the build takes the restrictive reading wherever there was a choice.
+
+**Choice** (agent, under D84 and D151).
+1. **Path.** `/{workspaceId}/shares/{entity}/{recordId}` and `…/{shareId}`, with `entity` one of `lead`, `contact`, `company`, `deal`. The specified `/{entity}/{recordId}/shares` would clash with the owners' own routes. Any other entity is 404.
+2. **What a share widens.** Only the `*.read` scope (`READ` and `EDIT` shares) and the `*.update` scope (`EDIT` shares) of the four entities: lists, get, search, timeline, export and edits. Reports and the dashboard stay role-only, so a share never changes a figure. Conversion, import matching, merges and lead conditions also stay role-only.
+3. **Refused, not hidden.** A command that the record's role scope does not reach (archive, reassign, convert, merge), on a record the caller can open, returns 403. A record the caller cannot open is still 404.
+4. **Who shares.** `records.share` plus an edit right on the record through the role. The share list needs the same. The sharer, or anyone with `records.share` and that edit right, may end a share. A grantee is an active member other than the caller (400), or a team (404 when missing). Sharing again changes the access in place; the same access changes nothing and writes no audit entry.
+5. **Closed records.** Archived, merged and converted records cannot be shared (409 `RECORD_CLOSED`). A converted lead counts as closed.
+6. **End conditions.** Revoke; archive; merge (the loser only); conversion; a single or bulk owner change; the grantee or the sharer deactivated; team deletion (cascade). A restore does not bring a share back. Purge comes with M11-C02.
+7. **Limit.** 50 shares per record (409 `SHARE_LIMIT`), counted under the record's share lock.
+8. **Web.** "Share…" in the record header menu of leads, contacts, companies and deals, for holders of `records.share`, on open records. The dialog lists shares, adds a member or team with "Can view" or "Can edit" (default "Can view"), and ends shares.
+
+**Status.** Accepted.

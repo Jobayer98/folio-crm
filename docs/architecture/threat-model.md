@@ -259,7 +259,7 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 | ID | STRIDE | Threat | Mitigation | Verified by | Residual |
 |---|---|---|---|---|---|
 | TM-113 | E | An Admin creates or assigns a custom role stronger than their own, or holds Owner-only permissions through it | BR-TEN-035: allow-list, ceiling at create, update and assignment, no self-change, Owner/Admin only | AC-TEN-064, AC-TEN-072 | Medium until M16-C04 is verified |
-| TM-114 | I | A share, department or custom scope leaks records through lists, search, reports, exports or timelines | One scope description per entity and access, one compiler, no role-name branches (BR-TEN-038); permission tests per operation and entity; independent review done (D167) | AC-TEN-067, AC-TEN-068, AC-TEN-073 | Medium until M16-C05 is verified |
+| TM-114 | I | A share, department or custom scope leaks records through lists, search, reports, exports or timelines | One scope description per entity and access, one compiler, no role-name branches (BR-TEN-038); permission tests per operation and entity; independent review done (D167) | AC-TEN-067, AC-TEN-068, AC-TEN-073 | Low: verified by TC-TEN-014 (D170) |
 | TM-115 | E | A share is used to archive, reassign or re-share | Shares carry only read and edit; those commands check the role, not the share | AC-TEN-066 | Low |
 | TM-116 | T | Bulk reassignment moves records outside the actor's scope or to an ineligible member | Target and records checked per batch against the actor's scope | AC-TEN-058 | Low |
 | TM-117 | D | A reassignment of a large book blocks other work | Batches of 200 on their own queue; one job per source member | AC-TEN-060 | Low |
