@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, foreignKey, integer, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { workspaceMemberships, workspaces } from "./tenancy.js";
+import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { teams, workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Customization-owned tables (Customization §F). Row-level security and the seed of existing workspaces live in the
 // hand-written parts of 0041_option_sets.sql and 0042_custom_fields.sql.
@@ -160,6 +160,82 @@ export const tags = pgTable(
     check("tags_name", sql`char_length(${t.name}) between 1 and 40 and ${t.name} !~ '^[[:space:]]|[[:space:]]$' and ${t.name} !~ '[[:cntrl:]]'`),
     check("tags_color", sql`${t.color} in (${list(tagColors)})`),
     check("tags_version", sql`${t.version} >= 1`),
+  ],
+);
+
+export const viewVisibilities = ["PRIVATE", "TEAM", "WORKSPACE"] as const;
+
+/**
+ * A saved list view (BR-CFG-010): a filter tree, columns and one sort, stored as data and checked again whenever it is
+ * used. A team view goes with its team.
+ */
+export const savedViews = pgTable(
+  "saved_views",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    entity: text("entity", { enum: customFieldEntities }).notNull(),
+    name: text("name").notNull(),
+    filter: jsonb("filter"),
+    columns: jsonb("columns").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    sort: jsonb("sort").$type<{ field: string; direction: "asc" | "desc" } | null>(),
+    visibility: text("visibility", { enum: viewVisibilities }).notNull(),
+    teamId: uuid("team_id"),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [
+    unique("saved_views_tenant_key").on(t.workspaceId, t.id),
+    uniqueIndex("saved_views_name").on(t.workspaceId, t.createdByMembershipId, t.entity, sql`lower(${t.name})`),
+    index("saved_views_entity").on(t.workspaceId, t.entity),
+    foreignKey({
+      name: "saved_views_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "saved_views_team_fk",
+      columns: [t.workspaceId, t.teamId],
+      foreignColumns: [teams.workspaceId, teams.id],
+    }).onDelete("cascade"),
+    check("saved_views_name", sql`char_length(${t.name}) between 1 and 60 and ${t.name} !~ '^[[:space:]]|[[:space:]]$' and ${t.name} !~ '[[:cntrl:]]'`),
+    check("saved_views_entity", sql`${t.entity} in (${list(customFieldEntities)})`),
+    check("saved_views_visibility", sql`${t.visibility} in (${list(viewVisibilities)})`),
+    check("saved_views_team", sql`(${t.visibility} = 'TEAM') = (${t.teamId} is not null)`),
+    check("saved_views_filter", sql`${t.filter} is null or (jsonb_typeof(${t.filter}) = 'object' and octet_length(${t.filter}::text) <= 16384)`),
+    check("saved_views_columns", sql`jsonb_typeof(${t.columns}) = 'array' and jsonb_array_length(${t.columns}) <= 20`),
+    check("saved_views_sort", sql`${t.sort} is null or jsonb_typeof(${t.sort}) = 'object'`),
+    check("saved_views_version", sql`${t.version} >= 1`),
+  ],
+);
+
+/** Each member's default view per entity (BR-CFG-012); it goes when the view is deleted. */
+export const memberViewDefaults = pgTable(
+  "member_view_defaults",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    membershipId: uuid("membership_id").notNull(),
+    entity: text("entity", { enum: customFieldEntities }).notNull(),
+    savedViewId: uuid("saved_view_id").notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "member_view_defaults_pk", columns: [t.workspaceId, t.membershipId, t.entity] }),
+    foreignKey({
+      name: "member_view_defaults_membership_fk",
+      columns: [t.workspaceId, t.membershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "member_view_defaults_view_fk",
+      columns: [t.workspaceId, t.savedViewId],
+      foreignColumns: [savedViews.workspaceId, savedViews.id],
+    }).onDelete("cascade"),
+    index("member_view_defaults_view").on(t.workspaceId, t.savedViewId),
   ],
 );
 
