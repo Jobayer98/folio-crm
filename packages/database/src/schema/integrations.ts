@@ -241,3 +241,43 @@ export const integrationSyncRuns = pgTable(
     index("integration_sync_runs_connection").on(t.workspaceId, t.connectionId, t.createdAt),
   ],
 );
+
+/**
+ * Keys for the public API. Only the hash of a key's secret is kept; the prefix finds the key and is shown in lists.
+ * It is unique across workspaces, because a request carries no workspace until its key is found.
+ */
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    prefix: text("prefix").notNull(),
+    secretHash: bytea("secret_hash").notNull(),
+    ceiling: text("ceiling").array().notNull(),
+    visibility: text("visibility").$type<"NONE" | "WORKSPACE">().notNull(),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    expiresAt: instant("expires_at").notNull(),
+    lastUsedAt: instant("last_used_at"),
+    revokedAt: instant("revoked_at"),
+  },
+  (t) => [
+    foreignKey({
+      name: "api_keys_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("api_keys_name", textBounds(t.name, 100)),
+    check("api_keys_prefix", sql`${t.prefix} ~ '^[A-Za-z0-9]{8}$'`),
+    check("api_keys_secret_hash", sql`octet_length(${t.secretHash}) = 32`),
+    check("api_keys_ceiling", sql`cardinality(${t.ceiling}) >= 1`),
+    check("api_keys_visibility", sql`${t.visibility} in ('NONE', 'WORKSPACE')`),
+    // BR-INT-013: at most a year; the spare day covers a change of clocks.
+    check("api_keys_lifetime", sql`${t.expiresAt} > ${t.createdAt} and ${t.expiresAt} <= ${t.createdAt} + interval '366 days'`),
+    uniqueIndex("api_keys_prefix_key").on(t.prefix),
+    index("api_keys_list").on(t.workspaceId, t.createdAt, t.id),
+  ],
+);
