@@ -4411,3 +4411,44 @@ Hardening adopted: composite FKs and cascade rules listed in the spec's Database
 Docs changed: Tenancy spec and criteria, the threat model, the implementation plan, the traceability matrix, D167. `pnpm docs:check`: no problems.
 
 Not examined by the reviewer: the web app, M17+ modules, erasure for the new tables (M11-C02).
+
+### 2026-12-22 · M16-C03 Departments and one scope API in every module (D167, D168)
+
+Baseline: 2ff1f08. Criteria: AC-TEN-074, AC-TEN-075 (TC-TEN-012).
+
+What changed:
+- Database: `departments` table with RLS, composite FKs for the head and `teams.department_id` (migration `0051_departments`).
+- Tenancy: `recordScope(actor, permission)`, `memberScope`, `reportScope` and `departmentMembers` in `scope.ts`. Opaque `RecordScope` and `MemberScope` are exported as types only. `can(member)`, `roleCan`, `isAdministrator`, and the `departments.manage` permission (Owner and Admin).
+- Departments API: `listDepartments` (`teams.read`); `createDepartment`, `updateDepartment` and `deleteDepartment` (`departments.manage`); audit `department.created`/`.updated`/`.deleted`.
+- Every module (Customers, Leads, Sales, Engagement, Customization, Data transfer) takes its owner conditions and assignee checks from the scope API. Each operation uses the permission it needs: archive, reassign and convert each have their own scope. No role-name branch is left outside Tenancy, and `pnpm architecture:check` refuses new ones.
+- Exports re-read the member before each page; losing `data.export` fails the job with `EXPORTER_INACTIVE`.
+- Web: a Departments section in Settings → Teams with list, create, edit (name, head, teams) and delete. Teams already in another department are shown but disabled. It has loading, empty, error and refresh-failure states, and is read-only without `departments.manage`.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/tenancy-departments.test.mjs` | 9/9 |
+| `node --test apps/api/tests/tenancy-departments-browser.test.mjs` | 5/5 |
+| All non-browser API tests (concurrency 4; `resilience` and `zz-repro-stop` left out as pre-existing local changes) | 707/713. Failures: `data-transfer-commit` concurrent resume (13/13 when run alone, a load race); `security` `updateOption` 404 vs 400 (known since M15-C01); `mail` AC-PLT-024 (the worker reports `SECRET_KEYS` before `WEB_ORIGIN`; Platform config is not touched in this chore) |
+| Browser suites for touched modules (18 files, concurrency 2) | 83/85. `customers-merge-browser` 6/6 when run alone |
+| `packages/database` foundation | 4/4 |
+| `pnpm typecheck`, `pnpm lint` | pass, clean |
+| `pnpm architecture:check` | 7/7 |
+| `pnpm api:lint`, `api:check`, `api:diff HEAD` | valid; bundle reproduced; no breaking changes |
+| `pnpm docs:check` | no problems |
+
+Tests changed with the same strictness: `tenancy-permissions` (27 routes, `can({role})`), `principal` (scope objects, an outside-ceiling case), `teams-invitations` (reach derived from `recordScope`).
+
+Seen in screenshots: the create dialog at 1440 px (name, head, team checkboxes, a disabled team with "In Care"); a Rep's read-only list at 390 px; the Owner's view at 390 px with no sideways scroll.
+
+Not verified:
+- Custom roles with `TEAM` and `DEPARTMENT` scopes: M16-C04.
+- Erasure of `departments`: M11-C02 (D168).
+
+Manual test steps:
+1. Settings → Teams as an Owner → Create department, name "Sales", head, two teams. Expected: the toast, and the row with "2 teams · Head: …" and team badges.
+2. Create another department. Expected: the teams already in Sales are disabled with "In Sales".
+3. Delete Sales. Expected: "This department still has teams…". Clear its teams in Edit, then delete. Expected: it is deleted.
+4. Sign in as a Rep. Expected: the list without Create or actions.
+
+Security: department writes need `departments.manage`; RLS on `departments`; the head grants nothing. Scopes cannot be built outside Tenancy. A permission a role lacks reaches no records.

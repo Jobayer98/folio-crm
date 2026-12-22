@@ -2806,3 +2806,18 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **`[OPEN]` for the owner.** The grantable allow-list, the department head granting nothing, and the share semantics: what a share exposes, and reassignment ending shares. M16-C05 still waits on the owner's confirmation of the share semantics.
 
 **Status.** Accepted for the build. Each `[OPEN]` item is reversible by widening a rule.
+
+## D168 · Departments and the scope API: build choices · 2026-12-22
+
+**Context.** M16-C03 builds departments (BR-TEN-034) and the scope API of D167 in every module. Some details were left to the build.
+
+**Choice** (agent, under D84 and D151).
+1. **Scope keyed by permission.** `recordScope(actor, permission)` takes the permission the operation needs (`deals.read`, `contacts.update`, `companies.reassign`), not an entity and `READ`/`EDIT`. Each operation already names its permission, so archive, reassign and convert get their own scope with no mapping table. A role without the permission reaches nothing, not even its own records.
+2. **Opaque scopes.** `RecordScope` and `MemberScope` are Tenancy classes, exported to other modules as types only. Modules call `condition(ownerColumn)` and `allows(id)`. They cannot build or read an owner list (`pnpm architecture:check`).
+3. **A team moves in two steps.** A team is in at most one department. Adding a team that is already elsewhere is 409 `TEAM_IN_DEPARTMENT`; the user removes it there first. The web shows such a team, disabled, with "In <department>".
+4. **Delete needs no version.** Deleting a department is refused with 409 `DEPARTMENT_HAS_TEAMS` while it has teams, so a stale view cannot drop teams. Edits carry `expectedVersion`, and `teamIds` is the whole set.
+5. **Head.** The response carries `headMembershipId` and `headName` (both nullable). A head who left stays until changed.
+6. **Exports re-read the member before each page** (SEC-08). A member who lost `data.export` or left fails the job with `EXPORTER_INACTIVE`.
+7. **Erasure** of `departments` comes with the workspace purge rows in M11-C02, like the other W1 tables.
+
+**Status.** Accepted.
