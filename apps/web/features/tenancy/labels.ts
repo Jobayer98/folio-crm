@@ -79,6 +79,16 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
     ],
   },
   {
+    area: "Conversations",
+    permissions: [
+      ["conversations.read", "See conversations"],
+      ["conversations.reply", "Reply and send emails"],
+      ["mailbox.connect", "Connect their own mailbox"],
+      ["inboxes.manage", "Manage inboxes and shared mailboxes"],
+      ["templates.manage", "Manage shared email templates"],
+    ],
+  },
+  {
     area: "Data",
     permissions: [
       ["data.import", "Import CSV files"],

@@ -4,6 +4,7 @@ export { requestErasureCompletionMail } from "./erasure.js";
 export { DeliveryAddresses } from "./delivery.js";
 export {
   MemberDirectory,
+  activeMembershipIds,
   assertActiveMember, membersWithPermission,
   isActiveMember,
   memberActor,
@@ -40,3 +41,4 @@ export {
 export { memberScope, recordScope, reportScope, teamNames, teamsOf, type MemberScope, type RecordScope } from "./scope.js";
 export { REASSIGN_BATCH, ReassignParticipants, reassignOrder, type ReassignBatch, type ReassignEntity, type ReassignParticipant } from "./reassign.js";
 export { ShareParticipants, recordShareEnded, type ShareParticipant, type ShareableRecord } from "./shares.js";
+export { membershipDeactivatedEvent, type MembershipDeactivatedPayloadV1 } from "./events.js";

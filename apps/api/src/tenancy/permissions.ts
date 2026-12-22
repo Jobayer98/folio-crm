@@ -85,6 +85,12 @@ const matrix = {
   "views.share": NOT_REP,
   "data.import": NOT_REP,
   "data.export": NOT_REP,
+  // Conversations (BR-COM-017): what a member sees comes from the conversation scope; replying is never delegable
+  "conversations.read": ALL,
+  "conversations.reply": ALL,
+  "mailbox.connect": ALL,
+  "inboxes.manage": OWNER_ADMIN,
+  "templates.manage": NOT_REP,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;

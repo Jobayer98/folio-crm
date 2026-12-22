@@ -69,6 +69,11 @@ const expected = {
   "data.import": notRep,
   "data.export": notRep,
   "records.share": notRep,
+  "conversations.read": all,
+  "conversations.reply": all,
+  "mailbox.connect": all,
+  "inboxes.manage": ownerAdmin,
+  "templates.manage": notRep,
 };
 
 // TC-TEN-001 Role matrix. Covers AC-TEN-013, AC-TEN-016 (each role's permission list equals its column) and the

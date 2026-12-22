@@ -324,6 +324,10 @@ export const grantablePermissions = [
   { permission: "data.import", scoped: false },
   { permission: "data.export", scoped: false },
   { permission: "records.share", scoped: false },
+  { permission: "conversations.read", scoped: false },
+  { permission: "conversations.reply", scoped: false },
+  { permission: "mailbox.connect", scoped: false },
+  { permission: "templates.manage", scoped: false },
 ] as const;
 export type GrantablePermission = (typeof grantablePermissions)[number]["permission"];
 const scopedPermissions: ReadonlySet<string> = new Set(grantablePermissions.filter((p) => p.scoped).map((p) => p.permission));

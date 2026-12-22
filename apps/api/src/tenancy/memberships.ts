@@ -6,6 +6,7 @@ import { append } from "../audit/public.js";
 import { IdentityDirectory } from "../auth/public.js";
 import { Database, apiError, notFound } from "../platform/public.js";
 import { after, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
+import { membershipDeactivated } from "./events.js";
 import { can } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
 import { assertWithinCeiling } from "./roles.js";
@@ -146,7 +147,10 @@ export class Memberships {
         .returning({ id: memberships.id, userId: memberships.userId, role: memberships.role, customRoleId: memberships.customRoleId, status: memberships.status, version: memberships.version, createdAt: memberships.createdAt });
       if (!updated) throw notFound();
       // BR-TEN-037: a deactivated member's shares end, both those they received and those they made.
-      if (input.status === "DEACTIVATED") await endMemberShares(tx, actor.workspaceId, target.id);
+      if (input.status === "DEACTIVATED") {
+        await endMemberShares(tx, actor.workspaceId, target.id);
+        await membershipDeactivated(tx, { membershipId: target.id, actorMembershipId: actor.membershipId });
+      }
       const row: MembershipRow = {
         ...updated,
         role: updated.role as WorkspaceRole,

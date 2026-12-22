@@ -32,6 +32,16 @@ export interface WorkspaceSettings {
  * deactivated before the caller's transaction commits. Used where a caller reports its own error (Leads conversion:
  * OWNER_INACTIVE, BR-LEA-017).
  */
+/** Which of `ids` are active memberships of the workspace. */
+export async function activeMembershipIds(tx: Transaction, workspaceId: string, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await tx
+    .select({ id: memberships.id })
+    .from(memberships)
+    .where(and(eq(memberships.workspaceId, workspaceId), inArray(memberships.id, [...ids]), eq(memberships.status, "ACTIVE")));
+  return new Set(rows.map((row) => row.id));
+}
+
 export async function isActiveMember(tx: Transaction, actor: Pick<ActorContext, "workspaceId">, membershipId: string): Promise<boolean> {
   const [row] = await tx
     .select({ id: memberships.id })
