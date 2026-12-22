@@ -4895,4 +4895,6 @@ Found and fixed during verification:
 
 Not verified:
 - Search and timeline speed with very many emails. The search column has no usable index under row security (D180 item 4).
-- `loading-states-browser` and `motion-browser`, which hold the owner's uncommitted changes and were not run. Record pages gained a row of tabs.
+- Firefox and Safari.
+
+Run afterwards, with the owner's uncommitted versions: `loading-states-browser` and `motion-browser`, 18/18 with the new row of tabs.
