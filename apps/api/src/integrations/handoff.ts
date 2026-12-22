@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { HANDED_OFF, InboundRejected, type InboundDelivery, type Participants, type Transaction, defineKind, outbox } from "../platform/public.js";
 
 /** What a connection is for; a consumer registers for one (`lead-source`, later `mailbox`). */
-export type ConnectionCapability = "lead-source";
+export type ConnectionCapability = "lead-source" | "mailbox";
 
 /** One per verified delivery, for the capability's consumer (Integrations §H). */
 export const deliveryReceived = { type: "integrations.delivery-received", version: 1 } as const;

@@ -18,6 +18,8 @@ export interface GrantedCredentials {
 export interface ExternalAccount {
   id: string;
   name: string;
+  /** The mailbox's email address; a MAILBOX provider must give it. */
+  address?: string;
 }
 
 /** The provider refused the grant: it was revoked or expired at the provider. The connection needs reauthorizing. */

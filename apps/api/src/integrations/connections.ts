@@ -21,6 +21,7 @@ const columns = {
   id: connections.id,
   provider: connections.provider,
   displayName: connections.displayName,
+  scope: connections.scope,
   status: connections.status,
   statusReason: connections.statusReason,
   externalAccountName: connections.externalAccountName,
@@ -35,6 +36,7 @@ interface Row {
   id: string;
   provider: string;
   displayName: string;
+  scope: "WORKSPACE" | "PERSONAL";
   status: string;
   statusReason: string | null;
   externalAccountName: string | null;
@@ -168,6 +170,7 @@ export class Connections {
       // A provider removed from the code keeps its connections readable under its code.
       providerName: this.providers.find(row.provider)?.name ?? row.provider,
       displayName: row.displayName,
+      scope: row.scope,
       status: row.status,
       statusReason: row.statusReason,
       externalAccountName: row.externalAccountName,
@@ -191,4 +194,31 @@ export async function connectionSummary(tx: Transaction, workspaceId: string, co
     .from(connections)
     .where(and(eq(connections.workspaceId, workspaceId), eq(connections.id, connectionId)));
   return row;
+}
+
+/** Health of some connections, for the module that shows them (Conversations' mailboxes); unknown IDs are left out. */
+export async function connectionStates(tx: Transaction, workspaceId: string, connectionIds: readonly string[]) {
+  if (connectionIds.length === 0) return new Map<string, ConnectionState>();
+  const rows = await tx
+    .select({
+      id: connections.id,
+      provider: connections.provider,
+      status: connections.status,
+      statusReason: connections.statusReason,
+      lastSuccessAt: connections.lastSuccessAt,
+      lastErrorCode: connections.lastErrorCode,
+      version: connections.version,
+    })
+    .from(connections)
+    .where(and(eq(connections.workspaceId, workspaceId), inArray(connections.id, [...connectionIds])));
+  return new Map<string, ConnectionState>(rows.map((row) => [row.id, row]));
+}
+export interface ConnectionState {
+  id: string;
+  provider: string;
+  status: string;
+  statusReason: string | null;
+  lastSuccessAt: Date | null;
+  lastErrorCode: string | null;
+  version: number;
 }

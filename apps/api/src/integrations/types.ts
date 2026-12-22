@@ -28,6 +28,8 @@ export class IntegrationConnection {
   @ApiProperty({ type: String }) provider!: string;
   @ApiProperty({ type: String }) providerName!: string;
   @ApiProperty({ type: String }) displayName!: string;
+  /** PERSONAL: a member's own mailbox, made by `createdBy` (BR-INT-018). */
+  @ApiProperty({ type: String, enum: ["WORKSPACE", "PERSONAL"] }) scope!: "WORKSPACE" | "PERSONAL";
   @ApiProperty({ type: String, enum: statuses }) status!: string;
   @ApiProperty({ type: String, nullable: true }) statusReason!: string | null;
   @ApiProperty({ type: String, nullable: true }) externalAccountName!: string | null;

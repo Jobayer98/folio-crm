@@ -23,7 +23,7 @@ import { ConnectionSubjects } from "./subjects.js";
   controllers: [IntegrationsController, OAuthCallbackController, WebhookIntakeController, ProviderIntakeController],
   providers: [IntegrationProviders, Connections, Credentials, Deliveries, Webhooks, OAuthConnections, AccessTokens, Disconnections, ConnectionPrincipals,
     ConnectionHealth, DeliveryHistory, SyncRuns, IntegrationsErasure, ConnectionSubjects],
-  exports: [IntegrationProviders, Deliveries, AccessTokens, ConnectionPrincipals, ConnectionHealth, SyncRuns],
+  exports: [IntegrationProviders, Deliveries, AccessTokens, ConnectionPrincipals, ConnectionHealth, SyncRuns, OAuthConnections, Disconnections],
 })
 export class IntegrationsModule implements OnModuleInit {
   constructor(@Inject(IntegrationProviders) private readonly providers: IntegrationProviders) {}

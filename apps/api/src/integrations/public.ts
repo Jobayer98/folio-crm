@@ -13,5 +13,9 @@ export type { ProviderDescriptor } from "./registry.js";
 export { ConnectionHealth } from "./health.js";
 export { SyncRuns, type SyncRunEnd, type SyncRunKind, type SyncRunRequester } from "./sync-runs.js";
 // Acquisition checks the connection a capture source belongs to.
-export { connectionSummary } from "./connections.js";
+export { connectionStates, connectionSummary, type ConnectionState } from "./connections.js";
 export { connectionAttentionEvent, type ConnectionAttentionPayloadV1 } from "./events.js";
+// Conversations keeps its mailbox accounts in step with connections, and starts and ends members' own mailboxes.
+export { ConnectionListeners, type ConnectedConnection, type ConnectionListener } from "./listeners.js";
+export { Disconnections } from "./disconnect.js";
+export { OAuthConnections, type ConnectionScope } from "./oauth.js";

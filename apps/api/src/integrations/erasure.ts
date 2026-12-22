@@ -35,8 +35,8 @@ export class IntegrationsErasure implements OnModuleInit {
       name: INTEGRATIONS_ERASURE,
       impl: {
         name: INTEGRATIONS_ERASURE,
-        // Capture sources name connections, so Acquisition's rows go first.
-        after: ["acquisition.workspace"],
+        // Capture sources and mailbox accounts name connections, so their rows go first.
+        after: ["acquisition.workspace", "communication.workspace"],
         prepare: (workspaceId) => this.prepare(workspaceId), purge: (tx, workspaceId, limit) => this.purge(tx, workspaceId, limit) },
     });
   }
