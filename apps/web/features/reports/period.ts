@@ -72,3 +72,6 @@ function unit(value: number, name: string) {
   const shown = value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
   return `${shown} ${name}${shown === 1 ? "" : "s"}`;
 }
+
+/** A share as "28.5%". */
+export const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 1 });

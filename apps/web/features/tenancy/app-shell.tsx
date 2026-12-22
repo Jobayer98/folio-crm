@@ -60,7 +60,7 @@ interface NavItem {
    */
   pages?: ReadonlyArray<{ href: string; label: string; permission?: string | readonly string[]; record?: string; also?: { href: string; record: string } }>;
   /** Permission from the role matrix that the item needs; the server enforces it regardless. */
-  permission?: string;
+  permission?: string | readonly string[];
   /** What one record of the section is called, for the breadcrumb on its detail page ("Contact"). */
   record?: string;
 }
@@ -97,7 +97,7 @@ const navigation: readonly NavGroup[] = [
     items: [
       { href: "/leads", label: "Leads", icon: Inbox, permission: "leads.read", record: "Lead" },
       { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", record: "Deal" },
-      { href: "/reports", label: "Reports", icon: History, permission: "deals.read" },
+      { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read"] },
     ],
   },
   {
@@ -172,7 +172,7 @@ function Navigation({
   }
   const current = locate(pathname.slice(`/w/${workspaceId}`.length)).item;
   const groups = navigation
-    .map((group) => ({ ...group, items: group.items.filter((item) => !item.permission || permissions.includes(item.permission)) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.permission || [item.permission].flat().some((one) => permissions.includes(one))) }))
     .filter((group) => group.items.length > 0);
   return (
     <nav aria-label="Workspace" className="grid gap-0.5 px-3 pb-3">

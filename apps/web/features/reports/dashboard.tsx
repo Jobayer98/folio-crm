@@ -15,7 +15,7 @@ import { failureMessage, failureReference, failureScope, useWorkspaceId } from "
 import { closedFilter, type ClosedDeals, type DashboardData } from "./api";
 import { ClosedSkeleton, DashboardContentSkeleton, ToolbarSkeleton } from "./dashboard-skeleton";
 import { FunnelReport } from "./funnel";
-import { formatDays } from "./period";
+import { formatDays, percent } from "./period";
 import { useClosedDeals, useDashboard } from "./queries";
 import { ReportError } from "./report-error";
 import { ReportToolbar, useReportFilters, type ReportFilters } from "./report-toolbar";
@@ -82,7 +82,6 @@ function Content({ workspaceId, filters }: { workspaceId: string; filters: Repor
   );
 }
 
-const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 1 });
 
 /** What each figure means, as the written report definitions say it. */
 const definitions = {

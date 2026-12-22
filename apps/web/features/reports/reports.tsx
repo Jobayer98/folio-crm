@@ -1,61 +1,84 @@
 "use client";
 import { ChartColumn } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { PageHeader } from "../../components/shared/page-header";
 import { Tabs } from "../../components/shared/tabs";
 import { Button } from "../../components/ui/button";
-import { failureMessage, failureReference, failureScope, useWorkspaceId } from "../tenancy/public";
+import { failureMessage, failureReference, failureScope, useMembership, useWorkspaceId } from "../tenancy/public";
 import { ChartSkeleton, ToolbarSkeleton } from "./dashboard-skeleton";
 import { FunnelReport } from "./funnel";
+import { LeadSourcesReport } from "./lead-sources";
 import { useStageDuration } from "./queries";
 import { ReportError } from "./report-error";
-import { ReportToolbar, shownPipeline, useReportFilters, type ReportFilters } from "./report-toolbar";
+import { ReportToolbar, shownPipeline, useReportAddress, useReportFilters, type ReportFilters } from "./report-toolbar";
 import { StageDurationPanel } from "./stage-chart";
 
 const views = [
-  { id: "funnel", label: "Funnel" },
-  { id: "stage-duration", label: "Stage duration" },
+  { id: "funnel", label: "Funnel", permission: "deals.read" },
+  { id: "stage-duration", label: "Stage duration", permission: "deals.read" },
+  { id: "lead-sources", label: "Lead sources", permission: "leads.read" },
 ] as const;
 type View = (typeof views)[number]["id"];
-const about: Record<View, string> = {
+type PipelineView = Exclude<View, "lead-sources">;
+const about: Record<PipelineView, string> = {
   funnel: "Open deals in each stage right now, by value and count. Closed deals are not part of the funnel.",
   "stage-duration":
     "How long deals stayed in each stage, for visits that began in this period. A deal that enters a stage twice counts as two visits, and a visit that is still going on is measured up to now.",
 };
 
-/** Reports on one pipeline, one tab each; the tab, pipeline, period and owner are kept in the address. */
+/** The reports the member may read, one tab each; the tab and what it shows are kept in the address. */
 export function Reports() {
   const workspaceId = useWorkspaceId();
-  const filters = useReportFilters(workspaceId);
-  const params = useSearchParams();
-  const view: View = params.get("view") === "stage-duration" ? "stage-duration" : "funnel";
+  const membership = useMembership(workspaceId);
+  const { params, set } = useReportAddress();
+  const permissions = membership.data?.permissions;
+  const open = views.filter((one) => permissions?.includes(one.permission));
+  const view = (open.find((one) => one.id === params.get("view")) ?? open[0])?.id;
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6">
-      <PageHeader title="Reports" description="Where deals are now, and how long they stay in each stage." />
-      {filters.state === "failed" ? (
-        <ErrorState message={failureMessage(filters.error)} requestId={failureReference(filters.error)} onRetry={filters.retry} />
-      ) : filters.state === "loading" ? (
-        <div className="grid gap-6" aria-busy="true">
-          <LoadingStatus label="Loading reports" />
-          <ToolbarSkeleton />
-          <ChartSkeleton title={view === "funnel" ? "Open pipeline by stage" : "Time in each stage"} />
-        </div>
-      ) : filters.pipelines.length === 0 ? (
-        <NoPipelines workspaceId={workspaceId} canManage={filters.me.permissions.includes("pipelines.manage")} />
+      <PageHeader title="Reports" description="How deals move through your pipelines, and where your leads come from." />
+      {membership.isError && !membership.data ? (
+        <ErrorState message={failureMessage(membership.error)} requestId={failureReference(membership.error)} onRetry={() => void membership.refetch()} />
+      ) : !membership.data ? (
+        <ReportsLoading title="Open pipeline by stage" />
+      ) : !view ? (
+        <p className="m-0 text-sm text-ink-muted">Your role does not include any report. Ask an owner or admin for access.</p>
       ) : (
         <>
-          <Tabs idPrefix="reports" label="Report" tabs={views} value={view} onChange={(next) => filters.set({ view: next === "funnel" ? "" : next })} />
+          <Tabs idPrefix="reports" label="Report" tabs={open} value={view} onChange={(next) => set({ view: next === open[0]?.id ? "" : next })} />
           <div id={`reports-panel-${view}`} role="tabpanel" aria-labelledby={`reports-tab-${view}`} className="grid min-w-0 gap-6">
-            <ReportToolbar workspaceId={workspaceId} filters={filters} onePipeline now={view === "funnel"} />
-            <p className="m-0 max-w-content text-sm text-ink-muted">{about[view]}</p>
-            {view === "funnel" ? <FunnelReport workspaceId={workspaceId} filters={filters} /> : <StageDurationReport workspaceId={workspaceId} filters={filters} />}
+            {view === "lead-sources" ? <LeadSourcesReport workspaceId={workspaceId} /> : <PipelineReport workspaceId={workspaceId} view={view} />}
           </div>
         </>
       )}
     </div>
+  );
+}
+
+function ReportsLoading({ title }: { title: string }) {
+  return (
+    <div className="grid gap-6" aria-busy="true">
+      <LoadingStatus label="Loading reports" />
+      <ToolbarSkeleton />
+      <ChartSkeleton title={title} />
+    </div>
+  );
+}
+
+/** A report on one pipeline, with its period and owner. */
+function PipelineReport({ workspaceId, view }: { workspaceId: string; view: PipelineView }) {
+  const filters = useReportFilters(workspaceId);
+  if (filters.state === "failed") return <ErrorState message={failureMessage(filters.error)} requestId={failureReference(filters.error)} onRetry={filters.retry} />;
+  if (filters.state === "loading") return <ReportsLoading title={view === "funnel" ? "Open pipeline by stage" : "Time in each stage"} />;
+  if (filters.pipelines.length === 0) return <NoPipelines workspaceId={workspaceId} canManage={filters.me.permissions.includes("pipelines.manage")} />;
+  return (
+    <>
+      <ReportToolbar workspaceId={workspaceId} filters={filters} onePipeline now={view === "funnel"} />
+      <p className="m-0 max-w-content text-sm text-ink-muted">{about[view]}</p>
+      {view === "funnel" ? <FunnelReport workspaceId={workspaceId} filters={filters} /> : <StageDurationReport workspaceId={workspaceId} filters={filters} />}
+    </>
   );
 }
 

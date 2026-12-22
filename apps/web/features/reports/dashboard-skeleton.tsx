@@ -86,7 +86,7 @@ export function DashboardPageSkeleton() {
 export function ReportsPageSkeleton() {
   return (
     <PageSkeleton>
-      <PageHeader title="Reports" description="Where deals are now, and how long they stay in each stage." />
+      <PageHeader title="Reports" description="How deals move through your pipelines, and where your leads come from." />
       <ToolbarSkeleton />
       <ChartSkeleton title="Open pipeline by stage" />
     </PageSkeleton>

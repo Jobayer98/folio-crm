@@ -16,13 +16,28 @@ import { useMembership, useWorkspaceSettings } from "../tenancy/public";
 import type { ReportQuery } from "./api";
 import { formatPeriod, presets, readPeriod, type Period } from "./period";
 
+/** The address a report keeps its choices in. `set` changes part of it; an empty value removes it. */
+export function useReportAddress() {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const set = (change: Record<string, string>) => {
+    const next = new URLSearchParams(params.toString());
+    for (const [name, value] of Object.entries(change)) {
+      if (value) next.set(name, value);
+      else next.delete(name);
+    }
+    const text = next.toString();
+    setUrl(text ? `${pathname}?${text}` : pathname);
+  };
+  return { params, set };
+}
+
 /**
  * The period, pipeline and owner of a report, kept in the address. `ready` once the workspace's time zone, pipelines
  * and the member's role are known, because all three decide what the address means.
  */
 export function useReportFilters(workspaceId: string) {
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const { params, set } = useReportAddress();
   const settings = useWorkspaceSettings(workspaceId);
   const membership = useMembership(workspaceId);
   const pipelines = usePipelines(workspaceId);
@@ -40,22 +55,44 @@ export function useReportFilters(workspaceId: string) {
     // A Rep only ever reports on their own records, so a colleague's link is read without its owner.
     owner: membership.data.role !== "REP" && isRecordId(owner) ? owner.toLowerCase() : "",
   };
-  /** Changes part of the address; an empty value removes it. */
-  const set = (change: Record<string, string>) => {
-    const next = new URLSearchParams(params.toString());
-    for (const [name, value] of Object.entries(change)) {
-      if (value) next.set(name, value);
-      else next.delete(name);
-    }
-    const text = next.toString();
-    setUrl(text ? `${pathname}?${text}` : pathname);
-  };
   return { state: "ready" as const, period, query, set, zone, me: membership.data, pipelines: pipelines.data, currency: settings.data.currency };
 }
 export type ReportFilters = Extract<ReturnType<typeof useReportFilters>, { state: "ready" }>;
 
 /** The pipeline a report of one pipeline shows: the chosen one, or the first. Empty without any. */
 export const shownPipeline = ({ query, pipelines }: ReportFilters) => query.pipelineId || (pipelines[0]?.id ?? "");
+
+/** The period of a report: a preset, or two dates of the viewer's own. */
+export function PeriodControls({ period, set }: { period: Period; set: (change: Record<string, string>) => void }) {
+  const [custom, setCustom] = useState(false);
+  const editing = custom || period.preset === "custom";
+  return (
+    <>
+      <div className="w-full md:w-44">
+        <SelectField
+          id="report-period"
+          label="Period"
+          hideLabel
+          value={editing ? "custom" : period.preset}
+          options={[...Object.entries(presets).map(([value, label]) => ({ value, label })), { value: "custom", label: "Custom dates" }]}
+          onValueChange={(value) => {
+            setCustom(value === "custom");
+            if (value !== "custom") set({ period: value === "this-month" ? "" : value, from: "", to: "" });
+          }}
+        />
+      </div>
+      {editing && (
+        <CustomDates
+          period={period}
+          onApply={(from, to) => {
+            setCustom(false);
+            set({ period: "custom", from, to });
+          }}
+        />
+      )}
+    </>
+  );
+}
 
 /**
  * The controls above a report. `onePipeline` for a report that always shows a single pipeline; `now` for one that shows
@@ -74,35 +111,10 @@ export function ReportToolbar({
 }) {
   const { period, query, set, me, pipelines, currency, zone } = filters;
   const owners = useOwnerOptions(workspaceId);
-  const [custom, setCustom] = useState(false);
-  const editing = custom || period.preset === "custom";
   return (
     <div className="grid gap-3">
       <search className="flex flex-wrap items-start gap-3" aria-label="Report settings">
-        {!now && (
-          <div className="w-full md:w-44">
-            <SelectField
-              id="report-period"
-              label="Period"
-              hideLabel
-              value={editing ? "custom" : period.preset}
-              options={[...Object.entries(presets).map(([value, label]) => ({ value, label })), { value: "custom", label: "Custom dates" }]}
-              onValueChange={(value) => {
-                setCustom(value === "custom");
-                if (value !== "custom") set({ period: value === "this-month" ? "" : value, from: "", to: "" });
-              }}
-            />
-          </div>
-        )}
-        {!now && editing && (
-          <CustomDates
-            period={period}
-            onApply={(from, to) => {
-              setCustom(false);
-              set({ period: "custom", from, to });
-            }}
-          />
-        )}
+        {!now && <PeriodControls period={period} set={set} />}
         {pipelines.length > 1 && (
           <div className="w-full md:w-52">
             <SelectField

@@ -1,10 +1,18 @@
+import type { AttributionGrouping } from "@folio/contracts/reports";
 import { queryRecords, type FilterLeaf } from "../analytics/public";
 import { request, type Schema } from "../tenancy/public";
 
 export type DashboardData = Schema["Dashboard"];
 export type FunnelData = Schema["Funnel"];
 export type StageDurationData = Schema["StageDuration"];
+export type AttributionData = Schema["AttributionReport"];
 export type ClosedDeals = Schema["DealListResponse"];
+/** What the lead sources report covers. */
+export interface AttributionQuery {
+  from: string;
+  to: string;
+  groupBy: AttributionGrouping;
+}
 /** What a report covers. An empty pipeline or owner means all that the viewer can see. */
 export interface ReportQuery {
   from: string;
@@ -23,6 +31,8 @@ export const reportsApi = {
     request<Schema["FunnelResponse"]>(path(workspaceId, "funnel", { pipelineId, ownerMembershipId: owner }), { signal }).then((r) => r.data),
   stageDuration: (workspaceId: string, { from, to, pipelineId, owner }: ReportQuery, signal?: AbortSignal) =>
     request<Schema["StageDurationResponse"]>(path(workspaceId, "stage-duration", { pipelineId, from, to, ownerMembershipId: owner }), { signal }).then((r) => r.data),
+  leadSources: (workspaceId: string, query: AttributionQuery, signal?: AbortSignal) =>
+    request<Schema["AttributionReportResponse"]>(path(workspaceId, "lead-sources", { ...query }), { signal }).then((r) => r.data),
   /** The latest deals closed in the period. */
   closed: (workspaceId: string, query: ReportQuery, signal?: AbortSignal) =>
     queryRecords<ClosedDeals>(
