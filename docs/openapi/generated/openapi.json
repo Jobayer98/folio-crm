@@ -15464,6 +15464,553 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/capture-forms": {
+      "get": {
+        "tags": [
+          "acquisition"
+        ],
+        "operationId": "listCaptureForms",
+        "summary": "List web forms, newest first",
+        "description": "Workspace-scoped read for integrations.read (Owner and Admin). Each form shows its status, public address and what its submissions of the last seven days came to. nextCursor is null on the last page; a cursor of another workspace is 400.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of forms.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureFormListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "acquisition"
+        ],
+        "operationId": "createCaptureForm",
+        "summary": "Create a web form with a first version",
+        "description": "Workspace-scoped command for integrations.manage. Creates a DRAFT capture source of kind FORM with a public address and a complete first version: first and last name, email, phone and company, no consent question and no site allowed to frame it. The default owner must be an active member (400 OWNER_INACTIVE). Activate, pause, archive and change its name, lead source or owner with the capture-source operations. Audited as capture-source.created. Idempotency-Key required. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCaptureFormInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new form, in DRAFT.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}": {
+      "get": {
+        "tags": [
+          "acquisition"
+        ],
+        "operationId": "getCaptureForm",
+        "summary": "Get a web form with its current version, link and embed code",
+        "description": "Workspace-scoped read for integrations.read. Another workspace's form, a source that is not a form, or none, is 404.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/SourceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The form.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}/versions": {
+      "post": {
+        "tags": [
+          "acquisition"
+        ],
+        "operationId": "saveCaptureFormVersion",
+        "summary": "Save the next version of a form; visitors see it at once",
+        "description": "Workspace-scoped command for integrations.manage. Each save adds a version that never changes. A form has at most 30 fields, each once, from the lead's own (first name, last name, company, email, phone) and its active custom fields; the last name is required, and so is the email or the phone when it is the only one of the two. A hidden field names an option of a custom pick list. Allowed sites are https origins, at most 10, and a redirect must be on one of them. A breach is 400 FORM_INVALID naming the field; an archived form 409 INVALID_TRANSITION; a stale expectedVersion 409 VERSION_CONFLICT. Audited as capture-source.form-saved. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/SourceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCaptureFormInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The form with its new version.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}/rotate-address": {
+      "post": {
+        "tags": [
+          "acquisition"
+        ],
+        "operationId": "rotateCaptureFormAddress",
+        "summary": "Give the form a new public address; the old one stops at once",
+        "description": "Workspace-scoped command for integrations.manage. Links and frames with the old address show \"not found\" from now on. An archived form is 409 INVALID_TRANSITION; a stale expectedVersion 409 VERSION_CONFLICT. Audited as capture-source.address-changed. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/SourceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureSourceVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The form with its new address.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/public/forms/{publicId}": {
+      "get": {
+        "tags": [
+          "acquisition"
+        ],
+        "operationId": "getPublicForm",
+        "summary": "What a form's hosted page shows",
+        "description": "Public, without a session or cookie. Answers only for an ACTIVE form; an unknown, paused, archived or replaced address is the same 404. The token says when the page was shown and is sent back with the answers.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "publicId",
+            "in": "path",
+            "required": true,
+            "description": "The form's public ID, from its address.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The form as visitors see it.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicFormResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/public/forms/{publicId}/submissions": {
+      "post": {
+        "tags": [
+          "acquisition"
+        ],
+        "operationId": "submitPublicForm",
+        "summary": "Send a visitor's answers",
+        "description": "Public, for the hosted page only: without a session or cookie, and a browser request from another origin is the uniform 404. JSON of at most 64 KiB; 10 a minute per address and 600 per form. A filled website field, a token that is forged, younger than 3 seconds or older than 24 hours, or a value the page could not have sent is recorded as suspected spam and answered like any other. Answers a person can correct are 400 INVALID_INPUT with details per question (answers.<key>), and a missing required consent 400 CONSENT_MISSING. The same token twice is one submission. The lead is created afterwards, through the same processing as other capture sources.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "publicId",
+            "in": "path",
+            "required": true,
+            "description": "The form's public ID, from its address.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitPublicFormInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Received. Suspected spam gets the same answer.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmittedFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiUnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/leads/{leadId}/submissions": {
       "get": {
         "tags": [
@@ -27481,6 +28028,7 @@
         "type": "object",
         "required": [
           "id",
+          "kind",
           "connectionId",
           "externalFormId",
           "externalFormName",
@@ -27500,9 +28048,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CONNECTION",
+              "FORM"
+            ]
+          },
           "connectionId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for a form of Folio's own."
           },
           "externalFormId": {
             "type": "string",
@@ -27630,6 +28187,7 @@
         "type": "object",
         "required": [
           "id",
+          "kind",
           "connectionId",
           "externalFormId",
           "externalFormName",
@@ -27651,9 +28209,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CONNECTION",
+              "FORM"
+            ]
+          },
           "connectionId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for a form of Folio's own."
           },
           "externalFormId": {
             "type": "string",
@@ -27950,6 +28517,8 @@
           "rejectionField",
           "ownerApplied",
           "mappingVersion",
+          "formVersion",
+          "consentGiven",
           "attribution",
           "isTest",
           "duplicateCount"
@@ -28006,6 +28575,17 @@
             "minimum": 1,
             "nullable": true
           },
+          "formVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true,
+            "description": "For a form: the version the visitor saw."
+          },
+          "consentGiven": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "The visitor's answer to the form's consent question; null when it asked none."
+          },
           "attribution": {
             "type": "object",
             "additionalProperties": {
@@ -28040,6 +28620,723 @@
           "nextCursor": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "CaptureFormCounts": {
+        "type": "object",
+        "required": [
+          "created",
+          "spam",
+          "otherRejected"
+        ],
+        "properties": {
+          "created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "spam": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "otherRejected": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "CaptureForm": {
+        "type": "object",
+        "required": [
+          "id",
+          "displayName",
+          "status",
+          "leadSource",
+          "defaultOwner",
+          "attentionCode",
+          "formVersion",
+          "publicUrl",
+          "lastSevenDays",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "archivedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The form's capture source."
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "PAUSED",
+              "ARCHIVED"
+            ]
+          },
+          "leadSource": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "defaultOwner": {
+            "nullable": true,
+            "description": "Null: captured leads are unassigned.",
+            "type": "object",
+            "required": [
+              "membershipId",
+              "name"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "attentionCode": {
+            "type": "string",
+            "enum": [
+              "ASSIGNEE_INACTIVE",
+              "MAPPING_REJECTS"
+            ],
+            "nullable": true
+          },
+          "formVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The latest saved version, which visitors see."
+          },
+          "publicUrl": {
+            "type": "string",
+            "description": "The hosted page's address; it answers only while the form is active."
+          },
+          "lastSevenDays": {
+            "$ref": "#/components/schemas/CaptureFormCounts"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "CaptureFormListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaptureForm"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CreateCaptureFormInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "displayName",
+          "leadSource"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "leadSource": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "defaultOwnerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "CaptureFormField": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "help",
+          "required",
+          "hidden",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "firstName, lastName, companyName, email, phone or custom.<key>."
+          },
+          "label": {
+            "type": "string"
+          },
+          "help": {
+            "type": "string",
+            "nullable": true
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Never shown to the visitor; always sends value."
+          },
+          "value": {
+            "type": "string",
+            "nullable": true,
+            "description": "A hidden field's fixed option key."
+          }
+        }
+      },
+      "CaptureFormDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "displayName",
+          "status",
+          "leadSource",
+          "defaultOwner",
+          "attentionCode",
+          "formVersion",
+          "publicUrl",
+          "lastSevenDays",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "archivedAt",
+          "title",
+          "fields",
+          "consent",
+          "successMessage",
+          "redirectUrl",
+          "allowedOrigins",
+          "savedAt",
+          "savedByName",
+          "embedCode"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The form's capture source."
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "PAUSED",
+              "ARCHIVED"
+            ]
+          },
+          "leadSource": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "defaultOwner": {
+            "nullable": true,
+            "description": "Null: captured leads are unassigned.",
+            "type": "object",
+            "required": [
+              "membershipId",
+              "name"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "attentionCode": {
+            "type": "string",
+            "enum": [
+              "ASSIGNEE_INACTIVE",
+              "MAPPING_REJECTS"
+            ],
+            "nullable": true
+          },
+          "formVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The latest saved version, which visitors see."
+          },
+          "publicUrl": {
+            "type": "string",
+            "description": "The hosted page's address; it answers only while the form is active."
+          },
+          "lastSevenDays": {
+            "$ref": "#/components/schemas/CaptureFormCounts"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaptureFormField"
+            }
+          },
+          "consent": {
+            "nullable": true,
+            "type": "object",
+            "required": [
+              "text",
+              "required"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "required": {
+                "type": "boolean"
+              }
+            }
+          },
+          "successMessage": {
+            "type": "string"
+          },
+          "redirectUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "allowedOrigins": {
+            "type": "array",
+            "description": "The https sites that may frame the form; none means no site may.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "savedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "embedCode": {
+            "type": "string",
+            "description": "HTML that shows the form inside one of the allowed sites."
+          }
+        }
+      },
+      "CaptureFormResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CaptureFormDetail"
+          }
+        }
+      },
+      "CaptureFormFieldInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "label",
+          "required"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^(firstName|lastName|companyName|email|phone|custom\\.[a-z][a-z0-9_]{0,39})$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "help": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean",
+            "default": false
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 40,
+            "nullable": true
+          }
+        }
+      },
+      "SaveCaptureFormInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "title",
+          "fields",
+          "consent",
+          "successMessage",
+          "allowedOrigins"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/CaptureFormFieldInput"
+            }
+          },
+          "consent": {
+            "nullable": true,
+            "type": "object",
+            "required": [
+              "text",
+              "required"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "required": {
+                "type": "boolean"
+              }
+            }
+          },
+          "successMessage": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "redirectUrl": {
+            "type": "string",
+            "maxLength": 2000,
+            "nullable": true
+          },
+          "allowedOrigins": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PublicFormOption": {
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicFormQuestion": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "help",
+          "required",
+          "type",
+          "options",
+          "numberScale"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "help": {
+            "type": "string",
+            "nullable": true
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TEXT",
+              "LONG_TEXT",
+              "NUMBER",
+              "MONEY",
+              "DATE",
+              "BOOLEAN",
+              "SELECT",
+              "MULTI_SELECT",
+              "URL",
+              "EMAIL",
+              "PHONE"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/PublicFormOption"
+            }
+          },
+          "numberScale": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "PublicForm": {
+        "type": "object",
+        "required": [
+          "workspaceName",
+          "title",
+          "questions",
+          "consent",
+          "phoneRegion",
+          "allowedOrigins",
+          "formVersion",
+          "token"
+        ],
+        "properties": {
+          "workspaceName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicFormQuestion"
+            }
+          },
+          "consent": {
+            "nullable": true,
+            "type": "object",
+            "required": [
+              "text",
+              "required"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "required": {
+                "type": "boolean"
+              }
+            }
+          },
+          "phoneRegion": {
+            "type": "string",
+            "nullable": true,
+            "description": "The country a phone number without a code is read in."
+          },
+          "allowedOrigins": {
+            "type": "array",
+            "description": "The sites that may frame the page.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "formVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "token": {
+            "type": "string",
+            "description": "Proves when the page was shown; sent back with the answers, once."
+          }
+        }
+      },
+      "PublicFormResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicForm"
+          }
+        }
+      },
+      "FormCampaign": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "utmSource": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "utmMedium": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "utmCampaign": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "utmTerm": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "utmContent": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "SubmitPublicFormInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token",
+          "answers"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "answers": {
+            "type": "object",
+            "description": "Answers by question key.",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          "consent": {
+            "type": "boolean",
+            "default": false
+          },
+          "utm": {
+            "$ref": "#/components/schemas/FormCampaign"
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 2000,
+            "default": "",
+            "description": "Left empty by people."
+          }
+        }
+      },
+      "SubmittedForm": {
+        "type": "object",
+        "required": [
+          "message",
+          "redirectUrl"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "redirectUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where to send the visitor instead of showing the message."
+          }
+        }
+      },
+      "SubmittedFormResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SubmittedForm"
           }
         }
       },
@@ -31681,6 +32978,28 @@
             "schema": {
               "$ref": "#/components/schemas/AuthError"
             }
+          }
+        }
+      },
+      "ApiUnsupportedMediaType": {
+        "description": "The content type is not accepted.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "error": {
+                "code": "UNSUPPORTED_MEDIA_TYPE",
+                "message": "This content type is not accepted.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        },
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/RequestId"
           }
         }
       }

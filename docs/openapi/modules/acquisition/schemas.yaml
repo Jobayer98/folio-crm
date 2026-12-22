@@ -1,9 +1,10 @@
 CaptureSource:
   type: object
-  required: [id, connectionId, externalFormId, externalFormName, displayName, status, leadSource, defaultOwner, currentMappingVersion, attentionCode, version, createdAt, updatedAt, archivedAt]
+  required: [id, kind, connectionId, externalFormId, externalFormName, displayName, status, leadSource, defaultOwner, currentMappingVersion, attentionCode, version, createdAt, updatedAt, archivedAt]
   properties:
     id: {type: string, format: uuid}
-    connectionId: {type: string, format: uuid}
+    kind: {type: string, enum: [CONNECTION, FORM]}
+    connectionId: {type: string, format: uuid, nullable: true, description: Null for a form of Folio's own.}
     externalFormId: {type: string, nullable: true}
     externalFormName: {type: string, nullable: true}
     displayName: {type: string}
@@ -33,10 +34,11 @@ CaptureSourceListResponse:
     nextCursor: {type: string, nullable: true}
 CaptureSourceDetail:
   type: object
-  required: [id, connectionId, externalFormId, externalFormName, displayName, status, leadSource, defaultOwner, currentMappingVersion, attentionCode, version, createdAt, updatedAt, archivedAt, mapping, mappingComplete]
+  required: [id, kind, connectionId, externalFormId, externalFormName, displayName, status, leadSource, defaultOwner, currentMappingVersion, attentionCode, version, createdAt, updatedAt, archivedAt, mapping, mappingComplete]
   properties:
     id: {type: string, format: uuid}
-    connectionId: {type: string, format: uuid}
+    kind: {type: string, enum: [CONNECTION, FORM]}
+    connectionId: {type: string, format: uuid, nullable: true, description: Null for a form of Folio's own.}
     externalFormId: {type: string, nullable: true}
     externalFormName: {type: string, nullable: true}
     displayName: {type: string}
@@ -153,7 +155,7 @@ MappingTestResponse:
     data: {$ref: "#/MappingTestResult"}
 LeadSubmission:
   type: object
-  required: [id, receivedAt, submittedAt, outcome, leadId, leadName, rejectionCode, rejectionField, ownerApplied, mappingVersion, attribution, isTest, duplicateCount]
+  required: [id, receivedAt, submittedAt, outcome, leadId, leadName, rejectionCode, rejectionField, ownerApplied, mappingVersion, formVersion, consentGiven, attribution, isTest, duplicateCount]
   properties:
     id: {type: string, format: uuid}
     receivedAt: {type: string, format: date-time}
@@ -165,6 +167,8 @@ LeadSubmission:
     rejectionField: {type: string, nullable: true}
     ownerApplied: {type: string, enum: [DEFAULT_OWNER, UNASSIGNED, UNASSIGNED_INACTIVE_OWNER]}
     mappingVersion: {type: integer, minimum: 1, nullable: true}
+    formVersion: {type: integer, minimum: 1, nullable: true, description: "For a form: the version the visitor saw."}
+    consentGiven: {type: boolean, nullable: true, description: The visitor's answer to the form's consent question; null when it asked none.}
     attribution:
       type: object
       additionalProperties: {type: string, maxLength: 500}
@@ -214,3 +218,231 @@ LeadCaptureHistoryResponse:
     data:
       type: array
       items: {$ref: "#/LeadCaptureHistoryItem"}
+CaptureFormField:
+  type: object
+  required: [key, label, help, required, hidden, value]
+  properties:
+    key: {type: string, description: "firstName, lastName, companyName, email, phone or custom.<key>."}
+    label: {type: string}
+    help: {type: string, nullable: true}
+    required: {type: boolean}
+    hidden: {type: boolean, description: Never shown to the visitor; always sends value.}
+    value: {type: string, nullable: true, description: A hidden field's fixed option key.}
+CaptureFormCounts:
+  type: object
+  required: [created, spam, otherRejected]
+  properties:
+    created: {type: integer, minimum: 0}
+    spam: {type: integer, minimum: 0}
+    otherRejected: {type: integer, minimum: 0}
+CaptureForm:
+  type: object
+  required: [id, displayName, status, leadSource, defaultOwner, attentionCode, formVersion, publicUrl, lastSevenDays, version, createdAt, updatedAt, archivedAt]
+  properties:
+    id: {type: string, format: uuid, description: The form's capture source.}
+    displayName: {type: string}
+    status: {type: string, enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]}
+    leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    defaultOwner:
+      nullable: true
+      description: "Null: captured leads are unassigned."
+      type: object
+      required: [membershipId, name]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string}
+    attentionCode: {type: string, enum: [ASSIGNEE_INACTIVE, MAPPING_REJECTS], nullable: true}
+    formVersion: {type: integer, minimum: 1, description: "The latest saved version, which visitors see."}
+    publicUrl: {type: string, description: "The hosted page's address; it answers only while the form is active."}
+    lastSevenDays: {$ref: "#/CaptureFormCounts"}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+    archivedAt: {type: string, format: date-time, nullable: true}
+CaptureFormListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/CaptureForm"}
+    nextCursor: {type: string, nullable: true}
+CaptureFormDetail:
+  type: object
+  required: [id, displayName, status, leadSource, defaultOwner, attentionCode, formVersion, publicUrl, lastSevenDays, version, createdAt, updatedAt, archivedAt, title, fields, consent, successMessage, redirectUrl, allowedOrigins, savedAt, savedByName, embedCode]
+  properties:
+    id: {type: string, format: uuid, description: The form's capture source.}
+    displayName: {type: string}
+    status: {type: string, enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]}
+    leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    defaultOwner:
+      nullable: true
+      description: "Null: captured leads are unassigned."
+      type: object
+      required: [membershipId, name]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string}
+    attentionCode: {type: string, enum: [ASSIGNEE_INACTIVE, MAPPING_REJECTS], nullable: true}
+    formVersion: {type: integer, minimum: 1, description: "The latest saved version, which visitors see."}
+    publicUrl: {type: string, description: "The hosted page's address; it answers only while the form is active."}
+    lastSevenDays: {$ref: "#/CaptureFormCounts"}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+    archivedAt: {type: string, format: date-time, nullable: true}
+    title: {type: string}
+    fields:
+      type: array
+      items: {$ref: "#/CaptureFormField"}
+    consent:
+      nullable: true
+      type: object
+      required: [text, required]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 1000}
+        required: {type: boolean}
+    successMessage: {type: string}
+    redirectUrl: {type: string, nullable: true}
+    allowedOrigins:
+      type: array
+      description: The https sites that may frame the form; none means no site may.
+      items: {type: string}
+    savedAt: {type: string, format: date-time}
+    savedByName: {type: string, nullable: true}
+    embedCode: {type: string, description: HTML that shows the form inside one of the allowed sites.}
+CaptureFormResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/CaptureFormDetail"}
+CreateCaptureFormInput:
+  type: object
+  additionalProperties: false
+  required: [displayName, leadSource]
+  properties:
+    displayName: {type: string, minLength: 1, maxLength: 100}
+    leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    defaultOwnerMembershipId: {type: string, format: uuid, nullable: true}
+CaptureFormFieldInput:
+  type: object
+  additionalProperties: false
+  required: [key, label, required]
+  properties:
+    key: {type: string, pattern: '^(firstName|lastName|companyName|email|phone|custom\.[a-z][a-z0-9_]{0,39})$'}
+    label: {type: string, minLength: 1, maxLength: 100}
+    help: {type: string, maxLength: 200, nullable: true}
+    required: {type: boolean}
+    hidden: {type: boolean, default: false}
+    value: {type: string, maxLength: 40, nullable: true}
+SaveCaptureFormInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, title, fields, consent, successMessage, allowedOrigins]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    title: {type: string, minLength: 1, maxLength: 100}
+    fields:
+      type: array
+      minItems: 1
+      maxItems: 30
+      items: {$ref: "#/CaptureFormFieldInput"}
+    consent:
+      nullable: true
+      type: object
+      required: [text, required]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 1000}
+        required: {type: boolean}
+    successMessage: {type: string, minLength: 1, maxLength: 500}
+    redirectUrl: {type: string, maxLength: 2000, nullable: true}
+    allowedOrigins:
+      type: array
+      maxItems: 10
+      items: {type: string}
+PublicFormOption:
+  type: object
+  required: [key, label]
+  properties:
+    key: {type: string}
+    label: {type: string}
+PublicFormQuestion:
+  type: object
+  required: [key, label, help, required, type, options, numberScale]
+  properties:
+    key: {type: string}
+    label: {type: string}
+    help: {type: string, nullable: true}
+    required: {type: boolean}
+    type: {type: string, enum: [TEXT, LONG_TEXT, NUMBER, MONEY, DATE, BOOLEAN, SELECT, MULTI_SELECT, URL, EMAIL, PHONE]}
+    options:
+      type: array
+      nullable: true
+      items: {$ref: "#/PublicFormOption"}
+    numberScale: {type: integer, minimum: 0, nullable: true}
+PublicForm:
+  type: object
+  required: [workspaceName, title, questions, consent, phoneRegion, allowedOrigins, formVersion, token]
+  properties:
+    workspaceName: {type: string}
+    title: {type: string}
+    questions:
+      type: array
+      items: {$ref: "#/PublicFormQuestion"}
+    consent:
+      nullable: true
+      type: object
+      required: [text, required]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 1000}
+        required: {type: boolean}
+    phoneRegion: {type: string, nullable: true, description: The country a phone number without a code is read in.}
+    allowedOrigins:
+      type: array
+      description: The sites that may frame the page.
+      items: {type: string}
+    formVersion: {type: integer, minimum: 1}
+    token: {type: string, description: "Proves when the page was shown; sent back with the answers, once."}
+PublicFormResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/PublicForm"}
+FormCampaign:
+  type: object
+  additionalProperties: false
+  properties:
+    utmSource: {type: string, maxLength: 2000}
+    utmMedium: {type: string, maxLength: 2000}
+    utmCampaign: {type: string, maxLength: 2000}
+    utmTerm: {type: string, maxLength: 2000}
+    utmContent: {type: string, maxLength: 2000}
+SubmitPublicFormInput:
+  type: object
+  additionalProperties: false
+  required: [token, answers]
+  properties:
+    token: {type: string, maxLength: 400}
+    answers:
+      type: object
+      description: Answers by question key.
+      additionalProperties:
+        anyOf:
+          - {type: string}
+          - {type: boolean}
+          - type: array
+            items: {type: string}
+    consent: {type: boolean, default: false}
+    utm: {$ref: "#/FormCampaign"}
+    website: {type: string, maxLength: 2000, default: "", description: Left empty by people.}
+SubmittedForm:
+  type: object
+  required: [message, redirectUrl]
+  properties:
+    message: {type: string}
+    redirectUrl: {type: string, nullable: true, description: Where to send the visitor instead of showing the message.}
+SubmittedFormResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/SubmittedForm"}

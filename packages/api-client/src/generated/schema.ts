@@ -2812,6 +2812,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/capture-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List web forms, newest first
+         * @description Workspace-scoped read for integrations.read (Owner and Admin). Each form shows its status, public address and what its submissions of the last seven days came to. nextCursor is null on the last page; a cursor of another workspace is 400.
+         */
+        get: operations["listCaptureForms"];
+        put?: never;
+        /**
+         * Create a web form with a first version
+         * @description Workspace-scoped command for integrations.manage. Creates a DRAFT capture source of kind FORM with a public address and a complete first version: first and last name, email, phone and company, no consent question and no site allowed to frame it. The default owner must be an active member (400 OWNER_INACTIVE). Activate, pause, archive and change its name, lead source or owner with the capture-source operations. Audited as capture-source.created. Idempotency-Key required. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createCaptureForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a web form with its current version, link and embed code
+         * @description Workspace-scoped read for integrations.read. Another workspace's form, a source that is not a form, or none, is 404.
+         */
+        get: operations["getCaptureForm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the next version of a form; visitors see it at once
+         * @description Workspace-scoped command for integrations.manage. Each save adds a version that never changes. A form has at most 30 fields, each once, from the lead's own (first name, last name, company, email, phone) and its active custom fields; the last name is required, and so is the email or the phone when it is the only one of the two. A hidden field names an option of a custom pick list. Allowed sites are https origins, at most 10, and a redirect must be on one of them. A breach is 400 FORM_INVALID naming the field; an archived form 409 INVALID_TRANSITION; a stale expectedVersion 409 VERSION_CONFLICT. Audited as capture-source.form-saved. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["saveCaptureFormVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}/rotate-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the form a new public address; the old one stops at once
+         * @description Workspace-scoped command for integrations.manage. Links and frames with the old address show "not found" from now on. An archived form is 409 INVALID_TRANSITION; a stale expectedVersion 409 VERSION_CONFLICT. Audited as capture-source.address-changed. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["rotateCaptureFormAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/forms/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a form's hosted page shows
+         * @description Public, without a session or cookie. Answers only for an ACTIVE form; an unknown, paused, archived or replaced address is the same 404. The token says when the page was shown and is sent back with the answers.
+         */
+        get: operations["getPublicForm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/forms/{publicId}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a visitor's answers
+         * @description Public, for the hosted page only: without a session or cookie, and a browser request from another origin is the uniform 404. JSON of at most 64 KiB; 10 a minute per address and 600 per form. A filled website field, a token that is forged, younger than 3 seconds or older than 24 hours, or a value the page could not have sent is recorded as suspected spam and answered like any other. Answers a person can correct are 400 INVALID_INPUT with details per question (answers.<key>), and a missing required consent 400 CONSENT_MISSING. The same token twice is one submission. The lead is created afterwards, through the same processing as other capture sources.
+         */
+        post: operations["submitPublicForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/leads/{leadId}/submissions": {
         parameters: {
             query?: never;
@@ -5826,8 +5950,13 @@ export interface components {
         CaptureSource: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            connectionId: string;
+            /** @enum {string} */
+            kind: "CONNECTION" | "FORM";
+            /**
+             * Format: uuid
+             * @description Null for a form of Folio's own.
+             */
+            connectionId: string | null;
             externalFormId: string | null;
             externalFormName: string | null;
             displayName: string;
@@ -5866,8 +5995,13 @@ export interface components {
         CaptureSourceDetail: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            connectionId: string;
+            /** @enum {string} */
+            kind: "CONNECTION" | "FORM";
+            /**
+             * Format: uuid
+             * @description Null for a form of Folio's own.
+             */
+            connectionId: string | null;
             externalFormId: string | null;
             externalFormName: string | null;
             displayName: string;
@@ -5969,6 +6103,10 @@ export interface components {
             /** @enum {string} */
             ownerApplied: "DEFAULT_OWNER" | "UNASSIGNED" | "UNASSIGNED_INACTIVE_OWNER";
             mappingVersion: number | null;
+            /** @description For a form: the version the visitor saw. */
+            formVersion: number | null;
+            /** @description The visitor's answer to the form's consent question; null when it asked none. */
+            consentGiven: boolean | null;
             /** @description Campaign and referral details kept with the submission (Acquisition §F). */
             attribution: {
                 [key: string]: string;
@@ -5980,6 +6118,196 @@ export interface components {
         LeadSubmissionListResponse: {
             data: components["schemas"]["LeadSubmission"][];
             nextCursor: string | null;
+        };
+        CaptureFormCounts: {
+            created: number;
+            spam: number;
+            otherRejected: number;
+        };
+        CaptureForm: {
+            /**
+             * Format: uuid
+             * @description The form's capture source.
+             */
+            id: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+            leadSource: string;
+            /** @description Null: captured leads are unassigned. */
+            defaultOwner: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            /** @enum {string|null} */
+            attentionCode: "ASSIGNEE_INACTIVE" | "MAPPING_REJECTS" | null;
+            /** @description The latest saved version, which visitors see. */
+            formVersion: number;
+            /** @description The hosted page's address; it answers only while the form is active. */
+            publicUrl: string;
+            lastSevenDays: components["schemas"]["CaptureFormCounts"];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            archivedAt: string | null;
+        };
+        CaptureFormListResponse: {
+            data: components["schemas"]["CaptureForm"][];
+            nextCursor: string | null;
+        };
+        CreateCaptureFormInput: {
+            displayName: string;
+            leadSource: string;
+            /** Format: uuid */
+            defaultOwnerMembershipId?: string | null;
+        };
+        CaptureFormField: {
+            /** @description firstName, lastName, companyName, email, phone or custom.<key>. */
+            key: string;
+            label: string;
+            help: string | null;
+            required: boolean;
+            /** @description Never shown to the visitor; always sends value. */
+            hidden: boolean;
+            /** @description A hidden field's fixed option key. */
+            value: string | null;
+        };
+        CaptureFormDetail: {
+            /**
+             * Format: uuid
+             * @description The form's capture source.
+             */
+            id: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+            leadSource: string;
+            /** @description Null: captured leads are unassigned. */
+            defaultOwner: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            /** @enum {string|null} */
+            attentionCode: "ASSIGNEE_INACTIVE" | "MAPPING_REJECTS" | null;
+            /** @description The latest saved version, which visitors see. */
+            formVersion: number;
+            /** @description The hosted page's address; it answers only while the form is active. */
+            publicUrl: string;
+            lastSevenDays: components["schemas"]["CaptureFormCounts"];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            archivedAt: string | null;
+            title: string;
+            fields: components["schemas"]["CaptureFormField"][];
+            consent: {
+                text: string;
+                required: boolean;
+            } | null;
+            successMessage: string;
+            redirectUrl: string | null;
+            /** @description The https sites that may frame the form; none means no site may. */
+            allowedOrigins: string[];
+            /** Format: date-time */
+            savedAt: string;
+            savedByName: string | null;
+            /** @description HTML that shows the form inside one of the allowed sites. */
+            embedCode: string;
+        };
+        CaptureFormResponse: {
+            data: components["schemas"]["CaptureFormDetail"];
+        };
+        CaptureFormFieldInput: {
+            key: string;
+            label: string;
+            help?: string | null;
+            required: boolean;
+            /** @default false */
+            hidden: boolean;
+            value?: string | null;
+        };
+        SaveCaptureFormInput: {
+            expectedVersion: number;
+            title: string;
+            fields: components["schemas"]["CaptureFormFieldInput"][];
+            consent: {
+                text: string;
+                required: boolean;
+            } | null;
+            successMessage: string;
+            redirectUrl?: string | null;
+            allowedOrigins: string[];
+        };
+        PublicFormOption: {
+            key: string;
+            label: string;
+        };
+        PublicFormQuestion: {
+            key: string;
+            label: string;
+            help: string | null;
+            required: boolean;
+            /** @enum {string} */
+            type: "TEXT" | "LONG_TEXT" | "NUMBER" | "MONEY" | "DATE" | "BOOLEAN" | "SELECT" | "MULTI_SELECT" | "URL" | "EMAIL" | "PHONE";
+            options: components["schemas"]["PublicFormOption"][] | null;
+            numberScale: number | null;
+        };
+        PublicForm: {
+            workspaceName: string;
+            title: string;
+            questions: components["schemas"]["PublicFormQuestion"][];
+            consent: {
+                text: string;
+                required: boolean;
+            } | null;
+            /** @description The country a phone number without a code is read in. */
+            phoneRegion: string | null;
+            /** @description The sites that may frame the page. */
+            allowedOrigins: string[];
+            formVersion: number;
+            /** @description Proves when the page was shown; sent back with the answers, once. */
+            token: string;
+        };
+        PublicFormResponse: {
+            data: components["schemas"]["PublicForm"];
+        };
+        FormCampaign: {
+            utmSource?: string;
+            utmMedium?: string;
+            utmCampaign?: string;
+            utmTerm?: string;
+            utmContent?: string;
+        };
+        SubmitPublicFormInput: {
+            token: string;
+            /** @description Answers by question key. */
+            answers: {
+                [key: string]: string | boolean | string[];
+            };
+            /** @default false */
+            consent: boolean;
+            utm?: components["schemas"]["FormCampaign"];
+            /**
+             * @description Left empty by people.
+             * @default
+             */
+            website: string;
+        };
+        SubmittedForm: {
+            message: string;
+            /** @description Where to send the visitor instead of showing the message. */
+            redirectUrl: string | null;
+        };
+        SubmittedFormResponse: {
+            data: components["schemas"]["SubmittedForm"];
         };
         CapturedRecord: {
             /** Format: uuid */
@@ -7090,6 +7418,25 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["AuthError"];
+            };
+        };
+        /** @description The content type is not accepted. */
+        ApiUnsupportedMediaType: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "UNSUPPORTED_MEDIA_TYPE",
+                 *         "message": "This content type is not accepted.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiError"];
             };
         };
     };
@@ -14626,6 +14973,260 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listCaptureForms: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of forms. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureFormListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createCaptureForm: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCaptureFormInput"];
+            };
+        };
+        responses: {
+            /** @description The new form, in DRAFT. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureFormResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getCaptureForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureFormResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveCaptureFormVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCaptureFormInput"];
+            };
+        };
+        responses: {
+            /** @description The form with its new version. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureFormResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    rotateCaptureFormAddress: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureSourceVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The form with its new address. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureFormResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPublicForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The form's public ID, from its address. */
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form as visitors see it. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFormResponse"];
+                };
+            };
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    submitPublicForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The form's public ID, from its address. */
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitPublicFormInput"];
+            };
+        };
+        responses: {
+            /** @description Received. Suspected spam gets the same answer. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmittedFormResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            415: components["responses"]["ApiUnsupportedMediaType"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

@@ -28433,6 +28433,856 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/capture-forms": {
+      "get": {
+        "operationId": "listCaptureForms",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureFormListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "summary": "List web forms, newest first",
+        "tags": [
+          "acquisition"
+        ]
+      },
+      "post": {
+        "operationId": "createCaptureForm",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCaptureFormInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Create a web form with a first version",
+        "tags": [
+          "acquisition"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}": {
+      "get": {
+        "operationId": "getCaptureForm",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sourceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "summary": "Get a web form with its current version, link and embed code",
+        "tags": [
+          "acquisition"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}/versions": {
+      "post": {
+        "operationId": "saveCaptureFormVersion",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sourceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCaptureFormInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Save the next version of a form; visitors see it at once",
+        "tags": [
+          "acquisition"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}/rotate-address": {
+      "post": {
+        "operationId": "rotateCaptureFormAddress",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sourceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureSourceVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Give the form a new public address; the old one stops at once",
+        "tags": [
+          "acquisition"
+        ]
+      }
+    },
+    "/public/forms/{publicId}": {
+      "get": {
+        "operationId": "getPublicForm",
+        "parameters": [
+          {
+            "name": "publicId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicFormResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What a form's hosted page shows",
+        "tags": [
+          "acquisition"
+        ]
+      }
+    },
+    "/public/forms/{publicId}/submissions": {
+      "post": {
+        "operationId": "submitPublicForm",
+        "parameters": [
+          {
+            "name": "publicId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{22}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitPublicFormInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmittedFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send a visitor's answers",
+        "tags": [
+          "acquisition"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/imports": {
       "post": {
         "operationId": "createImport",
@@ -40329,6 +41179,17 @@
             "minimum": 1,
             "nullable": true
           },
+          "formVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true,
+            "description": "For a form: the version the visitor saw."
+          },
+          "consentGiven": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "The visitor's answer to the form's consent question; null when it asked none."
+          },
           "attribution": {
             "type": "object",
             "additionalProperties": {
@@ -40357,6 +41218,8 @@
           "rejectionField",
           "ownerApplied",
           "mappingVersion",
+          "formVersion",
+          "consentGiven",
           "attribution",
           "isTest",
           "duplicateCount"
@@ -40388,9 +41251,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CONNECTION",
+              "FORM"
+            ]
+          },
           "connectionId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for a form of Folio's own."
           },
           "externalFormId": {
             "type": "string",
@@ -40467,6 +41339,7 @@
         },
         "required": [
           "id",
+          "kind",
           "connectionId",
           "externalFormId",
           "externalFormName",
@@ -40537,9 +41410,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CONNECTION",
+              "FORM"
+            ]
+          },
           "connectionId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for a form of Folio's own."
           },
           "externalFormId": {
             "type": "string",
@@ -40647,6 +41529,7 @@
         },
         "required": [
           "id",
+          "kind",
           "connectionId",
           "externalFormId",
           "externalFormName",
@@ -40925,6 +41808,723 @@
             "items": {
               "$ref": "#/components/schemas/LeadCaptureHistoryItem"
             }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CaptureFormCounts": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "spam": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "otherRejected": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "created",
+          "spam",
+          "otherRejected"
+        ]
+      },
+      "CaptureForm": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The form's capture source."
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "PAUSED",
+              "ARCHIVED"
+            ]
+          },
+          "leadSource": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "defaultOwner": {
+            "type": "object",
+            "nullable": true,
+            "description": "Null: captured leads are unassigned.",
+            "required": [
+              "membershipId",
+              "name"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "attentionCode": {
+            "type": "string",
+            "enum": [
+              "ASSIGNEE_INACTIVE",
+              "MAPPING_REJECTS"
+            ],
+            "nullable": true
+          },
+          "formVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The latest saved version, which visitors see."
+          },
+          "publicUrl": {
+            "type": "string",
+            "description": "The hosted page's address; it answers only while the form is active."
+          },
+          "lastSevenDays": {
+            "$ref": "#/components/schemas/CaptureFormCounts"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "status",
+          "leadSource",
+          "defaultOwner",
+          "attentionCode",
+          "formVersion",
+          "publicUrl",
+          "lastSevenDays",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "archivedAt"
+        ]
+      },
+      "CaptureFormListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaptureForm"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
+        ]
+      },
+      "CreateCaptureFormInput": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "leadSource": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "defaultOwnerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "displayName",
+          "leadSource"
+        ],
+        "additionalProperties": false
+      },
+      "CaptureFormField": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "firstName, lastName, companyName, email, phone or custom.<key>."
+          },
+          "label": {
+            "type": "string"
+          },
+          "help": {
+            "type": "string",
+            "nullable": true
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Never shown to the visitor; always sends value."
+          },
+          "value": {
+            "type": "string",
+            "nullable": true,
+            "description": "A hidden field's fixed option key."
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "help",
+          "required",
+          "hidden",
+          "value"
+        ]
+      },
+      "CaptureFormDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The form's capture source."
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "PAUSED",
+              "ARCHIVED"
+            ]
+          },
+          "leadSource": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "defaultOwner": {
+            "type": "object",
+            "nullable": true,
+            "description": "Null: captured leads are unassigned.",
+            "required": [
+              "membershipId",
+              "name"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "attentionCode": {
+            "type": "string",
+            "enum": [
+              "ASSIGNEE_INACTIVE",
+              "MAPPING_REJECTS"
+            ],
+            "nullable": true
+          },
+          "formVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The latest saved version, which visitors see."
+          },
+          "publicUrl": {
+            "type": "string",
+            "description": "The hosted page's address; it answers only while the form is active."
+          },
+          "lastSevenDays": {
+            "$ref": "#/components/schemas/CaptureFormCounts"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaptureFormField"
+            }
+          },
+          "consent": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "text",
+              "required"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "required": {
+                "type": "boolean"
+              }
+            }
+          },
+          "successMessage": {
+            "type": "string"
+          },
+          "redirectUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "allowedOrigins": {
+            "description": "The https sites that may frame the form; none means no site may.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "savedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "embedCode": {
+            "type": "string",
+            "description": "HTML that shows the form inside one of the allowed sites."
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "status",
+          "leadSource",
+          "defaultOwner",
+          "attentionCode",
+          "formVersion",
+          "publicUrl",
+          "lastSevenDays",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "archivedAt",
+          "title",
+          "fields",
+          "consent",
+          "successMessage",
+          "redirectUrl",
+          "allowedOrigins",
+          "savedAt",
+          "savedByName",
+          "embedCode"
+        ]
+      },
+      "CaptureFormResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CaptureFormDetail"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CaptureFormFieldInput": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^(firstName|lastName|companyName|email|phone|custom\\.[a-z][a-z0-9_]{0,39})$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "help": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean",
+            "default": false
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 40,
+            "nullable": true
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "required"
+        ],
+        "additionalProperties": false
+      },
+      "SaveCaptureFormInput": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "fields": {
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaptureFormFieldInput"
+            }
+          },
+          "consent": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "text",
+              "required"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "required": {
+                "type": "boolean"
+              }
+            }
+          },
+          "successMessage": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "redirectUrl": {
+            "type": "string",
+            "maxLength": 2000,
+            "nullable": true
+          },
+          "allowedOrigins": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "title",
+          "fields",
+          "consent",
+          "successMessage",
+          "allowedOrigins"
+        ],
+        "additionalProperties": false
+      },
+      "PublicFormOption": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ]
+      },
+      "PublicFormQuestion": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "help": {
+            "type": "string",
+            "nullable": true
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TEXT",
+              "LONG_TEXT",
+              "NUMBER",
+              "MONEY",
+              "DATE",
+              "BOOLEAN",
+              "SELECT",
+              "MULTI_SELECT",
+              "URL",
+              "EMAIL",
+              "PHONE"
+            ]
+          },
+          "options": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicFormOption"
+            }
+          },
+          "numberScale": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "help",
+          "required",
+          "type",
+          "options",
+          "numberScale"
+        ]
+      },
+      "PublicForm": {
+        "type": "object",
+        "properties": {
+          "workspaceName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicFormQuestion"
+            }
+          },
+          "consent": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "text",
+              "required"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "required": {
+                "type": "boolean"
+              }
+            }
+          },
+          "phoneRegion": {
+            "type": "string",
+            "nullable": true,
+            "description": "The country a phone number without a code is read in."
+          },
+          "allowedOrigins": {
+            "description": "The sites that may frame the page.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "formVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "token": {
+            "type": "string",
+            "description": "Proves when the page was shown; sent back with the answers, once."
+          }
+        },
+        "required": [
+          "workspaceName",
+          "title",
+          "questions",
+          "consent",
+          "phoneRegion",
+          "allowedOrigins",
+          "formVersion",
+          "token"
+        ]
+      },
+      "PublicFormResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicForm"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "FormCampaign": {
+        "type": "object",
+        "properties": {
+          "utmSource": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "utmMedium": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "utmCampaign": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "utmTerm": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "utmContent": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "additionalProperties": false
+      },
+      "SubmitPublicFormInput": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "answers": {
+            "type": "object",
+            "description": "Answers by question key.",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          "consent": {
+            "type": "boolean",
+            "default": false
+          },
+          "utm": {
+            "$ref": "#/components/schemas/FormCampaign"
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 2000,
+            "default": "",
+            "description": "Left empty by people."
+          }
+        },
+        "required": [
+          "token",
+          "answers"
+        ],
+        "additionalProperties": false
+      },
+      "SubmittedForm": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "redirectUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where to send the visitor instead of showing the message."
+          }
+        },
+        "required": [
+          "message",
+          "redirectUrl"
+        ]
+      },
+      "SubmittedFormResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SubmittedForm"
           }
         },
         "required": [

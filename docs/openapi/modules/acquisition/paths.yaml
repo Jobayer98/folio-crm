@@ -518,3 +518,314 @@ leadSubmissions:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+captureForms:
+  get:
+    tags: [acquisition]
+    operationId: listCaptureForms
+    summary: "List web forms, newest first"
+    description: >-
+      Workspace-scoped read for integrations.read (Owner and Admin). Each form shows its status, public address and
+      what its submissions of the last seven days came to. nextCursor is null on the last page; a cursor of another
+      workspace is 400.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, maxLength: 1024}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: A page of forms.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/CaptureFormListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [acquisition]
+    operationId: createCaptureForm
+    summary: "Create a web form with a first version"
+    description: >-
+      Workspace-scoped command for integrations.manage. Creates a DRAFT capture source of kind FORM with a public
+      address and a complete first version: first and last name, email, phone and company, no consent question and
+      no site allowed to frame it. The default owner must be an active member (400 OWNER_INACTIVE). Activate, pause,
+      archive and change its name, lead source or owner with the capture-source operations. Audited as
+      capture-source.created. Idempotency-Key required. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/IdempotencyKey"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/CreateCaptureFormInput"}
+    responses:
+      "201":
+        description: The new form, in DRAFT.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/CaptureFormResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+captureForm:
+  get:
+    tags: [acquisition]
+    operationId: getCaptureForm
+    summary: "Get a web form with its current version, link and embed code"
+    description: >-
+      Workspace-scoped read for integrations.read. Another workspace's form, a source that is not a form, or none,
+      is 404.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/SourceId"
+    responses:
+      "200":
+        description: The form.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/CaptureFormResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+captureFormVersions:
+  post:
+    tags: [acquisition]
+    operationId: saveCaptureFormVersion
+    summary: "Save the next version of a form; visitors see it at once"
+    description: >-
+      Workspace-scoped command for integrations.manage. Each save adds a version that never changes. A form has at
+      most 30 fields, each once, from the lead's own (first name, last name, company, email, phone) and its active
+      custom fields; the last name is required, and so is the email or the phone when it is the only one of the two.
+      A hidden field names an option of a custom pick list. Allowed sites are https origins, at most 10, and a
+      redirect must be on one of them. A breach is 400 FORM_INVALID naming the field; an archived form 409
+      INVALID_TRANSITION; a stale expectedVersion 409 VERSION_CONFLICT. Audited as capture-source.form-saved.
+      Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/SourceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SaveCaptureFormInput"}
+    responses:
+      "201":
+        description: The form with its new version.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/CaptureFormResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+captureFormAddress:
+  post:
+    tags: [acquisition]
+    operationId: rotateCaptureFormAddress
+    summary: "Give the form a new public address; the old one stops at once"
+    description: >-
+      Workspace-scoped command for integrations.manage. Links and frames with the old address show "not found" from
+      now on. An archived form is 409 INVALID_TRANSITION; a stale expectedVersion 409 VERSION_CONFLICT. Audited as
+      capture-source.address-changed. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/SourceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/CaptureSourceVersionInput"}
+    responses:
+      "200":
+        description: The form with its new address.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/CaptureFormResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+publicForm:
+  get:
+    tags: [acquisition]
+    operationId: getPublicForm
+    summary: "What a form's hosted page shows"
+    description: >-
+      Public, without a session or cookie. Answers only for an ACTIVE form; an unknown, paused, archived or replaced
+      address is the same 404. The token says when the page was shown and is sent back with the answers.
+    security: []
+    parameters:
+      - name: publicId
+        in: path
+        required: true
+        description: The form's public ID, from its address.
+        schema: {type: string, pattern: "^[A-Za-z0-9_-]{22}$"}
+    responses:
+      "200":
+        description: The form as visitors see it.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/PublicFormResponse"}
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+publicFormSubmissions:
+  post:
+    tags: [acquisition]
+    operationId: submitPublicForm
+    summary: "Send a visitor's answers"
+    description: >-
+      Public, for the hosted page only: without a session or cookie, and a browser request from another origin is
+      the uniform 404. JSON of at most 64 KiB; 10 a minute per address and 600 per form. A filled website field, a
+      token that is forged, younger than 3 seconds or older than 24 hours, or a value the page could not have sent
+      is recorded as suspected spam and answered like any other. Answers a person can correct are 400 INVALID_INPUT
+      with details per question (answers.<key>), and a missing required consent 400 CONSENT_MISSING. The same token
+      twice is one submission. The lead is created afterwards, through the same processing as other capture sources.
+    security: []
+    parameters:
+      - name: publicId
+        in: path
+        required: true
+        description: The form's public ID, from its address.
+        schema: {type: string, pattern: "^[A-Za-z0-9_-]{22}$"}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SubmitPublicFormInput"}
+    responses:
+      "202":
+        description: Received. Suspected spam gets the same answer.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SubmittedFormResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "415":
+        $ref: "../../shared/responses.yaml#/ApiUnsupportedMediaType"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

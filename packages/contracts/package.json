@@ -15,6 +15,7 @@
     "./engagement": "./dist/engagement.js",
     "./integrations": "./dist/integrations.js",
     "./acquisition": "./dist/acquisition.js",
+    "./capture-forms": "./dist/capture-forms.js",
     "./customization": "./dist/customization.js",
     "./custom-values": "./dist/custom-values.js",
     "./analytics": "./dist/analytics.js",

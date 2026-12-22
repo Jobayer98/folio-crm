@@ -33,6 +33,8 @@ export const rejectionCodes = [
   "SOURCE_NOT_CONFIGURED",
   "SOURCE_NOT_ACTIVE",
   "PAYLOAD_NOT_JSON",
+  "SPAM_SUSPECTED",
+  "CONSENT_MISSING",
 ] as const;
 export type RejectionCode = (typeof rejectionCodes)[number];
 export type MappingWarning = "PATH_MISSING" | "VALUE_NOT_IN_TABLE" | "DATE_INVALID" | "TRUNCATED";

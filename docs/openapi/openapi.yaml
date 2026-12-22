@@ -318,6 +318,18 @@ paths:
     $ref: "./modules/acquisition/paths.yaml#/archive"
   "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}/submissions":
     $ref: "./modules/acquisition/paths.yaml#/submissions"
+  "/api/v1/workspaces/{workspaceId}/capture-forms":
+    $ref: "./modules/acquisition/paths.yaml#/captureForms"
+  "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}":
+    $ref: "./modules/acquisition/paths.yaml#/captureForm"
+  "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}/versions":
+    $ref: "./modules/acquisition/paths.yaml#/captureFormVersions"
+  "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}/rotate-address":
+    $ref: "./modules/acquisition/paths.yaml#/captureFormAddress"
+  "/public/forms/{publicId}":
+    $ref: "./modules/acquisition/paths.yaml#/publicForm"
+  "/public/forms/{publicId}/submissions":
+    $ref: "./modules/acquisition/paths.yaml#/publicFormSubmissions"
   "/api/v1/workspaces/{workspaceId}/leads/{leadId}/submissions":
     $ref: "./modules/acquisition/paths.yaml#/leadSubmissions"
   "/api/v1/workspaces/{workspaceId}/imports":

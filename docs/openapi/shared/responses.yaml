@@ -196,6 +196,20 @@ ApiPayloadTooLarge:
   headers:
     X-Request-Id:
       $ref: "./headers.yaml#/RequestId"
+ApiUnsupportedMediaType:
+  description: "The content type is not accepted."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/ApiError"
+      example:
+        error:
+          code: "UNSUPPORTED_MEDIA_TYPE"
+          message: "This content type is not accepted."
+          requestId: "00000000-0000-4000-8000-000000000001"
+  headers:
+    X-Request-Id:
+      $ref: "./headers.yaml#/RequestId"
 ApiRateLimited:
   description: "Rate limit reached. Retry-After gives the seconds until the window resets."
   content:

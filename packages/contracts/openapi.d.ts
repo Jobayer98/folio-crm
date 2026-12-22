@@ -2775,6 +2775,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/capture-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List web forms, newest first */
+        get: operations["listCaptureForms"];
+        put?: never;
+        /** Create a web form with a first version */
+        post: operations["createCaptureForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a web form with its current version, link and embed code */
+        get: operations["getCaptureForm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save the next version of a form; visitors see it at once */
+        post: operations["saveCaptureFormVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/capture-forms/{sourceId}/rotate-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give the form a new public address; the old one stops at once */
+        post: operations["rotateCaptureFormAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/forms/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a form's hosted page shows */
+        get: operations["getPublicForm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/forms/{publicId}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a visitor's answers */
+        post: operations["submitPublicForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/imports": {
         parameters: {
             query?: never;
@@ -5448,6 +5551,10 @@ export interface components {
             /** @enum {string} */
             ownerApplied: "DEFAULT_OWNER" | "UNASSIGNED" | "UNASSIGNED_INACTIVE_OWNER";
             mappingVersion: number | null;
+            /** @description For a form: the version the visitor saw. */
+            formVersion: number | null;
+            /** @description The visitor's answer to the form's consent question; null when it asked none. */
+            consentGiven: boolean | null;
             /** @description Campaign and referral details kept with the submission (Acquisition §F). */
             attribution: {
                 [key: string]: string;
@@ -5463,8 +5570,13 @@ export interface components {
         CaptureSource: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            connectionId: string;
+            /** @enum {string} */
+            kind: "CONNECTION" | "FORM";
+            /**
+             * Format: uuid
+             * @description Null for a form of Folio's own.
+             */
+            connectionId: string | null;
             externalFormId: string | null;
             externalFormName: string | null;
             displayName: string;
@@ -5503,8 +5615,13 @@ export interface components {
         CaptureSourceDetail: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            connectionId: string;
+            /** @enum {string} */
+            kind: "CONNECTION" | "FORM";
+            /**
+             * Format: uuid
+             * @description Null for a form of Folio's own.
+             */
+            connectionId: string | null;
             externalFormId: string | null;
             externalFormName: string | null;
             displayName: string;
@@ -5614,6 +5731,196 @@ export interface components {
         };
         LeadCaptureHistoryResponse: {
             data: components["schemas"]["LeadCaptureHistoryItem"][];
+        };
+        CaptureFormCounts: {
+            created: number;
+            spam: number;
+            otherRejected: number;
+        };
+        CaptureForm: {
+            /**
+             * Format: uuid
+             * @description The form's capture source.
+             */
+            id: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+            leadSource: string;
+            /** @description Null: captured leads are unassigned. */
+            defaultOwner: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            /** @enum {string|null} */
+            attentionCode: "ASSIGNEE_INACTIVE" | "MAPPING_REJECTS" | null;
+            /** @description The latest saved version, which visitors see. */
+            formVersion: number;
+            /** @description The hosted page's address; it answers only while the form is active. */
+            publicUrl: string;
+            lastSevenDays: components["schemas"]["CaptureFormCounts"];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            archivedAt: string | null;
+        };
+        CaptureFormListResponse: {
+            data: components["schemas"]["CaptureForm"][];
+            nextCursor: string | null;
+        };
+        CreateCaptureFormInput: {
+            displayName: string;
+            leadSource: string;
+            /** Format: uuid */
+            defaultOwnerMembershipId?: string | null;
+        };
+        CaptureFormField: {
+            /** @description firstName, lastName, companyName, email, phone or custom.<key>. */
+            key: string;
+            label: string;
+            help: string | null;
+            required: boolean;
+            /** @description Never shown to the visitor; always sends value. */
+            hidden: boolean;
+            /** @description A hidden field's fixed option key. */
+            value: string | null;
+        };
+        CaptureFormDetail: {
+            /**
+             * Format: uuid
+             * @description The form's capture source.
+             */
+            id: string;
+            displayName: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+            leadSource: string;
+            /** @description Null: captured leads are unassigned. */
+            defaultOwner: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            /** @enum {string|null} */
+            attentionCode: "ASSIGNEE_INACTIVE" | "MAPPING_REJECTS" | null;
+            /** @description The latest saved version, which visitors see. */
+            formVersion: number;
+            /** @description The hosted page's address; it answers only while the form is active. */
+            publicUrl: string;
+            lastSevenDays: components["schemas"]["CaptureFormCounts"];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            archivedAt: string | null;
+            title: string;
+            fields: components["schemas"]["CaptureFormField"][];
+            consent: {
+                text: string;
+                required: boolean;
+            } | null;
+            successMessage: string;
+            redirectUrl: string | null;
+            /** @description The https sites that may frame the form; none means no site may. */
+            allowedOrigins: string[];
+            /** Format: date-time */
+            savedAt: string;
+            savedByName: string | null;
+            /** @description HTML that shows the form inside one of the allowed sites. */
+            embedCode: string;
+        };
+        CaptureFormResponse: {
+            data: components["schemas"]["CaptureFormDetail"];
+        };
+        CaptureFormFieldInput: {
+            key: string;
+            label: string;
+            help?: string | null;
+            required: boolean;
+            /** @default false */
+            hidden: boolean;
+            value?: string | null;
+        };
+        SaveCaptureFormInput: {
+            expectedVersion: number;
+            title: string;
+            fields: components["schemas"]["CaptureFormFieldInput"][];
+            consent: {
+                text: string;
+                required: boolean;
+            } | null;
+            successMessage: string;
+            redirectUrl?: string | null;
+            allowedOrigins: string[];
+        };
+        PublicFormOption: {
+            key: string;
+            label: string;
+        };
+        PublicFormQuestion: {
+            key: string;
+            label: string;
+            help: string | null;
+            required: boolean;
+            /** @enum {string} */
+            type: "TEXT" | "LONG_TEXT" | "NUMBER" | "MONEY" | "DATE" | "BOOLEAN" | "SELECT" | "MULTI_SELECT" | "URL" | "EMAIL" | "PHONE";
+            options: components["schemas"]["PublicFormOption"][] | null;
+            numberScale: number | null;
+        };
+        PublicForm: {
+            workspaceName: string;
+            title: string;
+            questions: components["schemas"]["PublicFormQuestion"][];
+            consent: {
+                text: string;
+                required: boolean;
+            } | null;
+            /** @description The country a phone number without a code is read in. */
+            phoneRegion: string | null;
+            /** @description The sites that may frame the page. */
+            allowedOrigins: string[];
+            formVersion: number;
+            /** @description Proves when the page was shown; sent back with the answers, once. */
+            token: string;
+        };
+        PublicFormResponse: {
+            data: components["schemas"]["PublicForm"];
+        };
+        FormCampaign: {
+            utmSource?: string;
+            utmMedium?: string;
+            utmCampaign?: string;
+            utmTerm?: string;
+            utmContent?: string;
+        };
+        SubmitPublicFormInput: {
+            token: string;
+            /** @description Answers by question key. */
+            answers: {
+                [key: string]: string | boolean | string[];
+            };
+            /** @default false */
+            consent: boolean;
+            utm?: components["schemas"]["FormCampaign"];
+            /**
+             * @description Left empty by people.
+             * @default
+             */
+            website: string;
+        };
+        SubmittedForm: {
+            message: string;
+            /** @description Where to send the visitor instead of showing the message. */
+            redirectUrl: string | null;
+        };
+        SubmittedFormResponse: {
+            data: components["schemas"]["SubmittedForm"];
         };
         CreateImportForm: {
             /** @enum {string} */
@@ -23213,6 +23520,551 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listCaptureForms: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureFormListResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createCaptureForm: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCaptureFormInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureFormResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getCaptureForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureFormResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    saveCaptureFormVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCaptureFormInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureFormResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    rotateCaptureFormAddress: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureSourceVersionInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureFormResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPublicForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFormResponse"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    submitPublicForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitPublicFormInput"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmittedFormResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };
