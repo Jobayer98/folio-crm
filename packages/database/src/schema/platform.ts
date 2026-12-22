@@ -8,7 +8,7 @@ export const idempotencyKeys = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     workspaceId: uuid("workspace_id"),
-    scopeKind: text("scope_kind").$type<"USER" | "MEMBERSHIP">().notNull(),
+    scopeKind: text("scope_kind").$type<"USER" | "MEMBERSHIP" | "API_KEY">().notNull(),
     scopeId: uuid("scope_id").notNull(),
     operation: text("operation").notNull(),
     key: text("key").notNull(),
@@ -19,7 +19,7 @@ export const idempotencyKeys = pgTable(
   },
   (t) => [
     unique("idempotency_keys_scope_operation_key").on(t.scopeKind, t.scopeId, t.operation, t.key),
-    check("idempotency_keys_scope_kind", sql`${t.scopeKind} in ('USER', 'MEMBERSHIP')`),
+    check("idempotency_keys_scope_kind", sql`${t.scopeKind} in ('USER', 'MEMBERSHIP', 'API_KEY')`),
     check("idempotency_keys_workspace_scope", sql`(${t.workspaceId} is null) = (${t.scopeKind} = 'USER')`),
     check("idempotency_keys_operation", sql`${t.operation} ~ '^[A-Za-z][A-Za-z0-9]{0,63}$'`),
     check("idempotency_keys_key", sql`${t.key} ~ '^[A-Za-z0-9_-]{1,64}$'`),
