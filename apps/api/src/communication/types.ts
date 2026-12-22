@@ -25,6 +25,13 @@ export class ChannelAccountConnection {
   @ApiProperty({ type: String, format: "date-time", nullable: true }) lastSuccessAt!: string | null;
   @ApiProperty({ type: String, nullable: true, maxLength: 50 }) lastErrorCode!: string | null;
 }
+/** Where the mailbox's own sync stands (BR-COM-014). */
+export class ChannelAccountSync {
+  @ApiProperty({ type: String, format: "date-time", nullable: true }) lastSuccessAt!: string | null;
+  @ApiProperty({ type: String, nullable: true, enum: ["GRANT_REFUSED", "PROVIDER_UNAVAILABLE", "NO_ADAPTER", "CURSOR_INVALID"] }) lastErrorCode!: string | null;
+  @ApiProperty({ type: "integer", nullable: true, minimum: 0, maximum: 2147483647, description: "Seconds behind: since the last success, when the latest run failed." })
+  lagSeconds!: number | null;
+}
 export class ChannelAccountView {
   @ApiProperty(uuid) id!: string;
   @ApiProperty({ type: String, enum: kinds }) kind!: "PERSONAL" | "SHARED";
@@ -36,6 +43,7 @@ export class ChannelAccountView {
   @ApiProperty({ type: String, maxLength: 50 }) provider!: string;
   @ApiProperty({ type: String, maxLength: 100 }) providerName!: string;
   @ApiProperty({ type: ChannelAccountConnection }) connection!: ChannelAccountConnection;
+  @ApiProperty({ type: ChannelAccountSync }) sync!: ChannelAccountSync;
   @ApiProperty({ type: String, format: "uuid", nullable: true }) inboxId!: string | null;
   @ApiProperty({ type: String, format: "date-time" }) createdAt!: string;
   @ApiProperty(version) version!: number;
@@ -109,4 +117,20 @@ export class SetInboxMembersInput {
 export class SetInboxChannelsInput {
   @ApiProperty(version) expectedVersion!: number;
   @ApiProperty({ type: "array", items: { type: "string", format: "uuid" }, maxItems: 100 }) channelAccountIds!: string[];
+}
+
+const recordTypes = ["CONTACT", "LEAD", "COMPANY"];
+export class LinkConversationInput {
+  @ApiProperty({ type: String, enum: recordTypes }) recordType!: string;
+  @ApiProperty(uuid) recordId!: string;
+}
+export class ConversationLinkView {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, enum: recordTypes }) recordType!: "CONTACT" | "LEAD" | "COMPANY";
+  @ApiProperty(uuid) recordId!: string;
+  @ApiProperty({ type: String, enum: ["AUTO", "MANUAL"] }) origin!: "AUTO" | "MANUAL";
+  @ApiProperty({ type: String, format: "date-time" }) createdAt!: string;
+}
+export class ConversationLinkResponse {
+  @ApiProperty({ type: ConversationLinkView }) data!: ConversationLinkView;
 }

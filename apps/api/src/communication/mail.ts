@@ -1,0 +1,323 @@
+import { createHash } from "node:crypto";
+import {
+  channelAccounts as accounts,
+  conversationLinks as links,
+  conversationParticipants as participants,
+  conversations,
+  inboxChannels,
+  messages,
+} from "@folio/database/schema/communication";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { findActiveContactIdsByEmail } from "../customers/public.js";
+import { findActiveLeadIdsByEmail } from "../leads/public.js";
+import { InboundRejected, type InboundDelivery, type Transaction } from "../platform/public.js";
+import type { MailAddress, MailboxMessage } from "./adapters.js";
+
+/** The inbound ledger's source for mailbox messages; each row is one message of one account. */
+export const MAIL_SOURCE = "communication.mail";
+
+/** Plain-text bodies are kept up to this many bytes and marked truncated beyond (BR-COM-013, `[OPEN]` until measured). */
+const TEXT_BYTES = 196_608;
+const SUBJECT_CHARS = 500;
+const NAME_CHARS = 200;
+const HEADER_CHARS = 998;
+const REFERENCES = 50;
+const RECIPIENTS = 250;
+/** Addresses one contact or lead lookup takes. */
+const LOOKUP = 500;
+const ADDRESS = /^[^@\s]{1,64}@[^@\s]{1,252}$/;
+/** Control characters and lone surrogates, except tab and line breaks. */
+const CONTROL = /(?![\t\n\r])[\p{Cc}\p{Cs}]/gu;
+
+/** A message as Folio keeps it: bounded, addresses lower case, no HTML until it can be sanitized. */
+export interface NormalizedMail {
+  externalId: string;
+  threadId: string | null;
+  rfcMessageId: string | null;
+  inReplyTo: string | null;
+  references: string[];
+  from: MailAddress;
+  to: MailAddress[];
+  cc: MailAddress[];
+  subject: string;
+  sentAt: string;
+  text: string;
+  truncated: boolean;
+  sent: boolean;
+}
+
+/** The account a message arrived on, as resolution needs it. */
+export interface MailAccount {
+  id: string;
+  workspaceId: string;
+  kind: "PERSONAL" | "SHARED";
+  address: string;
+  status: "ACTIVE" | "PAUSED" | "DISCONNECTED";
+}
+
+const clip = (value: string, chars: number) => Array.from(value.replace(CONTROL, "")).slice(0, chars).join("").trim();
+const header = (value: string | undefined) => {
+  const cleaned = value ? clip(value.replace(/^<|>$/g, ""), HEADER_CHARS) : "";
+  return cleaned === "" ? null : cleaned;
+};
+function address(input: MailAddress | undefined): MailAddress | null {
+  const value = input?.address.trim().toLowerCase() ?? "";
+  if (value.length > 254 || !ADDRESS.test(value)) return null;
+  const name = input?.name ? clip(input.name, NAME_CHARS) : "";
+  return name ? { address: value, name } : { address: value };
+}
+
+/**
+ * The adapter's message, bounded and cleaned; null when it can't be kept at all (no usable sender or ID). The text is
+ * cut at a code point boundary within `TEXT_BYTES`.
+ */
+export function normalizeMail(message: MailboxMessage): NormalizedMail | null {
+  const from = address(message.from);
+  const externalId = clip(message.externalId, 255);
+  const sentAt = new Date(message.sentAt);
+  if (!from || externalId === "" || Number.isNaN(sentAt.getTime())) return null;
+  const list = (entries: readonly MailAddress[]) => entries.flatMap((entry) => address(entry) ?? []).slice(0, RECIPIENTS);
+  const text = message.text.replace(/\r\n?/g, "\n").replace(CONTROL, "");
+  let kept = Buffer.from(text).subarray(0, TEXT_BYTES).toString("utf8");
+  // A cut inside a multi-byte character leaves a replacement character at the end.
+  if (Buffer.byteLength(text) > TEXT_BYTES) kept = kept.replace(/\uFFFD$/, "");
+  const threadId = message.threadId ? clip(message.threadId, 255) : "";
+  return {
+    externalId,
+    threadId: threadId === "" ? null : threadId,
+    rfcMessageId: header(message.rfcMessageId),
+    inReplyTo: header(message.inReplyTo),
+    references: (message.references ?? []).flatMap((entry) => header(entry) ?? []).slice(-REFERENCES),
+    from,
+    to: list(message.to),
+    cc: list(message.cc),
+    subject: clip(message.subject, SUBJECT_CHARS),
+    sentAt: sentAt.toISOString(),
+    text: kept,
+    truncated: Buffer.byteLength(text) > TEXT_BYTES,
+    sent: message.sent,
+  };
+}
+
+/** The inbound ledger's limit on one row's body. */
+const PAYLOAD_BYTES = 262_144;
+const encoded = (mail: NormalizedMail) => Buffer.from(JSON.stringify(mail));
+
+/** The largest `n` in `0..count` for which `fits(n)` holds, given that it holds for 0 and fails beyond some point. */
+function largest(count: number, fits: (n: number) => boolean) {
+  let low = 0;
+  let high = count;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (fits(middle)) low = middle;
+    else high = middle - 1;
+  }
+  return low;
+}
+
+/**
+ * The ledger row's body for a kept message. JSON escaping and long recipient lists can pass the ledger's 256 KiB even
+ * within the field bounds: then the text is cut first, and only if that is not enough are the recipients' names, then
+ * the recipients that do not fit, dropped. One message can never stop a mailbox's sync. Without text and recipients,
+ * the remaining bounded fields always fit.
+ */
+export function mailPayload(mail: NormalizedMail): Buffer {
+  const whole = encoded(mail);
+  if (whole.length <= PAYLOAD_BYTES) return whole;
+  const chars = Array.from(mail.text);
+  const withText = (base: NormalizedMail, n: number) => ({ ...base, text: chars.slice(0, n).join(""), truncated: mail.truncated || n < chars.length });
+  const fits = (base: NormalizedMail) => encoded(withText(base, 0)).length <= PAYLOAD_BYTES;
+  let base = mail;
+  if (!fits(base)) {
+    const unnamed = (entries: readonly MailAddress[]) => entries.map((entry) => ({ address: entry.address }));
+    base = { ...mail, to: unnamed(mail.to), cc: unnamed(mail.cc) };
+    if (!fits(base)) {
+      const named = base;
+      const first = (n: number) => ({ ...named, to: named.to.slice(0, n), cc: named.cc.slice(0, Math.max(0, n - named.to.length)) });
+      base = first(largest(named.to.length + named.cc.length, (n) => fits(first(n))));
+    }
+  }
+  const kept = base;
+  return encoded(withText(kept, largest(chars.length, (n) => encoded(withText(kept, n)).length <= PAYLOAD_BYTES)));
+}
+
+/** The ledger's ID for one message of one account: provider IDs are unique only within a mailbox. */
+export const ledgerId = (accountId: string, externalId: string) =>
+  `mail:${createHash("sha256").update(`${accountId}\n${externalId}`).digest("hex")}`;
+
+/** Every address but the account's own: the people the mail is with. */
+const externalAddresses = (account: MailAccount, mail: NormalizedMail) =>
+  [...new Set([mail.from, ...mail.to, ...mail.cc].map((entry) => entry.address))].filter((entry) => entry !== account.address);
+
+/** What resolution found (BR-COM-003): the matched records, and the conversation the message continues, if any. */
+interface Resolution {
+  contacts: string[];
+  leads: string[];
+  conversationId: string | null;
+}
+
+/**
+ * BR-COM-003 and 004: who the message is with, among active contacts and leads (IDs only, regardless of visibility),
+ * and which stored conversation of the account it continues: by `In-Reply-To` or `References`, then the provider's
+ * thread ID.
+ */
+async function resolve(tx: Transaction, account: MailAccount, mail: NormalizedMail): Promise<Resolution> {
+  const people = externalAddresses(account, mail);
+  const contacts: Array<{ id: string }> = [];
+  const leads: Array<{ id: string }> = [];
+  // A sender and 500 recipients pass what one lookup takes.
+  for (let start = 0; start < people.length; start += LOOKUP) {
+    const batch = people.slice(start, start + LOOKUP);
+    contacts.push(...(await findActiveContactIdsByEmail(tx, account.workspaceId, batch)));
+    leads.push(...(await findActiveLeadIdsByEmail(tx, account.workspaceId, batch)));
+  }
+  const named = [...new Set([...(mail.inReplyTo ? [mail.inReplyTo] : []), ...mail.references])];
+  let conversationId: string | null = null;
+  if (named.length) {
+    const [earlier] = await tx
+      .select({ conversationId: messages.conversationId })
+      .from(messages)
+      .where(and(eq(messages.workspaceId, account.workspaceId), eq(messages.channelAccountId, account.id), inArray(messages.rfcMessageId, named)))
+      .orderBy(desc(messages.sentAt))
+      .limit(1);
+    conversationId = earlier?.conversationId ?? null;
+  }
+  if (!conversationId && mail.threadId) {
+    const [thread] = await tx
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(and(eq(conversations.workspaceId, account.workspaceId), eq(conversations.channelAccountId, account.id), eq(conversations.externalThreadId, mail.threadId)))
+      .orderBy(desc(conversations.lastMessageAt))
+      .limit(1);
+    conversationId = thread?.id ?? null;
+  }
+  return { contacts: [...new Set(contacts.map((row) => row.id))], leads: [...new Set(leads.map((row) => row.id))], conversationId };
+}
+
+/** Whether the account already holds this message (BR-COM-004): a repeat changes nothing. */
+async function stored(tx: Transaction, account: MailAccount, externalId: string) {
+  const [row] = await tx
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.workspaceId, account.workspaceId), eq(messages.channelAccountId, account.id), eq(messages.externalMessageId, externalId)));
+  return Boolean(row);
+}
+
+/**
+ * Decides, before anything about the message is written, whether it is kept. A personal account's message with no
+ * known contact or lead that continues no stored thread is private: only an empty ledger row records it, so its content is never written.
+ */
+export async function classifyMail(tx: Transaction, account: MailAccount, mail: NormalizedMail): Promise<"STORED" | "KEEP" | "PRIVATE"> {
+  if (await stored(tx, account, mail.externalId)) return "STORED";
+  if (account.kind === "SHARED") return "KEEP";
+  const found = await resolve(tx, account, mail);
+  return found.contacts.length || found.leads.length || found.conversationId ? "KEEP" : "PRIVATE";
+}
+
+/** The account of a ledger row, in the row's workspace. */
+async function accountOf(tx: Transaction, delivery: InboundDelivery): Promise<MailAccount | undefined> {
+  if (!delivery.targetId) return undefined;
+  const [row] = await tx
+    .select({ id: accounts.id, workspaceId: accounts.workspaceId, kind: accounts.kind, address: accounts.address, status: accounts.status })
+    .from(accounts)
+    .where(and(eq(accounts.workspaceId, delivery.workspaceId), eq(accounts.id, delivery.targetId)));
+  return row;
+}
+
+/**
+ * The ledger's processor for one message (BR-COM-003 to 005), in the delivery's unit of work: the conversation, its
+ * participants, the message and the automatic links commit together. Resolution runs again here, against the data as
+ * it is now; a message that has become private is refused and its payload deleted at once.
+ */
+export async function storeMail(tx: Transaction, delivery: InboundDelivery): Promise<void> {
+  if (!delivery.payload || delivery.payload.length === 0) throw new InboundRejected("DISCARDED_PRIVATE", { discardPayload: true });
+  const account = await accountOf(tx, delivery);
+  if (!account) throw new InboundRejected("ACCOUNT_NOT_FOUND", { discardPayload: true });
+  if (account.status === "DISCONNECTED") throw new InboundRejected("ACCOUNT_DISCONNECTED", { discardPayload: true });
+  const mail = JSON.parse(delivery.payload.toString("utf8")) as NormalizedMail;
+  if (await stored(tx, account, mail.externalId)) return;
+  const found = await resolve(tx, account, mail);
+  const matched = found.contacts.length > 0 || found.leads.length > 0;
+  if (!matched && !found.conversationId && account.kind === "PERSONAL") throw new InboundRejected("DISCARDED_PRIVATE", { discardPayload: true });
+
+  const sentAt = new Date(mail.sentAt);
+  let conversationId = found.conversationId;
+  if (conversationId) {
+    // A reply joins its thread, which stays kept even if nobody in it matches any more (BR-COM-004). New inbound mail
+    // reopens a pending or closed conversation (BR-COM-007).
+    await tx
+      .update(conversations)
+      .set({
+        lastMessageAt: sql`greatest(${conversations.lastMessageAt}, ${sentAt.toISOString()}::timestamptz)`,
+        ...(matched ? { matched: true } : {}),
+        ...(mail.sent ? {} : { status: "OPEN" as const }),
+        version: sql`${conversations.version} + 1`,
+        updatedAt: sql`statement_timestamp()`,
+      })
+      .where(and(eq(conversations.workspaceId, account.workspaceId), eq(conversations.id, conversationId)));
+  } else {
+    const [feeds] = await tx
+      .select({ inboxId: inboxChannels.inboxId })
+      .from(inboxChannels)
+      .where(and(eq(inboxChannels.workspaceId, account.workspaceId), eq(inboxChannels.channelAccountId, account.id)));
+    const [created] = await tx
+      .insert(conversations)
+      .values({
+        workspaceId: account.workspaceId,
+        channelAccountId: account.id,
+        inboxId: feeds?.inboxId ?? null,
+        subject: mail.subject,
+        matched,
+        lastMessageAt: sentAt,
+        externalThreadId: mail.threadId,
+      })
+      .returning({ id: conversations.id });
+    if (!created) throw new Error("A conversation insert returns its row.");
+    conversationId = created.id;
+  }
+
+  const roles = [
+    { role: "FROM" as const, entries: [mail.from] },
+    { role: "TO" as const, entries: mail.to },
+    { role: "CC" as const, entries: mail.cc },
+  ].flatMap(({ role, entries }) => entries.map((entry) => ({ role, ...entry })));
+  const seen = new Set<string>();
+  const rows = roles.filter((entry) => !seen.has(entry.address) && seen.add(entry.address));
+  if (rows.length) {
+    await tx
+      .insert(participants)
+      .values(rows.map((entry) => ({ workspaceId: account.workspaceId, conversationId: conversationId as string, address: entry.address, role: entry.role, displayName: entry.name ?? null })))
+      .onConflictDoNothing();
+  }
+
+  await tx.insert(messages).values({
+    workspaceId: account.workspaceId,
+    conversationId,
+    channelAccountId: account.id,
+    direction: mail.sent ? "OUTBOUND" : "INBOUND",
+    visibility: "EXTERNAL",
+    externalMessageId: mail.externalId,
+    rfcMessageId: mail.rfcMessageId,
+    inReplyTo: mail.inReplyTo,
+    fromAddress: mail.from.address,
+    fromName: mail.from.name ?? null,
+    toAddresses: mail.to.map((entry) => entry.address),
+    ccAddresses: mail.cc.map((entry) => entry.address),
+    sentAt,
+    subject: mail.subject,
+    bodyText: mail.text,
+    truncated: mail.truncated,
+  });
+
+  // BR-COM-005: every matched contact and lead is linked; companies are only ever suggested.
+  const auto = [
+    ...found.contacts.map((contactId) => ({ contactId })),
+    ...found.leads.map((leadId) => ({ leadId })),
+  ];
+  if (auto.length) {
+    await tx
+      .insert(links)
+      .values(auto.map((record) => ({ workspaceId: account.workspaceId, conversationId: conversationId as string, origin: "AUTO" as const, ...record })))
+      .onConflictDoNothing();
+  }
+}

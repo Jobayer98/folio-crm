@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import type { StartMailboxConnectionInput } from "@folio/contracts/communication";
-import { channelAccounts as accounts, inboxChannels, type ChannelAccountStatus } from "@folio/database/schema/communication";
+import { channelAccounts as accounts, channelSyncStates as syncStates, inboxChannels, type ChannelAccountStatus } from "@folio/database/schema/communication";
 import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { Response } from "express";
 import { append, type AuditActor } from "../audit/public.js";
@@ -14,6 +14,7 @@ import {
 } from "../integrations/public.js";
 import { Database, Participants, apiError, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, resolveActor, type ActorContext } from "../tenancy/public.js";
+import { MailboxSync } from "./sync.js";
 import type { ChannelAccountView, MailboxProvider } from "./types.js";
 
 const iso = (value: Date | null) => (value ? value.toISOString() : null);
@@ -36,6 +37,7 @@ export class ChannelAccounts implements OnModuleInit {
     @Inject(OAuthConnections) private readonly oauth: OAuthConnections,
     @Inject(Disconnections) private readonly disconnections: Disconnections,
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
+    @Inject(MailboxSync) private readonly sync: MailboxSync,
   ) {}
 
   onModuleInit() {
@@ -59,7 +61,7 @@ export class ChannelAccounts implements OnModuleInit {
   }
 
   async list(actor: ActorContext): Promise<{ data: ChannelAccountView[] }> {
-    const { rows, states, inboxOf } = await this.run(actor, async (tx, caller) => {
+    const { rows, states, inboxOf, syncs } = await this.run(actor, async (tx, caller) => {
       const found = await tx
         .select()
         .from(accounts)
@@ -67,18 +69,18 @@ export class ChannelAccounts implements OnModuleInit {
         .orderBy(asc(accounts.kind), asc(accounts.address), asc(accounts.id));
       return this.context(tx, caller.workspaceId, found);
     });
-    return { data: await this.views(actor, rows, states, inboxOf) };
+    return { data: await this.views(actor, rows, states, inboxOf, syncs) };
   }
 
   async get(actor: ActorContext, accountId: string): Promise<{ data: ChannelAccountView }> {
-    const { rows, states, inboxOf } = await this.run(actor, async (tx, caller) => {
+    const { rows, states, inboxOf, syncs } = await this.run(actor, async (tx, caller) => {
       const found = await tx
         .select()
         .from(accounts)
         .where(and(eq(accounts.workspaceId, caller.workspaceId), eq(accounts.id, accountId), visibleTo(caller)));
       return this.context(tx, caller.workspaceId, found);
     });
-    const [view] = await this.views(actor, rows, states, inboxOf);
+    const [view] = await this.views(actor, rows, states, inboxOf, syncs);
     if (!view) throw notFound();
     return { data: view };
   }
@@ -115,6 +117,8 @@ export class ChannelAccounts implements OnModuleInit {
 
   private async setStatus(actor: ActorContext, accountId: string, expectedVersion: number, status: "ACTIVE" | "PAUSED") {
     await this.run(actor, async (tx, caller) => {
+      // A resumed mailbox catches up at once rather than at the next poll.
+      if (status === "ACTIVE") this.database.afterCommit(() => this.sync.request(caller.workspaceId, accountId));
       const row = await this.lockManaged(tx, caller, accountId, expectedVersion);
       if (row.status === "DISCONNECTED") throw disconnected();
       if (row.status === status) return;
@@ -160,6 +164,8 @@ export class ChannelAccounts implements OnModuleInit {
       entityId: row?.id as string,
       changes: { kind, provider: connection.provider, connectionId: connection.connectionId },
     });
+    const accountId = row?.id as string;
+    this.database.afterCommit(() => this.sync.request(connection.workspaceId, accountId));
   }
 
   /** Listener: a revoked connection's account stops at once and leaves its inbox. */
@@ -196,7 +202,18 @@ export class ChannelAccounts implements OnModuleInit {
           .from(inboxChannels)
           .where(and(eq(inboxChannels.workspaceId, workspaceId), inArray(inboxChannels.channelAccountId, rows.map((row) => row.id))))
       : [];
-    return { rows, states, inboxOf: new Map(fed.map((entry) => [entry.accountId, entry.inboxId])) };
+    const synced = rows.length
+      ? await tx
+          .select({ accountId: syncStates.channelAccountId, lastSuccessAt: syncStates.lastSuccessAt, lastErrorCode: syncStates.lastErrorCode, lagSeconds: syncStates.lagSeconds })
+          .from(syncStates)
+          .where(and(eq(syncStates.workspaceId, workspaceId), inArray(syncStates.channelAccountId, rows.map((row) => row.id))))
+      : [];
+    return {
+      rows,
+      states,
+      inboxOf: new Map(fed.map((entry) => [entry.accountId, entry.inboxId])),
+      syncs: new Map(synced.map((entry) => [entry.accountId, entry])),
+    };
   }
 
   private async views(
@@ -204,6 +221,7 @@ export class ChannelAccounts implements OnModuleInit {
     rows: AccountRow[],
     states: Awaited<ReturnType<typeof connectionStates>>,
     inboxOf: Map<string, string>,
+    syncs: Map<string, { lastSuccessAt: Date | null; lastErrorCode: string | null; lagSeconds: number | null }>,
   ): Promise<ChannelAccountView[]> {
     const owners = await this.members.describeMembers(
       actor,
@@ -225,6 +243,11 @@ export class ChannelAccounts implements OnModuleInit {
           status: state?.status ?? "REVOKED",
           lastSuccessAt: iso(state?.lastSuccessAt ?? null),
           lastErrorCode: state?.lastErrorCode ?? null,
+        },
+        sync: {
+          lastSuccessAt: iso(syncs.get(row.id)?.lastSuccessAt ?? null),
+          lastErrorCode: syncs.get(row.id)?.lastErrorCode ?? null,
+          lagSeconds: syncs.get(row.id)?.lagSeconds ?? null,
         },
         inboxId: inboxOf.get(row.id) ?? null,
         createdAt: row.createdAt.toISOString(),

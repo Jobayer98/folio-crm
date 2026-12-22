@@ -3,6 +3,7 @@ import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOp
 import {
   channelVersionInput,
   createInboxInput,
+  linkConversationInput,
   setInboxChannelsInput,
   setInboxMembersInput,
   startMailboxConnectionInput,
@@ -13,14 +14,17 @@ import { RequestAuthentication } from "../auth/public.js";
 import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { RequirePermission, actorOf } from "../tenancy/public.js";
 import { ChannelAccounts } from "./accounts.js";
+import { ConversationLinks } from "./conversations.js";
 import { Inboxes } from "./inboxes.js";
 import {
   ChannelAccountListResponse,
   ChannelAccountResponse,
   ChannelVersionInput,
+  ConversationLinkResponse,
   CreateInboxInput,
   InboxListResponse,
   InboxResponse,
+  LinkConversationInput,
   MailboxConnectionStartResponse,
   MailboxProviderListResponse,
   SetInboxChannelsInput,
@@ -247,5 +251,53 @@ export class InboxesController {
     const input = setInboxChannelsInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
     return this.inboxes.setChannels(actorOf(req), inboxId, input.data);
+  }
+}
+
+/**
+ * A conversation's links to contacts, leads and companies (BR-COM-005). A member links only a conversation and a record
+ * they can both see; anything else answers 404.
+ */
+@ApiTags("communication")
+@Controller("api/v1/workspaces/:workspaceId/conversations/:conversationId/links")
+export class ConversationLinksController {
+  constructor(@Inject(ConversationLinks) private readonly links: ConversationLinks) {}
+
+  @Post()
+  @RequirePermission("conversations.read")
+  @commandOperation()
+  @uuidParam("conversationId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "linkConversation", summary: "Link a conversation to a contact, lead or company; the same record again answers 200" })
+  @ApiBody({ type: LinkConversationInput })
+  @ApiCreatedResponse({ type: ConversationLinkResponse })
+  @ApiOkResponse({ type: ConversationLinkResponse })
+  @errors(400, 401, 403, 404, 413, 429, 503)
+  async link(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<ConversationLinkResponse> {
+    const conversationId = pathId(req, "conversationId", "conversation");
+    noQuery(req);
+    const input = linkConversationInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    const { created, link } = await this.links.link(actorOf(req), conversationId, input.data);
+    res.status(created ? 201 : 200);
+    return { data: link };
+  }
+
+  @Delete(":linkId")
+  @RequirePermission("conversations.read")
+  @HttpCode(204)
+  @commandOperation()
+  @uuidParam("linkId")
+  @uuidParam("conversationId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "unlinkConversation", summary: "Remove a link; the conversation stays" })
+  @ApiNoContentResponse()
+  @errors(400, 401, 403, 404, 429, 503)
+  async unlink(@Req() req: Request): Promise<void> {
+    const conversationId = pathId(req, "conversationId", "conversation");
+    const linkId = pathId(req, "linkId", "link");
+    noQuery(req);
+    noBody(req);
+    await this.links.unlink(actorOf(req), conversationId, linkId);
   }
 }

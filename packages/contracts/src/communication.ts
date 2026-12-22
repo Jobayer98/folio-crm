@@ -61,3 +61,10 @@ export const setInboxChannelsInput = z.strictObject({
   channelAccountIds: z.array(id("Choose a mailbox.")).max(100, "Choose at most 100 mailboxes.").refine(distinct, "Choose each mailbox once."),
 });
 export type SetInboxChannelsInput = z.infer<typeof setInboxChannelsInput>;
+
+/** `linkConversation`: one contact, lead or company the member can see (BR-COM-005). */
+export const linkConversationInput = z.strictObject({
+  recordType: z.enum(["CONTACT", "LEAD", "COMPANY"], "Choose a contact, lead or company."),
+  recordId: id("Choose a record."),
+});
+export type LinkConversationInput = z.infer<typeof linkConversationInput>;

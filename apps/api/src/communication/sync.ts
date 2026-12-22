@@ -1,0 +1,226 @@
+import { readInboundPayloadDays } from "@folio/config/env";
+import { channelAccounts as accounts, channelSyncStates as syncStates } from "@folio/database/schema/communication";
+import { HttpException, Inject, Injectable, type OnModuleInit } from "@nestjs/common";
+import { and, eq, sql } from "drizzle-orm";
+import {
+  AccessTokens,
+  ConnectionHealth,
+  Deliveries,
+  GrantRefused,
+  ProviderUnavailable,
+  connectionStates,
+  deliveryReceived,
+} from "../integrations/public.js";
+import {
+  Database,
+  EventHandlers,
+  InboundLedger,
+  InboundSources,
+  JobQueues,
+  Jobs,
+  Participants,
+  failureCode,
+  log,
+  type StoredEvent,
+  type Transaction,
+} from "../platform/public.js";
+import { MailboxAdapters, type MailboxMessage } from "./adapters.js";
+import { MAIL_SOURCE, type MailAccount, classifyMail, ledgerId, mailPayload, normalizeMail, storeMail } from "./mail.js";
+
+const SYNC_JOB = "communication.mailbox-sync";
+const POLL = "communication.mailbox-poll";
+const NOTICE = "communication.mailbox-notice";
+/** Pages one run reads before it hands over to the next run, so one busy mailbox can't hold a worker. */
+const PAGES = 20;
+const DAY_MS = 86_400_000;
+/** How far back a first sync and the daily reconciliation read (BR-COM-013, `[OPEN]` until the owner sets it). */
+const HISTORY_DAYS = 30;
+const CURSOR_BYTES = 2048;
+
+interface SyncRequest {
+  workspaceId: string;
+  accountId: string;
+}
+
+/** Why a sync stopped, as the account shows it. */
+type SyncError = "GRANT_REFUSED" | "PROVIDER_UNAVAILABLE" | "NO_ADAPTER" | "CURSOR_INVALID";
+
+/**
+ * Keeps each active mailbox in step with its provider (BR-COM-014): a sync job per account reads its changes from the
+ * cursor and puts each message into the inbound ledger, where `storeMail` keeps it. Push notices and a poll every 5
+ * minutes ask for a sync; a day after the last reconciliation, a sync reads the whole history window again. Provider
+ * calls never run inside a transaction, and a message's content never comes from a notice: a forged notice can only cause a read.
+ */
+@Injectable()
+export class MailboxSync implements OnModuleInit {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(Participants) private readonly participants: Participants,
+    @Inject(Jobs) private readonly jobs: Jobs,
+    @Inject(JobQueues) private readonly queues: JobQueues,
+    @Inject(InboundLedger) private readonly ledger: InboundLedger,
+    @Inject(EventHandlers) private readonly handlers: EventHandlers,
+    @Inject(Deliveries) private readonly deliveries: Deliveries,
+    @Inject(AccessTokens) private readonly tokens: AccessTokens,
+    @Inject(ConnectionHealth) private readonly health: ConnectionHealth,
+  ) {}
+
+  onModuleInit() {
+    this.participants.register(InboundSources, {
+      name: MAIL_SOURCE,
+      impl: {
+        source: MAIL_SOURCE,
+        retentionDays: readInboundPayloadDays(process.env),
+        process: async (tx, delivery) => {
+          await storeMail(tx, delivery);
+          return undefined;
+        },
+      },
+    });
+    this.deliveries.registerConsumer("mailbox", NOTICE);
+    this.handlers.register({ name: NOTICE, ...deliveryReceived, handle: (tx, event) => this.notice(tx, event) });
+    this.jobs.handle({ name: SYNC_JOB, run: (data) => this.sync(data as SyncRequest) });
+    this.jobs.every({ name: POLL, everySeconds: 300, run: () => this.poll() });
+  }
+
+  /** Queues a sync of one account unless one is waiting or running already. Failures are logged; the poll retries. */
+  async request(workspaceId: string, accountId: string) {
+    try {
+      await this.queues.restore({ name: SYNC_JOB, jobId: `mailbox-sync-${accountId}`, runAt: new Date(), data: { workspaceId, accountId } });
+    } catch (error) {
+      log.error("A mailbox sync could not be queued.", { errorCode: failureCode(error) });
+    }
+  }
+
+  /** Every active mailbox of every workspace gets a sync. */
+  async poll() {
+    const active = await this.database.run({ systemJob: "mailbox-sync" }, (tx) =>
+      tx.select({ id: accounts.id, workspaceId: accounts.workspaceId }).from(accounts).where(eq(accounts.status, "ACTIVE")),
+    );
+    for (const account of active) await this.request(account.workspaceId, account.id);
+  }
+
+  /**
+   * A provider's notice that a mailbox changed. Only which account it names is used: the sync reads the messages from
+   * the provider itself.
+   */
+  private async notice(tx: Transaction, event: StoredEvent) {
+    const { deliveryId, connectionId, capability } = event.payload as { deliveryId: string; connectionId: string; capability?: string };
+    if (capability !== "mailbox" || !event.workspaceId) return;
+    const workspaceId = event.workspaceId;
+    const [account] = await tx
+      .select({ id: accounts.id, status: accounts.status })
+      .from(accounts)
+      .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.connectionId, connectionId)));
+    await this.deliveries.completeDelivery(tx, deliveryId, account ? { status: "PROCESSED" } : { status: "REJECTED", errorCode: "ACCOUNT_NOT_FOUND" });
+    if (account?.status === "ACTIVE") this.database.afterCommit(() => this.request(workspaceId, account.id));
+  }
+
+  /** One run for one account: from its cursor, or the whole history window when a reconciliation is due. */
+  async sync({ workspaceId, accountId }: SyncRequest) {
+    const loaded = await this.database.run({ workspaceId }, async (tx) => {
+      const [account] = await tx
+        .select({ id: accounts.id, workspaceId: accounts.workspaceId, kind: accounts.kind, address: accounts.address, status: accounts.status, connectionId: accounts.connectionId })
+        .from(accounts)
+        .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, accountId)));
+      if (account?.status !== "ACTIVE") return undefined;
+      const connection = (await connectionStates(tx, workspaceId, [account.connectionId])).get(account.connectionId);
+      const [state] = await tx
+        .select({ cursor: syncStates.cursor, nextReconcileAt: syncStates.nextReconcileAt })
+        .from(syncStates)
+        .where(and(eq(syncStates.workspaceId, workspaceId), eq(syncStates.channelAccountId, accountId)));
+      return { account, connection, state };
+    });
+    // A paused, disconnected or failing-for-good mailbox is not read; resuming or reauthorizing asks again.
+    if (!loaded?.connection || (loaded.connection.status !== "ACTIVE" && loaded.connection.status !== "ERROR")) return;
+    const { account, connection, state } = loaded;
+    const adapter = this.participants.find(MailboxAdapters, connection.provider);
+    if (!adapter) return this.stopped(workspaceId, accountId, "NO_ADAPTER");
+
+    const reconcile = !state?.cursor || !state.nextReconcileAt || state.nextReconcileAt.getTime() <= Date.now();
+    let cursor = reconcile ? null : (state?.cursor ?? null);
+    const since = new Date(Date.now() - HISTORY_DAYS * DAY_MS);
+    try {
+      const token = await this.tokens.access(workspaceId, account.connectionId);
+      for (let page = 0; page < PAGES; page++) {
+        const changes = await adapter.inbound.changes(token, { address: account.address }, cursor, since);
+        if (changes.cursor === "" || Buffer.byteLength(changes.cursor) > CURSOR_BYTES) return this.stopped(workspaceId, accountId, "CURSOR_INVALID");
+        await this.take(account, changes.messages);
+        // The cursor moves only after the page is in the ledger: a crash reads the page again, and repeats change nothing.
+        cursor = changes.cursor;
+        await this.advanced(workspaceId, accountId, cursor, reconcile && !changes.more);
+        if (!changes.more) break;
+      }
+    } catch (error) {
+      if (error instanceof GrantRefused) {
+        await this.tokens.refused(workspaceId, account.connectionId);
+        return this.stopped(workspaceId, accountId, "GRANT_REFUSED");
+      }
+      if (error instanceof ProviderUnavailable) {
+        await this.health.recordFailure(workspaceId, account.connectionId, "SYNC_FAILED");
+        return this.stopped(workspaceId, accountId, "PROVIDER_UNAVAILABLE");
+      }
+      // The connection stopped receiving between the check and the token: nothing to record here.
+      if (error instanceof HttpException && codeOf(error) === "CONNECTION_INACTIVE") return;
+      throw error;
+    }
+    await this.health.recordSuccess(workspaceId, account.connectionId);
+  }
+
+  /** Each message of a page into the ledger: a private one as an empty row, decided before anything is written. */
+  private async take(account: MailAccount & { connectionId: string }, page: readonly MailboxMessage[]) {
+    for (const message of page) {
+      const mail = normalizeMail(message);
+      if (!mail) continue;
+      const verdict = await this.database.run({ workspaceId: account.workspaceId }, (tx) => classifyMail(tx, account, mail));
+      if (verdict === "STORED") continue;
+      await this.ledger.receive({
+        workspaceId: account.workspaceId,
+        source: MAIL_SOURCE,
+        targetId: account.id,
+        externalId: ledgerId(account.id, mail.externalId),
+        body: verdict === "PRIVATE" ? Buffer.alloc(0) : mailPayload(mail),
+      });
+    }
+  }
+
+  private advanced(workspaceId: string, accountId: string, cursor: string, reconciled: boolean) {
+    const values = {
+      cursor,
+      lastSuccessAt: sql`statement_timestamp()`,
+      lastErrorCode: null,
+      lastErrorAt: null,
+      lagSeconds: 0,
+      updatedAt: sql`statement_timestamp()`,
+      ...(reconciled ? { nextReconcileAt: sql`statement_timestamp() + interval '1 day'` } : {}),
+    };
+    return this.database.run({ workspaceId }, (tx) =>
+      tx
+        .insert(syncStates)
+        .values({ workspaceId, channelAccountId: accountId, ...values })
+        .onConflictDoUpdate({ target: [syncStates.workspaceId, syncStates.channelAccountId], set: values }),
+    );
+  }
+
+  /** Records why the sync stopped and how far behind the mailbox is: the time since its last success, or since connecting. */
+  private async stopped(workspaceId: string, accountId: string, code: SyncError) {
+    await this.database.run({ workspaceId }, async (tx) => {
+      const connectedAt = sql`(select ${accounts.createdAt} from ${accounts} where ${accounts.workspaceId} = ${workspaceId} and ${accounts.id} = ${accountId})`;
+      const behind = (from: unknown) => sql`greatest(0, extract(epoch from statement_timestamp() - ${from}))::int`;
+      await tx
+        .insert(syncStates)
+        .values({ workspaceId, channelAccountId: accountId, lastErrorCode: code, lastErrorAt: sql`statement_timestamp()`, lagSeconds: behind(connectedAt) })
+        .onConflictDoUpdate({
+          target: [syncStates.workspaceId, syncStates.channelAccountId],
+          set: {
+            lastErrorCode: code,
+            lastErrorAt: sql`statement_timestamp()`,
+            lagSeconds: behind(sql`coalesce(${syncStates.lastSuccessAt}, ${connectedAt})`),
+            updatedAt: sql`statement_timestamp()`,
+          },
+        });
+    });
+  }
+}
+
+const codeOf = (error: HttpException) => (error.getResponse() as { error?: { code?: string } }).error?.code;
