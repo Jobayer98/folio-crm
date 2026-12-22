@@ -275,9 +275,9 @@ Integrations ([specification](modules/integrations/specification.md), D118, D119
 |---|---|---|---|---|
 | M16-C01 | Bulk reassignment with participants in Customers, Leads, Sales and Engagement | Tenancy BR-TEN-031–033 | AC-TEN-058–062, 071 | M15 done |
 | M16-C02 | Merge of contacts and companies with participants; undo | Customers BR-CUS-022–027 | AC-CUS-033–039 | M16-C01; undo window set |
-| M16-C03 | Departments; the scope description in the compiler and `assertVisible` | Tenancy BR-TEN-034, 038 | AC-TEN-063, 068 | M16-C02; independent security review of CAP-042 |
-| M16-C04 | Custom roles | Tenancy BR-TEN-035–036 | AC-TEN-064–065, 069 | M16-C03 |
-| M16-C05 | Record sharing | Tenancy BR-TEN-037 | AC-TEN-066–067, 070 | M16-C04; share semantics confirmed |
+| M16-C03 | Departments; `recordScope`, `memberScope` and the one compiler in every module; no role-name branches | Tenancy BR-TEN-034, 038 | AC-TEN-074, 075 | M16-C02; independent security review of CAP-042 (done, D167) |
+| M16-C04 | Custom roles with team and department scopes | Tenancy BR-TEN-034–036, 038 | AC-TEN-063–065, 069, 072, 073 | M16-C03 |
+| M16-C05 | Record sharing | Tenancy BR-TEN-037 | AC-TEN-066–068, 070 | M16-C04; share semantics confirmed |
 
 ## W2 Communication
 

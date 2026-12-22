@@ -4388,3 +4388,26 @@ Manual test steps:
 5. Edit a company, type another company's domain → Merge… on the hint. Expected: the merge dialog with that company chosen.
 
 Security: both records must be in the actor's scope; moved rows keep their own owners and visibility; jobs are visible only to their creator, Owners and Admins; the audit holds field keys, never values; RLS on every table, with system-job policies limited to stalled or expired rows.
+
+### 2026-12-22 · CAP-042 independent security review (gate before M16-C03; D151, D167)
+
+Reviewer: a separate, read-only security-review agent. It read the Tenancy W1 design (BR-TEN-034 to 039, AC-TEN-063 to 071), the threat model §3k, D131 and D151, and the visibility code across Tenancy, Customers, Leads, Sales, Engagement, Analytics and Data transfer. It ran no commands, so every finding is a code trace.
+
+| ID | Severity | Finding | Applied |
+|---|---|---|---|
+| SEC-01 | High | Role-name branches (`MANAGER`, `REP`) outside Tenancy let a `CUSTOM` role fall through to Owner/Admin assignment and reassignment | BR-TEN-038: `memberScope`; no role-name comparisons outside Tenancy, enforced by `architecture:check` (M16-C03) |
+| SEC-02 | High | Search, dashboard and timelines accept any one read permission and return every entity | Per-entity scope "none"; AC-TEN-073 |
+| SEC-03 | High | One scope per actor cannot express per-grant scopes, and about 60 call sites build owner conditions themselves | `recordScope(entity, access)` and one compiler (M16-C03) |
+| SEC-04 | High | No ceiling on role assignment; the non-grantable list is a deny-list | Allow-list, assignment ceiling, no self-change; AC-TEN-072 |
+| SEC-05 | Medium | `TEAM` and `DEPARTMENT` scopes undefined for custom roles | Defined in BR-TEN-034 |
+| SEC-06 | Medium | Shares outlive reassignment and the sharer; race with archive; merge not covered | End conditions and record lock in BR-TEN-037 |
+| SEC-07 | Medium | Sharing has no permission gate; exposure undefined | `records.share` required; exposure listed (`[OPEN]`) |
+| SEC-08 | Medium | Export job takes the role once at start | Per-page re-resolve; AC-TEN-075 |
+| SEC-09 | Low | `can()` is a synchronous role lookup; grants could be cached | Grants read per transaction (BR-TEN-035) |
+| SEC-10 | Low | Threat residuals understated | TM-113 and TM-114 raised; TM-198 and TM-199 added |
+
+Hardening adopted: composite FKs and cascade rules listed in the spec's Database section. The role check is widened deliberately. Invitations stay built-in only. `CUSTOM` fails closed where code checks Owner/Admin.
+
+Docs changed: Tenancy spec and criteria, the threat model, the implementation plan, the traceability matrix, D167. `pnpm docs:check`: no problems.
+
+Not examined by the reviewer: the web app, M17+ modules, erasure for the new tables (M11-C02).

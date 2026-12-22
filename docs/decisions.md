@@ -2780,3 +2780,29 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 10. **Web.** "Merge…" in the record menu and on each duplicate hint in the edit form (the edit is dropped); the dialog, a progress and undo banner on the kept record, and a redirect from the merged one.
 
 **Status.** Accepted.
+
+## D167 · CAP-042 security review: findings applied to the departments, custom roles and sharing design · 2026-12-22
+
+**Context.** D151 requires an independent security review of CAP-042 before M16-C03. A separate security-review agent reviewed the Tenancy W1 design against the current code. It found 4 High, 4 Medium and 2 Low issues (evidence in the [review log](review-log.md)). The main risk: about 15 role-name branches outside Tenancy would treat a new `CUSTOM` role like Owner or Admin.
+
+**Choice** (agent, under D84 and D151; the restrictive option wherever the review left a choice).
+1. **One scope per entity and access** (SEC-02, SEC-03; BR-TEN-038). Tenancy's `recordScope(actor, entity, READ | EDIT)` returns all, none or owners, plus shares from M16-C05. One compiler builds every owner condition. `memberScope(actor, permission)` decides who may be assigned, targeted or reported on, and shares never widen it. Combined reads apply each entity's own scope.
+2. **No role-name branches outside Tenancy** (SEC-01). Every assignment, owner choice, task assignee and reassignment source or target check goes through `memberScope`. `pnpm architecture:check` refuses owner conditions and role-name comparisons outside Tenancy.
+3. **Custom roles** (SEC-04, SEC-09; BR-TEN-035):
+   - Grants come from an allow-list.
+   - Only Owners and Admins create, edit, delete and assign custom roles, and an Admin only within their own grants.
+   - Nobody changes their own role.
+   - Grants are read in the request's transaction, never cached.
+   - Invitations keep built-in roles only.
+4. **Team and department scopes** (SEC-05; BR-TEN-034). `TEAM` means the teams the holder belongs to. `DEPARTMENT` means every team in the departments of those teams. Manager scope is unchanged. The department head grants nothing.
+5. **Shares** (SEC-06, SEC-07; BR-TEN-037):
+   - Creating a share needs `records.share` plus a role edit right on the record.
+   - A share exposes the record's own fields, activities and tasks only.
+   - A share ends on archive, merge, conversion, purge or reassignment, when the grantee or the sharer is deactivated, or when the team is deleted.
+   - Creating a share locks the record row.
+6. **Long jobs** (SEC-08). Exports re-resolve the actor and scope on each page, as imports and reassignment already do.
+7. **Plan.** M16-C03 builds departments, the scope API and compiler in every module, and the removal of the role branches. M16-C04 builds custom roles (AC-TEN-063 moves there). M16-C05 builds shares. New criteria: AC-TEN-072 to AC-TEN-075. New threats: TM-198 and TM-199. TM-113 and TM-114 are raised to Medium until verified (SEC-10).
+
+**`[OPEN]` for the owner.** The grantable allow-list, the department head granting nothing, and the share semantics: what a share exposes, and reassignment ending shares. M16-C05 still waits on the owner's confirmation of the share semantics.
+
+**Status.** Accepted for the build. Each `[OPEN]` item is reversible by widening a rule.

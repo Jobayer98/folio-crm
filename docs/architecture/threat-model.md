@@ -258,11 +258,13 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 
 | ID | STRIDE | Threat | Mitigation | Verified by | Residual |
 |---|---|---|---|---|---|
-| TM-113 | E | An Admin creates a custom role stronger than their own, or holds Owner-only permissions through it | BR-TEN-035 checked at create and update; catalogue list of non-grantable permissions | AC-TEN-064 | Low |
-| TM-114 | I | A share, department or custom scope leaks records through lists, search, reports, exports or timelines | One scope description used by the compiler and `assertVisible` (BR-TEN-038); permission tests per operation and entity; independent review | AC-TEN-067, AC-TEN-068 | Medium until the independent review |
+| TM-113 | E | An Admin creates or assigns a custom role stronger than their own, or holds Owner-only permissions through it | BR-TEN-035: allow-list, ceiling at create, update and assignment, no self-change, Owner/Admin only | AC-TEN-064, AC-TEN-072 | Medium until M16-C04 is verified |
+| TM-114 | I | A share, department or custom scope leaks records through lists, search, reports, exports or timelines | One scope description per entity and access, one compiler, no role-name branches (BR-TEN-038); permission tests per operation and entity; independent review done (D167) | AC-TEN-067, AC-TEN-068, AC-TEN-073 | Medium until M16-C05 is verified |
 | TM-115 | E | A share is used to archive, reassign or re-share | Shares carry only read and edit; those commands check the role, not the share | AC-TEN-066 | Low |
 | TM-116 | T | Bulk reassignment moves records outside the actor's scope or to an ineligible member | Target and records checked per batch against the actor's scope | AC-TEN-058 | Low |
 | TM-117 | D | A reassignment of a large book blocks other work | Batches of 200 on their own queue; one job per source member | AC-TEN-060 | Low |
+| TM-198 | I | A share outlives the reason for it (reassignment, sharer leaving) or revives on restore | BR-TEN-037 end conditions; record lock on share | AC-TEN-067 | Low |
+| TM-199 | I | A combined read (search, dashboard, timeline) returns an entity whose read permission the role lacks | Per-entity scope "none" (BR-TEN-038) | AC-TEN-073 | Low |
 | TM-118 | E | A merge moves records the actor cannot see into a record they can, exposing them | Both records must be editable by the actor; moved rows keep their own owners and visibility | AC-CUS-034 | Low |
 | TM-119 | T | A partial merge leaves references split between two records | Process manager with per-participant cursors and an idempotent move list; resume | AC-CUS-036 | Low |
 | TM-120 | R | A merge cannot be explained later | Audit on both records with field choices; tombstone with `merged_into_id` | AC-CUS-037 | Low |
