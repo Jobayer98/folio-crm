@@ -112,6 +112,8 @@ paths:
     $ref: "./modules/tenancy/paths.yaml#/recordShares"
   "/api/v1/workspaces/{workspaceId}/shares/{entity}/{recordId}/{shareId}":
     $ref: "./modules/tenancy/paths.yaml#/recordShare"
+  "/api/v1/workspaces/{workspaceId}/signals":
+    $ref: "./modules/tenancy/paths.yaml#/signals"
   "/api/v1/workspaces/{workspaceId}/reassignments":
     $ref: "./modules/tenancy/paths.yaml#/reassignments"
   "/api/v1/workspaces/{workspaceId}/reassignments/preview":

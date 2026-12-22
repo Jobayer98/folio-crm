@@ -3511,6 +3511,71 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/signals": {
+      "get": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "openSignalStream",
+        "summary": "Open the member's live signal stream",
+        "description": "Workspace-scoped Server-Sent Events stream for members.read (Platform section 20). Frames are `signal` events whose data is `{topic, ids}` with topic notifications, conversation, import or export and at most 100 IDs, never record content (BR-PLT-015); a `resync` event when the client reconnects with Last-Event-ID or the server missed signals, after which the client refetches; and heartbeat comments every 25 seconds. At most 3 streams per member and workspace (the oldest closes) and 1,000 per API process (503); the server closes a stream after 30 minutes, and when the session or membership ends (checked every 5 minutes). Same origin, cookie authentication. Reject query parameters.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events: `signal` frames with a topic and IDs, `resync`, and heartbeat comments.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store",
+                    "no-transform"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "id: 7\nevent: signal\ndata: {\"topic\":\"export\",\"ids\":[\"7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f\"]}\n\n"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/reassignments": {
       "get": {
         "tags": [

@@ -696,6 +696,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the member's live signal stream
+         * @description Workspace-scoped Server-Sent Events stream for members.read (Platform section 20). Frames are `signal` events whose data is `{topic, ids}` with topic notifications, conversation, import or export and at most 100 IDs, never record content (BR-PLT-015); a `resync` event when the client reconnects with Last-Event-ID or the server missed signals, after which the client refetches; and heartbeat comments every 25 seconds. At most 3 streams per member and workspace (the oldest closes) and 1,000 per API process (503); the server closes a stream after 30 minutes, and when the session or membership ends (checked every 5 minutes). Same origin, cookie authentication. Reject query parameters.
+         */
+        get: operations["openSignalStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/reassignments": {
         parameters: {
             query?: never;
@@ -7730,6 +7750,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    openSignalStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-Sent Events: `signal` frames with a topic and IDs, `resync`, and heartbeat comments. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store" | "no-transform";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example id: 7
+                     *     event: signal
+                     *     data: {"topic":"export","ids":["7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f"]}
+                     */
+                    "text/event-stream": string;
+                };
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
