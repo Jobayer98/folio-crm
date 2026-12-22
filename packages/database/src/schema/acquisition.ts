@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { integrationConnections } from "./integrations.js";
 import { leads } from "./leads.js";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
@@ -12,10 +12,13 @@ const list = (values: readonly string[]) => sql.raw(values.map((value) => `'${va
 const textBounds = (column: unknown, max: number) =>
   sql`char_length(${column}) between 1 and ${sql.raw(String(max))} and ${column} !~ '^[[:space:]]|[[:space:]]$' and ${column} !~ '[[:cntrl:]]'`;
 
+const bytes = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+export const captureSourceKinds = ["CONNECTION", "FORM"] as const;
 export const captureSourceStatuses = ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] as const;
 export const captureAttentionCodes = ["ASSIGNEE_INACTIVE", "MAPPING_REJECTS"] as const;
 
-/** Where captured leads come from: a webhook connection, or one form of a provider connection (BR-ACQ-002). */
+/** Where captured leads come from: a webhook connection, one form of a provider connection (BR-ACQ-002), or a form of Folio's own (BR-ACQ-013). */
 export const captureSources = pgTable(
   "capture_sources",
   {
@@ -23,7 +26,8 @@ export const captureSources = pgTable(
     workspaceId: uuid("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "restrict" }),
-    connectionId: uuid("connection_id").notNull(),
+    kind: text("kind", { enum: captureSourceKinds }).notNull().default("CONNECTION"),
+    connectionId: uuid("connection_id"),
     externalFormId: text("external_form_id"),
     externalFormName: text("external_form_name"),
     displayName: text("display_name").notNull(),
@@ -55,6 +59,8 @@ export const captureSources = pgTable(
       columns: [t.workspaceId, t.createdByMembershipId],
       foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
     }).onDelete("restrict"),
+    check("capture_sources_kind", sql`${t.kind} in (${list(captureSourceKinds)})`),
+    check("capture_sources_kind_connection", sql`(${t.kind} = 'CONNECTION') = (${t.connectionId} is not null) and (${t.kind} = 'CONNECTION' or ${t.externalFormId} is null)`),
     check("capture_sources_display_name", textBounds(t.displayName, 100)),
     check("capture_sources_external_form_id", sql`char_length(${t.externalFormId}) between 1 and 200`),
     check("capture_sources_external_form_name", sql`char_length(${t.externalFormName}) <= 200`),
@@ -105,6 +111,71 @@ export const captureFieldMappings = pgTable(
   ],
 );
 
+/** One form of a `FORM` source: its public address and where it may be framed (BR-ACQ-016). */
+export const captureForms = pgTable(
+  "capture_forms",
+  {
+    sourceId: uuid("source_id").primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    // The address is shown to the workspace whenever asked, so it is kept; visitors are matched by its hash.
+    publicId: text("public_id").notNull(),
+    publicIdHash: bytes("public_id_hash").notNull(),
+    allowedOrigins: text("allowed_origins").array().notNull().default(sql`'{}'::text[]`),
+    currentVersion: integer("current_version").notNull().default(1),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("capture_forms_tenant_key").on(t.workspaceId, t.sourceId),
+    unique("capture_forms_public_id_hash").on(t.publicIdHash),
+    foreignKey({
+      name: "capture_forms_source_fk",
+      columns: [t.workspaceId, t.sourceId],
+      foreignColumns: [captureSources.workspaceId, captureSources.id],
+    }).onDelete("restrict"),
+    check("capture_forms_public_id", sql`${t.publicId} ~ '^[A-Za-z0-9_-]{22}$'`),
+    check("capture_forms_public_id_hash_length", sql`octet_length(${t.publicIdHash}) = 32`),
+    check("capture_forms_allowed_origins", sql`cardinality(${t.allowedOrigins}) <= 10`),
+    check("capture_forms_current_version", sql`${t.currentVersion} >= 1`),
+  ],
+);
+
+/** What a form asked and said at one version: written once and never changed (BR-ACQ-015). */
+export const captureFormVersions = pgTable(
+  "capture_form_versions",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    sourceId: uuid("source_id").notNull(),
+    version: integer("version").notNull(),
+    title: text("title").notNull(),
+    fields: jsonb("fields").notNull(),
+    consentText: text("consent_text"),
+    consentRequired: boolean("consent_required").notNull().default(false),
+    successMessage: text("success_message").notNull(),
+    redirectUrl: text("redirect_url"),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "capture_form_versions_pkey", columns: [t.workspaceId, t.sourceId, t.version] }),
+    foreignKey({
+      name: "capture_form_versions_form_fk",
+      columns: [t.workspaceId, t.sourceId],
+      foreignColumns: [captureForms.workspaceId, captureForms.sourceId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "capture_form_versions_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("capture_form_versions_version", sql`${t.version} >= 1`),
+    check("capture_form_versions_title", textBounds(t.title, 100)),
+    check("capture_form_versions_fields", sql`jsonb_typeof(${t.fields}) = 'array' and octet_length(${t.fields}::text) <= 40960`),
+    check("capture_form_versions_consent", sql`char_length(${t.consentText}) between 1 and 1000 and (${t.consentText} is not null or not ${t.consentRequired})`),
+    check("capture_form_versions_success_message", sql`char_length(${t.successMessage}) between 1 and 500`),
+    check("capture_form_versions_redirect_url", sql`char_length(${t.redirectUrl}) <= 2000 and ${t.redirectUrl} like 'https://%'`),
+  ],
+);
+
 export const submissionOutcomes = ["CREATED", "REJECTED"] as const;
 export const ownerApplied = ["DEFAULT_OWNER", "UNASSIGNED", "UNASSIGNED_INACTIVE_OWNER"] as const;
 /** Acquisition §11's closed list; `@folio/contracts/acquisition` holds the same codes for the API. */
@@ -118,6 +189,8 @@ export const submissionRejectionCodes = [
   "SOURCE_NOT_CONFIGURED",
   "SOURCE_NOT_ACTIVE",
   "PAYLOAD_NOT_JSON",
+  "SPAM_SUSPECTED",
+  "CONSENT_MISSING",
 ] as const;
 
 /**
@@ -146,6 +219,9 @@ export const leadSubmissions = pgTable(
     attribution: jsonb("attribution").notNull().default(sql`'{}'::jsonb`),
     isTest: boolean("is_test").notNull().default(false),
     consentTextRef: text("consent_text_ref"),
+    // For a form: the version the visitor saw, and their answer to its consent question (null when it asks none).
+    formVersion: integer("form_version"),
+    consentGiven: boolean("consent_given"),
     createdAt: instant("created_at").defaultNow().notNull(),
   },
   (t) => [
@@ -175,6 +251,7 @@ export const leadSubmissions = pgTable(
     check("lead_submissions_mapping_version", sql`${t.mappingVersion} >= 1`),
     check("lead_submissions_duplicates", sql`cardinality(${t.duplicateLeadIds}) <= 5 and cardinality(${t.duplicateContactIds}) <= 5`),
     check("lead_submissions_attribution", sql`jsonb_typeof(${t.attribution}) = 'object' and octet_length(${t.attribution}::text) <= 4096`),
+    check("lead_submissions_form_version", sql`${t.formVersion} >= 1`),
     check("lead_submissions_consent", sql`char_length(${t.consentTextRef}) between 1 and 200`),
     index("lead_submissions_lead").on(t.workspaceId, t.leadId),
     index("lead_submissions_source").on(t.workspaceId, t.sourceId, t.receivedAt.desc(), t.id),
