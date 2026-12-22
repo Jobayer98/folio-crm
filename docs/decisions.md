@@ -2709,3 +2709,19 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 8. **Idempotency.** The stored response holds the job ID only, so staged personal data stays in the job and is purged with it.
 
 **Status.** Accepted.
+
+## D163 · CSV import: dry run, commit and purge · 2026-12-22
+
+**Context.** M15-C02 builds the dry run, the commit, the issues file and the purge of imports (BR-DAT-006 to BR-DAT-010). The spec leaves the details below open.
+
+**Choice** (agent, under D84 and D151).
+1. **Row messages.** `import_rows.error_message` (≤500 characters) keeps the owner's own message for a refused row, so the review and the issues file say why. It is cleared with the cells.
+2. **One batch at a time.** Each batch of 200 rows takes a transaction advisory lock per workspace and checks the job's status and version, so two workers never place the same rows. A stale or repeated job does nothing.
+3. **Dry run.** Validation always restarts from row 1 and places each row in a savepoint that is rolled back, through the same owner code as the commit. Nothing is created, audited or sent to the outbox.
+4. **Failures.** An unexpected commit error stops the job as `FAILED` with `INTERRUPTED`; the importer resumes it and created rows are not placed again. An importer deactivated during the commit fails it with `IMPORTER_INACTIVE` (audited `import.failed`); during the dry run the job is cancelled. Validating or committing with no ready row is 409 `NOTHING_TO_IMPORT`.
+5. **Recovery.** A task every 5 minutes re-queues jobs left `VALIDATING` or `COMMITTING` for 10 minutes, as system job `import-recovery`.
+6. **Matching.** Pick-list cells match an option's key or label, case ignored. A contact's company links by name among visible active companies; several matches give the warning `COMPANY_AMBIGUOUS` and no link.
+7. **Purge.** `data-transfer.validated-jobs` cancels jobs left `VALIDATED` for 7 days; `data-transfer.staged-cells` clears cells and messages 7 days after a job ends, then the issues file is 410 `CELLS_PURGED`. The sweep is not audited; counts and the job stay.
+8. **Result.** The result links to the record list without an import filter. No import-finished event is published yet.
+
+**Status.** Accepted.

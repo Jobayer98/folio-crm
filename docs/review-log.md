@@ -4155,3 +4155,52 @@ Manual test steps:
 5. Reload. Expected: the saved mapping. Cancel import → confirm. Expected: "This import was cancelled".
 
 Security: the upload is read in memory with hard limits before parsing, and the parser stops at the first problem. Origin and CSRF apply to the upload; the multipart check runs after authentication. Jobs are scoped by RLS and composite keys, readable by their creator, Owners and Admins only. The idempotency record keeps no file data.
+
+### 2026-12-22 · M15-C02 CSV import: dry run, commit, issues file, purge; wizard steps 3–4 and imports list · DONE (D84, D150, D151)
+
+Summary: the importer checks the staged rows without saving anything, reviews what will be created, skipped or refused, then imports. A stopped import resumes without creating a row twice. Staged cells are purged after seven days (REQ-DAT-003 to REQ-DAT-005; AC-DAT-005–011, 018).
+- **API.** `validateImport` and `commitImport` (202, `expectedVersion`), `listImportRows` (verdict, result, cursor), `downloadImportIssues` (`text/csv`, the rows not created with a Reason column; 410 `CELLS_PURGED` after the purge). `processedCount` on the job.
+- **Worker.** Job `data-transfer.import` in batches of 200 under a per-workspace advisory lock; recovery task every 5 minutes; purges `data-transfer.validated-jobs` and `data-transfer.staged-cells`.
+- **Owners.** Leads, Companies and Contacts expose `createIn(tx, actor, input, importJobId)`, so imported records go through the same validation, ownership policy, audit (with `importJobId`) and outbox as a form. Duplicates: lead email or phone, contact email, company domain, among active records; the duplicate's ID only if the importer can see it.
+- **Web.** Step 3: progress while checking, then Ready, Already in Folio and Errors, the rows not imported with their reason, a download, Back to mapping, Import N. Step 4: progress, the result with the list link and the download, or why it stopped with Resume. `/w/{ws}/imports`: the jobs with status, counts, creator and time; empty state; Show more. "Check rows" replaces "Save mapping".
+
+Migration: `0047_import_messages.sql` adds `import_rows.error_message` with its length check and the RLS policies for the purge, sweep and recovery system jobs. It only adds.
+
+Decisions: D163.
+
+Files:
+- Database: `packages/database/src/schema/data-transfer.ts`, the migration, journal and snapshot, `tests/foundation.test.mjs` (count 48).
+- Contracts: `packages/contracts/src/data-transfer.ts`.
+- API contract: `docs/openapi/modules/data-transfer/{paths,schemas}.yaml`, `openapi.yaml`, `shared/responses.yaml` (`ApiGone`, `NOTHING_TO_IMPORT`). Generated files regenerated.
+- API: `data-transfer/{process (new),imports,controller,types,module,csv}.ts`, `platform/{imports,public,database}.ts`, `customization/{import-text (new),public}.ts`, `leads/{leads,import}.ts`, `customers/{companies,contacts,import}.ts`, `tenancy/directory.ts`.
+- Web: `features/data-transfer/{api,queries,labels,import-wizard,public}.ts(x)`, `imports-list.tsx` (new), `app/w/[workspaceId]/imports/{page,loading}.tsx` (new).
+- Tests: new `data-transfer-commit.test.mjs` (TC-DAT-003, TC-DAT-005); `data-transfer-import-browser.test.mjs` extended to steps 3–4 and the list. Nothing removed.
+
+Checks (baseline a9fd0cd):
+- Contract: `pnpm api:check` exit 0, bundle reproduced. `pnpm api:diff HEAD`: no breaking changes.
+- Static: `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm docs:check` exit 0. `pnpm --filter @folio/web build` exit 0.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| data-transfer-commit, -imports, -csv | 13/13, 13/13, 12/12 |
+| data-transfer-import-browser | 11/11 (10 subtests) |
+| leads, contacts, companies, lead-conversion, acquisition-processing | 18, 16, 15, 19, 13 (all pass) |
+| foundation | 4/4 |
+| security | the new operations pass the sweep; `updateOption` still answers 404 where 400 is expected, as at M15-C01 |
+
+Tests cover: the dry run's verdicts with nothing created, audited or queued; in-file and in-Folio duplicates; owner-column and default-owner rules for a Manager; refusals with field and message; paging rows; the issues file (BOM, formula cells escaped); the commit's records, audit and untouched existing records; a crash in batch 2 of 450 rows, then resume to exactly 450; two runs at once; a row refused only at commit; a deactivated importer in each phase; contact company linking, ambiguity and creation; company domain duplicates; every invalid transition; the purge, the sweep and the 410; recovery of a stuck job. Browser: checking by keyboard, progress, the review's counts and rows, reload resumes, back to mapping and check again, 390 px without sideways scroll, importing, a stopped import resumed by keyboard, the result and its list link, the imports list at 1440 and 390 px, the empty list, cancelling a new job.
+
+Seen in screenshots: the review, the stopped import and the result at 1440 px; the imports list at 390 px (fixed: the file name wrapped one letter per line).
+
+Not verified:
+- The worker process running the job through Redis end to end; tests call the runner in the API process.
+- The download links in the browser (their `href` is checked; the file is checked through the API).
+
+Manual test steps:
+1. Leads → Import → upload a CSV with one invalid email and one repeated email → Check rows. Expected: "Checking N rows", then Ready, Already in Folio 1, Errors 1 and both rows with reasons.
+2. Download these rows. Expected: a CSV with Row, the headers and Reason.
+3. Import N leads. Expected: progress, then "Imported N leads"; Go to leads shows them.
+4. All imports. Expected: the job, Completed, its counts.
+
+Security: imported records pass the owners' own validation, policy and audit. Batches run under the importer's actor and stop if the importer leaves. Duplicate IDs are shown only when visible. System jobs use narrow RLS policies keyed on their name. The issues file escapes formula cells, and staged personal data is purged after seven days.
