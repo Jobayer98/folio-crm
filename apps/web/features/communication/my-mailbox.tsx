@@ -11,6 +11,7 @@ import { failureMessage, failureReference, failureScope, useMembership, useWorks
 import { storedFrom } from "./labels";
 import { ConnectMailbox, MailboxTable, useConnectedToast } from "./mailboxes";
 import { useChannelAccounts, useMailboxProviders } from "./queries";
+import { TemplatesSection } from "./templates";
 
 const columns = [
   { label: "Mailbox", cell: "titleAndDetail" },
@@ -107,6 +108,9 @@ export function MyMailbox() {
                 </div>
               )}
             </section>
+          )}
+          {membership.data?.permissions.includes("conversations.reply") && (
+            <TemplatesSection workspaceId={workspaceId} canShare={membership.data.permissions.includes("templates.manage")} onDone={setToast} />
           )}
         </>
       )}

@@ -92,3 +92,14 @@ export const messageStatusLabel: Record<NonNullable<ConversationMessage["status"
   FAILED: "Not sent",
 };
 
+/** Why an email was not sent, in plain words. */
+const sendFailures: Record<string, string> = {
+  PROVIDER_UNAVAILABLE: "The mail provider did not answer.",
+  GRANT_REFUSED: "The mailbox needs to be connected again.",
+  ACCOUNT_INACTIVE: "The mailbox is paused, disconnected or needs attention.",
+  NOT_ALLOWED: "Its author may no longer send from this mailbox.",
+  REFUSED: "The mail provider refused this email. Check its recipients.",
+  NO_ADAPTER: "Sending is not supported for this mailbox yet.",
+  BOUNCED: "It came back: the recipient's mail server refused it.",
+};
+export const sendFailure = (code: string | null) => (code && sendFailures[code]) || "Something went wrong while sending.";

@@ -7,6 +7,9 @@ export type ConversationListItem = Schema["ConversationListItem"];
 export type ConversationDetail = Schema["ConversationDetail"];
 export type ConversationMessage = Schema["ConversationMessage"];
 export type ConversationCounts = Schema["ConversationCounts"];
+export type SendingAccount = Schema["SendingAccount"];
+export type QueuedEmail = Schema["QueuedEmail"];
+export type MessageTemplate = Schema["MessageTemplate"];
 export type ConversationStatus = ConversationDetail["status"];
 export type LinkedRecordType = Schema["LinkConversationInput"]["recordType"];
 
@@ -73,6 +76,23 @@ export const communicationApi = {
     request<Schema["ConversationLeadResponse"]>(at(workspaceId, `/conversations/${conversationId}/create-lead`), { method: "POST", body }).then((r) => r.data),
   link: (workspaceId: string, conversationId: string, body: Schema["LinkConversationInput"]) =>
     request<Schema["ConversationLinkResponse"]>(at(workspaceId, `/conversations/${conversationId}/links`), { method: "POST", body }).then((r) => r.data),
+  sendingAccounts: (workspaceId: string, signal?: AbortSignal) =>
+    request<Schema["SendingAccountListResponse"]>(at(workspaceId, "/channel-accounts/sending"), { signal }).then((r) => r.data),
+  reply: (workspaceId: string, conversationId: string, body: Schema["SendReplyInput"], idempotencyKey: string) =>
+    request<Schema["QueuedEmailResponse"]>(at(workspaceId, `/conversations/${conversationId}/messages`), { method: "POST", body, idempotencyKey }).then((r) => r.data),
+  startEmail: (workspaceId: string, body: Schema["SendNewEmailInput"], idempotencyKey: string) =>
+    request<Schema["QueuedEmailResponse"]>(at(workspaceId, "/conversations"), { method: "POST", body, idempotencyKey }).then((r) => r.data),
+  retry: (workspaceId: string, messageId: string) =>
+    request<Schema["QueuedEmailResponse"]>(at(workspaceId, `/messages/${messageId}/retry`), { method: "POST" }).then((r) => r.data),
+  templates: (workspaceId: string, signal?: AbortSignal) =>
+    request<Schema["MessageTemplateListResponse"]>(at(workspaceId, "/message-templates"), { signal }).then((r) => r.data),
+  createTemplate: (workspaceId: string, body: Schema["CreateTemplateInput"]) =>
+    request<Schema["MessageTemplateResponse"]>(at(workspaceId, "/message-templates"), { method: "POST", body }).then((r) => r.data),
+  updateTemplate: (workspaceId: string, templateId: string, body: Schema["UpdateTemplateInput"]) =>
+    request<Schema["MessageTemplateResponse"]>(at(workspaceId, `/message-templates/${templateId}`), { method: "PATCH", body }).then((r) => r.data),
+  deleteTemplate: (workspaceId: string, templateId: string) => request<void>(at(workspaceId, `/message-templates/${templateId}`), { method: "DELETE" }),
+  renderTemplate: (workspaceId: string, templateId: string, body: Schema["RenderTemplateInput"]) =>
+    request<Schema["RenderedTemplateResponse"]>(at(workspaceId, `/message-templates/${templateId}/render`), { method: "POST", body }).then((r) => r.data),
   unlink: (workspaceId: string, conversationId: string, linkId: string) =>
     request<void>(at(workspaceId, `/conversations/${conversationId}/links/${linkId}`), { method: "DELETE" }),
 };

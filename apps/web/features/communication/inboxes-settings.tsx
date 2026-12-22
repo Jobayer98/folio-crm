@@ -32,6 +32,7 @@ import {
 import { type ChannelAccount, communicationApi, type Inbox } from "./api";
 import { storedFrom, strategyDescription, strategyLabel } from "./labels";
 import { ConnectMailbox, MailboxTable, useConnectedToast } from "./mailboxes";
+import { TemplatesSection } from "./templates";
 import { useChannelAccounts, useCommunicationCommand, useInboxes, useMailboxProviders } from "./queries";
 
 export const inboxesDescription =
@@ -162,6 +163,7 @@ export function InboxesSettings() {
               />
             )}
           </section>
+          <TemplatesSection workspaceId={workspaceId} canShare={Boolean(membership.data?.permissions.includes("templates.manage"))} onDone={setToast} />
         </>
       )}
       {creating && <InboxDialog onClose={() => setCreating(false)} onDone={setToast} />}

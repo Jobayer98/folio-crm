@@ -115,3 +115,35 @@ export function useConversationCommand<I, O>(workspaceId: string, run: (input: I
 
 const isDetail = (value: unknown): value is ConversationDetail =>
   typeof value === "object" && value !== null && "canWork" in value && "messages" in value;
+
+/** The mailboxes this member may send from. */
+export function useSendingAccounts(workspaceId: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...key(identity.id, workspaceId), "sending"],
+    queryFn: ({ signal }) => communicationApi.sendingAccounts(workspaceId, signal),
+    enabled,
+  });
+}
+
+/** The shared email templates and this member's own. */
+export function useTemplates(workspaceId: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...key(identity.id, workspaceId), "templates"],
+    queryFn: ({ signal }) => communicationApi.templates(workspaceId, signal),
+    enabled,
+  });
+}
+
+/** A change to a template; the list is asked again, without waiting for it, once it settles. */
+export function useTemplateCommand<I, O>(workspaceId: string, run: (input: I) => Promise<O>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: [...key(identity.id, workspaceId), "templates"] });
+    },
+  });
+}

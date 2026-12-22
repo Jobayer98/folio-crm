@@ -262,6 +262,7 @@ test("TC-COM-008 the inbox in Chromium", async (t) => {
     await thread.getByRole("heading", { name: "Liner sizes for January" }).locator("..").getByText("Pending").waitFor();
 
     // An empty note is refused in place, then a note is added and marked as never sent.
+    await thread.getByRole("button", { name: "Internal note" }).press("Enter");
     const add = thread.getByRole("button", { name: "Add note" });
     await tabTo(page, add);
     await page.keyboard.press("Enter");

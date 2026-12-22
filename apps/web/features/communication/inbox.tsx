@@ -1,5 +1,5 @@
 "use client";
-import { Inbox as InboxIcon, MessagesSquare } from "lucide-react";
+import { Inbox as InboxIcon, MessagesSquare, Plus } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -18,8 +18,9 @@ import { zonedDay } from "../engagement/public";
 import { failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import type { ConversationFilter, ConversationListItem } from "./api";
 import { ConversationPane } from "./conversation-pane";
+import { NewEmailDialog } from "./email-composer";
 import { conversationStatusLabel, conversationStatusTone, emptyView, type InboxView, inboxViews } from "./labels";
-import { useChannelAccounts, useConversationCounts, useConversationList, useConversationSignal, useInboxes } from "./queries";
+import { useChannelAccounts, useConversationCounts, useConversationList, useConversationSignal, useInboxes, useSendingAccounts } from "./queries";
 
 interface Address {
   view: InboxView;
@@ -179,6 +180,8 @@ export function Inbox() {
   const settings = useWorkspaceSettings(workspaceId);
   const inboxes = useInboxes(workspaceId, allowed);
   const accounts = useChannelAccounts(workspaceId, allowed && permissions.includes("mailbox.connect"));
+  const sending = useSendingAccounts(workspaceId, allowed && permissions.includes("conversations.reply"));
+  const [writing, setWriting] = useState(false);
   useConversationSignal(workspaceId);
   const view = inboxViews.find((option) => option.id === address.view) ?? inboxViews[0];
   const scope = useMemo(() => scopeOf(address.box), [address.box]);
@@ -262,7 +265,30 @@ export function Inbox() {
 
   return (
     <div className="grid min-w-0 gap-4">
-      <PageHeader title="Inbox" description="Email from your inboxes and your own mailbox, in one place." />
+      <PageHeader
+        title="Inbox"
+        description="Email from your inboxes and your own mailbox, in one place."
+        actions={
+          sending.data && sending.data.length > 0 ? (
+            <Button onClick={() => setWriting(true)}>
+              <Plus aria-hidden="true" />
+              New email
+            </Button>
+          ) : undefined
+        }
+      />
+      {writing && sending.data && (
+        <NewEmailDialog
+          workspaceId={workspaceId}
+          accounts={sending.data}
+          onClose={() => setWriting(false)}
+          onSent={(sent) => {
+            setWriting(false);
+            setToast("Email queued");
+            go({ conversation: sent.conversationId });
+          }}
+        />
+      )}
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)]">
         <section aria-label="Conversations" className={cn("min-w-0 overflow-hidden rounded-surface border border-border-subtle bg-surface", address.conversation && "max-lg:hidden")}>
           <div className="grid grid-cols-2 gap-2 border-b border-border-subtle p-3">

@@ -1,7 +1,7 @@
 "use client";
 import { addConversationNoteInput } from "@folio/contracts/communication";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Building2, Link2, Lock, Plus, UserPlus, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Building2, Link2, Lock, Plus, RotateCw, UserPlus, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ComboboxField } from "../../components/shared/combobox-field";
@@ -21,7 +21,8 @@ import { formatInZone, searchRecords } from "../engagement/public";
 import { type CreateLeadBody, LeadFormDialog, type LeadPrefill } from "../leads/public";
 import { ApiFailure, failureMessage, failureReference, failureScope, useSession } from "../tenancy/public";
 import { type ConversationDetail, type ConversationMessage, type ConversationStatus, communicationApi, type LinkedRecordType } from "./api";
-import { conversationStatusLabel, conversationStatusTone, messageStatusLabel, recordPath, recordTypeLabel } from "./labels";
+import { Composer } from "./email-composer";
+import { conversationStatusLabel, conversationStatusTone, messageStatusLabel, recordPath, recordTypeLabel, sendFailure } from "./labels";
 import { useConversation, useConversationCommand } from "./queries";
 
 const recordIcon: Record<LinkedRecordType, LucideIcon> = { CONTACT: UserRound, LEAD: UserPlus, COMPANY: Building2 };
@@ -191,21 +192,29 @@ function Loaded({
             <ol aria-label="Messages and notes" className="m-0 grid list-none gap-3 p-0">
               {messages.map((message) => (
                 <li key={message.id}>
-                  <MessageCard message={message} zone={zone} />
+                  <MessageCard workspaceId={workspaceId} message={message} zone={zone} onDone={onDone} />
                 </li>
               ))}
             </ol>
           )}
-          <NoteComposer workspaceId={workspaceId} conversationId={conversation.id} onDone={onDone} />
+          <Composer
+            workspaceId={workspaceId}
+            conversation={conversation}
+            canReply={permissions.includes("conversations.reply")}
+            note={<NoteComposer workspaceId={workspaceId} conversationId={conversation.id} onDone={onDone} />}
+            onDone={onDone}
+          />
         </div>
       </div>
     </>
   );
 }
 
-function MessageCard({ message, zone }: { message: ConversationMessage; zone: string }) {
+function MessageCard({ workspaceId, message, zone, onDone }: { workspaceId: string; message: ConversationMessage; zone: string; onDone: (message: string) => void }) {
+  const retry = useConversationCommand(workspaceId, () => communicationApi.retry(workspaceId, message.id));
   const note = message.visibility === "INTERNAL";
-  const who = note ? (message.author?.name ?? "Former member") : message.from?.name || message.from?.address || "Unknown sender";
+  // An email written in Folio shows its author, since several members can send from one mailbox.
+  const who = note ? (message.author?.name ?? "Former member") : message.author?.name || message.from?.name || message.from?.address || "Unknown sender";
   const recipients = [...message.to, ...message.cc];
   return (
     <article
@@ -224,7 +233,7 @@ function MessageCard({ message, zone }: { message: ConversationMessage; zone: st
               </span>
             ) : (
               <span className="text-xs text-ink-muted [overflow-wrap:anywhere]">
-                {message.from?.name ? `${message.from.address} · ` : ""}
+                {message.from && message.from.address !== who ? `${message.from.address} · ` : ""}
                 {recipients.length > 0 ? `to ${recipients.join(", ")}` : "no recipients"}
               </span>
             )}
@@ -238,6 +247,18 @@ function MessageCard({ message, zone }: { message: ConversationMessage; zone: st
         </span>
       </div>
       <div className="text-sm whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{message.text || <span className="text-ink-muted">(no text)</span>}</div>
+      {message.status === "FAILED" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-danger-tint px-3 py-2 text-sm text-ink">
+          <span>Not sent. {sendFailure(message.failureCode)}</span>
+          {message.canRetry && (
+            <Button size="sm" pending={retry.isPending} pendingLabel="Retrying…" onClick={() => retry.mutate(undefined, { onSuccess: () => onDone("Email queued again") })}>
+              <RotateCw aria-hidden="true" />
+              Retry
+            </Button>
+          )}
+        </div>
+      )}
+      {retry.error && <ErrorState message={failureMessage(retry.error)} requestId={failureReference(retry.error)} />}
       {message.truncated && <p className="m-0 text-xs text-ink-muted">This email was shortened when it was stored.</p>}
     </article>
   );
@@ -636,7 +657,7 @@ function NoteComposer({ workspaceId, conversationId, onDone }: { workspaceId: st
   };
   const describedBy = error ? "conversation-note-error" : "conversation-note-hint";
   return (
-    <form noValidate onSubmit={submit} aria-label="Add an internal note" className="grid gap-3 rounded-surface border border-border-subtle bg-surface p-4">
+    <form noValidate onSubmit={submit} aria-label="Add an internal note" className="grid gap-3">
       {add.error !== null && !(add.error instanceof ApiFailure && add.error.details.body) && (
         <ErrorState message={failureMessage(add.error)} requestId={failureReference(add.error)} />
       )}
