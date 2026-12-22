@@ -7,6 +7,8 @@ import {
   ConnectionHealth,
   Deliveries,
   GrantRefused,
+  IntegrationProviders,
+  ProviderThrottled,
   ProviderUnavailable,
   connectionStates,
   deliveryReceived,
@@ -65,6 +67,7 @@ export class MailboxSync implements OnModuleInit {
     @Inject(AccessTokens) private readonly tokens: AccessTokens,
     @Inject(ConnectionHealth) private readonly health: ConnectionHealth,
     @Inject(ConversationAudience) private readonly audience: ConversationAudience,
+    @Inject(IntegrationProviders) private readonly providers: IntegrationProviders,
   ) {}
 
   onModuleInit() {
@@ -92,6 +95,28 @@ export class MailboxSync implements OnModuleInit {
       await this.queues.restore({ name: SYNC_JOB, jobId: `mailbox-sync-${accountId}`, runAt: new Date(), data: { workspaceId, accountId } });
     } catch (error) {
       log.error("A mailbox sync could not be queued.", { errorCode: failureCode(error) });
+    }
+  }
+
+  /** The rest of a long read, a minute from now: this run's own job is still marked as running. */
+  private async continueLater(workspaceId: string, accountId: string) {
+    try {
+      await this.queues.restore({ name: SYNC_JOB, jobId: `mailbox-sync-${accountId}-next`, runAt: new Date(Date.now() + 60_000), data: { workspaceId, accountId } });
+    } catch (error) {
+      log.error("The rest of a mailbox sync could not be queued.", { errorCode: failureCode(error) });
+    }
+  }
+
+  /**
+   * Asks the provider for push notices. They last some days, so each daily reconciliation asks again. Without them the
+   * poll still reads the mailbox, so a failure is only logged.
+   */
+  private async subscribe(provider: string, token: string, address: string) {
+    try {
+      await this.providers.registered(provider)?.adapter.subscriptions?.subscribe(token, address);
+    } catch (error) {
+      if (error instanceof GrantRefused) throw error;
+      log.warn("Push notices for a mailbox could not be started.", { handler: provider, errorCode: failureCode(error) });
     }
   }
 
@@ -140,25 +165,32 @@ export class MailboxSync implements OnModuleInit {
     const adapter = this.participants.find(MailboxAdapters, connection.provider);
     if (!adapter) return this.stopped(workspaceId, accountId, "NO_ADAPTER");
 
-    const reconcile = !state?.cursor || !state.nextReconcileAt || state.nextReconcileAt.getTime() <= Date.now();
-    let cursor = reconcile ? null : (state?.cursor ?? null);
+    // A cursor without a next date is a reconciliation that is not finished: it goes on where the last run stopped.
+    const unfinished = Boolean(state?.cursor && !state.nextReconcileAt);
+    const starting = !state?.cursor || (state.nextReconcileAt !== null && state.nextReconcileAt.getTime() <= Date.now());
+    const reconcile = starting || unfinished;
+    let cursor = starting ? null : (state?.cursor ?? null);
     const since = new Date(Date.now() - HISTORY_DAYS * DAY_MS);
     try {
       const token = await this.tokens.access(workspaceId, account.connectionId);
-      for (let page = 0; page < PAGES; page++) {
+      if (starting) await this.subscribe(connection.provider, token, account.address);
+      let more = true;
+      for (let page = 0; more && page < PAGES; page++) {
         const changes = await adapter.inbound.changes(token, { address: account.address }, cursor, since);
         if (changes.cursor === "" || Buffer.byteLength(changes.cursor) > CURSOR_BYTES) return this.stopped(workspaceId, accountId, "CURSOR_INVALID");
         await this.take(account, changes.messages);
         // The cursor moves only after the page is in the ledger: a crash reads the page again, and repeats change nothing.
         cursor = changes.cursor;
-        await this.advanced(workspaceId, accountId, cursor, reconcile && !changes.more);
-        if (!changes.more) break;
+        more = changes.more;
+        await this.advanced(workspaceId, accountId, cursor, reconcile ? (more ? "reading" : "done") : "none");
       }
+      if (more) await this.continueLater(workspaceId, accountId);
     } catch (error) {
       if (error instanceof GrantRefused) {
         await this.tokens.refused(workspaceId, account.connectionId);
         return this.stopped(workspaceId, accountId, "GRANT_REFUSED");
       }
+      if (error instanceof ProviderThrottled) return this.continueLater(workspaceId, accountId);
       if (error instanceof ProviderUnavailable) {
         await this.health.recordFailure(workspaceId, account.connectionId, "SYNC_FAILED");
         return this.stopped(workspaceId, accountId, "PROVIDER_UNAVAILABLE");
@@ -187,7 +219,8 @@ export class MailboxSync implements OnModuleInit {
     }
   }
 
-  private advanced(workspaceId: string, accountId: string, cursor: string, reconciled: boolean) {
+  /** `reconciliation`: whether this page belongs to one, and whether it was the last; its end sets the next date. */
+  private advanced(workspaceId: string, accountId: string, cursor: string, reconciliation: "none" | "reading" | "done") {
     const values = {
       cursor,
       lastSuccessAt: sql`statement_timestamp()`,
@@ -195,7 +228,7 @@ export class MailboxSync implements OnModuleInit {
       lastErrorAt: null,
       lagSeconds: 0,
       updatedAt: sql`statement_timestamp()`,
-      ...(reconciled ? { nextReconcileAt: sql`statement_timestamp() + interval '1 day'` } : {}),
+      ...(reconciliation === "none" ? {} : { nextReconcileAt: reconciliation === "done" ? sql`statement_timestamp() + interval '1 day'` : null }),
     };
     return this.database.run({ workspaceId }, (tx) =>
       tx

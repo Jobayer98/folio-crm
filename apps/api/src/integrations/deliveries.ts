@@ -89,10 +89,10 @@ export class Deliveries implements OnModuleInit {
           const found = this.providers.usable(provider);
           return found?.descriptor.intake === "PER_APP" ? { id: provider, workspaceId: null, active: true } : null;
         },
-        verify: (target, req, raw) => {
+        verify: async (target, req, raw) => {
           const found = this.providers.usable(target.id);
           const secret = found?.descriptor.webhookSecretVar ? process.env[found.descriptor.webhookSecretVar] : undefined;
-          return Boolean(secret && found?.adapter.verifier?.verify(raw, req.headers, [Buffer.from(secret)]));
+          return Boolean(secret && (await found?.adapter.verifier?.verify(raw, req.headers, [Buffer.from(secret)])));
         },
       },
     });

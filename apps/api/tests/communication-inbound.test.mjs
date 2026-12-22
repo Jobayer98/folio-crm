@@ -232,6 +232,25 @@ test("TC-COM-002 inbound mail", async (t) => {
     assert.ok(Date.now() - inbound.calls.at(-1).since.getTime() >= 29 * 86_400_000, "the window is 30 days");
   });
 
+  await t.test("a first read longer than one run goes on where it stopped, and ends", async () => {
+    const state = async () => (await admin.query("select cursor, next_reconcile_at from channel_sync_states where channel_account_id = $1", [shared.id])).rows[0];
+    const all = box("sales@lanternbay.test");
+    const kept = [...all];
+    // The adapter reads two a page and a run twenty pages: 45 more messages need two runs.
+    for (let i = 0; i < 45; i += 1) all.push(mail({ from: { address: "bulk@known.test" }, to: [{ address: "sales@lanternbay.test" }], threadId: "t-bulk" }));
+    await admin.query("update channel_sync_states set next_reconcile_at = now() - interval '1 minute' where channel_account_id = $1", [shared.id]);
+    await run(shared);
+    assert.deepEqual([(await state()).cursor, (await state()).next_reconcile_at], ["40", null], "unfinished");
+    await run(shared);
+    assert.equal((await state()).cursor, String(all.length));
+    assert.ok((await state()).next_reconcile_at > new Date(), "finished: the next one is a day away");
+    assert.equal(await count("select count(*) from messages where from_address = 'bulk@known.test'"), 45);
+    // Leave the mailbox as the next cases expect it.
+    await admin.query("delete from conversations where external_thread_id = 't-bulk'");
+    all.splice(0, all.length, ...kept);
+    await admin.query("update channel_sync_states set cursor = $2 where channel_account_id = $1", [shared.id, String(kept.length)]);
+  });
+
   await t.test("AC-COM-004: a personal mailbox's private mail leaves nothing but an empty ledger row", async () => {
     const before = await count("select count(*) from conversations where channel_account_id = $1", [personal.id]);
     const privateMail = mail({ from: { address: "friend@private.test" }, to: [{ address: "rae@lanternbay.test" }], text: "Dinner on Friday?" });

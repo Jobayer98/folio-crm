@@ -7,7 +7,7 @@ export { Deliveries, deliveryReceived, type NormalizedNotice } from "./deliverie
 export { ConnectionPrincipals } from "./principals.js";
 export { AccessTokens } from "./tokens.js";
 // Provider modules register a descriptor with its adapter; the port types are provider-neutral.
-export { GrantRefused, ProviderUnavailable, type ExternalAccount, type GrantedCredentials, type ProviderAdapter } from "./ports.js";
+export { GrantRefused, ProviderThrottled, ProviderUnavailable, type ExternalAccount, type GrantedCredentials, type ProviderAdapter, type ReceivedHeaders } from "./ports.js";
 export type { ProviderDescriptor } from "./registry.js";
 // Consumers record provider-call outcomes for health, and backfill or reconcile runs.
 export { ConnectionHealth } from "./health.js";

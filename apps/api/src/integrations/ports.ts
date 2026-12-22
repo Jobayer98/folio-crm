@@ -26,6 +26,8 @@ export interface ExternalAccount {
 export class GrantRefused extends Error {}
 /** The provider could not be reached or answered with a failure that may pass. */
 export class ProviderUnavailable extends Error {}
+/** The provider's rate limit is reached: nothing is wrong, and the work goes on a little later. */
+export class ProviderThrottled extends ProviderUnavailable {}
 
 export interface Authorizer {
   /** Whether the provider supports PKCE (RFC 7636). */
@@ -43,7 +45,7 @@ export type ReceivedHeaders = Readonly<Record<string, string | string[] | undefi
 
 /** Per-provider intake: one address for every customer's events, signed with the app's secret. */
 export interface WebhookVerifier {
-  verify(raw: Buffer, headers: ReceivedHeaders, secrets: readonly Buffer[]): boolean;
+  verify(raw: Buffer, headers: ReceivedHeaders, secrets: readonly Buffer[]): boolean | Promise<boolean>;
   /** Answers the provider's subscription check, or null when the request is not one. */
   handshake?(query: Readonly<Record<string, string>>, verifyToken: string): string | null;
 }
