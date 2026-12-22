@@ -150,3 +150,98 @@ export const noteBody = z
 /** `addConversationNote`. */
 export const addConversationNoteInput = z.strictObject({ body: noteBody });
 export type AddConversationNoteInput = z.infer<typeof addConversationNoteInput>;
+
+const plain = (value: string) => !/(?![\t\n\r])[\p{Cc}\p{Cs}]/u.test(value);
+const oneLine = (max: number) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => Array.from(value).length <= max && !/[\p{Cc}\p{Cs}]/u.test(value), `Use up to ${max} characters on one line.`);
+
+const recipient = z.string().trim().toLowerCase().max(254, "Enter a valid email address.").email("Enter a valid email address.");
+const recipients = z.array(recipient).max(50, "Send to at most 50 people.");
+const envelope = {
+  fromAccountId: id("Choose the mailbox to send from."),
+  to: recipients.min(1, "Enter at least one recipient."),
+  cc: recipients.optional(),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Write the message.")
+    .refine((value) => Array.from(value).length <= 50_000, "Use up to 50,000 characters.")
+    .refine(plain, "Remove control characters."),
+};
+/** BR-COM-008: at most 50 different people altogether. */
+const distinctPeople = (input: { to: string[]; cc?: string[] | undefined }, context: z.RefinementCtx) => {
+  const all = [...input.to, ...(input.cc ?? [])];
+  if (all.length > 50) context.addIssue({ code: "custom", path: ["to"], message: "Send to at most 50 people." });
+  if (new Set(all).size !== all.length) context.addIssue({ code: "custom", path: ["to"], message: "Enter each address once." });
+};
+
+/** `sendReply`: an email in a conversation. Without a subject it continues the conversation's. */
+export const sendReplyInput = z.strictObject({ ...envelope, subject: oneLine(200).optional() }).superRefine(distinctPeople);
+export type SendReplyInput = z.infer<typeof sendReplyInput>;
+
+/** `sendNewEmail`: an email that starts a conversation, linked to a record when one is given. */
+export const sendNewEmailInput = z
+  .strictObject({
+    ...envelope,
+    subject: oneLine(200).refine((value) => value.length > 0, "Enter a subject."),
+    recordType: z.enum(["CONTACT", "LEAD", "COMPANY"], "Choose a contact, lead or company.").optional(),
+    recordId: id("Choose a record.").optional(),
+  })
+  .superRefine((input, context) => {
+    distinctPeople(input, context);
+    if ((input.recordType === undefined) !== (input.recordId === undefined)) {
+      context.addIssue({ code: "custom", path: ["recordId"], message: "Give both the record's type and its ID." });
+    }
+  });
+export type SendNewEmailInput = z.infer<typeof sendNewEmailInput>;
+
+/** The closed list of merge fields a template may use (BR-COM-010). */
+export const mergeFields = [
+  "contact.firstName",
+  "contact.lastName",
+  "contact.fullName",
+  "company.name",
+  "lead.firstName",
+  "lead.lastName",
+  "member.fullName",
+  "member.email",
+  "workspace.name",
+] as const;
+export type MergeField = (typeof mergeFields)[number];
+export const templateVisibilities = ["PERSONAL", "SHARED"] as const;
+
+const templateFields = {
+  name: inboxName,
+  subject: oneLine(200),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Write the message.")
+    .refine((value) => Array.from(value).length <= 20_000, "Use up to 20,000 characters.")
+    .refine(plain, "Remove control characters."),
+  visibility: z.enum(templateVisibilities, "Choose who can use the template."),
+};
+/** `createTemplate` (BR-COM-010). */
+export const createTemplateInput = z.strictObject({ ...templateFields, subject: templateFields.subject.optional() });
+export type CreateTemplateInput = z.infer<typeof createTemplateInput>;
+/** `updateTemplate`: at least one change. */
+export const updateTemplateInput = z
+  .strictObject({
+    expectedVersion: version,
+    name: templateFields.name.optional(),
+    subject: templateFields.subject.optional(),
+    body: templateFields.body.optional(),
+    visibility: templateFields.visibility.optional(),
+  })
+  .refine((input) => Object.keys(input).length > 1, "Change at least one field.");
+export type UpdateTemplateInput = z.infer<typeof updateTemplateInput>;
+/** `renderTemplate`: the records whose fields fill it. */
+export const renderTemplateInput = z.strictObject({
+  contactId: id("Choose a contact.").optional(),
+  leadId: id("Choose a lead.").optional(),
+  companyId: id("Choose a company.").optional(),
+});
+export type RenderTemplateInput = z.infer<typeof renderTemplateInput>;

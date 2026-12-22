@@ -206,6 +206,27 @@ async function stored(tx: Transaction, account: MailAccount, externalId: string)
 }
 
 /**
+ * A message Folio sent comes back from the mailbox's Sent folder. It is the stored one, known by the Message-ID Folio
+ * gave it: only the provider's ID is added.
+ */
+async function adopted(tx: Transaction, account: MailAccount, mail: NormalizedMail) {
+  if (!mail.sent || !mail.rfcMessageId) return false;
+  const rows = await tx
+    .update(messages)
+    .set({ externalMessageId: sql`coalesce(${messages.externalMessageId}, ${mail.externalId})` })
+    .where(
+      and(
+        eq(messages.workspaceId, account.workspaceId),
+        eq(messages.channelAccountId, account.id),
+        eq(messages.rfcMessageId, mail.rfcMessageId),
+        sql`${messages.status} is not null`,
+      ),
+    )
+    .returning({ id: messages.id });
+  return rows.length > 0;
+}
+
+/**
  * Decides, before anything about the message is written, whether it is kept. A personal account's message with no
  * known contact or lead that continues no stored thread is private: only an empty ledger row records it, so its content is never written.
  */
@@ -239,6 +260,7 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
   if (account.status === "DISCONNECTED") throw new InboundRejected("ACCOUNT_DISCONNECTED", { discardPayload: true });
   const mail = JSON.parse(delivery.payload.toString("utf8")) as NormalizedMail;
   if (await stored(tx, account, mail.externalId)) return undefined;
+  if (await adopted(tx, account, mail)) return undefined;
   const found = await resolve(tx, account, mail);
   const matched = found.contacts.length > 0 || found.leads.length > 0;
   if (!matched && !found.conversationId && account.kind === "PERSONAL") throw new InboundRejected("DISCARDED_PRIVATE", { discardPayload: true });

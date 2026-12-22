@@ -197,6 +197,8 @@ export class ConversationMessage {
   @ApiProperty({ type: Boolean, description: "The text was cut at the stored limit." }) truncated!: boolean;
   @ApiProperty({ type: String, format: "date-time" }) sentAt!: string;
   @ApiProperty({ type: String, nullable: true, enum: ["QUEUED", "SENDING", "SENT", "DELIVERED", "FAILED"] }) status!: string | null;
+  @ApiProperty({ type: String, nullable: true, maxLength: 60, description: "Why the latest attempt to send it failed." }) failureCode!: string | null;
+  @ApiProperty({ type: Boolean, description: "Whether the reader may send a failed message again." }) canRetry!: boolean;
 }
 export class ConversationMessageResponse {
   @ApiProperty({ type: ConversationMessage }) data!: ConversationMessage;
@@ -274,4 +276,86 @@ export class ConversationLead {
 }
 export class ConversationLeadResponse {
   @ApiProperty({ type: ConversationLead }) data!: ConversationLead;
+}
+
+/** A mailbox the caller may send from (BR-COM-008): their own, or a shared one of an inbox they belong to. */
+export class SendingAccount {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, enum: kinds }) kind!: "PERSONAL" | "SHARED";
+  @ApiProperty({ type: String, maxLength: 254 }) address!: string;
+  @ApiProperty({ type: String, maxLength: 100 }) displayName!: string;
+}
+export class SendingAccountListResponse {
+  @ApiProperty({ type: [SendingAccount] }) data!: SendingAccount[];
+}
+const addresses = { type: "array", items: { type: "string", format: "email", maxLength: 254 }, maxItems: 50 } as const;
+export class SendReplyInput {
+  @ApiProperty(uuid) fromAccountId!: string;
+  @ApiProperty({ ...addresses, minItems: 1 }) to!: string[];
+  @ApiProperty({ ...addresses, required: false }) cc?: string[];
+  @ApiProperty({ type: String, minLength: 1, maxLength: 50000 }) body!: string;
+  @ApiProperty({ type: String, maxLength: 200, required: false }) subject?: string;
+}
+export class SendNewEmailInput {
+  @ApiProperty(uuid) fromAccountId!: string;
+  @ApiProperty({ ...addresses, minItems: 1 }) to!: string[];
+  @ApiProperty({ ...addresses, required: false }) cc?: string[];
+  @ApiProperty({ type: String, minLength: 1, maxLength: 50000 }) body!: string;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 200 }) subject!: string;
+  @ApiProperty({ type: String, enum: ["CONTACT", "LEAD", "COMPANY"], required: false }) recordType?: string;
+  @ApiProperty({ ...uuid, required: false }) recordId?: string;
+}
+/** An email accepted for sending, and the conversation it is in. */
+export class QueuedEmail {
+  @ApiProperty(uuid) conversationId!: string;
+  @ApiProperty({ type: ConversationMessage }) message!: ConversationMessage;
+}
+export class QueuedEmailResponse {
+  @ApiProperty({ type: QueuedEmail }) data!: QueuedEmail;
+}
+const visibilities = ["PERSONAL", "SHARED"];
+/** A saved email text (BR-COM-010); `canEdit` says whether the reader may change or delete it. */
+export class MessageTemplate {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, maxLength: 60 }) name!: string;
+  @ApiProperty({ type: String, maxLength: 200 }) subject!: string;
+  @ApiProperty({ type: String, maxLength: 20000 }) body!: string;
+  @ApiProperty({ type: String, enum: visibilities }) visibility!: "PERSONAL" | "SHARED";
+  @ApiProperty({ type: ConversationMemberRef }) owner!: ConversationMemberRef;
+  @ApiProperty({ type: Boolean }) canEdit!: boolean;
+  @ApiProperty({ type: String, format: "date-time" }) updatedAt!: string;
+  @ApiProperty(version) version!: number;
+}
+export class MessageTemplateResponse {
+  @ApiProperty({ type: MessageTemplate }) data!: MessageTemplate;
+}
+export class MessageTemplateListResponse {
+  @ApiProperty({ type: [MessageTemplate] }) data!: MessageTemplate[];
+}
+export class CreateTemplateInput {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 60 }) name!: string;
+  @ApiProperty({ type: String, maxLength: 200, required: false }) subject?: string;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 20000 }) body!: string;
+  @ApiProperty({ type: String, enum: visibilities }) visibility!: string;
+}
+export class UpdateTemplateInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 60, required: false }) name?: string;
+  @ApiProperty({ type: String, maxLength: 200, required: false }) subject?: string;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 20000, required: false }) body?: string;
+  @ApiProperty({ type: String, enum: visibilities, required: false }) visibility?: string;
+}
+export class RenderTemplateInput {
+  @ApiProperty({ ...uuid, required: false }) contactId?: string;
+  @ApiProperty({ ...uuid, required: false }) leadId?: string;
+  @ApiProperty({ ...uuid, required: false }) companyId?: string;
+}
+/** A template with its fields filled in; `missing` names the fields that came out empty. */
+export class RenderedTemplate {
+  @ApiProperty({ type: String }) subject!: string;
+  @ApiProperty({ type: String }) body!: string;
+  @ApiProperty({ type: "array", items: { type: "string", maxLength: 100 } }) missing!: string[];
+}
+export class RenderedTemplateResponse {
+  @ApiProperty({ type: RenderedTemplate }) data!: RenderedTemplate;
 }

@@ -20,7 +20,7 @@ import { append } from "../audit/public.js";
 import { assertVisible as assertCustomersVisible, companyIdsByDomain, summaries as customerSummaries } from "../customers/public.js";
 import { Leads, assertVisible as assertLeadsVisible, summaries as leadSummaries } from "../leads/public.js";
 import { Database, apiError, type Transaction } from "../platform/public.js";
-import { MemberDirectory, can, type ActorContext } from "../tenancy/public.js";
+import { MemberDirectory, can, isAdministrator, type ActorContext } from "../tenancy/public.js";
 import { assignableMembers, assignmentHistory, recordAssignment } from "./assignment.js";
 import { ConversationAudience } from "./audience.js";
 import { before, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
@@ -71,7 +71,11 @@ const rowColumns = {
 };
 
 type MessageRow = typeof messages.$inferSelect;
-const messageView = (row: MessageRow, names: Names): ConversationMessage => ({
+/** A failed send can be tried again by its author or an Owner or Admin; one that bounced reached the provider already. */
+export const mayRetry = (actor: ActorContext, row: Pick<MessageRow, "status" | "failureCode" | "authorMembershipId">) =>
+  row.status === "FAILED" && row.failureCode !== "BOUNCED" && (row.authorMembershipId === actor.membershipId || isAdministrator(actor));
+
+export const messageView = (actor: ActorContext, row: MessageRow, names: Names): ConversationMessage => ({
   id: row.id,
   direction: row.direction,
   visibility: row.visibility,
@@ -84,6 +88,8 @@ const messageView = (row: MessageRow, names: Names): ConversationMessage => ({
   truncated: row.truncated,
   sentAt: iso(row.sentAt),
   status: row.status,
+  failureCode: row.failureCode,
+  canRetry: mayRetry(actor, row),
 });
 
 /** A list or detail read before member names are filled in, which happens outside the unit of work. */
@@ -174,7 +180,7 @@ export class Conversations {
       return this.messagePage(tx, actor, conversationId, position);
     });
     const names = await this.members.describeMembers(actor, loaded.memberIds);
-    return { data: loaded.rows.map((row) => messageView(row, names)), before: loaded.before };
+    return { data: loaded.rows.map((row) => messageView(actor, row, names)), before: loaded.before };
   }
 
   /** `assignConversation` (BR-COM-007). */
@@ -248,7 +254,7 @@ export class Conversations {
       return note;
     });
     const names = await this.members.describeMembers(actor, [actor.membershipId]);
-    return { data: messageView(row, names) };
+    return { data: messageView(actor, row, names) };
   }
 
   /**
@@ -449,7 +455,7 @@ export class Conversations {
       assignee: named(names, raw.assignee),
       assignees: raw.assignees.flatMap((id) => named(names, id) ?? []),
       history: raw.history.map((entry) => ({ from: named(names, entry.from), to: named(names, entry.to), actor: named(names, entry.actorId), at: iso(entry.at) })),
-      messages: raw.messages.map((message) => messageView(message, names)),
+      messages: raw.messages.map((message) => messageView(actor, message, names)),
     };
   }
 

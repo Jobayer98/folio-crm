@@ -56,6 +56,17 @@ export function fakeMailbox() {
       return { messages: page, cursor: String(from + page.length), more: from + page.length < all.length };
     },
   };
+  // `calls` holds what was sent; `next` answers the next send instead, once.
+  const outbound = {
+    calls: [],
+    next: null,
+    async send(token, mail) {
+      outbound.calls.push({ token, mail });
+      const answer = outbound.next;
+      outbound.next = null;
+      return answer ? answer(mail) : { externalId: `sent-${mail.key}` };
+    },
+  };
   class TestProviders {
     constructor(providers, participants) {
       this.providers = providers;
@@ -79,7 +90,7 @@ export function fakeMailbox() {
         },
         adapter,
       );
-      this.participants.register(MailboxAdapters, { name: "fakemail", impl: { inbound } });
+      this.participants.register(MailboxAdapters, { name: "fakemail", impl: { inbound, outbound } });
     }
   }
   Injectable()(TestProviders);
@@ -104,5 +115,5 @@ export function fakeMailbox() {
       ...fields,
     };
   };
-  return { TestRoot, box, mail, inbound };
+  return { TestRoot, box, mail, inbound, outbound };
 }

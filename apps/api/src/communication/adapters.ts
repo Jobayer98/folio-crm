@@ -44,8 +44,35 @@ export interface InboundSync {
   changes(accessToken: string, mailbox: { address: string }, cursor: string | null, since: Date): Promise<MailboxChanges>;
 }
 
+/** One email for a provider to send, as plain text. */
+export interface OutboundMail {
+  /** The same for every attempt at this message: the provider's idempotency key, where it has one. */
+  key: string;
+  /** Sent as the Message-ID, without angle brackets. */
+  rfcMessageId: string;
+  /** True when an earlier attempt may have reached the provider: look the message up by its Message-ID before sending. */
+  retry: boolean;
+  from: MailAddress;
+  to: readonly string[];
+  cc: readonly string[];
+  subject: string;
+  text: string;
+  inReplyTo?: string | undefined;
+  references?: readonly string[] | undefined;
+  threadId?: string | undefined;
+}
+
+/** The provider refused the message itself, such as an address it rejects. Sending it unchanged fails again. */
+export class SendRefused extends Error {}
+
+/** Sending from a mailbox. Called outside any transaction. Throws `GrantRefused`, `ProviderUnavailable` or `SendRefused`. */
+export interface OutboundSend {
+  send(accessToken: string, mail: OutboundMail): Promise<{ externalId: string; threadId?: string | undefined }>;
+}
+
 /** A mailbox provider's adapter, registered by its module next to its Integrations provider of the same code. */
 export interface MailboxAdapter {
   inbound: InboundSync;
+  outbound?: OutboundSend | undefined;
 }
 export const MailboxAdapters = defineKind<MailboxAdapter>("mailbox-adapter", { owner: "communication" });
