@@ -77,7 +77,7 @@ test("TC-ENG-006 the onboarding task of a won deal", async (t) => {
   const win = (d) => ok(call("POST", T.move, { path: at(T.move, { dealId: d.id }), as: owner, body: { expectedVersion: d.version, targetStageId: stage("Won") } }));
   const reopen = (d) => ok(call("POST", T.reopenDeal, { path: at(T.reopenDeal, { dealId: d.id }), as: owner, body: { expectedVersion: d.version, targetStageId: stage("New") } }));
   const taskOf = async (dealId) => (await admin.query("select * from tasks where source_deal_id = $1", [dealId])).rows;
-  const eventsOf = async (dealId) => (await admin.query("select id from outbox_events where payload->>'dealId' = $1 order by occurred_at", [dealId])).rows.map((r) => r.id);
+  const eventsOf = async (dealId) => (await admin.query("select id from outbox_events where type = 'sales.deal-won' and payload->>'dealId' = $1 order by occurred_at", [dealId])).rows.map((r) => r.id);
   const handled = (dealId) => until("every event of the deal is handled", async () => {
     const ids = await eventsOf(dealId);
     return ids.length > 0 && (await count("select count(*) from processed_events where event_id = any($1) and handler = 'engagement.onboarding-task'", [ids])) === ids.length;
