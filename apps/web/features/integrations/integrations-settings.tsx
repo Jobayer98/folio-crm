@@ -252,7 +252,11 @@ function ConnectionTable({ workspaceId, rows, zone }: { workspaceId: string; row
               />
             </td>
             <td className={cellClass}>
-              <Badge tone={status.tone}>{status.label}</Badge>
+              <span className="flex flex-wrap gap-1.5">
+                <Badge tone={status.tone}>{status.label}</Badge>
+                {/* A member's own mailbox: listed here so that Owners and Admins can disconnect it. */}
+                {row.scope === "PERSONAL" && <Badge tone="outline">Personal</Badge>}
+              </span>
             </td>
             <td className={`${cellClass} text-ink-muted tabular-nums max-md:hidden`}>{activity(row, zone)}</td>
             <td className={`${cellClass} text-ink-muted max-md:hidden`}>{row.createdBy.name}</td>

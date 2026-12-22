@@ -10,6 +10,8 @@ export const actionLabel: Record<string, string> = {
   "capture-source.mapping-saved": "Saved a lead capture mapping",
   "capture-source.paused": "Paused lead capture",
   "capture-source.updated": "Changed lead capture settings",
+  "channel-account.connected": "Connected a mailbox",
+  "channel-account.disconnected": "Disconnected a mailbox",
   "company.archived": "Archived a company",
   "company.created": "Created a company",
   "company.merge-undone": "Undid a company merge",
@@ -54,6 +56,11 @@ export const actionLabel: Record<string, string> = {
   "integration.renamed": "Renamed an integration",
   "integration.secret-rotated": "Issued a new signing secret",
   "integration.status-changed": "Connection status changed",
+  "inbox.created": "Created an inbox",
+  "inbox.deleted": "Deleted an inbox",
+  "inbox.member-added": "Added a member to an inbox",
+  "inbox.member-removed": "Removed a member from an inbox",
+  "inbox.updated": "Changed an inbox",
   "invitation.accepted": "Accepted an invitation",
   "invitation.issued": "Sent an invitation",
   "invitation.resent": "Sent an invitation again",
@@ -120,6 +127,7 @@ export const actionLabel: Record<string, string> = {
 export const entityLabel: Record<string, string> = {
   activity: "Activity",
   "capture-source": "Lead capture source",
+  "channel-account": "Mailbox",
   company: "Company",
   contact: "Contact",
   "custom-field": "Field",
@@ -128,6 +136,7 @@ export const entityLabel: Record<string, string> = {
   event: "Background step",
   export: "Export",
   import: "Import",
+  inbox: "Inbox",
   integration: "Integration",
   invitation: "Invitation",
   lead: "Lead",
@@ -170,6 +179,9 @@ const fieldLabel: Record<string, string> = {
   replaced: "Replaced an earlier invitation",
   reactivated: "Returning member",
   managerFlagsCleared: "No longer manager of",
+  assignmentStrategy: "New conversations",
+  teamId: "Team",
+  channels: "Mailboxes",
 };
 
 /** "WALK_IN" as "Walk in". */

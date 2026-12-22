@@ -165,7 +165,7 @@ export function ConnectionDetail() {
         <dl className="m-0 grid gap-x-6 gap-y-4 md:grid-cols-2">
           <Fact label="Provider">{data.providerName}</Fact>
           {data.externalAccountName && <Fact label="Account">{data.externalAccountName}</Fact>}
-          <Fact label="Created by">{data.createdBy.name}</Fact>
+          <Fact label={data.scope === "PERSONAL" ? "Personal mailbox of" : "Created by"}>{data.createdBy.name}</Fact>
           <Fact label="Connected on">{formatDay(data.createdAt, zone)}</Fact>
           <Fact label="May">{abilityText(data.ceiling)}</Fact>
           <Fact label="Can read">Nothing in the workspace</Fact>

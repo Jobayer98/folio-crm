@@ -1,3 +1,4 @@
-// Integrations' public interface for routes.
+// Integrations' public interface for routes and other features.
 export { ConnectionDetail, ConnectionSkeleton } from "./connection-detail";
 export { IntegrationsSettings, IntegrationsSkeleton, integrationsDescription } from "./integrations-settings";
+export { ReturnBanner, useStartConnect } from "./oauth-actions";

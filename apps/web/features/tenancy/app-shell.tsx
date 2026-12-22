@@ -11,6 +11,7 @@ import {
   KanbanSquare,
   ListChecks,
   LogOut,
+  Mail,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -114,6 +115,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/pipelines", label: "Pipelines" },
           { href: "/customization", label: "Customization", permission: ["customization.manage", "tags.manage"] },
           { href: "/integrations", label: "Integrations", permission: "integrations.read", record: "Connection" },
+          { href: "/inboxes", label: "Inboxes", permission: "inboxes.manage" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
           { href: "/erase", label: "Erase workspace", permission: "workspace.erase" },
         ],
@@ -125,7 +127,7 @@ const navigation: readonly NavGroup[] = [
 const items = navigation.flatMap((group) => group.items);
 
 /** Pages reached from the header rather than the sidebar, named in the breadcrumb. */
-const pagesOutsideNavigation: Record<string, string> = { "/notifications": "Notifications" };
+const pagesOutsideNavigation: Record<string, string> = { "/notifications": "Notifications", "/mailbox": "My mailbox" };
 
 /** The group and section that own a path below the workspace (`""` for Home), and the sub-page within it. */
 function locate(rest: string) {
@@ -240,6 +242,8 @@ function SidebarLabel({ hidden, children }: { hidden: boolean; children: ReactNo
 
 function UserMenu() {
   const { identity, signOut } = useSession();
+  const workspaceId = useWorkspaceId();
+  const canConnect = Boolean(useMembership(workspaceId).data?.permissions.includes("mailbox.connect"));
   // A failed sign out leaves the user signed in and the page usable; it says so where sign out shows its progress.
   const [failure, setFailure] = useState<{ cause: unknown } | null>(null);
   const leave = () => {
@@ -276,6 +280,14 @@ function UserMenu() {
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          {canConnect && (
+            <DropdownMenuItem asChild>
+              <Link href={`/w/${workspaceId}/mailbox`}>
+                <Mail aria-hidden="true" />
+                My mailbox
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={leave}>
             <LogOut aria-hidden="true" />
             Sign out
