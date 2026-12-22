@@ -1,73 +1,38 @@
 "use client";
 import { addOptionInput, keyFromLabel, optionLimit, updateOptionInput } from "@folio/contracts/customization";
 import { ArrowDown, ArrowUp, Ellipsis } from "lucide-react";
-import { type RefObject, useCallback, useId, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
-import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
+import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
-import { LoadingStatus } from "../../components/shared/loading-status";
-import { PageHeader } from "../../components/shared/page-header";
 import { ButtonSkeleton, FieldSkeleton, MenuSkeleton, TextSkeleton, shortWidthAt, times } from "../../components/shared/skeletons";
-import { Toast } from "../../components/shared/toast";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
-import { ApiFailure, failureScope, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ApiFailure, useWorkspaceId } from "../tenancy/public";
 import { customizationApi, type Option, type OptionSet, type OptionSetPurpose } from "./api";
 import { customizationFailure, setCopy } from "./labels";
-import { useOptionCommand, useOptionSets } from "./queries";
+import { useOptionCommand } from "./queries";
 
-export const customizationDescription = "Your own pick lists. Owners and Admins add, rename, reorder and archive options.";
-const order: OptionSetPurpose[] = ["LEAD_SOURCE", "LIFECYCLE_STAGE"];
+export type ListCopy = { title: string; singular: string; description: string };
 
-/**
- * Settings → Customization: the workspace's pick lists. Keys are fixed once saved (BR-CFG-001); labels, order and
- * archiving change freely, and nothing is deleted, so records keep the values they hold. Reordering uses move up and
- * move down buttons, which work by keyboard and touch alike.
- */
-export function CustomizationSettings() {
+/** One pick list: a system list, or a pick list field's own options (`copy` then names it). */
+export function PickList({
+  set,
+  canManage,
+  onDone,
+  copy = setCopy[set.purpose as OptionSetPurpose],
+}: {
+  set: OptionSet;
+  canManage: boolean;
+  onDone: (message: string) => void;
+  copy?: ListCopy;
+}) {
   const workspaceId = useWorkspaceId();
-  const membership = useMembership(workspaceId);
-  const canManage = Boolean(membership.data?.permissions.includes("customization.manage"));
-  const sets = useOptionSets(workspaceId);
-  const [toast, setToast] = useState<string | null>(null);
-  const dismiss = useCallback(() => setToast(null), []);
-  const scope = failureScope(sets);
-  const failure = customizationFailure(sets.error);
-
-  return (
-    <div className="grid min-w-0 gap-8">
-      <PageHeader level={2} title="Customization" description={customizationDescription} />
-      {scope === "load" && failure ? (
-        <ErrorState message={failure.message} requestId={failure.requestId} onRetry={() => void sets.refetch()} />
-      ) : !sets.data || !membership.data ? (
-        <div className="grid gap-4" aria-busy="true">
-          <LoadingStatus label="Loading pick lists" />
-          <CustomizationSkeleton />
-        </div>
-      ) : (
-        <>
-          {scope === "refresh" && failure && (
-            <RefreshFailure requestId={failure.requestId} onRetry={() => void sets.refetch()} />
-          )}
-          {order.map((purpose) => {
-            const set = sets.data.find((entry) => entry.purpose === purpose);
-            return set ? <PickList key={set.id} set={set} canManage={canManage} onDone={setToast} /> : null;
-          })}
-        </>
-      )}
-      <Toast message={toast} onDismiss={dismiss} />
-    </div>
-  );
-}
-
-function PickList({ set, canManage, onDone }: { set: OptionSet; canManage: boolean; onDone: (message: string) => void }) {
-  const workspaceId = useWorkspaceId();
-  const copy = setCopy[set.purpose as OptionSetPurpose];
   const active = set.options.filter((option) => !option.archived);
   const archived = set.options.filter((option) => option.archived);
-  const headingId = `pick-list-${set.purpose}`;
+  const headingId = `pick-list-${set.id}`;
   const move = useOptionCommand(workspaceId, (keys: string[]) => customizationApi.reorderOptions(workspaceId, set.id, keys));
   const restore = useOptionCommand(workspaceId, (option: Option) =>
     customizationApi.moveOption(workspaceId, set.id, option.key, "restore", option.version),
@@ -137,7 +102,7 @@ function PickList({ set, canManage, onDone }: { set: OptionSet; canManage: boole
           </ul>
         </details>
       )}
-      {canManage && <AddOptionForm set={set} onDone={onDone} />}
+      {canManage && <AddOptionForm set={set} copy={copy} onDone={onDone} />}
     </section>
   );
 }
@@ -244,10 +209,9 @@ function OptionRow({
 }
 
 /** A new option: the key follows the label until the member edits it, and is fixed once saved. */
-function AddOptionForm({ set, onDone }: { set: OptionSet; onDone: (message: string) => void }) {
+function AddOptionForm({ set, copy, onDone }: { set: OptionSet; copy: ListCopy; onDone: (message: string) => void }) {
   const workspaceId = useWorkspaceId();
   const id = useId();
-  const copy = setCopy[set.purpose as OptionSetPurpose];
   const [label, setLabel] = useState("");
   const [key, setKey] = useState("");
   const [keyEdited, setKeyEdited] = useState(false);

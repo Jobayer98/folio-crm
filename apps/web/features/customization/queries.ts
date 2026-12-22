@@ -2,9 +2,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useSession } from "../tenancy/public";
-import { customizationApi, type OptionSet, type OptionSetPurpose } from "./api";
+import { customizationApi, type CustomFieldEntity, type OptionSet, type OptionSetPurpose } from "./api";
 
-const key = (identity: string, workspaceId: string) => ["identity", identity, "workspace", workspaceId, "customization", "option-sets"] as const;
+const scope = (identity: string, workspaceId: string) => ["identity", identity, "workspace", workspaceId, "customization"] as const;
+const key = (identity: string, workspaceId: string) => [...scope(identity, workspaceId), "option-sets"] as const;
+const fieldsKey = (identity: string, workspaceId: string, entity: CustomFieldEntity) => [...scope(identity, workspaceId), "custom-fields", entity] as const;
+
+/** One record type's custom fields, archived ones included (record pages show their values read-only). */
+export function useCustomFields(workspaceId: string, entity: CustomFieldEntity) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: fieldsKey(identity.id, workspaceId, entity),
+    queryFn: ({ signal }) => customizationApi.customFields(workspaceId, entity, signal),
+    staleTime: 60_000,
+  });
+}
 
 /** Every pick list with archived options too: forms need the labels of archived values records still hold. */
 export function useOptionSets(workspaceId: string) {
@@ -40,9 +52,12 @@ export function usePickList(workspaceId: string, purpose: OptionSetPurpose) {
   }, [sets, purpose]);
 }
 
-/** A change to a pick list; every pick list is asked again once it settles. */
+/**
+ * A change to a pick list or a field; every list and field is asked again once it settles, because a field's options
+ * are a pick list of their own.
+ */
 export function useOptionCommand<I, O>(workspaceId: string, run: (input: I) => Promise<O>) {
   const { identity } = useSession();
   const client = useQueryClient();
-  return useMutation({ mutationFn: run, onSettled: () => client.invalidateQueries({ queryKey: key(identity.id, workspaceId) }) });
+  return useMutation({ mutationFn: run, onSettled: () => client.invalidateQueries({ queryKey: scope(identity.id, workspaceId) }) });
 }

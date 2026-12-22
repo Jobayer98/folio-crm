@@ -15,6 +15,7 @@ export function RadioGroupField<V extends string>({
   disabled,
   hint,
   className,
+  listClassName,
 }: {
   name: string;
   legend: string;
@@ -25,6 +26,8 @@ export function RadioGroupField<V extends string>({
   disabled?: boolean | undefined;
   hint?: string | undefined;
   className?: string | undefined;
+  /** Layout of the choices, such as two columns from 768 px. */
+  listClassName?: string | undefined;
 }) {
   return (
     <fieldset
@@ -42,7 +45,7 @@ export function RadioGroupField<V extends string>({
         required={required}
         disabled={disabled}
         aria-labelledby={`${name}-legend`}
-        className="grid gap-2"
+        className={cn("grid gap-2", listClassName)}
       >
         {options.map((option) => {
           const id = `${name}-${option.value}`;

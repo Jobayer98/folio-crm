@@ -3,6 +3,13 @@ import { request, type Schema } from "../tenancy/public";
 export type OptionSet = Schema["OptionSetView"];
 export type Option = Schema["OptionView"];
 export type OptionSetPurpose = "LEAD_SOURCE" | "LIFECYCLE_STAGE";
+export type CustomField = Schema["CustomFieldView"];
+export type CustomFieldEntity = CustomField["entity"];
+export type CustomFieldType = CustomField["type"];
+export type CreateCustomFieldBody = Schema["CreateCustomFieldInput"];
+export type UpdateCustomFieldBody = Schema["UpdateCustomFieldInput"];
+
+const fieldsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/custom-fields`;
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/option-sets`;
 const option = (workspaceId: string, setId: string, key: string) => `${base(workspaceId)}/${setId}/options/${encodeURIComponent(key)}`;
@@ -18,6 +25,19 @@ export const customizationApi = {
     request<Schema["OptionSetResponse"]>(`${base(workspaceId)}/${setId}/options/order`, { method: "PUT", body: { keys } }).then((r) => r.data),
   moveOption: (workspaceId: string, setId: string, key: string, action: "archive" | "restore", expectedVersion: number) =>
     request<Schema["OptionSetResponse"]>(`${option(workspaceId, setId, key)}/${action}`, { method: "POST", body: { expectedVersion } }).then(
+      (r) => r.data,
+    ),
+
+  customFields: (workspaceId: string, entity: CustomFieldEntity, signal?: AbortSignal) =>
+    request<Schema["CustomFieldListResponse"]>(`${fieldsBase(workspaceId)}?entity=${entity}&includeArchived=true`, { signal }).then((r) => r.data),
+  createField: (workspaceId: string, body: CreateCustomFieldBody, key: string) =>
+    request<Schema["CustomFieldResponse"]>(fieldsBase(workspaceId), { method: "POST", body, idempotencyKey: key }).then((r) => r.data),
+  updateField: (workspaceId: string, fieldId: string, body: UpdateCustomFieldBody) =>
+    request<Schema["CustomFieldResponse"]>(`${fieldsBase(workspaceId)}/${fieldId}`, { method: "PATCH", body }).then((r) => r.data),
+  reorderFields: (workspaceId: string, entity: CustomFieldEntity, fieldIds: string[]) =>
+    request<Schema["CustomFieldListResponse"]>(`${fieldsBase(workspaceId)}/order`, { method: "PUT", body: { entity, fieldIds } }).then((r) => r.data),
+  moveField: (workspaceId: string, field: CustomField, action: "archive" | "restore") =>
+    request<Schema["CustomFieldResponse"]>(`${fieldsBase(workspaceId)}/${field.id}/${action}`, { method: "POST", body: { expectedVersion: field.version } }).then(
       (r) => r.data,
     ),
 };
