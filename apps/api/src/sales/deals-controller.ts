@@ -64,7 +64,7 @@ export class DealsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listDeals", summary: "List visible deals" })
   @ApiOkResponse({ type: DealListResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   list(@Req() req: Request) {
     const query = listDealsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -93,7 +93,7 @@ export class DealsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getDeal", summary: "Get a deal" })
   @ApiOkResponse({ type: DealResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   get(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     noQuery(req);
@@ -259,7 +259,7 @@ export class DealsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getDealHistory", summary: "Read a deal's lifecycle history" })
   @ApiOkResponse({ type: DealHistoryResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   history(@Req() req: Request) {
     const dealId = pathId(req, "dealId", "deal");
     const query = dealHistoryQuery.safeParse(req.query);

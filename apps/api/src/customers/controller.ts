@@ -82,7 +82,7 @@ export class CompaniesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listCompanies", summary: "List visible companies" })
   @ApiOkResponse({ type: CompanyListResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   list(@Req() req: Request) {
     const query = listCompaniesQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -99,7 +99,7 @@ export class CompaniesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "findDuplicateCompanies", summary: "Suggest possible duplicate companies" })
   @ApiOkResponse({ type: CompanyDuplicatesResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   async duplicates(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const query = findDuplicateCompaniesQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -130,7 +130,7 @@ export class CompaniesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getCompany", summary: "Get a company" })
   @ApiOkResponse({ type: CompanyResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   get(@Req() req: Request) {
     const companyId = pathId(req, "companyId", "company");
     noQuery(req);
@@ -225,7 +225,7 @@ export class ContactsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listContacts", summary: "List visible contacts" })
   @ApiOkResponse({ type: ContactListResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   list(@Req() req: Request) {
     const query = listContactsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -243,7 +243,7 @@ export class ContactsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "findDuplicateContacts", summary: "Suggest possible duplicate contacts" })
   @ApiOkResponse({ type: ContactDuplicatesResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   async duplicates(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const query = findDuplicateContactsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -274,7 +274,7 @@ export class ContactsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getContact", summary: "Get a contact" })
   @ApiOkResponse({ type: ContactResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   get(@Req() req: Request) {
     const contactId = pathId(req, "contactId", "contact");
     noQuery(req);

@@ -19,7 +19,7 @@ export class TeamsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listTeams", summary: "List the workspace's teams and their members" })
   @ApiOkResponse({ type: TeamListResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   list(@Req() req: Request) {
     noQuery(req);
     return this.teams.list(actorOf(req));

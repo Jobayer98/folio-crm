@@ -124,6 +124,7 @@ export class TenancyController {
   @inWorkspace()
   @ApiOperation({ operationId: "getWorkspace", summary: "Read workspace settings" })
   @ApiOkResponse({ type: WorkspaceResponse })
+  @ApiForbiddenResponse({ type: ApiError })
   @ApiNotFoundResponse({ type: ApiError })
   async get(@Req() req: Request) {
     noQuery(req);
@@ -138,6 +139,7 @@ export class TenancyController {
   @ApiOperation({ operationId: "updateWorkspace", summary: "Change workspace settings" })
   @ApiBody({ type: UpdateWorkspaceInput })
   @ApiOkResponse({ type: WorkspaceResponse })
+  @ApiForbiddenResponse({ type: ApiError })
   @ApiNotFoundResponse({ type: ApiError })
   async update(@Req() req: Request) {
     const input = updateWorkspaceInput.safeParse(req.body);
@@ -151,6 +153,7 @@ export class TenancyController {
   @inWorkspace()
   @ApiOperation({ operationId: "getMyMembership", summary: "Read the caller's membership and permissions" })
   @ApiOkResponse({ type: MyMembershipResponse })
+  @ApiForbiddenResponse({ type: ApiError })
   @ApiNotFoundResponse({ type: ApiError })
   me(@Req() req: Request) {
     noQuery(req);

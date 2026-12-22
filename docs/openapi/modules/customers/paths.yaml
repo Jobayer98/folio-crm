@@ -89,6 +89,8 @@ companies:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
@@ -171,6 +173,8 @@ company:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
@@ -419,6 +423,8 @@ contacts:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
@@ -506,6 +512,8 @@ contact:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
@@ -710,6 +718,8 @@ companyDuplicates:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
@@ -775,6 +785,8 @@ contactDuplicates:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":

@@ -56,7 +56,7 @@ export class EngagementController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getTimeline", summary: "Read a record's timeline" })
   @ApiOkResponse({ type: TimelineResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   timeline(@Req() req: Request) {
     const query = timelineQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -131,7 +131,7 @@ export class EngagementController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listTasks", summary: "List tasks" })
   @ApiOkResponse({ type: TaskListResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   listTasks(@Req() req: Request) {
     const query = listTasksQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -160,7 +160,7 @@ export class EngagementController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getTask", summary: "Read a task" })
   @ApiOkResponse({ type: TaskResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   getTask(@Req() req: Request) {
     const taskId = pathId(req, "taskId", "task");
     noQuery(req);

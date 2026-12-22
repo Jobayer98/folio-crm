@@ -351,7 +351,7 @@ export interface paths {
         head?: never;
         /**
          * Change a member's role or deactivate them
-         * @description Workspace-scoped command; exactly one of role or status per request. Role changes need members.role.update: Owners may set any role; Admins only move members between Manager and Rep. Deactivation needs members.deactivate; Admins cannot deactivate Owners or Admins. Changing another Admin needs the Owner role. The last Active Owner cannot be demoted or deactivated (409 LAST_OWNER), checked under lock. Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT). A deactivated member's role cannot change (409 MEMBERSHIP_DEACTIVATED). An unchanged role returns the member without a new version. Changing a Manager to another role clears their team-manager flags in the same transaction (BR-TEN-017). Audited. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         * @description Workspace-scoped command; exactly one of role or status per request. Role changes need members.role.update: Owners may set any role; Admins only move members between Manager, Rep and custom roles. A CUSTOM role names the role in customRoleId (404 when it is gone); whoever assigns it must hold everything it grants, as widely (400 GRANT_NOT_ALLOWED), and nobody gives themself a custom role or changes their own while holding one (403, BR-TEN-035). Deactivation needs members.deactivate; Admins cannot deactivate Owners or Admins. Changing another Admin needs the Owner role. The last Active Owner cannot be demoted or deactivated (409 LAST_OWNER), checked under lock. Optimistic concurrency on expectedVersion (409 VERSION_CONFLICT). A deactivated member's role cannot change (409 MEMBERSHIP_DEACTIVATED). An unchanged role returns the member without a new version. Changing a Manager to another role clears their team-manager flags in the same transaction (BR-TEN-017). Audited. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
          */
         patch: operations["updateMembership"];
         trace?: never;
@@ -598,6 +598,58 @@ export interface paths {
          * @description Workspace-scoped command for departments.manage. Same rules as createDepartment; `teamIds` is the whole set, so teams left out leave the department. A stale expectedVersion is 409 VERSION_CONFLICT. A request that changes nothing returns the department without an audit entry; otherwise audited as department.updated. A department of another workspace returns 404. Requires the configured Origin and CSRF proof. JSON only.
          */
         patch: operations["updateDepartment"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the built-in and custom roles
+         * @description Workspace-scoped read for members.read (every built-in role). The four built-in roles with their permissions, which cannot change, and every custom role with its grants and active holder count, ordered by name (BR-TEN-035). Not paginated: a workspace has few roles. Hidden workspaces return 404. Reject query parameters.
+         */
+        get: operations["listRoles"];
+        put?: never;
+        /**
+         * Create a custom role
+         * @description Workspace-scoped command for roles.manage (Owner and Admin). Names are 1–40 code points after trimming, without control characters, unique ignoring case and never a built-in role's name (409 DUPLICATE_NAME). Each grant is a permission from the allow-list, with a scope (OWN, TEAM, DEPARTMENT, ALL) exactly for record permissions; a grant outside the allow-list, one the caller lacks or one wider than the caller's own is 400 GRANT_NOT_ALLOWED naming it (BR-TEN-035). At most CUSTOM_ROLES_MAX roles per workspace, 20 by default (409 ROLE_LIMIT). Audited as role.created. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["createRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/roles/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a custom role and its grants
+         * @description Workspace-scoped read for members.read. A role of another workspace returns 404. Reject query parameters.
+         */
+        get: operations["getRole"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a custom role no active member holds
+         * @description Workspace-scoped command for roles.manage. A role an active member holds is refused (409 ROLE_IN_USE, with the holder count in details.holders). Deactivated holders move to Rep. Audited as role.deleted. A role of another workspace returns 404. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["deleteRole"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a custom role or replace its grants
+         * @description Workspace-scoped command for roles.manage. Same rules as createRole; `grants` is the whole set, and the caller must already hold everything the role grants. Every holder's next request uses the new grants (BR-TEN-036). A stale expectedVersion is 409 VERSION_CONFLICT. A request that changes nothing returns the role without an audit entry; otherwise audited as role.updated. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateRole"];
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/reassignments": {
@@ -2995,8 +3047,11 @@ export interface components {
         ApiError: {
             error: components["schemas"]["ApiErrorDetail"];
         };
-        /** @enum {string} */
-        WorkspaceRole: "OWNER" | "ADMIN" | "MANAGER" | "REP";
+        /**
+         * @description CUSTOM is a workspace-defined role; its permissions are the role's grants (BR-TEN-035).
+         * @enum {string}
+         */
+        WorkspaceRole: "OWNER" | "ADMIN" | "MANAGER" | "REP" | "CUSTOM";
         CreateWorkspaceInput: {
             /** @description Trim surrounding whitespace, then count Unicode code points. Reject control characters. */
             name: string;
@@ -3082,6 +3137,12 @@ export interface components {
              */
             email?: string;
             role: components["schemas"]["WorkspaceRole"];
+            /**
+             * Format: uuid
+             * @description Set exactly when role is CUSTOM.
+             */
+            customRoleId: string | null;
+            customRoleName: string | null;
             status: components["schemas"]["MembershipStatus"];
             version: number;
             /** Format: date-time */
@@ -3094,10 +3155,15 @@ export interface components {
         MemberResponse: {
             data: components["schemas"]["Member"];
         };
-        /** @description Exactly one change per request, either role or status, so each change has one audit entry. */
+        /** @description Exactly one change per request, either role or status, so each change has one audit entry. A CUSTOM role names the custom role in customRoleId. */
         UpdateMembershipInput: {
             expectedVersion: number;
             role?: components["schemas"]["WorkspaceRole"];
+            /**
+             * Format: uuid
+             * @description Exactly when role is CUSTOM.
+             */
+            customRoleId?: string;
             /**
              * @description Deactivation keeps record ownership; reactivation happens through an invitation (W5).
              * @enum {string}
@@ -4028,6 +4094,54 @@ export interface components {
             headMembershipId?: string | null;
             /** @description The department's whole set of teams; teams left out leave it. None may be in another department. */
             teamIds?: string[];
+        };
+        RoleGrant: {
+            permission: string;
+            /**
+             * @description Set for record permissions only (BR-TEN-035).
+             * @enum {string|null}
+             */
+            scope: "OWN" | "TEAM" | "DEPARTMENT" | "ALL" | null;
+        };
+        CustomRole: {
+            /** Format: uuid */
+            roleId: string;
+            name: string;
+            description: string | null;
+            grants: components["schemas"]["RoleGrant"][];
+            /** @description Active members holding the role. */
+            holderCount: number;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @enum {string} */
+        BuiltInRole: "OWNER" | "ADMIN" | "MANAGER" | "REP";
+        BuiltInRoleView: {
+            role: components["schemas"]["BuiltInRole"];
+            permissions: string[];
+            holderCount: number;
+        };
+        RoleListResponse: {
+            data: components["schemas"]["CustomRole"][];
+            /** @description The built-in roles, read-only. */
+            builtIn: components["schemas"]["BuiltInRoleView"][];
+        };
+        CreateRoleInput: {
+            name: string;
+            description?: string | null;
+            grants: components["schemas"]["RoleGrant"][];
+        };
+        RoleResponse: {
+            data: components["schemas"]["CustomRole"];
+        };
+        UpdateRoleInput: {
+            expectedVersion: number;
+            name?: string;
+            description?: string | null;
+            grants?: components["schemas"]["RoleGrant"][];
         };
         ReassignmentMember: {
             /** Format: uuid */
@@ -5604,6 +5718,7 @@ export interface components {
         StageId: string;
         DealId: string;
         DepartmentId: string;
+        RoleId: string;
         ActivityId: string;
         TaskId: string;
         ReminderId: string;
@@ -6157,6 +6272,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -6330,6 +6446,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -6367,6 +6484,8 @@ export interface operations {
                      *           "name": "Priya Nair",
                      *           "email": "priya.nair@example.test",
                      *           "role": "OWNER",
+                     *           "customRoleId": null,
+                     *           "customRoleName": null,
                      *           "status": "ACTIVE",
                      *           "version": 1,
                      *           "joinedAt": "2026-12-05T09:30:00.000Z"
@@ -6775,6 +6894,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -7023,6 +7143,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -7148,6 +7269,249 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DepartmentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every role. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "roleId": "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e",
+                     *           "name": "Admissions coordinator",
+                     *           "description": "Works the admissions leads of their department.",
+                     *           "grants": [
+                     *             {
+                     *               "permission": "leads.read",
+                     *               "scope": "DEPARTMENT"
+                     *             },
+                     *             {
+                     *               "permission": "leads.create",
+                     *               "scope": null
+                     *             },
+                     *             {
+                     *               "permission": "members.read",
+                     *               "scope": null
+                     *             }
+                     *           ],
+                     *           "holderCount": 2,
+                     *           "version": 1,
+                     *           "createdAt": "2026-12-22T09:30:00.000Z",
+                     *           "updatedAt": "2026-12-22T09:30:00.000Z"
+                     *         }
+                     *       ],
+                     *       "builtIn": [
+                     *         {
+                     *           "role": "REP",
+                     *           "permissions": [
+                     *             "leads.read",
+                     *             "members.read"
+                     *           ],
+                     *           "holderCount": 4
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RoleListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Admissions coordinator",
+                 *       "grants": [
+                 *         {
+                 *           "permission": "leads.read",
+                 *           "scope": "DEPARTMENT"
+                 *         },
+                 *         {
+                 *           "permission": "members.read",
+                 *           "scope": null
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateRoleInput"];
+            };
+        };
+        responses: {
+            /** @description The new role. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                roleId: components["parameters"]["RoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The role. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    deleteRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                roleId: components["parameters"]["RoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                roleId: components["parameters"]["RoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "grants": [
+                 *         {
+                 *           "permission": "leads.read",
+                 *           "scope": "TEAM"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateRoleInput"];
+            };
+        };
+        responses: {
+            /** @description The role as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];
@@ -7479,6 +7843,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -7576,6 +7941,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -7709,6 +8075,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -7911,6 +8278,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -8012,6 +8380,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -8214,6 +8583,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -8385,6 +8755,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -8485,6 +8856,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -8515,6 +8887,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -8842,6 +9215,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -9259,6 +9633,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -9302,6 +9677,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -9387,6 +9763,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -9776,6 +10153,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -9810,6 +10188,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -9990,6 +10369,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -10071,6 +10451,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -10428,6 +10809,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];

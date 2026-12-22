@@ -19,7 +19,7 @@ export class DepartmentsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listDepartments", summary: "List the workspace's departments" })
   @ApiOkResponse({ type: DepartmentListResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   list(@Req() req: Request) {
     noQuery(req);
     return this.departments.list(actorOf(req));

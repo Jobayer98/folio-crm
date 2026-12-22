@@ -81,7 +81,7 @@ export class LeadsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listLeads", summary: "List visible leads" })
   @ApiOkResponse({ type: LeadListResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   list(@Req() req: Request) {
     const query = listLeadsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -99,7 +99,7 @@ export class LeadsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "findDuplicateLeads", summary: "Suggest possible duplicate leads" })
   @ApiOkResponse({ type: LeadDuplicatesResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   async duplicates(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const query = findDuplicateLeadsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -131,7 +131,7 @@ export class LeadsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getLead", summary: "Get a lead" })
   @ApiOkResponse({ type: LeadResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   get(@Req() req: Request) {
     const leadId = pathId(req, "leadId", "lead");
     noQuery(req);

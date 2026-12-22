@@ -188,3 +188,10 @@ ExportId:
   schema:
     type: "string"
     format: "uuid"
+RoleId:
+  name: "roleId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

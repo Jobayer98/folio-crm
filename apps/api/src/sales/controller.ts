@@ -57,7 +57,7 @@ export class PipelinesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getBoard", summary: "Read a pipeline's board" })
   @ApiOkResponse({ type: BoardResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   board(@Req() req: Request) {
     const pipelineId = pathId(req, "pipelineId", "pipeline");
     const query = boardQuery.safeParse(req.query);
@@ -72,7 +72,7 @@ export class PipelinesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listPipelines", summary: "List the workspace's pipelines with their stages" })
   @ApiOkResponse({ type: PipelineListResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   list(@Req() req: Request) {
     const query = listPipelinesQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);

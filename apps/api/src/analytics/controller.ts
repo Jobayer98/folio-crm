@@ -31,7 +31,7 @@ export class AnalyticsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getFieldDescriptors", summary: "List the fields an entity can be filtered and sorted by" })
   @ApiOkResponse({ type: FieldDescriptorsResponse })
-  @errors(400, 401, 404, 429, 503)
+  @errors(400, 401, 403, 404, 429, 503)
   async fields(@Req() req: Request): Promise<{ data: FieldDescriptor[] }> {
     noQuery(req);
     const actor = actorOf(req);

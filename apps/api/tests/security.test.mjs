@@ -44,7 +44,7 @@ test("Every workspace operation refuses the wrong caller and the malformed reque
 
   await t.test("the sweep covers the contract", () => {
     assert.ok(operations.length > 80, `${operations.length} operations`);
-    for (const o of operations) for (const status of ["400", "401", "404", "429", "503"]) assert.ok(o.operation.responses[status], `${o.id} documents ${status}`);
+    for (const o of operations) for (const status of ["400", "401", "403", "404", "429", "503"]) assert.ok(o.operation.responses[status], `${o.id} documents ${status}`);
   });
 
   await t.test("no session is 401 and an unknown session is 401", async () => {

@@ -98,6 +98,8 @@ workspace:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
@@ -265,6 +267,8 @@ myMembership:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
@@ -309,7 +313,7 @@ memberships:
             schema: {$ref: "./schemas.yaml#/MemberListResponse"}
             example:
               data:
-                - {membershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b", userId: "9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", name: "Priya Nair", email: "priya.nair@example.test", role: OWNER, status: ACTIVE, version: 1, joinedAt: "2026-12-05T09:30:00.000Z"}
+                - {membershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b", userId: "9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", name: "Priya Nair", email: "priya.nair@example.test", role: OWNER, customRoleId: null, customRoleName: null, status: ACTIVE, version: 1, joinedAt: "2026-12-05T09:30:00.000Z"}
               nextCursor: null
       "400":
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
@@ -330,7 +334,10 @@ membership:
     summary: Change a member's role or deactivate them
     description: >-
       Workspace-scoped command; exactly one of role or status per request. Role changes need members.role.update:
-      Owners may set any role; Admins only move members between Manager and Rep. Deactivation needs
+      Owners may set any role; Admins only move members between Manager, Rep and custom roles. A CUSTOM role names the
+      role in customRoleId (404 when it is gone); whoever assigns it must hold everything it grants, as widely (400
+      GRANT_NOT_ALLOWED), and nobody gives themself a custom role or changes their own while holding one (403,
+      BR-TEN-035). Deactivation needs
       members.deactivate; Admins cannot deactivate Owners or Admins. Changing another Admin needs the Owner role.
       The last Active Owner cannot be demoted or deactivated (409 LAST_OWNER), checked under lock. Optimistic
       concurrency on expectedVersion (409 VERSION_CONFLICT). A deactivated member's role cannot change (409
@@ -738,6 +745,8 @@ teams:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
@@ -912,6 +921,8 @@ departments:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
         $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
@@ -1410,6 +1421,231 @@ reassignmentResume:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+roles:
+  get:
+    tags: [tenancy]
+    operationId: listRoles
+    summary: List the built-in and custom roles
+    description: >-
+      Workspace-scoped read for members.read (every built-in role). The four built-in roles with their permissions, which
+      cannot change, and every custom role with its grants and active holder count, ordered by name (BR-TEN-035). Not
+      paginated: a workspace has few roles. Hidden workspaces return 404. Reject query parameters.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: Every role.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/RoleListResponse"}
+            example:
+              data:
+                - roleId: "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e"
+                  name: "Admissions coordinator"
+                  description: "Works the admissions leads of their department."
+                  grants:
+                    - {permission: "leads.read", scope: "DEPARTMENT"}
+                    - {permission: "leads.create", scope: null}
+                    - {permission: "members.read", scope: null}
+                  holderCount: 2
+                  version: 1
+                  createdAt: "2026-12-22T09:30:00.000Z"
+                  updatedAt: "2026-12-22T09:30:00.000Z"
+              builtIn:
+                - {role: "REP", permissions: ["leads.read", "members.read"], holderCount: 4}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [tenancy]
+    operationId: createRole
+    summary: Create a custom role
+    description: >-
+      Workspace-scoped command for roles.manage (Owner and Admin). Names are 1–40 code points after trimming, without
+      control characters, unique ignoring case and never a built-in role's name (409 DUPLICATE_NAME). Each grant is a
+      permission from the allow-list, with a scope (OWN, TEAM, DEPARTMENT, ALL) exactly for record permissions; a grant
+      outside the allow-list, one the caller lacks or one wider than the caller's own is 400 GRANT_NOT_ALLOWED naming
+      it (BR-TEN-035). At most CUSTOM_ROLES_MAX roles per workspace, 20 by default (409 ROLE_LIMIT). Audited as
+      role.created. Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/CreateRoleInput"}
+          example:
+            name: "Admissions coordinator"
+            grants: [{permission: "leads.read", scope: "DEPARTMENT"}, {permission: "members.read", scope: null}]
+    responses:
+      "201":
+        description: The new role.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/RoleResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+role:
+  get:
+    tags: [tenancy]
+    operationId: getRole
+    summary: Get a custom role and its grants
+    description: >-
+      Workspace-scoped read for members.read. A role of another workspace returns 404. Reject query parameters.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/RoleId"
+    responses:
+      "200":
+        description: The role.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/RoleResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  patch:
+    tags: [tenancy]
+    operationId: updateRole
+    summary: Rename a custom role or replace its grants
+    description: >-
+      Workspace-scoped command for roles.manage. Same rules as createRole; `grants` is the whole set, and the caller
+      must already hold everything the role grants. Every holder's next request uses the new grants (BR-TEN-036). A
+      stale expectedVersion is 409 VERSION_CONFLICT. A request that changes nothing returns the role without an audit
+      entry; otherwise audited as role.updated. Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/RoleId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/UpdateRoleInput"}
+          example: {expectedVersion: 1, grants: [{permission: "leads.read", scope: "TEAM"}]}
+    responses:
+      "200":
+        description: The role as it is now.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/RoleResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  delete:
+    tags: [tenancy]
+    operationId: deleteRole
+    summary: Delete a custom role no active member holds
+    description: >-
+      Workspace-scoped command for roles.manage. A role an active member holds is refused (409 ROLE_IN_USE, with the
+      holder count in details.holders). Deactivated holders move to Rep. Audited as role.deleted. A role of another
+      workspace returns 404. Requires the configured Origin and CSRF proof; no body.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/RoleId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "204":
+        description: Deleted.
+        headers:
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
       "429":
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
