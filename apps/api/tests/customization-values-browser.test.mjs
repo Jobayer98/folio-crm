@@ -23,9 +23,9 @@ const T = {
   deals: `${W}/deals`,
 };
 
-// TC-CFG-008 AC-CFG-019 (forms and record pages): custom fields in the lead, contact, company and deal forms and on
+// TC-CFG-007 AC-CFG-019 (forms and record pages): custom fields in the lead, contact, company and deal forms and on
 // their record pages, at 390 and 1440 px, with the required marker, field errors and archived fields read-only.
-test("TC-CFG-008 custom values in forms and on record pages in Chromium", async (t) => {
+test("TC-CFG-007 custom values in forms and on record pages in Chromium", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_customization_values_ui_test");
   const app = await createApp();
   await app.listen(0, "127.0.0.1");
@@ -178,7 +178,7 @@ test("TC-CFG-008 custom values in forms and on record pages in Chromium", async 
     const archivedSection = page.getByRole("region", { name: "Archived fields" });
     await archivedSection.getByText("AC-17").waitFor();
     await archivedSection.getByText("Old code").waitFor();
-    assert.equal(await fact(page, "Delivery notes").innerText(), "Gate 4\nRing the bell");
+    assert.equal(await fact(page, "Delivery notes").textContent(), "Gate 4\nRing the bell");
     await snap(page, "values-company-detail-1440");
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     const form = page.getByRole("dialog", { name: "Edit company" });
@@ -187,7 +187,7 @@ test("TC-CFG-008 custom values in forms and on record pages in Chromium", async 
     await form.getByLabel("Delivery notes").fill("Gate 5");
     await form.getByRole("button", { name: "Save changes" }).click();
     await form.waitFor({ state: "detached" });
-    assert.equal(await fact(page, "Delivery notes").innerText(), "Gate 5");
+    assert.equal(await fact(page, "Delivery notes").textContent(), "Gate 5");
     await archivedSection.getByText("AC-17").waitFor();
     await page.context().close();
   });

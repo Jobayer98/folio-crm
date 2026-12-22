@@ -6,7 +6,7 @@ import { SearchInput } from "../../components/shared/search-input";
 import { ArrowDown, ArrowUp, Building2, Ellipsis, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -31,7 +31,7 @@ import { pageSizes, type Company, type CompanyFilters } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
 import { CompanyFormDialog } from "./company-form";
 import { defaultFilters, isFiltered, quickConditions, readFilters, writeFilters } from "./filters";
-import { usePickList } from "../customization/public";
+import { ColumnsMenu, CustomRowFacts, CustomTableCells, customSort, useCustomColumns, usePickList } from "../customization/public";
 import { LifecycleFilter } from "./lifecycle";
 import { useOwnerOptions } from "./owners";
 import { useCompanyPage } from "./queries";
@@ -54,6 +54,7 @@ export function CompaniesList() {
   const membership = useMembership(workspaceId);
   const owners = useOwnerOptions(workspaceId);
   const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
+  const custom = useCustomColumns(workspaceId, "COMPANY", filters.columns);
   const me = membership.data;
   const page = useCompanyPage(workspaceId, filters);
   const [creating, setCreating] = useState(false);
@@ -227,6 +228,7 @@ export function CompaniesList() {
           membersLoading={!owners.ready}
           onApply={(filter) => setFilters({ owner: "", lifecycleStage: "", filter })}
         />
+        <ColumnsMenu workspaceId={workspaceId} entity="COMPANY" chosen={filters.columns} onChange={(columns) => setFilters({ columns })} />
         <fieldset className="segmented">
           <legend className="sr-only">Status</legend>
           {(["active", "archived", "all"] as const).map((status) => (
@@ -242,7 +244,7 @@ export function CompaniesList() {
           ))}
         </fieldset>
         {(isFiltered(filters) || filters.status !== "active") && (
-          <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit })}`)}>
+          <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit, columns: filters.columns })}`)}>
             Clear filters
           </Button>
         )}
@@ -270,7 +272,7 @@ export function CompaniesList() {
           query={filters.q}
           canCreate={canCreate}
           onCreate={() => setCreating(true)}
-          onReset={() => setUrl(isFiltered(filters) ? `${pathname}${writeFilters({ ...defaultFilters, status: filters.status })}` : pathname)}
+          onReset={() => setUrl(isFiltered(filters) ? `${pathname}${writeFilters({ ...defaultFilters, status: filters.status, columns: filters.columns })}` : pathname)}
         />
       ) : (
         <>
@@ -298,6 +300,15 @@ export function CompaniesList() {
                     Owner
                   </th>
                   {sortHeader("updatedAt", "Updated")}
+                  {custom.columns.map((field) =>
+                    custom.sortable(field) ? (
+                      <Fragment key={field.id}>{sortHeader(customSort(field.key), field.label)}</Fragment>
+                    ) : (
+                      <th key={field.id} scope="col" className="px-4 py-2.5 font-medium">
+                        {field.label}
+                      </th>
+                    ),
+                  )}
                   <th scope="col" className="w-14 px-2 py-2.5 font-medium">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -328,6 +339,7 @@ export function CompaniesList() {
                       />
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-ink-muted">{dateFormat.format(new Date(company.updatedAt))}</td>
+                    <CustomTableCells columns={custom.columns} values={company.customFields} currency={custom.currency} />
                     <td className="px-2 py-2">{rowMenu(company)}</td>
                   </tr>
                 ))}
@@ -344,6 +356,7 @@ export function CompaniesList() {
                   <span className="text-sm text-ink-muted [overflow-wrap:anywhere]">
                     {[company.domain, stages.label(company.lifecycleStage), company.ownerName ?? "Unassigned"].filter(Boolean).join(" · ")}
                   </span>
+                  <CustomRowFacts columns={custom.columns} values={company.customFields} currency={custom.currency} />
                   {company.archivedAt && (
                     <span>
                       <Badge tone="warning">Archived</Badge>

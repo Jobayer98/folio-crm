@@ -305,7 +305,8 @@ export function ArchivedCustomFieldFacts({ workspaceId, entity, values }: { work
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 
-function CustomFieldValue({ field, value, currency }: { field: CustomField; value: CustomValue | undefined; currency: string | undefined }) {
+/** One custom value formatted for reading: money in the workspace currency, dates, Yes/No, option labels, links. */
+export function CustomFieldValue({ field, value, currency }: { field: CustomField; value: CustomValue | undefined; currency: string | undefined }) {
   if (value === undefined) return null;
   const label = (key: string) => {
     const option = field.options?.find((entry) => entry.key === key);

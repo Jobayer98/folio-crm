@@ -1,4 +1,5 @@
 import { queryRecords } from "../analytics/public";
+import { isCustomSort, type CustomSort } from "../customization/public";
 import { personHintParams, type PersonHintInput } from "../customers/public";
 import { request, type Schema } from "../tenancy/public";
 
@@ -24,11 +25,14 @@ export interface LeadFilters {
   /** Nested conditions from the filter builder, as the address holds them; they replace the quick filters. */
   filter: string;
   archived: "false" | "true" | "all";
-  sort: "createdAt" | "updatedAt" | "name";
+  /** A built-in sort, or `custom.<key>` for one of the workspace's own fields. */
+  sort: "createdAt" | "updatedAt" | "name" | CustomSort;
   direction: "asc" | "desc";
   limit: PageSize;
   /** 1-based page number. */
   page: number;
+  /** Keys of the workspace's own fields shown as columns, in order. */
+  columns: string[];
 }
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/leads`;
@@ -37,14 +41,15 @@ const one = (workspaceId: string, leadId: string) => `${base(workspaceId)}/${lea
 /** Leads through the shared workspace transport: CSRF, session restore, standard errors. */
 export const leadsApi = {
   list: (workspaceId: string, filters: LeadFilters, signal?: AbortSignal) => {
-    if (filters.filter) {
+    // Only the query operation sorts by custom fields; the quick filters arrive as `filter` (see `fetchFilters`).
+    if (filters.filter || isCustomSort(filters.sort)) {
       const { filter, q, archived, limit, page, sort, direction } = filters;
       const keys = sort === "name" ? ["firstName", "lastName"] : [sort];
       return queryRecords<LeadPage>(workspaceId, "leads", { filter, q, archived, limit, page, sort: keys.map((field) => ({ field, direction })) }, signal);
     }
     const params = new URLSearchParams({
       limit: String(filters.limit),
-      sort: filters.sort,
+      sort: filters.sort as string,
       direction: filters.direction,
       archived: filters.archived,
     });

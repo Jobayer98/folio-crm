@@ -12,21 +12,22 @@ import {
   type Contact,
   type ContactFilters,
 } from "./api";
-import { defaultContactFilters } from "./filters";
+import { defaultContactFilters, fetchFilters } from "./filters";
 
 // Keys start with the identity and the workspace, like Tenancy's, so a workspace or identity change drops them
 // (AppShell removes every ["identity", id, "workspace", other, ...] entry).
 const scope = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId] as const;
 const keys = {
   companies: (userId: string, workspaceId: string) => [...scope(userId, workspaceId), "companies"] as const,
-  companyPage: (userId: string, workspaceId: string, filters: CompanyFilters) =>
+  // Shown columns change no answer, so they are not part of a list's key.
+  companyPage: (userId: string, workspaceId: string, { columns: _columns, ...filters }: CompanyFilters) =>
     [...scope(userId, workspaceId), "companies", "list", filters] as const,
   company: (userId: string, workspaceId: string, companyId: string) =>
     [...scope(userId, workspaceId), "companies", "one", companyId] as const,
   companySearch: (userId: string, workspaceId: string, q: string) =>
     [...scope(userId, workspaceId), "companies", "search", q] as const,
   contacts: (userId: string, workspaceId: string) => [...scope(userId, workspaceId), "contacts"] as const,
-  contactPage: (userId: string, workspaceId: string, filters: ContactFilters) =>
+  contactPage: (userId: string, workspaceId: string, { columns: _columns, ...filters }: ContactFilters) =>
     [...scope(userId, workspaceId), "contacts", "list", filters] as const,
   companyContacts: (userId: string, workspaceId: string, companyId: string) =>
     [...scope(userId, workspaceId), "contacts", "company", companyId] as const,
@@ -55,7 +56,7 @@ export function useCompanyPage(workspaceId: string, filters: CompanyFilters) {
   const { identity } = useSession();
   return useQuery({
     queryKey: keys.companyPage(identity.id, workspaceId, filters),
-    queryFn: ({ signal }) => companiesApi.list(workspaceId, filters, signal),
+    queryFn: ({ signal }) => companiesApi.list(workspaceId, fetchFilters(filters), signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -116,7 +117,7 @@ export function useContactPage(workspaceId: string, filters: ContactFilters) {
   const { identity } = useSession();
   return useQuery({
     queryKey: keys.contactPage(identity.id, workspaceId, filters),
-    queryFn: ({ signal }) => contactsApi.list(workspaceId, filters, signal),
+    queryFn: ({ signal }) => contactsApi.list(workspaceId, fetchFilters(filters), signal),
     placeholderData: keepPreviousData,
   });
 }

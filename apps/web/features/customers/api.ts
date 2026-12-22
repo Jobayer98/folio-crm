@@ -1,4 +1,5 @@
 import { queryRecords } from "../analytics/public";
+import { isCustomSort, type CustomSort } from "../customization/public";
 import { request, type Schema } from "../tenancy/public";
 
 export type Company = Schema["Company"];
@@ -15,12 +16,15 @@ export interface CompanyFilters {
   /** Nested conditions from the filter builder, as the address holds them; they replace the quick filters. */
   filter: string;
   status: "active" | "archived" | "all";
-  sort: "name" | "createdAt" | "updatedAt";
+  /** A built-in sort, or `custom.<key>` for one of the workspace's own fields. */
+  sort: "name" | "createdAt" | "updatedAt" | CustomSort;
   direction: "asc" | "desc";
   /** Rows per page: only 20, 30 or 50 are offered (the API accepts 1–100). */
   limit: PageSize;
   /** 1-based page number. */
   page: number;
+  /** Keys of the workspace's own fields shown as columns, in order. */
+  columns: string[];
 }
 export const pageSizes = [20, 30, 50] as const;
 export type PageSize = (typeof pageSizes)[number];
@@ -40,12 +44,13 @@ const recordPage = ({ filter, q, limit, page, status, sort, direction }: Company
 /** Companies through the shared workspace transport: CSRF, session restore, standard errors. */
 export const companiesApi = {
   list: (workspaceId: string, filters: CompanyFilters, signal?: AbortSignal) => {
-    if (filters.filter) {
+    // Only the query operation sorts by custom fields; the quick filters arrive as `filter` (see `fetchFilters`).
+    if (filters.filter || isCustomSort(filters.sort)) {
       return queryRecords<CompanyPage>(workspaceId, "companies", recordPage(filters, ["name"]), signal);
     }
     const params = new URLSearchParams({
       limit: String(filters.limit),
-      sort: filters.sort,
+      sort: filters.sort as string,
       direction: filters.direction,
       status: filters.status,
     });
@@ -86,12 +91,12 @@ const contactsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}
 /** Contacts through the shared workspace transport: CSRF, session restore, standard errors. */
 export const contactsApi = {
   list: (workspaceId: string, filters: ContactFilters, signal?: AbortSignal) => {
-    if (filters.filter) {
+    if (filters.filter || isCustomSort(filters.sort)) {
       return queryRecords<ContactPage>(workspaceId, "contacts", recordPage(filters, ["firstName", "lastName"]), signal);
     }
     const params = new URLSearchParams({
       limit: String(filters.limit),
-      sort: filters.sort,
+      sort: filters.sort as string,
       direction: filters.direction,
       status: filters.status,
     });

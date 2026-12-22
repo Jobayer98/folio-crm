@@ -2,5 +2,5 @@
 export { queryRecords } from "./api";
 export { FilterButton, UnusableFilter, isUnusableFilter, type CompanyChoice } from "./filter-builder";
 export { GlobalSearch } from "./global-search";
-export { ownerConditions } from "./quick";
+export { ownerConditions, quickFilter } from "./quick";
 export type { FilterLeaf } from "@folio/contracts/analytics";

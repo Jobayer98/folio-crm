@@ -7,7 +7,7 @@ import { leadName } from "@folio/contracts/leads";
 import { ArrowDown, ArrowUp, Ellipsis, Inbox, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -32,7 +32,7 @@ import { useOwnerOptions } from "../customers/public";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
 import { pageSizes, type Lead, type LeadFilters } from "./api";
 import { defaultFilters, isFiltered, noQuickFilters, quickConditions, readFilters, writeFilters } from "./filters";
-import { usePickList } from "../customization/public";
+import { ColumnsMenu, CustomRowFacts, CustomTableCells, customSort, useCustomColumns, usePickList } from "../customization/public";
 import { statusLabel, statusTone, statuses } from "./labels";
 import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
 import { LeadFormDialog } from "./lead-form";
@@ -67,6 +67,7 @@ export function LeadsList() {
   const membership = useMembership(workspaceId);
   const owners = useOwnerOptions(workspaceId);
   const sources = usePickList(workspaceId, "LEAD_SOURCE");
+  const custom = useCustomColumns(workspaceId, "LEAD", filters.columns);
   const me = membership.data;
   const page = useLeadPage(workspaceId, filters);
   const [creating, setCreating] = useState(false);
@@ -261,6 +262,7 @@ export function LeadsList() {
             membersLoading={!owners.ready}
             onApply={(filter) => setFilters({ ...noQuickFilters, filter })}
           />
+          <ColumnsMenu workspaceId={workspaceId} entity="LEAD" chosen={filters.columns} onChange={(columns) => setFilters({ columns })} />
           <fieldset className="segmented">
             <legend className="sr-only">Archived</legend>
             {(["false", "true", "all"] as const).map((archived) => (
@@ -276,7 +278,7 @@ export function LeadsList() {
             ))}
           </fieldset>
           {(isFiltered(filters) || filters.archived !== "false") && (
-            <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit })}`)}>
+            <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit, columns: filters.columns })}`)}>
               Clear filters
             </Button>
           )}
@@ -307,7 +309,7 @@ export function LeadsList() {
           onCreate={() => setCreating(true)}
           onReset={() =>
             setUrl(
-              isFiltered(filters) ? `${pathname}${writeFilters({ ...defaultFilters, archived: filters.archived })}` : pathname,
+              isFiltered(filters) ? `${pathname}${writeFilters({ ...defaultFilters, archived: filters.archived, columns: filters.columns })}` : pathname,
             )
           }
         />
@@ -332,6 +334,15 @@ export function LeadsList() {
                     Owner
                   </th>
                   {sortHeader("createdAt", "Created")}
+                  {custom.columns.map((field) =>
+                    custom.sortable(field) ? (
+                      <Fragment key={field.id}>{sortHeader(customSort(field.key), field.label)}</Fragment>
+                    ) : (
+                      <th key={field.id} scope="col" className="px-4 py-2.5 font-medium">
+                        {field.label}
+                      </th>
+                    ),
+                  )}
                   <th scope="col" className="w-14 px-2 py-2.5 font-medium">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -357,6 +368,7 @@ export function LeadsList() {
                     <td className="hidden px-4 py-3 text-ink-muted lg:table-cell">{sources.label(lead.source) ?? "—"}</td>
                     <td className="max-w-56 px-4 py-3 [overflow-wrap:anywhere]"><OwnerName name={ownerLabel(lead)} /></td>
                     <td className="px-4 py-3 whitespace-nowrap text-ink-muted">{dateFormat.format(new Date(lead.createdAt))}</td>
+                    <CustomTableCells columns={custom.columns} values={lead.customFields} currency={custom.currency} />
                     <td className="px-2 py-2">{rowMenu(lead)}</td>
                   </tr>
                 ))}
@@ -380,6 +392,7 @@ export function LeadsList() {
                     {lead.archivedAt && <Badge tone="warning">Archived</Badge>}
                     <span className="[overflow-wrap:anywhere]">{ownerLabel(lead) ?? "Unassigned"}</span>
                   </span>
+                  <CustomRowFacts columns={custom.columns} values={lead.customFields} currency={custom.currency} />
                 </div>
                 {rowMenu(lead)}
               </li>

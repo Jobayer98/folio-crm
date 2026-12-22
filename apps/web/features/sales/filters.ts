@@ -1,4 +1,5 @@
-import { ownerConditions, type FilterLeaf } from "../analytics/public";
+import { ownerConditions, quickFilter, type FilterLeaf } from "../analytics/public";
+import { isCustomSort, readColumns, writeColumns } from "../customization/public";
 import { pageSizes, type DealFilters, type PageSize } from "./api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,6 +17,7 @@ export const defaultFilters: DealFilters = {
   direction: "desc",
   limit: 20,
   page: 1,
+  columns: [],
 };
 
 /** The quick filters cleared: the builder's filter replaces them. */
@@ -39,10 +41,11 @@ export function readFilters(params: URLSearchParams): DealFilters {
     state: pick(params.get("state"), ["", "open", "won", "lost"] as const, ""),
     owner: owner === "unassigned" || UUID.test(owner) ? owner.toLowerCase() : "",
     archived: pick(params.get("archived"), ["false", "true", "all"] as const, "false"),
-    sort: pick(params.get("sort"), ["createdAt", "updatedAt", "title", "amount"] as const, "createdAt"),
+    sort: isCustomSort(params.get("sort") ?? "") ? (params.get("sort") as DealFilters["sort"]) : pick(params.get("sort"), ["createdAt", "updatedAt", "title", "amount"] as const, "createdAt"),
     direction: pick(params.get("direction"), ["asc", "desc"] as const, "desc"),
     limit: (pageSizes as readonly number[]).includes(Number(params.get("limit"))) ? (Number(params.get("limit")) as PageSize) : 20,
     page: /^[1-9][0-9]{0,4}$/.test(params.get("page") ?? "") ? Math.min(Number(params.get("page")), 10000) : 1,
+    columns: readColumns(params),
     ...(filter ? noQuickFilters : {}),
   };
 }
@@ -53,6 +56,7 @@ export function writeFilters(filters: DealFilters): string {
   for (const key of ["q", "pipelineId", "stageId", "state", "owner", "filter", "archived", "sort", "direction", "limit", "page"] as const) {
     if (filters[key] && filters[key] !== defaultFilters[key]) params.set(key, String(filters[key]));
   }
+  if (filters.columns.length) params.set("columns", writeColumns(filters.columns));
   const text = params.toString();
   return text ? `?${text}` : "";
 }
@@ -72,3 +76,7 @@ export function quickConditions({ pipelineId, stageId, state, owner }: DealFilte
     ...ownerConditions(owner),
   ];
 }
+
+/** What the list asks for: a list sorted by a custom field goes through the query operation, its quick filters as one filter. */
+export const fetchFilters = (filters: DealFilters): DealFilters =>
+  isCustomSort(filters.sort) && !filters.filter ? { ...filters, filter: quickFilter(quickConditions(filters)) } : filters;

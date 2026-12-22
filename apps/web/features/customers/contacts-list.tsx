@@ -7,7 +7,7 @@ import { contactName, formatPhone } from "@folio/contracts/customers";
 import { ArrowDown, ArrowUp, Ellipsis, Plus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -35,7 +35,7 @@ import { ContactCompany } from "./contact-company";
 import { ContactFormDialog } from "./contact-form";
 import { defaultContactFilters, isFiltered, quickConditions, readContactFilters, writeFilters } from "./filters";
 import { companyChoice } from "./company-choice";
-import { usePickList } from "../customization/public";
+import { ColumnsMenu, CustomRowFacts, CustomTableCells, customSort, useCustomColumns, usePickList } from "../customization/public";
 import { LifecycleFilter } from "./lifecycle";
 import { useOwnerOptions } from "./owners";
 import { useCompany, useContactPage } from "./queries";
@@ -61,6 +61,7 @@ export function ContactsList() {
   const membership = useMembership(workspaceId);
   const owners = useOwnerOptions(workspaceId);
   const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
+  const custom = useCustomColumns(workspaceId, "CONTACT", filters.columns);
   const me = membership.data;
   const page = useContactPage(workspaceId, filters);
   // The company filter shows the chosen company's name, which a pasted URL does not carry.
@@ -269,6 +270,7 @@ export function ContactsList() {
           company={companyChoice}
           onApply={(filter) => setFilters({ owner: "", companyId: "", lifecycleStage: "", filter })}
         />
+        <ColumnsMenu workspaceId={workspaceId} entity="CONTACT" chosen={filters.columns} onChange={(columns) => setFilters({ columns })} />
         <fieldset className="segmented">
           <legend className="sr-only">Status</legend>
           {(["active", "archived", "all"] as const).map((status) => (
@@ -287,7 +289,7 @@ export function ContactsList() {
           <Button
             variant="ghost"
             onClick={() =>
-              setUrl(`${pathname}${writeFilters({ ...defaultContactFilters, limit: filters.limit }, defaultContactFilters)}`)
+              setUrl(`${pathname}${writeFilters({ ...defaultContactFilters, limit: filters.limit, columns: filters.columns }, defaultContactFilters)}`)
             }
           >
             Clear filters
@@ -320,7 +322,7 @@ export function ContactsList() {
           onReset={() =>
             setUrl(
               isFiltered(filters)
-                ? `${pathname}${writeFilters({ ...defaultContactFilters, status: filters.status }, defaultContactFilters)}`
+                ? `${pathname}${writeFilters({ ...defaultContactFilters, status: filters.status, columns: filters.columns }, defaultContactFilters)}`
                 : pathname,
             )
           }
@@ -356,6 +358,15 @@ export function ContactsList() {
                   <th scope="col" className="px-4 py-2.5 font-medium">
                     Owner
                   </th>
+                  {custom.columns.map((field) =>
+                    custom.sortable(field) ? (
+                      <Fragment key={field.id}>{sortHeader(customSort(field.key), field.label)}</Fragment>
+                    ) : (
+                      <th key={field.id} scope="col" className="px-4 py-2.5 font-medium">
+                        {field.label}
+                      </th>
+                    ),
+                  )}
                   <th scope="col" className="w-14 px-2 py-2.5 font-medium">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -390,6 +401,7 @@ export function ContactsList() {
                     <td className="max-w-56 px-4 py-3 [overflow-wrap:anywhere]">
                       <OwnerName name={ownerLabel(contact)} />
                     </td>
+                    <CustomTableCells columns={custom.columns} values={contact.customFields} currency={custom.currency} />
                     <td className="px-2 py-2">{rowMenu(contact)}</td>
                   </tr>
                 ))}
@@ -418,6 +430,7 @@ export function ContactsList() {
                     {ownerLabel(contact) ?? "Unassigned"}
                     {contact.lifecycleStage && ` · ${stages.label(contact.lifecycleStage)}`}
                   </span>
+                  <CustomRowFacts columns={custom.columns} values={contact.customFields} currency={custom.currency} />
                   {contact.archivedAt && (
                     <span>
                       <Badge tone="warning">Archived</Badge>

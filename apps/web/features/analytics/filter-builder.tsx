@@ -379,7 +379,7 @@ function ValueField(props: ValueProps) {
       <Input
         id={id}
         autoComplete="off"
-        inputMode={field.type === "money" ? "decimal" : undefined}
+        inputMode={field.type === "money" || field.type === "number" ? "decimal" : undefined}
         maxLength={filterLimits.textLength}
         value={value}
         aria-invalid={Boolean(error)}

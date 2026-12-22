@@ -6,7 +6,7 @@ import { SearchInput } from "../../components/shared/search-input";
 import { ArrowDown, ArrowUp, Handshake } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -19,6 +19,7 @@ import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { FilterButton, UnusableFilter, isUnusableFilter } from "../analytics/public";
 import { companyChoice, useOwnerOptions } from "../customers/public";
+import { ColumnsMenu, CustomRowFacts, CustomTableCells, customSort, useCustomColumns } from "../customization/public";
 import { failureReference, failureScope, type Schema } from "../tenancy/public";
 import { pageSizes, type Deal, type DealFilters, type Pipeline } from "./api";
 import { defaultFilters, isFiltered, noQuickFilters, quickConditions, readFilters, writeFilters } from "./filters";
@@ -52,6 +53,7 @@ export function DealsList({
   const params = useSearchParams();
   const filters = useMemo(() => readFilters(new URLSearchParams(params.toString())), [params]);
   const owners = useOwnerOptions(workspaceId);
+  const custom = useCustomColumns(workspaceId, "DEAL", filters.columns);
   const page = useDealPage(workspaceId, filters);
 
   // Filter and sort changes are history entries; typing a search only replaces the current entry. Any change but the
@@ -190,6 +192,7 @@ export function DealsList({
           company={companyChoice}
           onApply={(filter) => setFilters({ ...noQuickFilters, filter })}
         />
+        <ColumnsMenu workspaceId={workspaceId} entity="DEAL" chosen={filters.columns} onChange={(columns) => setFilters({ columns })} />
         <fieldset className="segmented">
           <legend className="sr-only">Archived</legend>
           {(["false", "true", "all"] as const).map((archived) => (
@@ -205,7 +208,7 @@ export function DealsList({
           ))}
         </fieldset>
         {(isFiltered(filters) || filters.archived !== "false") && (
-          <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit })}`)}>
+          <Button variant="ghost" onClick={() => setUrl(`${pathname}${writeFilters({ ...defaultFilters, limit: filters.limit, columns: filters.columns })}`)}>
             Clear filters
           </Button>
         )}
@@ -227,7 +230,7 @@ export function DealsList({
           query={filters.q}
           canCreate={canCreate}
           onCreate={onCreate}
-          onReset={() => setUrl(`${pathname}${writeFilters(isFiltered(filters) ? { ...defaultFilters, archived: filters.archived } : defaultFilters)}`)}
+          onReset={() => setUrl(`${pathname}${writeFilters(isFiltered(filters) ? { ...defaultFilters, archived: filters.archived, columns: filters.columns } : { ...defaultFilters, columns: filters.columns })}`)}
         />
       ) : (
         <>
@@ -247,6 +250,15 @@ export function DealsList({
                     Expected close
                   </th>
                   {sortHeader("createdAt", "Created", "hidden lg:table-cell")}
+                  {custom.columns.map((field) =>
+                    custom.sortable(field) ? (
+                      <Fragment key={field.id}>{sortHeader(customSort(field.key), field.label)}</Fragment>
+                    ) : (
+                      <th key={field.id} scope="col" className="px-4 py-2.5 font-medium">
+                        {field.label}
+                      </th>
+                    ),
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -272,6 +284,7 @@ export function DealsList({
                       {deal.expectedCloseDate ? formatDay(deal.expectedCloseDate) : "—"}
                     </td>
                     <td className="hidden px-4 py-3 whitespace-nowrap text-ink-muted lg:table-cell">{dateFormat.format(new Date(deal.createdAt))}</td>
+                    <CustomTableCells columns={custom.columns} values={deal.customFields} currency={custom.currency} />
                   </tr>
                 ))}
               </tbody>
@@ -292,6 +305,7 @@ export function DealsList({
                   {deal.archivedAt && <Badge tone="warning">Archived</Badge>}
                   <span className="[overflow-wrap:anywhere]">{ownerLabel(deal) ?? "Unassigned"}</span>
                 </span>
+                <CustomRowFacts columns={custom.columns} values={deal.customFields} currency={custom.currency} />
               </li>
             ))}
           </ul>

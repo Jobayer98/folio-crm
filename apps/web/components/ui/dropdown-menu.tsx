@@ -1,5 +1,6 @@
 "use client";
 import { DropdownMenu as Menu } from "radix-ui";
+import { Check } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
 
@@ -41,4 +42,22 @@ export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof
 
 export function DropdownMenuSeparator({ className, ...props }: ComponentProps<typeof Menu.Separator>) {
   return <Menu.Separator className={cn("-mx-1 my-1 h-px bg-border-subtle", className)} {...props} />;
+}
+
+/** An item that stays open on select and shows a tick while checked. */
+export function DropdownMenuCheckboxItem({ className, children, ...props }: ComponentProps<typeof Menu.CheckboxItem>) {
+  return (
+    <Menu.CheckboxItem
+      className={cn(
+        "flex min-h-8 cursor-pointer items-center gap-2 rounded-control py-1.5 pr-2 pl-8 text-sm text-ink outline-none select-none relative data-highlighted:bg-surface-subtle data-disabled:cursor-default data-disabled:text-ink-subtle",
+        className,
+      )}
+      {...props}
+    >
+      <Menu.ItemIndicator className="absolute left-2 inline-flex size-4 items-center justify-center text-action">
+        <Check className="size-4" aria-hidden="true" />
+      </Menu.ItemIndicator>
+      {children}
+    </Menu.CheckboxItem>
+  );
 }

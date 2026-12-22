@@ -2,6 +2,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "../tenancy/public";
 import { boardApi, dealsApi, pipelinesApi, type Board, type BoardColumn, type BoardDeal, type Deal, type DealFilters, type Neighbours, type Pipeline } from "./api";
+import { fetchFilters } from "./filters";
 
 // Keys start with the identity and the workspace, like Tenancy's, so a workspace or identity change drops them.
 const scope = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId] as const;
@@ -10,7 +11,8 @@ const keys = {
   list: (userId: string, workspaceId: string, includeArchived: boolean) =>
     [...scope(userId, workspaceId), "pipelines", { includeArchived }] as const,
   deals: (userId: string, workspaceId: string) => [...scope(userId, workspaceId), "deals"] as const,
-  dealPage: (userId: string, workspaceId: string, filters: DealFilters) =>
+  // Shown columns change no answer, so they are not part of the key.
+  dealPage: (userId: string, workspaceId: string, { columns: _columns, ...filters }: DealFilters) =>
     [...scope(userId, workspaceId), "deals", "list", filters] as const,
   deal: (userId: string, workspaceId: string, dealId: string) => [...scope(userId, workspaceId), "deals", "one", dealId] as const,
   history: (userId: string, workspaceId: string, dealId: string) =>
@@ -66,7 +68,7 @@ export function useDealPage(workspaceId: string, filters: DealFilters) {
   const { identity } = useSession();
   return useQuery({
     queryKey: keys.dealPage(identity.id, workspaceId, filters),
-    queryFn: ({ signal }) => dealsApi.list(workspaceId, filters, signal),
+    queryFn: ({ signal }) => dealsApi.list(workspaceId, fetchFilters(filters), signal),
     placeholderData: keepPreviousData,
   });
 }

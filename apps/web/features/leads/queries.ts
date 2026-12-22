@@ -2,11 +2,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "../tenancy/public";
 import { leadsApi, type Lead, type LeadFilters } from "./api";
+import { fetchFilters } from "./filters";
 
 // Keys start with the identity and the workspace, like Tenancy's, so a workspace or identity change drops them.
 const keys = {
   all: (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "leads"] as const,
-  page: (userId: string, workspaceId: string, filters: LeadFilters) =>
+  // Shown columns change no answer, so they are not part of the key.
+  page: (userId: string, workspaceId: string, { columns: _columns, ...filters }: LeadFilters) =>
     ["identity", userId, "workspace", workspaceId, "leads", "list", filters] as const,
   one: (userId: string, workspaceId: string, leadId: string) =>
     ["identity", userId, "workspace", workspaceId, "leads", "one", leadId] as const,
@@ -17,7 +19,7 @@ export function useLeadPage(workspaceId: string, filters: LeadFilters) {
   const { identity } = useSession();
   return useQuery({
     queryKey: keys.page(identity.id, workspaceId, filters),
-    queryFn: ({ signal }) => leadsApi.list(workspaceId, filters, signal),
+    queryFn: ({ signal }) => leadsApi.list(workspaceId, fetchFilters(filters), signal),
     placeholderData: keepPreviousData,
   });
 }

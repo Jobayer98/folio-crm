@@ -1,4 +1,5 @@
 import { queryRecords } from "../analytics/public";
+import { isCustomSort, type CustomSort } from "../customization/public";
 import { request, type Schema } from "../tenancy/public";
 
 export type Pipeline = Schema["Pipeline"];
@@ -83,11 +84,14 @@ export interface DealFilters {
   /** Nested conditions from the filter builder, as the address holds them; they replace the quick filters. */
   filter: string;
   archived: "false" | "true" | "all";
-  sort: "createdAt" | "updatedAt" | "title" | "amount";
+  /** A built-in sort, or `custom.<key>` for one of the workspace's own fields. */
+  sort: "createdAt" | "updatedAt" | "title" | "amount" | CustomSort;
   direction: "asc" | "desc";
   limit: PageSize;
   /** 1-based page number. */
   page: number;
+  /** Keys of the workspace's own fields shown as columns, in order. */
+  columns: string[];
 }
 
 const deals = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/deals`;
@@ -96,7 +100,8 @@ const deal = (workspaceId: string, dealId: string) => `${deals(workspaceId)}/${d
 /** Deals through the shared workspace transport. Every command sends the deal's version. */
 export const dealsApi = {
   list: (workspaceId: string, filters: DealFilters, signal?: AbortSignal) => {
-    if (filters.filter) {
+    // Only the query operation sorts by custom fields; the quick filters arrive as `filter` (see `fetchFilters`).
+    if (filters.filter || isCustomSort(filters.sort)) {
       const { filter, q, archived, limit, page, sort, direction } = filters;
       // Filtered deals cannot be sorted by their last change, which no column offers either.
       const field = sort === "updatedAt" ? "createdAt" : sort;
@@ -104,7 +109,7 @@ export const dealsApi = {
     }
     const params = new URLSearchParams({
       limit: String(filters.limit),
-      sort: filters.sort,
+      sort: filters.sort as string,
       direction: filters.direction,
       archived: filters.archived,
     });

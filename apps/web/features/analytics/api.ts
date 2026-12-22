@@ -30,7 +30,8 @@ interface RecordPage {
 export function queryRecords<T>(workspaceId: string, entity: FilterableEntity, { filter, q, ...rest }: RecordPage, signal?: AbortSignal) {
   return request<T>(`/api/v1/workspaces/${workspaceId}/${entity}/query`, {
     method: "POST",
-    body: { filter: parseFilter(filter), ...(q.trim() ? { q: q.trim() } : {}), ...rest },
+    // No filter is sent when a list is only sorted by one of the workspace's own fields.
+    body: { ...(filter ? { filter: parseFilter(filter) } : {}), ...(q.trim() ? { q: q.trim() } : {}), ...rest },
     ...(signal ? { signal } : {}),
   });
 }
