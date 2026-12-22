@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { createRequire } from "node:module";
 import { test } from "node:test";
@@ -31,6 +33,17 @@ async function startServer(t, args, cwd, ready, environment = env) {
   return origin;
 }
 
+/** Swagger draws a long document's operations only near the viewport, so this scrolls from the top until one is there. */
+async function reveal(page, operation) {
+  await page.locator(".opblock").first().waitFor();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  for (let step = 0; step < 200 && (await operation.count()) === 0; step += 1) {
+    await page.mouse.wheel(0, 300);
+    await delay(50);
+  }
+  return operation;
+}
+
 test("web serves the Folio home page", async (t) => {
   const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
   const origin = await startServer(t, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"], "apps/web", /Ready in/i);
@@ -41,7 +54,7 @@ test("web serves the Folio home page", async (t) => {
 
 test("API starts and rejects an unknown route", async (t) => {
   // Production requires the trusted-proxy list (D23, D48); its refusal without one is unit-tested with the config.
-  const origin = await startServer(t, ["dist/main.js"], "apps/api", /API listening at http:\/\/127\.0\.0\.1:\d+/, { ...env, API_PORT: "0", NODE_ENV: "production", TRUSTED_PROXIES: "127.0.0.1" });
+  const origin = await startServer(t, ["dist/main.js"], "apps/api", /API listening at http:\/\/127\.0\.0\.1:\d+/, { ...env, API_PORT: "0", NODE_ENV: "production", TRUSTED_PROXIES: "127.0.0.1", BLOB_DIR: mkdtempSync(join(tmpdir(), "folio-blobs-")) });
   const response = await fetch(`${origin}/unmapped`);
   assert.equal(response.status, 404);
   assert.equal((await response.json()).error.code, "NOT_FOUND");
@@ -59,14 +72,14 @@ test("development Swagger serves the generated contract", async (t) => {
   try {
     const page = await browser.newPage();
     await page.goto(`${origin}/api/docs`);
-    const operation = page.locator("#operations-auth-getCurrentIdentity");
+    const operation = await reveal(page, page.locator("#operations-auth-getCurrentIdentity"));
     await operation.locator(".opblock-summary").click();
     await operation.getByRole("button", { name: "Try it out" }).click();
     const result = page.waitForResponse(response => response.url() === `${origin}/api/v1/auth/me`);
     await operation.getByRole("button", { name: "Execute" }).click();
     assert.equal((await result).status(), 401);
     for (const [id, path] of [["forgotPassword","forgot-password"],["resetPassword","reset-password"]]) {
-      const recovery = page.locator(`#operations-auth-${id}`);
+      const recovery = await reveal(page, page.locator(`#operations-auth-${id}`));
       await recovery.locator(".opblock-summary").click();
       await recovery.getByRole("button", { name: "Try it out" }).click();
       await recovery.getByRole("textbox", {name: /Origin/}).fill(origin);
