@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { companies, contacts } from "./customers.js";
 import { deals } from "./sales.js";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
@@ -44,6 +44,8 @@ export const leads = pgTable(
     phone: text("phone"),
     // A key of the workspace's LEAD_SOURCE option set (BR-CFG-014); the ten seeded keys are `leadSources`.
     source: text("source"),
+    // BR-CFG-007: custom values keyed by field ID; Customization validates them.
+    customValues: jsonb("custom_values").$type<Record<string, unknown>>().notNull().default({}),
     status: text("status", { enum: leadStatuses }).notNull().default("NEW"),
     disqualificationReason: text("disqualification_reason"),
     ownerMembershipId: uuid("owner_membership_id"),
@@ -57,6 +59,8 @@ export const leads = pgTable(
     updatedAt: instant("updated_at").defaultNow().notNull(),
   },
   (t) => [
+    check("leads_custom_values", sql`jsonb_typeof(${t.customValues}) = 'object' and octet_length(${t.customValues}::text) <= 131072`),
+    index("leads_custom_values").using("gin", sql`${t.customValues} jsonb_path_ops`),
     unique("leads_tenant_key").on(t.workspaceId, t.id),
     foreignKey({
       name: "leads_owner_fk",

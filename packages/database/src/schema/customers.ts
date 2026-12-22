@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Customers-owned tables. Row-level security and the app-role grants live in the hand-written migrations
@@ -23,6 +23,8 @@ export const companies = pgTable(
     industry: text("industry"),
     // A key of the workspace's LIFECYCLE_STAGE option set (BR-CFG-013), or none.
     lifecycleStage: text("lifecycle_stage"),
+    // BR-CFG-007: custom values keyed by field ID; Customization validates them.
+    customValues: jsonb("custom_values").$type<Record<string, unknown>>().notNull().default({}),
     phone: text("phone"),
     address: text("address"),
     ownerMembershipId: uuid("owner_membership_id"),
@@ -32,6 +34,8 @@ export const companies = pgTable(
     updatedAt: instant("updated_at").defaultNow().notNull(),
   },
   (t) => [
+    check("companies_custom_values", sql`jsonb_typeof(${t.customValues}) = 'object' and octet_length(${t.customValues}::text) <= 131072`),
+    index("companies_custom_values").using("gin", sql`${t.customValues} jsonb_path_ops`),
     unique("companies_tenant_key").on(t.workspaceId, t.id),
     foreignKey({
       name: "companies_owner_fk",
@@ -79,6 +83,8 @@ export const contacts = pgTable(
     phone: text("phone"),
     jobTitle: text("job_title"),
     lifecycleStage: text("lifecycle_stage"),
+    // BR-CFG-007: custom values keyed by field ID; Customization validates them.
+    customValues: jsonb("custom_values").$type<Record<string, unknown>>().notNull().default({}),
     companyId: uuid("company_id"),
     ownerMembershipId: uuid("owner_membership_id"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -87,6 +93,8 @@ export const contacts = pgTable(
     updatedAt: instant("updated_at").defaultNow().notNull(),
   },
   (t) => [
+    check("contacts_custom_values", sql`jsonb_typeof(${t.customValues}) = 'object' and octet_length(${t.customValues}::text) <= 131072`),
+    index("contacts_custom_values").using("gin", sql`${t.customValues} jsonb_path_ops`),
     unique("contacts_tenant_key").on(t.workspaceId, t.id),
     foreignKey({
       name: "contacts_owner_fk",

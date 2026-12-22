@@ -7,6 +7,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   primaryKey,
@@ -120,6 +121,8 @@ export const deals = pgTable(
     expectedCloseDate: date("expected_close_date"),
     closedAt: instant("closed_at"),
     lostReason: text("lost_reason"),
+    // BR-CFG-007: custom values keyed by field ID; Customization validates them.
+    customValues: jsonb("custom_values").$type<Record<string, unknown>>().notNull().default({}),
     sortOrder: bigint("sort_order", { mode: "number" }).notNull(),
     version: integer("version").notNull().default(1),
     archivedAt: instant("archived_at"),
@@ -127,6 +130,8 @@ export const deals = pgTable(
     updatedAt: instant("updated_at").defaultNow().notNull(),
   },
   (t) => [
+    check("deals_custom_values", sql`jsonb_typeof(${t.customValues}) = 'object' and octet_length(${t.customValues}::text) <= 131072`),
+    index("deals_custom_values").using("gin", sql`${t.customValues} jsonb_path_ops`),
     unique("deals_tenant_key").on(t.workspaceId, t.id),
     // BR-SAL-002: the stage belongs to the deal's pipeline, enforced by the key that names both.
     foreignKey({
