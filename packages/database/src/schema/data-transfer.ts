@@ -78,6 +78,8 @@ export const importRows = pgTable(
     result: text("result", { enum: importResults }),
     errorCode: text("error_code"),
     errorField: text("error_field"),
+    /** The owner's sentence for the error, which may quote the cell; cleared with the cells (BR-DAT-010). */
+    errorMessage: text("error_message"),
     warnings: text("warnings").array().notNull().default(sql`'{}'::text[]`),
     // No foreign keys: the owner's record may be archived or erased later.
     duplicateOfId: uuid("duplicate_of_id"),
@@ -95,5 +97,6 @@ export const importRows = pgTable(
     check("import_rows_verdict", sql`${t.verdict} is null or ${t.verdict} in (${list(importVerdicts)})`),
     check("import_rows_result", sql`${t.result} is null or ${t.result} in (${list(importResults)})`),
     check("import_rows_cells", sql`${t.cells} is null or (jsonb_typeof(${t.cells}) = 'array' and jsonb_array_length(${t.cells}) <= 100)`),
+    check("import_rows_error_message", sql`${t.errorMessage} is null or char_length(${t.errorMessage}) <= 500`),
   ],
 );
