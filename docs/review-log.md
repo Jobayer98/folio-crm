@@ -4747,3 +4747,36 @@ Security:
 | `mail` AC-PLT-024 | The worker now asks for secret keys before it checks mail settings; the test gave none | Valid keys in the test; its assertions are unchanged | 5/5 |
 | `shell-browser` | "Inbox" and "My mailbox" were added to the menus | Expected lists updated at the owner's request; the owner's other edits in the file stay uncommitted | 18/18 |
 | `data-transfer-commit` | Fails only under a loaded full run | None | 13/13 alone |
+
+### 2026-12-22 · M18-C04 Sending, templates and the composer (D176)
+
+Baseline: 97f2dd7. Criteria: AC-COM-011, 013 (send job), 014, 015, 021 (composer and failed send) (TC-COM-005, 006 template part, 008 composer part).
+
+What changed:
+- Database: `message_templates`, `message_delivery_events`, `messages.failure_code` and `attempted_at` (migrations 0058, 0059, RLS); policy `messages_send_job` for the sweep.
+- Customers and Leads: the merge fields of a visible record.
+- API: 9 operations for sending, retry and templates; the send job and its sweep; `failureCode` and `canRetry` on messages.
+- Web: Reply and Internal note under a thread, New email, the failed state with Retry, templates in Settings → Inboxes and My mailbox, audit sentences for conversations.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/communication-sending.test.mjs` | 12/12 cases |
+| Browser: `communication-composer`, `communication-inbox`, `communication-settings` | 26/26; composer screenshots at 1440 and 390 px checked |
+| Browser regressions: leads, audit, shell, notifications | pass; audit first failed for want of names for the `conversation` and `message-template` records, now added |
+| API regressions: foundation, communication, erasure, security, worker-handlers, tenancy-permissions, notifications, customers-merge, leads | 121/121 |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:lint`, `pnpm api:check` | pass |
+
+Not verified:
+- Sending through a real provider: the adapters come with M18-C05 and C06. Until then an email fails with "Sending is not supported for this mailbox yet".
+- The send job inside the running worker; the tests call `Sending` directly. `worker-handlers` checks that the worker registers it.
+
+Manual test steps:
+1. As a member of an inbox, open a conversation. Expected: Reply is chosen, To holds the latest sender.
+2. Insert a template, then send. Expected: empty fields are named; the email shows "Queued", then its result.
+3. On a failed email choose Retry. Expected: it goes back to "Queued".
+
+Security:
+- Another member's mailbox, or a shared one outside the sender's inboxes, is 403 when queued and refused again when sent (TM-135).
+- An internal note is refused by the send job and by the database.
+- Addresses and subjects are single lines, so no header can be added. The audit entry holds IDs and a count, no address or text.

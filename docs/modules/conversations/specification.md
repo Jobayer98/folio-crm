@@ -98,7 +98,7 @@ All tables: `workspace_id`, composite tenant keys, RLS on `app.workspace_id`, mi
 | `conversation_participants` | `conversation_id`, `role` (`FROM`, `TO`, `CC`), `address` (normalized), `display_name` (≤ 200); unique per conversation and address |
 | `conversation_links` | `id`, `conversation_id`, `contact_id`, `lead_id`, `company_id` (exactly one set, composite FKs), `origin` (`AUTO`, `MANUAL`), `created_by_membership_id` |
 | `conversation_assignments` | Append-only: `conversation_id`, `from_membership_id`, `to_membership_id`, `actor_kind` (`MEMBER`, `SYSTEM`), `actor_id`, `at` |
-| `messages` | `id`, `conversation_id`, `direction` (`INBOUND`, `OUTBOUND`), `visibility` (`EXTERNAL`, `INTERNAL`), `external_message_id` (unique per account when set), `rfc_message_id`, `in_reply_to`, `from_address`, `from_name`, `to_addresses`, `cc_addresses` (at most 500 together, D174), `sent_at`, `subject`, `body_html` (sanitized; null until sanitized rendering), `body_text` (≤ 192 KiB, D174), `truncated`, `status` (outbound only), `author_membership_id`, `idempotency_key`, `created_at`. Append-only except outbound `status`. An `INTERNAL` message has an author and never a status or provider ID (check, D175) |
+| `messages` | `id`, `conversation_id`, `direction` (`INBOUND`, `OUTBOUND`), `visibility` (`EXTERNAL`, `INTERNAL`), `external_message_id` (unique per account when set), `rfc_message_id`, `in_reply_to`, `from_address`, `from_name`, `to_addresses`, `cc_addresses` (at most 500 together, D174), `sent_at`, `subject`, `body_html` (sanitized; null until sanitized rendering), `body_text` (≤ 192 KiB, D174), `truncated`, `status` (outbound only), `author_membership_id`, `idempotency_key`, `failure_code` (exactly while `FAILED`), `attempted_at`, `created_at`. Append-only except the outbound sending state. An `INTERNAL` message has an author and never a status or provider ID (check, D175) |
 | `message_attachments` | `message_id`, `file_id` (FIL), `name`, `size`; placeholder rows until registered |
 | `message_delivery_events` | Append-only: `message_id`, `event` (`SENT`, `DELIVERED`, `BOUNCED`, `FAILED`), `code`, `at` |
 | `channel_identities` | Reserved for messaging channels: provider-scoped identifiers linked to a contact or lead (communication review C8). Created in the first messaging chore, not in M18 |
@@ -128,9 +128,10 @@ YAML in `docs/openapi/modules/communication.yaml` at chore time.
 | `linkConversation`, `unlinkConversation` | POST, DELETE `…/{id}/links…` | Scope and record visibility | |
 | `createLeadFromConversation` | POST `…/{id}/create-lead` | `leads.create` and scope | Lead input as Leads §G; links on success |
 | `addConversationNote` | POST `…/{id}/notes` | Scope | `{body}` plain text ≤ 10,000 |
-| `sendReply` | POST `…/{id}/messages` | `conversations.reply` and scope | `{fromAccountId, to, cc, subject?, body, templateId?, fileIds?}`; `Idempotency-Key`; 202 `QUEUED` |
+| `sendReply` | POST `…/{id}/messages` | `conversations.reply` and scope | `{fromAccountId, to, cc?, subject?, body}`; `fileIds` with M18-C07; `Idempotency-Key`; 202 `QUEUED`; 403 for a mailbox the caller may not use, 409 `ACCOUNT_INACTIVE` (D176) |
+| `listSendingAccounts` | GET `/{workspaceId}/channel-accounts/sending` | `conversations.reply` | The mailboxes the caller may send from (D176) |
 | `sendNewEmail` | POST `/{workspaceId}/conversations` | `conversations.reply` | Same, plus `recordType`, `recordId` to link |
-| `retryMessage` | POST `/{workspaceId}/messages/{id}/retry` | Author or Owner/Admin | 409 unless `FAILED` |
+| `retryMessage` | POST `/{workspaceId}/messages/{id}/retry` | Author or Owner/Admin | 409 `MESSAGE_NOT_FAILED` unless `FAILED`, or when it bounced |
 | `getMessageBody` | GET `/{workspaceId}/messages/{id}/body` | Scope | Sanitized HTML for the sandboxed frame, CSP headers |
 | `listTemplates`, `createTemplate`, `updateTemplate`, `deleteTemplate`, `renderTemplate` | `/{workspaceId}/message-templates…` | read: any member; shared write: `templates.manage` | `renderTemplate` previews with a record, flags unavailable fields |
 
@@ -183,7 +184,7 @@ Mockups: [inbox.html](../../../design/mockups/inbox.html) (conversation list, th
 | Record conversations | "Emails" tab on contact, lead, company and deal pages | Conversations linked to the record that the viewer may see, and "New email" |
 | Mailboxes | Settings → Inboxes (Owners, Admins) and "My mailbox" in the user menu | Connect, health, pause, disconnect; for personal accounts a plain statement of what is and is not stored |
 | Inboxes | Settings → Inboxes | Name, team, members, mailboxes feeding it, default assignment |
-| Templates | Settings → Inboxes, "Templates" | Shared and own templates; editor with merge-field picker and preview |
+| Templates | Settings → Inboxes and My mailbox, "Email templates" (D176) | Shared and own templates; editor with merge-field picker and preview |
 
 States per ui-ux §10. A failed send shows on the message with the reason and Retry. Remote images show a bar "Images are hidden to protect your privacy. Show images".
 

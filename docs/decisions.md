@@ -2953,3 +2953,21 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 13. **Migrations.** The runner's 5-second `lock_timeout` now starts after the advisory lock is held. Before, a second runner waiting its turn failed after 5 seconds.
 
 **Status.** Accepted.
+
+## D176 · Conversations: sending and templates build choices · 2026-12-22
+
+**Context.** M18-C04 builds sending, retry, email templates and the composer (Conversations BR-COM-008, 010). Some details were left to the build.
+
+**Choice** (agent, under D84 and D151).
+1. **Port.** A mailbox adapter may offer `outbound.send`. It gets the message ID as its idempotency key, the Message-ID to use, and `retry`: when true, the adapter first looks the message up at the provider, since an earlier attempt may have arrived.
+2. **One attempt per send.** A failure stays on the message as `FAILED` with a code until someone retries it; nothing retries by itself. A sweep each minute asks again only for lost jobs and for attempts older than 5 minutes, whose worker died.
+3. **Checked twice.** The sender's right to the mailbox is checked when queued and again when sent. Managing inboxes does not allow sending: an Owner must belong to the inbox.
+4. **The copy in Sent** joins the stored message by its Message-ID. If a provider replaces the Message-ID, the synced copy is removed when the send is recorded.
+5. **Bounces.** A bounce makes an undelivered email `FAILED` with `BOUNCED`, which cannot be retried. No adapter reports deliveries or bounces yet.
+6. **New email.** The new conversation is matched and assigned to its sender, and linked to the given record and to contacts and leads with these addresses.
+7. **Limits** `[OPEN]` until the owner sets them: text up to 50,000 characters, subject up to 200.
+8. **Operations.** `listSendingAccounts` added for the From field. `templateId` and `fileIds` are left out of the send inputs: a template's text is inserted before sending, and attachments come with M18-C07.
+9. **Templates.** Every member keeps their own; shared ones need `templates.manage`. Rendering reads each text once, so a value that looks like a field is not filled. Members find them under My mailbox, Owners and Admins also in Settings → Inboxes; Managers have no access to that settings page.
+10. **Plain text only.** Emails are sent as plain text. HTML writing is not in the first release (BR-COM-010).
+
+**Status.** Accepted.
