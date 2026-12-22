@@ -92,3 +92,23 @@ export async function contactIdsForCompany(tx: Transaction, actor: ActorContext,
     .limit(limit);
   return rows.map((row) => row.id);
 }
+
+/**
+ * The fields an email template may take from a contact or company the actor can see (404 otherwise). A contact brings its
+ * company's name only when the actor can see that company too.
+ */
+export async function mergeValues(tx: Transaction, actor: ActorContext, ids: { contactId?: string | undefined; companyId?: string | undefined }) {
+  await assertVisible(tx, actor, { contactIds: ids.contactId ? [ids.contactId] : [], companyIds: ids.companyId ? [ids.companyId] : [] });
+  const [contact] = ids.contactId
+    ? await tx
+        .select({ firstName: contacts.firstName, lastName: contacts.lastName, companyId: contacts.companyId })
+        .from(contacts)
+        .where(and(eq(contacts.workspaceId, actor.workspaceId), eq(contacts.id, ids.contactId)))
+    : [];
+  const companyId = ids.companyId ?? contact?.companyId;
+  const company = companyId ? (await summaries(tx, actor, { companyIds: [companyId] })).companies.get(companyId) : undefined;
+  return {
+    contact: contact ? { firstName: contact.firstName, lastName: contact.lastName, fullName: contactName(contact) || null } : null,
+    companyName: company && !company.restricted ? company.name : null,
+  };
+}

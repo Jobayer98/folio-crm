@@ -105,3 +105,14 @@ export async function summaries(tx: Transaction, actor: ActorContext, leadIds: r
   for (const row of rows) found.set(row.id, { id: row.id, restricted: false, name: leadName(row), archived: row.archivedAt !== null });
   return found;
 }
+
+/** The fields an email template may take from a lead the actor can see (404 otherwise). */
+export async function mergeValues(tx: Transaction, actor: ActorContext, leadId: string) {
+  await assertVisible(tx, actor, [leadId]);
+  const [lead] = await tx
+    .select({ firstName: leads.firstName, lastName: leads.lastName, companyName: leads.companyName })
+    .from(leads)
+    .where(and(eq(leads.workspaceId, actor.workspaceId), eq(leads.id, leadId)));
+  if (!lead) throw notFound();
+  return lead;
+}

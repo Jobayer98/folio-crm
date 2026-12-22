@@ -16,7 +16,7 @@ export { LeadInputInvalid, LeadPermissionMissing, createFromIntegration, duplica
 // Conversations links email to leads by address (IDs only, regardless of visibility), applies its scope through the
 // leads a member can see, and creates a lead from a conversation through `Leads.createIn`, as that member.
 export { findActiveLeadIdsByEmail } from "./integration.js";
-export { visibleLeadIds } from "./references.js";
+export { mergeValues, visibleLeadIds } from "./references.js";
 export { Leads } from "./leads.js";
 export { CreateLeadInput } from "./types.js";
 export { leadAssignedEvent, type LeadAssignedPayloadV1 } from "./events.js";
