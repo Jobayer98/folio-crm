@@ -21,7 +21,7 @@ import {
 import { isRecordId } from "../../lib/record-id";
 import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
-import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ApiFailure, ShareDialog, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
 import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import type { Company } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
@@ -49,6 +49,7 @@ export function CompanyDetail() {
   const pathname = usePathname();
   const params = useSearchParams();
   const [toast, setToast] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   const dismiss = useCallback(() => setToast(null), []);
   const [action, setAction] = useState<CompanyAction | null>(null);
   const more = useRef<HTMLButtonElement | null>(null);
@@ -107,6 +108,7 @@ export function CompanyDetail() {
   const actions = companyActions(me.permissions, data);
   const menuActions = actions.filter((a) => a === "reassign" || a === "archive");
   const canMerge = me.permissions.includes("companies.merge") && !data.archivedAt;
+  const canShare = me.permissions.includes("records.share") && !data.archivedAt;
   const owner = data.ownerName
     ? `${data.ownerName}${data.ownerMembershipId === me.membershipId ? " (you)" : ""}`
     : "Unassigned";
@@ -150,7 +152,7 @@ export function CompanyDetail() {
         </div>
         <div className="flex shrink-0 gap-2">
           {actions.includes("edit") && <Button onClick={() => setAction("edit")}>Edit</Button>}
-          {(menuActions.length > 0 || canMerge) && (
+          {(menuActions.length > 0 || canMerge || canShare) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button ref={more} size="icon" aria-label={`More actions for ${data.name}`}>
@@ -162,6 +164,7 @@ export function CompanyDetail() {
                 {menuActions.includes("reassign") && (
                   <DropdownMenuItem onSelect={() => setAction("reassign")}>Reassign…</DropdownMenuItem>
                 )}
+                {canShare && <DropdownMenuItem onSelect={() => setSharing(true)}>Share…</DropdownMenuItem>}
                 {menuActions.includes("archive") && (
                   <DropdownMenuItem className="text-danger" onSelect={() => setAction("archive")}>
                     Archive…
@@ -261,6 +264,18 @@ export function CompanyDetail() {
           }}
           returnFocusTo={more}
           initialOtherId={mergeWith}
+        />
+      )}
+      {canShare && (
+        <ShareDialog
+          workspaceId={workspaceId}
+          entity="company"
+          recordId={data.id}
+          recordName={data.name}
+          open={sharing}
+          onClose={() => setSharing(false)}
+          onDone={setToast}
+          returnFocusTo={more}
         />
       )}
       <Toast message={toast} onDismiss={dismiss} />

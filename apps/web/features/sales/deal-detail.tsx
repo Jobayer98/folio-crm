@@ -23,7 +23,7 @@ import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { ContactPicker, ReassignDialog } from "../customers/public";
 import { ArchivedCustomFieldFacts, CustomFieldFacts, TagFacts } from "../customization/public";
-import { ApiFailure, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
+import { ApiFailure, ShareDialog, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import { dealsApi, type Deal, type DealContact, type DealHistoryEntry } from "./api";
 import { DealFormDialog } from "./deal-form";
@@ -69,6 +69,7 @@ export function DealDetail() {
   const params = useSearchParams();
   const tab: Tab = params.get("tab") === "history" ? "history" : "overview";
   const [toast, setToast] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   const dismiss = useCallback(() => setToast(null), []);
   const [action, setAction] = useState<Action | null>(null);
   const more = useRef<HTMLButtonElement | null>(null);
@@ -130,6 +131,7 @@ export function DealDetail() {
   const owner = data.ownerName ? `${data.ownerName}${data.ownerMembershipId === me.membershipId ? " (you)" : ""}` : "Unassigned";
   const archived = data.archivedAt !== null;
   const closed = data.closedAt !== null;
+  const canShare = can("records.share") && !archived;
   const changesStage = can("deals.update") && !archived;
   const pipeline = pipelines.data?.find((p) => p.id === data.pipeline.id);
   // The stage buttons wait for the stages; if they fail to load, the dialog says so and offers a retry.
@@ -198,7 +200,7 @@ export function DealDetail() {
           {can("deals.reassign") && (
             <Button onClick={() => setAction("reassign")}>{data.ownerMembershipId ? "Reassign…" : "Assign…"}</Button>
           )}
-          {can("deals.archive") && !archived && (
+          {((can("deals.archive") && !archived) || canShare) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button ref={more} size="icon" aria-label={`More actions for ${data.title}`}>
@@ -206,9 +208,12 @@ export function DealDetail() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem className="text-danger" onSelect={() => setAction("archive")}>
-                  Archive…
-                </DropdownMenuItem>
+                {canShare && <DropdownMenuItem onSelect={() => setSharing(true)}>Share…</DropdownMenuItem>}
+                {can("deals.archive") && !archived && (
+                  <DropdownMenuItem className="text-danger" onSelect={() => setAction("archive")}>
+                    Archive…
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -344,6 +349,18 @@ export function DealDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {canShare && (
+        <ShareDialog
+          workspaceId={workspaceId}
+          entity="deal"
+          recordId={data.id}
+          recordName={data.title}
+          open={sharing}
+          onClose={() => setSharing(false)}
+          onDone={setToast}
+          returnFocusTo={more}
+        />
+      )}
       <Toast message={toast} onDismiss={dismiss} />
     </div>
   );

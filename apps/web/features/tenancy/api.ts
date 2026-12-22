@@ -15,6 +15,9 @@ export type Department = Schema["Department"];
 export type CustomRole = Schema["CustomRole"];
 export type BuiltInRoleView = Schema["BuiltInRoleView"];
 export type RoleGrant = Schema["RoleGrant"];
+export type RecordShare = Schema["RecordShare"];
+/** The record kinds a share names, as the share paths spell them. */
+export type ShareEntity = "lead" | "contact" | "company" | "deal";
 export type Reassignment = Schema["ReassignmentJob"];
 export type ReassignmentPreview = Schema["ReassignmentPreview"];
 export type ReassignEntity = Reassignment["counts"][number]["entity"];
@@ -58,6 +61,8 @@ const messages: Record<string, string> = {
   GRANT_NOT_ALLOWED: "A permission you chose cannot be given to a custom role, or is wider than your own.",
   ROLE_IN_USE: "Members still hold this role. Give them another role first.",
   ROLE_LIMIT: "This workspace has the most custom roles it can have. Delete one first.",
+  SHARE_LIMIT: "This record is shared with the most people and teams it can be. Remove a share first.",
+  RECORD_CLOSED: "This record is archived or merged, so it can't be shared.",
 };
 
 /** A failed API call with the server's error code, field errors and request reference. */
@@ -253,6 +258,12 @@ export const tenancyApi = {
   updateRole: (id: string, roleId: string, input: Schema["UpdateRoleInput"]) =>
     request<Schema["RoleResponse"]>(`/api/v1/workspaces/${id}/roles/${roleId}`, { method: "PATCH", body: input }).then((r) => r.data),
   deleteRole: (id: string, roleId: string) => request<void>(`/api/v1/workspaces/${id}/roles/${roleId}`, { method: "DELETE" }),
+  listShares: (id: string, entity: ShareEntity, recordId: string, signal?: AbortSignal) =>
+    request<Schema["RecordShareListResponse"]>(`/api/v1/workspaces/${id}/shares/${entity}/${recordId}`, { signal }).then((r) => r.data),
+  share: (id: string, entity: ShareEntity, recordId: string, input: Schema["ShareRecordInput"]) =>
+    request<Schema["RecordShareResponse"]>(`/api/v1/workspaces/${id}/shares/${entity}/${recordId}`, { method: "POST", body: input }).then((r) => r.data),
+  revokeShare: (id: string, entity: ShareEntity, recordId: string, shareId: string) =>
+    request<void>(`/api/v1/workspaces/${id}/shares/${entity}/${recordId}/${shareId}`, { method: "DELETE" }),
   previewReassignment: (id: string, input: Schema["PreviewReassignmentInput"], signal?: AbortSignal) =>
     request<Schema["ReassignmentPreviewResponse"]>(`/api/v1/workspaces/${id}/reassignments/preview`, { method: "POST", body: input, signal }).then(
       (r) => r.data,

@@ -1,6 +1,6 @@
 "use client";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { tenancyApi, type Reassignment, type Schema, type Workspace } from "./api";
+import { tenancyApi, type Reassignment, type Schema, type ShareEntity, type Workspace } from "./api";
 import { takeWorkspaceList } from "./entry";
 import { useSession } from "./session";
 
@@ -17,6 +17,8 @@ export const keys = {
   departments: (userId: string, id: string) => ["identity", userId, "workspace", id, "departments"] as const,
   roles: (userId: string, id: string) => ["identity", userId, "workspace", id, "roles"] as const,
   reassignments: (userId: string, id: string) => ["identity", userId, "workspace", id, "reassignments"] as const,
+  shares: (userId: string, id: string, entity: ShareEntity, recordId: string) =>
+    ["identity", userId, "workspace", id, "shares", entity, recordId] as const,
 };
 
 /** Polling while a reassignment moves records: a batch of 200 takes about a second. */
@@ -123,6 +125,25 @@ export function useTeams(id: string) {
 export function useRoles(id: string) {
   const { identity } = useSession();
   return useQuery({ queryKey: keys.roles(identity.id, id), queryFn: ({ signal }) => tenancyApi.listRoles(id, signal) });
+}
+
+/** Who one record is shared with; read only while the share dialog is open. */
+export function useRecordShares(id: string, entity: ShareEntity, recordId: string) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: keys.shares(identity.id, id, entity, recordId),
+    queryFn: ({ signal }) => tenancyApi.listShares(id, entity, recordId, signal),
+  });
+}
+
+/** Shares or ends a share, then reloads the record's share list from the server. */
+export function useShareCommand<I, O>(id: string, entity: ShareEntity, recordId: string, run: (input: I) => Promise<O>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.shares(identity.id, id, entity, recordId) }),
+  });
 }
 
 export function useDepartments(id: string) {

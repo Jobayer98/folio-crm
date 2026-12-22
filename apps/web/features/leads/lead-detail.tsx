@@ -18,7 +18,7 @@ import { isRecordId } from "../../lib/record-id";
 import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
-import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ApiFailure, ShareDialog, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
 import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import { leadsApi, type Lead, type LeadStatus } from "./api";
 import { ArchivedCustomFieldFacts, CustomFieldFacts, TagFacts, usePickList } from "../customization/public";
@@ -49,6 +49,7 @@ export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [toast, setToast] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   const dismiss = useCallback(() => setToast(null), []);
   const [action, setAction] = useState<LeadAction | null>(null);
   const more = useRef<HTMLButtonElement | null>(null);
@@ -106,6 +107,8 @@ export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
   const actions = leadActions(me.permissions, data);
   const open = !isFinalLead(data.status);
   const menuActions = actions.filter((a) => a === "archive");
+  // The server also checks the role reaches the lead; a converted or archived lead cannot be shared.
+  const canShare = me.permissions.includes("records.share") && open && !data.archivedAt;
   const owner = data.ownerName ? `${data.ownerName}${data.ownerMembershipId === me.membershipId ? " (you)" : ""}` : "Unassigned";
   const nextSteps = leadTransitions[data.status].filter((to) => to !== "DISQUALIFIED");
   const moveFailure = move.error;
@@ -182,7 +185,7 @@ export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
           {actions.includes("assign") && (
             <Button onClick={() => setAction("assign")}>{data.ownerMembershipId ? "Reassign…" : "Assign…"}</Button>
           )}
-          {menuActions.length > 0 && (
+          {(menuActions.length > 0 || canShare) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button ref={more} size="icon" aria-label={`More actions for ${name}`}>
@@ -190,9 +193,12 @@ export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem className="text-danger" onSelect={() => setAction("archive")}>
-                  Archive…
-                </DropdownMenuItem>
+                {canShare && <DropdownMenuItem onSelect={() => setSharing(true)}>Share…</DropdownMenuItem>}
+                {menuActions.includes("archive") && (
+                  <DropdownMenuItem className="text-danger" onSelect={() => setAction("archive")}>
+                    Archive…
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -329,6 +335,18 @@ export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
           void lead.refetch();
         }}
       />
+      {canShare && (
+        <ShareDialog
+          workspaceId={workspaceId}
+          entity="lead"
+          recordId={data.id}
+          recordName={name}
+          open={sharing}
+          onClose={() => setSharing(false)}
+          onDone={setToast}
+          returnFocusTo={more}
+        />
+      )}
       <Toast message={toast} onDismiss={dismiss} />
     </div>
   );

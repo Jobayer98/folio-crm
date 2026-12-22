@@ -22,7 +22,7 @@ import {
 import { isRecordId } from "../../lib/record-id";
 import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
-import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
+import { ApiFailure, ShareDialog, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
 import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import type { Contact } from "./api";
 import { ContactActionDialogs, contactActions, type ContactAction } from "./contact-actions";
@@ -48,6 +48,7 @@ export function ContactDetail() {
   const pathname = usePathname();
   const params = useSearchParams();
   const [toast, setToast] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   const dismiss = useCallback(() => setToast(null), []);
   const [action, setAction] = useState<ContactAction | null>(null);
   const more = useRef<HTMLButtonElement | null>(null);
@@ -107,6 +108,7 @@ export function ContactDetail() {
   const actions = contactActions(me.permissions, data);
   const menuActions = actions.filter((a) => a === "reassign" || a === "archive");
   const canMerge = me.permissions.includes("contacts.merge") && !data.archivedAt;
+  const canShare = me.permissions.includes("records.share") && !data.archivedAt;
   const owner = data.ownerName
     ? `${data.ownerName}${data.ownerMembershipId === me.membershipId ? " (you)" : ""}`
     : "Unassigned";
@@ -159,7 +161,7 @@ export function ContactDetail() {
         </div>
         <div className="flex shrink-0 gap-2">
           {actions.includes("edit") && <Button onClick={() => setAction("edit")}>Edit</Button>}
-          {(menuActions.length > 0 || canMerge) && (
+          {(menuActions.length > 0 || canMerge || canShare) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button ref={more} size="icon" aria-label={`More actions for ${name}`}>
@@ -171,6 +173,7 @@ export function ContactDetail() {
                 {menuActions.includes("reassign") && (
                   <DropdownMenuItem onSelect={() => setAction("reassign")}>Reassign…</DropdownMenuItem>
                 )}
+                {canShare && <DropdownMenuItem onSelect={() => setSharing(true)}>Share…</DropdownMenuItem>}
                 {menuActions.includes("archive") && (
                   <DropdownMenuItem className="text-danger" onSelect={() => setAction("archive")}>
                     Archive…
@@ -257,6 +260,18 @@ export function ContactDetail() {
           }}
           returnFocusTo={more}
           initialOtherId={mergeWith}
+        />
+      )}
+      {canShare && (
+        <ShareDialog
+          workspaceId={workspaceId}
+          entity="contact"
+          recordId={data.id}
+          recordName={name}
+          open={sharing}
+          onClose={() => setSharing(false)}
+          onDone={setToast}
+          returnFocusTo={more}
         />
       )}
       <Toast message={toast} onDismiss={dismiss} />
