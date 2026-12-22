@@ -229,6 +229,9 @@ importers:
       bullmq:
         specifier: 6.7.13
         version: 6.7.13(ioredis@6.1.0(supports-color@10.2.2))(pg@8.23.1)
+      busboy:
+        specifier: 1.6.0
+        version: 1.6.0
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
@@ -251,6 +254,9 @@ importers:
         specifier: 7.8.2
         version: 7.8.2
     devDependencies:
+      '@types/busboy':
+        specifier: 1.5.5
+        version: 1.5.5
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
@@ -2414,6 +2420,9 @@ packages:
 
   '@types/body-parser@2.2.0':
     resolution: {integrity: sha512-2xqOfKcCjEVvPzOqRa3Db4+CzY45+urO0ib+EvtV5G8z2SRhjVsEI8C6fXZjd0gLEszk27Z3UTpSgTI5Nh5QTg==}
+
+  '@types/busboy@1.5.5':
+    resolution: {integrity: sha512-IwqrfVFxWa23c4WeE7uZswssCqGfvnl5Q7b1pdshbT3HaQDa3UIbJx5BAxtcj9nZYX9tVDArM9TUv9SpvORbpQ==}
 
   '@types/connect@3.4.38':
     resolution: {integrity: sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug==}
@@ -5688,6 +5697,10 @@ snapshots:
   '@types/body-parser@2.2.0':
     dependencies:
       '@types/connect': 3.4.38
+      '@types/node': 22.20.7
+
+  '@types/busboy@1.5.5':
+    dependencies:
       '@types/node': 22.20.7
 
   '@types/connect@3.4.38':

@@ -26,6 +26,8 @@ export const companies = pgTable(
     // BR-CFG-007: custom values keyed by field ID; Customization validates them.
     customValues: jsonb("custom_values").$type<Record<string, unknown>>().notNull().default({}),
     tagIds: uuid("tag_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    // The import that created the record (REQ-DAT-007); no foreign key, as the job is Data transfer's.
+    importJobId: uuid("import_job_id"),
     phone: text("phone"),
     address: text("address"),
     ownerMembershipId: uuid("owner_membership_id"),
@@ -40,6 +42,7 @@ export const companies = pgTable(
     // BR-CFG-009: at most 20 tags; Customization checks the IDs, as no foreign key reaches into an array.
     check("companies_tag_ids", sql`cardinality(${t.tagIds}) <= 20`),
     index("companies_tag_ids").using("gin", t.tagIds),
+    index("companies_import_job").on(t.workspaceId, t.importJobId).where(sql`${t.importJobId} is not null`),
     unique("companies_tenant_key").on(t.workspaceId, t.id),
     foreignKey({
       name: "companies_owner_fk",
@@ -90,6 +93,8 @@ export const contacts = pgTable(
     // BR-CFG-007: custom values keyed by field ID; Customization validates them.
     customValues: jsonb("custom_values").$type<Record<string, unknown>>().notNull().default({}),
     tagIds: uuid("tag_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    // The import that created the record (REQ-DAT-007); no foreign key, as the job is Data transfer's.
+    importJobId: uuid("import_job_id"),
     companyId: uuid("company_id"),
     ownerMembershipId: uuid("owner_membership_id"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -103,6 +108,7 @@ export const contacts = pgTable(
     // BR-CFG-009: at most 20 tags; Customization checks the IDs, as no foreign key reaches into an array.
     check("contacts_tag_ids", sql`cardinality(${t.tagIds}) <= 20`),
     index("contacts_tag_ids").using("gin", t.tagIds),
+    index("contacts_import_job").on(t.workspaceId, t.importJobId).where(sql`${t.importJobId} is not null`),
     unique("contacts_tenant_key").on(t.workspaceId, t.id),
     foreignKey({
       name: "contacts_owner_fk",
