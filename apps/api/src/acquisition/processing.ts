@@ -58,7 +58,9 @@ export class LeadCapture implements OnModuleInit {
   }
 
   async handle(tx: Transaction, event: StoredEvent) {
-    const { deliveryId, connectionId } = event.payload as { deliveryId: string; connectionId: string };
+    const { deliveryId, connectionId, capability } = event.payload as { deliveryId: string; connectionId: string; capability?: string };
+    // Every capability's deliveries share the event; a mailbox notice is Conversations'.
+    if (capability !== undefined && capability !== "lead-source") return;
     const workspaceId = event.workspaceId;
     if (!workspaceId) throw new Error("A delivery event always belongs to a workspace.");
     const notices = await this.deliveries.notices(tx, deliveryId);

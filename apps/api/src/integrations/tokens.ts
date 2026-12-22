@@ -105,6 +105,21 @@ export class AccessTokens {
     return written ? granted.accessToken : (await this.read(workspaceId, connectionId)).access;
   }
 
+  /**
+   * A provider call was refused because the grant itself is gone, such as access revoked at the provider. Like a refused
+   * refresh, every connection holding the grant needs reauthorizing. Call outside any transaction.
+   */
+  async refused(workspaceId: string, connectionId: string) {
+    const grantId = await this.database.run({ workspaceId }, async (tx) => {
+      const [row] = await tx
+        .select({ grantId: connections.grantId })
+        .from(connections)
+        .where(and(eq(connections.workspaceId, workspaceId), eq(connections.id, connectionId)));
+      return row?.grantId ?? null;
+    });
+    await this.needsReauth(workspaceId, connectionId, grantId);
+  }
+
   /** The provider refused the grant: every connection holding it needs reauthorizing (D127). */
   private async needsReauth(workspaceId: string, connectionId: string, grantId: string | null) {
     await this.database.run({ workspaceId }, async (tx) => {

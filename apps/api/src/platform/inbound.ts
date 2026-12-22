@@ -54,9 +54,15 @@ export type InboundOutcome = { status: "PROCESSED" } | { status: "REJECTED" | "F
 
 export const InboundSources = defineKind<InboundSource>("inbound-source", { owner: "platform" });
 
-/** A delivery that will never succeed: recorded as REJECTED with the owner's error code, not retried. */
+/**
+ * A delivery that will never succeed: recorded as REJECTED with the owner's error code, not retried. With
+ * `discardPayload`, the body is deleted at once instead of at the end of its retention: the owner must not keep it.
+ */
 export class InboundRejected extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly options: { discardPayload?: boolean } = {},
+  ) {
     super(code);
     if (!/^[A-Z][A-Z_]{0,49}$/.test(code)) throw new Error("Inbound error codes are upper-case words.");
   }
@@ -180,7 +186,9 @@ export class InboundLedger implements OnModuleInit {
           const result = await source.process(step, { ...row, workspaceId: row.workspaceId as string });
           if (result === HANDED_OFF) return { status: "RECEIVED" as const, errorCode: null };
         } catch (error) {
-          if (error instanceof InboundRejected) throw new RolledBack({ status: "REJECTED", errorCode: error.code });
+          if (error instanceof InboundRejected) {
+            throw new RolledBack({ status: "REJECTED", errorCode: error.code, discardPayload: error.options.discardPayload === true });
+          }
           throw error;
         }
         return { status: "PROCESSED" as const, errorCode: null };
@@ -196,6 +204,7 @@ export class InboundLedger implements OnModuleInit {
         errorCode: outcome.errorCode,
         processedAt: outcome.status === "RECEIVED" ? null : sql`statement_timestamp()`,
         attempts: sql`${inboundDeliveries.attempts} + 1`,
+        ...("discardPayload" in outcome && outcome.discardPayload ? { payload: null } : {}),
       })
       .where(eq(inboundDeliveries.id, row.id));
   }
@@ -316,7 +325,7 @@ export class InboundLedger implements OnModuleInit {
 }
 
 class RolledBack extends Error {
-  constructor(readonly outcome: { status: "REJECTED"; errorCode: string }) {
+  constructor(readonly outcome: { status: "REJECTED"; errorCode: string; discardPayload: boolean }) {
     super("rolled back");
   }
 }

@@ -61,12 +61,13 @@ export class IntegrationProviders {
       throw new ParticipantRegistryError(`Provider ${descriptor.code} has no webhook verifier, parser or secret.`);
     }
     this.participants.register(IntegrationProviderKind, { name: descriptor.code, impl: Object.freeze({ descriptor: Object.freeze({ ...descriptor }), adapter }) });
-    // A per-provider intake's deliveries arrive under the provider's own ledger source.
+    // A per-provider intake's deliveries arrive under the provider's own ledger source, for the consumer of its kind.
     if (descriptor.intake === "PER_APP") {
       const source = `hook.${descriptor.code}`;
+      const capability = descriptor.category === "MAILBOX" ? "mailbox" : "lead-source";
       this.participants.register(InboundSources, {
         name: source,
-        impl: { source, retentionDays: readInboundPayloadDays(process.env), process: (tx, delivery) => handOff(this.participants, tx, delivery) },
+        impl: { source, retentionDays: readInboundPayloadDays(process.env), process: (tx, delivery) => handOff(this.participants, tx, delivery, capability) },
       });
     }
   }
