@@ -6,9 +6,17 @@ export type ConnectionDetail = Schema["IntegrationConnectionDetail"];
 export type WebhookCreated = Schema["WebhookCreated"];
 export type RotatedSecret = Schema["RotatedSecret"];
 export type OAuthStart = Schema["OAuthStart"];
+export type ApiKey = Schema["ApiKey"];
+export type ApiKeyCreated = Schema["ApiKeyCreated"];
 export type Delivery = Schema["IntegrationDelivery"];
 
 export const integrationsApi = {
+  apiKeys: (workspaceId: string, cursor: string | null, signal?: AbortSignal) =>
+    request<Schema["ApiKeyListResponse"]>(`/api/v1/workspaces/${workspaceId}/api-keys?${new URLSearchParams(cursor ? { cursor } : {})}`, { signal }),
+  createApiKey: (workspaceId: string, body: Schema["CreateApiKeyInput"], idempotencyKey: string) =>
+    request<Schema["ApiKeyCreatedResponse"]>(`/api/v1/workspaces/${workspaceId}/api-keys`, { method: "POST", body, idempotencyKey }).then((r) => r.data),
+  revokeApiKey: (workspaceId: string, apiKeyId: string) =>
+    request<Schema["ApiKeyResponse"]>(`/api/v1/workspaces/${workspaceId}/api-keys/${apiKeyId}/revoke`, { method: "POST" }).then((r) => r.data),
   providers: (workspaceId: string, signal?: AbortSignal) =>
     request<Schema["IntegrationProviderListResponse"]>(`/api/v1/workspaces/${workspaceId}/integrations/providers`, { signal }),
   connections: (workspaceId: string, cursor: string | null, signal?: AbortSignal) =>

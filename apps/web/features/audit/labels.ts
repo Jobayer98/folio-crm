@@ -56,6 +56,8 @@ export const actionLabel: Record<string, string> = {
   "integration.renamed": "Renamed an integration",
   "integration.secret-rotated": "Issued a new signing secret",
   "integration.status-changed": "Connection status changed",
+  "api-key.created": "Created an API key",
+  "api-key.revoked": "Revoked an API key",
   "conversation.assigned": "Assigned a conversation",
   "conversation.linked": "Linked a conversation to a record",
   "conversation.status-changed": "Changed a conversation's status",
@@ -134,6 +136,7 @@ export const actionLabel: Record<string, string> = {
 
 export const entityLabel: Record<string, string> = {
   activity: "Activity",
+  "api-key": "API key",
   "capture-source": "Lead capture source",
   "channel-account": "Mailbox",
   company: "Company",

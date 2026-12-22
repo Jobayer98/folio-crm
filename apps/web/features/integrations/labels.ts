@@ -44,6 +44,16 @@ export function abilityText(ceiling: readonly string[]) {
   return `${text?.charAt(0).toUpperCase()}${text?.slice(1)}`;
 }
 
+/** What an API key may do, by record type: "Leads: create, read. Contacts: create." */
+export function keyAbilityText(ceiling: readonly string[]) {
+  const verbs = ["create", "read", "update", "assign"];
+  return [["leads", "Leads"], ["contacts", "Contacts"], ["companies", "Companies"]]
+    .map(([type, label]) => ({ label, held: verbs.filter((verb) => ceiling.includes(`${type}.${verb}`)) }))
+    .filter(({ held }) => held.length > 0)
+    .map(({ label, held }) => `${label}: ${held.join(", ")}`)
+    .join(". ");
+}
+
 /** Neutral monogram until each provider's brand guidelines are checked. */
 export const monogram = (name: string) =>
   name

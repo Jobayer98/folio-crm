@@ -29,6 +29,18 @@ export function useConnections(workspaceId: string, enabled: boolean) {
   });
 }
 
+export function useApiKeys(workspaceId: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: [...key(identity.id, workspaceId), "api-keys"],
+    queryFn: ({ pageParam, signal }) => integrationsApi.apiKeys(workspaceId, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    enabled,
+    refetchOnMount: "always",
+  });
+}
+
 export function useConnection(workspaceId: string, connectionId: string, enabled: boolean) {
   const { identity } = useSession();
   return useQuery({
