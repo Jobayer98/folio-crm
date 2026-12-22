@@ -7,3 +7,4 @@ export { regions } from "./options";
 export { useInvitations, useMembers, useMembership, useTeams, useWorkspaceSettings } from "./queries";
 export { useSession } from "./session";
 export { ShareDialog } from "./share-dialog";
+export { useSignal, type SignalTopic } from "./signals";

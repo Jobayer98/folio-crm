@@ -37,6 +37,7 @@ import {
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "../../components/ui/sheet";
 import { Skeleton } from "../../components/ui/skeleton";
 import { Tooltip, TooltipProvider } from "../../components/ui/tooltip";
+import { SignalsProvider } from "./signals";
 import { cn } from "../../lib/cn";
 import { isRecordId } from "../../lib/record-id";
 import { authReference } from "../auth/public";
@@ -496,7 +497,9 @@ export function AppShell({ search, children }: { search?: ReactNode; children: R
                 onRetry={() => void membership.refetch()}
               />
             ) : (
-              <div key={workspaceId}>{children}</div>
+              <SignalsProvider workspaceId={workspaceId}>
+                <div key={workspaceId}>{children}</div>
+              </SignalsProvider>
             )}
           </main>
         </div>

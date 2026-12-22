@@ -1,6 +1,6 @@
 "use client";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSession } from "../tenancy/public";
+import { useSession, useSignal } from "../tenancy/public";
 import { dataTransferApi, type ImportJob } from "./api";
 
 const scope = (identity: string, workspaceId: string) => ["identity", identity, "workspace", workspaceId, "imports"] as const;
@@ -13,6 +13,11 @@ const working = (job: ImportJob | undefined) => job?.status === "VALIDATING" || 
 /** One import job, refreshed while it is being checked or imported; nothing is fetched without a job ID. */
 export function useImportJob(workspaceId: string, jobId: string | null) {
   const { identity } = useSession();
+  const client = useQueryClient();
+  // The worker signals each change of state; polling stays as the fallback.
+  useSignal("import", (ids, resync) => {
+    if (jobId && (resync || ids.includes(jobId))) void client.invalidateQueries({ queryKey: jobKey(identity.id, workspaceId, jobId) });
+  });
   return useQuery({
     queryKey: jobKey(identity.id, workspaceId, jobId ?? ""),
     queryFn: ({ signal }) => dataTransferApi.getImport(workspaceId, jobId as string, signal),
@@ -64,6 +69,8 @@ export function useImports(workspaceId: string) {
 /** The member's own exports, newest first; refreshed while one is being prepared. */
 export function useExports(workspaceId: string) {
   const { identity } = useSession();
+  const client = useQueryClient();
+  useSignal("export", () => void client.invalidateQueries({ queryKey: ["identity", identity.id, "workspace", workspaceId, "exports"] }));
   return useInfiniteQuery({
     queryKey: ["identity", identity.id, "workspace", workspaceId, "exports"],
     queryFn: ({ pageParam, signal }) => dataTransferApi.listExports(workspaceId, pageParam, signal),
