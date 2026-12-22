@@ -70,6 +70,8 @@ All configuration comes from environment variables validated at start-up by `pac
 | `SECRET_KEYS`, `SECRET_KEY_CURRENT` | API, worker | From M12-C04 (D115, Platform §16): `version:base64` keys of 32 bytes and the version used to seal. Never stored in the database or with its backups; production refuses to start without them |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API, worker | Optional (D177). Gmail is offered only when both are set ([note](../integrations/providers/gmail.md)) |
 | `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUSH_SERVICE_ACCOUNT`, `GMAIL_PUSH_AUDIENCE` | API, worker | Optional (D177). Gmail push notices; without them mailboxes are polled |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | API, worker | Optional (D178). Microsoft 365 is offered only when both are set ([note](../integrations/providers/microsoft.md)) |
+| `MICROSOFT_PUSH_URL`, `MICROSOFT_PUSH_SECRET` | API, worker | Optional (D178). Microsoft push notices; the secret is at most 128 characters |
 | `BLOB_DIR` | API, worker | From M12-C06 (Platform §14): absolute path of the file store, outside the repository and web root |
 | Provider app credentials (from M13, D119) | API, worker | One set per provider, named in its descriptor's `appConfig` and its verification note. A provider without them is not offered |
 | Backup encryption public key; storage credentials | Backup job | Private key kept off the server |

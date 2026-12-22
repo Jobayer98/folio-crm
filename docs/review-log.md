@@ -4811,3 +4811,32 @@ Security:
 - A push is accepted only with Google's signature, the expected service account and audience, and before its expiry. It never carries content.
 - Header values are single lines, so a subject or name cannot add recipients.
 - Tokens go only to the three declared Google hosts, through the safe HTTP client.
+
+### 2026-12-22 · M18-C06 Microsoft 365 adapter (D178)
+
+Baseline: 15167fb. Criteria: AC-COM-017 (TC-COM-007).
+
+What changed:
+- The [Microsoft verification note](integrations/providers/microsoft.md), from Microsoft's official pages.
+- API: the adapter (sign-in, reading, sending, push). The public intake answers a provider's address check. A send may return no provider ID.
+- Settings: optional `MICROSOFT_*` variables, passed through the release Compose file.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/communication-{microsoft,gmail,sending,inbound}.test.mjs` | 59/59 after the last fix |
+| Regressions: foundation, communication, integrations, acquisition, erasure, worker-handlers, security | 183/186 before the last fix; the 3 were this adapter's own cases, fixed since |
+| `pnpm typecheck`, `pnpm architecture:check`, `pnpm api:check` | pass |
+| `pnpm lint` | pass |
+
+Found and fixed during verification:
+- A message that appears after a later one was read would have waited for the daily reconciliation. Reads now overlap by 10 minutes.
+
+Not verified:
+- Real Microsoft 365. Every test uses a fake of its API. The note lists what to check with a test account: whether Exchange keeps Folio's Message-ID, and how soon a sent message can be found. Both decide whether a retry after an unclear failure can send twice.
+- The release Compose file with the new variables.
+
+Security:
+- Every notice in a batch must carry the server's secret, compared in constant time; it never carries content.
+- The address check echoes the sender's text as plain text with `nosniff`, stores nothing, and is rate limited like every public request.
+- Folio holds no permission to change or delete mail.

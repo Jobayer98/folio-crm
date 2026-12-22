@@ -2986,3 +2986,16 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 7. **No Google library.** The API is plain HTTPS through the safe client, so no dependency is added.
 
 **Status.** Accepted. Item 1 leaves Google's review to the owner.
+
+## D178 · Microsoft 365: verification note and adapter · 2026-12-22
+
+**Context.** M18-C06 adds Outlook mail through Microsoft Graph. Microsoft's official documentation was read on 2026-12-22 ([provider note](integrations/providers/microsoft.md)).
+
+**Choice** (agent, under D84 and D151).
+1. **Reading by time across all folders**, not delta queries. Delta works per folder, so mail that a rule files elsewhere would be missed. Each read starts 10 minutes earlier, for messages that appear late, and the cursor remembers what was taken.
+2. **Least permission.** `Mail.Read` and `Mail.Send` without `Mail.ReadWrite`: Folio can never change or delete a member's mail. `sendMail` returns no ID, so the port's `externalId` is optional and the synced copy brings it.
+3. **Address checks.** Microsoft checks the push address with an empty `POST`. The public intake answers it with the given text, only for a provider whose push is set up. A request with a body must still prove itself.
+4. **No revoke.** Microsoft documents no way for an app to revoke a grant. Disconnecting removes the subscription and Folio's tokens; a member removes the grant in their Microsoft account.
+5. **Provider code `microsoft`**, since codes allow letters only.
+
+**Status.** Accepted. Publisher verification is the owner's (readiness item 26).
