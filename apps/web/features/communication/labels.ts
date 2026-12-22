@@ -16,8 +16,25 @@ export function mailboxState(account: ChannelAccount): { label: string; tone: To
     case "REVOKED":
       return { label: "Disconnected", tone: "outline" };
     default:
-      return { label: "Active", tone: "success" };
+      return account.sync.lastErrorCode ? { label: "Sync failing", tone: "warning" } : { label: "Active", tone: "success" };
   }
+}
+
+/** Why the latest sync stopped, in plain words. */
+export const syncErrorLabel: Record<NonNullable<ChannelAccount["sync"]["lastErrorCode"]>, string> = {
+  GRANT_REFUSED: "Access refused",
+  PROVIDER_UNAVAILABLE: "Provider unreachable",
+  NO_ADAPTER: "Provider not supported yet",
+  CURSOR_INVALID: "Sync position lost",
+};
+
+/** How far behind a mailbox is, rounded down to the largest whole unit. */
+export function lagText(seconds: number) {
+  if (seconds < 60) return "under a minute";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
+  if (seconds < 86_400) return `${Math.floor(seconds / 3600)} h`;
+  const days = Math.floor(seconds / 86_400);
+  return days === 1 ? "1 day" : `${days} days`;
 }
 
 export const strategyLabel: Record<Inbox["assignmentStrategy"], string> = {

@@ -13,13 +13,15 @@ import { formatInZone } from "../engagement/public";
 import { useStartConnect } from "../integrations/public";
 import { ApiFailure, failureMessage, failureReference, useWorkspaceId } from "../tenancy/public";
 import { type ChannelAccount, communicationApi, type MailboxProvider } from "./api";
-import { mailboxState } from "./labels";
+import { lagText, mailboxState, syncErrorLabel } from "./labels";
 import { useCommunicationCommand } from "./queries";
 
-/** The latest sync, or why there is none. */
+/** The latest sync, why the last one stopped and how far behind it is, or why there is none. */
 function lastSync(account: ChannelAccount, zone: string) {
   if (account.status === "DISCONNECTED") return "Not syncing";
-  if (account.connection.lastSuccessAt) return `Last sync ${formatInZone(account.connection.lastSuccessAt, zone)}`;
+  const { lastErrorCode, lagSeconds, lastSuccessAt } = account.sync;
+  if (lastErrorCode) return `${syncErrorLabel[lastErrorCode]} · ${lagText(lagSeconds ?? 0)} behind`;
+  if (lastSuccessAt) return `Last sync ${formatInZone(lastSuccessAt, zone)}`;
   return "Waiting for the first sync";
 }
 

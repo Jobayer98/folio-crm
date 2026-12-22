@@ -28,6 +28,7 @@ const reasons: Record<string, string> = {
   WORKSPACE_SUSPENDED: "The workspace is suspended, so nothing is received.",
   SUBSCRIBE_FAILED: "Folio could not subscribe to the provider's updates.",
   PROCESSING_FAILED: "Processing a delivery kept failing.",
+  SYNC_FAILED: "Reading the mailbox failed. Folio keeps trying.",
 };
 export const reasonText = (code: string | null) => (code ? (reasons[code] ?? code) : null);
 
@@ -66,6 +67,7 @@ const deliveryErrors: Record<string, string> = {
   ROUTE_NOT_FOUND: "No connection holds the account it was for.",
   PROCESSING_FAILED: "Processing kept failing. Retry once the cause is fixed.",
   LEAD_NOT_FOUND: "The provider no longer has this lead.",
+  ACCOUNT_NOT_FOUND: "No mailbox in Folio uses this connection.",
   // Lead capture's outcomes (Acquisition §11), recorded on the delivery.
   SOURCE_NOT_CONFIGURED: "Lead capture is not set up for this connection.",
   SOURCE_NOT_ACTIVE: "Lead capture was paused or archived when it arrived.",

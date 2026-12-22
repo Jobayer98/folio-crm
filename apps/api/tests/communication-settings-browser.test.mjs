@@ -252,6 +252,31 @@ test("TC-COM-008 Settings → Inboxes and My mailbox in Chromium", async (t) => 
     await support.waitFor({ state: "detached" });
   });
 
+  await t.test("AC-COM-019: a failing sync says why and how far behind, at 1440 and 390 px; a later success clears it", async () => {
+    const { rows: [sales] } = await admin.query("select id from channel_accounts where workspace_id = $1 and address = 'sales@lanternbay.test'", [ws.id]);
+    await admin.query(
+      `insert into channel_sync_states (workspace_id, channel_account_id, last_error_code, last_error_at, lag_seconds)
+       values ($1, $2, 'PROVIDER_UNAVAILABLE', now(), 7300)`,
+      [ws.id, sales.id],
+    );
+    for (const width of [1440, 390]) {
+      const page = await open(owner, width);
+      await page.goto(settings);
+      const row = page.getByRole("table", { name: "Shared mailboxes" }).getByRole("row", { name: /sales@lanternbay\.test/ });
+      await row.getByText("Sync failing").waitFor();
+      if (width === 1440) await row.getByText("Provider unreachable · 2 h behind").waitFor();
+      else assert.ok(await fits(page), "no sideways scrolling");
+      await snap(page, `com-sync-failing-${width}`);
+    }
+    await admin.query("update channel_sync_states set last_error_code = null, last_error_at = null, lag_seconds = 0, last_success_at = now() where channel_account_id = $1", [sales.id]);
+    const page = await open(owner);
+    await page.goto(settings);
+    const row = page.getByRole("table", { name: "Shared mailboxes" }).getByRole("row", { name: /sales@lanternbay\.test/ });
+    await row.getByText(/^Last sync /).waitFor();
+    assert.equal(await row.getByText("Sync failing").count(), 0);
+    await row.getByText("Active").waitFor();
+  });
+
   await t.test("390 px: both tables stack without sideways scrolling", async () => {
     const page = await open(owner, 390);
     await page.goto(settings);
