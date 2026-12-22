@@ -1,5 +1,5 @@
 "use client";
-import { Download, FileCheck2, type LucideIcon, Mails, MessageSquareReply, SquareCheckBig, SquareKanban, TriangleAlert, UserPlus } from "lucide-react";
+import { CirclePause, Download, FileCheck2, type LucideIcon, Mails, MessageSquareReply, SquareCheckBig, SquareKanban, TriangleAlert, UserPlus, Zap } from "lucide-react";
 import Link from "next/link";
 import { cn } from "../../lib/cn";
 import { formatDay } from "../engagement/public";
@@ -15,6 +15,8 @@ const icons: Record<NotificationKind, LucideIcon> = {
   INTEGRATION_ATTENTION: TriangleAlert,
   CONVERSATION_ASSIGNED: Mails,
   CONVERSATION_REPLY: MessageSquareReply,
+  AUTOMATION_NOTICE: Zap,
+  AUTOMATION_PAUSED: CirclePause,
 };
 
 /** One notification: its sentence with the subject as a link, when it happened, and whether it is unread. */

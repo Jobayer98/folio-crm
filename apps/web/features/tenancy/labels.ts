@@ -34,6 +34,13 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
     ],
   },
   {
+    area: "Automation",
+    permissions: [
+      ["automation.read", "See automation rules and their runs"],
+      ["automation.manage", "Set up automation rules"],
+    ],
+  },
+  {
     area: "Contacts",
     permissions: [
       ["contacts.read", "See contacts"],

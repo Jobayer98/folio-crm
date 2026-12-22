@@ -10,6 +10,8 @@ export const preferenceLabels: Record<NotificationKind, string> = {
   INTEGRATION_ATTENTION: "An integration needs attention",
   CONVERSATION_ASSIGNED: "A conversation is assigned to me",
   CONVERSATION_REPLY: "A conversation assigned to me gets a reply",
+  AUTOMATION_NOTICE: "An automation rule has a message for me",
+  AUTOMATION_PAUSED: "An automation rule has paused itself",
 };
 
 /** Who caused it, as a sentence starts: a member's name, or what acted for them. */
@@ -70,6 +72,10 @@ export function sentence(item: NotificationItem): {
       return { actor: actorLabel(item.actor), before: "assigned you the conversation ", after: "" };
     case "CONVERSATION_REPLY":
       return { actor: null, before: "A new reply in ", after: "" };
+    case "AUTOMATION_NOTICE":
+      return { actor: null, before: "", after: "" };
+    case "AUTOMATION_PAUSED":
+      return { actor: null, before: "The automation rule ", after: " has paused itself" };
   }
 }
 

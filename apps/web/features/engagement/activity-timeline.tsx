@@ -307,7 +307,7 @@ function ActivityItem({
         </div>
         <p className="m-0 text-meta text-ink-subtle [overflow-wrap:anywhere]">
           {activity.authorName}
-          {mine && " (you)"} · <time dateTime={activity.occurredAt}>{formatInZone(activity.occurredAt, zone)}</time>
+          {activity.loggedByRule ? ` · by rule ${activity.loggedByRule}` : mine && " (you)"} · <time dateTime={activity.occurredAt}>{formatInZone(activity.occurredAt, zone)}</time>
         </p>
         {related && (
           <p className="m-0 flex flex-wrap items-center gap-2 text-xs">
