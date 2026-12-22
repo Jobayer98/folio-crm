@@ -102,8 +102,8 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | EVT-data-transfer.import-finished.v1, EVT-data-transfer.export-ready.v1 | DAT | NTF | `importJobId`, `entity`, `createdByMembershipId`, created, duplicate and error counts; `exportId`, `createdByMembershipId`, `rowCount` | Emitted from M15 (D164); consumed from M17 (D172) |
 | EVT-integrations.connection-attention.v1 | INT | NTF | `connectionId`, `status` (`ERROR` or `NEEDS_REAUTH`) | Emitted and consumed from M17 (D172) |
 | EVT-acquisition.lead-captured.v1 | ACQ | AUT | `submissionId`, `leadId`, `sourceId` | M20 (D135) |
-| EVT-communication.message-received.v1 | COM | NTF, AUT | `conversationId`, `messageId`, `inboxId`, `matched` | M18 (D133) |
-| EVT-communication.conversation-assigned.v1 | COM | NTF, AUT | `conversationId`, from, to | M18 (D133) |
+| EVT-communication.message-received.v1 | COM | NTF, AUT (M20) | `conversationId`, `messageId`, `inboxId`, `matched`, `assigneeMembershipId`, `newConversation` | Emitted, and consumed by NTF, from M18 (D175) |
+| EVT-communication.conversation-assigned.v1 | COM | NTF, AUT (M20) | `conversationId`, `fromMembershipId`, `toMembershipId` | Emitted, and consumed by NTF, from M18 (D175) |
 | EVT-sales-operations.quote-status-changed.v1 | SOP | NTF | `quoteId`, `dealId`, from, to | M21 (D136) |
 
 ## 2c. Proposed expansion events (D138)

@@ -97,8 +97,8 @@ All tables: `workspace_id`, composite tenant keys, RLS on `app.workspace_id`, mi
 | `conversations` | `id`, `channel_account_id`, `inbox_id` (nullable for personal accounts not in an inbox), `subject` (≤ 500), `status`, `matched` (false while in the unmatched list), `assignee_membership_id`, `last_message_at`, `external_thread_id`, `created_at`, `version`; index `(workspace_id, inbox_id, status, last_message_at desc)` |
 | `conversation_participants` | `conversation_id`, `role` (`FROM`, `TO`, `CC`), `address` (normalized), `display_name` (≤ 200); unique per conversation and address |
 | `conversation_links` | `id`, `conversation_id`, `contact_id`, `lead_id`, `company_id` (exactly one set, composite FKs), `origin` (`AUTO`, `MANUAL`), `created_by_membership_id` |
-| `conversation_assignments` | Append-only: `conversation_id`, `from_membership_id`, `to_membership_id`, `actor_kind`, `actor_id`, `at` |
-| `messages` | `id`, `conversation_id`, `direction` (`INBOUND`, `OUTBOUND`), `visibility` (`EXTERNAL`, `INTERNAL`), `external_message_id` (unique per account when set), `rfc_message_id`, `in_reply_to`, `from_address`, `from_name`, `to_addresses`, `cc_addresses` (at most 500 together, D174), `sent_at`, `subject`, `body_html` (sanitized; null until sanitized rendering), `body_text` (≤ 192 KiB, D174), `truncated`, `status` (outbound only), `author_membership_id`, `idempotency_key`, `created_at`. Append-only except outbound `status` |
+| `conversation_assignments` | Append-only: `conversation_id`, `from_membership_id`, `to_membership_id`, `actor_kind` (`MEMBER`, `SYSTEM`), `actor_id`, `at` |
+| `messages` | `id`, `conversation_id`, `direction` (`INBOUND`, `OUTBOUND`), `visibility` (`EXTERNAL`, `INTERNAL`), `external_message_id` (unique per account when set), `rfc_message_id`, `in_reply_to`, `from_address`, `from_name`, `to_addresses`, `cc_addresses` (at most 500 together, D174), `sent_at`, `subject`, `body_html` (sanitized; null until sanitized rendering), `body_text` (≤ 192 KiB, D174), `truncated`, `status` (outbound only), `author_membership_id`, `idempotency_key`, `created_at`. Append-only except outbound `status`. An `INTERNAL` message has an author and never a status or provider ID (check, D175) |
 | `message_attachments` | `message_id`, `file_id` (FIL), `name`, `size`; placeholder rows until registered |
 | `message_delivery_events` | Append-only: `message_id`, `event` (`SENT`, `DELIVERED`, `BOUNCED`, `FAILED`), `code`, `at` |
 | `channel_identities` | Reserved for messaging channels: provider-scoped identifiers linked to a contact or lead (communication review C8). Created in the first messaging chore, not in M18 |
@@ -120,9 +120,11 @@ YAML in `docs/openapi/modules/communication.yaml` at chore time.
 | `startMailboxConnection` | POST `/{workspaceId}/channel-accounts/connect` | `mailbox.connect` (personal) or `integrations.manage` (shared) | `{provider, kind}` → INT OAuth start (BR-INT changes in §H) |
 | `pauseChannelAccount`, `resumeChannelAccount`, `disconnectChannelAccount` | POST `…/{accountId}/pause` etc. | Owner of a personal account; `integrations.manage` for shared | Disconnect revokes through INT |
 | `listInboxes`, `createInbox`, `updateInbox`, `deleteInbox`, `setInboxMembers`, `setInboxChannels` | `/{workspaceId}/inboxes…` | read: any member (own inboxes); write: `inboxes.manage` | 409 `INBOX_HAS_CONVERSATIONS` on delete with open conversations |
-| `listConversations` | GET `/{workspaceId}/conversations` | `conversations.read` | `inboxId?`, `status?`, `assignee? (me, none, id)`, `matched?`, `recordType?`, `recordId?`, `q?`, `cursor?` |
-| `getConversation` | GET `/{workspaceId}/conversations/{id}` | Scope | Messages page, participants, links, assignments |
-| `assignConversation`, `setConversationStatus` | POST `…/{id}/assign`, `/status` | Scope and inbox membership | `expectedVersion` |
+| `listConversations` | GET `/{workspaceId}/conversations` | `conversations.read` | `inboxId?`, `accountId?`, `status?` (comma list), `assignee? (me, none, id)`, `matched?`, `recordType?`, `recordId?`, `q?`, `cursor?` |
+| `countConversations` | GET `/{workspaceId}/conversations/counts` | `conversations.read` | Mine, unassigned, unmatched and open, not closed; `inboxId?`, `accountId?` (D175) |
+| `getConversation` | GET `/{workspaceId}/conversations/{id}` | Scope | Latest 50 messages, participants, links, suggestions, assignees, history, `canWork` |
+| `listConversationMessages` | GET `/{workspaceId}/conversations/{id}/messages` | Scope | Messages before the latest 50: `before` (D175) |
+| `assignConversation`, `setConversationStatus` | POST `…/{id}/assign`, `/status` | Scope and inbox membership | `expectedVersion`; 400 `ASSIGNEE_NOT_ALLOWED` |
 | `linkConversation`, `unlinkConversation` | POST, DELETE `…/{id}/links…` | Scope and record visibility | |
 | `createLeadFromConversation` | POST `…/{id}/create-lead` | `leads.create` and scope | Lead input as Leads §G; links on success |
 | `addConversationNote` | POST `…/{id}/notes` | Scope | `{body}` plain text ≤ 10,000 |
@@ -148,9 +150,9 @@ Intake is Integrations' per-provider hook (`/hooks/p/{provider}`) through B6 and
 
 | Offered | Purpose |
 |---|---|
-| `EVT-communication.message-received.v1` (`conversationId`, `messageId`, `inboxId`, `matched`) | NTF (`CONVERSATION_REPLY` to the assignee), AUT (S9) |
+| `EVT-communication.message-received.v1` (`conversationId`, `messageId`, `inboxId`, `matched`, `assigneeMembershipId`, `newConversation`) | NTF (`CONVERSATION_REPLY` to the assignee, not for a new conversation), AUT (S9) |
 | `EVT-communication.conversation-assigned.v1` | NTF (`CONVERSATION_ASSIGNED`), AUT |
-| B2 kind `conversation-assignment-policy` (defined here) | AUT registers rule-based assignment later; the default strategy runs when none is registered |
+| B2 kind `conversation-assignment-policy` (defined with M20, D175) | AUT registers rule-based assignment later; the default strategy runs when none is registered |
 | Consumer of `EVT-tenancy.membership-deactivated.v1` (promoted with COM as consumer) | BR-COM-001 |
 
 **Changes to other modules (proposed with D133):** Integrations: BR-INT-002 allows any member to connect a `PERSONAL` connection of a provider with the `mailbox` capability for themself; the connection is visible to its owner and to Owners and Admins, who may disconnect it. Customers: `findActiveContactIdsByEmail` system lookup. Tenancy: the five permissions of BR-COM-017. Event catalog: the three events above.
@@ -177,7 +179,7 @@ Mockups: [inbox.html](../../../design/mockups/inbox.html) (conversation list, th
 
 | View | Where | Content |
 |---|---|---|
-| Inbox | `/w/{workspaceId}/inbox`, new sidebar item under Workspace | Left: inboxes and filters (Mine, Unassigned, Unmatched, Closed); middle: conversation list (sender, subject, snippet, time, assignee, linked record); right: thread with messages and notes, composer with template picker, and a side panel with linked records, assignment, status and suggested company |
+| Inbox | `/w/{workspaceId}/inbox`, new sidebar item under Workspace | List: View (Mine, Unassigned, Unmatched, All open, Closed), Inbox and search above the conversations (sender, subject, snippet, time, assignee, linked record). Conversation: thread with messages and notes, composer with template picker, and details with assignment, status, linked records and suggested company, beside the thread from 1600 px and above it below. Under 1024 px the list and the conversation take turns (D175) |
 | Record conversations | "Emails" tab on contact, lead, company and deal pages | Conversations linked to the record that the viewer may see, and "New email" |
 | Mailboxes | Settings → Inboxes (Owners, Admins) and "My mailbox" in the user menu | Connect, health, pause, disconnect; for personal accounts a plain statement of what is and is not stored |
 | Inboxes | Settings → Inboxes | Name, team, members, mailboxes feeding it, default assignment |

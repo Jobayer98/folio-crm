@@ -2932,3 +2932,24 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 10. **Erasure order.** Conversations' purger removes messages, links, participants, conversations and sync states before inboxes and accounts. The Customers and Leads purgers (M11-C02) must run after `communication.workspace`, since links reference their records.
 
 **Status.** Accepted.
+
+## D175 · Conversations: scope, inbox and notes build choices · 2026-12-22
+
+**Context.** M18-C03 builds the conversation scope, the inbox page, assignment, status, notes and "Create lead" (Conversations BR-COM-006, 007, 009, 011). Some details were left to the build.
+
+**Choice** (agent, under D84 and D151).
+1. **One scope in SQL.** `conversationScope` is one condition used by the list, counts, search, reads and links: own mailbox, inbox membership, shared mailboxes for holders of `inboxes.manage`, or a link to a visible record. Customers and Leads offer the visible IDs as subqueries, so each keeps its own visibility rule.
+2. **Who works a conversation.** Members of its inbox, the owner of a personal mailbox, and holders of `inboxes.manage` for shared ones. Someone who sees it only through a linked record reads it and adds notes, but gets 403 on assign and status. The answer carries `canWork`.
+3. **Assignees.** Active inbox members, or the personal mailbox's owner; anyone else is 400 `ASSIGNEE_NOT_ALLOWED`. Each change writes a history row, an audit entry and the event in one transaction.
+4. **Round robin** goes by membership ID under a lock on the inbox row, so conversations arriving together go to different members.
+5. **Two more operations.** `countConversations` for the view counts and `listConversationMessages` for messages before the latest 50. `status` in the list takes a comma list.
+6. **Events.** `message-received` also carries `assigneeMembershipId` and `newConversation`; `conversation-assigned` carries `fromMembershipId` and `toMembershipId`. The first message of a new conversation sends no `CONVERSATION_REPLY`: the assignment already tells the assignee.
+7. **Signals** go to the mailbox owner, the assignee, inbox members and holders of `inboxes.manage`. Someone who sees a conversation only through a link sees a change on the next load.
+8. **Notes** are internal messages with an author. A database check refuses a note with a sending state or a provider message ID. The sending job's own refusal (AC-COM-013) is tested with M18-C04.
+9. **Create lead** uses Leads' own create in the same transaction as the link, so neither exists without the other.
+10. **Search** matches subject and participants until full-text search (M18-C07).
+11. **Assignment policy.** The `conversation-assignment-policy` participant is defined when Automation registers one (M20).
+12. **Web.** Views (Mine, Unassigned, Unmatched, All open, Closed), inbox and search are in the address. Below 1024 px the list and the conversation take turns; below 1600 px the details sit above the thread. The sidebar item shows no count: that would cost a query on every page.
+13. **Migrations.** The runner's 5-second `lock_timeout` now starts after the advisory lock is held. Before, a second runner waiting its turn failed after 5 seconds.
+
+**Status.** Accepted.

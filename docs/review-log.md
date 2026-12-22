@@ -4698,3 +4698,43 @@ Security:
 - A personal mailbox's private mail is classified before any write and never stored; a ledger row records only that it was discarded (TM-130).
 - A notice cannot inject content: messages are read from the provider (TM-136); a forged notice gets 404.
 - Links need sight of both the conversation and the record; anything else is 404.
+
+### 2026-12-22 · M18-C03 Conversation scope and inbox (D175)
+
+Baseline: ffdc8de. Criteria: AC-COM-008 to 010, 012, 013 (notes part), 021 without failed-send (TC-COM-003, 004, 005 and 009 in part, 008 inbox part).
+
+What changed:
+- Database: `conversation_assignments`, a check on internal notes, two notification kinds (migration 0057, RLS). The migration runner's lock timeout starts after its advisory lock.
+- Customers and Leads: visible-ID subqueries. Leads exports its create command.
+- API: 8 conversation operations; one conversation scope; round robin; `message-received` and `conversation-assigned` v1; signals.
+- Notifications: `CONVERSATION_ASSIGNED` and `CONVERSATION_REPLY`.
+- Web: the inbox page and its sidebar item; the lead form takes a prefill and another create call.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/communication-conversations.test.mjs` | 10/10 |
+| `node --test apps/api/tests/communication-inbox-browser.test.mjs` | 8/8 cases, three runs in a row after the last fix; screenshots at 1440 and 390 px checked |
+| Regressions, 18 files: communication, integrations-oauth, acquisition-processing, leads, notifications, security, tasks-browser, tenancy-permissions, worker-handlers, shell-browser, database foundation | 156/167 before the conflict fix below. The failures: the inbox conflict (fixed), the known `security` `updateOption` case, and `shell-browser` (below) |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:lint`, `pnpm api:check` | pass |
+| `node scripts/diff-api.mjs ffdc8de` | New operations; reports the two new notification kinds as added response enum values. Folio's web app is the only client and is updated with them |
+
+Found and fixed during verification:
+- After a version conflict the page said the latest version was shown before it had loaded, so a quick retry conflicted again. The command now stays pending until the refresh arrives.
+- Text typed right after "Clear search" could be overwritten when the address caught up.
+- A second migration runner waiting for the first failed after 5 seconds.
+
+Not verified:
+- `shell-browser` fails in cases 1, 5, 12, 14 and 15. Its lists need "Inbox" after "Home" and "My mailbox" before "Sign out", and case 15 needs "My mailbox" as the first action. On a temporary copy with the lists changed, only case 15 failed. The file holds uncommitted work of the owner and was left untouched.
+- The sending job's refusal of internal notes and the failed-send state: M18-C04.
+- Real providers: M18-C05 and C06.
+
+Manual test steps:
+1. As a member of an inbox, open Inbox, choose Unassigned and open a conversation. Expected: messages, details, and a note form.
+2. Assign it, set it to Pending and add a note. Expected: a confirmation each time; the note is marked "Internal note, never sent".
+3. In Unmatched, choose Create lead. Expected: the sender's email is filled in; after saving, the conversation is linked to the lead and leaves Unmatched.
+
+Security:
+- Lists, counts, search and reads share one scope; anything outside it is 404 (TM-131).
+- Seeing a conversation through a link does not allow assigning it or changing its status (403).
+- Linked records the reader cannot see are shown without a name.
