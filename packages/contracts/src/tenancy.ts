@@ -183,6 +183,37 @@ export type JoinInvitationInput = z.infer<typeof joinInvitationInput>;
 export const teamNameInput = z.strictObject({ name });
 export type TeamNameInput = z.infer<typeof teamNameInput>;
 
+/** A department's name (BR-TEN-034): 1–60 code points after trimming, no control characters. */
+export const departmentName = z
+  .string()
+  .trim()
+  .min(1, "Enter a name.")
+  .refine(
+    (value) => Array.from(value).length <= 60 && !/[\p{Cc}\p{Cs}]/u.test(value),
+    "Use up to 60 characters without control characters.",
+  );
+const departmentTeams = z
+  .array(z.string().uuid("Choose a team."))
+  .max(200)
+  .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, "Choose each team once.");
+
+/** `createDepartment`. */
+export const createDepartmentInput = z.strictObject({
+  name: departmentName,
+  headMembershipId: z.string().uuid("Choose a member.").nullable().optional(),
+  teamIds: departmentTeams.optional(),
+});
+export type CreateDepartmentInput = z.infer<typeof createDepartmentInput>;
+
+/** `updateDepartment`: `teamIds` is the whole set. */
+export const updateDepartmentInput = z.strictObject({
+  expectedVersion: z.number().int().min(1).max(2147483647),
+  name: departmentName.optional(),
+  headMembershipId: z.string().uuid("Choose a member.").nullable().optional(),
+  teamIds: departmentTeams.optional(),
+});
+export type UpdateDepartmentInput = z.infer<typeof updateDepartmentInput>;
+
 /** `putTeamMember`. */
 export const teamMemberInput = z.strictObject({ isManager: z.boolean() });
 export type TeamMemberInput = z.infer<typeof teamMemberInput>;

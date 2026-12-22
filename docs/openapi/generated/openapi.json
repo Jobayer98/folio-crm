@@ -22,7 +22,7 @@
     },
     {
       "name": "tenancy",
-      "description": "Workspaces, settings, memberships, invitations, teams and bulk reassignment."
+      "description": "Workspaces, settings, memberships, invitations, teams, departments and bulk reassignment."
     },
     {
       "name": "customers",
@@ -2510,6 +2510,324 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/departments": {
+      "get": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "listDepartments",
+        "summary": "List the workspace's departments",
+        "description": "Workspace-scoped read for teams.read (every role). Every department with its head (a label that grants nothing) and its teams, ordered by name (BR-TEN-034). Not paginated: departments are few. Hidden workspaces return 404. Reject query parameters.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All departments.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentListResponse"
+                },
+                "example": {
+                  "data": [
+                    {
+                      "departmentId": "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d",
+                      "name": "Admissions",
+                      "headMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                      "headName": "Priya Nair",
+                      "teamIds": [
+                        "8e9f0a1b-2c3d-4e5f-9a6b-7c8d9e0f1a2b"
+                      ],
+                      "version": 1,
+                      "createdAt": "2026-12-22T09:30:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "createDepartment",
+        "summary": "Create a department",
+        "description": "Workspace-scoped command for departments.manage (Owner and Admin). Names are 1–60 code points after trimming, without control characters, unique ignoring case (409 DUPLICATE_NAME). The head must be an active member (400 INACTIVE_MEMBER). A team already in another department is refused (409 TEAM_IN_DEPARTMENT); an unknown team is 404. Audited as department.created. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDepartmentInput"
+              },
+              "example": {
+                "name": "Admissions",
+                "headMembershipId": null,
+                "teamIds": [
+                  "8e9f0a1b-2c3d-4e5f-9a6b-7c8d9e0f1a2b"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new department.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/departments/{departmentId}": {
+      "patch": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "updateDepartment",
+        "summary": "Rename a department, set its head or its teams",
+        "description": "Workspace-scoped command for departments.manage. Same rules as createDepartment; `teamIds` is the whole set, so teams left out leave the department. A stale expectedVersion is 409 VERSION_CONFLICT. A request that changes nothing returns the department without an audit entry; otherwise audited as department.updated. A department of another workspace returns 404. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/DepartmentId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDepartmentInput"
+              },
+              "example": {
+                "expectedVersion": 1,
+                "name": "Admissions and Outreach"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The department as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "deleteDepartment",
+        "summary": "Delete a department without teams",
+        "description": "Workspace-scoped command for departments.manage. A department that still has teams is refused (409 DEPARTMENT_HAS_TEAMS); move or remove its teams first. Audited as department.deleted. A department of another workspace returns 404. Requires the configured Origin and CSRF proof; no body.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/DepartmentId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
           },
           "429": {
             "$ref": "#/components/responses/ApiRateLimited"
@@ -19070,6 +19388,147 @@
           }
         }
       },
+      "Department": {
+        "type": "object",
+        "required": [
+          "departmentId",
+          "name",
+          "headMembershipId",
+          "headName",
+          "teamIds",
+          "version",
+          "createdAt"
+        ],
+        "properties": {
+          "departmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "headMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The head, a label only; it grants nothing (BR-TEN-034)."
+          },
+          "headName": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "teamIds": {
+            "type": "array",
+            "description": "The department's teams, ordered by team name.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DepartmentListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Department"
+            }
+          }
+        }
+      },
+      "CreateDepartmentInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Trim surrounding whitespace, then count Unicode code points. Reject control characters. Unique in the workspace ignoring case."
+          },
+          "headMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "An active member of the workspace, or null for none."
+          },
+          "teamIds": {
+            "type": "array",
+            "maxItems": 200,
+            "uniqueItems": true,
+            "description": "Teams to place in the department; none may be in another department (409 TEAM_IN_DEPARTMENT).",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "DepartmentResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Department"
+          }
+        }
+      },
+      "UpdateDepartmentInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Same rules as on create."
+          },
+          "headMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "An active member, or null to clear the head."
+          },
+          "teamIds": {
+            "type": "array",
+            "maxItems": 200,
+            "uniqueItems": true,
+            "description": "The department's whole set of teams; teams left out leave it. None may be in another department.",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "ReassignmentMember": {
         "type": "object",
         "required": [
@@ -23897,6 +24356,15 @@
       },
       "DealId": {
         "name": "dealId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "DepartmentId": {
+        "name": "departmentId",
         "in": "path",
         "required": true,
         "schema": {

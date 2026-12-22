@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional, type ApiPropertyOptions } from "@nestjs/swagger";
 import {
   invitationRoles,
   membershipStatuses,
@@ -172,6 +172,35 @@ export class TeamMemberInput {
 }
 export class TeamMemberResponse {
   @ApiProperty({ type: TeamMember }) data!: TeamMember;
+}
+
+const departmentName = { type: String, minLength: 1, maxLength: 60 } as const;
+const departmentTeams: ApiPropertyOptions = { type: [String], format: "uuid", maxItems: 200, uniqueItems: true, required: false };
+export class Department {
+  @ApiProperty(uuidString) departmentId!: string;
+  @ApiProperty({ type: String, maxLength: 60 }) name!: string;
+  @ApiProperty({ ...uuidString, nullable: true, description: "The head, a label only; it grants nothing (BR-TEN-034)." }) headMembershipId!: string | null;
+  @ApiProperty({ type: String, maxLength: 200, nullable: true }) headName!: string | null;
+  @ApiProperty({ type: [String], format: "uuid" }) teamIds!: string[];
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty(instantString) createdAt!: string;
+}
+export class DepartmentResponse {
+  @ApiProperty({ type: Department }) data!: Department;
+}
+export class DepartmentListResponse {
+  @ApiProperty({ type: [Department] }) data!: Department[];
+}
+export class CreateDepartmentInput {
+  @ApiProperty(departmentName) name!: string;
+  @ApiProperty({ ...uuidString, nullable: true, required: false }) headMembershipId?: string | null;
+  @ApiProperty(departmentTeams) teamIds?: string[];
+}
+export class UpdateDepartmentInput {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) expectedVersion!: number;
+  @ApiProperty({ ...departmentName, required: false }) name?: string;
+  @ApiProperty({ ...uuidString, nullable: true, required: false }) headMembershipId?: string | null;
+  @ApiProperty(departmentTeams) teamIds?: string[];
 }
 
 const reassignEntityValues = ["LEAD", "CONTACT", "COMPANY", "DEAL", "TASK"];

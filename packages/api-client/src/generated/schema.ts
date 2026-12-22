@@ -552,6 +552,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace's departments
+         * @description Workspace-scoped read for teams.read (every role). Every department with its head (a label that grants nothing) and its teams, ordered by name (BR-TEN-034). Not paginated: departments are few. Hidden workspaces return 404. Reject query parameters.
+         */
+        get: operations["listDepartments"];
+        put?: never;
+        /**
+         * Create a department
+         * @description Workspace-scoped command for departments.manage (Owner and Admin). Names are 1–60 code points after trimming, without control characters, unique ignoring case (409 DUPLICATE_NAME). The head must be an active member (400 INACTIVE_MEMBER). A team already in another department is refused (409 TEAM_IN_DEPARTMENT); an unknown team is 404. Audited as department.created. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["createDepartment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/departments/{departmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a department without teams
+         * @description Workspace-scoped command for departments.manage. A department that still has teams is refused (409 DEPARTMENT_HAS_TEAMS); move or remove its teams first. Audited as department.deleted. A department of another workspace returns 404. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["deleteDepartment"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a department, set its head or its teams
+         * @description Workspace-scoped command for departments.manage. Same rules as createDepartment; `teamIds` is the whole set, so teams left out leave the department. A stale expectedVersion is 409 VERSION_CONFLICT. A request that changes nothing returns the department without an audit entry; otherwise audited as department.updated. A department of another workspace returns 404. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateDepartment"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/reassignments": {
         parameters: {
             query?: never;
@@ -3936,6 +3984,51 @@ export interface components {
             /** Format: password */
             password: string;
         };
+        Department: {
+            /** Format: uuid */
+            departmentId: string;
+            name: string;
+            /**
+             * Format: uuid
+             * @description The head, a label only; it grants nothing (BR-TEN-034).
+             */
+            headMembershipId: string | null;
+            headName: string | null;
+            /** @description The department's teams, ordered by team name. */
+            teamIds: string[];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DepartmentListResponse: {
+            data: components["schemas"]["Department"][];
+        };
+        CreateDepartmentInput: {
+            /** @description Trim surrounding whitespace, then count Unicode code points. Reject control characters. Unique in the workspace ignoring case. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description An active member of the workspace, or null for none.
+             */
+            headMembershipId?: string | null;
+            /** @description Teams to place in the department; none may be in another department (409 TEAM_IN_DEPARTMENT). */
+            teamIds?: string[];
+        };
+        DepartmentResponse: {
+            data: components["schemas"]["Department"];
+        };
+        UpdateDepartmentInput: {
+            expectedVersion: number;
+            /** @description Same rules as on create. */
+            name?: string;
+            /**
+             * Format: uuid
+             * @description An active member, or null to clear the head.
+             */
+            headMembershipId?: string | null;
+            /** @description The department's whole set of teams; teams left out leave it. None may be in another department. */
+            teamIds?: string[];
+        };
         ReassignmentMember: {
             /** Format: uuid */
             membershipId: string;
@@ -5510,6 +5603,7 @@ export interface components {
         PipelineId: string;
         StageId: string;
         DealId: string;
+        DepartmentId: string;
         ActivityId: string;
         TaskId: string;
         ReminderId: string;
@@ -6884,6 +6978,184 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listDepartments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All departments. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "departmentId": "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d",
+                     *           "name": "Admissions",
+                     *           "headMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *           "headName": "Priya Nair",
+                     *           "teamIds": [
+                     *             "8e9f0a1b-2c3d-4e5f-9a6b-7c8d9e0f1a2b"
+                     *           ],
+                     *           "version": 1,
+                     *           "createdAt": "2026-12-22T09:30:00.000Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DepartmentListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createDepartment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Admissions",
+                 *       "headMembershipId": null,
+                 *       "teamIds": [
+                 *         "8e9f0a1b-2c3d-4e5f-9a6b-7c8d9e0f1a2b"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateDepartmentInput"];
+            };
+        };
+        responses: {
+            /** @description The new department. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    deleteDepartment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                departmentId: components["parameters"]["DepartmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateDepartment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                departmentId: components["parameters"]["DepartmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "name": "Admissions and Outreach"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateDepartmentInput"];
+            };
+        };
+        responses: {
+            /** @description The department as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

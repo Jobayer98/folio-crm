@@ -15,7 +15,7 @@ tags:
     description: "Account registration, email verification and session management."
   -
     name: "tenancy"
-    description: "Workspaces, settings, memberships, invitations, teams and bulk reassignment."
+    description: "Workspaces, settings, memberships, invitations, teams, departments and bulk reassignment."
   -
     name: "customers"
     description: "Companies and contacts inside a workspace."
@@ -100,6 +100,10 @@ paths:
     $ref: "./modules/tenancy/paths.yaml#/team"
   "/api/v1/workspaces/{workspaceId}/teams/{teamId}/members/{membershipId}":
     $ref: "./modules/tenancy/paths.yaml#/teamMember"
+  "/api/v1/workspaces/{workspaceId}/departments":
+    $ref: "./modules/tenancy/paths.yaml#/departments"
+  "/api/v1/workspaces/{workspaceId}/departments/{departmentId}":
+    $ref: "./modules/tenancy/paths.yaml#/department"
   "/api/v1/workspaces/{workspaceId}/reassignments":
     $ref: "./modules/tenancy/paths.yaml#/reassignments"
   "/api/v1/workspaces/{workspaceId}/reassignments/preview":

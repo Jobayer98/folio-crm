@@ -13,6 +13,8 @@ import { MemberDirectory } from "./directory.js";
 import { Memberships } from "./memberships.js";
 import { WorkspacePipeline } from "./pipeline.js";
 import { PrincipalResolvers } from "./principal.js";
+import { Departments } from "./departments.js";
+import { DepartmentsController } from "./departments-controller.js";
 import { Teams } from "./teams.js";
 import { TeamsController } from "./teams-controller.js";
 import { Workspaces } from "./workspaces.js";
@@ -21,8 +23,8 @@ import { Reassignments } from "./reassignments.js";
 
 @Module({
   imports: [AuthModule],
-  controllers: [TenancyController, InvitationsController, InvitationAcceptanceController, TeamsController, AuditController, ReassignmentsController],
-  providers: [Workspaces, Memberships, Erasure, ErasureMail, Invitations, InvitationMail, Teams, AuditLog, Reassignments, WorkspacePipeline, MemberDirectory, DeliveryAddresses, PrincipalResolvers],
+  controllers: [TenancyController, InvitationsController, InvitationAcceptanceController, TeamsController, DepartmentsController, AuditController, ReassignmentsController],
+  providers: [Workspaces, Memberships, Erasure, ErasureMail, Invitations, InvitationMail, Teams, Departments, AuditLog, Reassignments, WorkspacePipeline, MemberDirectory, DeliveryAddresses, PrincipalResolvers],
   exports: [WorkspacePipeline, MemberDirectory, DeliveryAddresses, PrincipalResolvers],
 })
 export class TenancyModule {}

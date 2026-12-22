@@ -299,6 +299,79 @@ TeamMemberResponse:
   required: [data]
   properties:
     data: {$ref: "./schemas.yaml#/TeamMember"}
+Department:
+  type: object
+  required: [departmentId, name, headMembershipId, headName, teamIds, version, createdAt]
+  properties:
+    departmentId: {type: string, format: uuid}
+    name: {type: string, maxLength: 60}
+    headMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+      description: The head, a label only; it grants nothing (BR-TEN-034).
+    headName: {type: string, maxLength: 200, nullable: true}
+    teamIds:
+      type: array
+      description: The department's teams, ordered by team name.
+      items: {type: string, format: uuid}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+DepartmentResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/Department"}
+DepartmentListResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: {$ref: "./schemas.yaml#/Department"}
+CreateDepartmentInput:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+      description: Trim surrounding whitespace, then count Unicode code points. Reject control characters. Unique in the workspace ignoring case.
+    headMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+      description: An active member of the workspace, or null for none.
+    teamIds:
+      type: array
+      maxItems: 200
+      uniqueItems: true
+      description: Teams to place in the department; none may be in another department (409 TEAM_IN_DEPARTMENT).
+      items: {type: string, format: uuid}
+UpdateDepartmentInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+      description: Same rules as on create.
+    headMembershipId:
+      type: string
+      format: uuid
+      nullable: true
+      description: An active member, or null to clear the head.
+    teamIds:
+      type: array
+      maxItems: 200
+      uniqueItems: true
+      description: The department's whole set of teams; teams left out leave it. None may be in another department.
+      items: {type: string, format: uuid}
 RequestErasureInput:
   type: object
   additionalProperties: false

@@ -41,6 +41,13 @@ TeamId:
   schema:
     type: "string"
     format: "uuid"
+DepartmentId:
+  name: "departmentId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
 InvitationId:
   name: "invitationId"
   in: "path"
