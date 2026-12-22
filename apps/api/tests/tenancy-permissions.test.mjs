@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { MODULE_METADATA, PATH_METADATA } from "@nestjs/common/constants.js";
 import { AuditRejected, validateEntry } from "../dist/audit/append.js";
 import { TenancyModule } from "../dist/tenancy/module.js";
-import { can, permissions, permissionsOf } from "../dist/tenancy/permissions.js";
+import { can, isAdministrator, permissions, permissionsOf } from "../dist/tenancy/permissions.js";
 import { decodeCursor, encodeCursor } from "../dist/tenancy/cursor.js";
 import { maskEmail } from "../dist/tenancy/invitations.js";
 import { declaredCommandQuery, declaredPermissions } from "../dist/tenancy/pipeline.js";
@@ -27,6 +27,7 @@ const expected = {
   "teams.read": all,
   "teams.manage": ownerAdmin,
   "departments.manage": ownerAdmin,
+  "roles.manage": ownerAdmin,
   "audit.read": ownerAdmin,
   "companies.read": all,
   "companies.create": all,
@@ -87,6 +88,20 @@ test("TC-TEN-001 role matrix grants exactly the specified permissions and denies
   assert.equal(can({ role: "owner" }, "workspace.settings.read"), false, "roles are exact");
 });
 
+// TC-TEN-013 BR-TEN-035: a custom role holds exactly its grants, nothing by its name, and nothing without its grants.
+test("TC-TEN-013 a custom role holds exactly its grants", () => {
+  for (const permission of Object.keys(expected)) {
+    assert.equal(can({ role: "CUSTOM" }, permission), false, `no grants: ${permission}`);
+  }
+  const grants = new Map([["leads.read", "TEAM"], ["members.read", null], ["not.a.permission", null]]);
+  const holder = { role: "CUSTOM", grants };
+  assert.deepEqual(permissionsOf(holder).sort(), ["leads.read", "members.read"]);
+  assert.equal(can(holder, "not.a.permission"), false, "a stored grant outside the catalogue is ignored");
+  assert.equal(can(holder, "leads.update"), false);
+  assert.equal(can({ role: "REP", grants }, "members.email.read"), false, "grants never widen a built-in role");
+  assert.equal(isAdministrator(holder), false);
+});
+
 // TC-TEN-001 AC-TEN-057: every permission a controller declares exists in the table, and every workspace route in
 // every Tenancy controller declares one, so no workspace handler can run without the pipeline. Routes outside a
 // workspace are the known pre-membership operations only.
@@ -116,7 +131,7 @@ test("TC-TEN-001 every workspace route declares permissions that exist in the ta
       }
     }
   }
-  assert.equal(workspaceRoutes, 27);
+  assert.equal(workspaceRoutes, 32);
   assert.deepEqual(ownResolution, ["TenancyController.cancelErasure"]);
   assert.deepEqual(outside.sort(), [
     "InvitationAcceptanceController.accept", "InvitationAcceptanceController.join", "InvitationAcceptanceController.preview",

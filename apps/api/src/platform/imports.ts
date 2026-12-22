@@ -61,7 +61,9 @@ export interface ImportActor {
   workspaceId: string;
   membershipId: string;
   userId: string;
-  role: "OWNER" | "ADMIN" | "MANAGER" | "REP";
+  role: "OWNER" | "ADMIN" | "MANAGER" | "REP" | "CUSTOM";
+  /** A custom role's grants, carried through unchanged so the owning module's scope sees them. */
+  grants?: ReadonlyMap<string, "OWN" | "TEAM" | "DEPARTMENT" | "ALL" | null> | undefined;
 }
 
 class Undo extends Error {

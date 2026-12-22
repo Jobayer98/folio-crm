@@ -40,8 +40,11 @@ export const phoneRegions = [
   "ZM", "ZW",
 ] as const;
 
-export const workspaceRoles = ["OWNER", "ADMIN", "MANAGER", "REP"] as const;
+/** The four built-in roles, then `CUSTOM`: a member holding a workspace-defined role (BR-TEN-035). */
+export const workspaceRoles = ["OWNER", "ADMIN", "MANAGER", "REP", "CUSTOM"] as const;
 export type WorkspaceRole = (typeof workspaceRoles)[number];
+export const builtInRoles = ["OWNER", "ADMIN", "MANAGER", "REP"] as const;
+export type BuiltInRole = (typeof builtInRoles)[number];
 
 const currencySet: ReadonlySet<string> = new Set(workspaceCurrencies);
 const regionSet: ReadonlySet<string> = new Set(phoneRegions);
@@ -97,11 +100,17 @@ export const updateMembershipInput = z
   .strictObject({
     expectedVersion: z.number().int().min(1).max(2147483647),
     role: z.enum(workspaceRoles).optional(),
+    /** The custom role to hold; given exactly when `role` is `CUSTOM`. */
+    customRoleId: z.string().uuid("Choose a role.").optional(),
     status: z.literal("DEACTIVATED").optional(),
   })
   .refine((input) => (input.role === undefined) !== (input.status === undefined), {
     message: "Change either the role or the status.",
     path: ["body"],
+  })
+  .refine((input) => (input.role === "CUSTOM") === (input.customRoleId !== undefined), {
+    message: "Choose a custom role.",
+    path: ["customRoleId"],
   });
 export type UpdateMembershipInput = z.infer<typeof updateMembershipInput>;
 
@@ -266,3 +275,109 @@ export const listReassignmentsQuery = z.strictObject({
     .optional(),
 });
 export type ListReassignmentsQuery = z.infer<typeof listReassignmentsQuery>;
+
+/** Scopes of a record permission in a custom role (BR-TEN-034, BR-TEN-035). */
+export const grantScopes = ["OWN", "TEAM", "DEPARTMENT", "ALL"] as const;
+export type GrantScope = (typeof grantScopes)[number];
+
+/**
+ * The permissions a custom role may grant, an allow-list (BR-TEN-035): everything else, such as member, team, workspace,
+ * integration, audit and customization management, is never grantable. `scoped` permissions take a scope.
+ */
+export const grantablePermissions = [
+  { permission: "companies.read", scoped: true },
+  { permission: "companies.create", scoped: false },
+  { permission: "companies.update", scoped: true },
+  { permission: "companies.reassign", scoped: true },
+  { permission: "companies.archive", scoped: true },
+  { permission: "companies.merge", scoped: true },
+  { permission: "contacts.read", scoped: true },
+  { permission: "contacts.create", scoped: false },
+  { permission: "contacts.update", scoped: true },
+  { permission: "contacts.reassign", scoped: true },
+  { permission: "contacts.archive", scoped: true },
+  { permission: "contacts.merge", scoped: true },
+  { permission: "leads.read", scoped: true },
+  { permission: "leads.create", scoped: false },
+  { permission: "leads.update", scoped: true },
+  { permission: "leads.assign", scoped: true },
+  { permission: "leads.archive", scoped: true },
+  { permission: "leads.convert", scoped: true },
+  { permission: "deals.read", scoped: true },
+  { permission: "deals.create", scoped: false },
+  { permission: "deals.update", scoped: true },
+  { permission: "deals.reassign", scoped: true },
+  { permission: "deals.archive", scoped: true },
+  { permission: "activities.read", scoped: true },
+  { permission: "activities.log", scoped: true },
+  { permission: "activities.update", scoped: true },
+  { permission: "activities.archive", scoped: true },
+  { permission: "tasks.read", scoped: true },
+  { permission: "tasks.create", scoped: false },
+  { permission: "tasks.update", scoped: true },
+  { permission: "pipelines.read", scoped: false },
+  { permission: "members.read", scoped: false },
+  { permission: "teams.read", scoped: false },
+  { permission: "workspace.settings.read", scoped: false },
+  { permission: "tags.manage", scoped: false },
+  { permission: "views.share", scoped: false },
+  { permission: "data.import", scoped: false },
+  { permission: "data.export", scoped: false },
+] as const;
+export type GrantablePermission = (typeof grantablePermissions)[number]["permission"];
+const scopedPermissions: ReadonlySet<string> = new Set(grantablePermissions.filter((p) => p.scoped).map((p) => p.permission));
+const grantableSet: ReadonlySet<string> = new Set(grantablePermissions.map((p) => p.permission));
+export const isGrantable = (permission: string) => grantableSet.has(permission);
+export const isScopedPermission = (permission: string) => scopedPermissions.has(permission);
+
+/** A custom role's name (BR-TEN-035): 1–40 code points after trimming, no control characters, not a built-in name. */
+export const customRoleName = z
+  .string()
+  .trim()
+  .min(1, "Enter a name.")
+  .refine((value) => Array.from(value).length <= 40 && !/[\p{Cc}\p{Cs}]/u.test(value), "Use up to 40 characters without control characters.")
+  .refine((value) => !["owner", "admin", "manager", "rep"].includes(value.toLowerCase()), "Choose a name other than a built-in role.");
+
+const customRoleDescription = z
+  .string()
+  .trim()
+  .refine((value) => Array.from(value).length <= 200 && !/[\p{Cc}\p{Cs}]/u.test(value), "Use up to 200 characters without control characters.");
+
+/**
+ * One grant. The permission's shape is checked here; whether it is grantable is the server's 400 `GRANT_NOT_ALLOWED`,
+ * which names it. A record permission needs a scope, any other none.
+ */
+const grant = z
+  .strictObject({
+    permission: z.string().regex(/^[a-z]+([.][a-z]+)+$/, "Choose a permission.").max(60),
+    scope: z.enum(grantScopes).nullable(),
+  })
+  .refine((g) => !isGrantable(g.permission) || isScopedPermission(g.permission) === (g.scope !== null), {
+    message: "Choose a scope for record permissions only.",
+    path: ["scope"],
+  });
+
+const grants = z
+  .array(grant)
+  .min(1, "Choose at least one permission.")
+  .max(100)
+  .refine((list) => new Set(list.map((g) => g.permission)).size === list.length, "Choose each permission once.");
+
+/** `createRole`. */
+export const createRoleInput = z.strictObject({
+  name: customRoleName,
+  description: customRoleDescription.nullable().optional(),
+  grants,
+});
+export type CreateRoleInput = z.infer<typeof createRoleInput>;
+
+/** `updateRole`: `grants` is the whole set. */
+export const updateRoleInput = z
+  .strictObject({
+    expectedVersion: z.number().int().min(1).max(2147483647),
+    name: customRoleName.optional(),
+    description: customRoleDescription.nullable().optional(),
+    grants: grants.optional(),
+  })
+  .refine((input) => Object.keys(input).length > 1, { message: "Change at least one field.", path: ["body"] });
+export type UpdateRoleInput = z.infer<typeof updateRoleInput>;

@@ -10,7 +10,9 @@ export interface ExportActor {
   workspaceId: string;
   membershipId: string;
   userId: string;
-  role: "OWNER" | "ADMIN" | "MANAGER" | "REP";
+  role: "OWNER" | "ADMIN" | "MANAGER" | "REP" | "CUSTOM";
+  /** A custom role's grants, carried through unchanged so the owning module's scope sees them. */
+  grants?: ReadonlyMap<string, "OWN" | "TEAM" | "DEPARTMENT" | "ALL" | null> | undefined;
 }
 
 /** One page of an export: each row's raw values in the order of the requested keys. */

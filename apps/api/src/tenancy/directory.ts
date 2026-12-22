@@ -5,7 +5,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { IdentityDirectory } from "../auth/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { can } from "./permissions.js";
-import type { ActorContext } from "./pipeline.js";
+import { grantsOf, type ActorContext } from "./pipeline.js";
 import type { MemberScope } from "./scope.js";
 
 /** A member as other contexts may show them (`describeMembers`). */
@@ -76,7 +76,7 @@ export async function assertActiveMember(
  */
 export async function memberActor(tx: Transaction, actor: Pick<ActorContext, "workspaceId">, membershipId: string): Promise<ActorContext | null> {
   const [row] = await tx
-    .select({ id: memberships.id, userId: memberships.userId, role: memberships.role })
+    .select({ id: memberships.id, userId: memberships.userId, role: memberships.role, customRoleId: memberships.customRoleId })
     .from(memberships)
     .where(
       and(
@@ -86,7 +86,10 @@ export async function memberActor(tx: Transaction, actor: Pick<ActorContext, "wo
       ),
     )
     .for("share");
-  return row ? { workspaceId: actor.workspaceId, membershipId: row.id, userId: row.userId, role: row.role as WorkspaceRole } : null;
+  if (!row) return null;
+  const found: ActorContext = { workspaceId: actor.workspaceId, membershipId: row.id, userId: row.userId, role: row.role as WorkspaceRole };
+  if (row.role === "CUSTOM") found.grants = await grantsOf(tx, actor.workspaceId, row.customRoleId);
+  return found;
 }
 
 /** `workspaceSettings`, read in the caller's unit of work. */

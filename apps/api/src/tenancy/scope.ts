@@ -1,5 +1,6 @@
 import { departments, teamMembers, teams, workspaceMemberships } from "@folio/database/schema/tenancy";
-import { and, asc, eq, inArray, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import type { GrantScope } from "@folio/contracts/tenancy";
+import { and, asc, eq, inArray, isNotNull, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { apiError, type Transaction } from "../platform/public.js";
 import { can, type Permission } from "./permissions.js";
@@ -83,12 +84,13 @@ export class MemberScope {
 const managed = alias(teamMembers, "managed");
 
 /**
- * The owners a member's role reaches. Owner and Admin: everything. Rep: their own records. Manager: their own plus every
- * member, in any status, of the teams where they hold the team-manager flag. Read inside the caller's unit of work,
- * which carries the workspace context, and never cached across requests, so a team change or a cleared flag applies
- * on the next request. One query on the `team_members_scope` index.
+ * The owners a member reaches through one permission. Owner and Admin: everything. Rep: their own records. Manager: their
+ * own plus every member, in any status, of the teams where they hold the team-manager flag. A custom role: what the
+ * grant's scope says (BR-TEN-034). Read inside the caller's unit of work, which carries the workspace context, and never
+ * cached across requests, so a team, department or grant change applies on the next request.
  */
-async function reach(tx: Transaction, actor: ActorContext): Promise<readonly string[] | null> {
+async function reach(tx: Transaction, actor: ActorContext, permission: Permission): Promise<readonly string[] | null> {
+  if (actor.role === "CUSTOM") return customReach(tx, actor, actor.grants?.get(permission));
   if (actor.role === "OWNER" || actor.role === "ADMIN") return null;
   if (actor.role !== "MANAGER") return [actor.membershipId];
   const teamIds = tx
@@ -108,6 +110,50 @@ async function reach(tx: Transaction, actor: ActorContext): Promise<readonly str
   return [actor.membershipId, ...rows.map((row) => row.membershipId)];
 }
 
+const mine = alias(teamMembers, "mine");
+const myTeams = alias(teams, "my_teams");
+
+/**
+ * A custom grant's reach (BR-TEN-034). `ALL`: everything. `TEAM`: the holder and every member, in any status, of each
+ * team the holder belongs to. `DEPARTMENT`: that, plus every member of every team in the departments of those teams.
+ * `OWN`, and a grant without a scope: the holder's own records only. No grant: nothing.
+ */
+async function customReach(tx: Transaction, actor: ActorContext, scope: GrantScope | null | undefined): Promise<readonly string[] | null> {
+  if (scope === undefined) return [];
+  if (scope === "ALL") return null;
+  if (scope !== "TEAM" && scope !== "DEPARTMENT") return [actor.membershipId];
+  const memberOf = tx
+    .select({ teamId: mine.teamId })
+    .from(mine)
+    .where(and(eq(mine.workspaceId, actor.workspaceId), eq(mine.membershipId, actor.membershipId)));
+  const teamIds =
+    scope === "TEAM"
+      ? memberOf
+      : tx
+          .select({ teamId: teams.id })
+          .from(teams)
+          .where(
+            and(
+              eq(teams.workspaceId, actor.workspaceId),
+              or(
+                inArray(teams.id, memberOf),
+                inArray(
+                  teams.departmentId,
+                  tx
+                    .select({ departmentId: myTeams.departmentId })
+                    .from(myTeams)
+                    .where(and(eq(myTeams.workspaceId, actor.workspaceId), isNotNull(myTeams.departmentId), inArray(myTeams.id, memberOf))),
+                ),
+              ),
+            ),
+          );
+  const rows = await tx
+    .selectDistinct({ membershipId: teamMembers.membershipId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.workspaceId, actor.workspaceId), inArray(teamMembers.teamId, teamIds)));
+  return [actor.membershipId, ...rows.map((row) => row.membershipId)];
+}
+
 /**
  * `recordScope`: the records the member may reach through `permission` (for example `deals.read` for a list,
  * `deals.update` for an edit). A permission the member does not hold reaches nothing, so a combined read (search, the
@@ -115,7 +161,7 @@ async function reach(tx: Transaction, actor: ActorContext): Promise<readonly str
  */
 export async function recordScope(tx: Transaction, actor: ActorContext, permission: Permission): Promise<RecordScope> {
   if (!can(actor, permission)) return RecordScope.of([]);
-  return RecordScope.of(await reach(tx, actor));
+  return RecordScope.of(await reach(tx, actor, permission));
 }
 
 /**
@@ -125,7 +171,7 @@ export async function recordScope(tx: Transaction, actor: ActorContext, permissi
  */
 export async function memberScope(tx: Transaction, actor: ActorContext, permission: Permission): Promise<MemberScope> {
   if (!can(actor, permission)) return MemberScope.of([], actor.membershipId);
-  return MemberScope.of(await reach(tx, actor), actor.membershipId);
+  return MemberScope.of(await reach(tx, actor, permission), actor.membershipId);
 }
 
 /**
@@ -174,7 +220,7 @@ export async function teamNames(tx: Transaction, workspaceId: string, ids: reado
 
 /**
  * The members of every team in the given departments, any status: what a `DEPARTMENT` scope reaches (BR-TEN-034).
- * Used by custom roles; built-in roles never reach through departments.
+ * Built-in roles never reach through departments.
  */
 export async function departmentMembers(tx: Transaction, workspaceId: string, departmentIds: readonly string[]): Promise<string[]> {
   if (departmentIds.length === 0) return [];

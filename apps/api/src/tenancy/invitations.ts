@@ -311,7 +311,8 @@ export class Invitations {
     if (existing) {
       await tx
         .update(memberships)
-        .set({ status: "ACTIVE", deactivatedAt: null, role: row.role, version: existing.version + 1 })
+        // Invitations carry built-in roles only (BR-TEN-035), so a returning holder of a custom role gives it up.
+        .set({ status: "ACTIVE", deactivatedAt: null, role: row.role, customRoleId: null, version: existing.version + 1 })
         .where(eq(memberships.id, existing.id));
       id = existing.id;
       // BR-TEN-017: team-manager flags kept through deactivation (BR-TEN-018) survive only for a Manager.

@@ -9,12 +9,12 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { WorkspaceRole } from "@folio/contracts/tenancy";
-import { workspaceMemberships as memberships, workspaces } from "@folio/database/schema/tenancy";
+import { customRoleGrants, workspaceMemberships as memberships, workspaces } from "@folio/database/schema/tenancy";
 import { and, eq } from "drizzle-orm";
 import type { Request } from "express";
 import { RequestAuthentication } from "../auth/public.js";
 import { Database, apiError, describeRequest, notFound, type Transaction } from "../platform/public.js";
-import { can, type Permission } from "./permissions.js";
+import { can, type Grants, type Permission } from "./permissions.js";
 
 /** The resolved caller of a workspace request. Never taken from the client. */
 export interface ActorContext {
@@ -22,6 +22,21 @@ export interface ActorContext {
   membershipId: string;
   userId: string;
   role: WorkspaceRole;
+  /** Present for a `CUSTOM` role: its grants as of this transaction. Without them a custom role holds nothing. */
+  grants?: Grants | undefined;
+}
+
+/**
+ * A custom role's grants, read in the caller's unit of work so an edit applies on the holder's next request
+ * (BR-TEN-036). Undefined for a built-in role.
+ */
+export async function grantsOf(tx: Transaction, workspaceId: string, customRoleId: string | null): Promise<Grants | undefined> {
+  if (!customRoleId) return undefined;
+  const rows = await tx
+    .select({ permission: customRoleGrants.permission, scope: customRoleGrants.scope })
+    .from(customRoleGrants)
+    .where(and(eq(customRoleGrants.workspaceId, workspaceId), eq(customRoleGrants.roleId, customRoleId)));
+  return new Map(rows.map((row) => [row.permission, row.scope]));
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,7 +51,7 @@ const SAFE = new Set(["GET", "HEAD"]);
  */
 export async function resolveActor(tx: Transaction, userId: string, workspaceId: string): Promise<ActorContext> {
   const [row] = await tx
-    .select({ membershipId: memberships.id, role: memberships.role })
+    .select({ membershipId: memberships.id, role: memberships.role, customRoleId: memberships.customRoleId })
     .from(memberships)
     .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
     .where(
@@ -48,7 +63,9 @@ export async function resolveActor(tx: Transaction, userId: string, workspaceId:
       ),
     );
   if (!row) throw notFound();
-  return { workspaceId, userId, membershipId: row.membershipId, role: row.role as WorkspaceRole };
+  const actor: ActorContext = { workspaceId, userId, membershipId: row.membershipId, role: row.role as WorkspaceRole };
+  if (row.role === "CUSTOM") actor.grants = await grantsOf(tx, workspaceId, row.customRoleId);
+  return actor;
 }
 
 /**

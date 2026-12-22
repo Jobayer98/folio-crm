@@ -1,4 +1,13 @@
-import type { WorkspaceRole } from "@folio/contracts/tenancy";
+import type { GrantScope, WorkspaceRole } from "@folio/contracts/tenancy";
+
+/** A custom role's grants, read with the actor in the request's own transaction and never cached (BR-TEN-035). */
+export type Grants = ReadonlyMap<string, GrantScope | null>;
+
+/** Who holds what: a built-in role, or a custom role with its grants. */
+export interface RoleHolder {
+  role: WorkspaceRole;
+  grants?: Grants | undefined;
+}
 
 const ALL = ["OWNER", "ADMIN", "MANAGER", "REP"] as const;
 const OWNER_ADMIN = ["OWNER", "ADMIN"] as const;
@@ -23,6 +32,8 @@ const matrix = {
   "teams.read": ALL,
   "teams.manage": OWNER_ADMIN,
   "departments.manage": OWNER_ADMIN,
+  // BR-TEN-035: an Admin only within their own grants (enforced by the roles service).
+  "roles.manage": OWNER_ADMIN,
   "audit.read": OWNER_ADMIN,
   // BR-TEN-039: a Manager only between members of the teams they manage (enforced by the reassignment).
   "members.reassign": NOT_REP,
@@ -79,7 +90,10 @@ export type Permission = keyof typeof matrix;
 /** Every permission in the table, for the catalogue check. */
 export const permissions = Object.keys(matrix) as Permission[];
 
-/** Deny by default: an unknown permission or role is never granted (BR-TEN-030). Tenancy-internal: others ask `can`. */
+/**
+ * Deny by default: an unknown permission or role is never granted (BR-TEN-030); `CUSTOM` holds nothing by its name.
+ * Tenancy-internal: others ask `can`.
+ */
 export function roleCan(role: WorkspaceRole, permission: Permission): boolean {
   if (!Object.hasOwn(matrix, permission)) return false;
   return (matrix[permission] as readonly WorkspaceRole[]).includes(role);
@@ -89,12 +103,13 @@ export function roleCan(role: WorkspaceRole, permission: Permission): boolean {
  * Whether the member holds the permission. Takes the member, not a role name, so the rule of who holds what lives
  * here alone (BR-TEN-038).
  */
-export function can(member: { role: WorkspaceRole }, permission: Permission): boolean {
+export function can(member: RoleHolder, permission: Permission): boolean {
+  if (member.role === "CUSTOM") return Object.hasOwn(matrix, permission) && (member.grants?.has(permission) ?? false);
   return roleCan(member.role, permission);
 }
 
 /** Every permission the member holds. */
-export function permissionsOf(member: { role: WorkspaceRole }): Permission[] {
+export function permissionsOf(member: RoleHolder): Permission[] {
   return permissions.filter((permission) => can(member, permission));
 }
 
@@ -102,6 +117,6 @@ export function permissionsOf(member: { role: WorkspaceRole }): Permission[] {
  * Owners and Admins: the workspace's administrators, who see every job and unassigned work. Anything else, including
  * a role added later, is not.
  */
-export function isAdministrator(member: { role: WorkspaceRole }): boolean {
+export function isAdministrator(member: RoleHolder): boolean {
   return member.role === "OWNER" || member.role === "ADMIN";
 }

@@ -1,8 +1,12 @@
 import { ApiProperty, ApiPropertyOptional, type ApiPropertyOptions } from "@nestjs/swagger";
 import {
+  builtInRoles,
+  grantScopes,
   invitationRoles,
   membershipStatuses,
   workspaceRoles,
+  type BuiltInRole,
+  type GrantScope,
   type InvitationRole,
   type MembershipStatus,
   type WorkspaceRole,
@@ -79,6 +83,8 @@ export class Member {
   @ApiProperty({ type: String, maxLength: 200 }) name!: string;
   @ApiPropertyOptional({ type: String, format: "email", maxLength: 254 }) email?: string;
   @ApiProperty(role) role!: WorkspaceRole;
+  @ApiProperty({ type: String, format: "uuid", nullable: true, description: "Set exactly when role is CUSTOM." }) customRoleId!: string | null;
+  @ApiProperty({ type: String, maxLength: 40, nullable: true }) customRoleName!: string | null;
   @ApiProperty(membershipStatus) status!: (typeof membershipStatuses)[number];
   @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
   @ApiProperty({ type: String, format: "date-time" }) joinedAt!: string;
@@ -93,6 +99,7 @@ export class MemberResponse {
 export class UpdateMembershipInput {
   @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) expectedVersion!: number;
   @ApiPropertyOptional(role) role?: WorkspaceRole;
+  @ApiPropertyOptional({ type: String, format: "uuid", description: "Exactly when role is CUSTOM." }) customRoleId?: string;
   @ApiPropertyOptional({ type: String, enum: ["DEACTIVATED"] }) status?: "DEACTIVATED";
 }
 
@@ -262,4 +269,44 @@ export class ReassignmentResponse {
 export class ReassignmentListResponse {
   @ApiProperty({ type: [ReassignmentJob] }) data!: ReassignmentJob[];
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+
+const grantScope = { type: String, enum: [...grantScopes, null], nullable: true } as const;
+const roleGrants: ApiPropertyOptions = { type: () => [RoleGrant], minItems: 1, maxItems: 100 };
+export class RoleGrant {
+  @ApiProperty({ type: String, pattern: "^[a-z]+([.][a-z]+)+$", maxLength: 60 }) permission!: string;
+  @ApiProperty({ ...grantScope, description: "Set for record permissions only (BR-TEN-035)." }) scope!: GrantScope | null;
+}
+export class CustomRole {
+  @ApiProperty(uuidString) roleId!: string;
+  @ApiProperty({ type: String, maxLength: 40 }) name!: string;
+  @ApiProperty({ type: String, maxLength: 200, nullable: true }) description!: string | null;
+  @ApiProperty({ type: [RoleGrant] }) grants!: RoleGrant[];
+  @ApiProperty({ type: "integer", minimum: 0, description: "Active members holding the role." }) holderCount!: number;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty(instantString) createdAt!: string;
+  @ApiProperty(instantString) updatedAt!: string;
+}
+export class BuiltInRoleView {
+  @ApiProperty({ enum: builtInRoles, enumName: "BuiltInRole" }) role!: BuiltInRole;
+  @ApiProperty({ type: [String] }) permissions!: string[];
+  @ApiProperty({ type: "integer", minimum: 0 }) holderCount!: number;
+}
+export class RoleResponse {
+  @ApiProperty({ type: CustomRole }) data!: CustomRole;
+}
+export class RoleListResponse {
+  @ApiProperty({ type: [CustomRole] }) data!: CustomRole[];
+  @ApiProperty({ type: [BuiltInRoleView], description: "The built-in roles, read-only." }) builtIn!: BuiltInRoleView[];
+}
+export class CreateRoleInput {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 40 }) name!: string;
+  @ApiPropertyOptional({ type: String, maxLength: 200, nullable: true }) description?: string | null;
+  @ApiProperty(roleGrants) grants!: RoleGrant[];
+}
+export class UpdateRoleInput {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) expectedVersion!: number;
+  @ApiPropertyOptional({ type: String, minLength: 1, maxLength: 40 }) name?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 200, nullable: true }) description?: string | null;
+  @ApiPropertyOptional(roleGrants) grants?: RoleGrant[];
 }

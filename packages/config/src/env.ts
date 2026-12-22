@@ -202,6 +202,13 @@ export function readMergeUndoHours(env: Environment) {
   return integer(env, "MERGE_UNDO_HOURS", 720, 24);
 }
 
+/**
+ * Custom roles a workspace may define (Tenancy BR-TEN-035). The default is the specification's proposal, provisional until
+ * the owner sets it.
+ */
+export function readCustomRolesMax(env: Environment) {
+  return integer(env, "CUSTOM_ROLES_MAX", 200, 20);
+}
 /** Interface the API binds to: loopback by default; `0.0.0.0` inside a container behind the HTTPS proxy. */
 export function readApiHost(env: Environment) {
   const host = env.API_HOST ?? "127.0.0.1";
