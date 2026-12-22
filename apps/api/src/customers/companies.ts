@@ -256,51 +256,59 @@ export class Companies {
   }
 
   async create(actor: ActorContext, input: CreateCompanyInput) {
-    const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const caller = await currentCaller(tx, actor);
-      // BR-CFG-013: a stage from the workspace's list, active for a new value.
-      await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
-      const fieldSet = await customFieldSet(tx, actor.workspaceId, "COMPANY");
-      const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: true });
-      const newTags = (input.tagIds ?? []).map((id) => id.toLowerCase());
-      await assertTags(tx, actor.workspaceId, newTags);
-      const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
-      const owner = await chooseOwner(
-        tx,
-        caller,
-        input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
-        false,
-        "company",
-      );
-      const [created] = (await tx
-        .insert(companies)
-        .values({
-          workspaceId: actor.workspaceId,
-          name: input.name,
-          domain: input.domain ?? null,
-          website: input.website ?? null,
-          industry: input.industry ?? null,
-          phone: phone === undefined ? null : phone,
-          address: input.address ?? null,
-          lifecycleStage: input.lifecycleStage ?? null,
-          customValues: custom.stored,
-          tagIds: newTags,
-          ownerMembershipId: owner,
-        })
-        .returning(columns)) as CompanyRow[];
-      if (!created) throw new Error("Insert returned no row.");
-      const changes: Record<string, unknown> = { name: created.name, ownerMembershipId: created.ownerMembershipId };
-      for (const field of ["domain", "website", "industry", "phone", "lifecycleStage"] as const) {
-        if (created[field] !== null) changes[field] = created[field];
-      }
-      if (created.address !== null) changes.address = { changed: true };
-      // Keys only, never values (TM-105).
-      if (custom.changed.length) changes.customFields = custom.changed;
-      if (newTags.length) changes.tagIds = newTags;
-      await append(tx, member(caller), { action: "company.created", entityType: "company", entityId: created.id, changes });
-      return created;
-    });
+    const row = await this.database.run({ workspaceId: actor.workspaceId }, (tx) => this.createIn(tx, actor, input));
     return { data: (await this.views(actor, [row]))[0] };
+  }
+
+  /**
+   * `createCompany`'s rules and audit in the caller's transaction, which must carry the workspace's context. An import
+   * passes its job ID, kept on the company and in the audit entry (Data transfer BR-DAT-009).
+   */
+  async createIn(tx: Transaction, actor: ActorContext, input: CreateCompanyInput, importJobId?: string): Promise<CompanyRow> {
+    const caller = await currentCaller(tx, actor);
+    // BR-CFG-013: a stage from the workspace's list, active for a new value.
+    await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
+    const fieldSet = await customFieldSet(tx, actor.workspaceId, "COMPANY");
+    const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: true });
+    const newTags = (input.tagIds ?? []).map((id) => id.toLowerCase());
+    await assertTags(tx, actor.workspaceId, newTags);
+    const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
+    const owner = await chooseOwner(
+      tx,
+      caller,
+      input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
+      false,
+      "company",
+    );
+    const [created] = (await tx
+      .insert(companies)
+      .values({
+        workspaceId: actor.workspaceId,
+        name: input.name,
+        domain: input.domain ?? null,
+        website: input.website ?? null,
+        industry: input.industry ?? null,
+        phone: phone === undefined ? null : phone,
+        address: input.address ?? null,
+        lifecycleStage: input.lifecycleStage ?? null,
+        customValues: custom.stored,
+        tagIds: newTags,
+        ownerMembershipId: owner,
+        importJobId: importJobId ?? null,
+      })
+      .returning(columns)) as CompanyRow[];
+    if (!created) throw new Error("Insert returned no row.");
+    const changes: Record<string, unknown> = { name: created.name, ownerMembershipId: created.ownerMembershipId };
+    for (const field of ["domain", "website", "industry", "phone", "lifecycleStage"] as const) {
+      if (created[field] !== null) changes[field] = created[field];
+    }
+    if (created.address !== null) changes.address = { changed: true };
+    // Keys only, never values (TM-105).
+    if (custom.changed.length) changes.customFields = custom.changed;
+    if (newTags.length) changes.tagIds = newTags;
+    if (importJobId) changes.importJobId = importJobId;
+    await append(tx, member(caller), { action: "company.created", entityType: "company", entityId: created.id, changes });
+    return created;
   }
 
   async update(actor: ActorContext, companyId: string, input: UpdateCompanyInput) {

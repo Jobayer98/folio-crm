@@ -233,3 +233,202 @@ cancelImport:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+validateImport:
+  post:
+    tags: [data-transfer]
+    operationId: validateImport
+    summary: "Check every row without creating anything"
+    description: >-
+      The import's creator starts the dry run of a MAPPED import (BR-DAT-008); it runs in the background in batches of
+      200, one batch per workspace at a time. Every row gets a verdict, READY, DUPLICATE (an existing record or an
+      earlier row of the file) or ERROR with a code, a field and a sentence; nothing is created. Poll getImport for
+      processedCount and the VALIDATED status. Another state is 409 INVALID_TRANSITION; a stale expectedVersion is 409
+      VERSION_CONFLICT; another member who may read the import gets 403. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ImportJobId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ImportVersionInput"}
+    responses:
+      "202":
+        description: The import job, VALIDATING.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ImportJobResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+commitImport:
+  post:
+    tags: [data-transfer]
+    operationId: commitImport
+    summary: "Create the ready rows, or resume a failed import"
+    description: >-
+      The import's creator commits a VALIDATED import, or resumes a FAILED one (BR-DAT-009). In the background, each
+      READY row is created as the importer through its owner's rules, checked again, and audited with the import's ID;
+      a row refused now becomes ERROR and the batch goes on; a duplicate found now is SKIPPED. A row is never created
+      twice, so resuming continues where the import stopped. A deactivated importer stops it as FAILED with
+      IMPORTER_INACTIVE. A validated import without READY rows is 409 NOTHING_TO_IMPORT; another state is 409
+      INVALID_TRANSITION; a stale expectedVersion is 409 VERSION_CONFLICT. Audited as import.committed or import.failed.
+      Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ImportJobId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ImportVersionInput"}
+    responses:
+      "202":
+        description: The import job, COMMITTING.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ImportJobResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+importRows:
+  get:
+    tags: [data-transfer]
+    operationId: listImportRows
+    summary: "List an import's rows in file order, with verdicts and results"
+    description: >-
+      Workspace-scoped read for data.import, by the import's creator or an Owner or Admin; anyone else gets 404. Rows in
+      file order, optionally only one verdict or result, with the cells until they are purged 7 days after the import
+      ended, the codes, warnings (COMPANY_NOT_FOUND, COMPANY_AMBIGUOUS), the matching or created record and a reason.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ImportJobId"
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 200}
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 1024}
+      - name: result
+        in: query
+        required: false
+        schema: {type: string, enum: [CREATED, SKIPPED, ERROR]}
+      - name: verdict
+        in: query
+        required: false
+        schema: {type: string, enum: [READY, DUPLICATE, ERROR]}
+    responses:
+      "200":
+        description: A page of rows.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ImportRowListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+importIssues:
+  get:
+    tags: [data-transfer]
+    operationId: downloadImportIssues
+    summary: "Download the rows not imported, with their reasons, as CSV"
+    description: >-
+      Workspace-scoped read for data.import, by the import's creator or an Owner or Admin; anyone else gets 404. Every
+      row that was not or will not be created, with its row number, its original cells and the reason. UTF-8 with a
+      byte-order mark, comma-delimited; cells that a spreadsheet would run as a formula start with a single quote. After
+      the cells are purged it is 410 CELLS_PURGED.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ImportJobId"
+    responses:
+      "200":
+        description: "UTF-8 CSV with a byte-order mark: Row, the file's columns, Reason."
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Content-Disposition:
+            schema: {type: string}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          text/csv:
+            schema: {type: string}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "410":
+        $ref: "../../shared/responses.yaml#/ApiGone"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

@@ -76,7 +76,7 @@ ImportSummary:
     finishedAt: {type: string, format: date-time, nullable: true}
 ImportJobView:
   type: object
-  required: [id, entity, fileName, status, rowCount, readyCount, duplicateCount, errorCount, createdCount, failureCode, createdBy, version, createdAt, updatedAt, finishedAt, headers, sampleRows, fields, groups, suggestedMapping, mapping, cellsPurgedAt]
+  required: [id, entity, fileName, status, rowCount, readyCount, duplicateCount, errorCount, createdCount, failureCode, createdBy, version, createdAt, updatedAt, finishedAt, headers, sampleRows, fields, groups, suggestedMapping, mapping, cellsPurgedAt, processedCount]
   properties:
     id: {type: string, format: uuid}
     entity: {$ref: "#/ImportEntity"}
@@ -128,6 +128,7 @@ ImportJobView:
         defaultOwnerMembershipId: {type: string, format: uuid, nullable: true}
         createMissingCompanies: {type: boolean}
     cellsPurgedAt: {type: string, format: date-time, nullable: true}
+    processedCount: {type: integer, minimum: 0, maximum: 10000, description: "Rows done in the current step, while validating or committing; 0 otherwise."}
 ImportJobResponse:
   type: object
   required: [data]
@@ -166,3 +167,33 @@ ImportVersionInput:
   required: [expectedVersion]
   properties:
     expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+ImportRowView:
+  type: object
+  required: [rowNo, cells, verdict, result, errorCode, errorField, errorMessage, warnings, duplicateOfId, targetId, reason]
+  properties:
+    rowNo: {type: integer, minimum: 1, maximum: 10000}
+    cells:
+      type: array
+      nullable: true
+      maxItems: 100
+      items: {type: string, maxLength: 10000}
+      description: "The row's cells; null once purged, 7 days after the job ended."
+    verdict: {type: string, enum: [READY, DUPLICATE, ERROR], nullable: true}
+    result: {type: string, enum: [CREATED, SKIPPED, ERROR], nullable: true}
+    errorCode: {type: string, nullable: true}
+    errorField: {type: string, nullable: true}
+    errorMessage: {type: string, nullable: true, maxLength: 500}
+    warnings:
+      type: array
+      items: {type: string}
+    duplicateOfId: {type: string, format: uuid, nullable: true, description: "The existing record a duplicate matches, when the caller may see it."}
+    targetId: {type: string, format: uuid, nullable: true, description: "The record the row created."}
+    reason: {type: string, nullable: true, description: "Why the row is not imported, for people."}
+ImportRowListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/ImportRowView"}
+    nextCursor: {type: string, nullable: true}

@@ -124,6 +124,26 @@ export class MemberDirectory {
     @Inject(IdentityDirectory) private readonly identity: IdentityDirectory,
   ) {}
 
+  /**
+   * `activeMembersByEmail`: the active memberships of the actor's workspace whose accounts use these emails, keyed by
+   * the lowercase email. Emails of no account, or of no active member, are absent. For an import's Owner column.
+   */
+  async activeMembersByEmail(actor: Pick<ActorContext, "workspaceId">, emails: readonly string[]): Promise<Map<string, string>> {
+    const found = new Map<string, string>();
+    for (const email of new Set(emails.map((value) => value.trim().toLowerCase()).filter(Boolean))) {
+      const userId = await this.identity.findUserByEmail(email);
+      if (!userId) continue;
+      const [row] = await this.database.run({ workspaceId: actor.workspaceId }, (tx) =>
+        tx
+          .select({ id: memberships.id })
+          .from(memberships)
+          .where(and(eq(memberships.workspaceId, actor.workspaceId), eq(memberships.userId, userId), eq(memberships.status, "ACTIVE"))),
+      );
+      if (row) found.set(email, row.id);
+    }
+    return found;
+  }
+
   async describeMembers(actor: ActorContext, membershipIds: readonly string[]): Promise<Map<string, MemberSummary>> {
     const ids = [...new Set(membershipIds)];
     if (ids.length === 0) return new Map();

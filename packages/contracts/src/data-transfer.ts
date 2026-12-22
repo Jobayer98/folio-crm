@@ -53,3 +53,19 @@ export function importNameKey(value: string): string {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }
+
+export const importVerdicts = ["READY", "DUPLICATE", "ERROR"] as const;
+export const importResults = ["CREATED", "SKIPPED", "ERROR"] as const;
+
+export const listImportRowsQuery = z.strictObject({
+  verdict: z.enum(importVerdicts).optional(),
+  result: z.enum(importResults).optional(),
+  cursor: z.string().min(1).max(1024).optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9][0-9]{0,2}$/, "Use a whole number from 1 to 200.")
+    .transform(Number)
+    .refine((value) => value <= 200, "Use a whole number from 1 to 200.")
+    .optional(),
+});
+export type ListImportRowsQuery = z.infer<typeof listImportRowsQuery>;

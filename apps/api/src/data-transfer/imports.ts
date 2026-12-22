@@ -1,24 +1,27 @@
 import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { importLimits, importNameKey, type ImportEntity, type ImportStatus, type SaveImportMappingInput } from "@folio/contracts/data-transfer";
+import { importLimits, importNameKey, type ImportEntity, type ImportStatus, type ListImportRowsQuery, type SaveImportMappingInput } from "@folio/contracts/data-transfer";
 import { importJobs, importRows, type ImportMapping } from "@folio/database/schema/data-transfer";
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import {
   Database,
   ImportParticipants,
   Participants,
   apiError,
+  failureCode,
   idempotent,
+  log,
   notFound,
   type ImportField,
   type ImportGroup,
   type Transaction,
 } from "../platform/public.js";
 import { MemberDirectory, isActiveMember, resolveActor, type ActorContext } from "../tenancy/public.js";
-import { CsvProblem, parseCsv } from "./csv.js";
+import { CsvProblem, parseCsv, toCsv } from "./csv.js";
 import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
-import type { ImportJobView, ImportListResponse, ImportMappingView, ImportSummary } from "./types.js";
+import { ImportRunner } from "./process.js";
+import type { ImportJobView, ImportListResponse, ImportMappingView, ImportRowListResponse, ImportSummary } from "./types.js";
 import type { Upload } from "./upload.js";
 
 type JobRow = typeof importJobs.$inferSelect;
@@ -77,6 +80,7 @@ export class Imports {
     @Inject(Database) private readonly database: Database,
     @Inject(Participants) private readonly participants: Participants,
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
+    @Inject(ImportRunner) private readonly runner: ImportRunner,
   ) {}
 
   /**
@@ -234,6 +238,107 @@ export class Imports {
     return this.get(actor, jobId);
   }
 
+  /**
+   * `validateImport` (BR-DAT-008): the creator starts the dry run of a `MAPPED` job; it runs in the worker. A job that
+   * could not be queued is queued again by the recovery task.
+   */
+  async validate(actor: ActorContext, jobId: string, expectedVersion: number): Promise<ImportJobView> {
+    return this.advance(actor, jobId, expectedVersion, ["MAPPED"], "VALIDATING");
+  }
+
+  /** `commitImport` (BR-DAT-009): the creator commits a `VALIDATED` job, or resumes a `FAILED` one. */
+  async commit(actor: ActorContext, jobId: string, expectedVersion: number): Promise<ImportJobView> {
+    return this.advance(actor, jobId, expectedVersion, ["VALIDATED", "FAILED"], "COMMITTING");
+  }
+
+  private async advance(actor: ActorContext, jobId: string, version: number, from: readonly ImportStatus[], to: "VALIDATING" | "COMMITTING") {
+    const job = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await member(tx, actor);
+      const current = await this.editable(tx, caller, jobId, version, from);
+      if (to === "COMMITTING" && current.status === "VALIDATED" && current.readyCount === 0) {
+        throw apiError(409, "NOTHING_TO_IMPORT", "No row is ready to import. Fix the file and upload it again.");
+      }
+      const [next] = await tx
+        .update(importJobs)
+        .set({ status: to, failureCode: null, version: current.version + 1, updatedAt: sql`statement_timestamp()` })
+        .where(and(eq(importJobs.workspaceId, caller.workspaceId), eq(importJobs.id, current.id)))
+        .returning();
+      if (!next) throw new Error("The import was not updated.");
+      return next;
+    });
+    try {
+      await this.runner.schedule(job);
+    } catch (error) {
+      // The job stays in its new state; recovery queues it again within minutes.
+      log.error("Import step could not be queued.", { errorCode: failureCode(error) });
+    }
+    return this.get(actor, jobId);
+  }
+
+  /** `listImportRows`: staged rows in file order with their verdicts and results, cells until they are purged. */
+  async rows(actor: ActorContext, jobId: string, query: ListImportRowsQuery): Promise<ImportRowListResponse> {
+    const limit = query.limit ?? 50;
+    const filter = `${jobId}|${query.verdict ?? ""}|${query.result ?? ""}`;
+    const after = query.cursor ? rowCursor(query.cursor, actor.workspaceId, filter) : 0;
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await member(tx, actor);
+      const job = await visible(tx, caller, jobId);
+      const conditions: SQL[] = [eq(importRows.workspaceId, job.workspaceId), eq(importRows.jobId, job.id), gt(importRows.rowNo, after)];
+      if (query.verdict) conditions.push(eq(importRows.verdict, query.verdict));
+      if (query.result) conditions.push(eq(importRows.result, query.result));
+      const rows = await tx.select().from(importRows).where(and(...conditions)).orderBy(asc(importRows.rowNo)).limit(limit + 1);
+      const page = rows.slice(0, limit);
+      const labels = new Map((await this.describe(tx, job.workspaceId, job.entity)).fields.map((field) => [field.key, field.label]));
+      const last = page.at(-1);
+      return {
+        data: page.map((row) => ({
+          rowNo: row.rowNo,
+          cells: row.cells,
+          verdict: row.verdict,
+          result: row.result,
+          errorCode: row.errorCode,
+          errorField: row.errorField,
+          errorMessage: row.errorMessage,
+          warnings: row.warnings,
+          duplicateOfId: row.duplicateOfId,
+          targetId: row.targetId,
+          reason: row.verdict === "READY" && row.result !== "ERROR" && row.result !== "SKIPPED" ? null : row.verdict || row.result ? reasonOf(row, labels) : null,
+        })),
+        nextCursor: rows.length > limit && last ? Buffer.from(JSON.stringify({ w: actor.workspaceId, s: filter, r: last.rowNo })).toString("base64url") : null,
+      };
+    });
+  }
+
+  /**
+   * `downloadImportIssues` (BR-DAT-010): every row not created, with its original cells and the reason, as CSV. 410
+   * `CELLS_PURGED` once the cells are gone.
+   */
+  async issues(actor: ActorContext, jobId: string): Promise<{ fileName: string; body: string }> {
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const caller = await member(tx, actor);
+      const job = await visible(tx, caller, jobId);
+      if (job.cellsPurgedAt) throw apiError(410, "CELLS_PURGED", "The rows of this import were deleted 7 days after it ended.");
+      const rows = await tx
+        .select()
+        .from(importRows)
+        .where(
+          and(
+            eq(importRows.workspaceId, job.workspaceId),
+            eq(importRows.jobId, job.id),
+            or(and(isNull(importRows.result), inArray(importRows.verdict, ["DUPLICATE", "ERROR"])), inArray(importRows.result, ["SKIPPED", "ERROR"])),
+          ),
+        )
+        .orderBy(asc(importRows.rowNo));
+      const labels = new Map((await this.describe(tx, job.workspaceId, job.entity)).fields.map((field) => [field.key, field.label]));
+      const body = toCsv([
+        ["Row", ...job.headers, "Reason"],
+        ...rows.map((row) => [String(row.rowNo), ...job.headers.map((_, index) => row.cells?.[index] ?? ""), reasonOf(row, labels)]),
+      ]);
+      const base = job.fileName.replace(/\.csv$/i, "");
+      return { fileName: `${base}-issues.csv`, body };
+    });
+  }
+
   /** The job, locked, when the caller created it and it is at `version` in one of `states`. */
   private async editable(tx: Transaction, caller: ActorContext, jobId: string, version: number, states: readonly ImportStatus[]) {
     const job = await lockVisible(tx, caller, jobId);
@@ -270,6 +375,7 @@ export class Imports {
       suggestedMapping: mappingView(suggestMapping(job.headers, fields)),
       mapping: job.mapping ? mappingView(job.mapping) : null,
       cellsPurgedAt: job.cellsPurgedAt?.toISOString() ?? null,
+      processedCount: await processed(tx, job),
     };
   }
 }
@@ -309,6 +415,48 @@ export function checkMapping(
   if (Object.keys(missing).length > 0) throw apiError(400, "MAPPING_INCOMPLETE", "Map the required fields before you continue.", missing);
   const columns = [...input.columns].sort((a, b) => a.index - b.index).map(({ index, field }) => ({ index, field }));
   return { columns, createMissingCompanies: input.createMissingCompanies ?? false };
+}
+
+/** Rows done in the job's current step: verdicts while validating, results while committing (the job's progress). */
+async function processed(tx: Transaction, job: JobRow) {
+  if (job.status !== "VALIDATING" && job.status !== "COMMITTING") return 0;
+  const done = job.status === "VALIDATING" ? sql`${importRows.verdict} is not null` : sql`${importRows.result} is not null`;
+  const [row] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(importRows)
+    .where(and(eq(importRows.workspaceId, job.workspaceId), eq(importRows.jobId, job.id), done));
+  return row?.count ?? 0;
+}
+
+const codeReasons: Record<string, string> = {
+  DUPLICATE: "Already in Folio",
+  OWNER_NOT_ALLOWED: "The owner is not an active member you can assign",
+  EMAIL_IN_USE: "Another active contact already uses this email address.",
+  CELLS_PURGED: "The row's cells were deleted.",
+};
+
+/** The sentence a row not created shows in the issues file and on the review step. */
+function reasonOf(row: typeof importRows.$inferSelect, labels: ReadonlyMap<string, string>) {
+  const field = row.errorField ? (labels.get(row.errorField) ?? row.errorField) : null;
+  if (row.errorMessage) return field ? `${field}: ${row.errorMessage}` : row.errorMessage;
+  const reason = codeReasons[row.errorCode ?? ""] ?? "This row could not be imported.";
+  return row.errorCode === "DUPLICATE" && field ? `${reason} (same ${field.toLowerCase()}).` : reason;
+}
+
+/** The position after the last row of a page, bound to the workspace and the list's filter. */
+function rowCursor(value: string, workspaceId: string, filter: string): number {
+  const invalidCursor = () => apiError(400, "INVALID_INPUT", "Invalid cursor.", { cursor: "Start again from the first page." });
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+  } catch {
+    throw invalidCursor();
+  }
+  const cursor = parsed as { w?: unknown; s?: unknown; r?: unknown } | null;
+  if (!cursor || cursor.w !== workspaceId || cursor.s !== filter || typeof cursor.r !== "number" || !Number.isInteger(cursor.r) || cursor.r < 1 || cursor.r > 10000) {
+    throw invalidCursor();
+  }
+  return cursor.r;
 }
 
 function seesAll(caller: ActorContext) {

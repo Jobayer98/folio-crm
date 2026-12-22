@@ -282,6 +282,14 @@ paths:
     $ref: "./modules/data-transfer/paths.yaml#/importMapping"
   "/api/v1/workspaces/{workspaceId}/imports/{jobId}/cancel":
     $ref: "./modules/data-transfer/paths.yaml#/cancelImport"
+  "/api/v1/workspaces/{workspaceId}/imports/{jobId}/validate":
+    $ref: "./modules/data-transfer/paths.yaml#/validateImport"
+  "/api/v1/workspaces/{workspaceId}/imports/{jobId}/commit":
+    $ref: "./modules/data-transfer/paths.yaml#/commitImport"
+  "/api/v1/workspaces/{workspaceId}/imports/{jobId}/rows":
+    $ref: "./modules/data-transfer/paths.yaml#/importRows"
+  "/api/v1/workspaces/{workspaceId}/imports/{jobId}/issues.csv":
+    $ref: "./modules/data-transfer/paths.yaml#/importIssues"
 components:
   schemas:
     ErrorDetail:
@@ -490,6 +498,8 @@ components:
       $ref: "./shared/responses.yaml#/ApiNotFound"
     ApiConflict:
       $ref: "./shared/responses.yaml#/ApiConflict"
+    ApiGone:
+      $ref: "./shared/responses.yaml#/ApiGone"
     ApiPayloadTooLarge:
       $ref: "./shared/responses.yaml#/ApiPayloadTooLarge"
     ApiRateLimited:

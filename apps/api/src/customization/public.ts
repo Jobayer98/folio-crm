@@ -3,6 +3,7 @@
 export { OptionDefaultReferences, assertOption, isActiveOption, type OptionDefaultReference } from "./option-sets.js";
 export { customFieldSet, readCustomValues, writeCustomValues, type CustomFieldSet } from "./custom-values.js";
 export { customDescriptors, importableCustomFields, pickListChoices } from "./descriptors.js";
+export { importTextReader, type ImportTextReader } from "./import-text.js";
 export { TagUsages, assertTags, tagDescriptor, type TagUsage } from "./tags.js";
 export { SavedViews, ViewEntities, withView, type ViewEntity } from "./views.js";
 export { AppliedView, customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "./types.js";

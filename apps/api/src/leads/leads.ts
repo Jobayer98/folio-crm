@@ -315,48 +315,56 @@ export class Leads {
   }
 
   async create(actor: ActorContext, input: CreateLeadInput) {
-    const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const caller = await this.caller(tx, actor);
-      // BR-CFG-014: a source from the workspace's list, active for a new value.
-      await assertOption(tx, actor.workspaceId, "LEAD_SOURCE", input.source, "source");
-      const fieldSet = await customFieldSet(tx, actor.workspaceId, "LEAD");
-      const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: true });
-      const newTags = (input.tagIds ?? []).map((id) => id.toLowerCase());
-      await assertTags(tx, actor.workspaceId, newTags);
-      const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
-      const owner = await this.chooseOwner(
-        tx,
-        caller,
-        input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
-        false,
-      );
-      const [created] = (await tx
-        .insert(leads)
-        .values({
-          workspaceId: actor.workspaceId,
-          firstName: input.firstName ?? null,
-          lastName: input.lastName ?? null,
-          companyName: input.companyName ?? null,
-          email: input.email ?? null,
-          phone: phone ?? null,
-          source: input.source ?? null,
-          customValues: custom.stored,
-          tagIds: newTags,
-          ownerMembershipId: owner,
-        })
-        .returning(columns)) as LeadRow[];
-      if (!created) throw new Error("Insert returned no row.");
-      const changes: Record<string, unknown> = { status: created.status, ownerMembershipId: created.ownerMembershipId };
-      for (const field of EDITABLE) {
-        if (created[field] !== null) changes[field] = created[field];
-      }
-      // Keys only, never values (TM-105).
-      if (custom.changed.length) changes.customFields = custom.changed;
-      if (newTags.length) changes.tagIds = newTags;
-      await append(tx, member(caller), { action: "lead.created", entityType: "lead", entityId: created.id, changes });
-      return created;
-    });
+    const row = await this.database.run({ workspaceId: actor.workspaceId }, (tx) => this.createIn(tx, actor, input));
     return { data: (await this.views(actor, [row]))[0] };
+  }
+
+  /**
+   * `createLead`'s rules and audit in the caller's transaction, which must carry the workspace's context. An import
+   * passes its job ID, kept on the lead and in the audit entry (Data transfer BR-DAT-009).
+   */
+  async createIn(tx: Transaction, actor: ActorContext, input: CreateLeadInput, importJobId?: string): Promise<LeadRow> {
+    const caller = await this.caller(tx, actor);
+    // BR-CFG-014: a source from the workspace's list, active for a new value.
+    await assertOption(tx, actor.workspaceId, "LEAD_SOURCE", input.source, "source");
+    const fieldSet = await customFieldSet(tx, actor.workspaceId, "LEAD");
+    const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: true });
+    const newTags = (input.tagIds ?? []).map((id) => id.toLowerCase());
+    await assertTags(tx, actor.workspaceId, newTags);
+    const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
+    const owner = await this.chooseOwner(
+      tx,
+      caller,
+      input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
+      false,
+    );
+    const [created] = (await tx
+      .insert(leads)
+      .values({
+        workspaceId: actor.workspaceId,
+        firstName: input.firstName ?? null,
+        lastName: input.lastName ?? null,
+        companyName: input.companyName ?? null,
+        email: input.email ?? null,
+        phone: phone ?? null,
+        source: input.source ?? null,
+        customValues: custom.stored,
+        tagIds: newTags,
+        ownerMembershipId: owner,
+        importJobId: importJobId ?? null,
+      })
+      .returning(columns)) as LeadRow[];
+    if (!created) throw new Error("Insert returned no row.");
+    const changes: Record<string, unknown> = { status: created.status, ownerMembershipId: created.ownerMembershipId };
+    for (const field of EDITABLE) {
+      if (created[field] !== null) changes[field] = created[field];
+    }
+    // Keys only, never values (TM-105).
+    if (custom.changed.length) changes.customFields = custom.changed;
+    if (newTags.length) changes.tagIds = newTags;
+    if (importJobId) changes.importJobId = importJobId;
+    await append(tx, member(caller), { action: "lead.created", entityType: "lead", entityId: created.id, changes });
+    return created;
   }
 
   async update(actor: ActorContext, leadId: string, input: UpdateLeadInput) {

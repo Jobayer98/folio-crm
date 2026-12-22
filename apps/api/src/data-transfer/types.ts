@@ -74,6 +74,7 @@ export class ImportJobView extends ImportSummary {
   })
   mapping!: ImportMappingView | null;
   @ApiProperty(instant) cellsPurgedAt!: string | null;
+  @ApiProperty({ ...count, description: "Rows done in the current step, while validating or committing; 0 otherwise." }) processedCount!: number;
 }
 export class ImportJobResponse {
   @ApiProperty({ type: ImportJobView }) data!: ImportJobView;
@@ -94,4 +95,28 @@ export class SaveImportMappingInput {
 }
 export class ImportVersionInput {
   @ApiProperty(version) expectedVersion!: number;
+}
+export class ImportRowView {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 10000 }) rowNo!: number;
+  @ApiProperty({
+    type: "array",
+    nullable: true,
+    maxItems: 100,
+    items: { type: "string", maxLength: 10000 },
+    description: "The row's cells; null once purged, 7 days after the job ended.",
+  })
+  cells!: string[] | null;
+  @ApiProperty({ type: String, enum: ["READY", "DUPLICATE", "ERROR"], nullable: true }) verdict!: string | null;
+  @ApiProperty({ type: String, enum: ["CREATED", "SKIPPED", "ERROR"], nullable: true }) result!: string | null;
+  @ApiProperty({ type: String, nullable: true }) errorCode!: string | null;
+  @ApiProperty({ type: String, nullable: true }) errorField!: string | null;
+  @ApiProperty({ type: String, nullable: true, maxLength: 500 }) errorMessage!: string | null;
+  @ApiProperty({ type: "array", items: { type: "string" } }) warnings!: string[];
+  @ApiProperty({ ...uuid, nullable: true, description: "The existing record a duplicate matches, when the caller may see it." }) duplicateOfId!: string | null;
+  @ApiProperty({ ...uuid, nullable: true, description: "The record the row created." }) targetId!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: "Why the row is not imported, for people." }) reason!: string | null;
+}
+export class ImportRowListResponse {
+  @ApiProperty({ type: [ImportRowView] }) data!: ImportRowView[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
 }

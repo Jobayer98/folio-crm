@@ -313,53 +313,65 @@ export class Contacts {
 
   async create(actor: ActorContext, input: CreateContactInput) {
     const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const caller = await currentCaller(tx, actor);
-      const scope = await visibilityScope(tx, caller);
-      // BR-CFG-013: a stage from the workspace's list, active for a new value.
-      await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
-      const fieldSet = await customFieldSet(tx, actor.workspaceId, "CONTACT");
-      const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: true });
-      const newTags = (input.tagIds ?? []).map((id) => id.toLowerCase());
-      await assertTags(tx, actor.workspaceId, newTags);
-      const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
-      const owner = await chooseOwner(
-        tx,
-        caller,
-        input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
-        false,
-        "contact",
-      );
-      if (input.companyId) await this.lockLinkable(tx, caller.workspaceId, scope, input.companyId);
-      const [created] = (await guardEmail(() =>
-        tx
-          .insert(contacts)
-          .values({
-            workspaceId: actor.workspaceId,
-            firstName: input.firstName ?? null,
-            lastName: input.lastName ?? null,
-            email: input.email ?? null,
-            phone: phone === undefined ? null : phone,
-            jobTitle: input.jobTitle ?? null,
-            lifecycleStage: input.lifecycleStage ?? null,
-            customValues: custom.stored,
-          tagIds: newTags,
-            companyId: input.companyId ?? null,
-            ownerMembershipId: owner,
-          })
-          .returning(columns),
-      )) as ContactRow[];
-      if (!created) throw new Error("Insert returned no row.");
-      const changes: Record<string, unknown> = { ownerMembershipId: created.ownerMembershipId };
-      for (const field of EDITABLE) {
-        if (created[field] !== null) changes[field] = created[field];
-      }
-      // Keys only, never values (TM-105).
-      if (custom.changed.length) changes.customFields = custom.changed;
-      if (newTags.length) changes.tagIds = newTags;
-      await append(tx, member(caller), { action: "contact.created", entityType: "contact", entityId: created.id, changes });
+      const created = await this.createIn(tx, actor, input);
+      const scope = await visibilityScope(tx, await currentCaller(tx, actor));
       return { row: created, links: await this.companyLinks(tx, actor.workspaceId, scope, [created.companyId]) };
     });
     return { data: (await this.views(actor, [row], links))[0] };
+  }
+
+  /**
+   * `createContact`'s rules and audit in the caller's transaction, which must carry the workspace's context. An import
+   * passes its job ID, kept on the contact and in the audit entry (Data transfer BR-DAT-009).
+   */
+  async createIn(tx: Transaction, actor: ActorContext, input: CreateContactInput, importJobId?: string): Promise<ContactRow> {
+    const caller = await currentCaller(tx, actor);
+    const scope = await visibilityScope(tx, caller);
+    // BR-CFG-013: a stage from the workspace's list, active for a new value.
+    await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
+    const fieldSet = await customFieldSet(tx, actor.workspaceId, "CONTACT");
+    const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: true });
+    const newTags = (input.tagIds ?? []).map((id) => id.toLowerCase());
+    await assertTags(tx, actor.workspaceId, newTags);
+    const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
+    const owner = await chooseOwner(
+      tx,
+      caller,
+      input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
+      false,
+      "contact",
+    );
+    if (input.companyId) await this.lockLinkable(tx, caller.workspaceId, scope, input.companyId);
+    const [created] = (await guardEmail(() =>
+      tx
+        .insert(contacts)
+        .values({
+          workspaceId: actor.workspaceId,
+          firstName: input.firstName ?? null,
+          lastName: input.lastName ?? null,
+          email: input.email ?? null,
+          phone: phone === undefined ? null : phone,
+          jobTitle: input.jobTitle ?? null,
+          lifecycleStage: input.lifecycleStage ?? null,
+          customValues: custom.stored,
+        tagIds: newTags,
+          companyId: input.companyId ?? null,
+          ownerMembershipId: owner,
+          importJobId: importJobId ?? null,
+        })
+        .returning(columns),
+    )) as ContactRow[];
+    if (!created) throw new Error("Insert returned no row.");
+    const changes: Record<string, unknown> = { ownerMembershipId: created.ownerMembershipId };
+    for (const field of EDITABLE) {
+      if (created[field] !== null) changes[field] = created[field];
+    }
+    // Keys only, never values (TM-105).
+    if (custom.changed.length) changes.customFields = custom.changed;
+    if (newTags.length) changes.tagIds = newTags;
+    if (importJobId) changes.importJobId = importJobId;
+    await append(tx, member(caller), { action: "contact.created", entityType: "contact", entityId: created.id, changes });
+    return created;
   }
 
   async update(actor: ActorContext, contactId: string, input: UpdateContactInput) {

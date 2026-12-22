@@ -2484,6 +2484,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/imports/{jobId}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check every row without creating anything
+         * @description The import's creator starts the dry run of a MAPPED import (BR-DAT-008); it runs in the background in batches of 200, one batch per workspace at a time. Every row gets a verdict, READY, DUPLICATE (an existing record or an earlier row of the file) or ERROR with a code, a field and a sentence; nothing is created. Poll getImport for processedCount and the VALIDATED status. Another state is 409 INVALID_TRANSITION; a stale expectedVersion is 409 VERSION_CONFLICT; another member who may read the import gets 403. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["validateImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/imports/{jobId}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create the ready rows, or resume a failed import
+         * @description The import's creator commits a VALIDATED import, or resumes a FAILED one (BR-DAT-009). In the background, each READY row is created as the importer through its owner's rules, checked again, and audited with the import's ID; a row refused now becomes ERROR and the batch goes on; a duplicate found now is SKIPPED. A row is never created twice, so resuming continues where the import stopped. A deactivated importer stops it as FAILED with IMPORTER_INACTIVE. A validated import without READY rows is 409 NOTHING_TO_IMPORT; another state is 409 INVALID_TRANSITION; a stale expectedVersion is 409 VERSION_CONFLICT. Audited as import.committed or import.failed. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["commitImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/imports/{jobId}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an import's rows in file order, with verdicts and results
+         * @description Workspace-scoped read for data.import, by the import's creator or an Owner or Admin; anyone else gets 404. Rows in file order, optionally only one verdict or result, with the cells until they are purged 7 days after the import ended, the codes, warnings (COMPANY_NOT_FOUND, COMPANY_AMBIGUOUS), the matching or created record and a reason.
+         */
+        get: operations["listImportRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/imports/{jobId}/issues.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the rows not imported, with their reasons, as CSV
+         * @description Workspace-scoped read for data.import, by the import's creator or an Owner or Admin; anyone else gets 404. Every row that was not or will not be created, with its row number, its original cells and the reason. UTF-8 with a byte-order mark, comma-delimited; cells that a spreadsheet would run as a formula start with a single quote. After the cells are purged it is 410 CELLS_PURGED.
+         */
+        get: operations["downloadImportIssues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4536,6 +4616,8 @@ export interface components {
             } | null;
             /** Format: date-time */
             cellsPurgedAt: string | null;
+            /** @description Rows done in the current step, while validating or committing; 0 otherwise. */
+            processedCount: number;
         };
         ImportJobResponse: {
             data: components["schemas"]["ImportJobView"];
@@ -4554,6 +4636,35 @@ export interface components {
         };
         ImportVersionInput: {
             expectedVersion: number;
+        };
+        ImportRowView: {
+            rowNo: number;
+            /** @description The row's cells; null once purged, 7 days after the job ended. */
+            cells: string[] | null;
+            /** @enum {string|null} */
+            verdict: "READY" | "DUPLICATE" | "ERROR" | null;
+            /** @enum {string|null} */
+            result: "CREATED" | "SKIPPED" | "ERROR" | null;
+            errorCode: string | null;
+            errorField: string | null;
+            errorMessage: string | null;
+            warnings: string[];
+            /**
+             * Format: uuid
+             * @description The existing record a duplicate matches, when the caller may see it.
+             */
+            duplicateOfId: string | null;
+            /**
+             * Format: uuid
+             * @description The record the row created.
+             */
+            targetId: string | null;
+            /** @description Why the row is not imported, for people. */
+            reason: string | null;
+        };
+        ImportRowListResponse: {
+            data: components["schemas"]["ImportRowView"][];
+            nextCursor: string | null;
         };
     };
     responses: {
@@ -4782,7 +4893,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE or CONNECTION_NOT_ACTIVE. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE or NOTHING_TO_IMPORT. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -4794,6 +4905,25 @@ export interface components {
                  *       "error": {
                  *         "code": "VERSION_CONFLICT",
                  *         "message": "This changed since you loaded it. Reload and try again.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ApiError"];
+            };
+        };
+        /** @description CELLS_PURGED: the staged data this needs was deleted on schedule. */
+        ApiGone: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "CELLS_PURGED",
+                 *         "message": "The rows of this import were deleted 7 days after it ended.",
                  *         "requestId": "00000000-0000-4000-8000-000000000001"
                  *       }
                  *     }
@@ -11343,6 +11473,159 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    validateImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: components["parameters"]["ImportJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The import job, VALIDATING. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    commitImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: components["parameters"]["ImportJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The import job, COMMITTING. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listImportRows: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                result?: "CREATED" | "SKIPPED" | "ERROR";
+                verdict?: "READY" | "DUPLICATE" | "ERROR";
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: components["parameters"]["ImportJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of rows. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRowListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    downloadImportIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: components["parameters"]["ImportJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark: Row, the file's columns, Reason. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            410: components["responses"]["ApiGone"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
