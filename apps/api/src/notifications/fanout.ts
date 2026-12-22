@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { readNotificationRetention } from "@folio/config/env";
 import { mandatoryNotificationKinds, notificationPreferences, notifications, type NotificationKind } from "@folio/database/schema/notifications";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { conversationAssignedEvent, messageReceivedEvent } from "../communication/public.js";
 import { exportReadyEvent, importFinishedEvent } from "../data-transfer/public.js";
 import { taskAssignedEvent } from "../engagement/public.js";
 import { connectionAttentionEvent } from "../integrations/public.js";
@@ -93,6 +94,18 @@ export class NotificationFanout implements OnModuleInit {
       kind: "INTEGRATION_ATTENTION",
       recipients: await membersWithPermission(tx, e.workspaceId as string, "integrations.manage"),
       subject: { type: "integration", id: id(p.connectionId, "connectionId") },
+    }));
+
+    on("notifications.conversation-assigned", conversationAssignedEvent, async (_tx, _e, p) => ({
+      kind: "CONVERSATION_ASSIGNED",
+      recipients: p.toMembershipId === null ? [] : [id(p.toMembershipId, "toMembershipId")],
+      subject: { type: "conversation", id: id(p.conversationId, "conversationId") },
+    }));
+    // A reply on an assigned conversation tells its assignee; the first message of a new one comes with its assignment.
+    on("notifications.conversation-reply", messageReceivedEvent, async (_tx, _e, p) => ({
+      kind: "CONVERSATION_REPLY",
+      recipients: p.newConversation === true || p.assigneeMembershipId == null ? [] : [id(p.assigneeMembershipId, "assigneeMembershipId")],
+      subject: { type: "conversation", id: id(p.conversationId, "conversationId") },
     }));
 
     this.purges.register({ name: "notifications.retention", purgeExpired: (limit) => this.purgeExpired(limit) });

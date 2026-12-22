@@ -170,7 +170,11 @@ test("TC-NTF-001, TC-NTF-002 notifications", async (t) => {
   await t.test("AC-NTF-006: a kind turned off creates nothing; a mandatory kind can't be turned off", async () => {
     const before = await call("GET", T.preferences, { path: path(T.preferences), as: rae });
     assert.equal(before.status, 200);
-    assert.equal(before.body.data.length, 6);
+    // The closed list (BR-NTF-001), with the kinds Conversations adds.
+    assert.deepEqual(
+      before.body.data.map((item) => item.kind),
+      ["LEAD_ASSIGNED", "DEAL_ASSIGNED", "TASK_ASSIGNED", "IMPORT_FINISHED", "EXPORT_READY", "INTEGRATION_ATTENTION", "CONVERSATION_ASSIGNED", "CONVERSATION_REPLY"],
+    );
     assert.ok(before.body.data.every((item) => item.enabled));
     assert.deepEqual(before.body.data.filter((item) => item.mandatory).map((item) => item.kind), ["INTEGRATION_ATTENTION"]);
 

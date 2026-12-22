@@ -1,7 +1,16 @@
 import { z } from "zod";
 
 /** The closed list of kinds (BR-NTF-001). */
-export const notificationKinds = ["LEAD_ASSIGNED", "DEAL_ASSIGNED", "TASK_ASSIGNED", "IMPORT_FINISHED", "EXPORT_READY", "INTEGRATION_ATTENTION"] as const;
+export const notificationKinds = [
+  "LEAD_ASSIGNED",
+  "DEAL_ASSIGNED",
+  "TASK_ASSIGNED",
+  "IMPORT_FINISHED",
+  "EXPORT_READY",
+  "INTEGRATION_ATTENTION",
+  "CONVERSATION_ASSIGNED",
+  "CONVERSATION_REPLY",
+] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 /** Kinds a member cannot turn off (BR-NTF-004). */
 export const mandatoryNotificationKinds: readonly NotificationKind[] = ["INTEGRATION_ATTENTION"];

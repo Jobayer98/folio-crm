@@ -8,6 +8,8 @@ export const preferenceLabels: Record<NotificationKind, string> = {
   IMPORT_FINISHED: "My import has finished",
   EXPORT_READY: "My export is ready",
   INTEGRATION_ATTENTION: "An integration needs attention",
+  CONVERSATION_ASSIGNED: "A conversation is assigned to me",
+  CONVERSATION_REPLY: "A conversation assigned to me gets a reply",
 };
 
 /** Who caused it, as a sentence starts: a member's name, or what acted for them. */
@@ -64,6 +66,10 @@ export function sentence(item: NotificationItem): {
         before: "",
         after: " needs attention: leads from it may not be arriving",
       };
+    case "CONVERSATION_ASSIGNED":
+      return { actor: actorLabel(item.actor), before: "assigned you the conversation ", after: "" };
+    case "CONVERSATION_REPLY":
+      return { actor: null, before: "A new reply in ", after: "" };
   }
 }
 

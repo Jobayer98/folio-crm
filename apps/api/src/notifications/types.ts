@@ -1,7 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger";
 
 const uuid = { type: String, format: "uuid" } as const;
-const kinds = ["LEAD_ASSIGNED", "DEAL_ASSIGNED", "TASK_ASSIGNED", "IMPORT_FINISHED", "EXPORT_READY", "INTEGRATION_ATTENTION"];
+const kinds = ["LEAD_ASSIGNED", "DEAL_ASSIGNED", "TASK_ASSIGNED", "IMPORT_FINISHED", "EXPORT_READY", "INTEGRATION_ATTENTION", "CONVERSATION_ASSIGNED", "CONVERSATION_REPLY"];
 const unread = { type: "integer", minimum: 0, maximum: 500 } as const;
 
 export class NotificationSubject {
@@ -16,7 +16,7 @@ export class NotificationActor {
 }
 export class NotificationItem {
   @ApiProperty(uuid) id!: string;
-  @ApiProperty({ type: String, enum: kinds }) kind!: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION";
+  @ApiProperty({ type: String, enum: kinds }) kind!: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY";
   @ApiProperty({ type: NotificationSubject }) subject!: NotificationSubject;
   @ApiProperty({ type: NotificationActor }) actor!: NotificationActor;
   @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) itemCount!: number;
@@ -39,7 +39,7 @@ export class MarkNotificationsReadInput {
   @ApiProperty({ type: Boolean, enum: [true], required: false }) all?: true;
 }
 export class NotificationPreference {
-  @ApiProperty({ type: String, enum: kinds }) kind!: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION";
+  @ApiProperty({ type: String, enum: kinds }) kind!: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY";
   @ApiProperty({ type: Boolean }) enabled!: boolean;
   @ApiProperty({ type: Boolean }) mandatory!: boolean;
 }
