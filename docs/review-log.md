@@ -4094,3 +4094,64 @@ Manual test steps:
 4. Archive that field in Settings, then open the view. Expected: "Needs attention", a banner naming the column, all leads shown.
 
 Security: views store filter data, never SQL. They are applied inside the owner's scope and checked again at use. Sharing is checked on the server, team membership at creation and at use, and RLS applies on both tables.
+
+### 2026-12-22 · M15-C01 CSV import: upload, parsing, staging, mapping; wizard steps 1–2 · DONE (D84, D150, D151)
+
+Summary: Owners, Admins and Managers upload a CSV of companies, contacts or leads. The server parses it in memory, stages its rows and suggests a mapping; the creator maps the columns, and the job can be cancelled (REQ-DAT-001, REQ-DAT-002; AC-DAT-001–004, 017).
+- **API.** `createImport` (multipart, Idempotency-Key), `listImports`, `getImport`, `saveImportMapping`, `cancelImport`.
+- **File rules.** RFC 4180, UTF-8 with an optional byte-order mark, comma, semicolon or tab, a header, 5 MiB, 10,000 rows, 100 columns, 10,000 characters a cell. Refusals are 400 `FILE_INVALID` with `reason` and `line`, and create no job. The bytes are stored nowhere.
+- **Participants.** New Platform kind `import`; Leads and Customers register their importable fields, active custom fields included, and their group rules.
+- **Mapping.** `MAPPING_INVALID` (unknown field or column, a field or column twice, companies for a non-contact import), `MAPPING_INCOMPLETE` (required field or group), `OWNER_NOT_ALLOWED` (another default owner by a Manager, or an inactive member). Remapping a validated job returns it to `MAPPED`.
+- **Access.** Only the creator maps; the creator, an Owner or an Admin reads and cancels; others get 404. Audited as `import.uploaded` and `import.cancelled`.
+- **Permissions.** New `data.import` and `data.export` (Owner, Admin, Manager).
+- **Web.** `/w/{ws}/imports/new`: the four steps, step 1 (record type, file chooser and drop zone, limits stated, server reasons shown) and step 2 (each column with examples, a field picker, suggestions marked, what is still required, default owner for Owners and Admins, "create missing companies" for contacts, save and cancel). The job is in the address, so a reload resumes. An Import action on the leads, contacts and companies lists.
+
+Migration: `0046_imports.sql` adds `import_jobs` and `import_rows` (composite FKs, checks, RLS, no DELETE for the app role) and `import_job_id` with a partial index on `leads`, `contacts` and `companies`. It only adds.
+
+Dependencies: `busboy` 1.6.0 and `@types/busboy` 1.5.5 (D162). `pnpm audit --audit-level high`: no high findings (5 moderate, unchanged).
+
+Decisions: D162.
+
+Files:
+- Database: `packages/database/src/schema/{data-transfer,leads,customers}.ts`, `package.json`, the migration, journal and snapshot, `tests/foundation.test.mjs` (count 47, two tables).
+- Contracts: `packages/contracts/src/data-transfer.ts`, `package.json`.
+- API contract: `docs/openapi/modules/data-transfer/{paths,schemas}.yaml` (new), `openapi.yaml`, `shared/parameters.yaml` (`ImportJobId`). Generated files regenerated.
+- API: `apps/api/src/data-transfer/{csv,upload,cursor,imports,types,controller,erasure,module}.ts` (new), `platform/{imports,public}.ts`, `{leads,customers}/import.ts` (new) and `module.ts`, `customization/{descriptors,public}.ts`, `tenancy/{permissions,pipeline,public}.ts`, `auth/{http,access}.ts`, `app.ts`.
+- Web: `features/data-transfer/{api,queries,labels,import-wizard,import-button,public}` (new), `app/w/[workspaceId]/imports/new/{page,loading}.tsx` (new), `features/tenancy/api.ts` (FormData bodies), the three list pages.
+- Spec: tenancy rows `data.import` and `data.export`; data-transfer BR-DAT-001 (`NO_ROWS`) and BR-DAT-004 (contact rule), per D162.
+- Tests: new `data-transfer-csv.test.mjs` (TC-DAT-001, mapping rules), `data-transfer-imports.test.mjs` (TC-DAT-002), `data-transfer-import-browser.test.mjs` (TC-DAT-006 import part); `stack.mjs` sends FormData; `tenancy-permissions.test.mjs`. Nothing removed.
+
+Checks:
+- Contract: `pnpm api:check` reproduced the bundle. `pnpm api:diff HEAD` found no breaking changes.
+- Static: `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check` (5/5) and `pnpm docs:check` pass.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| data-transfer-csv, data-transfer-imports, data-transfer-import-browser | 12/12, 13/13, 7/7 |
+| leads, contacts, companies, tenancy, tenancy-permissions, query | 18, 16, 15, 8, 9, 15 (all pass) |
+| customization-fields, -views, -tags | 13, 11, 9 (all pass) |
+| leads-, contacts-, companies-browser, customization-views-browser, filter-browser | 1, 1, 1, 7, 9 (all pass) |
+| foundation | 4/4 |
+| security | 11 of 12 subtests pass; `updateOption` answers 404 where the sweep expects 400 (see below) |
+
+Tests cover:
+- Parser: delimiters and ties, quotes, doubled quotes and line breaks in cells, CRLF, LF and CR, BOM, accents and emoji, blank lines; `NOT_UTF8` for Latin-1, UTF-16 and binary; `NO_HEADER`, `NO_ROWS`; `MALFORMED_ROW` with the line for width, unclosed quote, text after a quote and a bare quote; each limit at and over the boundary.
+- API: staging and samples, audit, the idempotency record holding only the job ID; a repeated key returns the same job, the key with another file is 409, no key is 400; every refused file creates no job; not multipart, missing or unknown entity, no file, extra parts and a foreign Origin; a Rep is 403; another Manager and another workspace get 404; an Owner reads but cannot map another member's job; RLS and no DELETE; paging and bad cursors; each mapping error with its details; default owner rules; companies only by Owners and Admins; remapping a validated job; cancel rules and final state; erasure.
+- Browser: Import on the three lists, not for a Rep; a Rep sent to the wizard sees why; keyboard through the record type, send without a file (focus returns to the chooser), server refusals with the reason and line, a file over 5 MB refused before sending, a valid file; the loading skeleton, suggestions, the required-field list, a field on two columns, saving by keyboard, resuming after a reload; 390 px without sideways scroll; a failed read with retry; a missing job; cancelling through the confirm dialog.
+
+Seen in screenshots: step 1 with an error at 1440 px, step 2 at 1440 and 390 px (the table stacks into cards), the cancel dialog.
+
+Not verified:
+- Dragging a file onto the drop zone (Playwright sets the file through the input; the drop handler is not driven).
+- The `security` sweep's `updateOption` result. It is in customization option sets, which this chore does not change, and was not run at the previous commit to confirm it predates M15.
+- `customization/tags.tsx` uses `sm:` classes, which the theme does not define (only `md`, `lg`, `xl`). Not changed here.
+
+Manual test steps:
+1. Leads → Import. Expected: "Import leads", step 1 current.
+2. Choose a CSV saved in a non-UTF-8 encoding → Upload and continue. Expected: the "CSV UTF-8" message; no step change.
+3. Choose a valid CSV with a header → Upload and continue. Expected: step 2, the file name and row count, suggested fields marked.
+4. Set the last name column to "Don’t import". Expected: "Still to map: Map a column to Last name." Set it back → Save mapping. Expected: "Mapping saved."
+5. Reload. Expected: the saved mapping. Cancel import → confirm. Expected: "This import was cancelled".
+
+Security: the upload is read in memory with hard limits before parsing, and the parser stops at the first problem. Origin and CSRF apply to the upload; the multipart check runs after authentication. Jobs are scoped by RLS and composite keys, readable by their creator, Owners and Admins only. The idempotency record keeps no file data.

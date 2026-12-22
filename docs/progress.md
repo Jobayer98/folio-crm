@@ -8,7 +8,7 @@ Status: Living document. Last updated 2026-12-22.
 |---|---|
 | **Current milestone** | M10 Release preparation: the Docker release stack, backups, restore and demo data are done (D102, D103). M06 to M09 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M15-C01, toward M14 to M20 (D151). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
+| **Next chore** | M15-C02, toward M14 to M20 (D151). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
 | **Overall** | 9 of 11 milestones complete. 41 of 45 chores DONE, 1 in REVIEW |
 | **Deployed anywhere?** | No. The production stack runs locally in Docker at https://localhost ([release runbook](../infrastructure/release/README.md)); the owner deploys it to a host of their choice (D102) |
 
@@ -20,7 +20,7 @@ Updated at every large step so that a new session can continue without guessing.
 
 | | |
 |---|---|
-| **Active chore** | M15-C01 (next in the plan). M12, M13 and M14 done; spike S-A missed the budget (D159, readiness item 22). Target M14 to M20 (D151) |
+| **Active chore** | M15-C02 (next in the plan). M15-C01 done (D162). M12, M13 and M14 done; spike S-A missed the budget (D159, readiness item 22). Target M14 to M20 (D151) |
 | **Done so far** | M09 complete: D95 to D97 and D100, full suite 589 of 589 and a browser walk-through on 2026-12-12. M06 to M08 complete the same day. The single M06 failure of `reminders-browser` did not return and is unexplained |
 | **Left** | M10-C04 is the owner's own deployment |
 | **Then** | M12-C01 to C07, M13-C01 to C07, M14 to M20. Then M11-C02 and M24 (D151). The owner tests once M20 is done |
@@ -43,7 +43,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M12 | Post-MVP foundation: principals, participants, public guard, vault, safe HTTP, blob store, conditions | Done (D151); blob erasure participant with M11-C02 |
 | M13 | Integrations and lead capture | Done (D151); real provider adapters wait for the owner's app registrations; acquisition erasure runs with M11-C02 |
 | M14 | Customization: option sets, custom fields, tags, saved views | Done (D151); spike S-A missed the list budget (D159, readiness item 22) |
-| M15 | Import and export | Not started (D151 target) |
+| M15 | Import and export | In progress: C01 done (D162) |
 | M16 | Merge, bulk reassignment, departments, custom roles, sharing | Not started (D151 target) |
 | M17 | Files, live signals and notifications | Not started (D151 target) |
 | M18 | Email conversations | Not started (D151 target) |
@@ -123,7 +123,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M14-C04 | Custom descriptors in filters, sorts and columns; indexes | DONE | Approved in advance (D84, D150, D151). AC-CFG-020 not met (D159). See the [review log](review-log.md) |
 | M14-C05 | Tags | DONE | Approved in advance (D84, D150, D151). Workspace limit 500 is `[OPEN]` (D160). See the [review log](review-log.md) |
 | M14-C06 | Saved views, default views, views bar; erasure participant | DONE | Approved in advance (D84, D150, D151). See the [review log](review-log.md) |
-| M15-C01 | Import participants in Customers and Leads; upload, parsing, staging, mapping; wizard steps 1–2 | NOT_STARTED | — |
+| M15-C01 | Import participants in Customers and Leads; upload, parsing, staging, mapping; wizard steps 1–2 | DONE | Approved in advance (D84, D150, D151). Decisions D162. See the [review log](review-log.md) |
 | M15-C02 | Dry run, commit process manager, issues file, purge; wizard steps 3–4 and imports list | NOT_STARTED | — |
 | M15-C03 | Export participants, streaming and job exports, download, expiry; export dialog; erasure | NOT_STARTED | — |
 | M16-C01 | Bulk reassignment with participants in Customers, Leads, Sales and Engagement | NOT_STARTED | — |

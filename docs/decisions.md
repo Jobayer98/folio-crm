@@ -2693,3 +2693,19 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 8. **Web.** The address key is `savedView` (deals already use `view=board`). Quick filters are saved as conditions. `savedView=all` keeps the built-in list when a default exists. A link naming only the view opens its filter, columns and sort. An unchanged view is sent as `viewId`.
 
 **Status.** Accepted.
+
+## D162 · CSV import: upload, parsing and mapping · 2026-12-22
+
+**Context.** M15-C01 builds the upload and mapping steps of imports (BR-DAT-001 to BR-DAT-005). The spec leaves some details open and disagrees with the contracts on one rule.
+
+**Choice** (agent, under D84 and D151).
+1. **Dependency.** `busboy` 1.6.0 reads the multipart body in memory with hard limits (one file of 5 MiB, two parts). It is small, has no dependencies and is the parser Multer uses. The file never touches disk.
+2. **Upload route.** A route marked `AcceptsMultipart` skips the pipeline's JSON check; Origin and CSRF still apply. The route refuses any other body itself, after authentication, so a refused body never hides a 401 or 404.
+3. **File reasons.** `NO_ROWS` is added for a header without data rows. A cell over 10,000 characters is `MALFORMED_ROW` with its line. Rows must have the header's width; blank lines are skipped. A bare quote inside an unquoted cell is malformed (RFC 4180).
+4. **Contact rule.** A contact import requires the last name and an email or phone, as the contracts and the contact form do (D62). The spec's "first or last name" is corrected.
+5. **Fields offered.** Companies: name, domain, website, industry, phone, lifecycle stage, owner. Contacts: first and last name, email, phone, job title, company, lifecycle stage, owner. Leads: first and last name, company name, email, phone, source, owner. Plus active custom fields as `custom.<key>`. Address and tags are not importable yet.
+6. **Default owner.** Only an Owner or Admin may name a member other than themselves; the member must be active (400 `OWNER_NOT_ALLOWED`). "Create missing companies" is for contact imports only (leads keep a company name, not a link), by an Owner or Admin.
+7. **Who acts.** Only the creator maps a job. The creator, an Owner or an Admin may cancel. Another Manager's job reads as 404.
+8. **Idempotency.** The stored response holds the job ID only, so staged personal data stays in the job and is purged with it.
+
+**Status.** Accepted.
