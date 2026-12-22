@@ -37,3 +37,4 @@ export {
   type ActorContext,
 } from "./pipeline.js";
 export { reportScope, teamNames, teamsOf, visibilityScope, type VisibilityScope } from "./scope.js";
+export { REASSIGN_BATCH, ReassignParticipants, reassignOrder, type ReassignBatch, type ReassignEntity, type ReassignParticipant } from "./reassign.js";

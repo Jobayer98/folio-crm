@@ -22,7 +22,7 @@
     },
     {
       "name": "tenancy",
-      "description": "Workspaces, settings, memberships, invitations and teams."
+      "description": "Workspaces, settings, memberships, invitations, teams and bulk reassignment."
     },
     {
       "name": "customers",
@@ -2510,6 +2510,538 @@
           },
           "404": {
             "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reassignments": {
+      "get": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "listReassignments",
+        "summary": "List reassignments, newest first",
+        "description": "Workspace-scoped read for members.reassign. Owners and Admins see every reassignment in the workspace; a Manager sees the ones they started. Keyset pages; the cursor is bound to the workspace.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of reassignments.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignmentListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "createReassignment",
+        "summary": "Move a member's records and open tasks to another member",
+        "description": "Starts a background job that moves the chosen records owned by the source member, and their pending tasks, to the target, in batches (BR-TEN-031). Final leads never move. Each record is rechecked when it moves; one changed by someone else meanwhile is skipped and counted (BR-TEN-033). One running job per source member (409 JOB_RUNNING). Every moved record is audited with the job ID. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReassignmentInput"
+              },
+              "example": {
+                "sourceMembershipId": "6f1c2b9e-1d2a-4c8b-9a51-0d6c1e4b7a21",
+                "targetMembershipId": "1b8e4f0a-7c3d-4e2b-8f6a-2c9d5e1a3b47",
+                "entities": [
+                  "LEAD",
+                  "DEAL",
+                  "TASK"
+                ],
+                "openOnly": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The queued job with the preview counts.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reassignments/preview": {
+      "post": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "previewReassignment",
+        "summary": "Count what a reassignment would move, without changing anything",
+        "description": "Counts the source member's records of each kind that a reassignment would move now. Changes nothing. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewReassignmentInput"
+              },
+              "example": {
+                "sourceMembershipId": "6f1c2b9e-1d2a-4c8b-9a51-0d6c1e4b7a21",
+                "openOnly": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Counts per kind of record.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignmentPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reassignments/{jobId}": {
+      "get": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "getReassignment",
+        "summary": "Read a reassignment with its progress",
+        "description": "Workspace-scoped read for members.reassign. A Manager reads only the reassignments they started (404 otherwise).",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job with counts per kind of record.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reassignments/{jobId}/cancel": {
+      "post": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "cancelReassignment",
+        "summary": "Stop a reassignment after the batch in progress",
+        "description": "Cancels a QUEUED or RUNNING job; records already moved stay moved. expectedVersion must match (409 VERSION_CONFLICT); a finished job gives 409 INVALID_TRANSITION. Audited as reassignment.cancelled. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignmentVersionInput"
+              },
+              "example": {
+                "expectedVersion": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cancelled job.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/reassignments/{jobId}/resume": {
+      "post": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "resumeReassignment",
+        "summary": "Continue a reassignment that stopped, from where it stopped",
+        "description": "Queues a FAILED job again from its saved position, so no record moves twice. expectedVersion must match (409 VERSION_CONFLICT); any other status gives 409 INVALID_TRANSITION; 409 JOB_RUNNING if another job for the source started meanwhile. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignmentVersionInput"
+              },
+              "example": {
+                "expectedVersion": 3
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The queued job.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
           },
           "429": {
             "$ref": "#/components/responses/ApiRateLimited"
@@ -17982,6 +18514,277 @@
             "format": "password",
             "minLength": 12,
             "maxLength": 128
+          }
+        }
+      },
+      "ReassignmentMember": {
+        "type": "object",
+        "required": [
+          "membershipId",
+          "name"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ReassignEntity": {
+        "type": "string",
+        "enum": [
+          "LEAD",
+          "CONTACT",
+          "COMPANY",
+          "DEAL",
+          "TASK"
+        ],
+        "description": "Moved in this order; tasks last, so a task follows its record's new owner where it can see it."
+      },
+      "ReassignmentCount": {
+        "type": "object",
+        "required": [
+          "entity",
+          "preview",
+          "moved",
+          "skipped",
+          "done"
+        ],
+        "properties": {
+          "entity": {
+            "$ref": "#/components/schemas/ReassignEntity"
+          },
+          "preview": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "What the preview counted when the job was created."
+          },
+          "moved": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Records changed by someone else during the job, left as they were."
+          },
+          "done": {
+            "type": "boolean",
+            "description": "Every record of this kind has been looked at."
+          }
+        }
+      },
+      "ReassignmentJob": {
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "target",
+          "openOnly",
+          "status",
+          "counts",
+          "failureCode",
+          "createdBy",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "finishedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ReassignmentMember"
+          },
+          "target": {
+            "$ref": "#/components/schemas/ReassignmentMember"
+          },
+          "openOnly": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "COMPLETED",
+              "CANCELLED",
+              "FAILED"
+            ]
+          },
+          "counts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/ReassignmentCount"
+            }
+          },
+          "failureCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set when FAILED: ACTOR_INACTIVE, TARGET_INACTIVE, TARGET_NOT_ALLOWED or INTERRUPTED."
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/ReassignmentMember"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "ReassignmentListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReassignmentJob"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CreateReassignmentInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceMembershipId",
+          "targetMembershipId",
+          "entities",
+          "openOnly"
+        ],
+        "properties": {
+          "sourceMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An active member other than the source, allowed to own every chosen kind of record (400 TARGET_NOT_ALLOWED)."
+          },
+          "entities": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/ReassignEntity"
+            }
+          },
+          "openOnly": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReassignmentResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReassignmentJob"
+          }
+        }
+      },
+      "PreviewReassignmentInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceMembershipId"
+        ],
+        "properties": {
+          "sourceMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "openOnly": {
+            "type": "boolean",
+            "description": "Count only open leads and deals (not closed). Defaults to false."
+          }
+        }
+      },
+      "ReassignmentPreviewCount": {
+        "type": "object",
+        "required": [
+          "entity",
+          "count"
+        ],
+        "properties": {
+          "entity": {
+            "$ref": "#/components/schemas/ReassignEntity"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ReassignmentPreview": {
+        "type": "object",
+        "required": [
+          "counts"
+        ],
+        "properties": {
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReassignmentPreviewCount"
+            }
+          }
+        }
+      },
+      "ReassignmentPreviewResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReassignmentPreview"
+          }
+        }
+      },
+      "ReassignmentVersionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
           }
         }
       },

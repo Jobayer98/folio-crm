@@ -552,6 +552,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reassignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List reassignments, newest first
+         * @description Workspace-scoped read for members.reassign. Owners and Admins see every reassignment in the workspace; a Manager sees the ones they started. Keyset pages; the cursor is bound to the workspace.
+         */
+        get: operations["listReassignments"];
+        put?: never;
+        /**
+         * Move a member's records and open tasks to another member
+         * @description Starts a background job that moves the chosen records owned by the source member, and their pending tasks, to the target, in batches (BR-TEN-031). Final leads never move. Each record is rechecked when it moves; one changed by someone else meanwhile is skipped and counted (BR-TEN-033). One running job per source member (409 JOB_RUNNING). Every moved record is audited with the job ID. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["createReassignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reassignments/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count what a reassignment would move, without changing anything
+         * @description Counts the source member's records of each kind that a reassignment would move now. Changes nothing. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["previewReassignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reassignments/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a reassignment with its progress
+         * @description Workspace-scoped read for members.reassign. A Manager reads only the reassignments they started (404 otherwise).
+         */
+        get: operations["getReassignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reassignments/{jobId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a reassignment after the batch in progress
+         * @description Cancels a QUEUED or RUNNING job; records already moved stay moved. expectedVersion must match (409 VERSION_CONFLICT); a finished job gives 409 INVALID_TRANSITION. Audited as reassignment.cancelled. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["cancelReassignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reassignments/{jobId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a reassignment that stopped, from where it stopped
+         * @description Queues a FAILED job again from its saved position, so no record moves twice. expectedVersion must match (409 VERSION_CONFLICT); any other status gives 409 INVALID_TRANSITION; 409 JOB_RUNNING if another job for the source started meanwhile. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["resumeReassignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/companies": {
         parameters: {
             query?: never;
@@ -3702,6 +3806,83 @@ export interface components {
             /** Format: password */
             password: string;
         };
+        ReassignmentMember: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        };
+        /**
+         * @description Moved in this order; tasks last, so a task follows its record's new owner where it can see it.
+         * @enum {string}
+         */
+        ReassignEntity: "LEAD" | "CONTACT" | "COMPANY" | "DEAL" | "TASK";
+        ReassignmentCount: {
+            entity: components["schemas"]["ReassignEntity"];
+            /** @description What the preview counted when the job was created. */
+            preview: number;
+            moved: number;
+            /** @description Records changed by someone else during the job, left as they were. */
+            skipped: number;
+            /** @description Every record of this kind has been looked at. */
+            done: boolean;
+        };
+        ReassignmentJob: {
+            /** Format: uuid */
+            id: string;
+            source: components["schemas"]["ReassignmentMember"];
+            target: components["schemas"]["ReassignmentMember"];
+            openOnly: boolean;
+            /** @enum {string} */
+            status: "QUEUED" | "RUNNING" | "COMPLETED" | "CANCELLED" | "FAILED";
+            counts: components["schemas"]["ReassignmentCount"][];
+            /** @description Set when FAILED: ACTOR_INACTIVE, TARGET_INACTIVE, TARGET_NOT_ALLOWED or INTERRUPTED. */
+            failureCode: string | null;
+            createdBy: components["schemas"]["ReassignmentMember"];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        ReassignmentListResponse: {
+            data: components["schemas"]["ReassignmentJob"][];
+            nextCursor: string | null;
+        };
+        CreateReassignmentInput: {
+            /** Format: uuid */
+            sourceMembershipId: string;
+            /**
+             * Format: uuid
+             * @description An active member other than the source, allowed to own every chosen kind of record (400 TARGET_NOT_ALLOWED).
+             */
+            targetMembershipId: string;
+            entities: components["schemas"]["ReassignEntity"][];
+            openOnly: boolean;
+        };
+        ReassignmentResponse: {
+            data: components["schemas"]["ReassignmentJob"];
+        };
+        PreviewReassignmentInput: {
+            /** Format: uuid */
+            sourceMembershipId: string;
+            /** @description Count only open leads and deals (not closed). Defaults to false. */
+            openOnly?: boolean;
+        };
+        ReassignmentPreviewCount: {
+            entity: components["schemas"]["ReassignEntity"];
+            count: number;
+        };
+        ReassignmentPreview: {
+            counts: components["schemas"]["ReassignmentPreviewCount"][];
+        };
+        ReassignmentPreviewResponse: {
+            data: components["schemas"]["ReassignmentPreview"];
+        };
+        ReassignmentVersionInput: {
+            expectedVersion: number;
+        };
         /** @description Custom values by field key: text, decimal and date strings, booleans, or lists of option keys. */
         CustomFieldValues: {
             [key: string]: string | boolean | string[];
@@ -6485,6 +6666,263 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listReassignments: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of reassignments. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignmentListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createReassignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "sourceMembershipId": "6f1c2b9e-1d2a-4c8b-9a51-0d6c1e4b7a21",
+                 *       "targetMembershipId": "1b8e4f0a-7c3d-4e2b-8f6a-2c9d5e1a3b47",
+                 *       "entities": [
+                 *         "LEAD",
+                 *         "DEAL",
+                 *         "TASK"
+                 *       ],
+                 *       "openOnly": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateReassignmentInput"];
+            };
+        };
+        responses: {
+            /** @description The queued job with the preview counts. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignmentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    previewReassignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "sourceMembershipId": "6f1c2b9e-1d2a-4c8b-9a51-0d6c1e4b7a21",
+                 *       "openOnly": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["PreviewReassignmentInput"];
+            };
+        };
+        responses: {
+            /** @description Counts per kind of record. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignmentPreviewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getReassignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job with counts per kind of record. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignmentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    cancelReassignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["ReassignmentVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The cancelled job. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignmentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    resumeReassignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 3
+                 *     }
+                 */
+                "application/json": components["schemas"]["ReassignmentVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The queued job. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignmentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

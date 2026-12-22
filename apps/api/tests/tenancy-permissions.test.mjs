@@ -12,7 +12,7 @@ import { declaredCommandQuery, declaredPermissions } from "../dist/tenancy/pipel
 const all = ["OWNER", "ADMIN", "MANAGER", "REP"];
 const ownerAdmin = ["OWNER", "ADMIN"];
 const notRep = ["OWNER", "ADMIN", "MANAGER"];
-// Independent transcription of the role matrices in Tenancy §I, Customers §I, Leads §I, Sales §I and Integrations §I, and of the activity
+// Independent transcription of the role matrices in Tenancy §I (with BR-TEN-039), Customers §I, Leads §I, Sales §I and Integrations §I, and of the activity
 // permissions in Engagement §G (every role logs and reads; the author edits; Owner and Admin archive).
 const expected = {
   "workspace.settings.read": all,
@@ -22,6 +22,7 @@ const expected = {
   "members.email.read": ownerAdmin,
   "members.role.update": ownerAdmin,
   "members.deactivate": ownerAdmin,
+  "members.reassign": notRep,
   "invitations.manage": ownerAdmin,
   "teams.read": all,
   "teams.manage": ownerAdmin,
@@ -112,7 +113,7 @@ test("TC-TEN-001 every workspace route declares permissions that exist in the ta
       }
     }
   }
-  assert.equal(workspaceRoutes, 17);
+  assert.equal(workspaceRoutes, 23);
   assert.deepEqual(ownResolution, ["TenancyController.cancelErasure"]);
   assert.deepEqual(outside.sort(), [
     "InvitationAcceptanceController.accept", "InvitationAcceptanceController.join", "InvitationAcceptanceController.preview",

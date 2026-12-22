@@ -15,7 +15,7 @@ tags:
     description: "Account registration, email verification and session management."
   -
     name: "tenancy"
-    description: "Workspaces, settings, memberships, invitations and teams."
+    description: "Workspaces, settings, memberships, invitations, teams and bulk reassignment."
   -
     name: "customers"
     description: "Companies and contacts inside a workspace."
@@ -100,6 +100,16 @@ paths:
     $ref: "./modules/tenancy/paths.yaml#/team"
   "/api/v1/workspaces/{workspaceId}/teams/{teamId}/members/{membershipId}":
     $ref: "./modules/tenancy/paths.yaml#/teamMember"
+  "/api/v1/workspaces/{workspaceId}/reassignments":
+    $ref: "./modules/tenancy/paths.yaml#/reassignments"
+  "/api/v1/workspaces/{workspaceId}/reassignments/preview":
+    $ref: "./modules/tenancy/paths.yaml#/reassignmentPreview"
+  "/api/v1/workspaces/{workspaceId}/reassignments/{jobId}":
+    $ref: "./modules/tenancy/paths.yaml#/reassignment"
+  "/api/v1/workspaces/{workspaceId}/reassignments/{jobId}/cancel":
+    $ref: "./modules/tenancy/paths.yaml#/reassignmentCancel"
+  "/api/v1/workspaces/{workspaceId}/reassignments/{jobId}/resume":
+    $ref: "./modules/tenancy/paths.yaml#/reassignmentResume"
   "/api/v1/workspaces/{workspaceId}/companies":
     $ref: "./modules/customers/paths.yaml#/companies"
   "/api/v1/workspaces/{workspaceId}/companies/duplicates":

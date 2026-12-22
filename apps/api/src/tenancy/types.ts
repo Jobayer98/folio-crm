@@ -173,3 +173,64 @@ export class TeamMemberInput {
 export class TeamMemberResponse {
   @ApiProperty({ type: TeamMember }) data!: TeamMember;
 }
+
+const reassignEntityValues = ["LEAD", "CONTACT", "COMPANY", "DEAL", "TASK"];
+const reassignmentStatusValues = ["QUEUED", "RUNNING", "COMPLETED", "CANCELLED", "FAILED"];
+const memberUuid = { type: String, format: "uuid" } as const;
+const counted = { type: "integer", minimum: 0 } as const;
+
+export class PreviewReassignmentInput {
+  @ApiProperty(memberUuid) sourceMembershipId!: string;
+  @ApiPropertyOptional({ type: Boolean }) openOnly?: boolean;
+}
+export class CreateReassignmentInput {
+  @ApiProperty(memberUuid) sourceMembershipId!: string;
+  @ApiProperty(memberUuid) targetMembershipId!: string;
+  @ApiProperty({ type: "array", items: { type: "string", enum: reassignEntityValues }, minItems: 1, maxItems: 5, uniqueItems: true }) entities!: string[];
+  @ApiProperty({ type: Boolean }) openOnly!: boolean;
+}
+export class ReassignmentVersionInput {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) expectedVersion!: number;
+}
+export class ReassignmentPreviewCount {
+  @ApiProperty({ type: String, enum: reassignEntityValues }) entity!: string;
+  @ApiProperty(counted) count!: number;
+}
+export class ReassignmentPreview {
+  @ApiProperty({ type: [ReassignmentPreviewCount] }) counts!: ReassignmentPreviewCount[];
+}
+export class ReassignmentPreviewResponse {
+  @ApiProperty({ type: ReassignmentPreview }) data!: ReassignmentPreview;
+}
+export class ReassignmentMember {
+  @ApiProperty(memberUuid) membershipId!: string;
+  @ApiProperty({ type: String }) name!: string;
+}
+export class ReassignmentCount {
+  @ApiProperty({ type: String, enum: reassignEntityValues }) entity!: string;
+  @ApiProperty({ ...counted, description: "What the preview counted when the job was created." }) preview!: number;
+  @ApiProperty(counted) moved!: number;
+  @ApiProperty({ ...counted, description: "Records changed by someone else during the job, left as they were." }) skipped!: number;
+  @ApiProperty({ type: Boolean, description: "Every record of this kind has been looked at." }) done!: boolean;
+}
+export class ReassignmentJob {
+  @ApiProperty(memberUuid) id!: string;
+  @ApiProperty({ type: ReassignmentMember }) source!: ReassignmentMember;
+  @ApiProperty({ type: ReassignmentMember }) target!: ReassignmentMember;
+  @ApiProperty({ type: Boolean }) openOnly!: boolean;
+  @ApiProperty({ type: String, enum: reassignmentStatusValues }) status!: string;
+  @ApiProperty({ type: [ReassignmentCount], minItems: 1, maxItems: 5 }) counts!: ReassignmentCount[];
+  @ApiProperty({ type: String, nullable: true }) failureCode!: string | null;
+  @ApiProperty({ type: ReassignmentMember }) createdBy!: ReassignmentMember;
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) version!: number;
+  @ApiProperty({ type: String, format: "date-time" }) createdAt!: string;
+  @ApiProperty({ type: String, format: "date-time" }) updatedAt!: string;
+  @ApiProperty({ type: String, format: "date-time", nullable: true }) finishedAt!: string | null;
+}
+export class ReassignmentResponse {
+  @ApiProperty({ type: ReassignmentJob }) data!: ReassignmentJob;
+}
+export class ReassignmentListResponse {
+  @ApiProperty({ type: [ReassignmentJob] }) data!: ReassignmentJob[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}

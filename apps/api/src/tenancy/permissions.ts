@@ -23,6 +23,8 @@ const matrix = {
   "teams.read": ALL,
   "teams.manage": OWNER_ADMIN,
   "audit.read": OWNER_ADMIN,
+  // BR-TEN-039: a Manager only between members of the teams they manage (enforced by the reassignment).
+  "members.reassign": NOT_REP,
   // Customers
   "companies.read": ALL,
   "companies.create": ALL,

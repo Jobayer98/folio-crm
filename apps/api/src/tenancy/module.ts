@@ -16,11 +16,13 @@ import { PrincipalResolvers } from "./principal.js";
 import { Teams } from "./teams.js";
 import { TeamsController } from "./teams-controller.js";
 import { Workspaces } from "./workspaces.js";
+import { ReassignmentsController } from "./reassignments-controller.js";
+import { Reassignments } from "./reassignments.js";
 
 @Module({
   imports: [AuthModule],
-  controllers: [TenancyController, InvitationsController, InvitationAcceptanceController, TeamsController, AuditController],
-  providers: [Workspaces, Memberships, Erasure, ErasureMail, Invitations, InvitationMail, Teams, AuditLog, WorkspacePipeline, MemberDirectory, DeliveryAddresses, PrincipalResolvers],
+  controllers: [TenancyController, InvitationsController, InvitationAcceptanceController, TeamsController, AuditController, ReassignmentsController],
+  providers: [Workspaces, Memberships, Erasure, ErasureMail, Invitations, InvitationMail, Teams, AuditLog, Reassignments, WorkspacePipeline, MemberDirectory, DeliveryAddresses, PrincipalResolvers],
   exports: [WorkspacePipeline, MemberDirectory, DeliveryAddresses, PrincipalResolvers],
 })
 export class TenancyModule {}

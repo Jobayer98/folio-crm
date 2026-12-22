@@ -4,6 +4,7 @@ import { TenancyModule } from "../tenancy/module.js";
 import { Activities } from "./activities.js";
 import { EngagementController } from "./controller.js";
 import { OnboardingTasks } from "./onboarding.js";
+import { TaskReassign } from "./reassign.js";
 import { ReminderDelivery } from "./reminder-delivery.js";
 import { Tasks } from "./tasks.js";
 
@@ -11,6 +12,6 @@ import { Tasks } from "./tasks.js";
 @Module({
   imports: [AuthModule, TenancyModule],
   controllers: [EngagementController],
-  providers: [Activities, Tasks, ReminderDelivery, OnboardingTasks],
+  providers: [Activities, Tasks, ReminderDelivery, OnboardingTasks, TaskReassign],
 })
 export class EngagementModule {}

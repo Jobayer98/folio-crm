@@ -961,3 +961,277 @@ teamMember:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+reassignments:
+  get:
+    tags: [tenancy]
+    operationId: listReassignments
+    summary: List reassignments, newest first
+    description: >-
+      Workspace-scoped read for members.reassign. Owners and Admins see every reassignment in the workspace; a Manager
+      sees the ones they started. Keyset pages; the cursor is bound to the workspace.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 512}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100}
+    responses:
+      "200":
+        description: A page of reassignments.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ReassignmentListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [tenancy]
+    operationId: createReassignment
+    summary: Move a member's records and open tasks to another member
+    description: >-
+      Starts a background job that moves the chosen records owned by the source member, and their pending tasks, to the target, in batches (BR-TEN-031). Final leads never move. Each record is rechecked when it moves; one changed by someone else meanwhile is skipped and counted (BR-TEN-033). One running job per source member (409 JOB_RUNNING). Every moved record is audited with the job ID. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/CreateReassignmentInput"}
+          example: {sourceMembershipId: "6f1c2b9e-1d2a-4c8b-9a51-0d6c1e4b7a21", targetMembershipId: "1b8e4f0a-7c3d-4e2b-8f6a-2c9d5e1a3b47", entities: [LEAD, DEAL, TASK], openOnly: true}
+    responses:
+      "202":
+        description: The queued job with the preview counts.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ReassignmentResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+reassignmentPreview:
+  post:
+    tags: [tenancy]
+    operationId: previewReassignment
+    summary: Count what a reassignment would move, without changing anything
+    description: >-
+      Counts the source member's records of each kind that a reassignment would move now. Changes nothing. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/PreviewReassignmentInput"}
+          example: {sourceMembershipId: "6f1c2b9e-1d2a-4c8b-9a51-0d6c1e4b7a21", openOnly: true}
+    responses:
+      "200":
+        description: Counts per kind of record.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ReassignmentPreviewResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+reassignment:
+  get:
+    tags: [tenancy]
+    operationId: getReassignment
+    summary: Read a reassignment with its progress
+    description: >-
+      Workspace-scoped read for members.reassign. A Manager reads only the reassignments they started (404 otherwise).
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: jobId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    responses:
+      "200":
+        description: The job with counts per kind of record.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ReassignmentResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+reassignmentCancel:
+  post:
+    tags: [tenancy]
+    operationId: cancelReassignment
+    summary: Stop a reassignment after the batch in progress
+    description: >-
+      Cancels a QUEUED or RUNNING job; records already moved stay moved. expectedVersion must match (409 VERSION_CONFLICT); a finished job gives 409 INVALID_TRANSITION. Audited as reassignment.cancelled. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: jobId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ReassignmentVersionInput"}
+          example: {expectedVersion: 2}
+    responses:
+      "200":
+        description: The cancelled job.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ReassignmentResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+reassignmentResume:
+  post:
+    tags: [tenancy]
+    operationId: resumeReassignment
+    summary: Continue a reassignment that stopped, from where it stopped
+    description: >-
+      Queues a FAILED job again from its saved position, so no record moves twice. expectedVersion must match (409 VERSION_CONFLICT); any other status gives 409 INVALID_TRANSITION; 409 JOB_RUNNING if another job for the source started meanwhile. Workspace-scoped for members.reassign (Owner, Admin, Manager); a Manager acts only for members of the teams they manage (403). Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: jobId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ReassignmentVersionInput"}
+          example: {expectedVersion: 3}
+    responses:
+      "202":
+        description: The queued job.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ReassignmentResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

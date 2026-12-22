@@ -196,3 +196,42 @@ export const requestErasureInput = z.strictObject({
   confirmName: z.string().trim().min(1, "Type the workspace name.").max(200),
 });
 export type RequestErasureInput = z.infer<typeof requestErasureInput>;
+
+/** What a bulk reassignment can move, in the order it moves them (BR-TEN-031). */
+export const reassignEntities = ["LEAD", "CONTACT", "COMPANY", "DEAL", "TASK"] as const;
+export type ReassignEntity = (typeof reassignEntities)[number];
+export const reassignmentStatuses = ["QUEUED", "RUNNING", "COMPLETED", "CANCELLED", "FAILED"] as const;
+export type ReassignmentStatus = (typeof reassignmentStatuses)[number];
+
+const memberId = z.string().uuid("Choose a member.");
+
+/** `previewReassignment`: counts of what each entity would move, nothing changed. */
+export const previewReassignmentInput = z.strictObject({ sourceMembershipId: memberId, openOnly: z.boolean().optional() });
+export type PreviewReassignmentInput = z.infer<typeof previewReassignmentInput>;
+
+/** `createReassignment` (BR-TEN-031). */
+export const createReassignmentInput = z.strictObject({
+  sourceMembershipId: memberId,
+  targetMembershipId: memberId,
+  entities: z
+    .array(z.enum(reassignEntities))
+    .min(1, "Choose what to move.")
+    .max(reassignEntities.length)
+    .refine((values) => new Set(values).size === values.length, "Choose each kind of record once."),
+  openOnly: z.boolean(),
+});
+export type CreateReassignmentInput = z.infer<typeof createReassignmentInput>;
+
+export const reassignmentVersionInput = z.strictObject({ expectedVersion: z.number().int().min(1).max(2147483647) });
+export type ReassignmentVersionInput = z.infer<typeof reassignmentVersionInput>;
+
+export const listReassignmentsQuery = z.strictObject({
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9][0-9]{0,2}$/, "Use a whole number from 1 to 100.")
+    .transform(Number)
+    .refine((value) => value <= 100, "Use a whole number from 1 to 100.")
+    .optional(),
+});
+export type ListReassignmentsQuery = z.infer<typeof listReassignmentsQuery>;

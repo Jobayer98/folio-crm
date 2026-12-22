@@ -8,6 +8,7 @@ import { LeadQueries } from "./queries.js";
 import { LeadReports } from "./reports.js";
 import { LeadListViews } from "./list-views.js";
 import { LeadExport } from "./export.js";
+import { LeadReassign } from "./reassign.js";
 import { LeadImport } from "./import.js";
 import { LeadTagUsage } from "./tag-usage.js";
 
@@ -15,7 +16,7 @@ import { LeadTagUsage } from "./tag-usage.js";
 @Module({
   imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [LeadsController],
-  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews, LeadImport, LeadExport],
+  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews, LeadImport, LeadExport, LeadReassign],
   exports: [LeadQueries, LeadReports],
 })
 export class LeadsModule {}
