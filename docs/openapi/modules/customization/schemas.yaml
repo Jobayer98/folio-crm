@@ -141,3 +141,55 @@ CustomFieldsInput:
   maxProperties: 100
   description: "Custom values by field key; null clears a value. Each value is checked against its field's type."
   additionalProperties: true
+TagView:
+  type: object
+  required: [id, name, color, archived, records, version]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, minLength: 1, maxLength: 40}
+    color: {type: string, enum: [GRAY, BLUE, TEAL, GREEN, AMBER, RED, PURPLE, PINK]}
+    archived: {type: boolean}
+    records:
+      type: integer
+      minimum: 0
+      nullable: true
+      description: Records carrying the tag; null unless the caller may manage tags.
+    version: {type: integer, minimum: 1}
+TagListResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/TagView"}
+TagResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/TagView"}
+CreateTagInput:
+  type: object
+  additionalProperties: false
+  required: [name, color]
+  properties:
+    name: {type: string, minLength: 1, maxLength: 40}
+    color: {type: string, enum: [GRAY, BLUE, TEAL, GREEN, AMBER, RED, PURPLE, PINK]}
+UpdateTagInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    name: {type: string, minLength: 1, maxLength: 40}
+    color: {type: string, enum: [GRAY, BLUE, TEAL, GREEN, AMBER, RED, PURPLE, PINK]}
+TagIds:
+  type: array
+  description: The record's tags (BR-CFG-009).
+  maxItems: 20
+  items: {type: string, format: uuid}
+TagIdsInput:
+  type: array
+  description: The record's whole set of tags, each once. New ones must be active tags; ones the record has may stay even if archived since.
+  maxItems: 20
+  uniqueItems: true
+  items: {type: string, format: uuid}

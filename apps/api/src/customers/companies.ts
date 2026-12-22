@@ -12,7 +12,7 @@ import { companies } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
-import { assertOption, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
+import { assertOption, assertTags, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
 import { Database, apiError, compileQuery, describeFields, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { companyQueryFields } from "./fields.js";
@@ -33,6 +33,8 @@ export interface CompanyView {
   lifecycleStage: string | null;
   /** Custom values by field key (BR-CFG-007). */
   customFields: CustomValues;
+  /** The record's tags (BR-CFG-009). */
+  tagIds: string[];
   ownerMembershipId: string | null;
   ownerName: string | null;
   archivedAt: string | null;
@@ -51,6 +53,7 @@ interface CompanyRow {
   address: string | null;
   lifecycleStage: string | null;
   customValues: unknown;
+  tagIds: string[];
   ownerMembershipId: string | null;
   archivedAt: Date | null;
   version: number;
@@ -68,6 +71,7 @@ const columns = {
   address: companies.address,
   lifecycleStage: companies.lifecycleStage,
   customValues: companies.customValues,
+  tagIds: companies.tagIds,
   ownerMembershipId: companies.ownerMembershipId,
   archivedAt: companies.archivedAt,
   version: companies.version,
@@ -254,6 +258,8 @@ export class Companies {
       await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
       const fieldSet = await customFieldSet(tx, actor.workspaceId, "COMPANY");
       const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: true });
+      const newTags = (input.tagIds ?? []).map((id) => id.toLowerCase());
+      await assertTags(tx, actor.workspaceId, newTags);
       const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
       const owner = await chooseOwner(
         tx,
@@ -274,6 +280,7 @@ export class Companies {
           address: input.address ?? null,
           lifecycleStage: input.lifecycleStage ?? null,
           customValues: custom.stored,
+          tagIds: newTags,
           ownerMembershipId: owner,
         })
         .returning(columns)) as CompanyRow[];
@@ -285,6 +292,7 @@ export class Companies {
       if (created.address !== null) changes.address = { changed: true };
       // Keys only, never values (TM-105).
       if (custom.changed.length) changes.customFields = custom.changed;
+      if (newTags.length) changes.tagIds = newTags;
       await append(tx, member(caller), { action: "company.created", entityType: "company", entityId: created.id, changes });
       return created;
     });
@@ -327,14 +335,24 @@ export class Companies {
         if (!can(caller.role, "companies.reassign")) throw forbidden();
         owner = await chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null, "company");
       }
+      // BR-CFG-009: the record's new set of tags; ones it has may stay even if archived since.
+      let tagIds: string[] | undefined;
+      if (input.tagIds !== undefined) {
+        const wanted = input.tagIds.map((id) => id.toLowerCase());
+        if (!sameTags(wanted, current.tagIds)) {
+          await assertTags(tx, actor.workspaceId, wanted, current.tagIds);
+          tagIds = wanted;
+        }
+      }
       const fields = Object.keys(next) as EditableField[];
-      if (fields.length === 0 && owner === undefined && customValues === undefined) return current;
+      if (fields.length === 0 && owner === undefined && customValues === undefined && tagIds === undefined) return current;
 
       const [updated] = (await tx
         .update(companies)
         .set({
           ...next,
           ...(customValues !== undefined ? { customValues } : {}),
+          ...(tagIds !== undefined ? { tagIds } : {}),
           ...(owner !== undefined ? { ownerMembershipId: owner } : {}),
           version: current.version + 1,
           updatedAt: sql`statement_timestamp()`,
@@ -342,12 +360,13 @@ export class Companies {
         .where(eq(companies.id, current.id))
         .returning(columns)) as CompanyRow[];
       if (!updated) throw notFound();
-      if (fields.length || customChanged.length) {
+      if (fields.length || customChanged.length || tagIds !== undefined) {
         const changes: Record<string, unknown> = {};
         for (const field of fields) {
           changes[field] = field === "address" ? { changed: true } : { old: current[field], new: updated[field] };
         }
         if (customChanged.length) changes.customFields = customChanged;
+        if (tagIds !== undefined) changes.tagIds = { old: current.tagIds, new: tagIds };
         await append(tx, member(caller), { action: "company.updated", entityType: "company", entityId: current.id, changes });
       }
       if (owner !== undefined) {
@@ -486,6 +505,7 @@ export class Companies {
       address: row.address,
       lifecycleStage: row.lifecycleStage,
       customFields: fieldSet ? readCustomValues(fieldSet, row.customValues) : {},
+      tagIds: row.tagIds,
       ownerMembershipId: row.ownerMembershipId,
       ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
       archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
@@ -494,4 +514,9 @@ export class Companies {
       updatedAt: row.updatedAt.toISOString(),
     }));
   }
+}
+
+/** Whether two tag lists hold the same tags, whatever their order. */
+function sameTags(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((id) => b.includes(id));
 }

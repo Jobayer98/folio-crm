@@ -1,6 +1,6 @@
 import { stageCategories } from "@folio/contracts/sales";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { customFieldsView, customFieldsWrite } from "../customization/public.js";
+import { customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "../customization/public.js";
 
 // Swagger mirrors of docs/openapi/modules/sales/schemas.yaml for the migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/sales, not these classes.
@@ -135,6 +135,7 @@ export class Deal {
   @ApiProperty({ type: String, nullable: true, maxLength: 200 }) ownerName!: string | null;
   @ApiProperty(nullableDate) expectedCloseDate!: string | null;
   @ApiProperty(customFieldsView) customFields!: Record<string, unknown>;
+  @ApiProperty(tagIdsView) tagIds!: string[];
   @ApiProperty(nullableInstant) closedAt!: string | null;
   @ApiProperty({ type: String, nullable: true, maxLength: 500 }) lostReason!: string | null;
   @ApiProperty(nullableInstant) archivedAt!: string | null;
@@ -165,6 +166,7 @@ export class CreateDealInput {
   @ApiPropertyOptional(nullableUuid) ownerMembershipId?: string | null;
   @ApiPropertyOptional(nullableDate) expectedCloseDate?: string | null;
   @ApiPropertyOptional(customFieldsWrite) customFields?: Record<string, unknown>;
+  @ApiPropertyOptional(tagIdsWrite) tagIds?: string[];
 }
 export class UpdateDealInput {
   @ApiProperty(version) expectedVersion!: number;
@@ -173,6 +175,7 @@ export class UpdateDealInput {
   @ApiPropertyOptional(nullableUuid) companyId?: string | null;
   @ApiPropertyOptional(nullableDate) expectedCloseDate?: string | null;
   @ApiPropertyOptional(customFieldsWrite) customFields?: Record<string, unknown>;
+  @ApiPropertyOptional(tagIdsWrite) tagIds?: string[];
   @ApiPropertyOptional(nullableUuid) ownerMembershipId?: string | null;
 }
 export class PutDealContactInput {

@@ -6,9 +6,10 @@ Lead:
     D62); leads created before D62 may lack them until edited. Its display name is the first and last name, else the company name, else the email,
     else the phone (BR-LEA-020). disqualificationReason is set exactly when DISQUALIFIED; the converted fields exactly
     when CONVERTED (set by conversion, M05).
-  required: [id, firstName, lastName, companyName, email, phone, source, customFields, status, disqualificationReason, ownerMembershipId, ownerName, convertedAt, convertedContactId, convertedCompanyId, convertedDealId, archivedAt, version, createdAt, updatedAt]
+  required: [id, firstName, lastName, companyName, email, phone, source, customFields, tagIds, status, disqualificationReason, ownerMembershipId, ownerName, convertedAt, convertedContactId, convertedCompanyId, convertedDealId, archivedAt, version, createdAt, updatedAt]
   properties:
     customFields: {$ref: "../customization/schemas.yaml#/CustomFieldValues"}
+    tagIds: {$ref: "../customization/schemas.yaml#/TagIds"}
     id:
       type: string
       format: uuid
@@ -122,6 +123,7 @@ CreateLeadInput:
     scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005).
   properties:
     customFields: {$ref: "../customization/schemas.yaml#/CustomFieldsInput"}
+    tagIds: {$ref: "../customization/schemas.yaml#/TagIdsInput"}
     firstName:
       type: string
       nullable: true
@@ -166,6 +168,7 @@ UpdateLeadInput:
     cleared, and an email or phone must remain (D62). Status and owner are not editable here (transitionLead, assignLead).
   properties:
     customFields: {$ref: "../customization/schemas.yaml#/CustomFieldsInput"}
+    tagIds: {$ref: "../customization/schemas.yaml#/TagIdsInput"}
     expectedVersion:
       type: integer
       minimum: 1

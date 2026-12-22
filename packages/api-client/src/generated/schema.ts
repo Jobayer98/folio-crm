@@ -2080,6 +2080,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace's tags by name
+         * @description Workspace-scoped read for any active member (BR-CFG-009). Active tags by name, case-insensitive; archived tags follow only with includeArchived=true, marked archived. q keeps tags whose name contains it, case-insensitive, with %, _ and \ matched literally. records counts the records carrying each tag across the workspace for members holding tags.manage, and is null for others.
+         */
+        get: operations["listTags"];
+        put?: never;
+        /**
+         * Create a tag
+         * @description A new active tag with a name of 1 to 40 characters and a colour from the closed list (BR-CFG-009). An active tag with the same name, case-insensitive, is 409 TAG_EXISTS; a workspace with 500 tags, archived ones included, is 409 TAG_LIMIT. Audited as tag.created. Workspace-scoped command for tags.manage (Owner, Admin and Manager). Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tags/{tagId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename or recolour a tag
+         * @description A new name or colour; at least one must be sent. A name taken by another active tag is 409 TAG_EXISTS; a stale expectedVersion is 409 VERSION_CONFLICT. Values equal to the stored ones write nothing. Audited as tag.updated with old and new values. Workspace-scoped command for tags.manage (Owner, Admin and Manager). Requires the configured Origin and CSRF proof.
+         */
+        patch: operations["updateTag"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tags/{tagId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a tag: records keep it, pickers no longer offer it
+         * @description The tag leaves pickers; records that carry it keep it and may keep it when edited (BR-CFG-009). Its name becomes free for a new tag. Archiving an archived tag changes nothing. Tags are never deleted. Audited as tag.archived. Workspace-scoped command for tags.manage (Owner, Admin and Manager). Requires the configured Origin and CSRF proof.
+         */
+        post: operations["archiveTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/capture-sources": {
         parameters: {
             query?: never;
@@ -2588,6 +2652,7 @@ export interface components {
         /** @description A customer company (Customers §F). Optional text fields are null when not set. Every value is plain text and is rendered as text by clients (AC-CUS-026). archivedAt is set while the company is archived (REQ-CUS-005). */
         Company: {
             customFields: components["schemas"]["CustomFieldValues"];
+            tagIds: components["schemas"]["TagIds"];
             /** Format: uuid */
             id: string;
             name: string;
@@ -2629,6 +2694,7 @@ export interface components {
         /** @description Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015). */
         CreateCompanyInput: {
             customFields?: components["schemas"]["CustomFieldsInput"];
+            tagIds?: components["schemas"]["TagIdsInput"];
             /** @description Trim surrounding whitespace, then count Unicode code points (1–200). Reject control characters. */
             name: string;
             /** @description Hostname such as example.com, without scheme, path or port; stored lowercase. */
@@ -2647,6 +2713,7 @@ export interface components {
         /** @description An omitted field is unchanged; null clears an optional field. Same field rules as CreateCompanyInput. ownerMembershipId reassigns the company and needs companies.reassign: a Manager moves records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned company to themselves (AC-CUS-017). Archived companies stay editable (BR-CUS-021). */
         UpdateCompanyInput: {
             customFields?: components["schemas"]["CustomFieldsInput"];
+            tagIds?: components["schemas"]["TagIdsInput"];
             expectedVersion: number;
             name?: string;
             domain?: string | null;
@@ -2665,6 +2732,7 @@ export interface components {
         /** @description A person the workspace deals with (Customers §F). Optional text fields are null when not set; every value is plain text and is rendered as text by clients (AC-CUS-026). New contacts have a lastName and an email or phone (D62); contacts created before D62 may lack them until edited. The company link is shown per BR-CUS-020: companyId and companyName are set only when the viewer can see the linked company; companyRestricted is true when the contact is linked to a company the viewer cannot see. */
         Contact: {
             customFields: components["schemas"]["CustomFieldValues"];
+            tagIds: components["schemas"]["TagIds"];
             /** Format: uuid */
             id: string;
             firstName: string | null;
@@ -2714,6 +2782,7 @@ export interface components {
         /** @description lastName is required, and so is at least one of email and phone (BR-CUS-011, D62: 400 with the field error under lastName or emailOrPhone). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form; it is compared lowercase for uniqueness (BR-CUS-014) and must be at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. companyId must name an active company the caller can see. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015). */
         CreateContactInput: {
             customFields?: components["schemas"]["CustomFieldsInput"];
+            tagIds?: components["schemas"]["TagIdsInput"];
             /** @description Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters. */
             firstName?: string | null;
             /** @description Required (D62). Trimmed, at most 200 code points. */
@@ -2732,6 +2801,7 @@ export interface components {
         /** @description An omitted field is unchanged; null clears an optional field or unlinks the company. Same field rules as CreateContactInput; lastName can change but never be cleared, and an email or phone must remain (D62). A new companyId must name an active company the caller can see. ownerMembershipId reassigns the contact and needs contacts.reassign: a Manager moves records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned contact to themselves. Archived contacts stay editable (BR-CUS-021). */
         UpdateContactInput: {
             customFields?: components["schemas"]["CustomFieldsInput"];
+            tagIds?: components["schemas"]["TagIdsInput"];
             expectedVersion: number;
             firstName?: string | null;
             lastName?: string;
@@ -2774,6 +2844,7 @@ export interface components {
         /** @description An enquiry that is not a customer yet (Leads §F). Optional text fields are null when not set; every value is plain text and is rendered as text by clients (AC-LEA-031). New leads have a lastName and an email or phone (BR-LEA-010, D62); leads created before D62 may lack them until edited. Its display name is the first and last name, else the company name, else the email, else the phone (BR-LEA-020). disqualificationReason is set exactly when DISQUALIFIED; the converted fields exactly when CONVERTED (set by conversion, M05). */
         Lead: {
             customFields: components["schemas"]["CustomFieldValues"];
+            tagIds: components["schemas"]["TagIds"];
             /** Format: uuid */
             id: string;
             firstName: string | null;
@@ -2824,6 +2895,7 @@ export interface components {
         /** @description lastName is required, and so is at least one of email and phone (BR-LEA-010, D62: 400 with the field error under lastName or emailOrPhone). companyName is optional (B2C leads have none). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form, at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. source is a key of the workspace's lead source list (BR-CFG-014), active for a new value, or null (AC-LEA-003). ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005). */
         CreateLeadInput: {
             customFields?: components["schemas"]["CustomFieldsInput"];
+            tagIds?: components["schemas"]["TagIdsInput"];
             /** @description Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters. */
             firstName?: string | null;
             lastName: string;
@@ -2840,6 +2912,7 @@ export interface components {
         /** @description An omitted field is unchanged; null clears it. Same field rules as CreateLeadInput; lastName can change but never be cleared, and an email or phone must remain (D62). Status and owner are not editable here (transitionLead, assignLead). */
         UpdateLeadInput: {
             customFields?: components["schemas"]["CustomFieldsInput"];
+            tagIds?: components["schemas"]["TagIdsInput"];
             expectedVersion: number;
             /** @description Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters. */
             firstName?: string | null;
@@ -3048,6 +3121,7 @@ export interface components {
         /** @description A sales opportunity (Sales §F). amount and closingAmount are decimal strings in the workspace currency (BR-SAL-015). closedAt, closingAmount and lostReason are set by closing (M05-C04). Every value is plain text, rendered as text (AC-SAL-039). */
         Deal: {
             customFields: components["schemas"]["CustomFieldValues"];
+            tagIds: components["schemas"]["TagIds"];
             /** Format: uuid */
             id: string;
             title: string;
@@ -3089,6 +3163,7 @@ export interface components {
         };
         CreateDealInput: {
             customFields?: components["schemas"]["CustomFieldsInput"];
+            tagIds?: components["schemas"]["TagIdsInput"];
             title: string;
             /** @description A decimal string from 0 to 9999999999999999.99 with at most 2 decimals (BR-SAL-015). */
             amount: string;
@@ -3110,6 +3185,7 @@ export interface components {
         };
         UpdateDealInput: {
             customFields?: components["schemas"]["CustomFieldsInput"];
+            tagIds?: components["schemas"]["TagIdsInput"];
             expectedVersion: number;
             title?: string;
             amount?: string;
@@ -3346,10 +3422,14 @@ export interface components {
         CustomFieldValues: {
             [key: string]: string | boolean | string[];
         };
+        /** @description The record's tags (BR-CFG-009). */
+        TagIds: string[];
         /** @description Custom values by field key; null clears a value. Each value is checked against its field's type. */
         CustomFieldsInput: {
             [key: string]: unknown;
         };
+        /** @description The record's whole set of tags, each once. New ones must be active tags; ones the record has may stay even if archived since. */
+        TagIdsInput: string[];
         /** @description A card on the board. Every value is plain text, rendered as text (AC-SAL-039). */
         BoardDeal: {
             /** Format: uuid */
@@ -3873,6 +3953,34 @@ export interface components {
             label?: string;
             helpText?: string | null;
             required?: boolean;
+        };
+        TagView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            color: "GRAY" | "BLUE" | "TEAL" | "GREEN" | "AMBER" | "RED" | "PURPLE" | "PINK";
+            archived: boolean;
+            /** @description Records carrying the tag; null unless the caller may manage tags. */
+            records: number | null;
+            version: number;
+        };
+        TagListResponse: {
+            data: components["schemas"]["TagView"][];
+        };
+        CreateTagInput: {
+            name: string;
+            /** @enum {string} */
+            color: "GRAY" | "BLUE" | "TEAL" | "GREEN" | "AMBER" | "RED" | "PURPLE" | "PINK";
+        };
+        TagResponse: {
+            data: components["schemas"]["TagView"];
+        };
+        UpdateTagInput: {
+            expectedVersion: number;
+            name?: string;
+            /** @enum {string} */
+            color?: "GRAY" | "BLUE" | "TEAL" | "GREEN" | "AMBER" | "RED" | "PURPLE" | "PINK";
         };
         CaptureSource: {
             /** Format: uuid */
@@ -4402,6 +4510,7 @@ export interface components {
         OptionSetId: string;
         OptionKey: string;
         CustomFieldId: string;
+        TagId: string;
         SourceId: string;
     };
     requestBodies: never;
@@ -5809,6 +5918,7 @@ export interface operations {
                      *           "industry": "Wholesale",
                      *           "lifecycleStage": "CUSTOMER",
                      *           "customFields": {},
+                     *           "tagIds": [],
                      *           "phone": "+442079460018",
                      *           "address": null,
                      *           "ownerMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
@@ -6134,6 +6244,7 @@ export interface operations {
                      *           "jobTitle": "Head of Operations",
                      *           "lifecycleStage": "PROSPECT",
                      *           "customFields": {},
+                     *           "tagIds": [],
                      *           "companyId": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
                      *           "companyName": "Northwind Traders",
                      *           "companyArchived": false,
@@ -9867,6 +9978,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomFieldResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listTags: {
+        parameters: {
+            query?: {
+                q?: string;
+                includeArchived?: "true" | "false";
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tags. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTagInput"];
+            };
+        };
+        responses: {
+            /** @description The tag. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                tagId: components["parameters"]["TagId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTagInput"];
+            };
+        };
+        responses: {
+            /** @description The tag. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archiveTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                tagId: components["parameters"]["TagId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The tag. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

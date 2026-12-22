@@ -241,6 +241,12 @@ paths:
     $ref: "./modules/customization/paths.yaml#/archiveCustomField"
   "/api/v1/workspaces/{workspaceId}/custom-fields/{fieldId}/restore":
     $ref: "./modules/customization/paths.yaml#/restoreCustomField"
+  "/api/v1/workspaces/{workspaceId}/tags":
+    $ref: "./modules/customization/paths.yaml#/tags"
+  "/api/v1/workspaces/{workspaceId}/tags/{tagId}":
+    $ref: "./modules/customization/paths.yaml#/tag"
+  "/api/v1/workspaces/{workspaceId}/tags/{tagId}/archive":
+    $ref: "./modules/customization/paths.yaml#/archiveTag"
   "/api/v1/workspaces/{workspaceId}/capture-sources":
     $ref: "./modules/acquisition/paths.yaml#/sources"
   "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}":

@@ -100,7 +100,7 @@ export function openapi(app: INestApplication) {
     "RecordQueryInput", "SearchInput", "CreateWebhookInput", "UpdateConnectionInput", "RotateSecretInput", "StartOAuthInput", "CreateCaptureSourceInput", "UpdateCaptureSourceInput",
     "CaptureSourceVersionInput", "SaveCaptureMappingInput", "TestCaptureMappingInput",
     "AddOptionInput", "UpdateOptionInput", "ReorderOptionsInput", "OptionVersionInput",
-    "CreateCustomFieldInput", "UpdateCustomFieldInput", "ReorderCustomFieldsInput",
+    "CreateCustomFieldInput", "UpdateCustomFieldInput", "ReorderCustomFieldsInput", "CreateTagInput", "UpdateTagInput",
     "ConnectionVersionInput",
   ]) {
     const schema = document.components?.schemas?.[name];

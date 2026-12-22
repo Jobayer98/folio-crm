@@ -1,6 +1,6 @@
 import { getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 import { z } from "zod";
-import { customFieldsInput } from "./customization.js";
+import { customFieldsInput, tagIdsInput } from "./customization.js";
 import { isPhoneRegion } from "./tenancy.js";
 
 // Browser-safe wire validation for Customers (BR-CUS-010 to BR-CUS-015). The API re-validates with these same schemas;
@@ -169,6 +169,7 @@ export const createCompanyInput = z.strictObject({
   ownerMembershipId: companyFields.ownerMembershipId.optional(),
   lifecycleStage: companyFields.lifecycleStage.optional(),
   customFields: customFieldsInput.optional(),
+  tagIds: tagIdsInput.optional(),
 });
 export type CreateCompanyInput = z.infer<typeof createCompanyInput>;
 
@@ -186,6 +187,7 @@ export const updateCompanyInput = z
     ownerMembershipId: companyFields.ownerMembershipId.optional(),
     lifecycleStage: companyFields.lifecycleStage.optional(),
     customFields: customFieldsInput.optional(),
+    tagIds: tagIdsInput.optional(),
   })
   .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion" && key !== "phoneRegion"), {
     message: "Change at least one field.",
@@ -337,6 +339,7 @@ export const createContactInput = z
     ownerMembershipId: contactFields.ownerMembershipId.optional(),
     lifecycleStage: contactFields.lifecycleStage.optional(),
     customFields: customFieldsInput.optional(),
+    tagIds: tagIdsInput.optional(),
   })
   .refine(hasContactMethod, { message: contactMethodMessage, path: [contactMethodField] });
 export type CreateContactInput = z.infer<typeof createContactInput>;
@@ -358,6 +361,7 @@ export const updateContactInput = z
     ownerMembershipId: contactFields.ownerMembershipId.optional(),
     lifecycleStage: contactFields.lifecycleStage.optional(),
     customFields: customFieldsInput.optional(),
+    tagIds: tagIdsInput.optional(),
   })
   .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion" && key !== "phoneRegion"), {
     message: "Change at least one field.",

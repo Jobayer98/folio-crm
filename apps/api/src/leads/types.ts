@@ -1,6 +1,6 @@
 import { leadStatuses } from "@folio/contracts/leads";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { customFieldsView, customFieldsWrite } from "../customization/public.js";
+import { customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "../customization/public.js";
 
 // Swagger mirrors of docs/openapi/modules/leads/schemas.yaml for the migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/leads, not these classes.
@@ -27,6 +27,7 @@ export class Lead {
   @ApiProperty({ type: String, nullable: true, pattern: "^\\+[1-9][0-9]{1,14}$" }) phone!: string | null;
   @ApiProperty(source) source!: string | null;
   @ApiProperty(customFieldsView) customFields!: Record<string, unknown>;
+  @ApiProperty(tagIdsView) tagIds!: string[];
   @ApiProperty(status) status!: string;
   @ApiProperty({ type: String, nullable: true, maxLength: 500 }) disqualificationReason!: string | null;
   @ApiProperty(nullableUuid) ownerMembershipId!: string | null;
@@ -58,6 +59,7 @@ export class CreateLeadInput {
   @ApiPropertyOptional(source) source?: string | null;
   @ApiPropertyOptional(nullableUuid) ownerMembershipId?: string | null;
   @ApiPropertyOptional(customFieldsWrite) customFields?: Record<string, unknown>;
+  @ApiPropertyOptional(tagIdsWrite) tagIds?: string[];
 }
 export class UpdateLeadInput {
   @ApiProperty(version) expectedVersion!: number;
@@ -69,6 +71,7 @@ export class UpdateLeadInput {
   @ApiPropertyOptional(phoneRegion) phoneRegion?: string;
   @ApiPropertyOptional(source) source?: string | null;
   @ApiPropertyOptional(customFieldsWrite) customFields?: Record<string, unknown>;
+  @ApiPropertyOptional(tagIdsWrite) tagIds?: string[];
 }
 export class AssignLeadInput {
   @ApiProperty(version) expectedVersion!: number;

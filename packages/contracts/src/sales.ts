@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { customFieldsInput } from "./customization.js";
+import { customFieldsInput, tagIdsInput } from "./customization.js";
 import { archiveCompanyQuery, earliestDate, recordFields, tooEarlyMessage } from "./customers.js";
 
 // Browser-safe wire validation for Sales pipelines and stages (BR-SAL-001, BR-SAL-004, BR-SAL-010 to BR-SAL-012,
@@ -189,6 +189,7 @@ export const createDealInput = z
     ownerMembershipId: ownerMembershipId.optional(),
     expectedCloseDate: closeDate.optional(),
     customFields: customFieldsInput.optional(),
+    tagIds: tagIdsInput.optional(),
   })
   .superRefine((input, ctx) => {
     const contacts = input.contacts ?? [];
@@ -209,6 +210,7 @@ export const updateDealInput = z
     expectedCloseDate: closeDate.optional(),
     ownerMembershipId: ownerMembershipId.optional(),
     customFields: customFieldsInput.optional(),
+    tagIds: tagIdsInput.optional(),
   })
   .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion"), { message: "Change at least one field." });
 export type UpdateDealInput = z.infer<typeof updateDealInput>;

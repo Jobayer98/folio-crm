@@ -1,7 +1,7 @@
 import { leadSources, leadStatuses, type LeadSource, type LeadStatus } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
 import { sql } from "drizzle-orm";
-import { customDescriptors, pickListChoices } from "../customization/public.js";
+import { customDescriptors, pickListChoices, tagDescriptor } from "../customization/public.js";
 import type { QueryField, Transaction } from "../platform/public.js";
 
 const statusLabels: Record<LeadStatus, string> = {
@@ -47,6 +47,7 @@ export const leadFields: readonly QueryField[] = [
  */
 export async function leadQueryFields(tx: Transaction, workspaceId: string): Promise<QueryField[]> {
   const sources = await pickListChoices(tx, workspaceId, "LEAD_SOURCE");
+  const tags = await tagDescriptor(tx, workspaceId, sql`${leads.tagIds}`);
   const custom = await customDescriptors(tx, workspaceId, "LEAD", sql`${leads.customValues}`);
-  return [...leadFields.map((field) => (field.key === "source" ? { ...field, options: sources } : field)), ...custom];
+  return [...leadFields.map((field) => (field.key === "source" ? { ...field, options: sources } : field)), tags, ...custom];
 }

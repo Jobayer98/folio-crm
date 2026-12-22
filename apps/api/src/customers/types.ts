@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { customFieldsView, customFieldsWrite } from "../customization/public.js";
+import { customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "../customization/public.js";
 
 // Swagger mirrors of docs/openapi/modules/customers/schemas.yaml for the migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/customers, not these classes.
@@ -25,6 +25,7 @@ export class Company {
   @ApiProperty(industry) industry!: string | null;
   @ApiProperty(lifecycleStage) lifecycleStage!: string | null;
   @ApiProperty(customFieldsView) customFields!: Record<string, unknown>;
+  @ApiProperty(tagIdsView) tagIds!: string[];
   @ApiProperty({ type: String, nullable: true, pattern: "^\\+[1-9][0-9]{1,14}$" }) phone!: string | null;
   @ApiProperty(address) address!: string | null;
   @ApiProperty(nullableUuid) ownerMembershipId!: string | null;
@@ -49,6 +50,7 @@ export class CreateCompanyInput {
   @ApiPropertyOptional(industry) industry?: string | null;
   @ApiPropertyOptional(lifecycleStage) lifecycleStage?: string | null;
   @ApiPropertyOptional(customFieldsWrite) customFields?: Record<string, unknown>;
+  @ApiPropertyOptional(tagIdsWrite) tagIds?: string[];
   @ApiPropertyOptional(phoneInput) phone?: string | null;
   @ApiPropertyOptional(phoneRegion) phoneRegion?: string;
   @ApiPropertyOptional(address) address?: string | null;
@@ -62,6 +64,7 @@ export class UpdateCompanyInput {
   @ApiPropertyOptional(industry) industry?: string | null;
   @ApiPropertyOptional(lifecycleStage) lifecycleStage?: string | null;
   @ApiPropertyOptional(customFieldsWrite) customFields?: Record<string, unknown>;
+  @ApiPropertyOptional(tagIdsWrite) tagIds?: string[];
   @ApiPropertyOptional(phoneInput) phone?: string | null;
   @ApiPropertyOptional(phoneRegion) phoneRegion?: string;
   @ApiPropertyOptional(address) address?: string | null;
@@ -83,6 +86,7 @@ export class Contact {
   @ApiProperty(personName) jobTitle!: string | null;
   @ApiProperty(lifecycleStage) lifecycleStage!: string | null;
   @ApiProperty(customFieldsView) customFields!: Record<string, unknown>;
+  @ApiProperty(tagIdsView) tagIds!: string[];
   @ApiProperty(nullableUuid) companyId!: string | null;
   @ApiProperty({ type: String, nullable: true, maxLength: 200 }) companyName!: string | null;
   @ApiProperty({ type: Boolean }) companyArchived!: boolean;
@@ -113,6 +117,7 @@ export class CreateContactInput {
   @ApiPropertyOptional(personName) jobTitle?: string | null;
   @ApiPropertyOptional(lifecycleStage) lifecycleStage?: string | null;
   @ApiPropertyOptional(customFieldsWrite) customFields?: Record<string, unknown>;
+  @ApiPropertyOptional(tagIdsWrite) tagIds?: string[];
   @ApiPropertyOptional(nullableUuid) companyId?: string | null;
   @ApiPropertyOptional(nullableUuid) ownerMembershipId?: string | null;
 }
@@ -126,6 +131,7 @@ export class UpdateContactInput {
   @ApiPropertyOptional(personName) jobTitle?: string | null;
   @ApiPropertyOptional(lifecycleStage) lifecycleStage?: string | null;
   @ApiPropertyOptional(customFieldsWrite) customFields?: Record<string, unknown>;
+  @ApiPropertyOptional(tagIdsWrite) tagIds?: string[];
   @ApiPropertyOptional(nullableUuid) companyId?: string | null;
   @ApiPropertyOptional(nullableUuid) ownerMembershipId?: string | null;
 }

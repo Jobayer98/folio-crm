@@ -153,3 +153,10 @@ CustomFieldId:
   schema:
     type: "string"
     format: "uuid"
+TagId:
+  name: "tagId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

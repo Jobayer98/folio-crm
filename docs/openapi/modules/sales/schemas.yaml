@@ -237,9 +237,10 @@ Deal:
     A sales opportunity (Sales §F). amount and closingAmount are decimal strings in the workspace currency (BR-SAL-015).
     closedAt, closingAmount and lostReason are set by closing (M05-C04). Every value is plain text, rendered as text
     (AC-SAL-039).
-  required: [id, title, amount, closingAmount, pipeline, stage, company, contacts, ownerMembershipId, ownerName, expectedCloseDate, customFields, closedAt, lostReason, archivedAt, version, createdAt, updatedAt]
+  required: [id, title, amount, closingAmount, pipeline, stage, company, contacts, ownerMembershipId, ownerName, expectedCloseDate, customFields, tagIds, closedAt, lostReason, archivedAt, version, createdAt, updatedAt]
   properties:
     customFields: {$ref: "../customization/schemas.yaml#/CustomFieldValues"}
+    tagIds: {$ref: "../customization/schemas.yaml#/TagIds"}
     id: {type: string, format: uuid}
     title: {type: string, minLength: 1, maxLength: 200}
     amount: {type: string, pattern: "^(0|[1-9][0-9]{0,15})\\.[0-9]{2}$"}
@@ -289,6 +290,7 @@ CreateDealInput:
   required: [title, amount, pipelineId, stageId]
   properties:
     customFields: {$ref: "../customization/schemas.yaml#/CustomFieldsInput"}
+    tagIds: {$ref: "../customization/schemas.yaml#/TagIdsInput"}
     title: {type: string, minLength: 1, maxLength: 200}
     amount:
       type: string
@@ -311,6 +313,7 @@ UpdateDealInput:
   minProperties: 2
   properties:
     customFields: {$ref: "../customization/schemas.yaml#/CustomFieldsInput"}
+    tagIds: {$ref: "../customization/schemas.yaml#/TagIdsInput"}
     expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
     title: {type: string, minLength: 1, maxLength: 200}
     amount: {type: string, pattern: "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$"}

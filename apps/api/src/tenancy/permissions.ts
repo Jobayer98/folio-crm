@@ -63,6 +63,7 @@ const matrix = {
   "integrations.manage": OWNER_ADMIN,
   // Customization (BR-CFG-015); not delegable
   "customization.manage": OWNER_ADMIN,
+  "tags.manage": NOT_REP,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;

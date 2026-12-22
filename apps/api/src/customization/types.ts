@@ -97,3 +97,40 @@ export const customFieldsWrite: ApiPropertyOptions = {
   description: "Custom values by field key; null clears a value. Each value is checked against its field's type.",
   additionalProperties: true,
 };
+
+const tagColors = ["GRAY", "BLUE", "TEAL", "GREEN", "AMBER", "RED", "PURPLE", "PINK"];
+export class TagView {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 40 }) name!: string;
+  @ApiProperty({ type: String, enum: tagColors }) color!: string;
+  @ApiProperty({ type: Boolean }) archived!: boolean;
+  @ApiProperty({ type: "integer", minimum: 0, nullable: true, description: "Records carrying the tag; null unless the caller may manage tags." })
+  records!: number | null;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+}
+export class TagListResponse {
+  @ApiProperty({ type: [TagView] }) data!: TagView[];
+}
+export class TagResponse {
+  @ApiProperty({ type: TagView }) data!: TagView;
+}
+export class CreateTagInput {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 40 }) name!: string;
+  @ApiProperty({ type: String, enum: tagColors }) color!: string;
+}
+export class UpdateTagInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 40, required: false }) name?: string;
+  @ApiProperty({ type: String, enum: tagColors, required: false }) color?: string;
+}
+
+/** `tagIds` on the owners' records: the record's tags, each once (BR-CFG-009). */
+export const tagIdsView: ApiPropertyOptions = { type: "array", items: { type: "string", format: "uuid" }, maxItems: 20 };
+/** `tagIds` on the owners' create and update operations: the record's whole new set of tags. */
+export const tagIdsWrite: ApiPropertyOptions = {
+  type: "array",
+  items: { type: "string", format: "uuid" },
+  maxItems: 20,
+  uniqueItems: true,
+  description: "The record's whole set of tags, each once. New ones must be active; ones the record has may stay.",
+};

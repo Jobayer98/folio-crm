@@ -15,7 +15,7 @@ import { companies, contacts } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
-import { assertOption, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
+import { assertOption, assertTags, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
 import { Database, apiError, compileQuery, describeFields, notFound, parseQuery, referencedIds, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { contactQueryFields } from "./fields.js";
@@ -43,6 +43,8 @@ export interface ContactView {
   lifecycleStage: string | null;
   /** Custom values by field key (BR-CFG-007). */
   customFields: CustomValues;
+  /** The record's tags (BR-CFG-009). */
+  tagIds: string[];
   companyId: string | null;
   companyName: string | null;
   companyArchived: boolean;
@@ -64,6 +66,7 @@ interface ContactRow {
   jobTitle: string | null;
   lifecycleStage: string | null;
   customValues: unknown;
+  tagIds: string[];
   companyId: string | null;
   ownerMembershipId: string | null;
   archivedAt: Date | null;
@@ -87,6 +90,7 @@ const columns = {
   jobTitle: contacts.jobTitle,
   lifecycleStage: contacts.lifecycleStage,
   customValues: contacts.customValues,
+  tagIds: contacts.tagIds,
   companyId: contacts.companyId,
   ownerMembershipId: contacts.ownerMembershipId,
   archivedAt: contacts.archivedAt,
@@ -311,6 +315,8 @@ export class Contacts {
       await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
       const fieldSet = await customFieldSet(tx, actor.workspaceId, "CONTACT");
       const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: true });
+      const newTags = (input.tagIds ?? []).map((id) => id.toLowerCase());
+      await assertTags(tx, actor.workspaceId, newTags);
       const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
       const owner = await chooseOwner(
         tx,
@@ -332,6 +338,7 @@ export class Contacts {
             jobTitle: input.jobTitle ?? null,
             lifecycleStage: input.lifecycleStage ?? null,
             customValues: custom.stored,
+          tagIds: newTags,
             companyId: input.companyId ?? null,
             ownerMembershipId: owner,
           })
@@ -344,6 +351,7 @@ export class Contacts {
       }
       // Keys only, never values (TM-105).
       if (custom.changed.length) changes.customFields = custom.changed;
+      if (newTags.length) changes.tagIds = newTags;
       await append(tx, member(caller), { action: "contact.created", entityType: "contact", entityId: created.id, changes });
       return { row: created, links: await this.companyLinks(tx, actor.workspaceId, scope, [created.companyId]) };
     });
@@ -400,8 +408,17 @@ export class Contacts {
         if (!can(caller.role, "contacts.reassign")) throw forbidden();
         owner = await chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null, "contact");
       }
+      // BR-CFG-009: the record's new set of tags; ones it has may stay even if archived since.
+      let tagIds: string[] | undefined;
+      if (input.tagIds !== undefined) {
+        const wanted = input.tagIds.map((id) => id.toLowerCase());
+        if (!sameTags(wanted, current.tagIds)) {
+          await assertTags(tx, actor.workspaceId, wanted, current.tagIds);
+          tagIds = wanted;
+        }
+      }
       const fields = Object.keys(next) as EditableField[];
-      if (fields.length === 0 && owner === undefined && customValues === undefined) {
+      if (fields.length === 0 && owner === undefined && customValues === undefined && tagIds === undefined) {
         return { row: current, links: await this.companyLinks(tx, actor.workspaceId, scope, [current.companyId]) };
       }
 
@@ -411,6 +428,7 @@ export class Contacts {
           .set({
             ...next,
             ...(customValues !== undefined ? { customValues } : {}),
+          ...(tagIds !== undefined ? { tagIds } : {}),
             ...(owner !== undefined ? { ownerMembershipId: owner } : {}),
             version: current.version + 1,
             updatedAt: sql`statement_timestamp()`,
@@ -419,10 +437,11 @@ export class Contacts {
           .returning(columns),
       )) as ContactRow[];
       if (!updated) throw notFound();
-      if (fields.length || customChanged.length) {
+      if (fields.length || customChanged.length || tagIds !== undefined) {
         const changes: Record<string, unknown> = {};
         for (const field of fields) changes[field] = { old: current[field], new: updated[field] };
         if (customChanged.length) changes.customFields = customChanged;
+        if (tagIds !== undefined) changes.tagIds = { old: current.tagIds, new: tagIds };
         await append(tx, member(caller), { action: "contact.updated", entityType: "contact", entityId: current.id, changes });
       }
       if (owner !== undefined) {
@@ -588,6 +607,7 @@ export class Contacts {
         jobTitle: row.jobTitle,
         lifecycleStage: row.lifecycleStage,
         customFields: fieldSet ? readCustomValues(fieldSet, row.customValues) : {},
+      tagIds: row.tagIds,
         companyId: link ? row.companyId : null,
         companyName: link ? link.name : null,
         companyArchived: link ? link.archived : false,
@@ -601,4 +621,9 @@ export class Contacts {
       };
     });
   }
+}
+
+/** Whether two tag lists hold the same tags, whatever their order. */
+function sameTags(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((id) => b.includes(id));
 }

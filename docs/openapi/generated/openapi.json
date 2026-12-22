@@ -2665,6 +2665,7 @@
                       "industry": "Wholesale",
                       "lifecycleStage": "CUSTOMER",
                       "customFields": {},
+                      "tagIds": [],
                       "phone": "+442079460018",
                       "address": null,
                       "ownerMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
@@ -3363,6 +3364,7 @@
                       "jobTitle": "Head of Operations",
                       "lifecycleStage": "PROSPECT",
                       "customFields": {},
+                      "tagIds": [],
                       "companyId": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
                       "companyName": "Northwind Traders",
                       "companyArchived": false,
@@ -11369,6 +11371,353 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/tags": {
+      "get": {
+        "tags": [
+          "customization"
+        ],
+        "operationId": "listTags",
+        "summary": "List the workspace's tags by name",
+        "description": "Workspace-scoped read for any active member (BR-CFG-009). Active tags by name, case-insensitive; archived tags follow only with includeArchived=true, marked archived. q keeps tags whose name contains it, case-insensitive, with %, _ and \\ matched literally. records counts the records carrying each tag across the workspace for members holding tags.manage, and is null for others.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tags.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "customization"
+        ],
+        "operationId": "createTag",
+        "summary": "Create a tag",
+        "description": "A new active tag with a name of 1 to 40 characters and a colour from the closed list (BR-CFG-009). An active tag with the same name, case-insensitive, is 409 TAG_EXISTS; a workspace with 500 tags, archived ones included, is 409 TAG_LIMIT. Audited as tag.created. Workspace-scoped command for tags.manage (Owner, Admin and Manager). Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTagInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The tag.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/tags/{tagId}": {
+      "patch": {
+        "tags": [
+          "customization"
+        ],
+        "operationId": "updateTag",
+        "summary": "Rename or recolour a tag",
+        "description": "A new name or colour; at least one must be sent. A name taken by another active tag is 409 TAG_EXISTS; a stale expectedVersion is 409 VERSION_CONFLICT. Values equal to the stored ones write nothing. Audited as tag.updated with old and new values. Workspace-scoped command for tags.manage (Owner, Admin and Manager). Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TagId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTagInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The tag.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/tags/{tagId}/archive": {
+      "post": {
+        "tags": [
+          "customization"
+        ],
+        "operationId": "archiveTag",
+        "summary": "Archive a tag: records keep it, pickers no longer offer it",
+        "description": "The tag leaves pickers; records that carry it keep it and may keep it when edited (BR-CFG-009). Its name becomes free for a new tag. Archiving an archived tag changes nothing. Tags are never deleted. Audited as tag.archived. Workspace-scoped command for tags.manage (Owner, Admin and Manager). Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TagId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The tag.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/capture-sources": {
       "get": {
         "tags": [
@@ -13410,6 +13759,7 @@
           "industry",
           "lifecycleStage",
           "customFields",
+          "tagIds",
           "phone",
           "address",
           "ownerMembershipId",
@@ -13422,6 +13772,9 @@
         "properties": {
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldValues"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIds"
           },
           "id": {
             "type": "string",
@@ -13545,6 +13898,9 @@
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldsInput"
           },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -13606,6 +13962,9 @@
         "properties": {
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldsInput"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
           },
           "expectedVersion": {
             "type": "integer",
@@ -13684,6 +14043,7 @@
           "jobTitle",
           "lifecycleStage",
           "customFields",
+          "tagIds",
           "companyId",
           "companyName",
           "companyArchived",
@@ -13698,6 +14058,9 @@
         "properties": {
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldValues"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIds"
           },
           "id": {
             "type": "string",
@@ -13834,6 +14197,9 @@
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldsInput"
           },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
+          },
           "firstName": {
             "type": "string",
             "nullable": true,
@@ -13894,6 +14260,9 @@
         "properties": {
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldsInput"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
           },
           "expectedVersion": {
             "type": "integer",
@@ -14078,6 +14447,7 @@
           "phone",
           "source",
           "customFields",
+          "tagIds",
           "status",
           "disqualificationReason",
           "ownerMembershipId",
@@ -14094,6 +14464,9 @@
         "properties": {
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldValues"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIds"
           },
           "id": {
             "type": "string",
@@ -14246,6 +14619,9 @@
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldsInput"
           },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
+          },
           "firstName": {
             "type": "string",
             "nullable": true,
@@ -14301,6 +14677,9 @@
         "properties": {
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldsInput"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
           },
           "expectedVersion": {
             "type": "integer",
@@ -15094,6 +15473,7 @@
           "ownerName",
           "expectedCloseDate",
           "customFields",
+          "tagIds",
           "closedAt",
           "lostReason",
           "archivedAt",
@@ -15104,6 +15484,9 @@
         "properties": {
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldValues"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIds"
           },
           "id": {
             "type": "string",
@@ -15254,6 +15637,9 @@
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldsInput"
           },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
+          },
           "title": {
             "type": "string",
             "minLength": 1,
@@ -15308,6 +15694,9 @@
         "properties": {
           "customFields": {
             "$ref": "#/components/schemas/CustomFieldsInput"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
           },
           "expectedVersion": {
             "type": "integer",
@@ -16123,11 +16512,30 @@
           ]
         }
       },
+      "TagIds": {
+        "type": "array",
+        "description": "The record's tags (BR-CFG-009).",
+        "maxItems": 20,
+        "items": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
       "CustomFieldsInput": {
         "type": "object",
         "maxProperties": 100,
         "description": "Custom values by field key; null clears a value. Each value is checked against its field's type.",
         "additionalProperties": true
+      },
+      "TagIdsInput": {
+        "type": "array",
+        "description": "The record's whole set of tags, each once. New ones must be active tags; ones the record has may stay even if archived since.",
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "format": "uuid"
+        }
       },
       "BoardDeal": {
         "type": "object",
@@ -18259,6 +18667,139 @@
           }
         }
       },
+      "TagView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "color",
+          "archived",
+          "records",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "GRAY",
+              "BLUE",
+              "TEAL",
+              "GREEN",
+              "AMBER",
+              "RED",
+              "PURPLE",
+              "PINK"
+            ]
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "records": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Records carrying the tag; null unless the caller may manage tags."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "TagListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagView"
+            }
+          }
+        }
+      },
+      "CreateTagInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "color"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "GRAY",
+              "BLUE",
+              "TEAL",
+              "GREEN",
+              "AMBER",
+              "RED",
+              "PURPLE",
+              "PINK"
+            ]
+          }
+        }
+      },
+      "TagResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TagView"
+          }
+        }
+      },
+      "UpdateTagInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "GRAY",
+              "BLUE",
+              "TEAL",
+              "GREEN",
+              "AMBER",
+              "RED",
+              "PURPLE",
+              "PINK"
+            ]
+          }
+        }
+      },
       "CaptureSource": {
         "type": "object",
         "required": [
@@ -19100,6 +19641,15 @@
       },
       "CustomFieldId": {
         "name": "fieldId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "TagId": {
+        "name": "tagId",
         "in": "path",
         "required": true,
         "schema": {

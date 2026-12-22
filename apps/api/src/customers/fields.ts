@@ -1,6 +1,6 @@
 import { companies, contacts } from "@folio/database/schema/customers";
 import { sql } from "drizzle-orm";
-import { customDescriptors, pickListChoices } from "../customization/public.js";
+import { customDescriptors, pickListChoices, tagDescriptor } from "../customization/public.js";
 import type { QueryField, Transaction } from "../platform/public.js";
 
 const base = { source: "COLUMN", filterable: true } as const;
@@ -49,13 +49,15 @@ const lifecycle = (column: ReturnType<typeof sql>): QueryField => ({
  */
 export async function contactQueryFields(tx: Transaction, workspaceId: string): Promise<QueryField[]> {
   const stages = await pickListChoices(tx, workspaceId, "LIFECYCLE_STAGE");
+  const tags = await tagDescriptor(tx, workspaceId, sql`${contacts.tagIds}`);
   const custom = await customDescriptors(tx, workspaceId, "CONTACT", sql`${contacts.customValues}`);
-  return [...contactFields, { ...lifecycle(sql`${contacts.lifecycleStage}`), options: stages }, ...custom];
+  return [...contactFields, { ...lifecycle(sql`${contacts.lifecycleStage}`), options: stages }, tags, ...custom];
 }
 
 /** As `contactQueryFields`, for companies. */
 export async function companyQueryFields(tx: Transaction, workspaceId: string): Promise<QueryField[]> {
   const stages = await pickListChoices(tx, workspaceId, "LIFECYCLE_STAGE");
+  const tags = await tagDescriptor(tx, workspaceId, sql`${companies.tagIds}`);
   const custom = await customDescriptors(tx, workspaceId, "COMPANY", sql`${companies.customValues}`);
-  return [...companyFields, { ...lifecycle(sql`${companies.lifecycleStage}`), options: stages }, ...custom];
+  return [...companyFields, { ...lifecycle(sql`${companies.lifecycleStage}`), options: stages }, tags, ...custom];
 }

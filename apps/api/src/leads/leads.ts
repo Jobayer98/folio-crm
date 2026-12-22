@@ -23,7 +23,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL }
 import { append } from "../audit/public.js";
 import { assertReusable, createForConversion, hintPhone } from "../customers/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
-import { assertOption, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
+import { assertOption, assertTags, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
 import { Database, apiError, compileQuery, describeFields, idempotent, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { createDealForConversion } from "../sales/public.js";
 import {
@@ -53,6 +53,8 @@ export interface LeadView {
   source: string | null;
   /** Custom values by field key (BR-CFG-007). */
   customFields: CustomValues;
+  /** The record's tags (BR-CFG-009). */
+  tagIds: string[];
   status: LeadStatus;
   disqualificationReason: string | null;
   ownerMembershipId: string | null;
@@ -76,6 +78,7 @@ interface LeadRow {
   phone: string | null;
   source: string | null;
   customValues: unknown;
+  tagIds: string[];
   status: LeadStatus;
   disqualificationReason: string | null;
   ownerMembershipId: string | null;
@@ -98,6 +101,7 @@ const columns = {
   phone: leads.phone,
   source: leads.source,
   customValues: leads.customValues,
+  tagIds: leads.tagIds,
   status: leads.status,
   disqualificationReason: leads.disqualificationReason,
   ownerMembershipId: leads.ownerMembershipId,
@@ -313,6 +317,8 @@ export class Leads {
       await assertOption(tx, actor.workspaceId, "LEAD_SOURCE", input.source, "source");
       const fieldSet = await customFieldSet(tx, actor.workspaceId, "LEAD");
       const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: true });
+      const newTags = (input.tagIds ?? []).map((id) => id.toLowerCase());
+      await assertTags(tx, actor.workspaceId, newTags);
       const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
       const owner = await this.chooseOwner(
         tx,
@@ -331,6 +337,7 @@ export class Leads {
           phone: phone ?? null,
           source: input.source ?? null,
           customValues: custom.stored,
+          tagIds: newTags,
           ownerMembershipId: owner,
         })
         .returning(columns)) as LeadRow[];
@@ -341,6 +348,7 @@ export class Leads {
       }
       // Keys only, never values (TM-105).
       if (custom.changed.length) changes.customFields = custom.changed;
+      if (newTags.length) changes.tagIds = newTags;
       await append(tx, member(caller), { action: "lead.created", entityType: "lead", entityId: created.id, changes });
       return created;
     });
@@ -384,17 +392,27 @@ export class Leads {
           customValues = custom.stored;
         }
       }
+      // BR-CFG-009: the record's new set of tags; ones it has may stay even if archived since.
+      let tagIds: string[] | undefined;
+      if (input.tagIds !== undefined) {
+        const wanted = input.tagIds.map((id) => id.toLowerCase());
+        if (!sameTags(wanted, current.tagIds)) {
+          await assertTags(tx, actor.workspaceId, wanted, current.tagIds);
+          tagIds = wanted;
+        }
+      }
       const fields = Object.keys(next) as EditableField[];
-      if (fields.length === 0 && customValues === undefined) return current;
+      if (fields.length === 0 && customValues === undefined && tagIds === undefined) return current;
       const [updated] = (await tx
         .update(leads)
-        .set({ ...next, ...(customValues !== undefined ? { customValues } : {}), version: current.version + 1, updatedAt: sql`statement_timestamp()` })
+        .set({ ...next, ...(customValues !== undefined ? { customValues } : {}), ...(tagIds !== undefined ? { tagIds } : {}), version: current.version + 1, updatedAt: sql`statement_timestamp()` })
         .where(eq(leads.id, current.id))
         .returning(columns)) as LeadRow[];
       if (!updated) throw notFound();
       const changes: Record<string, unknown> = {};
       for (const field of fields) changes[field] = { old: current[field], new: updated[field] };
       if (customChanged.length) changes.customFields = customChanged;
+      if (tagIds !== undefined) changes.tagIds = { old: current.tagIds, new: tagIds };
       await append(tx, member(caller), { action: "lead.updated", entityType: "lead", entityId: current.id, changes });
       return updated;
     });
@@ -701,6 +719,7 @@ export class Leads {
       phone: row.phone,
       source: row.source,
       customFields: fieldSet ? readCustomValues(fieldSet, row.customValues) : {},
+      tagIds: row.tagIds,
       status: row.status,
       disqualificationReason: row.disqualificationReason,
       ownerMembershipId: row.ownerMembershipId,
@@ -715,4 +734,9 @@ export class Leads {
       updatedAt: row.updatedAt.toISOString(),
     }));
   }
+}
+
+/** Whether two tag lists hold the same tags, whatever their order. */
+function sameTags(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((id) => b.includes(id));
 }

@@ -123,7 +123,7 @@ test("TC-ANL-008 the filter builder in Chromium", async (t) => {
     await shows(page, "Leads", "Adams", "Brown", "Clark", "Davis");
     const dialog = await dialogOf(page, "leads");
     assert.deepEqual(await optionsOf(page, dialog.getByLabel("Field 1", { exact: true })), [
-      "Status", "Source", "First name", "Last name", "Company name", "Email", "Phone", "Owner", "Created", "Last updated",
+      "Status", "Source", "First name", "Last name", "Company name", "Email", "Phone", "Owner", "Created", "Last updated", "Tags",
     ]);
     // An empty value is refused beside its row, and focus goes there.
     await apply(dialog);

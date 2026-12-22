@@ -1,6 +1,6 @@
 import { deals, pipelineStages } from "@folio/database/schema/sales";
 import { sql } from "drizzle-orm";
-import { customDescriptors } from "../customization/public.js";
+import { customDescriptors, tagDescriptor } from "../customization/public.js";
 import type { QueryField, Transaction } from "../platform/public.js";
 
 const base = { source: "COLUMN", filterable: true } as const;
@@ -32,5 +32,6 @@ export const dealFields: readonly QueryField[] = [
 
 /** The fields a member filters, sorts and shows deals by: the built-in ones, then the workspace's own (`custom.<key>`). */
 export async function dealQueryFields(tx: Transaction, workspaceId: string): Promise<QueryField[]> {
-  return [...dealFields, ...(await customDescriptors(tx, workspaceId, "DEAL", sql`${deals.customValues}`))];
+  const tags = await tagDescriptor(tx, workspaceId, sql`${deals.tagIds}`);
+  return [...dealFields, tags, ...(await customDescriptors(tx, workspaceId, "DEAL", sql`${deals.customValues}`))];
 }

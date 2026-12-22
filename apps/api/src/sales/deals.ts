@@ -18,7 +18,7 @@ import { dealContacts, dealHistory, deals, pipelineStages, pipelines } from "@fo
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
 import { assertVisible, summaries, type CustomerSummary } from "../customers/public.js";
-import { customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
+import { assertTags, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
 import { Database, apiError, compileQuery, describeFields, currentRequestId, notFound, outbox, parseQuery, referencedIds, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import {
   MemberDirectory,
@@ -49,6 +49,7 @@ interface DealRow {
   ownerMembershipId: string | null;
   expectedCloseDate: string | null;
   customValues: unknown;
+  tagIds: string[];
   closedAt: Date | null;
   lostReason: string | null;
   version: number;
@@ -68,6 +69,7 @@ const columns = {
   ownerMembershipId: deals.ownerMembershipId,
   expectedCloseDate: deals.expectedCloseDate,
   customValues: deals.customValues,
+  tagIds: deals.tagIds,
   closedAt: deals.closedAt,
   lostReason: deals.lostReason,
   version: deals.version,
@@ -116,6 +118,8 @@ export interface DealView {
   expectedCloseDate: string | null;
   /** Custom values by field key (BR-CFG-007). */
   customFields: CustomValues;
+  /** The record's tags (BR-CFG-009). */
+  tagIds: string[];
   closedAt: string | null;
   lostReason: string | null;
   archivedAt: string | null;
@@ -371,11 +375,20 @@ export class Deals {
           customValues = custom.stored;
         }
       }
+      // BR-CFG-009: the record's new set of tags; ones it has may stay even if archived since.
+      let tagIds: string[] | undefined;
+      if (input.tagIds !== undefined) {
+        const wanted = input.tagIds.map((id) => id.toLowerCase());
+        if (!sameTags(wanted, current.tagIds)) {
+          await assertTags(tx, caller.workspaceId, wanted, current.tagIds);
+          tagIds = wanted;
+        }
+      }
       const fields = Object.keys(next) as Array<keyof typeof next>;
-      if (fields.length === 0 && customValues === undefined) return this.load(tx, caller, [current]);
+      if (fields.length === 0 && customValues === undefined && tagIds === undefined) return this.load(tx, caller, [current]);
       const [updated] = (await tx
         .update(deals)
-        .set({ ...next, ...(customValues !== undefined ? { customValues } : {}), version: current.version + 1, updatedAt: now })
+        .set({ ...next, ...(customValues !== undefined ? { customValues } : {}), ...(tagIds !== undefined ? { tagIds } : {}), version: current.version + 1, updatedAt: now })
         .where(eq(deals.id, current.id))
         .returning(columns)) as DealRow[];
       if (!updated) throw notFound();
@@ -386,6 +399,7 @@ export class Deals {
       for (const field of fields) if (field !== "ownerMembershipId") changes[field] = { old: current[field], new: updated[field] };
       // Keys only, never values (TM-105).
       if (customChanged.length) changes.customFields = customChanged;
+      if (tagIds !== undefined) changes.tagIds = { old: current.tagIds, new: tagIds };
       if (Object.keys(changes).length) {
         await append(tx, member(caller), { action: "deal.updated", entityType: "deal", entityId: current.id, changes });
       }
@@ -1066,6 +1080,7 @@ export class Deals {
         ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
         expectedCloseDate: row.expectedCloseDate,
         customFields: fieldSet ? readCustomValues(fieldSet, row.customValues) : {},
+      tagIds: row.tagIds,
         closedAt: row.closedAt?.toISOString() ?? null,
         lostReason: row.lostReason,
         archivedAt: row.archivedAt?.toISOString() ?? null,
@@ -1301,6 +1316,8 @@ export interface NewDeal {
   contacts?: Array<{ contactId: string; isPrimary: boolean; relationshipLabel?: string | null | undefined }> | undefined;
   expectedCloseDate?: string | null | undefined;
   customFields?: Record<string, unknown> | undefined;
+  /** The new deal's tags (BR-CFG-009); conversion sets none. */
+  tagIds?: string[] | undefined;
   /** A member's create supplies required custom values; a conversion cannot (BR-CFG-005). */
   enforceCustomRequired?: boolean | undefined;
 }
@@ -1325,6 +1342,8 @@ export async function createDealIn(
   await assertAttachable(tx, caller, input.companyId ?? null, contacts.map((c) => c.contactId));
   const fieldSet = await customFieldSet(tx, caller.workspaceId, "DEAL");
   const custom = await writeCustomValues(tx, caller.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: input.enforceCustomRequired ?? false });
+  const newTags = (input.tagIds ?? []).map((id) => id.toLowerCase());
+  await assertTags(tx, caller.workspaceId, newTags);
   const next = await nextSortOrder(tx, stage, caller.workspaceId);
   const [created] = (await tx
     .insert(deals)
@@ -1338,6 +1357,7 @@ export async function createDealIn(
       ownerMembershipId: owner,
       expectedCloseDate: input.expectedCloseDate ?? null,
       customValues: custom.stored,
+          tagIds: newTags,
       sortOrder: next,
     })
     .returning(columns)) as DealRow[];
@@ -1370,7 +1390,13 @@ export async function createDealIn(
       ...(created.expectedCloseDate ? { expectedCloseDate: created.expectedCloseDate } : {}),
       ...(contacts.length ? { contactIds: contacts.map((c) => c.contactId) } : {}),
       ...(custom.changed.length ? { customFields: custom.changed } : {}),
+      ...(newTags.length ? { tagIds: newTags } : {}),
     },
   });
   return created;
+}
+
+/** Whether two tag lists hold the same tags, whatever their order. */
+function sameTags(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((id) => b.includes(id));
 }

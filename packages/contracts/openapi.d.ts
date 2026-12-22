@@ -1857,6 +1857,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the workspace's tags by name */
+        get: operations["listTags"];
+        put?: never;
+        /** Create a tag */
+        post: operations["createTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tags/{tagId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename or recolour a tag */
+        patch: operations["updateTag"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tags/{tagId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive a tag: records keep it, pickers no longer offer it */
+        post: operations["archiveTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2185,6 +2237,7 @@ export interface components {
             customFields: {
                 [key: string]: string | boolean | string[];
             };
+            tagIds: string[];
             phone: string | null;
             address: string | null;
             /** Format: uuid */
@@ -2223,6 +2276,8 @@ export interface components {
             customFields?: {
                 [key: string]: unknown;
             };
+            /** @description The record's whole set of tags, each once. New ones must be active; ones the record has may stay. */
+            tagIds?: string[];
             phone?: string | null;
             phoneRegion?: string;
             address?: string | null;
@@ -2243,6 +2298,8 @@ export interface components {
             customFields?: {
                 [key: string]: unknown;
             };
+            /** @description The record's whole set of tags, each once. New ones must be active; ones the record has may stay. */
+            tagIds?: string[];
             phone?: string | null;
             phoneRegion?: string;
             address?: string | null;
@@ -2265,6 +2322,7 @@ export interface components {
             customFields: {
                 [key: string]: string | boolean | string[];
             };
+            tagIds: string[];
             /** Format: uuid */
             companyId: string | null;
             companyName: string | null;
@@ -2308,6 +2366,8 @@ export interface components {
             customFields?: {
                 [key: string]: unknown;
             };
+            /** @description The record's whole set of tags, each once. New ones must be active; ones the record has may stay. */
+            tagIds?: string[];
             /** Format: uuid */
             companyId?: string | null;
             /** Format: uuid */
@@ -2329,6 +2389,8 @@ export interface components {
             customFields?: {
                 [key: string]: unknown;
             };
+            /** @description The record's whole set of tags, each once. New ones must be active; ones the record has may stay. */
+            tagIds?: string[];
             /** Format: uuid */
             companyId?: string | null;
             /** Format: uuid */
@@ -2350,6 +2412,7 @@ export interface components {
             customFields: {
                 [key: string]: string | boolean | string[];
             };
+            tagIds: string[];
             /** @enum {string} */
             status: "NEW" | "CONTACTED" | "QUALIFIED" | "CONVERTED" | "DISQUALIFIED";
             disqualificationReason: string | null;
@@ -2402,6 +2465,8 @@ export interface components {
             customFields?: {
                 [key: string]: unknown;
             };
+            /** @description The record's whole set of tags, each once. New ones must be active; ones the record has may stay. */
+            tagIds?: string[];
         };
         LeadResponse: {
             data: components["schemas"]["Lead"];
@@ -2419,6 +2484,8 @@ export interface components {
             customFields?: {
                 [key: string]: unknown;
             };
+            /** @description The record's whole set of tags, each once. New ones must be active; ones the record has may stay. */
+            tagIds?: string[];
         };
         AssignLeadInput: {
             expectedVersion: number;
@@ -2638,6 +2705,7 @@ export interface components {
             customFields: {
                 [key: string]: string | boolean | string[];
             };
+            tagIds: string[];
             /** Format: date-time */
             closedAt: string | null;
             lostReason: string | null;
@@ -2678,6 +2746,8 @@ export interface components {
             customFields?: {
                 [key: string]: unknown;
             };
+            /** @description The record's whole set of tags, each once. New ones must be active; ones the record has may stay. */
+            tagIds?: string[];
         };
         DealResponse: {
             data: components["schemas"]["Deal"];
@@ -2694,6 +2764,8 @@ export interface components {
             customFields?: {
                 [key: string]: unknown;
             };
+            /** @description The record's whole set of tags, each once. New ones must be active; ones the record has may stay. */
+            tagIds?: string[];
             /** Format: uuid */
             ownerMembershipId?: string | null;
         };
@@ -3498,6 +3570,34 @@ export interface components {
             label?: string;
             helpText?: string | null;
             required?: boolean;
+        };
+        TagView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            color: "GRAY" | "BLUE" | "TEAL" | "GREEN" | "AMBER" | "RED" | "PURPLE" | "PINK";
+            archived: boolean;
+            /** @description Records carrying the tag; null unless the caller may manage tags. */
+            records: number | null;
+            version: number;
+        };
+        TagListResponse: {
+            data: components["schemas"]["TagView"][];
+        };
+        CreateTagInput: {
+            name: string;
+            /** @enum {string} */
+            color: "GRAY" | "BLUE" | "TEAL" | "GREEN" | "AMBER" | "RED" | "PURPLE" | "PINK";
+        };
+        TagResponse: {
+            data: components["schemas"]["TagView"];
+        };
+        UpdateTagInput: {
+            expectedVersion: number;
+            name?: string;
+            /** @enum {string} */
+            color?: "GRAY" | "BLUE" | "TEAL" | "GREEN" | "AMBER" | "RED" | "PURPLE" | "PINK";
         };
     };
     responses: never;
@@ -14727,6 +14827,362 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomFieldResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listTags: {
+        parameters: {
+            query?: {
+                q?: string;
+                includeArchived?: "true" | "false";
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagListResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTagInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                tagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTagInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    archiveTag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                tagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionVersionInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
                 };
             };
             400: {

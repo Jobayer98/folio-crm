@@ -162,3 +162,48 @@ export type ReorderCustomFieldsInput = z.infer<typeof reorderCustomFieldsInput>;
 export const customFieldsInput = z
   .record(z.string().max(40, "Use a field key."), z.unknown())
   .refine((values) => Object.keys(values).length <= customFieldLimit, `Send at most ${customFieldLimit} values.`);
+
+/** BR-CFG-009: the tag colours, each a design-system tag token. */
+export const tagColors = ["GRAY", "BLUE", "TEAL", "GREEN", "AMBER", "RED", "PURPLE", "PINK"] as const;
+export type TagColor = (typeof tagColors)[number];
+/** Tags on one record (BR-CFG-009). */
+export const tagsPerRecord = 20;
+/** Active and archived tags of one workspace. The owner has not set this limit yet; 500 is the proposal. */
+export const tagsPerWorkspace = 500;
+
+/** Trimmed text of 1–40 characters without control characters. */
+export const tagName = z
+  .string()
+  .transform((value) => value.trim())
+  .pipe(
+    z
+      .string()
+      .min(1, "Enter a name.")
+      .max(40, "Use up to 40 characters.")
+      .refine((value) => !/\p{Cc}/u.test(value), "Remove control characters."),
+  );
+export const listTagsQuery = z.strictObject({
+  includeArchived: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+  q: z
+    .string()
+    .transform((value) => value.trim())
+    .pipe(z.string().min(1, "Enter 1 to 40 characters.").max(40, "Enter 1 to 40 characters."))
+    .optional(),
+});
+export type ListTagsQuery = z.infer<typeof listTagsQuery>;
+export const createTagInput = z.strictObject({ name: tagName, color: z.enum(tagColors, "Choose a colour from the list.") });
+export type CreateTagInput = z.infer<typeof createTagInput>;
+export const updateTagInput = z
+  .strictObject({ expectedVersion: version, name: tagName.optional(), color: z.enum(tagColors, "Choose a colour from the list.").optional() })
+  .refine((input) => input.name !== undefined || input.color !== undefined, { message: "Change the name or the colour.", path: ["body"] });
+export type UpdateTagInput = z.infer<typeof updateTagInput>;
+export const tagVersionInput = z.strictObject({ expectedVersion: version });
+
+/**
+ * `tagIds` on the owners' create and update operations: the record's whole set of tags, each once, at most 20. Which
+ * IDs are acceptable is Customization's check (BR-CFG-009).
+ */
+export const tagIdsInput = z
+  .array(z.string().uuid("Choose tags from the list."))
+  .max(tagsPerRecord, `Use at most ${tagsPerRecord} tags.`)
+  .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, "Choose each tag once.");
