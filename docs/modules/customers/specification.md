@@ -274,31 +274,34 @@ When the same person or company exists twice, a member picks the record to keep,
 | BR-CUS-023 | **Field resolution.** For each built-in field, each custom field key, the lifecycle stage and the owner, the request names the winning side; an omitted field keeps the survivor's value. Tags are the union, capped at 20 (the survivor's first). Email uniqueness (D03) is checked after resolution: the loser is archived first in the same unit of work, so the survivor may take its email |
 | BR-CUS-024 | **Re-pointing.** A merge job (`RUNNING → COMPLETED`, or `FAILED`, resumable) calls each B2 `merge` participant (Customers for a company's contacts, Sales for deals and deal contacts, Leads for converted-lead links, Engagement for activities and tasks, and later Conversations, Files and Sales operations). Each moves its rows in batches, records every moved row ID in `merge_moves`, and is idempotent per row. A deal contact pair that would become a duplicate is collapsed and recorded |
 | BR-CUS-025 | **Tombstone.** The loser is archived with `archived_reason = 'MERGED'` and `merged_into_id`. `get` of the loser returns 200 with `mergedIntoId` and no other change; the UI redirects. A merged record cannot be restored except by undo |
-| BR-CUS-026 | **Undo** (D131, architecture §13 question 8): within the undo window `[OPEN]` (proposed 24 hours), and only if neither record nor any moved row changed since the merge (versions), the job's moves are reversed, the loser is restored and the survivor's prior values are restored from the job's snapshot. Otherwise 409 `MERGE_UNDO_CONFLICT`. After the window, undo is not offered |
+| BR-CUS-026 | **Undo** (D131, architecture §13 question 8): by the creator, an Owner or an Admin, once the job is `COMPLETED`, within the undo window (`MERGE_UNDO_HOURS`, default 24, `[OPEN]`, D166), and only if neither record nor any moved row changed since the merge (versions), the job's moves are reversed, the loser is restored and the survivor's prior values are restored from the job's snapshot. Otherwise 409 `MERGE_UNDO_CONFLICT`. After the window, undo is not offered |
 | BR-CUS-027 | **Permissions** (Tenancy catalogue additions, not delegable): `contacts.merge`, `companies.merge` for Owner, Admin and Manager (D131) |
 
-Audited actions: `contact.merged` and `company.merged` on both records (survivor, loser, winning sides by field key, counts moved per participant), `contact.merge-undone`, `company.merge-undone`. Moved rows are not audited one by one; the job keeps the move list.
+Audited actions: `contact.merged` and `company.merged` on both records when the merge starts (survivor, loser, job, winning sides by field key, custom field keys changed, counts per participant from the preview; no values), `contact.merge-undone`, `company.merge-undone`. Moved rows are not audited one by one; the job keeps the move list.
+
+A `FAILED` job is retried by the recovery job (every 5 minutes) until 5 attempts; there is no resume endpoint. Restoring a merged record directly is 409 `MERGED` (D166).
 
 ### Database
 
 | Table or column | Definition |
 |---|---|
-| `contacts.merged_into_id`, `companies.merged_into_id` | uuid, nullable, composite FK to the same table; set exactly when `archived_reason = 'MERGED'` |
-| `merge_jobs` | `id`, `workspace_id`, `entity`, `survivor_id`, `loser_id`, `resolution` (jsonb of field keys and sides), `survivor_snapshot` (jsonb, prior values, deleted when the undo window ends), `status`, `cursors`, `moved_counts`, `undo_until`, `created_by_membership_id`, `created_at`, `finished_at`, `undone_at`, `version` |
-| `merge_moves` | PK `(workspace_id, job_id, participant, row_id)`; deleted when the undo window ends |
+| `contacts.archived_reason`, `companies.archived_reason` | text, nullable; only `'MERGED'` |
+| `contacts.merged_into_id`, `companies.merged_into_id` | uuid, nullable, composite FK to the same table, never itself; set exactly when `archived_reason = 'MERGED'` |
+| `merge_jobs` | `id`, `workspace_id`, `entity`, `survivor_id`, `loser_id`, `resolution` (jsonb of field keys and sides), `survivor_snapshot` (jsonb, prior values, nulled when the undo window ends), `survivor_version`, `loser_version` (after the merge, for undo), `status` (`RUNNING`, `COMPLETED`, `FAILED`, `UNDONE`), `failure_code`, `attempts`, `cursors`, `preview_counts`, `moved_counts`, `undo_until`, `created_by_membership_id`, `created_at`, `updated_at`, `finished_at`, `undone_at`, `version`. No DELETE for the app role; deleted only by erasure |
+| `merge_moves` | PK `(workspace_id, job_id, participant, row_id)`, `row_version`, `detail` (jsonb, e.g. a collapsed deal contact); insert-only; deleted when the undo window ends |
 
 ### API
 
 | Operation ID | Method and path | Permission | Notes |
 |---|---|---|---|
-| `previewMerge` | POST `/{workspaceId}/{contacts \| companies}/merge/preview` | `*.merge` | `{survivorId, loserId}` → both records side by side and counts per participant; no change |
-| `mergeRecords` | POST `/{workspaceId}/{contacts \| companies}/merge` | `*.merge` | `{survivorId, loserId, resolution, expectedVersions}`; `Idempotency-Key`; 202 job; 409 `MERGE_NOT_ALLOWED`, `VERSION_CONFLICT` |
-| `getMerge` | GET `/{workspaceId}/merges/{jobId}` | Creator, Owner, Admin | Progress and counts |
-| `undoMerge` | POST `/{workspaceId}/merges/{jobId}/undo` | Creator, Owner, Admin | 409 `MERGE_UNDO_CONFLICT`, `UNDO_EXPIRED` |
+| `previewContactMerge`, `previewCompanyMerge` | POST `/{workspaceId}/{contacts \| companies}/merge/preview` | `*.merge` | `{survivorId, loserId}` → both records and counts per participant; no change; 409 `DIFFERENT_KINDS` reason for an ID of the other kind |
+| `mergeContacts`, `mergeCompanies` | POST `/{workspaceId}/{contacts \| companies}/merge` | `*.merge` | `{survivorId, loserId, resolution, expectedVersions}`; `Idempotency-Key`; 202 job; 409 `MERGE_NOT_ALLOWED`, `VERSION_CONFLICT`, `EMAIL_IN_USE` |
+| `getMerge` | GET `/{workspaceId}/merges/{jobId}` | Creator, Owner, Admin (others 404) | Progress, counts, `undoable` |
+| `undoMerge` | POST `/{workspaceId}/merges/{jobId}/undo` | Creator, Owner, Admin | 409 `MERGE_UNDO_CONFLICT` (not completed, already undone, or changed since), `UNDO_EXPIRED` |
 
 ### Cross-module contracts
 
-B2 kind `merge` (defined here): `repoint(uow, actor, entity, loserId, survivorId, cursor, limit) → {moved: rowIds[], next?}` and `restore(uow, rowIds, loserId)` for undo. Registered by CUS, SAL, LEA, ENG now; COM, FIL and SOP register theirs in their own milestones. Customers emits no new event; Analytics reads the archived loser as archived.
+B2 kind `merge` (defined here): per participant `count`, `repoint(tx, target, cursor, limit) → moves` (each re-pointed row's version is bumped), `unchanged(tx, target, moves)` and `restore(tx, target, moves)` for undo. Registered by CUS (`company-contacts`), SAL (`deals`, `deal-contacts`), LEA (`converted-contacts`, `converted-companies`), ENG (activities and tasks) now; COM, FIL and SOP register theirs in their own milestones. Customers emits no new event; Analytics reads the archived loser as archived.
 
 ### Security
 
@@ -327,4 +330,4 @@ Criteria: AC-CUS-033 to AC-CUS-039 in [acceptance criteria](acceptance-criteria.
 |---|---|---|---|
 | M16-C02 | Merge of contacts and companies with participants in Customers, Sales, Leads and Engagement; dialog and undo | AC-CUS-033–039 | M16-C01 |
 
-`[OPEN]`: the undo window (proposed 24 hours). Blocks M16-C02.
+`[OPEN]`: the undo window; ships as `MERGE_UNDO_HOURS`, default 24 (D166).

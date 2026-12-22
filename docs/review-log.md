@@ -4326,3 +4326,65 @@ Manual test steps:
 4. Start a second reassignment for the same member while one runs. Expected: "This member's records are already being moved."
 
 Security: every batch re-checks the actor's permission and scope and the target; each owner applies its own assign rule inside the workspace's RLS context; nothing moves outside the source's records; no DELETE for the app role; jobs are visible only to Owners, Admins and their Manager creator.
+
+### 2026-12-22 · M16-C02 Merge of contacts and companies with undo · DONE (D84, D150, D151)
+
+Summary: Owners, Admins and Managers merge two contacts or two companies they can see. They choose the record to keep and, field by field, the value to keep. Everything that pointed at the other record moves to the kept one in a resumable job. The other record becomes a tombstone that redirects. The merge can be undone within the undo window while nothing involved has changed (REQ-CUS-010 to 013; AC-CUS-033 to 039).
+- **API.** `previewContactMerge`, `previewCompanyMerge`, `mergeContacts`, `mergeCompanies` (202, `Idempotency-Key`), `getMerge`, `undoMerge`. Permissions `contacts.merge`, `companies.merge` (Owner, Admin, Manager).
+- **Participants** (B2 kind `merge`): `customers.company-contacts`, `leads.converted-contacts`, `leads.converted-companies`, `engagement.{contact,company}-{activities,tasks}`, `sales.deals`, `sales.deal-contacts` (collapses a duplicate pair and promotes the primary flag).
+- **Worker.** Job `customers.merge`, recovery `customers.merge-recovery` every 5 minutes (retries `FAILED` up to 5 attempts), purge participant `customers.merge-undo` (drops moves and the snapshot after the window), erasure purger `customers.merges`.
+- **Web.** "Merge…" in the record menu, and on each duplicate hint in the edit form. The dialog has the picker, the record to keep, one radio group per differing field and what will move. On the kept record, a banner shows progress with Undo; a merged record redirects with a notice.
+
+Migration: `0050_merges.sql` adds `archived_reason` and `merged_into_id` (self composite FK, checks) to contacts and companies, and the tables `merge_jobs` and `merge_moves`. RLS: tenant policies; no DELETE for the app role on jobs; moves are insert-only; read policies for system jobs `merge-recovery` and `purge-expired`; purge may delete moves only of expired jobs. Only adds.
+
+Configuration: `MERGE_UNDO_HOURS` (1–720, 24 by default, `[OPEN]`).
+
+Decisions: D166.
+
+Files:
+- Database: `packages/database/src/schema/customers.ts`, the migration, journal and snapshot, `tests/foundation.test.mjs` (count 51, two tables).
+- Config and contracts: `packages/config/src/env.ts`, `packages/contracts/src/customers.ts`.
+- API contract: `docs/openapi/modules/customers/{paths,schemas}.yaml`, `openapi.yaml`. Generated files regenerated.
+- API: `customers/{merges,merge-controller,merge-kind,merge-participants}.ts` (new), `customers/{companies,contacts,module,public,types}.ts`; `leads/merge.ts`, `engagement/merge.ts`, `sales/merge.ts` (new) and their `module.ts`; `tenancy/permissions.ts`; `platform/database.ts`; `app.ts`.
+- Web: `features/customers/merge-dialog.tsx` (new), `{api,queries,contact-detail,company-detail,contact-actions,company-actions,contact-form,company-form,duplicate-hints}.tsx|ts`, `features/customization/public.ts`, `features/tenancy/api.ts` (messages).
+- Docs: Customers spec (BR-CUS-026, audit, §F, §H, contracts, plan), deployment (`MERGE_UNDO_HOURS`).
+- Tests: new `customers-merge.test.mjs` (TC-CUS-009) and `customers-merge-browser.test.mjs` (TC-CUS-010). `tenancy-permissions.test.mjs` adds the two permissions and six routes. `duplicate-hints-browser.test.mjs` asserts the new note ("Folio never merges records" is no longer true) and that a create form offers no Merge. Nothing removed.
+
+Checks (baseline 68ed11f):
+- Contract: `pnpm api:lint` and `pnpm api:check` exit 0, bundle reproduced. `pnpm api:diff HEAD`: no breaking changes.
+- Static: `pnpm typecheck` (10/10), `pnpm lint` (903 files), `pnpm architecture:check` (5/5), `pnpm docs:check` exit 0. `pnpm --filter @folio/web build` exit 0.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| customers-merge | 10/10 |
+| customers-merge-browser with duplicate-hints-browser | 16/16 |
+| contacts, companies, deals, lead-conversion, leads, leads-integration, activities, tasks | 16, 15, 20, 19, 18, 8, 14, 19 (all pass) |
+| tenancy-permissions, tenancy-reassign, data-transfer-export, data-transfer-commit | 9, 11, 10, 13 (all pass) |
+| contacts-, companies-, deals-, journey-browser | 10 (all pass) |
+| foundation | 4/4 |
+
+`data-transfer-commit` failed once with 55P03 (lock timeout) while the web build ran beside it; alone it passed 13/13.
+
+Tests cover:
+- Refusals: a Rep (403), outside a Manager's scope or another workspace (404), other kind (`DIFFERENT_KINDS`), already merged, stale versions (409), invalid bodies (400), a missing or reused Idempotency-Key.
+- Resolution: chosen values, custom fields, tags as a union, the survivor taking the loser's email. (`EMAIL_IN_USE` guards a race with a concurrent create; no test forces it.)
+- Re-pointing for every participant, the deal-contact collapse with primary promotion, tombstone (`mergedIntoId`, restore 409 `MERGED`), audit on both records with no values.
+- Undo: restores rows, survivor values and the loser; refused after any later change, before completion, twice, and after the window; purge after the window.
+- A fault mid-job with 450 contacts: `FAILED`, recovery resumes, each row moved once. Two merges of the same pair at once: one succeeds. RLS across workspaces, no DELETE, erasure.
+- Browser: keyboard-only contact merge, progress and undo at 1440 px; the merged record redirects; the dialog at 390 px without sideways scroll; company merge; "Merge…" on a duplicate hint opens the dialog with that company chosen and drops the edit; no entry for a Rep.
+
+Seen in screenshots: the dialog at 1440 and 390 px (scrolling body, fixed footer), and the kept record with the "Merged into this record" banner and Undo.
+
+Not verified:
+- The worker running the job through Redis end to end; tests call the handler in the API process.
+- Conversations, Files and Sales operations participants; they register in their own milestones.
+
+Manual test steps:
+1. Open a contact → ⋯ → Merge… → choose a duplicate. Expected: one choice per differing field and "Moves to …".
+2. Merge. Expected: the kept contact with "Merging…", then "Merged into this record" and Undo; the other contact's activities and tasks are on it.
+3. Open the old contact's link. Expected: redirect with "The contact you opened was merged into this one."
+4. Undo. Expected: both contacts back as before. Edit one first and try again: "Something changed since the merge".
+5. Edit a company, type another company's domain → Merge… on the hint. Expected: the merge dialog with that company chosen.
+
+Security: both records must be in the actor's scope; moved rows keep their own owners and visibility; jobs are visible only to their creator, Owners and Admins; the audit holds field keys, never values; RLS on every table, with system-job policies limited to stalled or expired rows.

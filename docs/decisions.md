@@ -2762,3 +2762,21 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 
 **Status.** Accepted.
 
+
+## D166 · Merge of contacts and companies: operations, undo window, retry and collapse · 2026-12-22
+
+**Context.** M16-C02 builds merge (BR-CUS-022 to BR-CUS-027, AC-CUS-033 to 039). The undo window is `[OPEN]` and some details were left to the build.
+
+**Choice** (agent, under D84 and D151).
+1. **Operations per kind.** `previewContactMerge`, `previewCompanyMerge`, `mergeContacts`, `mergeCompanies`, `getMerge`, `undoMerge`. One operation ID per path keeps the contract and the generated client typed per kind.
+2. **Undo window.** `MERGE_UNDO_HOURS`, 1–720, default 24, `[OPEN]` until the owner sets it. When it ends, the purge job deletes the move list and nulls the snapshot; the job row stays as history.
+3. **Audit at start.** `contact.merged` / `company.merged` is written with the field resolution and the preview counts in the same commit that archives the loser; the job keeps the moved counts. No field values are audited.
+4. **Retry, no resume endpoint.** A batch error marks the job `FAILED` (`INTERRUPTED`); the recovery job (every 5 minutes, system job `merge-recovery`) runs it again from its cursors until 5 attempts. Undo is refused until the job is `COMPLETED` (409 `MERGE_UNDO_CONFLICT`).
+5. **Versions.** Each re-pointed row's version is bumped, so an edit made with an older copy conflicts, and undo sees any later change.
+6. **Deal contacts.** When a deal already lists the survivor, the loser's row is deleted and recorded (primary flag, label); the survivor becomes primary if the loser was. Undo puts both back.
+7. **Visibility.** Both records must be in the actor's scope (outside it: 404). Moved rows keep their own owners and visibility.
+8. **Errors.** An ID of the other kind is 409 `MERGE_NOT_ALLOWED` with reason `DIFFERENT_KINDS`. Restoring a merged record is 409 `MERGED`. The survivor taking an email another active contact holds is 409 `EMAIL_IN_USE`.
+9. **Erasure.** Customers registers the purger `customers.merges`; moves go with their job.
+10. **Web.** "Merge…" in the record menu and on each duplicate hint in the edit form (the edit is dropped); the dialog, a progress and undo banner on the kept record, and a redirect from the merged one.
+
+**Status.** Accepted.
