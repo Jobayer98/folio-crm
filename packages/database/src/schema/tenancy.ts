@@ -224,6 +224,57 @@ export const teams = pgTable(
   ],
 );
 
+export const shareEntities = ["LEAD", "CONTACT", "COMPANY", "DEAL"] as const;
+export type ShareEntity = (typeof shareEntities)[number];
+
+/**
+ * One record shared with one member or one team (BR-TEN-037). `record_id` has no foreign key: the record belongs to
+ * another context, which ends its shares through `recordShareEnded`. Deleting a team deletes its shares.
+ */
+export const recordShares = pgTable(
+  "record_shares",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    entity: text("entity").$type<ShareEntity>().notNull(),
+    recordId: uuid("record_id").notNull(),
+    granteeMembershipId: uuid("grantee_membership_id"),
+    granteeTeamId: uuid("grantee_team_id"),
+    access: text("access").$type<"READ" | "EDIT">().notNull(),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    check("record_shares_entity", sql`${t.entity} in ('LEAD', 'CONTACT', 'COMPANY', 'DEAL')`),
+    check("record_shares_access", sql`${t.access} in ('READ', 'EDIT')`),
+    check("record_shares_one_grantee", sql`(${t.granteeMembershipId} is null) <> (${t.granteeTeamId} is null)`),
+    uniqueIndex("record_shares_member_unique")
+      .on(t.workspaceId, t.entity, t.recordId, t.granteeMembershipId)
+      .where(sql`${t.granteeMembershipId} is not null`),
+    uniqueIndex("record_shares_team_unique").on(t.workspaceId, t.entity, t.recordId, t.granteeTeamId).where(sql`${t.granteeTeamId} is not null`),
+    index("record_shares_member").on(t.workspaceId, t.granteeMembershipId, t.entity),
+    index("record_shares_team").on(t.workspaceId, t.granteeTeamId, t.entity),
+    index("record_shares_record").on(t.workspaceId, t.entity, t.recordId),
+    foreignKey({
+      name: "record_shares_member_fk",
+      columns: [t.workspaceId, t.granteeMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "record_shares_team_fk",
+      columns: [t.workspaceId, t.granteeTeamId],
+      foreignColumns: [teams.workspaceId, teams.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "record_shares_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+  ],
+);
+
 /**
  * Both foreign keys carry `workspace_id`, so a row can never join a team and a membership of different workspaces
  * Deleting a team deletes its rows (BR-TEN-019); memberships are never deleted by the app role.
