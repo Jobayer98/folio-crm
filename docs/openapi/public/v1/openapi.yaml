@@ -1,0 +1,33 @@
+openapi: "3.0.3"
+info:
+  title: Folio CRM public API
+  version: "1.0.0"
+  description: >-
+    Read and write a workspace's leads, contacts and companies from your own systems. Every request carries an API key
+    of the workspace as `Authorization: Bearer fk_…`; an Owner or Admin creates keys under Settings, API keys. Keys
+    belong on a server, never in a web page or an app. What a key may do was chosen when it was created. Version 1 only
+    gains things: ignore response fields you do not know.
+servers:
+  - url: /
+tags:
+  - name: leads
+    description: Enquiries that are not customers yet.
+  - name: contacts
+    description: People the workspace deals with.
+  - name: companies
+    description: Companies the workspace deals with.
+security:
+  - apiKey: []
+paths:
+  /public/api/v1/leads: {$ref: "./paths/leads.yaml#/leads"}
+  /public/api/v1/leads/{id}: {$ref: "./paths/leads.yaml#/lead"}
+  /public/api/v1/contacts: {$ref: "./paths/contacts.yaml#/contacts"}
+  /public/api/v1/contacts/{id}: {$ref: "./paths/contacts.yaml#/contact"}
+  /public/api/v1/companies: {$ref: "./paths/companies.yaml#/companies"}
+  /public/api/v1/companies/{id}: {$ref: "./paths/companies.yaml#/company"}
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: The whole key, `fk_<prefix>_<secret>`.

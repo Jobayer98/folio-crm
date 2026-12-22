@@ -1,0 +1,57 @@
+BadRequest:
+  description: "Something in the request is not valid; `details` says what. Without the Idempotency-Key header on a write: `IDEMPOTENCY_KEY_REQUIRED`."
+  content:
+    application/json:
+      schema: {$ref: "./schemas.yaml#/Error"}
+      example: {error: {code: INVALID_INPUT, message: "Check the details and try again.", requestId: 00000000-0000-4000-8000-000000000001}}
+Unauthorized:
+  description: "No usable API key: missing, malformed, unknown, expired or revoked. Cookies are ignored."
+  content:
+    application/json:
+      schema: {$ref: "./schemas.yaml#/Error"}
+      example: {error: {code: UNAUTHORIZED, message: "A valid API key is required.", requestId: 00000000-0000-4000-8000-000000000001}}
+Forbidden:
+  description: "The key may not do this."
+  content:
+    application/json:
+      schema: {$ref: "./schemas.yaml#/Error"}
+      example: {error: {code: FORBIDDEN, message: "This API key may not do this.", requestId: 00000000-0000-4000-8000-000000000001}}
+NotFound:
+  description: "There is no such record."
+  content:
+    application/json:
+      schema: {$ref: "./schemas.yaml#/Error"}
+      example: {error: {code: NOT_FOUND, message: "Not found.", requestId: 00000000-0000-4000-8000-000000000001}}
+Conflict:
+  description: "The record's current state refuses this, or the Idempotency-Key was used with other details (`IDEMPOTENCY_CONFLICT`)."
+  content:
+    application/json:
+      schema: {$ref: "./schemas.yaml#/Error"}
+      example: {error: {code: VERSION_CONFLICT, message: "This record changed since you loaded it. Reload and try again.", requestId: 00000000-0000-4000-8000-000000000001}}
+PayloadTooLarge:
+  description: "The body is over 256 KiB."
+  content:
+    application/json:
+      schema: {$ref: "./schemas.yaml#/Error"}
+      example: {error: {code: PAYLOAD_TOO_LARGE, message: "The request is too large.", requestId: 00000000-0000-4000-8000-000000000001}}
+UnsupportedMediaType:
+  description: "The body is not application/json."
+  content:
+    application/json:
+      schema: {$ref: "./schemas.yaml#/Error"}
+      example: {error: {code: UNSUPPORTED_MEDIA_TYPE, message: "Send the body as application/json.", requestId: 00000000-0000-4000-8000-000000000001}}
+RateLimited:
+  description: "Too many requests in a minute: 600 for a key. Wait the seconds in Retry-After."
+  headers:
+    Retry-After:
+      schema: {type: integer, minimum: 1}
+  content:
+    application/json:
+      schema: {$ref: "./schemas.yaml#/Error"}
+      example: {error: {code: RATE_LIMITED, message: "Too many attempts. Try again later.", requestId: 00000000-0000-4000-8000-000000000001}}
+Unavailable:
+  description: "Temporarily unavailable. Try again with the same Idempotency-Key."
+  content:
+    application/json:
+      schema: {$ref: "./schemas.yaml#/Error"}
+      example: {error: {code: UNAVAILABLE, message: "Service temporarily unavailable.", requestId: 00000000-0000-4000-8000-000000000001}}

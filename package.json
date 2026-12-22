@@ -19,8 +19,10 @@
     "api:lint": "redocly lint docs/openapi/openapi.yaml --config docs/openapi/redocly.yaml",
     "api:bundle": "redocly bundle docs/openapi/openapi.yaml -o docs/openapi/generated/openapi.json",
     "api:generate": "openapi-typescript docs/openapi/generated/openapi.json -o packages/api-client/src/generated/schema.ts",
-    "api:check": "pnpm api:lint && node scripts/check-api.mjs && openapi-typescript docs/openapi/generated/openapi.json -o packages/api-client/src/generated/schema.ts --check",
+    "api:check": "pnpm api:lint && node scripts/check-api.mjs && openapi-typescript docs/openapi/generated/openapi.json -o packages/api-client/src/generated/schema.ts --check && node scripts/public-api.mjs check",
     "api:diff": "node scripts/diff-api.mjs",
+    "api:public:bundle": "node scripts/public-api.mjs bundle",
+    "api:public:publish": "node scripts/public-api.mjs publish",
     "docs:check": "node scripts/check-docs.mjs"
   },
   "devDependencies": {

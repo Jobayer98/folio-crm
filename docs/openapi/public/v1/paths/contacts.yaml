@@ -1,0 +1,150 @@
+contacts:
+  get:
+    tags: [contacts]
+    operationId: publicListContacts
+    summary: List contacts
+    description: >-
+      Needs the permission to read contacts. Pages of 25 by default. Follow `nextCursor` until it is null; a cursor
+      works only with the filters and sort it came from.
+    parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: The `nextCursor` of the page before, with the same filters and sort.
+        schema: {type: string, minLength: 1, maxLength: 512}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [name, createdAt, updatedAt], default: name}
+      - name: direction
+        in: query
+        required: false
+        schema: {type: string, enum: [asc, desc], default: asc}
+      - name: owner
+        in: query
+        required: false
+        description: A member's ID, or `unassigned`.
+        schema: {type: string, pattern: "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"}
+      - name: lifecycleStage
+        in: query
+        required: false
+        description: A key of the workspace's lifecycle stages, or `none`.
+        schema: {type: string, pattern: "^([A-Z0-9_]{1,40}|none)$"}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, enum: [active, archived, all], default: active}
+      - name: companyId
+        in: query
+        required: false
+        description: Contacts of this company; none when the key may not read companies.
+        schema: {type: string, format: uuid}
+      - name: q
+        in: query
+        required: false
+        description: Text to find in the names and email, whatever its case.
+        schema: {type: string, minLength: 1, maxLength: 100}
+    responses:
+      "200":
+        description: One page of contacts.
+        headers:
+          X-Request-Id: {$ref: "../parameters.yaml#/RequestId"}
+        content:
+          application/json:
+            schema: {$ref: "../schemas.yaml#/ContactListResponse"}
+      "400": {$ref: "../responses.yaml#/BadRequest"}
+      "401": {$ref: "../responses.yaml#/Unauthorized"}
+      "403": {$ref: "../responses.yaml#/Forbidden"}
+      "429": {$ref: "../responses.yaml#/RateLimited"}
+      "503": {$ref: "../responses.yaml#/Unavailable"}
+  post:
+    tags: [contacts]
+    operationId: publicCreateContact
+    summary: Create a contact
+    description: >-
+      Needs the permission to create contacts. A last name, and an email or a phone, are required. An email belongs to one active contact only (409 `EMAIL_IN_USE`). The contact is unassigned. Linking a company needs the permission to read companies.
+    parameters:
+      - $ref: "../parameters.yaml#/IdempotencyKey"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "../schemas.yaml#/CreateContactInput"}
+          example: {lastName: "Price", firstName: "Jordan", email: "jordan@example.com"}
+    responses:
+      "201":
+        description: The new contact.
+        headers:
+          X-Request-Id: {$ref: "../parameters.yaml#/RequestId"}
+        content:
+          application/json:
+            schema: {$ref: "../schemas.yaml#/ContactResponse"}
+      "400": {$ref: "../responses.yaml#/BadRequest"}
+      "401": {$ref: "../responses.yaml#/Unauthorized"}
+      "403": {$ref: "../responses.yaml#/Forbidden"}
+      "404": {$ref: "../responses.yaml#/NotFound"}
+      "409": {$ref: "../responses.yaml#/Conflict"}
+      "413": {$ref: "../responses.yaml#/PayloadTooLarge"}
+      "415": {$ref: "../responses.yaml#/UnsupportedMediaType"}
+      "429": {$ref: "../responses.yaml#/RateLimited"}
+      "503": {$ref: "../responses.yaml#/Unavailable"}
+contact:
+  get:
+    tags: [contacts]
+    operationId: publicGetContact
+    summary: Get a contact
+    description: Needs the permission to read contacts. Archived contacts can be read by their ID.
+    parameters:
+      - $ref: "../parameters.yaml#/Id"
+    responses:
+      "200":
+        description: The contact.
+        headers:
+          X-Request-Id: {$ref: "../parameters.yaml#/RequestId"}
+        content:
+          application/json:
+            schema: {$ref: "../schemas.yaml#/ContactResponse"}
+      "400": {$ref: "../responses.yaml#/BadRequest"}
+      "401": {$ref: "../responses.yaml#/Unauthorized"}
+      "403": {$ref: "../responses.yaml#/Forbidden"}
+      "404": {$ref: "../responses.yaml#/NotFound"}
+      "429": {$ref: "../responses.yaml#/RateLimited"}
+      "503": {$ref: "../responses.yaml#/Unavailable"}
+  patch:
+    tags: [contacts]
+    operationId: publicUpdateContact
+    summary: Change a contact
+    description: >-
+      Needs the permissions to update and to read contacts. A field left out keeps its value; null clears an optional one.
+      Send the `version` you read as `expectedVersion`: if the contact changed since, the answer is 409
+      `VERSION_CONFLICT` and nothing is changed. The last name, and an email or a phone, must remain. An API key can't change the owner (403).
+    parameters:
+      - $ref: "../parameters.yaml#/Id"
+      - $ref: "../parameters.yaml#/IdempotencyKey"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "../schemas.yaml#/UpdateContactInput"}
+          example: {expectedVersion: 1, jobTitle: "Head baker"}
+    responses:
+      "200":
+        description: The changed contact.
+        headers:
+          X-Request-Id: {$ref: "../parameters.yaml#/RequestId"}
+        content:
+          application/json:
+            schema: {$ref: "../schemas.yaml#/ContactResponse"}
+      "400": {$ref: "../responses.yaml#/BadRequest"}
+      "401": {$ref: "../responses.yaml#/Unauthorized"}
+      "403": {$ref: "../responses.yaml#/Forbidden"}
+      "404": {$ref: "../responses.yaml#/NotFound"}
+      "409": {$ref: "../responses.yaml#/Conflict"}
+      "413": {$ref: "../responses.yaml#/PayloadTooLarge"}
+      "415": {$ref: "../responses.yaml#/UnsupportedMediaType"}
+      "429": {$ref: "../responses.yaml#/RateLimited"}
+      "503": {$ref: "../responses.yaml#/Unavailable"}

@@ -1,0 +1,236 @@
+Lead:
+  type: object
+  required: [id, firstName, lastName, companyName, email, phone, source, status, customFields, tagIds, ownerMembershipId, archivedAt, version, createdAt, updatedAt]
+  properties:
+    id: {type: string, format: uuid}
+    firstName: {type: string, nullable: true, maxLength: 200}
+    lastName: {type: string, nullable: true, maxLength: 200}
+    companyName: {type: string, nullable: true, maxLength: 200}
+    email: {type: string, nullable: true, maxLength: 254}
+    phone: {type: string, nullable: true, pattern: "^\\+[1-9][0-9]{1,14}$", description: International form (E.164).}
+    source: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    status: {type: string, enum: [NEW, CONTACTED, QUALIFIED, CONVERTED, DISQUALIFIED]}
+    customFields: {$ref: "./schemas.yaml#/CustomFieldValues"}
+    tagIds: {$ref: "./schemas.yaml#/TagIds"}
+    ownerMembershipId: {type: string, format: uuid, nullable: true, description: "The owner's member ID; null when unassigned."}
+    archivedAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+LeadResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/Lead"}
+LeadListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "./schemas.yaml#/Lead"}
+    nextCursor: {type: string, nullable: true, description: Null on the last page.}
+CreateLeadInput:
+  type: object
+  additionalProperties: false
+  required: [lastName]
+  properties:
+    firstName: {type: string, nullable: true, maxLength: 200}
+    lastName: {type: string, minLength: 1, maxLength: 200}
+    companyName: {type: string, nullable: true, maxLength: 200}
+    email: {type: string, nullable: true, maxLength: 254}
+    phone: {type: string, nullable: true, maxLength: 32, description: "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."}
+    phoneRegion: {type: string, pattern: "^[A-Z]{2}$", description: "The country of `phone`, such as GB. Not stored."}
+    source: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    ownerMembershipId: {type: string, format: uuid, nullable: true, description: An active member; needs the permission to assign leads.}
+    customFields: {$ref: "./schemas.yaml#/CustomFieldsInput"}
+    tagIds: {$ref: "./schemas.yaml#/TagIdsInput"}
+UpdateLeadInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    firstName: {type: string, nullable: true, maxLength: 200}
+    lastName: {type: string, minLength: 1, maxLength: 200}
+    companyName: {type: string, nullable: true, maxLength: 200}
+    email: {type: string, nullable: true, maxLength: 254}
+    phone: {type: string, nullable: true, maxLength: 32, description: "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."}
+    phoneRegion: {type: string, pattern: "^[A-Z]{2}$", description: "The country of `phone`, such as GB. Not stored."}
+    source: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    customFields: {$ref: "./schemas.yaml#/CustomFieldsInput"}
+    tagIds: {$ref: "./schemas.yaml#/TagIdsInput"}
+Contact:
+  type: object
+  required: [id, firstName, lastName, email, phone, jobTitle, lifecycleStage, companyId, companyRestricted, customFields, tagIds, ownerMembershipId, archivedAt, mergedIntoId, version, createdAt, updatedAt]
+  properties:
+    id: {type: string, format: uuid}
+    firstName: {type: string, nullable: true, maxLength: 200}
+    lastName: {type: string, nullable: true, maxLength: 200}
+    email: {type: string, nullable: true, maxLength: 254}
+    phone: {type: string, nullable: true, pattern: "^\\+[1-9][0-9]{1,14}$", description: International form (E.164).}
+    jobTitle: {type: string, nullable: true, maxLength: 200}
+    lifecycleStage: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    companyId: {type: string, format: uuid, nullable: true, description: Null also when the key may not read companies.}
+    companyRestricted: {type: boolean, description: The contact has a company that the key may not read.}
+    customFields: {$ref: "./schemas.yaml#/CustomFieldValues"}
+    tagIds: {$ref: "./schemas.yaml#/TagIds"}
+    ownerMembershipId: {type: string, format: uuid, nullable: true, description: "The owner's member ID; null when unassigned."}
+    archivedAt: {type: string, format: date-time, nullable: true}
+    mergedIntoId: {type: string, format: uuid, nullable: true, description: The record that this archived one was merged into.}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+ContactResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/Contact"}
+ContactListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "./schemas.yaml#/Contact"}
+    nextCursor: {type: string, nullable: true, description: Null on the last page.}
+CreateContactInput:
+  type: object
+  additionalProperties: false
+  required: [lastName]
+  properties:
+    firstName: {type: string, nullable: true, maxLength: 200}
+    lastName: {type: string, minLength: 1, maxLength: 200}
+    email: {type: string, nullable: true, maxLength: 254}
+    phone: {type: string, nullable: true, maxLength: 32, description: "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."}
+    phoneRegion: {type: string, pattern: "^[A-Z]{2}$", description: "The country of `phone`, such as GB. Not stored."}
+    jobTitle: {type: string, nullable: true, maxLength: 200}
+    lifecycleStage: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    companyId: {type: string, format: uuid, nullable: true}
+    ownerMembershipId: {type: string, format: uuid, nullable: true, description: "Null or left out: an API key can't choose this owner (403)."}
+    customFields: {$ref: "./schemas.yaml#/CustomFieldsInput"}
+    tagIds: {$ref: "./schemas.yaml#/TagIdsInput"}
+UpdateContactInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    firstName: {type: string, nullable: true, maxLength: 200}
+    lastName: {type: string, minLength: 1, maxLength: 200}
+    email: {type: string, nullable: true, maxLength: 254}
+    phone: {type: string, nullable: true, maxLength: 32, description: "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."}
+    phoneRegion: {type: string, pattern: "^[A-Z]{2}$", description: "The country of `phone`, such as GB. Not stored."}
+    jobTitle: {type: string, nullable: true, maxLength: 200}
+    lifecycleStage: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    companyId: {type: string, format: uuid, nullable: true}
+    ownerMembershipId: {type: string, format: uuid, nullable: true, description: "Null or left out: an API key can't choose this owner (403)."}
+    customFields: {$ref: "./schemas.yaml#/CustomFieldsInput"}
+    tagIds: {$ref: "./schemas.yaml#/TagIdsInput"}
+Company:
+  type: object
+  required: [id, name, domain, website, industry, phone, address, lifecycleStage, customFields, tagIds, ownerMembershipId, archivedAt, mergedIntoId, version, createdAt, updatedAt]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, minLength: 1, maxLength: 200}
+    domain: {type: string, nullable: true, maxLength: 253}
+    website: {type: string, nullable: true, maxLength: 2048}
+    industry: {type: string, nullable: true, maxLength: 100}
+    phone: {type: string, nullable: true, pattern: "^\\+[1-9][0-9]{1,14}$", description: International form (E.164).}
+    address: {type: string, nullable: true, maxLength: 500}
+    lifecycleStage: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    customFields: {$ref: "./schemas.yaml#/CustomFieldValues"}
+    tagIds: {$ref: "./schemas.yaml#/TagIds"}
+    ownerMembershipId: {type: string, format: uuid, nullable: true, description: "The owner's member ID; null when unassigned."}
+    archivedAt: {type: string, format: date-time, nullable: true}
+    mergedIntoId: {type: string, format: uuid, nullable: true, description: The record that this archived one was merged into.}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+CompanyResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/Company"}
+CompanyListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "./schemas.yaml#/Company"}
+    nextCursor: {type: string, nullable: true, description: Null on the last page.}
+CreateCompanyInput:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name: {type: string, minLength: 1, maxLength: 200}
+    domain: {type: string, nullable: true, maxLength: 253}
+    website: {type: string, nullable: true, maxLength: 2048}
+    industry: {type: string, nullable: true, maxLength: 100}
+    phone: {type: string, nullable: true, maxLength: 32, description: "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."}
+    phoneRegion: {type: string, pattern: "^[A-Z]{2}$", description: "The country of `phone`, such as GB. Not stored."}
+    address: {type: string, nullable: true, maxLength: 500}
+    lifecycleStage: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    ownerMembershipId: {type: string, format: uuid, nullable: true, description: "Null or left out: an API key can't choose this owner (403)."}
+    customFields: {$ref: "./schemas.yaml#/CustomFieldsInput"}
+    tagIds: {$ref: "./schemas.yaml#/TagIdsInput"}
+UpdateCompanyInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    name: {type: string, minLength: 1, maxLength: 200}
+    domain: {type: string, nullable: true, maxLength: 253}
+    website: {type: string, nullable: true, maxLength: 2048}
+    industry: {type: string, nullable: true, maxLength: 100}
+    phone: {type: string, nullable: true, maxLength: 32, description: "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."}
+    phoneRegion: {type: string, pattern: "^[A-Z]{2}$", description: "The country of `phone`, such as GB. Not stored."}
+    address: {type: string, nullable: true, maxLength: 500}
+    lifecycleStage: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    ownerMembershipId: {type: string, format: uuid, nullable: true, description: "Null or left out: an API key can't choose this owner (403)."}
+    customFields: {$ref: "./schemas.yaml#/CustomFieldsInput"}
+    tagIds: {$ref: "./schemas.yaml#/TagIdsInput"}
+CustomFieldValues:
+  type: object
+  description: "The workspace's own fields by key: text, decimal and date strings, booleans, or lists of option keys."
+  additionalProperties:
+    oneOf:
+      - {type: string}
+      - {type: boolean}
+      - {type: array, items: {type: string}}
+CustomFieldsInput:
+  type: object
+  maxProperties: 100
+  description: The workspace's own fields by key; null clears one. Each value is checked against its field.
+  additionalProperties: true
+TagIds:
+  type: array
+  maxItems: 20
+  items: {type: string, format: uuid}
+TagIdsInput:
+  type: array
+  description: The whole set of tags, each once.
+  maxItems: 20
+  uniqueItems: true
+  items: {type: string, format: uuid}
+Error:
+  type: object
+  required: [error]
+  properties:
+    error:
+      type: object
+      required: [code, message, requestId]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        requestId: {type: string, format: uuid, description: Quote it when you ask for help.}
+        details:
+          type: object
+          description: Messages by field name.
+          additionalProperties: {type: string}

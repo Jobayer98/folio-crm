@@ -1,0 +1,16 @@
+Id:
+  name: id
+  in: path
+  required: true
+  schema: {type: string, format: uuid}
+IdempotencyKey:
+  name: Idempotency-Key
+  in: header
+  required: true
+  description: >-
+    A new value for each new write, such as a UUID. Sending the same request again with the same value within 24 hours
+    does nothing twice and returns the first answer.
+  schema: {type: string, pattern: "^[A-Za-z0-9_-]{1,64}$"}
+RequestId:
+  description: The request's reference, also in error bodies.
+  schema: {type: string, format: uuid}

@@ -1,0 +1,2115 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Folio CRM public API",
+    "version": "1.0.0",
+    "description": "Read and write a workspace's leads, contacts and companies from your own systems. Every request carries an API key of the workspace as `Authorization: Bearer fk_…`; an Owner or Admin creates keys under Settings, API keys. Keys belong on a server, never in a web page or an app. What a key may do was chosen when it was created. Version 1 only gains things: ignore response fields you do not know."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "leads",
+      "description": "Enquiries that are not customers yet."
+    },
+    {
+      "name": "contacts",
+      "description": "People the workspace deals with."
+    },
+    {
+      "name": "companies",
+      "description": "Companies the workspace deals with."
+    }
+  ],
+  "paths": {
+    "/public/api/v1/leads": {
+      "get": {
+        "tags": [
+          "leads"
+        ],
+        "operationId": "publicListLeads",
+        "summary": "List leads",
+        "description": "Needs the permission to read leads. Pages of 25 by default. Follow `nextCursor` until it is null; a cursor works only with the filters and sort it came from.",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The `nextCursor` of the page before, with the same filters and sort.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "updatedAt",
+                "name"
+              ],
+              "default": "createdAt"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "description": "A member's ID, or `unassigned`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "May repeat; any of the values matches.",
+            "schema": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "NEW",
+                  "CONTACTED",
+                  "QUALIFIED",
+                  "CONVERTED",
+                  "DISQUALIFIED"
+                ]
+              }
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "description": "A key of the workspace's lead sources.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9_]{1,40}$"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Text to find in the names, company name and email, whatever its case.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "false",
+                "true",
+                "all"
+              ],
+              "default": "false"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of leads.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "leads"
+        ],
+        "operationId": "publicCreateLead",
+        "summary": "Create a lead",
+        "description": "Needs the permission to create leads. The lead starts as NEW. A last name, and an email or a phone, are required. Without `ownerMembershipId` the lead is unassigned; naming a member needs the permission to assign leads.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLeadInput"
+              },
+              "example": {
+                "lastName": "Price",
+                "firstName": "Jordan",
+                "email": "jordan@example.com",
+                "source": "WEBSITE"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new lead.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/public/api/v1/leads/{id}": {
+      "get": {
+        "tags": [
+          "leads"
+        ],
+        "operationId": "publicGetLead",
+        "summary": "Get a lead",
+        "description": "Needs the permission to read leads. Archived leads can be read by their ID.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lead.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "leads"
+        ],
+        "operationId": "publicUpdateLead",
+        "summary": "Change a lead",
+        "description": "Needs the permissions to update and to read leads. A field left out keeps its value; null clears an optional one. Send the `version` you read as `expectedVersion`: if the lead changed since, the answer is 409 `VERSION_CONFLICT` and nothing is changed. A converted or disqualified lead can't be changed (409 `LEAD_FINAL`). Status and owner are not changed here.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLeadInput"
+              },
+              "example": {
+                "expectedVersion": 1,
+                "companyName": "Brightside Bakery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed lead.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/public/api/v1/contacts": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "publicListContacts",
+        "summary": "List contacts",
+        "description": "Needs the permission to read contacts. Pages of 25 by default. Follow `nextCursor` until it is null; a cursor works only with the filters and sort it came from.",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The `nextCursor` of the page before, with the same filters and sort.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "createdAt",
+                "updatedAt"
+              ],
+              "default": "name"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "asc"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "description": "A member's ID, or `unassigned`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "lifecycleStage",
+            "in": "query",
+            "required": false,
+            "description": "A key of the workspace's lifecycle stages, or `none`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^([A-Z0-9_]{1,40}|none)$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "archived",
+                "all"
+              ],
+              "default": "active"
+            }
+          },
+          {
+            "name": "companyId",
+            "in": "query",
+            "required": false,
+            "description": "Contacts of this company; none when the key may not read companies.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Text to find in the names and email, whatever its case.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of contacts.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "publicCreateContact",
+        "summary": "Create a contact",
+        "description": "Needs the permission to create contacts. A last name, and an email or a phone, are required. An email belongs to one active contact only (409 `EMAIL_IN_USE`). The contact is unassigned. Linking a company needs the permission to read companies.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContactInput"
+              },
+              "example": {
+                "lastName": "Price",
+                "firstName": "Jordan",
+                "email": "jordan@example.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new contact.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/public/api/v1/contacts/{id}": {
+      "get": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "publicGetContact",
+        "summary": "Get a contact",
+        "description": "Needs the permission to read contacts. Archived contacts can be read by their ID.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The contact.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "contacts"
+        ],
+        "operationId": "publicUpdateContact",
+        "summary": "Change a contact",
+        "description": "Needs the permissions to update and to read contacts. A field left out keeps its value; null clears an optional one. Send the `version` you read as `expectedVersion`: if the contact changed since, the answer is 409 `VERSION_CONFLICT` and nothing is changed. The last name, and an email or a phone, must remain. An API key can't change the owner (403).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateContactInput"
+              },
+              "example": {
+                "expectedVersion": 1,
+                "jobTitle": "Head baker"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed contact.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/public/api/v1/companies": {
+      "get": {
+        "tags": [
+          "companies"
+        ],
+        "operationId": "publicListCompanies",
+        "summary": "List companies",
+        "description": "Needs the permission to read companies. Pages of 25 by default. Follow `nextCursor` until it is null; a cursor works only with the filters and sort it came from.",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The `nextCursor` of the page before, with the same filters and sort.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "createdAt",
+                "updatedAt"
+              ],
+              "default": "name"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "asc"
+            }
+          },
+          {
+            "name": "owner",
+            "in": "query",
+            "required": false,
+            "description": "A member's ID, or `unassigned`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "lifecycleStage",
+            "in": "query",
+            "required": false,
+            "description": "A key of the workspace's lifecycle stages, or `none`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^([A-Z0-9_]{1,40}|none)$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "archived",
+                "all"
+              ],
+              "default": "active"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Text to find in the name and domain, whatever its case.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of companies.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "companies"
+        ],
+        "operationId": "publicCreateCompany",
+        "summary": "Create a company",
+        "description": "Needs the permission to create companies. A name is required. The company is unassigned.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCompanyInput"
+              },
+              "example": {
+                "name": "Brightside Bakery",
+                "domain": "brightside.example"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new company.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/public/api/v1/companies/{id}": {
+      "get": {
+        "tags": [
+          "companies"
+        ],
+        "operationId": "publicGetCompany",
+        "summary": "Get a company",
+        "description": "Needs the permission to read companies. Archived companies can be read by their ID.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The company.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "companies"
+        ],
+        "operationId": "publicUpdateCompany",
+        "summary": "Change a company",
+        "description": "Needs the permissions to update and to read companies. A field left out keeps its value; null clears an optional one. Send the `version` you read as `expectedVersion`: if the company changed since, the answer is 409 `VERSION_CONFLICT` and nothing is changed. An API key can't change the owner (403).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanyInput"
+              },
+              "example": {
+                "expectedVersion": 1,
+                "industry": "Food"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed company.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The whole key, `fk_<prefix>_<secret>`."
+      }
+    },
+    "headers": {
+      "RequestId": {
+        "description": "The request's reference, also in error bodies.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "schemas": {
+      "CustomFieldValues": {
+        "type": "object",
+        "description": "The workspace's own fields by key: text, decimal and date strings, booleans, or lists of option keys.",
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        }
+      },
+      "TagIds": {
+        "type": "array",
+        "maxItems": 20,
+        "items": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "Lead": {
+        "type": "object",
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "companyName",
+          "email",
+          "phone",
+          "source",
+          "status",
+          "customFields",
+          "tagIds",
+          "ownerMembershipId",
+          "archivedAt",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "companyName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\+[1-9][0-9]{1,14}$",
+            "description": "International form (E.164)."
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "CONTACTED",
+              "QUALIFIED",
+              "CONVERTED",
+              "DISQUALIFIED"
+            ]
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldValues"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIds"
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The owner's member ID; null when unassigned."
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LeadListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lead"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null on the last page."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Quote it when you ask for help."
+              },
+              "details": {
+                "type": "object",
+                "description": "Messages by field name.",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "CustomFieldsInput": {
+        "type": "object",
+        "maxProperties": 100,
+        "description": "The workspace's own fields by key; null clears one. Each value is checked against its field.",
+        "additionalProperties": true
+      },
+      "TagIdsInput": {
+        "type": "array",
+        "description": "The whole set of tags, each once.",
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "CreateLeadInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lastName"
+        ],
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "companyName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "description": "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."
+          },
+          "phoneRegion": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "The country of `phone`, such as GB. Not stored."
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "An active member; needs the permission to assign leads."
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
+          }
+        }
+      },
+      "LeadResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Lead"
+          }
+        }
+      },
+      "UpdateLeadInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "minProperties": 2,
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "companyName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "description": "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."
+          },
+          "phoneRegion": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "The country of `phone`, such as GB. Not stored."
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
+          }
+        }
+      },
+      "Contact": {
+        "type": "object",
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "email",
+          "phone",
+          "jobTitle",
+          "lifecycleStage",
+          "companyId",
+          "companyRestricted",
+          "customFields",
+          "tagIds",
+          "ownerMembershipId",
+          "archivedAt",
+          "mergedIntoId",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\+[1-9][0-9]{1,14}$",
+            "description": "International form (E.164)."
+          },
+          "jobTitle": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null also when the key may not read companies."
+          },
+          "companyRestricted": {
+            "type": "boolean",
+            "description": "The contact has a company that the key may not read."
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldValues"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIds"
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The owner's member ID; null when unassigned."
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "mergedIntoId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The record that this archived one was merged into."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ContactListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null on the last page."
+          }
+        }
+      },
+      "CreateContactInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lastName"
+        ],
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "description": "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."
+          },
+          "phoneRegion": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "The country of `phone`, such as GB. Not stored."
+          },
+          "jobTitle": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null or left out: an API key can't choose this owner (403)."
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
+          }
+        }
+      },
+      "ContactResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Contact"
+          }
+        }
+      },
+      "UpdateContactInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "minProperties": 2,
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "description": "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."
+          },
+          "phoneRegion": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "The country of `phone`, such as GB. Not stored."
+          },
+          "jobTitle": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null or left out: an API key can't choose this owner (403)."
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
+          }
+        }
+      },
+      "Company": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "domain",
+          "website",
+          "industry",
+          "phone",
+          "address",
+          "lifecycleStage",
+          "customFields",
+          "tagIds",
+          "ownerMembershipId",
+          "archivedAt",
+          "mergedIntoId",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "domain": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 253
+          },
+          "website": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048
+          },
+          "industry": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\+[1-9][0-9]{1,14}$",
+            "description": "International form (E.164)."
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldValues"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIds"
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The owner's member ID; null when unassigned."
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "mergedIntoId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The record that this archived one was merged into."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CompanyListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Company"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null on the last page."
+          }
+        }
+      },
+      "CreateCompanyInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "domain": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 253
+          },
+          "website": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048
+          },
+          "industry": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "description": "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."
+          },
+          "phoneRegion": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "The country of `phone`, such as GB. Not stored."
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null or left out: an API key can't choose this owner (403)."
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
+          }
+        }
+      },
+      "CompanyResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Company"
+          }
+        }
+      },
+      "UpdateCompanyInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "minProperties": 2,
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "domain": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 253
+          },
+          "website": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2048
+          },
+          "industry": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "description": "With + and the country code, or in the region of `phoneRegion`, or the workspace's own."
+          },
+          "phoneRegion": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "The country of `phone`, such as GB. Not stored."
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "ownerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null or left out: an API key can't choose this owner (403)."
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
+          "tagIds": {
+            "$ref": "#/components/schemas/TagIdsInput"
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Something in the request is not valid; `details` says what. Without the Idempotency-Key header on a write: `IDEMPOTENCY_KEY_REQUIRED`.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "INVALID_INPUT",
+                "message": "Check the details and try again.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "No usable API key: missing, malformed, unknown, expired or revoked. Cookies are ignored.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "UNAUTHORIZED",
+                "message": "A valid API key is required.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The key may not do this.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "FORBIDDEN",
+                "message": "This API key may not do this.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Too many requests in a minute: 600 for a key. Wait the seconds in Retry-After.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "RATE_LIMITED",
+                "message": "Too many attempts. Try again later.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "Temporarily unavailable. Try again with the same Idempotency-Key.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "UNAVAILABLE",
+                "message": "Service temporarily unavailable.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "There is no such record.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "NOT_FOUND",
+                "message": "Not found.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "The record's current state refuses this, or the Idempotency-Key was used with other details (`IDEMPOTENCY_CONFLICT`).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "VERSION_CONFLICT",
+                "message": "This record changed since you loaded it. Reload and try again.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "PayloadTooLarge": {
+        "description": "The body is over 256 KiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "PAYLOAD_TOO_LARGE",
+                "message": "The request is too large.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "The body is not application/json.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "UNSUPPORTED_MEDIA_TYPE",
+                "message": "Send the body as application/json.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "A new value for each new write, such as a UUID. Sending the same request again with the same value within 24 hours does nothing twice and returns the first answer.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        }
+      },
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    }
+  }
+}

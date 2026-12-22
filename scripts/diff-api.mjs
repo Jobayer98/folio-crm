@@ -8,6 +8,8 @@ if (!ref) throw new Error("Supply the reviewed Git revision: pnpm api:diff <base
 const sha = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`], {
   encoding: "utf8",
 }).trim();
+// The public API has a stricter rule of its own: it may only gain things.
+execFileSync(process.execPath, ["scripts/public-api.mjs", "check", sha], { stdio: "inherit" });
 const bundle = "docs/openapi/generated/openapi.json";
 const tree = execFileSync("git", ["ls-tree", "--name-only", sha, "--", bundle], { encoding: "utf8" }).trim();
 const baseline = execFileSync("git", ["show", `${sha}:${tree || "docs/openapi.json"}`]);
