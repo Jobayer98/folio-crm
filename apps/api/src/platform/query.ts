@@ -22,11 +22,16 @@ export interface QueryField extends FieldDescriptor {
   column: SQL;
   /** Brings a checked value to its stored form, such as a phone number without spaces. */
   normalize?: (value: string) => string;
+  /**
+   * Replaces the `in (…)` test of "is" and "is any of" with the owner's own, such as containment that an index serves.
+   * It receives the checked, normalized values and must bind each as a parameter.
+   */
+  matchAny?: (values: string[]) => SQL;
 }
 
 /** What the published metadata says about the fields. */
 export const describeFields = (fields: readonly QueryField[]): FieldDescriptor[] =>
-  fields.map(({ column: _column, normalize: _normalize, ...descriptor }) => descriptor);
+  fields.map(({ column: _column, normalize: _normalize, matchAny: _matchAny, ...descriptor }) => descriptor);
 
 export interface CompileContext {
   workspaceId: string;
@@ -62,6 +67,7 @@ const CAST: Record<FieldType, SQL> = {
   membership: sql.raw("uuid"),
   reference: sql.raw("uuid"),
   money: sql.raw("numeric"),
+  number: sql.raw("numeric"),
   date: sql.raw("date"),
   timestamp: sql.raw("timestamptz"),
 };
@@ -74,6 +80,7 @@ const POSITION: Record<FieldType, (value: string) => boolean> = {
   membership: (value) => uuid.test(value),
   reference: (value) => uuid.test(value),
   money: (value) => /^[0-9]{1,16}(\.[0-9]{1,2})?$/.test(value),
+  number: (value) => /^-?[0-9]{1,15}(\.[0-9]{1,6})?$/.test(value),
   date: isDay,
   timestamp: (value) => instant.test(value) && isDay(value.slice(0, 10)) && !Number.isNaN(Date.parse(value)),
 };
@@ -139,6 +146,7 @@ export function compileQuery(fields: readonly QueryField[], id: SQL, query: Reco
       const allowed = context.visible?.[field.key];
       const values = [leaf.value].flat().filter((value) => !allowed || allowed.has(value));
       if (values.length === 0) return sql`false`;
+      if (field.matchAny) return field.matchAny(values.map(stored));
       const list = sql.join(values.map((value) => (field.type === "text" ? sql`lower(${stored(value)}::text)` : sql`${stored(value)}::${cast}`)), sql`, `);
       return sql`${comparable(field)} in (${list})`;
     }

@@ -4,7 +4,7 @@
 export const filterableEntities = ["leads", "contacts", "companies", "deals"] as const;
 export type FilterableEntity = (typeof filterableEntities)[number];
 
-export const fieldTypes = ["text", "enum", "membership", "reference", "money", "date", "timestamp"] as const;
+export const fieldTypes = ["text", "enum", "membership", "reference", "money", "number", "date", "timestamp"] as const;
 export type FieldType = (typeof fieldTypes)[number];
 export const filterOperators = ["eq", "in", "contains", "gte", "lte", "isNull"] as const;
 export type FilterOperator = (typeof filterOperators)[number];
@@ -17,7 +17,8 @@ export interface FieldDescriptor {
   key: string;
   label: string;
   type: FieldType;
-  source: "COLUMN";
+  /** `CUSTOM` for the workspace's own fields, whose keys are `custom.<key>`. */
+  source: "COLUMN" | "CUSTOM";
   operators: FilterOperator[];
   filterable: boolean;
   sortable: boolean;
@@ -66,6 +67,7 @@ export class FilterProblem extends Error {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const money = /^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$/;
+const decimal = /^-?(0|[1-9][0-9]{0,14})(\.[0-9]{1,6})?$/;
 const day = /^(\d{4})-(\d{2})-(\d{2})$/;
 const instant = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,3})?)?(Z|[+-](0\d|1[0-4]):[0-5]\d)$/;
 
@@ -104,6 +106,8 @@ function checkValue(field: FieldDescriptor, operator: FilterOperator, value: unk
       return uuid.test(value) ? value.toLowerCase() : fail("Choose a value from the list.");
     case "money":
       return money.test(value) ? value : fail("Enter an amount such as 1500 or 1500.50.");
+    case "number":
+      return decimal.test(value) ? value : fail("Enter a number such as 42 or -3.5.");
     case "date":
       return isCalendarDay(value) ? value : fail("Enter a date.");
     case "timestamp": {
