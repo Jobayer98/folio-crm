@@ -3129,3 +3129,19 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 13. **The pause notification links to Settings → Automation**, a page that comes with M20-C03.
 
 **Status.** Accepted.
+
+## D187 · Automation: schedule triggers · 2026-12-23
+
+**Context.** M20-C02 builds BR-AUT-003.
+
+**Choice** (agent, under D84 and D151).
+1. **Both triggers have a time of day.** The specification gave one only to `daily`; a date trigger also has to run at some time.
+2. **Hourly limits do not apply to scheduled runs.** 300 runs an hour per rule would pause every rule that matches more records, and section K asks for 100,000. A schedule cannot loop, because a record runs once per day and rule version. What such a run causes counts as before. A limit on records per day is `[OPEN]`.
+3. **Only matching records get a run**, so the history has no skipped entry for every other record. The condition is read again when the run starts.
+4. **The time counts from the next one to come.** Activating or saving a rule never starts it at once. A new version starts a day of its own.
+5. **Missed days run once**, for the latest day, when a worker is back.
+6. **Own worker loop, not the job queue** (every 15 seconds, workspaces in turns of 50 runs), so a large rule does not delay runs that events start.
+7. **Closed deals count too.** An author who wants open deals only adds that condition.
+8. **While a workspace waits for its erasure** its schedules pass without runs.
+
+**Status.** Accepted. Item 2 changes how BR-AUT-008 counts and is for the owner to confirm.

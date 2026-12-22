@@ -61,7 +61,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | Files | Proposed (D132) | Not ready: needs the owner to accept D132; then M17 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | Notifications | Proposed (D132) | Not ready: needs the owner to accept D132; then M17 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | Conversations | Proposed (D133) | Not ready: needs the owner to accept D133; then M18 (Gmail and Microsoft adapters also need verification notes) | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
-| Automation | Accepted (D135, D150) | Building in M20 (D186); the runaway numbers and run history retention are `[OPEN]` | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| Automation | Accepted (D135, D150) | Building in M20 (D186); the runaway numbers, a daily limit for scheduled rules (D187) and run history retention are `[OPEN]` | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | Sales operations | Proposed (D136) | Not ready: needs the owner to accept D136; then M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | Extensions to approved modules (Tenancy, Customers, Platform, Acquisition, Integrations, Leads) | Proposed sections (D131, D132, D134) | Not ready until accepted | As above |
 | Billing | Proposed (D140) | Not ready: needs D140 accepted; then M24 | plans, prices, provider; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |

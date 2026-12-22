@@ -5080,3 +5080,30 @@ Security: only Owners and Admins write rules; a rule acts within its ceiling and
 Manual test (no screen yet): with the worker running, create and activate a rule through `createAutomationRule` and `activateAutomationRule` (trigger `lead.created`, step `create-task`), then add a lead. Expected: the task appears on the lead, and `listAutomationRuns` shows the run as succeeded.
 
 Not verified: condition and run speed at volume (specification section K); runs in a deployed worker; Swagger UI by hand.
+
+### 2026-12-23 · M20-C02, schedule triggers (D187)
+
+Baseline: 799e3d5. Criterion: AC-AUT-012 (TC-AUT-005). Migration 0067 only adds.
+
+What changed:
+- Two triggers, `daily` and `relative-date`; the catalogue has two new parameter types (`time`, `dateField`).
+- The worker looks for due rules every 15 seconds, reads their records in pages of 500 and does the runs in a loop of its own.
+- A run shows the day it was for (`schedulePeriod`).
+- `pnpm api:diff` failed once the committed contract passed 1 MiB; its read limit is raised.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `automation-schedules`, `automation-contract`, `automation`, `conditions` tests | 30/30 |
+| Worker, events, lead scoring, permissions, tasks and saved views tests | 68/68 |
+| `foundation.test.mjs` | 4/4 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check` | pass |
+| `pnpm api:diff 799e3d5` | four expected findings: the new trigger kinds and parameter types in the catalogue (exit 1) |
+
+Tested edges: a workspace whose date is not the date in UTC; 1,100 deals over three pages with two workers at once; the same day due twice; missed days; a removed date field; a lost author; a paused rule; a workspace waiting for erasure.
+
+Security: the application reads marks only of its workspace, and the worker's round only those that are due; records are chosen with the author's visibility and checked again as the rule before each run.
+
+Manual test (no screen yet): with the worker running, create and activate a rule with trigger `{"kind": "relative-date", "record": "DEAL", "field": "expectedCloseDate", "days": 3, "when": "BEFORE", "time": "<two minutes from now>"}`. Expected: each deal that closes in three days gets one run.
+
+Not verified: 100,000 records in one day; a clock change; Swagger UI by hand.
