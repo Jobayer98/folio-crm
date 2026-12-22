@@ -24,6 +24,7 @@ const recordWords: Record<string, [string, string]> = {
   CONTACTS: ["contact", "contacts"],
   DEALS: ["deal", "deals"],
   DEAL_CONTACTS: ["deal", "deals"],
+  CONVERSATIONS: ["conversation", "conversations"],
   LEADS: ["converted lead", "converted leads"],
   ACTIVITIES: ["activity", "activities"],
   TASKS: ["task", "tasks"],

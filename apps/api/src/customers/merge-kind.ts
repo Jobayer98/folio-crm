@@ -6,7 +6,7 @@ import { defineKind, type Transaction } from "../platform/public.js";
 export type { MergeEntity };
 
 /** What the merge dialog calls the rows a participant moves. */
-export const mergeRecordKinds = ["CONTACTS", "DEALS", "DEAL_CONTACTS", "LEADS", "ACTIVITIES", "TASKS"] as const;
+export const mergeRecordKinds = ["CONTACTS", "DEALS", "DEAL_CONTACTS", "LEADS", "ACTIVITIES", "TASKS", "CONVERSATIONS"] as const;
 export type MergeRecordKind = (typeof mergeRecordKinds)[number];
 
 /** The merge a participant works for: rows pointing at `loserId` move to `survivorId`. */

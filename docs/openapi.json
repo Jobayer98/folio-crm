@@ -32358,7 +32358,8 @@
               "DEAL_CONTACTS",
               "LEADS",
               "ACTIVITIES",
-              "TASKS"
+              "TASKS",
+              "CONVERSATIONS"
             ]
           },
           "count": {
@@ -32474,7 +32475,8 @@
               "DEAL_CONTACTS",
               "LEADS",
               "ACTIVITIES",
-              "TASKS"
+              "TASKS",
+              "CONVERSATIONS"
             ]
           },
           "preview": {

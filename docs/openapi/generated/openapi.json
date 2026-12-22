@@ -24131,7 +24131,8 @@
               "DEAL_CONTACTS",
               "LEADS",
               "ACTIVITIES",
-              "TASKS"
+              "TASKS",
+              "CONVERSATIONS"
             ]
           },
           "preview": {
@@ -24299,7 +24300,8 @@
               "DEAL_CONTACTS",
               "LEADS",
               "ACTIVITIES",
-              "TASKS"
+              "TASKS",
+              "CONVERSATIONS"
             ]
           },
           "count": {

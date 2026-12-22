@@ -531,7 +531,7 @@ MergePreviewCount:
   required: [participant, records, count]
   properties:
     participant: {type: string}
-    records: {type: string, enum: [CONTACTS, DEALS, DEAL_CONTACTS, LEADS, ACTIVITIES, TASKS]}
+    records: {type: string, enum: [CONTACTS, DEALS, DEAL_CONTACTS, LEADS, ACTIVITIES, TASKS, CONVERSATIONS]}
     count: {type: integer, minimum: 0}
 ContactMergePreview:
   type: object
@@ -566,7 +566,7 @@ MergeCount:
   required: [participant, records, preview, moved]
   properties:
     participant: {type: string}
-    records: {type: string, enum: [CONTACTS, DEALS, DEAL_CONTACTS, LEADS, ACTIVITIES, TASKS]}
+    records: {type: string, enum: [CONTACTS, DEALS, DEAL_CONTACTS, LEADS, ACTIVITIES, TASKS, CONVERSATIONS]}
     preview: {type: integer, minimum: 0, description: "What the merge counted when it started."}
     moved: {type: integer, minimum: 0}
 MergeMember:

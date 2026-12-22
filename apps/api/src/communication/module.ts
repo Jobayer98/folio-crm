@@ -14,6 +14,7 @@ import { Conversations } from "./inbox.js";
 import { Inboxes } from "./inboxes.js";
 import { SendingController, TemplatesController } from "./sending-controller.js";
 import { Sending } from "./sending.js";
+import { CommunicationMerge } from "./merge.js";
 import { MailboxSync } from "./sync.js";
 import { MessageTemplates } from "./templates.js";
 
@@ -22,6 +23,6 @@ import { MessageTemplates } from "./templates.js";
   imports: [AuthModule, TenancyModule, IntegrationsModule, LeadsModule],
   // SendingController first: its fixed address "sending" would otherwise be read as an account's ID.
   controllers: [SendingController, TemplatesController, ChannelAccountsController, InboxesController, ConversationsController, MessageBodyController, ConversationLinksController],
-  providers: [ChannelAccounts, Inboxes, MailboxSync, ConversationAudience, Conversations, ConversationLinks, Sending, MessageTemplates, Gmail, Microsoft365, CommunicationErasure],
+  providers: [ChannelAccounts, Inboxes, MailboxSync, ConversationAudience, Conversations, ConversationLinks, Sending, MessageTemplates, Gmail, Microsoft365, CommunicationMerge, CommunicationErasure],
 })
 export class CommunicationModule {}

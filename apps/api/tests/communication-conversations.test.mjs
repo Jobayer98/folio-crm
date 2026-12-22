@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createApp } from "../dist/app.js";
 import { MailboxSync } from "../dist/communication/sync.js";
+import { Merges } from "../dist/customers/merges.js";
 import { ErasurePurgers, EventConsumer, Participants, Signals } from "../dist/platform/public.js";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { client, startStack } from "./stack.mjs";
@@ -221,6 +222,30 @@ test("TC-COM-003, TC-COM-004 conversations", async (t) => {
     assert.equal((await get(owner, viaOwner)).status, 404, "an Owner without a link does not see a member's personal mail");
     assert.ok(!(await ids(owner)).includes(viaOwner));
     assert.equal((await get(rae, viaOwner)).status, 200);
+  });
+
+  await t.test("AC-COM-022: a contact merge moves its conversations to the survivor, once each, and undo puts them back", async () => {
+    const contact = async (firstName, email) => ok(await call("POST", T.contacts, { path: path(T.contacts), as: ravi, body: { firstName, lastName: "Merge", email } }), 201);
+    const [survivor, loser] = [await contact("Sue", "sue@merge.test"), await contact("Lou", "lou@merge.test")];
+    const letter = (address, cc = []) => fake.mail({ from: { address }, to: [{ address: shared.address }], cc: cc.map((entry) => ({ address: entry })) });
+    const [only, both] = [letter("lou@merge.test"), letter("sue@merge.test", ["lou@merge.test"])];
+    await receive(shared, only, both);
+    const [onlyId, bothId] = [await conversationOf(only), await conversationOf(both)];
+    const linked = async () => (await admin.query("select conversation_id as c, contact_id as k, origin from conversation_links where contact_id = any($1) order by 1, 2", [[survivor.id, loser.id]])).rows;
+    const before = await linked();
+    assert.equal(before.length, 3);
+    const merge = async (as, rest, body) => call("POST", `${W}${rest}`, { path: `/api/v1/workspaces/${ws.id}${rest}`, as, body, headers: { "Idempotency-Key": `m-${Math.random().toString(36).slice(2)}` } });
+    const pair = { survivorId: survivor.id, loserId: loser.id };
+    const preview = ok(await merge(owner, "/contacts/merge/preview", pair));
+    assert.equal(preview.counts.find((entry) => entry.participant === "communication.contact-conversations").count, 2);
+    const job = (await merge(owner, "/contacts/merge", { ...pair, resolution: {}, expectedVersions: { survivor: survivor.version, loser: loser.version } }));
+    assert.ok([200, 201, 202].includes(job.status), JSON.stringify(job.body));
+    const jobId = job.body.data.id;
+    await app.get(Merges).run({ workspaceId: ws.id, jobId });
+    assert.deepEqual((await linked()).map((row) => [row.c, row.k]), [onlyId, bothId].sort().map((id) => [id, survivor.id]), "one link each");
+    const undone = await call("POST", `${W}/merges/{jobId}/undo`, { path: `/api/v1/workspaces/${ws.id}/merges/${jobId}/undo`, as: owner });
+    assert.equal(undone.status, 200, JSON.stringify(undone.body));
+    assert.deepEqual(await linked(), before);
   });
 
   await t.test("AC-COM-010: assignment checks, history, audit, conflicts and notifications; status and reopening", async () => {
