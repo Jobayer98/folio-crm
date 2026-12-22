@@ -2677,3 +2677,19 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 7. **Settings.** Managers see Settings → Customization with the Tags section only.
 
 **Status.** Accepted, except item 2, which stays `[OPEN]`.
+
+## D161 · Saved views and default views · 2026-12-22
+
+**Context.** M14-C06 builds saved views (BR-CFG-010 to BR-CFG-012). The spec leaves some wire and screen details open.
+
+**Choice** (agent, under D84 and D151).
+1. **Error code.** A filter, column or sort that the list refuses returns 400 `INVALID_FILTER`, the code the query operations already use, not the spec's `FILTER_INVALID`.
+2. **Who sees what.** Members see their own views, workspace views, and team views of their own teams. That includes Owners and Admins. Owners and Admins may change or delete any shared view they can reach. Another member's private view reads as 404.
+3. **Teams.** A team view goes with its team (`ON DELETE CASCADE`). A default view goes with its view.
+4. **Revalidation.** A view needs attention when a field, column or sort is no longer offered, with a message naming the field's label. Archived options stay valid choices (BR-CFG-002), so they do not flag a view.
+5. **Applying.** The query operations take `viewId`. The view's filter is joined with AND inside the viewer's scope, and its sort is used when the request has none. A view that needs attention adds nothing, and the response's `view` says so.
+6. **Columns.** Stored as field keys (`custom.<key>`); lists show the custom ones.
+7. **Audit.** Only shared views are audited, including a view that becomes shared or private. Updates record the changed keys and old and new names and visibility. Default views are not audited.
+8. **Web.** The address key is `savedView` (deals already use `view=board`). Quick filters are saved as conditions. `savedView=all` keeps the built-in list when a default exists. A link naming only the view opens its filter, columns and sort. An unchanged view is sent as `viewId`.
+
+**Status.** Accepted.

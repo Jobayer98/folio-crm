@@ -10,9 +10,9 @@ A CRM for small businesses such as agencies, retailers and small B2B teams. A sa
 
 | | |
 |---|---|
-| **Built** | The MVP, M01 to M09: sign-in, workspaces and roles, leads, contacts, companies, pipelines and deals, activities and tasks, reminders and email, search, dashboard and reports, hardening. It runs locally in Docker |
+| **Built** | The MVP, M01 to M09: sign-in, workspaces and roles, leads, contacts, companies, pipelines and deals, activities and tasks, reminders and email, search, dashboard and reports, hardening. Then M12 platform pieces, M13 integrations and lead capture, and M14 customization (fields, pick lists, tags, saved views). It runs locally in Docker |
 | **In progress** | M10 release: the release stack, backups and demo data are done. You deploy it to a host of your choice (D102) |
-| **Next to build** | M11 erasure, then M12 platform pieces, then **M24 billing** (D149), then lead capture (M13) and the waves after it. [Build order](implementation-plan.md#build-order) |
+| **Next to build** | M15 to M20 (D151), then M11-C02 and M24 billing. [Build order](implementation-plan.md#build-order) |
 | **Designed, waiting for your review** | Every post-MVP and expansion feature, with mockups: decisions D129 to D149. Summary in the [consistency review](planning/post-mvp-consistency-review.md) |
 | **Status of every chore** | [progress.md](progress.md) |
 

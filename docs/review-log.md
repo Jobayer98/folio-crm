@@ -4022,3 +4022,75 @@ Manual test steps:
 5. Contacts → Add filter → Tags → is any of → Newsletter (archived) → Apply. Expected: only that contact.
 
 Security: tag writes need `tags.manage`, checked on the server. Record tagging uses the owner's update policy. Tag IDs are checked under RLS and against the workspace, and every value is a bound parameter.
+
+### 2026-12-22 · M14-C06 Saved views, default views, views bar; erasure · DONE (D84, D150, D151)
+
+Summary: Members save a list's filter, columns and sort as views. Lists apply them in the viewer's own scope, check them at every use, and open a member's default view (REQ-CFG-006, REQ-CFG-007, REQ-CFG-011; AC-CFG-011–015, 019, 021).
+- **API.** `listSavedViews`, `createSavedView`, `updateSavedView`, `deleteSavedView`, `setDefaultView`.
+- **Sharing.** Visibility `PRIVATE`, `TEAM` (needs `views.share` and one of the caller's teams) or `WORKSPACE` (needs `customization.manage`).
+- **Limits.** 50 views per member (`VIEW_LIMIT`); names unique per member and list (`VIEW_EXISTS`). Shared views are audited.
+- **Checks at use.** Each view is checked against the list's current fields: `needsAttention`, with problems naming the field's label.
+- **Queries.** The four query operations take `viewId`: the view's filter joins the request's with AND, and the view's sort applies when the request has none. A view that needs attention adds nothing, and the response's `view` says so.
+- **Permission.** New `views.share` (Owner, Admin, Manager).
+- **Web.** A views bar on leads, contacts, companies and deals:
+  - Built-in list and saved views, with badges for Everyone or a team, Default and Needs attention.
+  - Save view (dialog with name, who can use it, open by default), Save changes, and a menu to rename or share, set or stop default, and delete.
+  - Banners for a view that needs attention or is no longer available.
+
+Migration: `0045_saved_views.sql` adds `saved_views` and `member_view_defaults`, with composite FKs (team and default cascade), checks and RLS. It only adds.
+
+Decisions: D161.
+
+Files:
+- Database: `packages/database/src/schema/customization.ts`, the migration, journal and snapshot, `tests/foundation.test.mjs` (count 46, two tables).
+- Contracts: `packages/contracts/src/customization.ts` (view inputs), `analytics.ts` (`viewId`).
+- API contract: customization `paths.yaml` and `schemas.yaml`, `shared/parameters.yaml` (`SavedViewId`), `openapi.yaml`, analytics `RecordQueryInput.viewId`, and `view` on the four list responses. Generated files regenerated.
+- API: `apps/api/src/customization/{views,views-controller,types,module,public,erasure}.ts`, `{leads,customers,sales}/list-views.ts` (new), the owners' `module.ts`, `types.ts` and query methods, `tenancy/{scope,public,permissions}.ts`, `analytics/types.ts`, `app.ts`.
+- Web: `features/customization/{views.tsx,api.ts,queries.ts,public.ts}`, `features/analytics/api.ts`, and the lead, customer and deal `api.ts`, `filters.ts`, `queries.ts` and list pages, plus `deals-board.tsx`.
+- Spec: `docs/modules/tenancy/specification.md` (row `views.share`).
+- Tests: new `customization-views.test.mjs` (TC-CFG-006) and `customization-views-browser.test.mjs` (TC-CFG-007 views part); `tenancy-permissions.test.mjs` (`views.share`). Nothing removed.
+
+Checks:
+- Contract: `pnpm api:check` reproduced the bundle. `pnpm api:diff HEAD` found no breaking changes.
+- Static: `pnpm typecheck`, `pnpm lint` and `pnpm architecture:check` (5/5) pass.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| customization-views, customization-views-browser | 11/11, 7/7 |
+| query, conditions, search, reports | 15, 5, 7, 14 (all pass) |
+| leads, contacts, companies, deals, lead-conversion, acquisition-processing | 18, 16, 15, 20, 19, 13 (all pass) |
+| tenancy-permissions, foundation | 9/9, 4/4 |
+| customization-values, -query, -fields, -options, -tags | 8, 9, 13, 12, 9 (all pass) |
+| filter-browser, board-browser, the four list browser tests | 9/9, 1/1, 1/1 each |
+| customization-browser, -values-, -columns-, -fields-, -tags-browser | 7, 6, 6, 6, 7 (all pass) |
+
+Tests cover:
+- Sharing refusals: Rep team or workspace view 403; Manager with a team they are not in, or a workspace view, 403; team id without TEAM visibility 400.
+- Who sees what, per member.
+- A shared view lists only the viewer's records. The view's filter is joined with the request's, and the request's sort wins.
+- `viewId` refusals: another member's private view, another team, an unknown or malformed ID, a view of another list.
+- Bad filters, columns and sorts return 400 with the path.
+- Limit 50, and duplicate names per member and list.
+- Updates by the creator; an Owner may edit shared views; another member's private view is 404; a version conflict is 409; unchanged values write nothing.
+- Audit of shared views only, with changed keys.
+- An archived field makes a view need attention, and it is not applied in part.
+- Default views: set, refused when not visible or of another list, dropped when the member leaves the team or the view is deleted.
+- A team going removes its views. RLS, and erasure of views and defaults.
+- Browser:
+  - Save a filtered list as a shared default; a plain address opens the default; "All leads" stays built-in.
+  - Save changes by keyboard; a Rep uses the shared view in their own scope with no edit actions and sets their own default.
+  - The needs-attention banner, a view no longer available, and deleting.
+  - Contacts, companies and deals have the bar. 390 px has no sideways scroll.
+
+Seen in screenshots: the save dialog, the bar with badges, the needs-attention banner at 1440 px, and leads at 390 px.
+
+Not verified: a view menu at 390 px with many views. The bar scrolls sideways inside itself, which was not driven by touch.
+
+Manual test steps:
+1. Leads → click the New chip → Save view → name "New this week", Everyone, tick "Open this view…" → Save. Expected: the tab is current with a star and "Everyone".
+2. Open Leads again from the menu. Expected: "New this week" opens.
+3. Columns → tick a field → Save changes. Expected: the toast "View … saved." and the column stays.
+4. Archive that field in Settings, then open the view. Expected: "Needs attention", a banner naming the column, all leads shown.
+
+Security: views store filter data, never SQL. They are applied inside the owner's scope and checked again at use. Sharing is checked on the server, team membership at creation and at use, and RLS applies on both tables.
