@@ -285,10 +285,10 @@ An Admin builds a **web form** from the lead's fields (including custom fields),
 | ID | Rule |
 |---|---|
 | BR-ACQ-013 | **Forms are capture sources.** A form is a `capture_sources` row of kind `FORM` with no connection; its mapping is generated from its fields (one rule per field, `trim` and the type's normalization), so BR-ACQ-001 to 012 apply unchanged: states, default owner, duplicates, submissions, attribution, erasure |
-| BR-ACQ-014 | **Fields.** At most 30 fields from the lead descriptors that are writable on create; each with a label (1–100), help text (≤ 200) and required flag. Saving requires the lead rules (BR-LEA-010, D62): last name required, and email and phone shown as one "email or phone" group with at least one required. Hidden fields carry fixed values (lead source or a custom select value) and the UTM keys read from the page address |
-| BR-ACQ-015 | **Versions.** Each save creates an immutable `capture_form_versions` row (fields, consent text, success message, redirect URL); the active version is the latest saved; submissions record the version they were shown |
-| BR-ACQ-016 | **Hosted page** at `/f/{publicId}` (B6 public ID, rotatable), served without cookies, with `Content-Security-Policy: frame-ancestors` limited to the form's allowed origins (at most 10, `https` only; none means not embeddable), no third-party scripts, and the workspace's name. Redirect URLs must be `https` and on an allowed origin |
-| BR-ACQ-017 | **Spam defences** (D134, architecture §13 question 6). A hidden honeypot field; a time token signed when the page is rendered, valid from 3 seconds to 24 hours; B6 limits of 10 submissions per address per minute and 600 per form per minute (within B6's defaults); body at most 64 KiB; every field within its descriptor's length. A failed check returns the same success page to the sender and records the submission as `REJECTED` with `SPAM_SUSPECTED` (no lead). A `ChallengeVerifier` port exists with no adapter; adding one is a later decision |
+| BR-ACQ-014 | **Fields.** At most 30 fields from the lead descriptors that are writable on create; each with a label (1–100), help text (≤ 200) and required flag. Saving requires the lead rules (BR-LEA-010, D62): last name required, and email and phone shown as one "email or phone" group with at least one required. A hidden field carries a fixed option of a custom pick list. The lead source and owner are settings of the form, and the UTM keys are always read from the page address (D183) |
+| BR-ACQ-015 | **Versions.** Each save creates an immutable `capture_form_versions` row (title, fields, consent text, success message, redirect URL); the active version is the latest saved; submissions record the version they were shown |
+| BR-ACQ-016 | **Hosted page** at `/f/{publicId}` (B6 public ID, rotatable), served without cookies, with `Content-Security-Policy: frame-ancestors` limited to the form's allowed origins (at most 10, `https` only; none means not embeddable), no third-party scripts, and the workspace's name. The page sends its answers from Folio's own origin, also inside a frame; other origins get the uniform 404 and CORS stays off (D183). Redirect URLs must be `https` and on an allowed origin |
+| BR-ACQ-017 | **Spam defences** (D134, architecture §13 question 6). A hidden honeypot field; a time token signed when the page is rendered, valid from 3 seconds to 24 hours; B6 limits of 10 submissions per address per minute and 600 per form per minute (within B6's defaults); body at most 64 KiB; every field within its descriptor's length. A failed check returns the same success page to the sender and records the submission as `REJECTED` with `SPAM_SUSPECTED` (no lead, no submitted values). Answers a visitor can correct are 400 with a message per question and do not use up the token; one token makes at most one lead (D183). A `ChallengeVerifier` port exists with no adapter; adding one is a later decision |
 | BR-ACQ-018 | **Consent.** Optional per form: a checkbox with the workspace's own text (1–1,000 characters), versioned with the form. When present and required, a submission without it is rejected with `CONSENT_MISSING`. The submission stores the form version and `consentGiven`; Folio does not write or judge the legal wording (D134, architecture §13 question 7; jurisdiction stays `[OPEN]`, W10) |
 | BR-ACQ-019 | **Attribution report.** Counts of submissions `CREATED`, leads converted and leads disqualified, grouped by lead source option and by campaign (`utmCampaign` or `attribution.campaign`), for a period in the workspace time zone, limited to leads the reader can see. Read through Acquisition's public query, not by Analytics reading ACQ tables |
 
@@ -297,8 +297,8 @@ An Admin builds a **web form** from the lead's fields (including custom fields),
 | Change | Definition |
 |---|---|
 | `capture_sources.kind` | New column: `CONNECTION` (existing rows) or `FORM`. `connection_id` becomes nullable with a check: set exactly when `CONNECTION` (expand, then constrain) |
-| `capture_forms` | `source_id` (PK, composite FK, one form per `FORM` source), `public_id_hash`, `allowed_origins` (text[] ≤ 10), `current_version`, `created_at`, `version` |
-| `capture_form_versions` | PK `(workspace_id, source_id, version)`, `fields` (jsonb ≤ 32 KiB), `consent_text`, `consent_required`, `success_message` (≤ 500), `redirect_url`, `created_by_membership_id`, `created_at`. Never updated |
+| `capture_forms` | `source_id` (PK, composite FK, one form per `FORM` source), `public_id` and its hash, `allowed_origins` (text[] ≤ 10), `current_version`, `created_at`. The source's `version` is the one lock |
+| `capture_form_versions` | PK `(workspace_id, source_id, version)`, `title` (≤ 100), `fields` (jsonb ≤ 32 KiB), `consent_text`, `consent_required`, `success_message` (≤ 500), `redirect_url`, `created_by_membership_id`, `created_at`. Never updated |
 | `lead_submissions` | `consent_given boolean NULL`, `form_version integer NULL` added; rejection codes gain `SPAM_SUSPECTED`, `CONSENT_MISSING` |
 
 ### API
@@ -307,11 +307,11 @@ An Admin builds a **web form** from the lead's fields (including custom fields),
 |---|---|---|---|
 | `createCaptureForm` | POST `/{workspaceId}/capture-forms` | `integrations.manage` | Creates the `FORM` source in `DRAFT` and version 1 |
 | `getCaptureForm`, `listCaptureForms` | GET `/{workspaceId}/capture-forms…` | `integrations.read` | With embed snippet and public URL |
-| `saveCaptureFormVersion` | POST `…/{sourceId}/versions` | `integrations.manage` | `{expectedVersion, fields, consent, successMessage, redirectUrl?, allowedOrigins}`; 400 `FORM_INVALID` naming the field |
+| `saveCaptureFormVersion` | POST `…/{sourceId}/versions` | `integrations.manage` | `{expectedVersion, title, fields, consent, successMessage, redirectUrl?, allowedOrigins}`; 400 `FORM_INVALID` naming the field |
 | `rotateCaptureFormAddress` | POST `…/{sourceId}/rotate-address` | `integrations.manage` | Old address stops at once |
 | Activate, pause, archive | Existing capture-source operations | | |
 | `getPublicForm` | GET `/public/forms/{publicId}` | None (B6) | Fields, labels, consent, time token; 404 when not active |
-| `submitPublicForm` | POST `/public/forms/{publicId}/submissions` | None (B6, `origins: per-target`) | 202 with the success message or redirect; same answer for spam |
+| `submitPublicForm` | POST `/public/forms/{publicId}/submissions` | None (B6) | 202 with the success message or redirect; same answer for spam |
 | `getAttributionReport` | GET `/{workspaceId}/reports/lead-sources` | `reports.read` | `from`, `to`, `groupBy (source \| campaign)` |
 
 ### Security

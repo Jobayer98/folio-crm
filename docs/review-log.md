@@ -4959,3 +4959,40 @@ Security:
 Manual test: create a key that reads and creates leads, then `curl -H "Authorization: Bearer <key>" http://127.0.0.1:3001/public/api/v1/leads`. Expected: the workspace's leads. Without the header: 401.
 
 Not verified: behaviour through Caddy; list speed with very many records (the shared list query also counts the total).
+
+### 2026-12-23 · M19-C03, web forms (D183)
+
+Baseline: 2774cc6. Criteria: AC-ACQ-016 to AC-ACQ-021 (TC-ACQ-008, 009 and the form part of 011).
+
+What changed:
+- Database: migration 0064 with `capture_forms`, `capture_form_versions`, `capture_sources.kind`, form version and consent on submissions.
+- API: form builder operations, two public operations, form tokens, the `ChallengeVerifier` port without an adapter.
+- Web: Settings → Integrations → Forms, the builder at `/settings/forms/{id}`, the hosted page at `/f/{publicId}` with its framing policy in `proxy.ts`.
+- Deployment: `API_URL` for the web container in both Compose files.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/acquisition-forms.test.mjs` | 29/29, six runs in a row after the fix below |
+| `node --test apps/api/tests/acquisition-forms-browser.test.mjs` | 11/11 |
+| Acquisition, leads integration, inbound, webhook, integrations, vault, erasure, audit and principal tests | 128 passed; 1 case (and its parent) failed once, see below |
+| Acquisition, audit, sign-in, integrations, API keys and security browser tests | 75/75 with the form test |
+| Leads, conversion, custom values, shell and tenancy browser tests | 27/27 |
+| `packages/database/tests/foundation.test.mjs` | 4/4 |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:lint`, `pnpm api:check` | pass |
+| `pnpm api:diff 2774cc6` | one expected change: `connectionId` is nullable (D183 item 8) |
+
+Failures on the way:
+- Two tests raced the clock on a busy machine: a webhook 301 seconds ahead of a 300-second window, and a token 0.1 seconds too young. The first now uses 310 seconds, the second makes its token when it sends. No check was removed.
+- One run of the form test stopped after 18 passes. Its output was not kept, and it did not return in the next seven runs. Cause unknown.
+
+Security:
+- Unknown, paused, archived, replaced and awaiting-erasure addresses give the same 404, as do scripts on other sites.
+- The page sets no cookie. An allowed site shows the form in a frame; another does not (seen in Chromium).
+- A redirect must be https on an allowed site.
+
+Seen in the browser: builder and hosted page at 1440 and 390 px, errors, sent, not found, framed.
+
+Manual test: Settings → Integrations → New form, then Activate, then open the link in a private window and send it. Expected: the message shows, and the lead appears under Leads once the worker has run.
+
+Not verified: the page behind Caddy with `API_URL`; Firefox and Safari; screen readers by ear; Swagger UI by hand.

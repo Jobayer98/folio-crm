@@ -3059,3 +3059,21 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 8. **`[OPEN]`** The notice period before a v2 replaces v1 (proposed 6 months).
 
 **Status.** Accepted.
+
+## D183 · Acquisition: web forms · 2026-12-23
+
+**Context.** M19-C03 builds forms that Folio hosts and that become leads through capture sources (Acquisition BR-ACQ-013 to 018).
+
+**Choice** (agent, under D84 and D151).
+1. **The address is stored readable** beside its hash, as webhook addresses are: the builder shows the link whenever asked. It is public by nature and can be replaced.
+2. **One lock.** The source's version guards the form too. Each save writes a form version and the mapping it stands for under the same number.
+3. **No CORS and no per-target origins.** The page sends from Folio's own origin, also inside a frame, so `frame-ancestors` alone decides where a form works.
+4. **Correctable and suspicious answers differ.** A wrong email is 400 with a message and the page stays usable. Suspected spam gets the normal answer and is stored without any values.
+5. **One token, one lead.** The token's random part is the submission's ID, so double clicks and retries make one lead.
+6. **What was accepted counts.** A submission taken while the form was active becomes a lead even if the form is paused, or a field archived, a moment later.
+7. **A new form is complete** (name, email, phone, company; no consent; no sites), so it can be activated as it is.
+8. **`connectionId` of a capture source can now be null.** `pnpm api:diff` reports it as breaking; the only client is our own web app, changed in the same step.
+9. **The web server reads forms from the API itself** for the page and its framing policy, through the new `API_URL` (default: this machine). Both Compose files set it.
+10. **Campaign values inside a frame** come from the frame's own address; the outer page's address is not visible to it. The builder's text speaks of the link only.
+
+**Status.** Accepted.

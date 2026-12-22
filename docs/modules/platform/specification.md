@@ -303,7 +303,7 @@ vault.rewrap(binding, sealed): SealedSecret; // new key version, same plaintext
 ```ts
 @PublicEndpoint({ name: "hooks.inbound", maxBodyBytes: 256 * 1024, rawBody: true,
   limits: [{ by: "address", max: 120, windowSeconds: 60 }, { by: "target", max: 600, windowSeconds: 60 }],
-  origins: "none" /* or "per-target" for browser forms */ })
+  /* no CORS: browser forms are sent from Folio's own page (D183) */ })
 ```
 
 Pipeline, in order:
@@ -314,7 +314,7 @@ Pipeline, in order:
 4. **Target limit**, keyed by target.
 5. **Verification** by the owner module's verifier (constant-time comparison, replay window), then the handler, which writes to the ledger (B7).
 
-- **No ambient authority.** These routes ignore cookies and never set them, so CSRF does not apply. CORS is off unless `origins: "per-target"`, which allows only the target's configured origins.
+- **No ambient authority.** These routes ignore cookies and never set them, so CSRF does not apply. CORS is off. A web form is sent from Folio's own page, also when another site frames it, so no other origin needs access (D183).
 - **Errors.** The standard envelope with the request ID. No workspace, record, provider or stack detail.
 - **Routing.** Public routes live under `/hooks/` and `/public/`. Caddy applies its own body-size ceiling to those prefixes as a second layer.
 - **Limits** above are defaults (*settled by this specification, D117*). Each consuming specification sets its own within B6's maximum body size of 1 MiB.
