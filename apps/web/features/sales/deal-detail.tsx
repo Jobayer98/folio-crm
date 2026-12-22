@@ -22,6 +22,7 @@ import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { ContactPicker, ReassignDialog } from "../customers/public";
+import { ArchivedCustomFieldFacts, CustomFieldFacts } from "../customization/public";
 import { ApiFailure, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import { dealsApi, type Deal, type DealContact, type DealHistoryEntry } from "./api";
@@ -242,6 +243,7 @@ export function DealDetail() {
                         ))}
                     </Fact>
                     <Fact label="Expected close date">{data.expectedCloseDate && formatDay(data.expectedCloseDate)}</Fact>
+                    <CustomFieldFacts workspaceId={workspaceId} entity="DEAL" values={data.customFields} />
                     <Fact label="Owner">{owner}</Fact>
                     {data.closedAt && <Fact label="Closed">{dateFormat.format(new Date(data.closedAt))}</Fact>}
                     {data.closingAmount && <Fact label="Closing amount">{formatMoney(data.closingAmount, currency)}</Fact>}
@@ -253,6 +255,7 @@ export function DealDetail() {
                     <Fact label="Created">{dateFormat.format(new Date(data.createdAt))}</Fact>
                     <Fact label="Last updated">{dateFormat.format(new Date(data.updatedAt))}</Fact>
                   </dl>
+                  <ArchivedCustomFieldFacts workspaceId={workspaceId} entity="DEAL" values={data.customFields} />
                 </section>
                 {can("tasks.read") && <TasksPanel target={{ type: "deal", id: data.id }} targetName={data.title} wonAt={data.stage.category === "WON" ? data.closedAt : null} />}
                 <DealContacts workspaceId={workspaceId} deal={data} canEdit={can("deals.update")} onToast={setToast} />

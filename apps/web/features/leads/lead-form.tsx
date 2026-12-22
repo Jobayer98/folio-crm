@@ -19,7 +19,7 @@ import { afterGesture } from "../../lib/after-gesture";
 import { ContactMethodGroup, PhoneFields, checkPhone, personHintInput, useOwnerOptions } from "../customers/public";
 import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
 import { leadsApi, type CreateLeadBody, type Lead, type LeadSource, type UpdateLeadBody } from "./api";
-import { usePickList } from "../customization/public";
+import { CustomFieldInputs, useCustomFieldDraft, usePickList } from "../customization/public";
 import { LeadHints } from "./lead-hints";
 import { useLeadCommand } from "./queries";
 
@@ -79,6 +79,7 @@ export function LeadFormDialog({
   const settings = useWorkspaceSettings(workspaceId);
   const owners = useOwnerOptions(workspaceId);
   const sources = usePickList(workspaceId, "LEAD_SOURCE");
+  const custom = useCustomFieldDraft(workspaceId, "LEAD", lead?.customFields, "lead");
   const defaultRegion = settings.data?.defaultPhoneRegion ?? "";
   const editing = Boolean(lead);
   const [failure, setFailure] = useState<unknown>(null);
@@ -116,9 +117,10 @@ export function LeadFormDialog({
     opened.current = true;
     shown.current = lead;
     reset(fromLead(lead, defaultRegion));
+    custom.reset();
     setFailure(null);
     setMethodError(undefined);
-  }, [open, lead, defaultRegion, reset, getFieldState, setValue]);
+  }, [open, lead, defaultRegion, reset, getFieldState, setValue, custom.reset]);
 
   const save = useLeadCommand(
     workspaceId,
@@ -147,8 +149,11 @@ export function LeadFormDialog({
       setMethodError(contactMethodMessage);
       return document.getElementById("lead-email")?.focus();
     }
+    const extra = custom.body(lead ? "update" : "create");
+    if (!extra.ok) return;
     const phone = values.phone.trim();
     const changes: Omit<UpdateLeadBody, "expectedVersion"> = {};
+    if (extra.customFields) changes.customFields = extra.customFields;
     if (!lead || dirtyFields.lastName) changes.lastName = values.lastName;
     for (const field of ["firstName", "companyName", "email"] as const) {
       if (lead && !dirtyFields[field]) continue;
@@ -202,6 +207,7 @@ export function LeadFormDialog({
             if (field) fail(field, message, false);
             if (name === contactMethodField) setMethodError(message);
           }
+          custom.showServerErrors(error.details);
         }
       },
     });
@@ -209,6 +215,7 @@ export function LeadFormDialog({
   // A field rule failed first: report the email-or-phone rule with it, not on a later attempt.
   () => {
     if (!getValues("email").trim() && !getValues("phone").trim()) setMethodError(contactMethodMessage);
+    custom.body(lead ? "update" : "create", false);
   });
 
   const ownerChoices = [
@@ -222,7 +229,7 @@ export function LeadFormDialog({
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent
         title={editing ? "Edit lead" : "New lead"}
-        unsaved={Object.keys(dirtyFields).length > 0}
+        unsaved={Object.keys(dirtyFields).length > 0 || custom.dirty}
         description="Fields marked * are required."
         className="w-[min(40rem,calc(100vw-2rem))] max-md:inset-0 max-md:h-svh max-md:max-h-none max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none"
       >
@@ -343,6 +350,7 @@ export function LeadFormDialog({
                   )}
                 />
               ))}
+            <CustomFieldInputs draft={custom} />
           </fieldset>
           <DialogFooter>
             <DialogClose asChild>

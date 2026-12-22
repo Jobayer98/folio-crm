@@ -1,5 +1,5 @@
 "use client";
-import { usePickList } from "../customization/public";
+import { ArchivedCustomFieldFacts, CustomFieldFacts, usePickList } from "../customization/public";
 import { contactName, formatPhone } from "@folio/contracts/customers";
 import { Archive, ChevronLeft, Ellipsis } from "lucide-react";
 import Link from "next/link";
@@ -190,7 +190,9 @@ export function ContactDetail() {
                 <Fact label="Company">
                   {(data.companyId || data.companyRestricted) && <ContactCompany workspaceId={workspaceId} contact={data} />}
                 </Fact>
+                <CustomFieldFacts workspaceId={workspaceId} entity="CONTACT" values={data.customFields} />
               </dl>
+              <ArchivedCustomFieldFacts workspaceId={workspaceId} entity="CONTACT" values={data.customFields} />
             </section>
             <section aria-labelledby="contact-record" className="rounded-surface border border-border-subtle bg-surface p-5">
               <h2 id="contact-record" className="m-0 mb-4 text-sm font-semibold">

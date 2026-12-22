@@ -19,6 +19,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { afterGesture } from "../../lib/after-gesture";
 import { CompanyPicker, ContactPicker, useOwnerOptions } from "../customers/public";
+import { CustomFieldInputs, useCustomFieldDraft } from "../customization/public";
 import { ApiFailure, useWorkspaceSettings } from "../tenancy/public";
 import { dealsApi, type CreateDealBody, type Deal, type Pipeline, type UpdateDealBody } from "./api";
 import { dealFailure } from "./labels";
@@ -115,6 +116,7 @@ export function DealFormDialog({
     trigger,
     formState: { errors, dirtyFields },
   } = useForm<Values>({ defaultValues: initial });
+  const custom = useCustomFieldDraft(workspaceId, "DEAL", deal?.customFields, "deal");
   const pipelineId = useWatch({ control, name: "pipelineId" });
   const stages = openStages(pipelines.find((p) => p.id === pipelineId));
 
@@ -134,10 +136,11 @@ export function DealFormDialog({
     reset(initial);
     setCompanyName(deal?.company && !deal.company.restricted ? (deal.company.name ?? undefined) : undefined);
     if (!fresh) return;
+    custom.reset();
     setFailure(null);
     setContacts([]);
     setContactsError(undefined);
-  }, [open, initial, deal, reset]);
+  }, [open, initial, deal, reset, custom.reset]);
 
   const save = useDealCommand(
     workspaceId,
@@ -159,6 +162,8 @@ export function DealFormDialog({
   const submit = handleSubmit((values) => {
     setFailure(null);
     setContactsError(undefined);
+    const extra = custom.body(deal ? "update" : "create");
+    if (!extra.ok) return;
     const command = deal
       ? ({
           kind: "update",
@@ -169,6 +174,7 @@ export function DealFormDialog({
             ...(dirtyFields.amount && !closed && { amount: values.amount.trim() }),
             ...(dirtyFields.companyId && { companyId: values.companyId || null }),
             ...(dirtyFields.expectedCloseDate && { expectedCloseDate: values.expectedCloseDate || null }),
+            ...(extra.customFields && { customFields: extra.customFields }),
           },
         } as const)
       : ({
@@ -181,6 +187,7 @@ export function DealFormDialog({
             ...(values.companyId && { companyId: values.companyId }),
             ...(contacts.length > 0 && { contacts: contacts.map(({ contactId, isPrimary }) => ({ contactId, isPrimary })) }),
             ...(values.expectedCloseDate && { expectedCloseDate: values.expectedCloseDate }),
+            ...(extra.customFields && { customFields: extra.customFields }),
             ...(owners.me?.role !== "REP" && values.owner !== SELF
               ? { ownerMembershipId: values.owner === UNASSIGNED ? null : values.owner }
               : {}),
@@ -211,11 +218,16 @@ export function DealFormDialog({
           if (field === "contacts") setContactsError(message);
           else if (field) fail(field, message, false);
         }
+        custom.showServerErrors(error.details);
         if (["STAGE_NOT_OPEN", "STAGE_ARCHIVED", "STAGE_NOT_IN_PIPELINE"].includes(error.code)) fail("stageId", dealFailure(error)?.message ?? "", false);
         if (error.code === "COMPANY_ARCHIVED") fail("companyId", dealFailure(error)?.message ?? "", false);
         if (error.code === "CONTACT_ARCHIVED") setContactsError(dealFailure(error)?.message);
       },
     });
+  },
+  // A built-in field failed first: report the custom fields' problems with it, not on a later attempt.
+  () => {
+    custom.body(deal ? "update" : "create", false);
   });
 
   const ownerChoices = [
@@ -230,7 +242,7 @@ export function DealFormDialog({
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent
         title={editing ? "Edit deal" : "New deal"}
-        unsaved={Object.keys(dirtyFields).length > 0 || contacts.length > 0}
+        unsaved={Object.keys(dirtyFields).length > 0 || contacts.length > 0 || custom.dirty}
         description="Fields marked * are required."
         className="w-[min(40rem,calc(100vw-2rem))] max-md:inset-0 max-md:h-svh max-md:max-h-none max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none"
       >
@@ -393,6 +405,7 @@ export function DealFormDialog({
                   )}
                 />
               ))}
+            <CustomFieldInputs draft={custom} />
           </fieldset>
           <DialogFooter>
             <DialogClose asChild>
