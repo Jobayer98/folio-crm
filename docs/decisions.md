@@ -3090,3 +3090,21 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 5. **Who owns what.** Leads offers its visible leads as a subquery, Acquisition joins them to its submissions, Analytics serves the result. No context reads another's table by name.
 
 **Status.** Accepted.
+
+## D185 · Leads: lead scoring · 2026-12-23
+
+**Context.** M19-C05 builds BR-LEA-022 to BR-LEA-026.
+
+**Choice** (agent, under D84 and D151).
+1. **What is due is read from the lead.** A score stores the lead version it was made from; a lead whose version moved on is due. No write path has to remember scoring and no event is added.
+2. **A periodic worker task, not a queue of its own.** Every 5 seconds, batches of 500, at most 10 per workspace in a round. A lead waits 10 seconds after its last change (BR-LEA-025). A rescoring keeps its cursor on the model, so it goes on after an interruption.
+3. **Saving needs `expectedVersion`**, the latest version the author saw; 409 otherwise. A saved version cannot be changed or deleted by the application.
+4. **A model has at least one rule and one band**, and band names differ ignoring case.
+5. **Rules cannot use the score or its band**; such a score would never settle.
+6. **Score and band are fields of the lead query**, for filters, sorting and saved views, once a model is active. The plain list operation is unchanged.
+7. **Every lead that is not archived is scored**, also converted and disqualified ones.
+8. **A rule that stops working** gives no points from the lead's next scoring; leads that do not change keep their score until then.
+9. **An earlier version can be activated again.** There is no way to turn scoring off: `[OPEN]`, not in the specification.
+10. **`scoring.manage`** is for Owner and Admin and cannot be given to a custom role.
+
+**Status.** Accepted.

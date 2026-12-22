@@ -249,7 +249,7 @@ An Owner or Admin writes a few scoring rules: "+20 if the source is Website", "+
 
 | ID | Rule |
 |---|---|
-| BR-LEA-022 | **Model.** One active model per workspace. Rules (at most 50): a condition (filter tree on lead descriptors, built-in and custom; Platform §11), integer points from −100 to 100, a label (1–60). Bands: 1 to 5, each a name (1–30) and a minimum score, strictly increasing. Saving creates an immutable version; activating a version starts rescoring |
+| BR-LEA-022 | **Model.** One active model per workspace. Rules (at most 50): a condition (filter tree on lead descriptors, built-in and custom; Platform §11), integer points from −100 to 100, a label (1–60). Bands: 1 to 5, each a name (1–30) and a minimum score, strictly increasing. At least one rule; band names differ; the score fields are not usable in a rule (D185). Saving creates an immutable version; activating a version, also an earlier one, starts rescoring |
 | BR-LEA-023 | **Score.** The sum of the points of matching rules, an integer clamped to −1,000 … 1,000; band is the highest band whose minimum the score reaches, or none. `score_breakdown` stores the matching rule indexes and labels of the version used |
 | BR-LEA-024 | **Evaluation** uses the condition engine (B8, `matches`) with a `SYSTEM` principal of workspace-wide visibility, because the model's author is an Owner or Admin who can see every lead. A rule whose condition no longer validates (archived field) is skipped and the model shows "needs attention" (Platform §19) |
 | BR-LEA-025 | **When.** A lead created or updated is rescored by a job shortly after commit (debounced 10 seconds per lead); a new active version rescores every active lead by cursor in batches of 500. A lead's score changes are not audited (derived data); model changes are (`scoring-model.saved`, `.activated`) |
@@ -257,17 +257,17 @@ An Owner or Admin writes a few scoring rules: "+20 if the source is Website", "+
 
 ### Database
 
-`scoring_models` (`id`, `workspace_id`, `version`, `rules` jsonb ≤ 64 KiB, `bands` jsonb, `status` (`DRAFT`, `ACTIVE`, `SUPERSEDED`), `created_by_membership_id`, `created_at`; one `ACTIVE` per workspace). `leads` gains `score integer NULL`, `score_band text NULL`, `score_breakdown jsonb NULL`, `scored_version integer NULL`, `scored_at timestamptz NULL`, and an index `(workspace_id, score desc)`.
+`scoring_models` (`id`, `workspace_id`, `version`, `rules` jsonb ≤ 64 KiB, `bands` jsonb, `status` (`DRAFT`, `ACTIVE`, `SUPERSEDED`), `created_by_membership_id`, `created_at`, `activated_at`, and the rescoring's `rescoring`, `rescore_cursor`, `rescored_count`, `rescore_total`; one `ACTIVE` per workspace; rules and bands are not updatable by the application). `leads` gains `score integer NULL`, `score_band text NULL`, `score_breakdown jsonb NULL`, `scored_version integer NULL`, `scored_lead_version integer NULL` (the lead version the score was made from, D185), `scored_at timestamptz NULL`, and an index `(workspace_id, score desc)`.
 
 ### API
 
 | Operation ID | Method and path | Permission | Notes |
 |---|---|---|---|
-| `getScoringModel`, `listScoringModelVersions` | GET `/{workspaceId}/scoring-model…` | `leads.read` | Current version and attention |
-| `saveScoringModel` | POST `/{workspaceId}/scoring-model/versions` | `scoring.manage` | 400 `MODEL_INVALID` naming the rule |
+| `getScoringModel`, `listScoringModelVersions` | GET `/{workspaceId}/scoring-model…` | `leads.read` | The active version, then a saved one not yet active; attention per rule. Versions: `limit`, `before` |
+| `saveScoringModel` | POST `/{workspaceId}/scoring-model/versions` | `scoring.manage` | `{expectedVersion, rules, bands}`; 400 `MODEL_INVALID` naming the rule or band, 409 `VERSION_CONFLICT` |
 | `activateScoringModel` | POST `…/versions/{version}/activate` | `scoring.manage` | 202, rescoring progress on the model |
 | `testScoringModel` | POST `/{workspaceId}/scoring-model/test` | `scoring.manage` | `{rules, bands, leadId}` → score and breakdown, nothing stored |
-| Lead operations (existing) | | | Responses add `score`, `scoreBand`, `scoreBreakdown`; lists sort and filter by them |
+| Lead operations (existing) | | | Responses add `score`, `scoreBand`, `scoreBreakdown`; `queryLeads` and saved views sort and filter by score and band once a model is active |
 
 Event: `EVT-leads.lead-scored.v1` is **not** emitted until a consumer is approved (D28); AUT may use the score through conditions on current state.
 
@@ -275,7 +275,7 @@ Event: `EVT-leads.lead-scored.v1` is **not** emitted until a consumer is approve
 
 | ID | STRIDE | Threat | Mitigation | Verified by | Residual |
 |---|---|---|---|---|---|
-| TM-147 | D | A model with many costly conditions slows the workspace | 50 rules; debounced per-lead jobs; batch rescoring on its own queue | AC-LEA-038 | Low |
+| TM-147 | D | A model with many costly conditions slows the workspace | 50 rules; each lead rests 10 seconds; batches of 500, 10 per workspace in a round (D185) | AC-LEA-038 | Low |
 | TM-148 | T | A condition is used to inject queries | Filter trees through the one compiler (P5) | AC-LEA-036 | Low |
 
 ### UI and UX

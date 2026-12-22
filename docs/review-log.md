@@ -5021,3 +5021,33 @@ Seen in the browser: data, loading, empty and failure at 1440 px; both groupings
 Manual test: Reports → Lead sources, then By campaign. Expected: one row per campaign of the leads your web forms brought in this month.
 
 Not verified: speed with very many submissions; screen readers by ear; Swagger UI by hand.
+
+### 2026-12-23 · M19-C05, lead scoring (D185)
+
+Baseline: fdd33c1. Criteria: AC-LEA-036 to AC-LEA-040 (TC-LEA-021, TC-LEA-022). Migration 0065 only adds.
+
+What changed:
+- API: five `scoring-model` operations; the worker scores leads every 5 seconds; leads carry score, band and reasons, and `queryLeads` filters and sorts by them.
+- Web: Settings → Lead scoring (rules, bands, try on a lead, progress, versions); the score with "Why this score" on the leads list and the lead page.
+- `TC-LEA-007` lists the five new routes with their permissions.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `lead-scoring`, `lead-scoring-browser`, `filter-browser`, `audit`, `audit-browser` tests | 59/59 |
+| Conditions, leads, saved views, reports, public API, merge, worker and permission tests | 228/229; the one failure was the route list above, passes since |
+| Leads, views, columns, roles and shell browser tests together | 75/78: all three failures in `shell-browser`, which passes alone, 18/18 |
+| `foundation.test.mjs` | 4/4 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check` | pass |
+| `pnpm api:diff fdd33c1` | no breaking change |
+
+Found while testing and fixed: a version saved but not started was shown as someone else's change; the leads table was wider than a tablet with the score column (the date is hidden there now).
+
+Security: only Owner and Admin change the rules; conditions go through the one compiler; the application cannot change a saved version; other workspaces are 404; score and reasons follow the lead's visibility.
+
+Seen in the browser: all states at 1440 px; settings, list and lead from 320 to 1440 px; the rule dialog at 390 px.
+
+Manual test: Settings → Lead scoring → Add rule (Source is Website, 20 points) → Save and rescore, with the worker running. Expected: progress, then each website lead shows 20 and its band; pressing it names the rule.
+
+Not verified: rescoring speed with very many leads; screen readers by ear; Swagger UI by hand.
+Open: `shell-browser` reads the user menu before permissions have loaded, so it can fail under load. It is one of the owner's changed files and was left alone.
