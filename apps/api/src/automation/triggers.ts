@@ -1,4 +1,4 @@
-import type { RuleEntity, RuleTrigger, TriggerKind } from "@folio/contracts/automation";
+import type { EventTriggerKind, RuleEntity, RuleTrigger } from "@folio/contracts/automation";
 import { leadCapturedEvent } from "../acquisition/public.js";
 import { linkedRecord, messageReceivedEvent } from "../communication/public.js";
 import { companyCreatedEvent, contactCreatedEvent } from "../customers/public.js";
@@ -19,8 +19,8 @@ export interface EventTrigger {
 const lead = (p: Payload) => p.leadId;
 const deal = (p: Payload) => p.dealId;
 
-/** The one event behind each trigger of the catalogue (BR-AUT-002). */
-export const eventTriggers: Record<TriggerKind, EventTrigger> = {
+/** The one event behind each trigger of the catalogue that waits for one (BR-AUT-002). */
+export const eventTriggers: Record<EventTriggerKind, EventTrigger> = {
   "lead.created": { event: leadCreatedEvent, record: (_tx, _w, p) => lead(p) },
   "lead.captured": { event: leadCapturedEvent, settings: (p) => ({ sourceId: p.sourceId }), record: (_tx, _w, p) => lead(p) },
   "lead.assigned": { event: leadAssignedEvent, record: (_tx, _w, p) => lead(p) },

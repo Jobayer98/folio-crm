@@ -117,7 +117,7 @@ test("TC-AUT-002, TC-AUT-003, TC-AUT-004, TC-AUT-007 automation rules and runs",
     refused(await act("activate", rule, { as: rival, id: other.id }), 404, "NOT_FOUND");
     refused(await send("GET", R, { as: rival }), 404, "NOT_FOUND");
     const catalogue = ok(await send("GET", `${W}/automation-catalogue`));
-    assert.equal(catalogue.triggers.length, 14);
+    assert.equal(catalogue.triggers.length, 16);
     assert.ok(catalogue.permissions.includes("leads.update") && !catalogue.permissions.includes("automation.manage"));
     await disable(rule);
     assert.equal(ok(await send("GET", R)).length, 0, "disabled rules are listed only when asked for");
@@ -514,6 +514,8 @@ test("TC-AUT-002, TC-AUT-003, TC-AUT-004, TC-AUT-007 automation rules and runs",
 
   await t.test("AC-AUT-017 an erasure removes rules, versions, runs and steps of its workspace only", async () => {
     const kept = ok(await create({ steps: [{ action: "notify", recipients: { type: "author" }, message: "Hello" }] }, { as: rival, id: other.id }), 201);
+    await active({ trigger: { kind: "daily", record: "LEAD", time: "09:00" } });
+    assert.equal((await admin.query("select 1 from automation_schedule_marks where workspace_id = $1", [ws.id])).rowCount, 1);
     const purger = app.get(Participants).find(ErasurePurgers, AUTOMATION_ERASURE);
     const db = drizzle(admin);
     let removed = 0;
@@ -524,7 +526,7 @@ test("TC-AUT-002, TC-AUT-003, TC-AUT-004, TC-AUT-007 automation rules and runs",
       removed += some;
     }
     assert.ok(removed > 0);
-    for (const table of ["automation_rules", "automation_rule_versions", "automation_runs", "automation_run_steps"]) {
+    for (const table of ["automation_rules", "automation_rule_versions", "automation_runs", "automation_run_steps", "automation_schedule_marks"]) {
       assert.equal((await admin.query(`select 1 from ${table} where workspace_id = $1`, [ws.id])).rowCount, 0, table);
     }
     assert.equal((await admin.query("select 1 from automation_rules where id = $1", [kept.id])).rowCount, 1);

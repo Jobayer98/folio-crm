@@ -115,6 +115,7 @@ export class RunHistory {
       ruleName,
       ruleVersion: run.ruleVersion,
       triggerKind: run.triggerKind,
+      schedulePeriod: run.schedulePeriod,
       entity: run.entity,
       recordId: run.recordId,
       recordName: names.get(run.recordId) ?? null,

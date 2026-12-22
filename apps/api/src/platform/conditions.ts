@@ -50,7 +50,7 @@ const compile = (target: ConditionTarget, filter: unknown, limit: number, cursor
   compileQuery(
     target.fields,
     target.id,
-    { filter: checkCondition(target.fields, filter), sort: [], limit, cursor, archived: "all" },
+    { filter: filter === null ? undefined : checkCondition(target.fields, filter), sort: [], limit, cursor, archived: "all" },
     { workspaceId: target.workspaceId, timeZone: target.timeZone, defaultSort: [] },
   );
 
@@ -60,11 +60,11 @@ const compile = (target: ConditionTarget, filter: unknown, limit: number, cursor
  * operator of its own (BR-PLT-013).
  */
 export async function conditionMatches(tx: Transaction, target: ConditionTarget, recordId: string, filter: unknown): Promise<boolean> {
-  const compiled = filter === null ? undefined : compile(target, filter, 1);
+  const compiled = compile(target, filter, 1);
   const rows = await tx
     .select({ one: sql<number>`1` })
     .from(target.table)
-    .where(and(target.mandatory, compiled?.where, sql`${target.id} = ${recordId}::uuid`))
+    .where(and(target.mandatory, compiled.where, sql`${target.id} = ${recordId}::uuid`))
     .limit(1);
   return rows.length > 0;
 }
@@ -86,7 +86,8 @@ export async function conditionMatching(tx: Transaction, target: ConditionTarget
 
 /**
  * The IDs of matching records in ID order, at most `limit` (1–500) a call. `next` continues after the last one; it is
- * bound to this workspace and condition, so a changed condition starts again from the first batch.
+ * bound to this workspace and condition, so a changed condition starts again from the first batch. Without a condition
+ * only the mandatory rules count.
  */
 export async function conditionSelect(
   tx: Transaction,

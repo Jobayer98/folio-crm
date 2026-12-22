@@ -37,7 +37,11 @@ export type ParameterType =
   /** A field of the record a rule may set: `custom.<key>` or `lifecycleStage`. */
   | "field"
   /** The value for that field; null clears it. */
-  | "value";
+  | "value"
+  /** A time of day in the workspace's time zone, `HH:MM`. */
+  | "time"
+  /** A day the record has: `expectedCloseDate`, `custom.<key>` of a date field, or `taskDue`, the day an open task on it is due. */
+  | "dateField";
 export type ParameterReference = "pipeline" | "stage" | "inbox" | "captureSource" | "tag" | "member";
 
 export interface RuleParameter {
@@ -90,7 +94,9 @@ const recordParameter = (entities: readonly RuleEntity[]): RuleParameter => ({
 const optional = (key: string, label: string, reference: ParameterReference): RuleParameter => ({ key, label, type: "reference", reference, required: false });
 const stages = [optional("pipelineId", "Pipeline", "pipeline"), optional("fromStageId", "From stage", "stage"), optional("toStageId", "To stage", "stage")];
 
-/** The events a rule may start on (BR-AUT-002). Nothing outside this list can start one. */
+const timeOfDay: RuleParameter = { key: "time", label: "Time", type: "time", required: true };
+
+/** What a rule may start on (BR-AUT-002, BR-AUT-003). Nothing outside this list can start one. */
 export const ruleTriggers = [
   { kind: "lead.created", label: "A lead is created", entities: ["LEAD"], parameters: [] },
   { kind: "lead.captured", label: "A lead arrives from a capture source or form", entities: ["LEAD"], parameters: [optional("sourceId", "Capture source", "captureSource")] },
@@ -119,8 +125,32 @@ export const ruleTriggers = [
     entities: ["LEAD", "CONTACT"],
     parameters: [recordParameter(["LEAD", "CONTACT"]), optional("inboxId", "Inbox", "inbox")],
   },
+  { kind: "daily", label: "Every day at a time", entities: ruleEntities, parameters: [recordParameter(ruleEntities), timeOfDay] },
+  {
+    kind: "relative-date",
+    label: "Days before or after a date",
+    entities: ["LEAD", "CONTACT", "DEAL"],
+    parameters: [
+      recordParameter(["LEAD", "CONTACT", "DEAL"]),
+      { key: "field", label: "Date", type: "dateField", required: true },
+      { key: "days", label: "Days", type: "integer", required: true, minimum: 0, maximum: 365 },
+      { key: "when", label: "Before or after", type: "choice", required: true, options: [{ value: "BEFORE", label: "Before" }, { value: "AFTER", label: "After" }] },
+      timeOfDay,
+    ],
+  },
 ] as const satisfies readonly TriggerSpec[];
 export type TriggerKind = (typeof ruleTriggers)[number]["kind"];
+/** The triggers that look for their records every day (BR-AUT-003); all others wait for an event. */
+export const scheduleKinds = ["daily", "relative-date"] as const satisfies readonly TriggerKind[];
+export type ScheduleKind = (typeof scheduleKinds)[number];
+export type EventTriggerKind = Exclude<TriggerKind, ScheduleKind>;
+export type ScheduleTrigger = { time: string } & (
+  | { kind: "daily"; record: RuleEntity }
+  | { kind: "relative-date"; record: "LEAD" | "CONTACT" | "DEAL"; field: string; days: number; when: "BEFORE" | "AFTER" }
+);
+/** The trigger as a schedule, or null when it waits for an event. */
+export const scheduleOf = (trigger: Record<string, unknown> & { kind: string }): ScheduleTrigger | null =>
+  scheduleKinds.some((kind) => kind === trigger.kind) ? (trigger as unknown as ScheduleTrigger) : null;
 
 export const taskPriorityOptions = [
   { value: "LOW", label: "Low" },
@@ -268,6 +298,10 @@ function checkParameter(parameter: RuleParameter, value: unknown): { value: unkn
       return typeof value === "string" && /^(lifecycleStage|custom\.[a-z][a-z0-9_]{0,39})$/.test(value) ? { value } : { problem: "Choose a field a rule can set." };
     case "value":
       return fieldValue(value);
+    case "time":
+      return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? { value } : { problem: "Enter a time, such as 09:00." };
+    case "dateField":
+      return typeof value === "string" && /^(expectedCloseDate|taskDue|custom\.[a-z][a-z0-9_]{0,39})$/.test(value) ? { value } : { problem: "Choose a date of the record." };
   }
 }
 

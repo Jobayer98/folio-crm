@@ -1,8 +1,8 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { entityOf, type RuleEntity, type RuleTrigger, type TriggerKind } from "@folio/contracts/automation";
+import { entityOf, type EventTriggerKind, type RuleEntity, type RuleTrigger } from "@folio/contracts/automation";
 import { readAutomationLimits } from "@folio/config/env";
 import { automationRules, automationRuleVersions, automationRuns } from "@folio/database/schema/automation";
-import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-orm";
 import { Database, EventHandlers, JobQueues, Jobs, failureCode, log, type StoredEvent, type Transaction } from "../platform/public.js";
 import { isAdministrator, memberActor } from "../tenancy/public.js";
 import { RulePausing } from "./pausing.js";
@@ -14,7 +14,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Rule = Pick<typeof automationRules.$inferSelect, "id" | "currentVersion">;
 interface Cause {
-  kind: TriggerKind;
+  kind: EventTriggerKind;
   eventId: string;
   depth: number;
   originRunId: string | null;
@@ -37,13 +37,13 @@ export class RuleDispatcher implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    for (const [kind, trigger] of Object.entries(eventTriggers) as Array<[TriggerKind, EventTrigger]>) {
+    for (const [kind, trigger] of Object.entries(eventTriggers) as Array<[EventTriggerKind, EventTrigger]>) {
       this.handlers.register({ name: `automation.${kind.replace(".", "-")}`, ...trigger.event, handle: (tx, event) => this.dispatch(tx, kind, trigger, event) });
     }
     this.jobs.every({ name: "automation.recovery", everySeconds: 60, run: () => this.recover() });
   }
 
-  private async dispatch(tx: Transaction, kind: TriggerKind, trigger: EventTrigger, event: StoredEvent) {
+  private async dispatch(tx: Transaction, kind: EventTriggerKind, trigger: EventTrigger, event: StoredEvent) {
     const { workspaceId } = event;
     if (!workspaceId) return;
     const payload = (event.payload ?? {}) as Record<string, unknown>;
@@ -103,7 +103,10 @@ export class RuleDispatcher implements OnModuleInit {
     if (run && !refusal) this.queueAfterCommit(workspaceId, run.id);
   }
 
-  /** BR-AUT-008: the limit that keeps this run from starting, if any. */
+  /**
+   * BR-AUT-008: the limit that keeps this run from starting, if any. Only runs that events started count: a schedule
+   * takes each record once a day and can't loop.
+   */
   private async refusal(tx: Transaction, workspaceId: string, rule: Rule, recordId: string, depth: number): Promise<string | null> {
     if (depth >= this.limits.depth) return "DEPTH_LIMIT";
     const inWorkspace = eq(automationRuns.workspaceId, workspaceId);
@@ -124,7 +127,7 @@ export class RuleDispatcher implements OnModuleInit {
     const [used] = await tx
       .select({ workspace: sql<number>`count(*)::int`, rule: sql<number>`(count(*) filter (where ${automationRuns.ruleId} = ${rule.id}))::int` })
       .from(automationRuns)
-      .where(and(inWorkspace, ne(automationRuns.status, "REFUSED"), sql`${automationRuns.createdAt} > statement_timestamp() - interval '1 hour'`));
+      .where(and(inWorkspace, isNotNull(automationRuns.eventId), ne(automationRuns.status, "REFUSED"), sql`${automationRuns.createdAt} > statement_timestamp() - interval '1 hour'`));
     // The rule's own share comes first, so that a rule that floods the workspace is the one that pauses.
     if ((used?.rule ?? 0) >= this.limits.ruleRunsPerHour) return "RATE_EXCEEDED";
     return (used?.workspace ?? 0) >= this.limits.workspaceRunsPerHour ? "BUDGET_EXCEEDED" : null;
@@ -145,13 +148,13 @@ export class RuleDispatcher implements OnModuleInit {
     return this.queues.restore({ name: RUN_JOB, jobId: `automation-run-${runId}`, runAt: new Date(), data: { workspaceId, runId } });
   }
 
-  /** Queues runs that are still open after a minute and have no job. */
+  /** Queues runs that are still open after a minute and have no job. Runs of a schedule are done without one. */
   async recover(): Promise<void> {
     const open = await this.database.run({ systemJob: "automation-runs" }, (tx) =>
       tx
         .select({ id: automationRuns.id, workspaceId: automationRuns.workspaceId })
         .from(automationRuns)
-        .where(and(inArray(automationRuns.status, ["QUEUED", "RUNNING"]), sql`${automationRuns.createdAt} < now() - interval '1 minute'`))
+        .where(and(isNotNull(automationRuns.eventId), inArray(automationRuns.status, ["QUEUED", "RUNNING"]), sql`${automationRuns.createdAt} < now() - interval '1 minute'`))
         .orderBy(asc(automationRuns.createdAt))
         .limit(RECOVERY_BATCH),
     );

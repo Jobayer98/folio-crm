@@ -46604,6 +46604,11 @@
           "triggerKind": {
             "type": "string"
           },
+          "schedulePeriod": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
           "entity": {
             "type": "string",
             "enum": [
@@ -46662,6 +46667,7 @@
           "ruleName",
           "ruleVersion",
           "triggerKind",
+          "schedulePeriod",
           "entity",
           "recordId",
           "recordName",
@@ -46769,6 +46775,11 @@
           "triggerKind": {
             "type": "string"
           },
+          "schedulePeriod": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
           "entity": {
             "type": "string",
             "enum": [
@@ -46834,6 +46845,7 @@
           "ruleName",
           "ruleVersion",
           "triggerKind",
+          "schedulePeriod",
           "entity",
           "recordId",
           "recordName",
@@ -46891,7 +46903,9 @@
               "person",
               "people",
               "field",
-              "value"
+              "value",
+              "time",
+              "dateField"
             ]
           },
           "required": {
@@ -46956,7 +46970,9 @@
               "deal.won",
               "deal.lost",
               "task.completed",
-              "conversation.message-received"
+              "conversation.message-received",
+              "daily",
+              "relative-date"
             ]
           },
           "label": {

@@ -138,6 +138,32 @@ export const automationRuns = pgTable(
   ],
 );
 
+/**
+ * When a rule on a schedule is due next (BR-AUT-003). While a day's records are being collected, `period` is that day
+ * and `cursor` the place reached. A rule has one only while its current version starts on a schedule.
+ */
+export const automationScheduleMarks = pgTable(
+  "automation_schedule_marks",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    ruleId: uuid("rule_id").notNull(),
+    ruleVersion: integer("rule_version").notNull(),
+    nextAt: instant("next_at").notNull(),
+    period: text("period"),
+    cursor: text("cursor"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.ruleId] }),
+    foreignKey({
+      name: "automation_schedule_marks_version_fk",
+      columns: [t.workspaceId, t.ruleId, t.ruleVersion],
+      foreignColumns: [automationRuleVersions.workspaceId, automationRuleVersions.ruleId, automationRuleVersions.version],
+    }).onDelete("restrict"),
+    check("automation_schedule_marks_period", sql`${t.period} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and (${t.cursor} is null or ${t.period} is not null)`),
+    index("automation_schedule_marks_due").on(t.nextAt),
+  ],
+);
+
 /** What each step of a run came to. `id` names the step for a notification it sent. */
 export const automationRunSteps = pgTable(
   "automation_run_steps",

@@ -10,7 +10,7 @@ const problemsOf = (result) => {
 
 // TC-AUT-001 Unit (AC-AUT-001): the closed catalogue, every parameter's schema and the step limits.
 test("TC-AUT-001 every trigger of the catalogue is accepted with its settings, and nothing else", () => {
-  const sample = (parameter) => (parameter.type === "choice" ? parameter.options[0].value : id);
+  const sample = ({ type, options }) => ({ choice: options?.[0].value, integer: 3, time: "09:00", dateField: "custom.renewal" })[type] ?? id;
   for (const spec of ruleTriggers) {
     const required = Object.fromEntries(spec.parameters.filter((one) => one.required).map((one) => [one.key, sample(one)]));
     const full = Object.fromEntries(spec.parameters.map((one) => [one.key, sample(one)]));
@@ -20,14 +20,21 @@ test("TC-AUT-001 every trigger of the catalogue is accepted with its settings, a
     assert.deepEqual(checkTrigger({ kind: spec.kind, ...full }).trigger, { kind: spec.kind, ...full });
     assert.deepEqual(problemsOf(checkTrigger({ kind: spec.kind, ...full, sql: "drop table leads" })), ["trigger.sql"]);
     for (const parameter of spec.parameters) {
-      for (const bad of [null, "", "x", 7, {}, [id]]) assert.deepEqual(problemsOf(checkTrigger({ kind: spec.kind, ...full, [parameter.key]: bad })), [`trigger.${parameter.key}`]);
-      if (parameter.required) assert.deepEqual(problemsOf(checkTrigger({ kind: spec.kind })), [`trigger.${parameter.key}`]);
+      for (const bad of [null, "", "x", 366, {}, [id]]) assert.deepEqual(problemsOf(checkTrigger({ kind: spec.kind, ...full, [parameter.key]: bad })), [`trigger.${parameter.key}`]);
     }
+    if (Object.keys(required).length) assert.deepEqual(problemsOf(checkTrigger({ kind: spec.kind })), Object.keys(required).map((key) => `trigger.${key}`));
   }
   for (const raw of [undefined, null, "lead.created", [], {}, { kind: "lead.deleted" }, { kind: "toString" }, { kind: 3 }]) assert.deepEqual(problemsOf(checkTrigger(raw)), ["trigger.kind"]);
   // A conversion has a trigger of its own.
   assert.deepEqual(problemsOf(checkTrigger({ kind: "lead.status-changed", to: "CONVERTED" })), ["trigger.to"]);
   assert.deepEqual(problemsOf(checkTrigger({ kind: "conversation.message-received", record: "DEAL" })), ["trigger.record"]);
+  const relative = { kind: "relative-date", record: "DEAL", field: "expectedCloseDate", days: 0, when: "BEFORE", time: "23:59" };
+  assert.ok("trigger" in checkTrigger(relative));
+  assert.ok("trigger" in checkTrigger({ ...relative, field: "taskDue", days: 365 }));
+  for (const time of ["24:00", "9:00", "09:60", "09:00:00", "09:00 "]) assert.deepEqual(problemsOf(checkTrigger({ ...relative, time })), ["trigger.time"]);
+  for (const days of [-1, 1.5, "3"]) assert.deepEqual(problemsOf(checkTrigger({ ...relative, days })), ["trigger.days"]);
+  for (const field of ["createdAt", "custom.Renewal", "custom.", "constructor"]) assert.deepEqual(problemsOf(checkTrigger({ ...relative, field })), ["trigger.field"]);
+  assert.deepEqual(problemsOf(checkTrigger({ ...relative, record: "COMPANY" })), ["trigger.record"]);
 });
 
 const valid = {

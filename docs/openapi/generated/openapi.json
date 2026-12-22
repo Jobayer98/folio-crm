@@ -27546,13 +27546,14 @@
       },
       "AutomationRun": {
         "type": "object",
-        "description": "One rule version applied to one record because of one event (BR-AUT-006).",
+        "description": "One rule version applied to one record because of one event, or of one day of a schedule (BR-AUT-003, BR-AUT-006).",
         "required": [
           "id",
           "ruleId",
           "ruleName",
           "ruleVersion",
           "triggerKind",
+          "schedulePeriod",
           "entity",
           "recordId",
           "recordName",
@@ -27584,6 +27585,11 @@
           },
           "triggerKind": {
             "type": "string"
+          },
+          "schedulePeriod": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
           },
           "entity": {
             "type": "string",
@@ -27718,6 +27724,7 @@
           "ruleName",
           "ruleVersion",
           "triggerKind",
+          "schedulePeriod",
           "entity",
           "recordId",
           "recordName",
@@ -27750,6 +27757,11 @@
           },
           "triggerKind": {
             "type": "string"
+          },
+          "schedulePeriod": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
           },
           "entity": {
             "type": "string",
@@ -27862,7 +27874,9 @@
               "person",
               "people",
               "field",
-              "value"
+              "value",
+              "time",
+              "dateField"
             ]
           },
           "required": {
@@ -27927,7 +27941,9 @@
               "deal.won",
               "deal.lost",
               "task.completed",
-              "conversation.message-received"
+              "conversation.message-received",
+              "daily",
+              "relative-date"
             ]
           },
           "label": {

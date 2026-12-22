@@ -61,6 +61,7 @@ export class AutomationRun {
   @ApiProperty(name) ruleName!: string;
   @ApiProperty(version) ruleVersion!: number;
   @ApiProperty({ type: String }) triggerKind!: string;
+  @ApiProperty({ type: String, format: "date", nullable: true }) schedulePeriod!: string | null;
   @ApiProperty({ type: String, enum: [...ruleEntities] }) entity!: string;
   @ApiProperty(uuid) recordId!: string;
   @ApiProperty({ type: String, nullable: true }) recordName!: string | null;
@@ -97,7 +98,7 @@ export class AutomationChoice {
 export class AutomationParameter {
   @ApiProperty({ type: String }) key!: string;
   @ApiProperty({ type: String }) label!: string;
-  @ApiProperty({ type: String, enum: ["text", "integer", "choice", "reference", "person", "people", "field", "value"] }) type!: string;
+  @ApiProperty({ type: String, enum: ["text", "integer", "choice", "reference", "person", "people", "field", "value", "time", "dateField"] }) type!: string;
   @ApiProperty({ type: Boolean }) required!: boolean;
   @ApiProperty({ type: String, enum: ["pipeline", "stage", "inbox", "captureSource", "tag", "member"], required: false }) reference?: string;
   @ApiProperty({ type: [AutomationChoice], required: false }) options?: AutomationChoice[];

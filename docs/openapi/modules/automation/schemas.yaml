@@ -62,14 +62,15 @@ AutomationRuleVersionInput:
 AutomationRun:
   type: object
   description: >-
-    One rule version applied to one record because of one event (BR-AUT-006).
-  required: [id, ruleId, ruleName, ruleVersion, triggerKind, entity, recordId, recordName, status, refusalCode, depth, originRunId, createdAt, finishedAt]
+    One rule version applied to one record because of one event, or of one day of a schedule (BR-AUT-003, BR-AUT-006).
+  required: [id, ruleId, ruleName, ruleVersion, triggerKind, schedulePeriod, entity, recordId, recordName, status, refusalCode, depth, originRunId, createdAt, finishedAt]
   properties:
     id: {type: string, format: uuid}
     ruleId: {type: string, format: uuid}
     ruleName: {type: string, minLength: 1, maxLength: 80}
     ruleVersion: {type: integer, minimum: 1, maximum: 2147483647}
     triggerKind: {type: string}
+    schedulePeriod: {type: string, format: date, nullable: true}
     entity: {type: string, enum: [LEAD, CONTACT, COMPANY, DEAL]}
     recordId: {type: string, format: uuid}
     recordName: {type: string, nullable: true}
@@ -97,13 +98,14 @@ AutomationRunStep:
     at: {type: string, format: date-time, nullable: true}
 AutomationRunDetail:
   type: object
-  required: [id, ruleId, ruleName, ruleVersion, triggerKind, entity, recordId, recordName, status, refusalCode, depth, originRunId, createdAt, finishedAt, steps]
+  required: [id, ruleId, ruleName, ruleVersion, triggerKind, schedulePeriod, entity, recordId, recordName, status, refusalCode, depth, originRunId, createdAt, finishedAt, steps]
   properties:
     id: {type: string, format: uuid}
     ruleId: {type: string, format: uuid}
     ruleName: {type: string, minLength: 1, maxLength: 80}
     ruleVersion: {type: integer, minimum: 1, maximum: 2147483647}
     triggerKind: {type: string}
+    schedulePeriod: {type: string, format: date, nullable: true}
     entity: {type: string, enum: [LEAD, CONTACT, COMPANY, DEAL]}
     recordId: {type: string, format: uuid}
     recordName: {type: string, nullable: true}
@@ -131,7 +133,7 @@ AutomationParameter:
   properties:
     key: {type: string}
     label: {type: string}
-    type: {type: string, enum: [text, integer, choice, reference, person, people, field, value]}
+    type: {type: string, enum: [text, integer, choice, reference, person, people, field, value, time, dateField]}
     required: {type: boolean}
     reference: {type: string, enum: [pipeline, stage, inbox, captureSource, tag, member]}
     options: {type: array, items: {$ref: "#/AutomationChoice"}}
@@ -144,7 +146,7 @@ AutomationTrigger:
   type: object
   required: [kind, label, entities, parameters]
   properties:
-    kind: {type: string, enum: [lead.created, lead.captured, lead.assigned, lead.status-changed, lead.converted, contact.created, company.created, deal.created, deal.assigned, deal.stage-changed, deal.won, deal.lost, task.completed, conversation.message-received]}
+    kind: {type: string, enum: [lead.created, lead.captured, lead.assigned, lead.status-changed, lead.converted, contact.created, company.created, deal.created, deal.assigned, deal.stage-changed, deal.won, deal.lost, task.completed, conversation.message-received, daily, relative-date]}
     label: {type: string}
     entities: {type: array, items: {type: string, enum: [LEAD, CONTACT, COMPANY, DEAL]}}
     parameters: {type: array, items: {$ref: "#/AutomationParameter"}}

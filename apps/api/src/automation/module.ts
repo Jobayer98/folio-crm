@@ -15,11 +15,12 @@ import { AutomationParticipants } from "./participants.js";
 import { RulePausing } from "./pausing.js";
 import { RulePrincipals } from "./principals.js";
 import { AutomationRules } from "./rules.js";
+import { RuleSchedules } from "./schedules.js";
 
 /** Automation: rules that act on records, through the records' owners, when something happens. */
 @Module({
   imports: [AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, NotificationsModule],
   controllers: [AutomationRulesController, AutomationRunsController, AutomationCatalogueController],
-  providers: [AutomationRules, RuleDispatcher, RunExecutor, RunHistory, RuleActions, RulePrincipals, RulePausing, AutomationParticipants],
+  providers: [AutomationRules, RuleDispatcher, RuleSchedules, RunExecutor, RunHistory, RuleActions, RulePrincipals, RulePausing, AutomationParticipants],
 })
 export class AutomationModule {}

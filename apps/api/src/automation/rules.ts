@@ -4,6 +4,7 @@ import {
   checkRuleCondition,
   checkSteps,
   checkTrigger,
+  scheduleOf,
   type AutomationRuleStatus,
   type Problems,
   type RuleContent,
@@ -30,6 +31,7 @@ import {
 import { fieldPatch } from "./actions.js";
 import { entities } from "./entities.js";
 import { RULE_ENTITY } from "./pausing.js";
+import { dateFieldOf, setSchedule } from "./schedules.js";
 
 type RuleRow = typeof automationRules.$inferSelect;
 type VersionRow = typeof automationRuleVersions.$inferSelect;
@@ -110,6 +112,7 @@ export class AutomationRules {
       const version = rule.currentVersion + 1;
       await this.addVersion(tx, caller, rule.id, version, content);
       await update(tx, rule, { name: name ?? rule.name, currentVersion: version, triggerKind: content.trigger.kind, authorMembershipId: caller.membershipId });
+      if (rule.status === "ACTIVE") await setSchedule(tx, rule.workspaceId, rule.id, version, content.trigger);
       await audit(tx, caller, rule, "automation-rule.saved", {
         ...(name !== undefined && name !== rule.name ? { name: { old: rule.name, new: name } } : {}),
         version,
@@ -139,7 +142,8 @@ export class AutomationRules {
       if (!version || !owner || !isAdministrator(owner)) {
         throw apiError(409, "AUTHOR_INACTIVE", "This rule's author is no longer an Owner or Admin. Save the rule to take it over, then activate it.");
       }
-      await checked(tx, owner, version);
+      const { trigger } = await checked(tx, owner, version);
+      await setSchedule(tx, rule.workspaceId, rule.id, rule.currentVersion, trigger);
       await update(tx, rule, { status: "ACTIVE", pauseReason: null });
       await audit(tx, caller, rule, "automation-rule.activated", { name: rule.name, version: rule.currentVersion });
     });
@@ -268,8 +272,11 @@ async function checked(tx: Transaction, caller: ActorContext, draft: RuleDraft):
   const { trigger, entity } = started;
   const access = entities[entity];
   const steps = checkSteps(draft.steps, entity);
-  const condition = checkRuleCondition(draft.condition, describeFields((await access.target(tx, caller)).fields));
+  const { fields } = await access.target(tx, caller);
+  const condition = checkRuleCondition(draft.condition, describeFields(fields));
+  const schedule = scheduleOf(trigger);
   const problems: Problems = {
+    ...(schedule && !dateFieldOf(schedule, fields) ? { "trigger.field": "Choose a date of the record." } : {}),
     ...("problems" in condition ? condition.problems : {}),
     ...("problems" in steps ? steps.problems : await missing(tx, caller.workspaceId, entity, steps.steps)),
   };

@@ -5747,7 +5747,7 @@ export interface components {
         AutomationRuleVersionInput: {
             expectedVersion: number;
         };
-        /** @description One rule version applied to one record because of one event (BR-AUT-006). */
+        /** @description One rule version applied to one record because of one event, or of one day of a schedule (BR-AUT-003, BR-AUT-006). */
         AutomationRun: {
             /** Format: uuid */
             id: string;
@@ -5756,6 +5756,8 @@ export interface components {
             ruleName: string;
             ruleVersion: number;
             triggerKind: string;
+            /** Format: date */
+            schedulePeriod: string | null;
             /** @enum {string} */
             entity: "LEAD" | "CONTACT" | "COMPANY" | "DEAL";
             /** Format: uuid */
@@ -5796,6 +5798,8 @@ export interface components {
             ruleName: string;
             ruleVersion: number;
             triggerKind: string;
+            /** Format: date */
+            schedulePeriod: string | null;
             /** @enum {string} */
             entity: "LEAD" | "CONTACT" | "COMPANY" | "DEAL";
             /** Format: uuid */
@@ -5824,7 +5828,7 @@ export interface components {
             key: string;
             label: string;
             /** @enum {string} */
-            type: "text" | "integer" | "choice" | "reference" | "person" | "people" | "field" | "value";
+            type: "text" | "integer" | "choice" | "reference" | "person" | "people" | "field" | "value" | "time" | "dateField";
             required: boolean;
             /** @enum {string} */
             reference?: "pipeline" | "stage" | "inbox" | "captureSource" | "tag" | "member";
@@ -5837,7 +5841,7 @@ export interface components {
         };
         AutomationTrigger: {
             /** @enum {string} */
-            kind: "lead.created" | "lead.captured" | "lead.assigned" | "lead.status-changed" | "lead.converted" | "contact.created" | "company.created" | "deal.created" | "deal.assigned" | "deal.stage-changed" | "deal.won" | "deal.lost" | "task.completed" | "conversation.message-received";
+            kind: "lead.created" | "lead.captured" | "lead.assigned" | "lead.status-changed" | "lead.converted" | "contact.created" | "company.created" | "deal.created" | "deal.assigned" | "deal.stage-changed" | "deal.won" | "deal.lost" | "task.completed" | "conversation.message-received" | "daily" | "relative-date";
             label: string;
             entities: ("LEAD" | "CONTACT" | "COMPANY" | "DEAL")[];
             parameters: components["schemas"]["AutomationParameter"][];
