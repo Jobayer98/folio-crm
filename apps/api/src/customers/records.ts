@@ -1,7 +1,7 @@
 import { normalizePhone } from "@folio/contracts/customers";
 import type { Response } from "express";
 import { apiError, notFound, type RateLimiter, type Transaction } from "../platform/public.js";
-import { assertActiveMember, memberScope, resolveActor, workspaceSettings, type ActorContext } from "../tenancy/public.js";
+import { assertActiveMember, isDelegated, memberScope, resolveActor, workspaceSettings, type ActorContext, type Caller } from "../tenancy/public.js";
 
 // Rules that companies and contacts share (Customers BR-CUS-013, BR-CUS-015).
 
@@ -41,8 +41,12 @@ export async function hintPhone(tx: Transaction, workspaceId: string, input: str
   return result.ok ? result.e164 : null;
 }
 
-/** Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. */
-export async function currentCaller(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
+/**
+ * Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. A
+ * delegated principal was re-read by whoever opened this unit of work.
+ */
+export async function currentCaller<C extends Caller>(tx: Transaction, actor: C): Promise<C | ActorContext> {
+  if (isDelegated(actor)) return actor;
   const current = await resolveActor(tx, actor.userId, actor.workspaceId);
   if (current.membershipId !== actor.membershipId) throw notFound();
   return current;
@@ -52,15 +56,20 @@ export async function currentCaller(tx: Transaction, actor: ActorContext): Promi
  * BR-CUS-015: who may own a record the caller creates or reassigns, by the members the caller's reassign permission
  * reaches. `null` unassigns (only who reaches everyone). Nobody assigns an unassigned record to themselves. Without the
  * permission the caller only names themselves; otherwise members in that scope (403 otherwise); every chosen member
- * must be active (400).
+ * must be active (400). A delegated principal leaves the record unassigned: no permission that chooses an owner here is
+ * delegable (BR-INT-014).
  */
 export async function chooseOwner(
   tx: Transaction,
-  caller: ActorContext,
+  caller: Caller,
   owner: string | null,
   wasUnassigned: boolean,
   noun: "company" | "contact",
 ) {
+  if (isDelegated(caller)) {
+    if (owner !== null) throw forbidden(`An API key can't choose the owner of a ${noun}.`);
+    return null;
+  }
   const people = await memberScope(tx, caller, noun === "company" ? "companies.reassign" : "contacts.reassign");
   if (owner === null) {
     if (!people.all) throw forbidden(`Only Owners and Admins can leave a ${noun} unassigned.`);

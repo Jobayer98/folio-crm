@@ -127,7 +127,7 @@ export class PublicEndpointGuard implements CanActivate {
 }
 
 /** Reads the body up to `max` bytes. Past it: 413, and the connection closes so the rest is never read. */
-function readCapped(req: Request, res: Response, max: number): Promise<Buffer> {
+export function readCapped(req: Request, res: Response, max: number): Promise<Buffer> {
   const declared = Number(req.headers["content-length"]);
   if (Number.isFinite(declared) && declared > max) {
     res.setHeader("Connection", "close");

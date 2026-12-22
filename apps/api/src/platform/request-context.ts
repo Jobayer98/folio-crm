@@ -21,6 +21,7 @@ const modules: Record<string, string> = {
   timeline: "engagement", tasks: "engagement", reports: "analytics", search: "analytics", queries: "analytics", audit: "audit", metadata: "analytics",
 };
 function moduleOf(path: string) {
+  if (path.startsWith("/public/api/")) return "public-api";
   const [, , , area, , part] = path.split("/");
   if (area === "auth") return "identity";
   if (area === "health") return "health";

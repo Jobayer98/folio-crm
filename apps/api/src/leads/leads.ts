@@ -45,14 +45,20 @@ import { createDealForConversion } from "../sales/public.js";
 import {
   MemberDirectory,
   assertActiveMember,
+  auditActorOf,
   can,
+  eventActorOf,
   isActiveMember,
+  isDelegated,
+  principalCan,
+  principalScope,
   resolveActor,
   memberScope,
   recordScope,
   recordShareEnded,
   workspaceSettings,
   type ActorContext,
+  type Caller,
   type Permission,
   type RecordScope,
 } from "../tenancy/public.js";
@@ -77,6 +83,7 @@ export interface LeadView {
   status: LeadStatus;
   disqualificationReason: string | null;
   ownerMembershipId: string | null;
+  /** Null without an owner, and for a delegated principal, which may not read members. */
   ownerName: string | null;
   convertedAt: string | null;
   convertedContactId: string | null;
@@ -189,7 +196,7 @@ export class Leads {
     @Inject(SavedViews) private readonly savedViews: SavedViews,
   ) {}
 
-  async list(actor: ActorContext, query: ListLeadsQuery) {
+  async list(actor: Caller, query: ListLeadsQuery) {
     const limit = query.limit ?? DEFAULT_PAGE;
     const sort = query.sort ?? "createdAt";
     const direction = query.direction ?? "desc";
@@ -209,7 +216,7 @@ export class Leads {
         )
       : undefined;
     const { rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await recordScope(tx, actor, "leads.read");
+      const scope = await principalScope(tx, actor, "leads.read");
       // Unassigned leads are visible to Owner and Admin only; for others the filter matches nothing.
       if (query.owner === "unassigned" && !scope.all) return { rows: [] as Array<LeadRow & { position: string }>, total: 0 };
       const key = sortColumn[sort];
@@ -349,9 +356,9 @@ export class Leads {
     });
   }
 
-  async get(actor: ActorContext, leadId: string) {
+  async get(actor: Caller, leadId: string) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await recordScope(tx, actor, "leads.read");
+      const scope = await principalScope(tx, actor, "leads.read");
       const [found] = (await tx
         .select(columns)
         .from(leads)
@@ -362,7 +369,7 @@ export class Leads {
     return { data: (await this.views(actor, [row]))[0] };
   }
 
-  async create(actor: ActorContext, input: CreateLeadInput) {
+  async create(actor: Caller, input: CreateLeadInput) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, (tx) => this.createIn(tx, actor, input));
     return { data: (await this.views(actor, [row]))[0] };
   }
@@ -371,7 +378,7 @@ export class Leads {
    * `createLead`'s rules and audit in the caller's transaction, which must carry the workspace's context. An import
    * passes its job ID, kept on the lead and in the audit entry (Data transfer BR-DAT-009).
    */
-  async createIn(tx: Transaction, actor: ActorContext, input: CreateLeadInput, importJobId?: string): Promise<LeadRow> {
+  async createIn(tx: Transaction, actor: Caller, input: CreateLeadInput, importJobId?: string): Promise<LeadRow> {
     const caller = await this.caller(tx, actor);
     // BR-CFG-014: a source from the workspace's list, active for a new value.
     await assertOption(tx, actor.workspaceId, "LEAD_SOURCE", input.source, "source");
@@ -383,7 +390,7 @@ export class Leads {
     const owner = await this.chooseOwner(
       tx,
       caller,
-      input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
+      input.ownerMembershipId === undefined ? (isDelegated(caller) ? null : caller.membershipId) : input.ownerMembershipId,
       false,
     );
     const [created] = (await tx
@@ -411,12 +418,12 @@ export class Leads {
     if (custom.changed.length) changes.customFields = custom.changed;
     if (newTags.length) changes.tagIds = newTags;
     if (importJobId) changes.importJobId = importJobId;
-    await append(tx, member(caller), { action: "lead.created", entityType: "lead", entityId: created.id, changes });
-    await leadAssigned(tx, { leadId: created.id, from: null, to: created.ownerMembershipId, jobId: importJobId ?? null, actorMembershipId: caller.membershipId });
+    await append(tx, auditActorOf(caller), { action: "lead.created", entityType: "lead", entityId: created.id, changes });
+    await leadAssigned(tx, { leadId: created.id, from: null, to: created.ownerMembershipId, jobId: importJobId ?? null, ...eventActorOf(caller) });
     return created;
   }
 
-  async update(actor: ActorContext, leadId: string, input: UpdateLeadInput) {
+  async update(actor: Caller, leadId: string, input: UpdateLeadInput) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       const current = await this.lockOpen(tx, caller, leadId, input.expectedVersion);
@@ -474,7 +481,7 @@ export class Leads {
       for (const field of fields) changes[field] = { old: current[field], new: updated[field] };
       if (customChanged.length) changes.customFields = customChanged;
       if (tagIds !== undefined) changes.tagIds = { old: current.tagIds, new: tagIds };
-      await append(tx, member(caller), { action: "lead.updated", entityType: "lead", entityId: current.id, changes });
+      await append(tx, auditActorOf(caller), { action: "lead.updated", entityType: "lead", entityId: current.id, changes });
       return updated;
     });
     return { data: (await this.views(actor, [row]))[0] };
@@ -704,16 +711,20 @@ export class Leads {
     };
   }
 
-  /** Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. */
-  private async caller(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
+  /**
+   * Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. A
+   * delegated principal was re-read by whoever opened this unit of work.
+   */
+  private async caller<C extends Caller>(tx: Transaction, actor: C): Promise<C | ActorContext> {
+    if (isDelegated(actor)) return actor;
     const current = await resolveActor(tx, actor.userId, actor.workspaceId);
     if (current.membershipId !== actor.membershipId) throw notFound();
     return current;
   }
 
   /** A lead the caller may see, or 404; no lock. */
-  private async findVisible(tx: Transaction, caller: ActorContext, leadId: string) {
-    const scope = await recordScope(tx, caller, "leads.read");
+  private async findVisible(tx: Transaction, caller: Caller, leadId: string) {
+    const scope = await principalScope(tx, caller, "leads.read");
     const [row] = await tx
       .select({ id: leads.id })
       .from(leads)
@@ -722,8 +733,8 @@ export class Leads {
   }
 
   /** Locks a lead that `permission` reaches for the caller, or 404. */
-  private async lockVisible(tx: Transaction, caller: ActorContext, leadId: string, permission: Permission = "leads.update"): Promise<LeadRow> {
-    const scope = await recordScope(tx, caller, permission);
+  private async lockVisible(tx: Transaction, caller: Caller, leadId: string, permission: Permission = "leads.update"): Promise<LeadRow> {
+    const scope = await principalScope(tx, caller, permission);
     const [row] = (await tx
       .select(columns)
       .from(leads)
@@ -739,7 +750,7 @@ export class Leads {
   }
 
   /** A visible lead that may still change: final leads are 409 LEAD_FINAL, stale versions 409. */
-  private async lockOpen(tx: Transaction, caller: ActorContext, leadId: string, expectedVersion: number, permission: Permission = "leads.update") {
+  private async lockOpen(tx: Transaction, caller: Caller, leadId: string, expectedVersion: number, permission: Permission = "leads.update") {
     const current = await this.lockVisible(tx, caller, leadId, permission);
     if (isFinalLead(current.status)) throw leadFinal();
     if (current.version !== expectedVersion) throw versionConflict();
@@ -750,8 +761,15 @@ export class Leads {
    * BR-LEA-016 (capture follows BR-CUS-015): `null` unassigns (Owner and Admin only); nobody, Owner and Admin included,
    * assigns an unassigned lead to themselves; others are chosen from the members `leads.assign` reaches (a Rep only
    * themselves, a Manager members in scope; 403 otherwise); every chosen member must be active (400).
+   * A delegated principal leaves the lead unassigned, or names any active member when it holds `leads.assign`.
    */
-  private async chooseOwner(tx: Transaction, caller: ActorContext, owner: string | null, wasUnassigned: boolean) {
+  private async chooseOwner(tx: Transaction, caller: Caller, owner: string | null, wasUnassigned: boolean) {
+    if (isDelegated(caller)) {
+      if (owner === null) return null;
+      if (!principalCan(caller, "leads.assign")) throw forbidden("This API key can't choose a lead's owner.");
+      await assertActiveMember(tx, caller, owner);
+      return owner;
+    }
     const people = await memberScope(tx, caller, "leads.assign");
     if (owner === null) {
       if (!people.all) throw forbidden("Only Owners and Admins can leave a lead unassigned.");
@@ -775,12 +793,14 @@ export class Leads {
     return result.e164;
   }
 
-  private async views(actor: ActorContext, rows: LeadRow[]): Promise<LeadView[]> {
+  private async views(actor: Caller, rows: LeadRow[]): Promise<LeadView[]> {
     const fieldSet = rows.length ? await this.database.run({ workspaceId: actor.workspaceId }, (tx) => customFieldSet(tx, actor.workspaceId, "LEAD")) : null;
-    const owners = await this.members.describeMembers(
-      actor,
-      rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])),
-    );
+    const owners = isDelegated(actor)
+      ? undefined
+      : await this.members.describeMembers(
+          actor,
+          rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])),
+        );
     return rows.map((row) => ({
       id: row.id,
       firstName: row.firstName,
@@ -794,7 +814,7 @@ export class Leads {
       status: row.status,
       disqualificationReason: row.disqualificationReason,
       ownerMembershipId: row.ownerMembershipId,
-      ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
+      ownerName: row.ownerMembershipId && owners ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
       convertedAt: row.convertedAt ? row.convertedAt.toISOString() : null,
       convertedContactId: row.convertedContactId,
       convertedCompanyId: row.convertedCompanyId,

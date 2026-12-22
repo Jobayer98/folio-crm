@@ -20,11 +20,12 @@ import { AcquisitionModule } from "./acquisition/module.js";
 import { CustomizationModule } from "./customization/module.js";
 import { DataTransferModule } from "./data-transfer/module.js";
 import { NotificationsModule } from "./notifications/module.js";
+import { PublicApiModule } from "./public-api/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, observeRequests } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, CommunicationModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule],
 })
 export class ApiModule {}
 

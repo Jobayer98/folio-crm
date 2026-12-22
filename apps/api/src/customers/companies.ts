@@ -28,7 +28,7 @@ import {
   type Transaction,
 } from "../platform/public.js";
 import { filterLimits } from "@folio/contracts/analytics";
-import { MemberDirectory, can, recordScope, recordShareEnded, workspaceSettings, type ActorContext, type Permission, type RecordScope } from "../tenancy/public.js";
+import { MemberDirectory, auditActorOf, can, isDelegated, principalScope, recordScope, recordShareEnded, workspaceSettings, type ActorContext, type Caller, type Permission, type RecordScope } from "../tenancy/public.js";
 import { companyQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import { chooseOwner, currentCaller, forbidden, member, prefixPattern, storedPhone } from "./records.js";
@@ -50,6 +50,7 @@ export interface CompanyView {
   /** The record's tags (BR-CFG-009). */
   tagIds: string[];
   ownerMembershipId: string | null;
+  /** Null without an owner, and for a delegated principal, which may not read members. */
   ownerName: string | null;
   archivedAt: string | null;
   /** The record this one was merged into (BR-CUS-025). */
@@ -136,7 +137,7 @@ export class Companies {
     @Inject(SavedViews) private readonly savedViews: SavedViews,
   ) {}
 
-  async list(actor: ActorContext, query: ListCompaniesQuery) {
+  async list(actor: Caller, query: ListCompaniesQuery) {
     const limit = query.limit ?? DEFAULT_PAGE;
     const sort = query.sort ?? "name";
     const direction = query.direction ?? "asc";
@@ -148,7 +149,7 @@ export class Companies {
         )
       : undefined;
     const { rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await recordScope(tx, actor, "companies.read");
+      const scope = await principalScope(tx, actor, "companies.read");
       // Unassigned companies are visible to Owner and Admin only; for others the filter matches nothing.
       if (query.owner === "unassigned" && !scope.all) return { rows: [], total: 0 };
       const key = sortColumn[sort];
@@ -285,9 +286,9 @@ export class Companies {
     return rows;
   }
 
-  async get(actor: ActorContext, companyId: string) {
+  async get(actor: Caller, companyId: string) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await recordScope(tx, actor, "companies.read");
+      const scope = await principalScope(tx, actor, "companies.read");
       const [found] = (await tx
         .select(columns)
         .from(companies)
@@ -298,7 +299,7 @@ export class Companies {
     return { data: (await this.views(actor, [row]))[0] };
   }
 
-  async create(actor: ActorContext, input: CreateCompanyInput) {
+  async create(actor: Caller, input: CreateCompanyInput) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, (tx) => this.createIn(tx, actor, input));
     return { data: (await this.views(actor, [row]))[0] };
   }
@@ -307,7 +308,7 @@ export class Companies {
    * `createCompany`'s rules and audit in the caller's transaction, which must carry the workspace's context. An import
    * passes its job ID, kept on the company and in the audit entry (Data transfer BR-DAT-009).
    */
-  async createIn(tx: Transaction, actor: ActorContext, input: CreateCompanyInput, importJobId?: string): Promise<CompanyRow> {
+  async createIn(tx: Transaction, actor: Caller, input: CreateCompanyInput, importJobId?: string): Promise<CompanyRow> {
     const caller = await currentCaller(tx, actor);
     // BR-CFG-013: a stage from the workspace's list, active for a new value.
     await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
@@ -319,7 +320,7 @@ export class Companies {
     const owner = await chooseOwner(
       tx,
       caller,
-      input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
+      input.ownerMembershipId === undefined ? (isDelegated(caller) ? null : caller.membershipId) : input.ownerMembershipId,
       false,
       "company",
     );
@@ -350,11 +351,11 @@ export class Companies {
     if (custom.changed.length) changes.customFields = custom.changed;
     if (newTags.length) changes.tagIds = newTags;
     if (importJobId) changes.importJobId = importJobId;
-    await append(tx, member(caller), { action: "company.created", entityType: "company", entityId: created.id, changes });
+    await append(tx, auditActorOf(caller), { action: "company.created", entityType: "company", entityId: created.id, changes });
     return created;
   }
 
-  async update(actor: ActorContext, companyId: string, input: UpdateCompanyInput) {
+  async update(actor: Caller, companyId: string, input: UpdateCompanyInput) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await currentCaller(tx, actor);
       const current = await this.lockVisible(tx, caller, companyId);
@@ -387,7 +388,7 @@ export class Companies {
       }
       let owner: string | null | undefined;
       if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {
-        if (!(await recordScope(tx, caller, "companies.reassign")).allows(current.ownerMembershipId)) throw forbidden();
+        if (!(await principalScope(tx, caller, "companies.reassign")).allows(current.ownerMembershipId)) throw forbidden();
         owner = await chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null, "company");
       }
       // BR-CFG-009: the record's new set of tags; ones it has may stay even if archived since.
@@ -422,12 +423,12 @@ export class Companies {
         }
         if (customChanged.length) changes.customFields = customChanged;
         if (tagIds !== undefined) changes.tagIds = { old: current.tagIds, new: tagIds };
-        await append(tx, member(caller), { action: "company.updated", entityType: "company", entityId: current.id, changes });
+        await append(tx, auditActorOf(caller), { action: "company.updated", entityType: "company", entityId: current.id, changes });
       }
       if (owner !== undefined) {
         // BR-TEN-037: a share ends when the record changes owner.
         if (owner !== current.ownerMembershipId) await recordShareEnded(tx, caller.workspaceId, "COMPANY", [current.id]);
-        await append(tx, member(caller), {
+        await append(tx, auditActorOf(caller), {
           action: "company.reassigned",
           entityType: "company",
           entityId: current.id,
@@ -538,8 +539,8 @@ export class Companies {
   }
 
   /** Locks a company the caller may see (and so edit, archive within role rights), or 404. */
-  private async lockVisible(tx: Transaction, caller: ActorContext, companyId: string, permission: Permission = "companies.update"): Promise<CompanyRow> {
-    const scope = await recordScope(tx, caller, permission);
+  private async lockVisible(tx: Transaction, caller: Caller, companyId: string, permission: Permission = "companies.update"): Promise<CompanyRow> {
+    const scope = await principalScope(tx, caller, permission);
     const [row] = (await tx
       .select(columns)
       .from(companies)
@@ -547,7 +548,7 @@ export class Companies {
       .for("update")) as CompanyRow[];
     if (!row) {
       // BR-TEN-037: a company the caller can open (a share, say) but this permission does not reach is refused, not hidden.
-      const readable = await recordScope(tx, caller, "companies.read");
+      const readable = await principalScope(tx, caller, "companies.read");
       const [seen] = await tx
         .select({ id: companies.id })
         .from(companies)
@@ -557,12 +558,14 @@ export class Companies {
     return row;
   }
 
-  private async views(actor: ActorContext, rows: CompanyRow[]): Promise<CompanyView[]> {
+  private async views(actor: Caller, rows: CompanyRow[]): Promise<CompanyView[]> {
     const fieldSet = rows.length ? await this.database.run({ workspaceId: actor.workspaceId }, (tx) => customFieldSet(tx, actor.workspaceId, "COMPANY")) : null;
-    const owners = await this.members.describeMembers(
-      actor,
-      rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])),
-    );
+    const owners = isDelegated(actor)
+      ? undefined
+      : await this.members.describeMembers(
+          actor,
+          rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])),
+        );
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
@@ -575,7 +578,7 @@ export class Companies {
       customFields: fieldSet ? readCustomValues(fieldSet, row.customValues) : {},
       tagIds: row.tagIds,
       ownerMembershipId: row.ownerMembershipId,
-      ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
+      ownerName: row.ownerMembershipId && owners ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
       archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
       mergedIntoId: row.mergedIntoId,
       version: row.version,

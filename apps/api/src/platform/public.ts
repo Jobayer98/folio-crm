@@ -30,6 +30,7 @@ export {
   MAX_PUBLIC_BODY,
   PublicEndpoint,
   PublicTargets,
+  readCapped,
   type PublicEndpointOptions,
   type PublicRequest,
   type PublicTarget,

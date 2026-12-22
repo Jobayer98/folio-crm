@@ -27,6 +27,13 @@ export interface DelegatedPrincipal {
  */
 export type Principal = ({ kind: "MEMBER" } & ActorContext) | DelegatedPrincipal;
 
+/**
+ * Who calls a command that members and delegated principals share: a member as the pipeline read them, or a principal
+ * that `PrincipalResolvers.reconfirm` returned in the same unit of work. The command does not re-read a principal.
+ */
+export type Caller = ActorContext | DelegatedPrincipal;
+export const isDelegated = (caller: Caller): caller is DelegatedPrincipal => "ceiling" in caller;
+
 /** As a principal, for a command that accepts either. */
 export const memberPrincipal = (actor: ActorContext): Principal => ({ kind: "MEMBER", ...actor });
 
@@ -44,8 +51,8 @@ export const delegablePermissions: ReadonlySet<Permission> = new Set<Permission>
 ]);
 
 /** Members by the role matrix; integrations and rules only within their ceiling, and only for delegable permissions. */
-export function principalCan(principal: Principal, permission: Permission): boolean {
-  if (principal.kind === "MEMBER") return can(principal, permission);
+export function principalCan(principal: Caller, permission: Permission): boolean {
+  if (!isDelegated(principal)) return can(principal, permission);
   return principal.ceiling.has(permission) && delegablePermissions.has(permission);
 }
 
@@ -71,22 +78,22 @@ export function assertGrantableCeiling(creator: ActorContext, ceiling: Iterable<
  * Members: what `permission` reaches for them. Integrations and rules: everything, or nothing they did not create in
  * this command; never more than their ceiling.
  */
-export async function principalScope(tx: Transaction, principal: Principal, permission: Permission): Promise<RecordScope> {
-  if (principal.kind === "MEMBER") return recordScope(tx, principal, permission);
+export async function principalScope(tx: Transaction, principal: Caller, permission: Permission): Promise<RecordScope> {
+  if (!isDelegated(principal)) return recordScope(tx, principal, permission);
   if (!principalCan(principal, permission)) return RecordScope.of([]);
   return RecordScope.of(principal.visibility === "WORKSPACE" ? null : []);
 }
 
 /** The audit actor for a principal. */
-export function auditActorOf(principal: Principal) {
-  return principal.kind === "MEMBER"
+export function auditActorOf(principal: Caller) {
+  return !isDelegated(principal)
     ? ({ type: "MEMBER", workspaceId: principal.workspaceId, membershipId: principal.membershipId } as const)
     : ({ type: principal.kind, workspaceId: principal.workspaceId, id: principal.id, label: principal.label } as const);
 }
 
 /** The event envelope's actor fields for a principal. */
-export function eventActorOf(principal: Principal) {
-  return principal.kind === "MEMBER"
+export function eventActorOf(principal: Caller) {
+  return !isDelegated(principal)
     ? { actorMembershipId: principal.membershipId }
     : { actorMembershipId: null, actor: { kind: principal.kind, id: principal.id } };
 }

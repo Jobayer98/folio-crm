@@ -32,7 +32,7 @@ import {
   type Transaction,
 } from "../platform/public.js";
 import { filterLimits } from "@folio/contracts/analytics";
-import { MemberDirectory, can, recordScope, recordShareEnded, workspaceSettings, type ActorContext, type RecordScope } from "../tenancy/public.js";
+import { MemberDirectory, auditActorOf, can, isDelegated, principalScope, recordScope, recordShareEnded, workspaceSettings, type ActorContext, type Caller, type RecordScope } from "../tenancy/public.js";
 import { contactQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import {
@@ -65,6 +65,7 @@ export interface ContactView {
   companyArchived: boolean;
   companyRestricted: boolean;
   ownerMembershipId: string | null;
+  /** Null without an owner, and for a delegated principal, which may not read members. */
   ownerName: string | null;
   archivedAt: string | null;
   /** The record this one was merged into (BR-CUS-025). */
@@ -182,7 +183,7 @@ export class Contacts {
     @Inject(SavedViews) private readonly savedViews: SavedViews,
   ) {}
 
-  async list(actor: ActorContext, query: ListContactsQuery) {
+  async list(actor: Caller, query: ListContactsQuery) {
     const limit = query.limit ?? DEFAULT_PAGE;
     const sort = query.sort ?? "name";
     const direction = query.direction ?? "asc";
@@ -195,7 +196,7 @@ export class Contacts {
       : undefined;
     const { rows, total, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const none = { rows: [] as Array<ContactRow & { position: string }>, total: 0, links: new Map<string, CompanyLink>() };
-      const scope = await recordScope(tx, actor, "contacts.read");
+      const scope = await principalScope(tx, actor, "contacts.read");
       // Unassigned contacts are visible to Owner and Admin only; for others the filter matches nothing.
       if (query.owner === "unassigned" && !scope.all) return none;
       // Filtering by a company the viewer cannot see shows nothing, so the filter never confirms a hidden company.
@@ -347,9 +348,9 @@ export class Contacts {
     });
   }
 
-  async get(actor: ActorContext, contactId: string) {
+  async get(actor: Caller, contactId: string) {
     const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const scope = await recordScope(tx, actor, "contacts.read");
+      const scope = await principalScope(tx, actor, "contacts.read");
       const [found] = (await tx
         .select(columns)
         .from(contacts)
@@ -360,7 +361,7 @@ export class Contacts {
     return { data: (await this.views(actor, [row], links))[0] };
   }
 
-  async create(actor: ActorContext, input: CreateContactInput) {
+  async create(actor: Caller, input: CreateContactInput) {
     const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const created = await this.createIn(tx, actor, input);
       return { row: created, links: await this.companyLinks(tx, await currentCaller(tx, actor), [created.companyId]) };
@@ -372,7 +373,7 @@ export class Contacts {
    * `createContact`'s rules and audit in the caller's transaction, which must carry the workspace's context. An import
    * passes its job ID, kept on the contact and in the audit entry (Data transfer BR-DAT-009).
    */
-  async createIn(tx: Transaction, actor: ActorContext, input: CreateContactInput, importJobId?: string): Promise<ContactRow> {
+  async createIn(tx: Transaction, actor: Caller, input: CreateContactInput, importJobId?: string): Promise<ContactRow> {
     const caller = await currentCaller(tx, actor);
     // BR-CFG-013: a stage from the workspace's list, active for a new value.
     await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
@@ -384,7 +385,7 @@ export class Contacts {
     const owner = await chooseOwner(
       tx,
       caller,
-      input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId,
+      input.ownerMembershipId === undefined ? (isDelegated(caller) ? null : caller.membershipId) : input.ownerMembershipId,
       false,
       "contact",
     );
@@ -417,14 +418,14 @@ export class Contacts {
     if (custom.changed.length) changes.customFields = custom.changed;
     if (newTags.length) changes.tagIds = newTags;
     if (importJobId) changes.importJobId = importJobId;
-    await append(tx, member(caller), { action: "contact.created", entityType: "contact", entityId: created.id, changes });
+    await append(tx, auditActorOf(caller), { action: "contact.created", entityType: "contact", entityId: created.id, changes });
     return created;
   }
 
-  async update(actor: ActorContext, contactId: string, input: UpdateContactInput) {
+  async update(actor: Caller, contactId: string, input: UpdateContactInput) {
     const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await currentCaller(tx, actor);
-      const current = await this.lockVisible(tx, caller, await recordScope(tx, caller, "contacts.update"), contactId);
+      const current = await this.lockVisible(tx, caller, await principalScope(tx, caller, "contacts.update"), contactId);
       if (current.version !== input.expectedVersion) throw versionConflict();
 
       const next: Partial<Pick<typeof contacts.$inferInsert, EditableField>> = {};
@@ -467,7 +468,7 @@ export class Contacts {
       }
       let owner: string | null | undefined;
       if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {
-        if (!(await recordScope(tx, caller, "contacts.reassign")).allows(current.ownerMembershipId)) throw forbidden();
+        if (!(await principalScope(tx, caller, "contacts.reassign")).allows(current.ownerMembershipId)) throw forbidden();
         owner = await chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null, "contact");
       }
       // BR-CFG-009: the record's new set of tags; ones it has may stay even if archived since.
@@ -504,12 +505,12 @@ export class Contacts {
         for (const field of fields) changes[field] = { old: current[field], new: updated[field] };
         if (customChanged.length) changes.customFields = customChanged;
         if (tagIds !== undefined) changes.tagIds = { old: current.tagIds, new: tagIds };
-        await append(tx, member(caller), { action: "contact.updated", entityType: "contact", entityId: current.id, changes });
+        await append(tx, auditActorOf(caller), { action: "contact.updated", entityType: "contact", entityId: current.id, changes });
       }
       if (owner !== undefined) {
         // BR-TEN-037: a share ends when the record changes owner.
         if (owner !== current.ownerMembershipId) await recordShareEnded(tx, caller.workspaceId, "CONTACT", [current.id]);
-        await append(tx, member(caller), {
+        await append(tx, auditActorOf(caller), {
           action: "contact.reassigned",
           entityType: "contact",
           entityId: current.id,
@@ -619,7 +620,7 @@ export class Contacts {
   }
 
   /** Locks a contact the caller may see (and so edit, archive within role rights), or 404. */
-  private async lockVisible(tx: Transaction, caller: ActorContext, scope: RecordScope, contactId: string) {
+  private async lockVisible(tx: Transaction, caller: Caller, scope: RecordScope, contactId: string) {
     const [row] = (await tx
       .select(columns)
       .from(contacts)
@@ -627,7 +628,7 @@ export class Contacts {
       .for("update")) as ContactRow[];
     if (!row) {
       // BR-TEN-037: a contact the caller can open (a share, say) but this permission does not reach is refused, not hidden.
-      const readable = await recordScope(tx, caller, "contacts.read");
+      const readable = await principalScope(tx, caller, "contacts.read");
       const [seen] = await tx
         .select({ id: contacts.id })
         .from(contacts)
@@ -641,9 +642,9 @@ export class Contacts {
    * A company a contact may be linked to: in this workspace, visible to the caller (404 otherwise) and active (409).
    * The share lock holds off a concurrent archive until this unit commits.
    */
-  private async lockLinkable(tx: Transaction, caller: ActorContext, companyId: string) {
+  private async lockLinkable(tx: Transaction, caller: Caller, companyId: string) {
     const workspaceId = caller.workspaceId;
-    const scope = await recordScope(tx, caller, "companies.read");
+    const scope = await principalScope(tx, caller, "companies.read");
     const [company] = await tx
       .select({ archivedAt: companies.archivedAt })
       .from(companies)
@@ -654,12 +655,12 @@ export class Contacts {
   }
 
   /** Names and archive state of the linked companies the viewer can see; hidden ones are left out (BR-CUS-020). */
-  private async companyLinks(tx: Transaction, viewer: ActorContext, ids: Array<string | null>) {
+  private async companyLinks(tx: Transaction, viewer: Caller, ids: Array<string | null>) {
     const workspaceId = viewer.workspaceId;
     const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
     const links = new Map<string, CompanyLink>();
     if (!wanted.length) return links;
-    const scope = await recordScope(tx, viewer, "companies.read");
+    const scope = await principalScope(tx, viewer, "companies.read");
     const rows = await tx
       .select({ id: companies.id, name: companies.name, archivedAt: companies.archivedAt })
       .from(companies)
@@ -668,12 +669,14 @@ export class Contacts {
     return links;
   }
 
-  private async views(actor: ActorContext, rows: ContactRow[], links: Map<string, CompanyLink>): Promise<ContactView[]> {
+  private async views(actor: Caller, rows: ContactRow[], links: Map<string, CompanyLink>): Promise<ContactView[]> {
     const fieldSet = rows.length ? await this.database.run({ workspaceId: actor.workspaceId }, (tx) => customFieldSet(tx, actor.workspaceId, "CONTACT")) : null;
-    const owners = await this.members.describeMembers(
-      actor,
-      rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])),
-    );
+    const owners = isDelegated(actor)
+      ? undefined
+      : await this.members.describeMembers(
+          actor,
+          rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])),
+        );
     return rows.map((row) => {
       const link = row.companyId ? links.get(row.companyId) : undefined;
       return {
@@ -691,7 +694,7 @@ export class Contacts {
         companyArchived: link ? link.archived : false,
         companyRestricted: Boolean(row.companyId && !link),
         ownerMembershipId: row.ownerMembershipId,
-        ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
+        ownerName: row.ownerMembershipId && owners ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
         archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
         mergedIntoId: row.mergedIntoId,
         version: row.version,

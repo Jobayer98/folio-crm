@@ -6,7 +6,7 @@ import type { Transaction } from "./database.js";
 
 export type IdempotencyScope =
   | { kind: "USER"; id: string }
-  | { kind: "MEMBERSHIP"; id: string; workspaceId: string };
+  | { kind: "MEMBERSHIP" | "API_KEY"; id: string; workspaceId: string };
 
 export interface IdempotentResult<T> {
   status: number;
@@ -66,7 +66,7 @@ export async function idempotent<T>(
   }
   const result = await command();
   await tx.insert(idempotencyKeys).values({
-    workspaceId: scope.kind === "MEMBERSHIP" ? scope.workspaceId : null,
+    workspaceId: scope.kind === "USER" ? null : scope.workspaceId,
     scopeKind: scope.kind,
     scopeId: scope.id,
     operation,

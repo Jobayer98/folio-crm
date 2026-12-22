@@ -16,18 +16,18 @@ export const origin = "http://127.0.0.1:3000";
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const fakeHash = "$argon2id$v=19$m=65536,t=2,p=1$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaA";
 
-function resolve(node) {
-  if (Array.isArray(node)) return node.map(resolve);
+function resolve(node, document) {
+  if (Array.isArray(node)) return node.map((entry) => resolve(entry, document));
   if (!node || typeof node !== "object") return node;
-  if (node.$ref) return resolve(node.$ref.slice(2).split("/").reduce((value, key) => value[key], bundle));
-  return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, resolve(value)]));
+  if (node.$ref) return resolve(node.$ref.slice(2).split("/").reduce((value, key) => value[key], document), document);
+  return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, resolve(value, document)]));
 }
 const validators = new Map();
-/** Validates a response against the bundled contract for its documented operation and status. */
-export function validateResponse(method, template, status, body) {
+/** Validates a response against the bundled contract, or another one, for its documented operation and status. */
+export function validateResponse(method, template, status, body, document = bundle) {
   const id = `${method} ${template}`;
   if (!validators.has(id)) {
-    const op = resolve(bundle.paths[template][method.toLowerCase()]);
+    const op = resolve(document.paths[template][method.toLowerCase()], document);
     validators.set(id, { op, validator: new responseValidation.default(op) });
   }
   const { op, validator } = validators.get(id);

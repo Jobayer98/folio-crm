@@ -22,6 +22,6 @@ import { Merges } from "./merges.js";
   // The merge routes come first, so `/contacts/merge` is never read as a contact ID.
   controllers: [ContactMergeController, CompanyMergeController, MergesController, CompaniesController, ContactsController],
   providers: [Companies, Contacts, CustomerQueries, CustomerTagUsage, CustomerListViews, CustomerImport, CustomerExport, CustomerReassign, CustomerShares, Merges, CustomerMergeParticipants],
-  exports: [CustomerQueries],
+  exports: [CustomerQueries, Companies, Contacts],
 })
 export class CustomersModule {}

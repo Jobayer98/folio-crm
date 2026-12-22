@@ -166,6 +166,11 @@ export function readApiRateLimit(env: Environment) {
   return integer(env, "API_RATE_LIMIT_PER_MINUTE", 100_000, 300);
 }
 
+/** Requests one API key may make per minute on the public API, before 429. */
+export function readPublicApiRateLimit(env: Environment) {
+  return integer(env, "PUBLIC_API_RATE_LIMIT_PER_MINUTE", 100_000, 600);
+}
+
 /**
  * Days between an Owner's erasure request and the start of erasure. The default is provisional
  * until the owner sets the waiting period.

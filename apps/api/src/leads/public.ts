@@ -17,6 +17,6 @@ export { LeadInputInvalid, LeadPermissionMissing, createFromIntegration, duplica
 // leads a member can see, and creates a lead from a conversation through `Leads.createIn`, as that member.
 export { findActiveLeadIdsByEmail } from "./integration.js";
 export { mergeValues, visibleLeadIds } from "./references.js";
-export { Leads } from "./leads.js";
+export { Leads, type LeadView } from "./leads.js";
 export { CreateLeadInput } from "./types.js";
 export { leadAssignedEvent, type LeadAssignedPayloadV1 } from "./events.js";
