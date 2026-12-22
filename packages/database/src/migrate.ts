@@ -9,12 +9,14 @@ async function main() {
     ...readDatabaseEnv(process.env, "migration"),
     connectionTimeoutMillis: 5000,
     statement_timeout: 60000,
-    lock_timeout: 5000,
   });
   await client.connect();
   try {
-    // Serialize migration runners on this database until the connection closes.
+    // Serialize migration runners on this database until the connection closes. Another runner may hold the lock for
+    // its whole run, so only the statement timeout bounds this wait.
     await client.query("SELECT pg_advisory_lock(187411, 1)");
+    // Migration statements give up quickly rather than queue behind live traffic.
+    await client.query("SET lock_timeout = '5s'");
     await migrate(drizzle(client), {
       migrationsFolder: fileURLToPath(new URL("../migrations/", import.meta.url)),
     });
