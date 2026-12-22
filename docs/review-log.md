@@ -4204,3 +4204,67 @@ Manual test steps:
 4. All imports. Expected: the job, Completed, its counts.
 
 Security: imported records pass the owners' own validation, policy and audit. Batches run under the importer's actor and stop if the importer leaves. Duplicate IDs are shown only when visible. System jobs use narrow RLS policies keyed on their name. The issues file escapes formula cells, and staged personal data is purged after seven days.
+
+### 2026-12-22 · M15-C03 CSV export: participants, streaming and stored files, download, expiry; export dialog; erasure · DONE (D84, D150, D151)
+
+Summary: Owners, Admins and Managers export a lead, contact, company or deal list as CSV, with the list's filter or view and the columns they choose. Up to 5,000 rows download at once. Larger lists are prepared in the background, kept for 7 days and downloadable only by their creator. Every export is audited (REQ-DAT-008 to REQ-DAT-011; AC-DAT-012–016, 019, 020). M15 is done.
+- **API.** `createExport` (200 `text/csv` or 202 job), `listExports`, `downloadExport`.
+- **Owners.** Leads, Contacts, Companies and Deals register `export` participants. Their list queries share one plan, so the export is the list's exact query inside the visibility scope.
+- **Worker.** Job `data-transfer.export` writes the file to the Blob store, then emits `data-transfer.export-ready`. Purge `data-transfer.export-files`. `data-transfer.import-finished` is now emitted with each completed import.
+- **Web.** An Export button and dialog on the four lists: the count, columns preselected from the list, move up or down by keyboard, an immediate download or "we're preparing the file". A `/w/{ws}/exports` page with downloads. Page header actions wrap at 320 px.
+
+Migration: `0048_exports.sql` adds `export_jobs` with composite keys, checks, RLS, no DELETE for the app role, and purge policies for system job `purge-expired`. It widens the `outbox_events_type` check to accept a hyphenated context; existing rows all match. It only adds or widens.
+
+Configuration: `EXPORT_MAX_ROWS` (100,000), `EXPORT_PER_HOUR` (10) and `EXPORT_RETENTION_DAYS` (7), all `[OPEN]` defaults.
+
+Decisions: D164.
+
+Files:
+- Database: `packages/database/src/schema/{data-transfer,platform}.ts`, the migration, journal and snapshot, `tests/foundation.test.mjs` (count 49, `export_jobs`).
+- Config and contracts: `packages/config/src/env.ts`, `packages/contracts/src/data-transfer.ts`.
+- API contract: `docs/openapi/modules/data-transfer/{paths,schemas}.yaml`, `openapi.yaml`, `shared/parameters.yaml` (`ExportId`). Generated files regenerated.
+- API: `platform/{exports (new),public}.ts`; `{leads/leads,customers/companies,customers/contacts,sales/deals}.ts` (shared plan, `exportPage`); `{leads,customers,sales}/export.ts` (new) and `module.ts`; `data-transfer/{exports,export-format (new),controller,types,module,erasure,process}.ts`; `app.ts`.
+- Web: `features/data-transfer/{api,queries,labels,public}.ts`, `export-dialog.tsx` and `exports-list.tsx` (new), `app/w/[workspaceId]/exports/{page,loading}.tsx` (new), the four lists, `features/tenancy/{api,public}.ts` (`requestResponse`), `features/analytics/public.ts`, `components/shared/page-header.tsx`.
+- Docs: data-transfer spec (§F, §G, BR-DAT-012), deployment (export variables), event catalogue.
+- Tests: new `data-transfer-export.test.mjs` (TC-DAT-004, TC-DAT-005 export part), `data-transfer-export-browser.test.mjs` (TC-DAT-006 export part); `data-transfer-csv.test.mjs` adds export cells (TC-DAT-001). Nothing removed.
+
+Checks (baseline 0dbc023):
+- Contract: `pnpm api:check` exit 0, bundle reproduced. `pnpm api:diff HEAD`: no breaking changes.
+- Static: `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check` (5/5), `pnpm docs:check` exit 0. `pnpm --filter @folio/web build` exit 0.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| data-transfer-export, -export-browser, -csv | 10/10, 7/7, 16/16 |
+| data-transfer-commit, -imports, -import-browser | 13, 13, 11 (all pass) |
+| leads, contacts, companies, deals, deal-moves, query, customization-views | 18, 16, 15, 20, 20, 15, 11 (all pass) |
+| leads-, contacts-, companies-, deals-browser | 1 each (all pass; leads and contacts failed at 320 px before the header fix) |
+| foundation | 4/4 |
+| security | the new operations pass the sweep; `updateOption` still answers 404 where 400 is expected, as at M15-C01 |
+
+Tests cover:
+- Streaming: BOM, labels, owner names, status labels, Dhaka offsets, a neutralized formula, the file name, the READY record without a file, and an audit entry without cells.
+- Scope: a Manager's team, a Manager without a team, a Rep refused, filter and search.
+- Refusals: an unknown, duplicate, empty or 51st column; an unknown entity; an extra field; a bad filter; another workspace; no session; a foreign Origin.
+- Contacts name only visible companies. Deals export an amount with a Currency column, pipeline, stage and state.
+- Stored export: 5,004 rows give 202, then the file, `export-ready` and the list. The creator downloads with an audit entry; an Admin or Manager gets 404, a Rep 403, another workspace 404.
+- Limits: the row limit and the hourly limit (429 with Retry-After) for one member only.
+- Expiry: 404, then the purge deletes the file and marks the job EXPIRED. A stuck job becomes FAILED. An exporter who lost the permission fails the job.
+- RLS and no DELETE. Erasure deletes files and rows.
+- Cells: every formula lead character, quoting, offsets across clock changes, names, hidden references, many values, currency once.
+- Browser: no Export for a Rep. The count and preselected columns; ticking and moving by keyboard; the download's name, order and neutralized cell; the toast. A 429 shown in the dialog; no columns refused. A 5,001-row list prepared, then Preparing, Ready and download on the exports page. 390 px. The empty exports page.
+
+Seen in screenshots: the dialog at 1440 and 390 px, the exports page at 1440 px.
+
+Not verified:
+- The worker process running the export through Redis end to end. Tests call the job handler in the API process.
+- A real S3-style blob store. Only the local-disk adapter exists (Platform §14).
+- Exports from the deals list in the browser (covered by the API test).
+
+Manual test steps:
+1. Leads → Export. Expected: "Export leads", the count, the list's columns ticked.
+2. Untick Status and move Email up → Download CSV. Expected: a `leads-<date>.csv` download with those columns in that order; a toast.
+3. On a list over 5,000 rows → Export → Prepare file. Expected: "We're preparing the file"; Go to exports shows Preparing, then Ready with Download.
+4. As another member, open the file URL. Expected: 404.
+
+Security: rows come only from the owner's list query as the member; columns only from the list's published fields. Stored files have no bearer link and are downloadable only by their creator, with an audit entry. Expiry and the purge remove files; erasure deletes them. Formula neutralization covers every cell, labels included. The hourly limit protects against bulk extraction.

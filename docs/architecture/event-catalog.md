@@ -99,7 +99,7 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | EVT-engagement.task-completed.v1 | ENG | AUT | `taskId`, target | M20 (D135) |
 | EVT-tenancy.membership-deactivated.v1 | TEN | INT (personal connections), COM (personal accounts), AUT (rule authors) | `membershipId` | M18 (D133) |
 | EVT-tenancy.membership-role-changed.v1 | TEN | AUT (rule authors) | `membershipId`, from, to | M20 (D135) |
-| EVT-data-transfer.import-finished.v1, EVT-data-transfer.export-ready.v1 | DAT | NTF | Job ID, creator, counts | M17 (D132; DAT emits from M15 once NTF exists) |
+| EVT-data-transfer.import-finished.v1, EVT-data-transfer.export-ready.v1 | DAT | NTF | `importJobId`, `entity`, `createdByMembershipId`, created, duplicate and error counts; `exportId`, `createdByMembershipId`, `rowCount` | Emitted from M15 (D164); consumed from M17 (D132) |
 | EVT-integrations.connection-attention.v1 | INT | NTF | `connectionId`, `status` | M17 (D132) |
 | EVT-acquisition.lead-captured.v1 | ACQ | AUT | `submissionId`, `leadId`, `sourceId` | M20 (D135) |
 | EVT-communication.message-received.v1 | COM | NTF, AUT | `conversationId`, `messageId`, `inboxId`, `matched` | M18 (D133) |

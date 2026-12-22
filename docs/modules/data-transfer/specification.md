@@ -64,7 +64,7 @@ Authoritative for (once accepted): `REQ-DAT-*`, `BR-DAT-*`, MOD-DAT tables and o
 | BR-DAT-009 | **Commit.** Batches of 200 rows, each in one unit of work as the importing member (B1), calling the owner's `createRow`; each row's result (`CREATED` with the record ID, or `ERROR`) is written in the same unit of work. `(job, row_no)` is unique and a row with a target ID is never processed again, so a restart resumes exactly. A deactivated importer stops the job as `FAILED` with `IMPORTER_INACTIVE` |
 | BR-DAT-010 | **Staged data.** Staged cells are kept until the job ends; 7 days after `COMPLETED` or `CANCELLED` they are deleted and only counts, codes and record IDs remain (D130; with the inbound-payload retention recommendation, readiness checklist row 18). The error report is available while the cells exist |
 | BR-DAT-011 | **Export scope.** The rows are the list's compiled query (filter or view AND the mandatory workspace and visibility conditions), the columns only descriptors the member may see, at most 50. The export of a deal list uses the deal descriptors; amounts are plain decimals with a currency column |
-| BR-DAT-012 | **Export size.** Up to 5,000 rows stream in the response. Larger exports run as a job and are stored for 7 days (proposed), then deleted. The maximum rows per export and the number of exports per member per hour are `[OPEN]` (proposed 100,000 and 10) |
+| BR-DAT-012 | **Export size.** Up to 5,000 rows stream in the response. Larger exports run as a job and are stored for 7 days (proposed), then deleted. The maximum rows per export and the number of exports per member per hour are `[OPEN]` (proposed 100,000 and 10); all three ship as configuration with the proposed defaults (`EXPORT_MAX_ROWS`, `EXPORT_PER_HOUR`, `EXPORT_RETENTION_DAYS`; D164) |
 | BR-DAT-013 | **Formula neutralization.** Every exported cell beginning with `=`, `+`, `-`, `@`, a tab or a carriage return is prefixed with a single quote. Output is UTF-8 with a byte-order mark, comma-delimited, quoted per RFC 4180, dates as ISO 8601 in the workspace time zone |
 | BR-DAT-014 | **Download** of a stored export is an authorized API call by its creator only, rechecking `data.export` and active membership; there is no bearer link. Expired or deleted files return 404 |
 | BR-DAT-015 | **Permissions** (Tenancy matrix, none delegable): `data.import` (Owner, Admin, Manager; a Manager imports records owned by themself or their team), `data.export` (Owner, Admin, Manager) (D130) |
@@ -106,7 +106,7 @@ All tables: `workspace_id`, composite tenant keys, RLS on `app.workspace_id`, mi
 
 Index `(workspace_id, job_id, verdict)`.
 
-**`export_jobs`**: `id`, `workspace_id`, `entity`, `filter` (jsonb), `columns` (jsonb), `status` (`RUNNING`, `READY`, `FAILED`, `EXPIRED`), `row_count`, `blob_key` (B3 key, built by Platform), `byte_size`, `created_by_membership_id`, `created_at`, `finished_at`, `expires_at`. Streamed exports are recorded with status `READY` and no `blob_key`.
+**`export_jobs`**: `id`, `workspace_id`, `entity`, `query` (jsonb: filter, search, archived rule, sort, view), `columns` (jsonb), `status` (`RUNNING`, `READY`, `FAILED`, `EXPIRED`), `row_count`, `file_name`, `blob_key` (B3 key, built by Platform), `byte_size`, `failure_code` (`INTERRUPTED`, `EXPORTER_INACTIVE`), `created_by_membership_id`, `created_at`, `finished_at`, `expires_at`. Streamed exports are recorded with status `READY` and no `blob_key` (D164).
 
 Purger (B2 `purge`): export files by prefix, then `export_jobs`, `import_rows`, `import_jobs`. A daily job deletes expired export files and purges staged cells (BR-DAT-010, BR-DAT-012).
 
@@ -125,7 +125,7 @@ YAML in `docs/openapi/modules/data-transfer.yaml` at chore time.
 | `downloadImportIssues` | GET `…/{jobId}/issues.csv` | Creator or Owner/Admin | — | 200 CSV of rows not created, original cells plus reason | 404, 410 `CELLS_PURGED` |
 | `commitImport` | POST `…/{jobId}/commit` | Creator | `{expectedVersion}` | 202 `COMMITTING` | 409 |
 | `cancelImport` | POST `…/{jobId}/cancel` | Creator or Owner/Admin | `{expectedVersion}` | 200 | 409 |
-| `createExport` | POST `/{workspaceId}/exports` | `data.export` and the list's read permission | `{entity, viewId? \| filter?, columns, sort?}` | 200 `text/csv` stream (≤ 5,000 rows) or 202 job | 400 `FILTER_INVALID`, `COLUMN_NOT_ALLOWED`, 403, 429 |
+| `createExport` | POST `/{workspaceId}/exports` | `data.export` and the list's read permission | `{entity, viewId? \| filter?, columns, sort?}` | 200 `text/csv` stream (≤ 5,000 rows) or 202 job | 400 `INVALID_FILTER`, `COLUMN_NOT_ALLOWED`, `EXPORT_TOO_LARGE`, 403, 429 (D164) |
 | `listExports` | GET `/{workspaceId}/exports` | `data.export` | — | 200 own jobs | — |
 | `downloadExport` | GET `/{workspaceId}/exports/{exportId}/file` | Creator, `data.export` | — | 200 `text/csv`, `Content-Disposition: attachment` | 404 |
 

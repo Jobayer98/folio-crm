@@ -2725,3 +2725,20 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 8. **Result.** The result links to the record list without an import filter. No import-finished event is published yet.
 
 **Status.** Accepted.
+
+## D164 · CSV export: participants, streaming, stored files and limits · 2026-12-22
+
+**Context.** M15-C03 builds list exports (BR-DAT-011 to BR-DAT-014) and erasure of export files. The spec leaves the limits `[OPEN]` and some details open.
+
+**Choice** (agent, under D84 and D151).
+1. **Participants.** Platform kind `export`. Leads, Contacts, Companies and Deals register one each. Each list's query was split into a shared plan, so an export uses exactly the list's conditions: filter or saved view, search, archived rule and sort inside the workspace and visibility scope. Columns are the list's published fields (at most 50, unique); any other is 400 `COLUMN_NOT_ALLOWED`. A filter the owner refuses keeps the owners' existing code, 400 `INVALID_FILTER` (the spec said `FILTER_INVALID`).
+2. **Cells.** Member names instead of IDs. A company, pipeline or stage is named only when the member may see it, otherwise empty. Enum labels; several values joined with "; ". Instants in ISO 8601 with the workspace offset; dates as `YYYY-MM-DD`. One Currency column (the workspace currency) after the first amount. Labels count as cells, so formula neutralization applies to them too.
+3. **Streaming.** Up to 5,000 rows are written page by page (100 rows per unit of work) into the response. The job is recorded `READY` without a file and audited before the first byte. A failure after the headers can only cut the file short.
+4. **Stored files.** Past 5,000 rows a `RUNNING` job is queued (`data-transfer.export`). The worker writes the file to the Blob store without holding a unit of work, then sets `READY` with `expires_at`, and emits `data-transfer.export-ready`. A member who left or lost `data.export` fails it with `EXPORTER_INACTIVE`; any other failure with `INTERRUPTED`. The file is capped at 256 MiB as a technical limit.
+5. **Limits.** `EXPORT_MAX_ROWS` (100,000; past it 400 `EXPORT_TOO_LARGE`), `EXPORT_PER_HOUR` (10 per member, counted on valid requests; past it 429) and `EXPORT_RETENTION_DAYS` (7). All are `[OPEN]` defaults from the spec until the owner sets them.
+6. **Purge.** `data-transfer.export-files` deletes expired files and marks their jobs `EXPIRED`. Jobs still `RUNNING` after a day become `FAILED`. Files are deleted outside any transaction; not audited.
+7. **Download.** For the creator only, rechecking `data.export` and active membership. Audited `export.downloaded`. Everyone else, and a file that is expired or missing, gets 404.
+8. **Events.** The outbox type check now allows a hyphenated context (`data-transfer.*`), as the event catalogue already names it. `data-transfer.import-finished` is emitted with `import.committed`, replacing D163 item 8's "no event yet".
+9. **Web.** An Export dialog on the four lists: count, columns preselected from the list, keyboard move up and down instead of dragging. A `/w/{ws}/exports` page lists the member's exports with downloads. The page header's actions now wrap at 320 px.
+
+**Status.** Accepted.
