@@ -6,7 +6,7 @@ import { FormField } from "../../components/shared/form-field";
 import { SelectField } from "../../components/shared/select-field";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
-import { sourceOptions } from "../leads/public";
+import { usePickList } from "../customization/public";
 import { ApiFailure, failureReference, type Schema, useMembers, useWorkspaceId } from "../tenancy/public";
 import { acquisitionApi, type CaptureSourceDetail } from "./api";
 import { captureFailure } from "./labels";
@@ -53,6 +53,7 @@ export function SourceDialog({
   const [errors, setErrors] = useState<Errors>({});
   const [key, setKey] = useState(() => crypto.randomUUID());
   const owners = useOwnerOptions(workspaceId, source?.defaultOwner);
+  const leadSources = usePickList(workspaceId, "LEAD_SOURCE");
   const save = useCaptureCommand(workspaceId, (command: Command) =>
     "update" in command
       ? acquisitionApi.update(workspaceId, source?.id ?? "", command.update)
@@ -151,7 +152,7 @@ export function SourceDialog({
             required
             value={form.leadSource}
             emptyLabel={source ? undefined : "Choose a lead source"}
-            options={sourceOptions}
+            options={leadSources.choicesWith(source?.leadSource)}
             disabled={save.isPending}
             onValueChange={(leadSource) => setForm({ ...form, leadSource })}
             error={errors.leadSource}

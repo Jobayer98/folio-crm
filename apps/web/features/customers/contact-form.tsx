@@ -12,9 +12,11 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
+import { SelectField } from "../../components/shared/select-field";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { afterGesture } from "../../lib/after-gesture";
+import { usePickList } from "../customization/public";
 import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
 import { contactsApi, type Contact, type CreateContactBody, type UpdateContactBody } from "./api";
 import { CompanyPicker } from "./company-picker";
@@ -31,10 +33,11 @@ interface Values {
   phone: string;
   phoneRegion: string;
   jobTitle: string;
+  lifecycleStage: string;
   companyId: string;
   owner: string;
 }
-const fields = ["firstName", "lastName", "email", "phone", "phoneRegion", "jobTitle", "companyId", "owner"] as const;
+const fields = ["firstName", "lastName", "email", "phone", "phoneRegion", "jobTitle", "lifecycleStage", "companyId", "owner"] as const;
 type Field = (typeof fields)[number];
 type RuleField = keyof typeof contactFieldRules;
 const UNASSIGNED = "unassigned";
@@ -55,6 +58,7 @@ const fromContact = (contact: Contact | undefined, region: string, company: Comp
   phone: contact?.phone ?? "",
   phoneRegion: region,
   jobTitle: contact?.jobTitle ?? "",
+  lifecycleStage: contact?.lifecycleStage ?? "",
   companyId: contact ? (contact.companyRestricted ? RESTRICTED : (contact.companyId ?? "")) : (company?.id ?? ""),
   owner: SELF,
 });
@@ -94,6 +98,7 @@ export function ContactFormDialog({
 }) {
   const settings = useWorkspaceSettings(workspaceId);
   const owners = useOwnerOptions(workspaceId);
+  const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
   const defaultRegion = settings.data?.defaultPhoneRegion ?? "";
   const editing = Boolean(contact);
   const [failure, setFailure] = useState<unknown>(null);
@@ -188,6 +193,10 @@ export function ContactFormDialog({
       if (phone) changes.phone = phone;
       else if (contact) changes.phone = null;
       if (phone && !phone.startsWith("+") && values.phoneRegion) changes.phoneRegion = values.phoneRegion;
+    }
+    if (!contact || dirtyFields.lifecycleStage) {
+      if (values.lifecycleStage) changes.lifecycleStage = values.lifecycleStage;
+      else if (contact) changes.lifecycleStage = null;
     }
     if ((!contact || dirtyFields.companyId) && values.companyId !== RESTRICTED) {
       if (values.companyId) changes.companyId = values.companyId;
@@ -326,6 +335,23 @@ export function ContactFormDialog({
               maxLength={400}
               {...checked("jobTitle", rule("jobTitle"))}
               error={errors.jobTitle?.message}
+            />
+            <Controller
+              control={control}
+              name="lifecycleStage"
+              render={({ field }) => (
+                <SelectField
+                  id="contact-lifecycle-stage"
+                  label="Lifecycle stage"
+                  emptyLabel="Not set"
+                  options={stages.choicesWith(contact?.lifecycleStage)}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  error={errors.lifecycleStage?.message}
+                />
+              )}
             />
             <Controller
               control={control}

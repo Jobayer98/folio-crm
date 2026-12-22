@@ -1,5 +1,5 @@
-import { leadSources, leadStatuses } from "@folio/contracts/leads";
-import type { LeadSource, LeadStatus } from "./api";
+import { leadStatuses } from "@folio/contracts/leads";
+import type { LeadStatus } from "./api";
 
 // Labels for the status and source values. The lists come from the shared contract (built from the status list, not
 // hard-coded per screen); only their wording lives here.
@@ -21,18 +21,4 @@ export const statusTone: Record<LeadStatus, "neutral" | "accent" | "success" | "
   DISQUALIFIED: "danger",
 };
 
-export const sourceLabel: Record<LeadSource, string> = {
-  WEBSITE: "Website",
-  REFERRAL: "Referral",
-  PHONE: "Phone",
-  EMAIL: "Email",
-  WALK_IN: "Walk-in",
-  EVENT: "Event",
-  SOCIAL_MEDIA: "Social media",
-  ADVERTISING: "Advertising",
-  PARTNER: "Partner",
-  OTHER: "Other",
-};
-
 export const statuses: readonly LeadStatus[] = leadStatuses;
-export const sourceOptions = leadSources.map((value) => ({ value, label: sourceLabel[value] }));

@@ -7,8 +7,10 @@ import { ComboboxField } from "../../components/shared/combobox-field";
 import { afterGesture } from "../../lib/after-gesture";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
+import { SelectField } from "../../components/shared/select-field";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
+import { usePickList } from "../customization/public";
 import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
 import { companiesApi, type Company, type CreateCompanyBody, type UpdateCompanyBody } from "./api";
 import { CompanyHints, companyHintInput } from "./duplicate-hints";
@@ -21,12 +23,13 @@ interface Values {
   domain: string;
   website: string;
   industry: string;
+  lifecycleStage: string;
   phone: string;
   phoneRegion: string;
   address: string;
   owner: string;
 }
-const fields = ["name", "domain", "website", "industry", "phone", "phoneRegion", "address", "owner"] as const;
+const fields = ["name", "domain", "website", "industry", "lifecycleStage", "phone", "phoneRegion", "address", "owner"] as const;
 type Field = (typeof fields)[number];
 type RuleField = keyof typeof companyFieldRules;
 const UNASSIGNED = "unassigned";
@@ -37,6 +40,7 @@ const fromCompany = (company: Company | undefined, region: string): Values => ({
   domain: company?.domain ?? "",
   website: company?.website ?? "",
   industry: company?.industry ?? "",
+  lifecycleStage: company?.lifecycleStage ?? "",
   phone: company?.phone ?? "",
   phoneRegion: region,
   address: company?.address ?? "",
@@ -70,6 +74,7 @@ export function CompanyFormDialog({
 }) {
   const settings = useWorkspaceSettings(workspaceId);
   const owners = useOwnerOptions(workspaceId);
+  const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
   const defaultRegion = settings.data?.defaultPhoneRegion ?? "";
   const editing = Boolean(company);
   const [failure, setFailure] = useState<unknown>(null);
@@ -142,6 +147,10 @@ export function CompanyFormDialog({
       const value = values[field];
       if (value.trim()) changes[field] = value;
       else if (company) changes[field] = null;
+    }
+    if (!company || dirtyFields.lifecycleStage) {
+      if (values.lifecycleStage) changes.lifecycleStage = values.lifecycleStage;
+      else if (company) changes.lifecycleStage = null;
     }
     if (!company || dirtyFields.phone || dirtyFields.phoneRegion) {
       if (phone) changes.phone = phone;
@@ -258,6 +267,23 @@ export function CompanyFormDialog({
               hint="Up to 100 characters."
               {...checked("industry", rule("industry"))}
               error={errors.industry?.message}
+            />
+            <Controller
+              control={control}
+              name="lifecycleStage"
+              render={({ field }) => (
+                <SelectField
+                  id="company-lifecycle-stage"
+                  label="Lifecycle stage"
+                  emptyLabel="Not set"
+                  options={stages.choicesWith(company?.lifecycleStage)}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  error={errors.lifecycleStage?.message}
+                />
+              )}
             />
             <Controller
               control={control}

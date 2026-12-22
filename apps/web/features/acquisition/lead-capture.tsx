@@ -9,7 +9,7 @@ import { TextSkeleton } from "../../components/shared/skeletons";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { formatDay } from "../engagement/public";
-import { sourceLabel } from "../leads/public";
+import { usePickList } from "../customization/public";
 import { failureMessage, failureReference, failureScope, useWorkspaceId } from "../tenancy/public";
 import { acquisitionApi, type CaptureSourceDetail } from "./api";
 import { captureFailure, cleanUpText, sourceStatusLabel, targetLabel } from "./labels";
@@ -49,6 +49,7 @@ export function LeadCaptureSection({
 }) {
   const workspaceId = useWorkspaceId();
   const query = useConnectionSource(workspaceId, connectionId, true);
+  const leadSources = usePickList(workspaceId, "LEAD_SOURCE");
   const [dialog, setDialog] = useState<Dialogs>(null);
   const move = useCaptureCommand(workspaceId, ({ source, action }: { source: CaptureSourceDetail; action: "activate" | "pause" | "archive" }) =>
     acquisitionApi.move(workspaceId, source.id, action, source.version),
@@ -178,7 +179,7 @@ export function LeadCaptureSection({
       )}
       <dl className="m-0 grid gap-x-6 gap-y-4 md:grid-cols-3">
         <Fact label="Name">{source.displayName}</Fact>
-        <Fact label="Lead source">{sourceLabel[source.leadSource as keyof typeof sourceLabel] ?? source.leadSource}</Fact>
+        <Fact label="Lead source">{leadSources.label(source.leadSource)}</Fact>
         <Fact label="New leads go to">{source.defaultOwner?.name ?? "Nobody (unassigned)"}</Fact>
       </dl>
       {rules.length > 0 ? (

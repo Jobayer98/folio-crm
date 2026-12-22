@@ -32,7 +32,8 @@ import { useOwnerOptions } from "../customers/public";
 import { ApiFailure, failureMessage, useMembership, useWorkspaceId, failureReference, failureScope } from "../tenancy/public";
 import { pageSizes, type Lead, type LeadFilters } from "./api";
 import { defaultFilters, isFiltered, noQuickFilters, quickConditions, readFilters, writeFilters } from "./filters";
-import { sourceLabel, sourceOptions, statusLabel, statusTone, statuses } from "./labels";
+import { usePickList } from "../customization/public";
+import { statusLabel, statusTone, statuses } from "./labels";
 import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
 import { LeadFormDialog } from "./lead-form";
 import { useLeadPage } from "./queries";
@@ -65,6 +66,7 @@ export function LeadsList() {
   const filters = useMemo(() => readFilters(new URLSearchParams(params.toString())), [params]);
   const membership = useMembership(workspaceId);
   const owners = useOwnerOptions(workspaceId);
+  const sources = usePickList(workspaceId, "LEAD_SOURCE");
   const me = membership.data;
   const page = useLeadPage(workspaceId, filters);
   const [creating, setCreating] = useState(false);
@@ -245,7 +247,7 @@ export function LeadsList() {
                 hideLabel
                 emptyLabel="Any source"
                 value={filters.source}
-                options={sourceOptions}
+                options={sources.choicesWith(filters.source)}
                 onValueChange={(value) => setFilters({ source: value as LeadFilters["source"] })}
               />
             </div>
@@ -352,7 +354,7 @@ export function LeadsList() {
                     <td className="px-4 py-3">
                       <Badge tone={statusTone[lead.status]}>{statusLabel[lead.status]}</Badge>
                     </td>
-                    <td className="hidden px-4 py-3 text-ink-muted lg:table-cell">{lead.source ? sourceLabel[lead.source] : "—"}</td>
+                    <td className="hidden px-4 py-3 text-ink-muted lg:table-cell">{sources.label(lead.source) ?? "—"}</td>
                     <td className="max-w-56 px-4 py-3 [overflow-wrap:anywhere]"><OwnerName name={ownerLabel(lead)} /></td>
                     <td className="px-4 py-3 whitespace-nowrap text-ink-muted">{dateFormat.format(new Date(lead.createdAt))}</td>
                     <td className="px-2 py-2">{rowMenu(lead)}</td>

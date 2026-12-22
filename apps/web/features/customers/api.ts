@@ -10,6 +10,8 @@ export type UpdateCompanyBody = Schema["UpdateCompanyInput"];
 export interface CompanyFilters {
   q: string;
   owner: string;
+  /** A lifecycle stage key, "none" for records without one, or empty for any. */
+  lifecycleStage: string;
   /** Nested conditions from the filter builder, as the address holds them; they replace the quick filters. */
   filter: string;
   status: "active" | "archived" | "all";
@@ -49,6 +51,7 @@ export const companiesApi = {
     });
     if (filters.q) params.set("q", filters.q);
     if (filters.owner) params.set("owner", filters.owner);
+    if (filters.lifecycleStage) params.set("lifecycleStage", filters.lifecycleStage);
     if (filters.page > 1) params.set("page", String(filters.page));
     return request<CompanyPage>(`${base(workspaceId)}?${params}`, { signal });
   },
@@ -94,6 +97,7 @@ export const contactsApi = {
     });
     if (filters.q) params.set("q", filters.q);
     if (filters.owner) params.set("owner", filters.owner);
+    if (filters.lifecycleStage) params.set("lifecycleStage", filters.lifecycleStage);
     if (filters.companyId) params.set("companyId", filters.companyId);
     if (filters.page > 1) params.set("page", String(filters.page));
     return request<ContactPage>(`${contactsBase(workspaceId)}?${params}`, { signal });

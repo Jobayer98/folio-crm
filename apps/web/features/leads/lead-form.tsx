@@ -19,7 +19,7 @@ import { afterGesture } from "../../lib/after-gesture";
 import { ContactMethodGroup, PhoneFields, checkPhone, personHintInput, useOwnerOptions } from "../customers/public";
 import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
 import { leadsApi, type CreateLeadBody, type Lead, type LeadSource, type UpdateLeadBody } from "./api";
-import { sourceOptions } from "./labels";
+import { usePickList } from "../customization/public";
 import { LeadHints } from "./lead-hints";
 import { useLeadCommand } from "./queries";
 
@@ -78,6 +78,7 @@ export function LeadFormDialog({
 }) {
   const settings = useWorkspaceSettings(workspaceId);
   const owners = useOwnerOptions(workspaceId);
+  const sources = usePickList(workspaceId, "LEAD_SOURCE");
   const defaultRegion = settings.data?.defaultPhoneRegion ?? "";
   const editing = Boolean(lead);
   const [failure, setFailure] = useState<unknown>(null);
@@ -307,7 +308,7 @@ export function LeadFormDialog({
                   id="lead-source"
                   label="Source"
                   emptyLabel="Not set"
-                  options={sourceOptions}
+                  options={sources.choicesWith(lead?.source)}
                   value={field.value}
                   onValueChange={field.onChange}
                   onBlur={field.onBlur}

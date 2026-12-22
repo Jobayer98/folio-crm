@@ -1,3 +1,4 @@
+import { optionKey } from "@folio/contracts/customization";
 import { ownerConditions, type FilterLeaf } from "../analytics/public";
 import { pageSizes, type CompanyFilters, type ContactFilters, type PageSize } from "./api";
 
@@ -5,7 +6,7 @@ const statuses = ["active", "archived", "all"] as const;
 const sorts = ["name", "createdAt", "updatedAt"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const defaultFilters: CompanyFilters = { q: "", owner: "", filter: "", status: "active", sort: "name", direction: "asc", limit: 20, page: 1 };
+export const defaultFilters: CompanyFilters = { q: "", owner: "", lifecycleStage: "", filter: "", status: "active", sort: "name", direction: "asc", limit: 20, page: 1 };
 export const defaultContactFilters: ContactFilters = { ...defaultFilters, companyId: "" };
 
 /** Reads filters from the URL; anything unknown falls back to the default, so a pasted URL never breaks the page. */
@@ -13,6 +14,7 @@ export function readFilters(params: URLSearchParams): CompanyFilters {
   const pick = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>
     allowed.includes(value as T) ? (value as T) : fallback;
   const owner = params.get("owner") ?? "";
+  const stage = params.get("lifecycleStage") ?? "";
   const q = (params.get("q") ?? "").slice(0, 100);
   const filter = params.get("filter") ?? "";
   return {
@@ -20,6 +22,7 @@ export function readFilters(params: URLSearchParams): CompanyFilters {
     q: q.trim() ? q : "",
     // The builder's filter replaces the quick filters.
     owner: !filter && (owner === "unassigned" || UUID.test(owner)) ? owner.toLowerCase() : "",
+    lifecycleStage: !filter && (stage === "none" || optionKey.safeParse(stage).success) ? stage : "",
     status: pick(params.get("status"), statuses, "active"),
     sort: pick(params.get("sort"), sorts, "name"),
     direction: pick(params.get("direction"), ["asc", "desc"] as const, "asc"),
@@ -46,7 +49,7 @@ export function writeFilters<F extends CompanyFilters>(filters: F, defaults: F =
 }
 
 export const isFiltered = (filters: CompanyFilters | ContactFilters) =>
-  Boolean(filters.q || filters.filter || filters.owner || ("companyId" in filters && filters.companyId));
+  Boolean(filters.q || filters.filter || filters.owner || filters.lifecycleStage || ("companyId" in filters && filters.companyId));
 
 /** The quick filters in use, as the filter builder's conditions. */
 export const quickConditions = (filters: CompanyFilters | ContactFilters): FilterLeaf[] => [

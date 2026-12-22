@@ -1,4 +1,5 @@
-import { leadSources, leadStatuses } from "@folio/contracts/leads";
+import { optionKey } from "@folio/contracts/customization";
+import { leadStatuses } from "@folio/contracts/leads";
 import { ownerConditions, type FilterLeaf } from "../analytics/public";
 import { pageSizes, type LeadFilters, type LeadSource, type LeadStatus, type PageSize } from "./api";
 
@@ -36,7 +37,7 @@ export function readFilters(params: URLSearchParams): LeadFilters {
     q: q.trim() ? q : "",
     status: leadStatuses.filter((value) => status.includes(value)),
     owner: owner === "unassigned" || UUID.test(owner) ? owner.toLowerCase() : "",
-    source: pick<LeadSource | "">(params.get("source"), leadSources, ""),
+    source: optionKey.safeParse(params.get("source")).success ? (params.get("source") as LeadSource) : "",
     archived: pick(params.get("archived"), ["false", "true", "all"] as const, "false"),
     sort: pick(params.get("sort"), ["createdAt", "updatedAt", "name"] as const, "createdAt"),
     direction: pick(params.get("direction"), ["asc", "desc"] as const, "desc"),

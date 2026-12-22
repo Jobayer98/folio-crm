@@ -35,6 +35,8 @@ import { ContactCompany } from "./contact-company";
 import { ContactFormDialog } from "./contact-form";
 import { defaultContactFilters, isFiltered, quickConditions, readContactFilters, writeFilters } from "./filters";
 import { companyChoice } from "./company-choice";
+import { usePickList } from "../customization/public";
+import { LifecycleFilter } from "./lifecycle";
 import { useOwnerOptions } from "./owners";
 import { useCompany, useContactPage } from "./queries";
 
@@ -58,6 +60,7 @@ export function ContactsList() {
   const filters = useMemo(() => readContactFilters(new URLSearchParams(params.toString())), [params]);
   const membership = useMembership(workspaceId);
   const owners = useOwnerOptions(workspaceId);
+  const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
   const me = membership.data;
   const page = useContactPage(workspaceId, filters);
   // The company filter shows the chosen company's name, which a pasted URL does not carry.
@@ -248,6 +251,14 @@ export function ContactsList() {
             emptyLabel="Any company"
           />
         )}
+        {!filters.filter && (
+          <LifecycleFilter
+            id="contacts-lifecycle-stage"
+            workspaceId={workspaceId}
+            value={filters.lifecycleStage}
+            onChange={(lifecycleStage) => setFilters({ lifecycleStage })}
+          />
+        )}
         <FilterButton
           workspaceId={workspaceId}
           entity="contacts"
@@ -256,7 +267,7 @@ export function ContactsList() {
           members={owners.options}
           membersLoading={!owners.ready}
           company={companyChoice}
-          onApply={(filter) => setFilters({ owner: "", companyId: "", filter })}
+          onApply={(filter) => setFilters({ owner: "", companyId: "", lifecycleStage: "", filter })}
         />
         <fieldset className="segmented">
           <legend className="sr-only">Status</legend>
@@ -336,6 +347,9 @@ export function ContactsList() {
                   <th scope="col" className="hidden px-4 py-2.5 font-medium xl:table-cell">
                     Phone
                   </th>
+                  <th scope="col" className="hidden px-4 py-2.5 font-medium xl:table-cell">
+                    Stage
+                  </th>
                   <th scope="col" className="px-4 py-2.5 font-medium">
                     Company
                   </th>
@@ -366,6 +380,9 @@ export function ContactsList() {
                     </td>
                     <td className="hidden px-4 py-3 whitespace-nowrap text-ink-muted xl:table-cell">
                       {contact.phone ? formatPhone(contact.phone) : "—"}
+                    </td>
+                    <td className="hidden max-w-48 px-4 py-3 text-ink-muted [overflow-wrap:anywhere] xl:table-cell">
+                      {stages.label(contact.lifecycleStage) ?? "—"}
                     </td>
                     <td className="max-w-56 px-4 py-3 [overflow-wrap:anywhere]">
                       <ContactCompany workspaceId={workspaceId} contact={contact} quiet />
@@ -399,6 +416,7 @@ export function ContactsList() {
                     <ContactCompany workspaceId={workspaceId} contact={contact} plain />
                     {" · "}
                     {ownerLabel(contact) ?? "Unassigned"}
+                    {contact.lifecycleStage && ` · ${stages.label(contact.lifecycleStage)}`}
                   </span>
                   {contact.archivedAt && (
                     <span>

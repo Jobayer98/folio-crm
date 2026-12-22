@@ -1,4 +1,5 @@
 "use client";
+import { usePickList } from "../customization/public";
 import { formatPhone } from "@folio/contracts/customers";
 import { Archive, ChevronLeft, Ellipsis } from "lucide-react";
 import Link from "next/link";
@@ -36,6 +37,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
  */
 export function CompanyDetail() {
   const workspaceId = useWorkspaceId();
+  const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
   const { companyId } = useParams<{ companyId: string }>();
   const company = useCompany(workspaceId, companyId);
   // Requested with the record, not after it, so the page fills in one step. Their sections show the results.
@@ -179,6 +181,7 @@ export function CompanyDetail() {
                   )}
                 </Fact>
                 <Fact label="Industry">{data.industry}</Fact>
+                <Fact label="Lifecycle stage">{stages.label(data.lifecycleStage)}</Fact>
                 <Fact label="Phone">{data.phone && <a href={`tel:${data.phone}`}>{formatPhone(data.phone)}</a>}</Fact>
                 <Fact label="Address" wide>
                   {data.address && <span className="whitespace-pre-line">{data.address}</span>}

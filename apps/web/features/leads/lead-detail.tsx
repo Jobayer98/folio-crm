@@ -21,7 +21,8 @@ import { cn } from "../../lib/cn";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
 import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import { leadsApi, type Lead, type LeadStatus } from "./api";
-import { sourceLabel, statusLabel, statusTone } from "./labels";
+import { usePickList } from "../customization/public";
+import { statusLabel, statusTone } from "./labels";
 import { ConvertLeadDialog } from "./convert-dialog";
 import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
 import { useLead, useLeadCommand } from "./queries";
@@ -40,6 +41,7 @@ export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
   const workspaceId = useWorkspaceId();
   const { leadId } = useParams<{ leadId: string }>();
   const lead = useLead(workspaceId, leadId);
+  const sources = usePickList(workspaceId, "LEAD_SOURCE");
   // Requested with the record, not after it, so the page fills in one step.
   useTimeline(workspaceId, { type: "lead", id: leadId });
   useRecordTitle(lead.data ? leadName(lead.data) : undefined);
@@ -157,7 +159,7 @@ export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
           <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
             <Badge tone={statusTone[data.status]}>{statusLabel[data.status]}</Badge>
             {data.companyName && (data.firstName || data.lastName) && <span className="[overflow-wrap:anywhere]">{data.companyName}</span>}
-            {data.source && <span>Source: {sourceLabel[data.source]}</span>}
+            {data.source && <span>Source: {sources.label(data.source)}</span>}
             {data.ownerName ? (
               <span className="inline-flex min-w-0 items-center gap-1.5">
                 <span className="sr-only">Owner: </span>
@@ -275,7 +277,7 @@ export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
               <Fact label="First name">{data.firstName}</Fact>
               <Fact label="Last name">{data.lastName}</Fact>
               <Fact label="Company name">{data.companyName}</Fact>
-              <Fact label="Source">{data.source && sourceLabel[data.source]}</Fact>
+              <Fact label="Source">{sources.label(data.source)}</Fact>
               <Fact label="Email">{data.email && <a href={`mailto:${data.email}`}>{data.email}</a>}</Fact>
               <Fact label="Phone">{data.phone && <a href={`tel:${data.phone}`}>{formatPhone(data.phone)}</a>}</Fact>
               <Fact label="Owner">{owner}</Fact>

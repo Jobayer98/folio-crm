@@ -4,12 +4,13 @@ import type { ListShape } from "../../components/shared/skeletons";
 export const contactList: ListShape = {
   title: "Contacts",
   search: "Search name or email",
-  filters: ["Any owner", "Any company"],
+  filters: ["Any owner", "Any company", "Any stage"],
   table: {
     columns: [
       { label: "Name", cell: "titleAndDetail", sorted: "asc" },
       { label: "Email", className: "hidden lg:table-cell" },
       { label: "Phone", className: "hidden xl:table-cell" },
+      { label: "Stage", className: "hidden xl:table-cell" },
       { label: "Company" },
       { label: "Owner", cell: "person" },
     ],

@@ -31,6 +31,8 @@ import { pageSizes, type Company, type CompanyFilters } from "./api";
 import { CompanyActionDialogs, companyActions, type CompanyAction } from "./company-actions";
 import { CompanyFormDialog } from "./company-form";
 import { defaultFilters, isFiltered, quickConditions, readFilters, writeFilters } from "./filters";
+import { usePickList } from "../customization/public";
+import { LifecycleFilter } from "./lifecycle";
 import { useOwnerOptions } from "./owners";
 import { useCompanyPage } from "./queries";
 
@@ -51,6 +53,7 @@ export function CompaniesList() {
   const filters = useMemo(() => readFilters(new URLSearchParams(params.toString())), [params]);
   const membership = useMembership(workspaceId);
   const owners = useOwnerOptions(workspaceId);
+  const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
   const me = membership.data;
   const page = useCompanyPage(workspaceId, filters);
   const [creating, setCreating] = useState(false);
@@ -207,6 +210,14 @@ export function CompaniesList() {
             emptyText="No member matches."
           />
         )}
+        {!filters.filter && (
+          <LifecycleFilter
+            id="companies-lifecycle-stage"
+            workspaceId={workspaceId}
+            value={filters.lifecycleStage}
+            onChange={(lifecycleStage) => setFilters({ lifecycleStage })}
+          />
+        )}
         <FilterButton
           workspaceId={workspaceId}
           entity="companies"
@@ -214,7 +225,7 @@ export function CompaniesList() {
           quick={quickConditions(filters)}
           members={owners.options}
           membersLoading={!owners.ready}
-          onApply={(filter) => setFilters({ owner: "", filter })}
+          onApply={(filter) => setFilters({ owner: "", lifecycleStage: "", filter })}
         />
         <fieldset className="segmented">
           <legend className="sr-only">Status</legend>
@@ -280,6 +291,9 @@ export function CompaniesList() {
                   <th scope="col" className="hidden px-4 py-2.5 font-medium lg:table-cell">
                     Domain
                   </th>
+                  <th scope="col" className="hidden px-4 py-2.5 font-medium lg:table-cell">
+                    Stage
+                  </th>
                   <th scope="col" className="px-4 py-2.5 font-medium">
                     Owner
                   </th>
@@ -305,6 +319,9 @@ export function CompaniesList() {
                     <td className="hidden max-w-64 px-4 py-3 text-ink-muted [overflow-wrap:anywhere] lg:table-cell">
                       {company.domain ?? "—"}
                     </td>
+                    <td className="hidden max-w-48 px-4 py-3 text-ink-muted [overflow-wrap:anywhere] lg:table-cell">
+                      {stages.label(company.lifecycleStage) ?? "—"}
+                    </td>
                     <td className="max-w-56 px-4 py-3 [overflow-wrap:anywhere]">
                       <OwnerName
                         name={company.ownerName && `${company.ownerName}${company.ownerMembershipId === me?.membershipId ? " (you)" : ""}`}
@@ -325,7 +342,7 @@ export function CompaniesList() {
                     {company.name}
                   </Link>
                   <span className="text-sm text-ink-muted [overflow-wrap:anywhere]">
-                    {[company.domain, company.ownerName ?? "Unassigned"].filter(Boolean).join(" · ")}
+                    {[company.domain, stages.label(company.lifecycleStage), company.ownerName ?? "Unassigned"].filter(Boolean).join(" · ")}
                   </span>
                   {company.archivedAt && (
                     <span>
