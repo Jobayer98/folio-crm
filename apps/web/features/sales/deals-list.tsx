@@ -19,6 +19,7 @@ import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { FilterButton, UnusableFilter, isUnusableFilter } from "../analytics/public";
 import { companyChoice, useOwnerOptions } from "../customers/public";
+import { ExportButton } from "../data-transfer/public";
 import {
   ColumnsMenu,
   CustomRowFacts,
@@ -245,6 +246,18 @@ export function DealsList({
             Clear filters
           </Button>
         )}
+        <div className="md:ml-auto">
+          <ExportButton
+            workspaceId={workspaceId}
+            entity="DEAL"
+            permissions={me.permissions}
+            list={{ filter: state.filter, q: filters.q, archived: filters.archived, sort: state.sort }}
+            total={page.data?.total}
+            shown={["title", "amount", "pipeline", "stage", "state", "owner", "company", "expectedCloseDate", ...filters.columns.map((key) => `custom.${key}`)]}
+            viewName={views.active?.name}
+            onDone={onToast}
+          />
+        </div>
       </search>
 
       {scope === "refresh" && <RefreshFailure requestId={failureReference(page.error)} onRetry={() => void page.refetch()} />}

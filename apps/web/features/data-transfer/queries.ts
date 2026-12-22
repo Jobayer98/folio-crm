@@ -60,3 +60,22 @@ export function useImports(workspaceId: string) {
     getNextPageParam: (page) => page.nextCursor,
   });
 }
+
+/** The member's own exports, newest first; refreshed while one is being prepared. */
+export function useExports(workspaceId: string) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: ["identity", identity.id, "workspace", workspaceId, "exports"],
+    queryFn: ({ pageParam, signal }) => dataTransferApi.listExports(workspaceId, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    refetchInterval: (query) => (query.state.data?.pages.some((page) => page.data.some((job) => job.status === "RUNNING")) ? POLL_MS * 2 : false),
+  });
+}
+
+/** Marks the exports list stale after a new export. */
+export function useExportsChanged(workspaceId: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return () => void client.invalidateQueries({ queryKey: ["identity", identity.id, "workspace", workspaceId, "exports"] });
+}

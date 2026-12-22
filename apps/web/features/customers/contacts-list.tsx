@@ -11,7 +11,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
-import { ImportButton } from "../data-transfer/public";
+import { ExportButton, ImportButton } from "../data-transfer/public";
 import { PageHeader } from "../../components/shared/page-header";
 import { Pagination } from "../../components/shared/pagination";
 import { Toast } from "../../components/shared/toast";
@@ -223,6 +223,16 @@ export function ContactsList() {
         actions={
           <>
             <ImportButton workspaceId={workspaceId} entity="CONTACT" permissions={me?.permissions} />
+            <ExportButton
+              workspaceId={workspaceId}
+              entity="CONTACT"
+              permissions={me?.permissions}
+              list={{ filter: state.filter, q: filters.q, archived: ({ active: "false", archived: "true", all: "all" } as const)[filters.status], sort: state.sort }}
+              total={page.data?.total}
+              shown={[...["firstName", "lastName", "email", "phone", "jobTitle", "company", "lifecycleStage", "owner", "createdAt"], ...filters.columns.map((key) => `custom.${key}`)]}
+              viewName={views.active?.name}
+              onDone={setToast}
+            />
             {canCreate && (
               <Button variant="primary" onClick={() => setCreating(true)}>
                 <Plus aria-hidden="true" />

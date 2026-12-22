@@ -35,6 +35,10 @@ const codes: Record<string, string> = {
   NOTHING_TO_IMPORT: "No row is ready to import. Fix the file and upload it again.",
   CELLS_PURGED: "These rows were removed after seven days and can no longer be downloaded.",
   NOT_FOUND: "This import is not available. It may belong to someone else.",
+  COLUMN_NOT_ALLOWED: "One of these columns is no longer available. Close the dialog and open it again.",
+  EXPORT_TOO_LARGE: "This list has too many rows to export at once. Narrow the filter and try again.",
+  INVALID_FILTER: "This filter can’t be exported. Check it and try again.",
+  RATE_LIMITED: "You’ve started many exports this hour. Try again later.",
 };
 
 /** The sentence an import failure shows, with the file's reason and line when the server gave them. */

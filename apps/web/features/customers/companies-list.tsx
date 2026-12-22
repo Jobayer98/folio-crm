@@ -11,7 +11,7 @@ import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Pagination } from "../../components/shared/pagination";
-import { ImportButton } from "../data-transfer/public";
+import { ExportButton, ImportButton } from "../data-transfer/public";
 import { PageHeader } from "../../components/shared/page-header";
 import { Toast } from "../../components/shared/toast";
 import { OwnerName } from "../../components/shared/person";
@@ -204,6 +204,16 @@ export function CompaniesList() {
         actions={
           <>
             <ImportButton workspaceId={workspaceId} entity="COMPANY" permissions={me?.permissions} />
+            <ExportButton
+              workspaceId={workspaceId}
+              entity="COMPANY"
+              permissions={me?.permissions}
+              list={{ filter: state.filter, q: filters.q, archived: ({ active: "false", archived: "true", all: "all" } as const)[filters.status], sort: state.sort }}
+              total={page.data?.total}
+              shown={[...["name", "domain", "industry", "lifecycleStage", "owner", "createdAt"], ...filters.columns.map((key) => `custom.${key}`)]}
+              viewName={views.active?.name}
+              onDone={setToast}
+            />
             {canCreate && (
               <Button variant="primary" onClick={() => setCreating(true)}>
                 <Plus aria-hidden="true" />

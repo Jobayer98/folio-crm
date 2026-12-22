@@ -111,6 +111,13 @@ async function attempt(path: string, { method = "GET", body, idempotencyKey, sig
  * auth feature's lock, so a refresh token is never replayed) and retries; a second 401 is final.
  */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await requestResponse(path, options);
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+/** As `request`, but answers the successful response itself, for a body that may be a file. */
+export async function requestResponse(path: string, options: RequestOptions = {}): Promise<Response> {
   let response = await attempt(path, options);
   if (response.status === 401) {
     // `undefined` when the check itself failed (network, server): that is not proof the session ended.
@@ -130,8 +137,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       body?.error?.details ?? {},
     );
   }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  return response;
 }
 
 export const tenancyApi = {

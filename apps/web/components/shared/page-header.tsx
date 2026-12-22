@@ -32,7 +32,7 @@ export function PageHeader({
         </Heading>
         {description && <p className="m-0 text-sm text-ink-muted">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full shrink-0 flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
