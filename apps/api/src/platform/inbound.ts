@@ -30,9 +30,10 @@ export interface InboundSource {
    * Applies the delivery in `tx`, which carries the delivery's workspace; the ledger marks it processed in the same
    * transaction. Throw `InboundRejected` for a delivery that must not be retried. Provider calls happen before, never
    * inside, this transaction. Return `HANDED_OFF` when another module finishes the work later: the row stays
-   * `RECEIVED` until that module calls `complete`.
+   * `RECEIVED` until that module calls `complete`. Return an outcome to record it and keep what was written, for a
+   * refusal the source notes in its own tables.
    */
-  process(tx: Transaction, delivery: InboundDelivery): Promise<undefined | typeof HANDED_OFF>;
+  process(tx: Transaction, delivery: InboundDelivery): Promise<undefined | typeof HANDED_OFF | InboundOutcome>;
 }
 
 /** What a source returns when a consumer will record the outcome itself (`InboundLedger.complete`). */
@@ -185,6 +186,7 @@ export class InboundLedger implements OnModuleInit {
         try {
           const result = await source.process(step, { ...row, workspaceId: row.workspaceId as string });
           if (result === HANDED_OFF) return { status: "RECEIVED" as const, errorCode: null };
+          if (result) return { status: result.status, errorCode: result.status === "PROCESSED" ? null : result.errorCode };
         } catch (error) {
           if (error instanceof InboundRejected) {
             throw new RolledBack({ status: "REJECTED", errorCode: error.code, discardPayload: error.options.discardPayload === true });

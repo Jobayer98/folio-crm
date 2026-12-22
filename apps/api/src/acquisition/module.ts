@@ -4,15 +4,19 @@ import { IntegrationsModule } from "../integrations/module.js";
 import { TenancyModule } from "../tenancy/module.js";
 import { CaptureSourcesController, LeadCaptureHistoryController } from "./controller.js";
 import { AcquisitionErasure } from "./erasure.js";
+import { FormIntake } from "./form-intake.js";
+import { FormTokens } from "./form-tokens.js";
+import { CaptureFormsController, PublicFormsController } from "./forms-controller.js";
+import { CaptureForms } from "./forms.js";
 import { CaptureSourceDefaults } from "./option-defaults.js";
 import { LeadCapture } from "./processing.js";
 import { CaptureSources } from "./sources.js";
 import { Submissions } from "./submissions.js";
 
-/** Acquisition: lead capture sources, their mappings, and the submissions that turn deliveries into leads. */
+/** Acquisition: lead capture sources, their mappings, web forms, and the submissions that turn deliveries into leads. */
 @Module({
   imports: [AuthModule, TenancyModule, IntegrationsModule],
-  controllers: [CaptureSourcesController, LeadCaptureHistoryController],
-  providers: [CaptureSources, Submissions, LeadCapture, AcquisitionErasure, CaptureSourceDefaults],
+  controllers: [CaptureSourcesController, LeadCaptureHistoryController, CaptureFormsController, PublicFormsController],
+  providers: [CaptureSources, Submissions, LeadCapture, CaptureForms, FormTokens, FormIntake, AcquisitionErasure, CaptureSourceDefaults],
 })
 export class AcquisitionModule {}

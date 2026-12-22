@@ -1,14 +1,14 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { captureFieldMappings, captureSources, leadSubmissions } from "@folio/database/schema/acquisition";
+import { captureFieldMappings, captureFormVersions, captureForms, captureSources, leadSubmissions } from "@folio/database/schema/acquisition";
 import { sql } from "drizzle-orm";
 import { ErasurePurgers, Participants, type Transaction } from "../platform/public.js";
 
 export const ACQUISITION_ERASURE = "acquisition.workspace";
 
-// Children first: submissions name sources (and leads), mappings name sources.
-const tables = [leadSubmissions, captureFieldMappings, captureSources];
+// Children first: submissions name sources (and leads), mappings and forms name sources, versions name forms.
+const tables = [leadSubmissions, captureFieldMappings, captureFormVersions, captureForms, captureSources];
 
-/** REQ-ACQ-009: a workspace's erasure removes its submissions, mappings and sources, before Leads and Integrations. */
+/** REQ-ACQ-009: a workspace's erasure removes its submissions, mappings, forms and sources, before Leads and Integrations. */
 @Injectable()
 export class AcquisitionErasure implements OnModuleInit {
   constructor(@Inject(Participants) private readonly participants: Participants) {}

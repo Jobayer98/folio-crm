@@ -105,7 +105,7 @@ export function openapi(app: INestApplication) {
     "ConvertLeadInput", "ActivityTarget", "LogActivityInput", "UpdateActivityInput", "CreateTaskInput", "UpdateTaskInput",
     "TaskTransitionInput", "ReminderInput", "FilterLeaf", "FilterInnerGroup", "FilterMiddleGroup", "FilterGroup", "SortKey",
     "RecordQueryInput", "SearchInput", "CreateApiKeyInput", "CreateWebhookInput", "UpdateConnectionInput", "RotateSecretInput", "StartOAuthInput", "CreateCaptureSourceInput", "UpdateCaptureSourceInput",
-    "CaptureSourceVersionInput", "SaveCaptureMappingInput", "TestCaptureMappingInput",
+    "CaptureSourceVersionInput", "SaveCaptureMappingInput", "TestCaptureMappingInput", "CreateCaptureFormInput", "SaveCaptureFormInput", "CaptureFormFieldInput", "SubmitPublicFormInput", "FormCampaign",
     "AddOptionInput", "UpdateOptionInput", "ReorderOptionsInput", "OptionVersionInput",
     "CreateCustomFieldInput", "UpdateCustomFieldInput", "ReorderCustomFieldsInput", "CreateTagInput", "UpdateTagInput",
     "CreateSavedViewInput", "UpdateSavedViewInput", "SetDefaultViewInput", "ImportColumnMapping", "SaveImportMappingInput",

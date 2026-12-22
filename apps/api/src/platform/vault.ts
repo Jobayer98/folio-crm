@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { readSecretKeys, type SecretKeys } from "@folio/config/env";
 import { Jobs } from "./jobs.js";
@@ -80,6 +80,7 @@ function decrypt(key: Buffer, nonce: Buffer, sealed: Buffer, additional: Buffer)
 @Injectable()
 export class SecretVault implements OnModuleInit {
   private readonly secrets: SecretKeys | null = readSecretKeys(process.env);
+  private readonly processKey = randomBytes(32);
 
   constructor(
     @Inject(Participants) private readonly participants: Participants,
@@ -88,6 +89,18 @@ export class SecretVault implements OnModuleInit {
 
   onModuleInit() {
     this.jobs.cron({ name: "platform.secrets-rewrap", cron: "30 3 * * *", run: async () => void (await this.rewrapAll()) });
+  }
+
+  /**
+   * Keys for signing short-lived tokens of one purpose, the current one first: sign with it, accept any, so that a
+   * rotation does not break tokens already given out. Without configured keys (development) they last as long as the
+   * process.
+   */
+  signingKeys(purpose: string): Buffer[] {
+    if (!PURPOSE.test(purpose)) throw new VaultError("Invalid signing purpose.");
+    const { keys, current } = this.secrets ?? { keys: new Map([[1, this.processKey]]), current: 1 };
+    const versions = [current, ...[...keys.keys()].filter((version) => version !== current)];
+    return versions.map((version) => createHmac("sha256", keys.get(version) as Buffer).update(`folio-signing|${purpose}`).digest());
   }
 
   /** The version new secrets are sealed with. */

@@ -63,6 +63,8 @@ export class Submissions {
             rejectionField: row.rejectionField,
             ownerApplied: row.ownerApplied,
             mappingVersion: row.mappingVersion,
+            formVersion: row.formVersion,
+            consentGiven: row.consentGiven,
             attribution: row.attribution as Record<string, string>,
             isTest: row.isTest,
             duplicateCount:
@@ -85,7 +87,7 @@ export class Submissions {
         .where(and(eq(submissions.workspaceId, actor.workspaceId), eq(submissions.leadId, leadId)))
         .orderBy(desc(submissions.receivedAt), desc(submissions.id));
       const providerNames = new Map<string, string>();
-      for (const connectionId of new Set(rows.map((entry) => entry.connectionId))) {
+      for (const connectionId of new Set(rows.flatMap((entry) => (entry.connectionId ? [entry.connectionId] : [])))) {
         const connection = await connectionSummary(tx, actor.workspaceId, connectionId);
         providerNames.set(connectionId, (connection && this.providers.find(connection.provider)?.name) ?? "Integration");
       }
@@ -96,7 +98,7 @@ export class Submissions {
         data.push({
           id: row.id,
           sourceName,
-          providerName: providerNames.get(connectionId) ?? "Integration",
+          providerName: connectionId ? (providerNames.get(connectionId) ?? "Integration") : "Web form",
           receivedAt: row.receivedAt.toISOString(),
           submittedAt: row.submittedAt?.toISOString() ?? null,
           attribution: row.attribution as Record<string, string>,

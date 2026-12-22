@@ -22,6 +22,7 @@ export const MAX_PUBLIC_BODY = 1024 * 1024;
 export interface PublicEndpointOptions {
   /** `<context>.<what>`; also the name its target lookup registers under. */
   name: string;
+  /** Zero for a read: no body and no content type are expected. */
   maxBodyBytes: number;
   contentTypes: readonly string[];
   /** Per minute, by client address and by target. */
@@ -73,7 +74,7 @@ const hidden = () => apiError(404, "NOT_FOUND", "Not found.");
  * here reads a cookie, and the response sets none.
  */
 export function PublicEndpoint(options: PublicEndpointOptions) {
-  if (options.maxBodyBytes < 1 || options.maxBodyBytes > MAX_PUBLIC_BODY) throw new Error("Public bodies are at most 1 MiB.");
+  if (options.maxBodyBytes < 0 || options.maxBodyBytes > MAX_PUBLIC_BODY) throw new Error("Public bodies are at most 1 MiB.");
   return applyDecorators(SetMetadata(OPTIONS, options), UseGuards(PublicEndpointGuard), Header("Cache-Control", "no-store"));
 }
 
@@ -98,12 +99,14 @@ export class PublicEndpointGuard implements CanActivate {
     const limit = { windowSeconds: 60, failClosed: true };
     await this.limiter.limit(res, { name: "public-address", key: `public:${options.name}:address`, hashed: req.ip ?? "unknown", max: options.perAddress ?? 120, ...limit });
 
-    const type = (req.headers["content-type"] ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
-    if (!options.contentTypes.includes(type)) {
-      req.resume();
-      throw apiError(415, "UNSUPPORTED_MEDIA_TYPE", "This content type is not accepted.");
-    }
-    req.rawBody = await readCapped(req, res, options.maxBodyBytes);
+    if (options.maxBodyBytes > 0) {
+      const type = (req.headers["content-type"] ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+      if (!options.contentTypes.includes(type)) {
+        req.resume();
+        throw apiError(415, "UNSUPPORTED_MEDIA_TYPE", "This content type is not accepted.");
+      }
+      req.rawBody = await readCapped(req, res, options.maxBodyBytes);
+    } else req.rawBody = Buffer.alloc(0);
 
     const handler = this.participants.find(PublicTargets, options.name);
     if (!handler) throw new Error(`No target handler for ${options.name}.`);

@@ -21,7 +21,23 @@ const REJECTS_WINDOW = 20;
 type SourceRow = typeof sources.$inferSelect;
 type Insert = typeof submissions.$inferInsert;
 /** What one notice came to: a submission's outcome, or a reason recorded only on the ledger. */
-type NoticeOutcome = { kind: "created" } | { kind: "rejected"; code: string };
+export type NoticeOutcome = { kind: "created" } | { kind: "rejected"; code: string };
+
+/** One submission of a source, however it arrived. */
+export interface IncomingSubmission {
+  deliveryId: string;
+  externalId: string;
+  receivedAt: Date;
+  /** What the mapping reads; absent when what arrived was not a JSON object. */
+  payload: Record<string, unknown> | undefined;
+  /** The mapping version that reads it. */
+  mappingVersion: number;
+  customFields?: Record<string, unknown>;
+  /** A form's facts: the version shown and the visitor's consent. */
+  recorded?: Pick<Insert, "formVersion" | "consentGiven">;
+  /** Why it makes no lead whatever it holds. */
+  refused?: RejectionCode;
+}
 
 /** A Leads refusal of a field, in the closed list of rejection codes (Acquisition §11). */
 function rejectionFor(error: LeadInputInvalid, input: Record<string, unknown>): { code: RejectionCode; field: string } {
@@ -85,40 +101,56 @@ export class LeadCapture implements OnModuleInit {
     const source = await this.findSource(tx, workspaceId, connectionId, notice.externalChildId ?? null);
     if (!source) return { kind: "rejected", code: "SOURCE_NOT_CONFIGURED" };
     if (source.status !== "ACTIVE" || source.currentMappingVersion === null) return { kind: "rejected", code: "SOURCE_NOT_ACTIVE" };
+    return this.record(tx, principal, source, {
+      deliveryId,
+      externalId: notice.externalObjectId,
+      receivedAt: new Date(notice.occurredAt),
+      payload: notice.payload,
+      mappingVersion: source.currentMappingVersion,
+    });
+  }
 
+  /**
+   * Turns one submission of `source` into a lead, or records why not, in the caller's unit of work. The principal is
+   * the source's: its connection, or the form itself.
+   */
+  async record(tx: Transaction, principal: DelegatedPrincipal, source: SourceRow, incoming: IncomingSubmission): Promise<NoticeOutcome> {
+    const workspaceId = principal.workspaceId;
     // BR-ACQ-005: the same submission again, by repeat, replay or backfill, changes nothing.
     const [seen] = await tx
       .select({ outcome: submissions.outcome, code: submissions.rejectionCode })
       .from(submissions)
-      .where(and(eq(submissions.workspaceId, workspaceId), eq(submissions.sourceId, source.id), eq(submissions.externalSubmissionId, notice.externalObjectId)));
+      .where(and(eq(submissions.workspaceId, workspaceId), eq(submissions.sourceId, source.id), eq(submissions.externalSubmissionId, incoming.externalId)));
     if (seen) return seen.outcome === "CREATED" ? { kind: "created" } : { kind: "rejected", code: seen.code ?? "REJECTED" };
 
     const base: Insert = {
       workspaceId,
       sourceId: source.id,
-      deliveryId,
-      externalSubmissionId: notice.externalObjectId,
-      receivedAt: new Date(notice.occurredAt),
+      deliveryId: incoming.deliveryId,
+      externalSubmissionId: incoming.externalId,
+      receivedAt: incoming.receivedAt,
       outcome: "REJECTED",
       ownerApplied: "UNASSIGNED",
+      ...incoming.recorded,
     };
     const reject = async (code: RejectionCode, field: string | null, extra: Partial<Insert> = {}): Promise<NoticeOutcome> => {
       await tx.insert(submissions).values({ ...base, ...extra, outcome: "REJECTED", rejectionCode: code, rejectionField: field });
       await this.reviewRejects(tx, source);
       return { kind: "rejected", code };
     };
-    if (!notice.payload) return reject("PAYLOAD_NOT_JSON", null);
+    if (incoming.refused) return reject(incoming.refused, null);
+    if (!incoming.payload) return reject("PAYLOAD_NOT_JSON", null);
 
     const [mapping] = await tx
       .select({ rules: mappings.rules })
       .from(mappings)
-      .where(and(eq(mappings.workspaceId, workspaceId), eq(mappings.sourceId, source.id), eq(mappings.version, source.currentMappingVersion)));
-    if (!mapping) throw new Error("An active source always has its current mapping.");
+      .where(and(eq(mappings.workspaceId, workspaceId), eq(mappings.sourceId, source.id), eq(mappings.version, incoming.mappingVersion)));
+    if (!mapping) throw new Error("A submission names a saved mapping version.");
     const region = (await workspaceSettings(tx, workspaceId)).defaultPhoneRegion;
-    const mapped = applyMapping(mapping.rules as MappingRule[], notice.payload, region);
+    const mapped = applyMapping(mapping.rules as MappingRule[], incoming.payload, region);
     const fields = mapped.fields;
     const recorded: Partial<Insert> = {
-      mappingVersion: source.currentMappingVersion,
+      mappingVersion: incoming.mappingVersion,
       submittedAt: fields.submittedAt ? new Date(fields.submittedAt) : null,
       attribution: fields.attribution,
       consentTextRef: fields.consentTextRef ?? null,
@@ -148,6 +180,7 @@ export class LeadCapture implements OnModuleInit {
       email: fields.email,
       phone: fields.phone,
       source: source.leadSource,
+      customFields: incoming.customFields,
     };
     // BR-ACQ-007: matches are looked up before the lead exists, noted, and never merged.
     const phone = fields.phone ? normalizePhone(fields.phone, region) : null;
@@ -199,12 +232,13 @@ export class LeadCapture implements OnModuleInit {
 
   /**
    * `MAPPING_REJECTS` when more than half of the last 20 submissions were rejected, cleared when no longer so. An
-   * inactive owner's attention takes precedence and is cleared only by choosing another owner.
+   * inactive owner's attention takes precedence and is cleared only by choosing another owner. Suspected spam and
+   * missing consent say nothing about the mapping, so they do not count.
    */
   private async reviewRejects(tx: Transaction, source: SourceRow) {
     const [row] = await tx.execute<{ rejected: number }>(sql`
-      select count(*) filter (where outcome = 'REJECTED')::int as rejected
-      from (select outcome from ${submissions}
+      select count(*) filter (where outcome = 'REJECTED' and rejection_code not in ('SPAM_SUSPECTED', 'CONSENT_MISSING'))::int as rejected
+      from (select outcome, rejection_code from ${submissions}
             where workspace_id = ${source.workspaceId} and source_id = ${source.id}
             order by received_at desc, id desc limit ${REJECTS_WINDOW}) recent`).then((result) => result.rows);
     const failing = (row?.rejected ?? 0) * 2 > REJECTS_WINDOW;

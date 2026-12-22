@@ -14,7 +14,7 @@ export interface DelegatedPrincipal {
   /** For automation: the rule version and the run that acts. */
   ruleVersionId?: string;
   runId?: string;
-  source?: "CONNECTION" | "API_KEY";
+  source?: "CONNECTION" | "API_KEY" | "FORM";
   ceiling: ReadonlySet<Permission>;
   visibility: "WORKSPACE" | "NONE";
   /** A snapshot name for audit, at most 100 characters, never a secret. */

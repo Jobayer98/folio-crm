@@ -94,3 +94,33 @@ export async function importableCustomFields(tx: Transaction, workspaceId: strin
     .orderBy(asc(fields.position));
   return rows.map((row) => ({ key: `custom.${row.key}`, label: row.label, required: row.required, aliases: [row.key] }));
 }
+
+/** An active custom field with what a public form needs to ask for it; only options that can still be chosen. */
+export interface FormCustomField {
+  key: string;
+  label: string;
+  type: CustomFieldType;
+  numberScale: number | null;
+  options: { key: string; label: string }[] | null;
+}
+
+/** The entity's active custom fields as questions a form may ask, in definition order. */
+export async function formCustomFields(tx: Transaction, workspaceId: string, entity: CustomFieldEntity): Promise<FormCustomField[]> {
+  const rows = await tx
+    .select({ key: fields.key, label: fields.label, type: fields.type, numberScale: fields.numberScale, optionSetId: fields.optionSetId })
+    .from(fields)
+    .where(and(eq(fields.workspaceId, workspaceId), eq(fields.entity, entity), isNull(fields.archivedAt)))
+    .orderBy(asc(fields.position));
+  const setIds = rows.flatMap((row) => (row.optionSetId ? [row.optionSetId] : []));
+  const optionRows = setIds.length
+    ? await tx
+        .select({ optionSetId: options.optionSetId, key: options.key, label: options.label })
+        .from(options)
+        .where(and(eq(options.workspaceId, workspaceId), inArray(options.optionSetId, setIds), isNull(options.archivedAt)))
+        .orderBy(asc(options.position))
+    : [];
+  return rows.map(({ optionSetId, ...row }) => ({
+    ...row,
+    options: optionSetId ? optionRows.filter((option) => option.optionSetId === optionSetId).map(({ key, label }) => ({ key, label })) : null,
+  }));
+}

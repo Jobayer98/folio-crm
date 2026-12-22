@@ -1,11 +1,12 @@
+import { HttpException } from "@nestjs/common";
 import { normalizePhone } from "@folio/contracts/customers";
 import { createLeadInput } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { leadAssigned } from "./events.js";
-import { isActiveOption } from "../customization/public.js";
-import { WorkRefused, type Transaction } from "../platform/public.js";
+import { customFieldSet, isActiveOption, writeCustomValues } from "../customization/public.js";
+import { WorkRefused, type ApiError, type Transaction } from "../platform/public.js";
 import { isActiveMember, principalCan, workspaceSettings, type DelegatedPrincipal } from "../tenancy/public.js";
 
 /** A field the lead cannot be created with, named as the Leads form names it. */
@@ -32,6 +33,8 @@ export interface IntegrationLeadInput {
   email?: string | undefined;
   phone?: string | undefined;
   source?: string | undefined;
+  /** Values of the workspace's own fields, by field key. */
+  customFields?: Record<string, unknown> | undefined;
 }
 
 /** The most IDs a duplicate lookup returns (D121). */
@@ -72,6 +75,7 @@ export async function createFromIntegration(
   if (ownerMembershipId !== null && !(await isActiveMember(tx, principal, ownerMembershipId))) {
     throw new LeadInputInvalid("ownerMembershipId", "The capture source's owner is no longer an active member.");
   }
+  const custom = await customValuesFor(tx, principal.workspaceId, fields.customFields);
   const [created] = await tx
     .insert(leads)
     .values({
@@ -83,6 +87,7 @@ export async function createFromIntegration(
       phone,
       source: fields.source ?? null,
       ownerMembershipId,
+      ...(custom ? { customValues: custom.stored } : {}),
     })
     .returning({
       id: leads.id,
@@ -99,6 +104,7 @@ export async function createFromIntegration(
   for (const field of ["firstName", "lastName", "companyName", "email", "phone", "source"] as const) {
     if (created[field] !== null) changes[field] = created[field];
   }
+  if (custom?.changed.length) changes.customFields = custom.changed;
   await append(tx, { type: "INTEGRATION", workspaceId: principal.workspaceId, id: principal.id, label: principal.label }, {
     action: "lead.created",
     entityType: "lead",
@@ -148,7 +154,21 @@ export async function findActiveLeadIdsByEmail(tx: Transaction, workspaceId: str
   return rows.flatMap((row) => (row.email ? [{ id: row.id, email: row.email }] : []));
 }
 
+/** Custom values to store, or the first one that cannot be, named. Required ones may be missing: nobody is there to ask. */
+async function customValuesFor(tx: Transaction, workspaceId: string, input: Record<string, unknown> | undefined) {
+  if (!input || Object.keys(input).length === 0) return undefined;
+  try {
+    return await writeCustomValues(tx, workspaceId, await customFieldSet(tx, workspaceId, "LEAD"), input, { mode: "create", enforceRequired: false });
+  } catch (error) {
+    if (error instanceof HttpException && error.getStatus() === 400) {
+      const [field, message] = Object.entries((error.getResponse() as ApiError).error.details ?? {})[0] ?? ["customFields", error.message];
+      throw new LeadInputInvalid(field, message);
+    }
+    throw error;
+  }
+}
+
 /** Blank values from a mapping count as absent, as an empty form field does. */
 function withoutEmpty(input: IntegrationLeadInput) {
-  return Object.fromEntries(Object.entries(input).filter(([, value]) => typeof value === "string" && value.trim() !== ""));
+  return Object.fromEntries(Object.entries(input).filter(([, value]) => (typeof value === "string" ? value.trim() !== "" : value !== undefined)));
 }

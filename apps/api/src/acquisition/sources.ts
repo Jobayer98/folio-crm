@@ -32,11 +32,11 @@ const TESTS_PER_MINUTE = 20;
 const SAMPLE_BYTES = 64 * 1024;
 
 const forbidden = () => apiError(403, "FORBIDDEN", "Only owners and admins can manage lead capture.");
-const versionConflict = () => apiError(409, "VERSION_CONFLICT", "This source changed since you loaded it. Reload and try again.");
-const invalidTransition = (message: string) => apiError(409, "INVALID_TRANSITION", message);
-const ownerInactive = () =>
+export const versionConflict = () => apiError(409, "VERSION_CONFLICT", "This source changed since you loaded it. Reload and try again.");
+export const invalidTransition = (message: string) => apiError(409, "INVALID_TRANSITION", message);
+export const ownerInactive = () =>
   apiError(400, "OWNER_INACTIVE", "Choose an active member of this workspace.", { defaultOwnerMembershipId: "Choose an active member." });
-const member = (caller: ActorContext) => ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
+export const member = (caller: ActorContext) => ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
 
 type SourceRow = typeof sources.$inferSelect;
 type Status = SourceRow["status"];
@@ -192,6 +192,7 @@ export class CaptureSources {
       const caller = await manager(tx, actor);
       const row = await this.lock(tx, caller, sourceId, expectedVersion);
       if (row.status === "ARCHIVED") throw invalidTransition("An archived source cannot change.");
+      if (row.kind === "FORM") throw invalidTransition("A form's mapping follows its fields. Save the form instead.");
       if (row.status === "ACTIVE" && !mappingComplete(parsed)) throw mappingIncomplete();
       const next = (row.currentMappingVersion ?? 0) + 1;
       await tx.insert(mappings).values({ workspaceId: caller.workspaceId, sourceId, version: next, rules: parsed, createdByMembershipId: caller.membershipId });
@@ -237,8 +238,9 @@ export class CaptureSources {
       if (kind === "activate") {
         const mapping = await this.current(tx, row);
         if (!mapping || !mappingComplete(mapping.rules as MappingRule[])) throw mappingIncomplete();
-        const connection = await connectionSummary(tx, caller.workspaceId, row.connectionId);
-        if (connection?.status !== "ACTIVE" && connection?.status !== "ERROR") {
+        // A form has no connection: it receives as soon as it is active (BR-ACQ-013).
+        const connection = row.connectionId ? await connectionSummary(tx, caller.workspaceId, row.connectionId) : undefined;
+        if (row.connectionId && connection?.status !== "ACTIVE" && connection?.status !== "ERROR") {
           throw apiError(409, "CONNECTION_NOT_ACTIVE", "The connection is not receiving. Reconnect it first.");
         }
       }
@@ -285,6 +287,7 @@ export class CaptureSources {
       const owner = row.defaultOwnerMembershipId ? owners.get(row.defaultOwnerMembershipId) : undefined;
       return {
         id: row.id,
+        kind: row.kind,
         connectionId: row.connectionId,
         externalFormId: row.externalFormId,
         externalFormName: row.externalFormName,
@@ -316,7 +319,7 @@ function parseRules(rules: unknown): MappingRule[] {
 }
 
 /** Re-reads the caller inside the unit of work: a role taken away since the request began stops the change. */
-async function manager(tx: Transaction, actor: ActorContext) {
+export async function manager(tx: Transaction, actor: ActorContext) {
   const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
   if (caller.membershipId !== actor.membershipId) throw notFound();
   if (!can(caller, "integrations.manage")) throw forbidden();
