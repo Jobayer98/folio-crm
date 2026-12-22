@@ -37,6 +37,8 @@ const matrix = {
   "audit.read": OWNER_ADMIN,
   // BR-TEN-039: a Manager only between members of the teams they manage (enforced by the reassignment).
   "members.reassign": NOT_REP,
+  // BR-TEN-037, BR-TEN-039: sharing also needs an edit right on the record through the role (enforced by the share).
+  "records.share": NOT_REP,
   // Customers
   "companies.read": ALL,
   "companies.create": ALL,

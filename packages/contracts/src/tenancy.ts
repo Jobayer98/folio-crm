@@ -323,6 +323,7 @@ export const grantablePermissions = [
   { permission: "views.share", scoped: false },
   { permission: "data.import", scoped: false },
   { permission: "data.export", scoped: false },
+  { permission: "records.share", scoped: false },
 ] as const;
 export type GrantablePermission = (typeof grantablePermissions)[number]["permission"];
 const scopedPermissions: ReadonlySet<string> = new Set(grantablePermissions.filter((p) => p.scoped).map((p) => p.permission));
@@ -381,3 +382,16 @@ export const updateRoleInput = z
   })
   .refine((input) => Object.keys(input).length > 1, { message: "Change at least one field.", path: ["body"] });
 export type UpdateRoleInput = z.infer<typeof updateRoleInput>;
+
+/** The record kinds a share may open, as they appear in a share's path (BR-TEN-037). */
+export const shareEntityPaths = { lead: "LEAD", contact: "CONTACT", company: "COMPANY", deal: "DEAL" } as const;
+export type ShareEntityPath = keyof typeof shareEntityPaths;
+export const shareAccesses = ["READ", "EDIT"] as const;
+
+/** `shareRecord`: one member or one team, with read or edit access. Sharing again with the same grantee changes access. */
+export const shareRecordInput = z.strictObject({
+  granteeType: z.enum(["MEMBER", "TEAM"], { error: "Choose a member or a team." }),
+  granteeId: z.string().uuid("Choose a member or a team."),
+  access: z.enum(shareAccesses, { error: "Choose read or edit." }),
+});
+export type ShareRecordInput = z.infer<typeof shareRecordInput>;

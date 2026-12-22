@@ -19,7 +19,7 @@ export async function assertVisible(tx: Transaction, actor: ActorContext, dealId
       and(
         eq(deals.workspaceId, actor.workspaceId),
         inArray(deals.id, ids),
-        scope.condition(deals.ownerMembershipId),
+        scope.condition(deals.ownerMembershipId, deals.id),
       ),
     );
   if (rows.length !== ids.length) throw notFound();
@@ -63,7 +63,7 @@ export async function dealIdsFor(tx: Transaction, actor: ActorContext, relation:
       and(
         eq(deals.workspaceId, actor.workspaceId),
         or(...related),
-        scope.condition(deals.ownerMembershipId),
+        scope.condition(deals.ownerMembershipId, deals.id),
       ),
     )
     .orderBy(desc(deals.createdAt), asc(deals.id))
@@ -91,7 +91,7 @@ export async function summaries(tx: Transaction, actor: ActorContext, dealIds: r
       and(
         eq(deals.workspaceId, actor.workspaceId),
         inArray(deals.id, ids),
-        scope.condition(deals.ownerMembershipId),
+        scope.condition(deals.ownerMembershipId, deals.id),
       ),
     );
   for (const row of rows) found.set(row.id, { id: row.id, restricted: false, title: row.title, archived: row.archivedAt !== null });

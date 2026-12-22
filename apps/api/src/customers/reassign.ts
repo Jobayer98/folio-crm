@@ -3,7 +3,7 @@ import { companies, contacts } from "@folio/database/schema/customers";
 import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { Participants, apiError, type Transaction } from "../platform/public.js";
-import { ReassignParticipants, assertActiveMember, can, memberScope, type ActorContext, type ReassignParticipant } from "../tenancy/public.js";
+import { ReassignParticipants, assertActiveMember, can, memberScope, recordShareEnded, type ActorContext, type ReassignParticipant } from "../tenancy/public.js";
 
 type Table = typeof companies | typeof contacts;
 
@@ -49,6 +49,8 @@ function participant(
         .set({ ownerMembershipId: move.to, version: sql`${table.version} + 1`, updatedAt: sql`statement_timestamp()` })
         .where(and(movable(actor.workspaceId, move.from), inArray(table.id, candidates.map((row) => row.id))))
         .returning({ id: table.id });
+      // BR-TEN-037: a share ends when the record changes owner.
+      await recordShareEnded(tx, actor.workspaceId, entity, moved.map((row) => row.id));
       for (const { id } of moved) {
         await append(tx, { type: "MEMBER", workspaceId: actor.workspaceId, membershipId: actor.membershipId }, {
           action: `${noun}.reassigned`,

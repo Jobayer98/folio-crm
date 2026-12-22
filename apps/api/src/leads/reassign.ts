@@ -3,7 +3,7 @@ import { leads } from "@folio/database/schema/leads";
 import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { Participants, apiError, type Transaction } from "../platform/public.js";
-import { ReassignParticipants, assertActiveMember, can, memberScope, type ActorContext } from "../tenancy/public.js";
+import { ReassignParticipants, assertActiveMember, can, memberScope, recordShareEnded, type ActorContext } from "../tenancy/public.js";
 
 /** BR-LEA-013: converted and disqualified leads are final, so their owner never changes; only these move. */
 const openStatuses = ["NEW", "CONTACTED", "QUALIFIED"] as const;
@@ -55,6 +55,8 @@ async function reassign(
     .set({ ownerMembershipId: move.to, version: sql`${leads.version} + 1`, updatedAt: sql`statement_timestamp()` })
     .where(and(movable(actor.workspaceId, move.from), inArray(leads.id, candidates.map((row) => row.id))))
     .returning({ id: leads.id });
+  // BR-TEN-037: a share ends when the record changes owner.
+  await recordShareEnded(tx, actor.workspaceId, "LEAD", moved.map((row) => row.id));
   for (const { id } of moved) {
     await append(tx, { type: "MEMBER", workspaceId: actor.workspaceId, membershipId: actor.membershipId }, {
       action: "lead.reassigned",

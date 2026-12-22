@@ -45,6 +45,7 @@ import {
   resolveActor,
   memberScope,
   recordScope,
+  recordShareEnded,
   workspaceSettings,
   type ActorContext,
   type Permission,
@@ -171,7 +172,8 @@ const storedAmount = (value: string) => {
 };
 
 /** Owner and Admin see every deal, unassigned included; others the deals whose owner is in their scope. */
-const inScope = (scope: RecordScope): SQL | undefined => scope.condition(deals.ownerMembershipId);
+// A deal shared with the actor is in scope too (BR-TEN-037).
+const inScope = (scope: RecordScope): SQL | undefined => scope.condition(deals.ownerMembershipId, deals.id);
 
 const sortColumn: Record<DealSort, SQL> = {
   title: sql`lower(${deals.title})`,
@@ -468,6 +470,8 @@ export class Deals {
         await append(tx, member(caller), { action: "deal.updated", entityType: "deal", entityId: current.id, changes });
       }
       if (next.ownerMembershipId !== undefined) {
+        // BR-TEN-037: a share ends when the record changes owner.
+        await recordShareEnded(tx, caller.workspaceId, "DEAL", [current.id]);
         await append(tx, member(caller), {
           action: "deal.reassigned",
           entityType: "deal",
@@ -821,6 +825,7 @@ export class Deals {
       const current = await this.lockDeal(tx, caller, dealId, expectedVersion, false, "deals.archive");
       if (current.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This deal is already archived.");
       await tx.update(deals).set({ archivedAt: now, version: current.version + 1, updatedAt: now }).where(eq(deals.id, current.id));
+      await recordShareEnded(tx, caller.workspaceId, "DEAL", [current.id]);
       await append(tx, member(caller), { action: "deal.archived", entityType: "deal", entityId: current.id, changes: { archived: { old: false, new: true } } });
     });
   }
@@ -926,7 +931,12 @@ export class Deals {
       .from(deals)
       .where(and(eq(deals.workspaceId, caller.workspaceId), eq(deals.id, dealId), inScope(scope)));
     const [row] = (await (lock ? query.for("update") : query)) as DealRow[];
-    if (!row) throw notFound();
+    if (!row) {
+      // BR-TEN-037: a deal the caller can open (a share, say) but this permission does not reach is refused, not hidden.
+      if (permission === "deals.read") throw notFound();
+      await this.findVisible(tx, caller, dealId);
+      throw forbidden();
+    }
     return row;
   }
 

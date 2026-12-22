@@ -3,7 +3,7 @@ import { deals } from "@folio/database/schema/sales";
 import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { Participants, apiError, type Transaction } from "../platform/public.js";
-import { ReassignParticipants, assertActiveMember, can, memberScope, type ActorContext } from "../tenancy/public.js";
+import { ReassignParticipants, assertActiveMember, can, memberScope, recordShareEnded, type ActorContext } from "../tenancy/public.js";
 
 /** Registers active deals with bulk reassignment (Tenancy BR-TEN-031 to BR-TEN-033), through the `deals.reassign` rule. */
 @Injectable()
@@ -54,6 +54,8 @@ async function reassign(
     .set({ ownerMembershipId: move.to, version: sql`${deals.version} + 1`, updatedAt: sql`statement_timestamp()` })
     .where(and(where, inArray(deals.id, candidates.map((row) => row.id))))
     .returning({ id: deals.id });
+  // BR-TEN-037: a share ends when the record changes owner.
+  await recordShareEnded(tx, actor.workspaceId, "DEAL", moved.map((row) => row.id));
   for (const { id } of moved) {
     await append(tx, { type: "MEMBER", workspaceId: actor.workspaceId, membershipId: actor.membershipId }, {
       action: "deal.reassigned",

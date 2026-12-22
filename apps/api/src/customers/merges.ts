@@ -20,7 +20,7 @@ import {
   type IdempotentResult,
   type Transaction,
 } from "../platform/public.js";
-import { MemberDirectory, can, isAdministrator, recordScope, type ActorContext, type RecordScope } from "../tenancy/public.js";
+import { MemberDirectory, can, isAdministrator, recordScope, recordShareEnded, type ActorContext, type RecordScope } from "../tenancy/public.js";
 import { Companies } from "./companies.js";
 import { Contacts } from "./contacts.js";
 import { MergeParticipants, type MergeMove, type MergeParticipant } from "./merge-kind.js";
@@ -171,6 +171,8 @@ export class Merges implements OnModuleInit {
       .set({ archivedAt: sql`statement_timestamp()`, archivedReason: "MERGED", mergedIntoId: survivor.id, version: loser.version + 1, updatedAt: sql`statement_timestamp()` })
       .where(and(eq(t.workspaceId, caller.workspaceId), eq(t.id, loser.id)))
       .returning({ version: t.version })) as Array<{ version: number }>;
+    // BR-TEN-037: the merged-away record's shares end; the survivor keeps its own.
+    await recordShareEnded(tx, caller.workspaceId, entity, [loser.id]);
     let updated: Array<{ version: number }>;
     try {
       updated = (await tx
@@ -423,6 +425,13 @@ export class Merges implements OnModuleInit {
       const missing = [survivorId, loserId].filter((id) => !rows.some((r) => r.id === id));
       const [elsewhere] = await tx.select({ id: other.id }).from(other).where(and(eq(other.workspaceId, caller.workspaceId), inArray(other.id, missing))).limit(1);
       if (elsewhere) throw notAllowed("DIFFERENT_KINDS", "Only two records of the same kind can be merged.");
+      // BR-TEN-037: records the caller can open (a share, say) but may not merge are refused, not hidden.
+      const readable = await recordScope(tx, caller, entity === "CONTACT" ? "contacts.read" : "companies.read");
+      const seen = await tx
+        .select({ id: t.id })
+        .from(t)
+        .where(and(eq(t.workspaceId, caller.workspaceId), inArray(t.id, missing), readable.condition(t.ownerMembershipId, t.id)));
+      if (seen.length === missing.length) throw forbidden();
       throw notFound();
     }
     return [survivor, loser] as const;

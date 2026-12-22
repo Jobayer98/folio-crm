@@ -310,3 +310,24 @@ export class UpdateRoleInput {
   @ApiPropertyOptional({ type: String, maxLength: 200, nullable: true }) description?: string | null;
   @ApiPropertyOptional(roleGrants) grants?: RoleGrant[];
 }
+
+export class RecordShare {
+  @ApiProperty(uuidString) shareId!: string;
+  @ApiProperty({ type: String, enum: ["MEMBER", "TEAM"] }) granteeType!: "MEMBER" | "TEAM";
+  @ApiProperty(uuidString) granteeId!: string;
+  @ApiProperty({ type: String, maxLength: 200 }) granteeName!: string;
+  @ApiProperty({ type: String, enum: ["READ", "EDIT"] }) access!: "READ" | "EDIT";
+  @ApiProperty(uuidString) createdByMembershipId!: string;
+  @ApiProperty(instantString) createdAt!: string;
+}
+export class RecordShareResponse {
+  @ApiProperty({ type: RecordShare }) data!: RecordShare;
+}
+export class RecordShareListResponse {
+  @ApiProperty({ type: [RecordShare] }) data!: RecordShare[];
+}
+export class ShareRecordInput {
+  @ApiProperty({ type: String, enum: ["MEMBER", "TEAM"] }) granteeType!: "MEMBER" | "TEAM";
+  @ApiProperty(uuidString) granteeId!: string;
+  @ApiProperty({ type: String, enum: ["READ", "EDIT"] }) access!: "READ" | "EDIT";
+}

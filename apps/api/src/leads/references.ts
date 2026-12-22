@@ -20,7 +20,7 @@ export async function assertVisible(tx: Transaction, actor: ActorContext, leadId
       and(
         eq(leads.workspaceId, actor.workspaceId),
         inArray(leads.id, ids),
-        scope.condition(leads.ownerMembershipId),
+        scope.condition(leads.ownerMembershipId, leads.id),
       ),
     );
   if (rows.length !== ids.length) throw notFound();
@@ -51,7 +51,7 @@ export async function convertedLeadsFor(tx: Transaction, actor: ActorContext, in
         eq(leads.workspaceId, actor.workspaceId),
         eq(leads.status, "CONVERTED"),
         produced,
-        scope.condition(leads.ownerMembershipId),
+        scope.condition(leads.ownerMembershipId, leads.id),
       ),
     )
     .orderBy(desc(leads.convertedAt), asc(leads.id))
@@ -87,7 +87,7 @@ export async function summaries(tx: Transaction, actor: ActorContext, leadIds: r
       and(
         eq(leads.workspaceId, actor.workspaceId),
         inArray(leads.id, ids),
-        scope.condition(leads.ownerMembershipId),
+        scope.condition(leads.ownerMembershipId, leads.id),
       ),
     );
   for (const row of rows) found.set(row.id, { id: row.id, restricted: false, name: leadName(row), archived: row.archivedAt !== null });

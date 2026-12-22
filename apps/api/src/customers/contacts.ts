@@ -32,7 +32,7 @@ import {
   type Transaction,
 } from "../platform/public.js";
 import { filterLimits } from "@folio/contracts/analytics";
-import { MemberDirectory, can, recordScope, workspaceSettings, type ActorContext, type RecordScope } from "../tenancy/public.js";
+import { MemberDirectory, can, recordScope, recordShareEnded, workspaceSettings, type ActorContext, type RecordScope } from "../tenancy/public.js";
 import { contactQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import {
@@ -136,8 +136,9 @@ const companyArchived = () =>
   });
 
 /** Rows the actor may see: Owner and Admin everything; others only owners in their scope. */
-const inScope = (scope: RecordScope): SQL | undefined => scope.condition(contacts.ownerMembershipId);
-const companyInScope = (scope: RecordScope): SQL | undefined => scope.condition(companies.ownerMembershipId);
+// A contact or company shared with the actor is in scope too (BR-TEN-037).
+const inScope = (scope: RecordScope): SQL | undefined => scope.condition(contacts.ownerMembershipId, contacts.id);
+const companyInScope = (scope: RecordScope): SQL | undefined => scope.condition(companies.ownerMembershipId, companies.id);
 
 /** The display name as sorted and searched: first then last name, either of which may be absent. */
 const fullName = sql`concat_ws(' ', ${contacts.firstName}, ${contacts.lastName})`;
@@ -506,6 +507,8 @@ export class Contacts {
         await append(tx, member(caller), { action: "contact.updated", entityType: "contact", entityId: current.id, changes });
       }
       if (owner !== undefined) {
+        // BR-TEN-037: a share ends when the record changes owner.
+        if (owner !== current.ownerMembershipId) await recordShareEnded(tx, caller.workspaceId, "CONTACT", [current.id]);
         await append(tx, member(caller), {
           action: "contact.reassigned",
           entityType: "contact",
@@ -529,6 +532,7 @@ export class Contacts {
         .update(contacts)
         .set({ archivedAt: sql`statement_timestamp()`, version: current.version + 1, updatedAt: sql`statement_timestamp()` })
         .where(eq(contacts.id, current.id));
+      await recordShareEnded(tx, caller.workspaceId, "CONTACT", [current.id]);
       await append(tx, member(caller), {
         action: "contact.archived",
         entityType: "contact",
@@ -621,7 +625,15 @@ export class Contacts {
       .from(contacts)
       .where(and(eq(contacts.workspaceId, caller.workspaceId), eq(contacts.id, contactId), inScope(scope)))
       .for("update")) as ContactRow[];
-    if (!row) throw notFound();
+    if (!row) {
+      // BR-TEN-037: a contact the caller can open (a share, say) but this permission does not reach is refused, not hidden.
+      const readable = await recordScope(tx, caller, "contacts.read");
+      const [seen] = await tx
+        .select({ id: contacts.id })
+        .from(contacts)
+        .where(and(eq(contacts.workspaceId, caller.workspaceId), eq(contacts.id, contactId), inScope(readable)));
+      throw seen ? forbidden() : notFound();
+    }
     return row;
   }
 

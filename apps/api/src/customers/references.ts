@@ -26,13 +26,13 @@ export async function summaries(tx: Transaction, actor: ActorContext, ids: Custo
     ? await tx
         .select({ id: companies.id, name: companies.name, archivedAt: companies.archivedAt })
         .from(companies)
-        .where(and(eq(companies.workspaceId, actor.workspaceId), inArray(companies.id, companyIds), (await recordScope(tx, actor, "companies.read")).condition(companies.ownerMembershipId)))
+        .where(and(eq(companies.workspaceId, actor.workspaceId), inArray(companies.id, companyIds), (await recordScope(tx, actor, "companies.read")).condition(companies.ownerMembershipId, companies.id)))
     : [];
   const contactRows = contactIds.length
     ? await tx
         .select({ id: contacts.id, firstName: contacts.firstName, lastName: contacts.lastName, email: contacts.email, archivedAt: contacts.archivedAt })
         .from(contacts)
-        .where(and(eq(contacts.workspaceId, actor.workspaceId), inArray(contacts.id, contactIds), (await recordScope(tx, actor, "contacts.read")).condition(contacts.ownerMembershipId)))
+        .where(and(eq(contacts.workspaceId, actor.workspaceId), inArray(contacts.id, contactIds), (await recordScope(tx, actor, "contacts.read")).condition(contacts.ownerMembershipId, contacts.id)))
     : [];
   const companyMap = new Map<string, CustomerSummary>(companyIds.map((id) => [id, { id, restricted: true }]));
   for (const row of companyRows) companyMap.set(row.id, { id: row.id, restricted: false, name: row.name, archived: row.archivedAt !== null });
@@ -67,7 +67,7 @@ export async function contactIdsForCompany(tx: Transaction, actor: ActorContext,
       and(
         eq(contacts.workspaceId, actor.workspaceId),
         eq(contacts.companyId, companyId),
-        scope.condition(contacts.ownerMembershipId),
+        scope.condition(contacts.ownerMembershipId, contacts.id),
       ),
     )
     .orderBy(desc(contacts.createdAt), asc(contacts.id))

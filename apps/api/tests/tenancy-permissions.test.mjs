@@ -68,6 +68,7 @@ const expected = {
   "views.share": notRep,
   "data.import": notRep,
   "data.export": notRep,
+  "records.share": notRep,
 };
 
 // TC-TEN-001 Role matrix. Covers AC-TEN-013, AC-TEN-016 (each role's permission list equals its column) and the
@@ -131,7 +132,7 @@ test("TC-TEN-001 every workspace route declares permissions that exist in the ta
       }
     }
   }
-  assert.equal(workspaceRoutes, 32);
+  assert.equal(workspaceRoutes, 35);
   assert.deepEqual(ownResolution, ["TenancyController.cancelErasure"]);
   assert.deepEqual(outside.sort(), [
     "InvitationAcceptanceController.accept", "InvitationAcceptanceController.join", "InvitationAcceptanceController.preview",

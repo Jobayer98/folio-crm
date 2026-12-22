@@ -1,4 +1,4 @@
-import { departments, teamMembers, teams, workspaceMemberships } from "@folio/database/schema/tenancy";
+import { departments, recordShares, teamMembers, teams, workspaceMemberships, type ShareEntity } from "@folio/database/schema/tenancy";
 import type { GrantScope } from "@folio/contracts/tenancy";
 import { and, asc, eq, inArray, isNotNull, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -13,14 +13,16 @@ import type { ActorContext } from "./pipeline.js";
  */
 export class RecordScope {
   readonly #owners: readonly string[] | null;
+  readonly #shared: readonly string[];
 
-  private constructor(owners: readonly string[] | null) {
+  private constructor(owners: readonly string[] | null, shared: readonly string[]) {
     this.#owners = owners;
+    this.#shared = shared;
   }
 
-  /** @internal Tenancy only. */
-  static of(owners: readonly string[] | null): RecordScope {
-    return new RecordScope(owners === null ? null : [...new Set(owners)].sort());
+  /** @internal Tenancy only. `shared`: records shared with the actor beyond their owners (BR-TEN-037). */
+  static of(owners: readonly string[] | null, shared: readonly string[] = []): RecordScope {
+    return new RecordScope(owners === null ? null : [...new Set(owners)].sort(), owners === null ? [] : [...new Set(shared)].sort());
   }
 
   /** Whether every record of the workspace is in scope. */
@@ -30,16 +32,24 @@ export class RecordScope {
 
   /**
    * The condition on a record's owner column, ANDed into the caller's query: `undefined` when every record is in scope,
-   * `false` when none is. An unassigned record (owner null) is in scope only when every record is.
+   * `false` when none is. An unassigned record (owner null) is in scope only when every record is. With the record's ID
+   * column, records shared with the actor are in scope too; without it, only the role's reach counts.
    */
-  condition(ownerColumn: SQLWrapper): SQL | undefined {
+  condition(ownerColumn: SQLWrapper, idColumn?: SQLWrapper): SQL | undefined {
     if (this.#owners === null) return undefined;
-    return this.#owners.length ? inArray(ownerColumn, [...this.#owners]) : sql`false`;
+    const parts = [
+      this.#owners.length ? inArray(ownerColumn, [...this.#owners]) : undefined,
+      idColumn && this.#shared.length ? inArray(idColumn, [...this.#shared]) : undefined,
+    ].filter((part): part is SQL => part !== undefined);
+    if (parts.length === 0) return sql`false`;
+    return parts.length === 1 ? parts[0] : or(...parts);
   }
 
-  /** The same rule for a record already read. */
-  allows(ownerId: string | null): boolean {
-    return this.#owners === null || (ownerId !== null && this.#owners.includes(ownerId));
+  /** The same rule for a record already read; pass its ID to count a share. */
+  allows(ownerId: string | null, recordId?: string): boolean {
+    if (this.#owners === null) return true;
+    if (ownerId !== null && this.#owners.includes(ownerId)) return true;
+    return recordId !== undefined && this.#shared.includes(recordId);
   }
 }
 
@@ -161,7 +171,46 @@ async function customReach(tx: Transaction, actor: ActorContext, scope: GrantSco
  */
 export async function recordScope(tx: Transaction, actor: ActorContext, permission: Permission): Promise<RecordScope> {
   if (!can(actor, permission)) return RecordScope.of([]);
-  return RecordScope.of(await reach(tx, actor, permission));
+  const owners = await reach(tx, actor, permission);
+  if (owners === null) return RecordScope.of(null);
+  return RecordScope.of(owners, await sharedWith(tx, actor, permission));
+}
+
+/** Which records a share opens for each permission: reading for READ and EDIT shares, editing for EDIT only. */
+const shareable: Partial<Record<Permission, { entity: ShareEntity; access: Array<"READ" | "EDIT"> }>> = {
+  "leads.read": { entity: "LEAD", access: ["READ", "EDIT"] },
+  "leads.update": { entity: "LEAD", access: ["EDIT"] },
+  "contacts.read": { entity: "CONTACT", access: ["READ", "EDIT"] },
+  "contacts.update": { entity: "CONTACT", access: ["EDIT"] },
+  "companies.read": { entity: "COMPANY", access: ["READ", "EDIT"] },
+  "companies.update": { entity: "COMPANY", access: ["EDIT"] },
+  "deals.read": { entity: "DEAL", access: ["READ", "EDIT"] },
+  "deals.update": { entity: "DEAL", access: ["EDIT"] },
+};
+
+/**
+ * The records shared with the actor, directly or through a team they belong to, that `permission` may use (BR-TEN-037).
+ * Every other permission (archive, reassign, convert, merge, share) reaches through the role alone.
+ */
+async function sharedWith(tx: Transaction, actor: ActorContext, permission: Permission): Promise<string[]> {
+  const rule = shareable[permission];
+  if (!rule) return [];
+  const myTeams = tx
+    .select({ teamId: teamMembers.teamId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.workspaceId, actor.workspaceId), eq(teamMembers.membershipId, actor.membershipId)));
+  const rows = await tx
+    .selectDistinct({ recordId: recordShares.recordId })
+    .from(recordShares)
+    .where(
+      and(
+        eq(recordShares.workspaceId, actor.workspaceId),
+        eq(recordShares.entity, rule.entity),
+        inArray(recordShares.access, rule.access),
+        or(eq(recordShares.granteeMembershipId, actor.membershipId), inArray(recordShares.granteeTeamId, myTeams)),
+      ),
+    );
+  return rows.map((row) => row.recordId);
 }
 
 /**

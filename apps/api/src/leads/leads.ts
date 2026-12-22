@@ -49,6 +49,7 @@ import {
   resolveActor,
   memberScope,
   recordScope,
+  recordShareEnded,
   workspaceSettings,
   type ActorContext,
   type Permission,
@@ -153,7 +154,8 @@ const member = (caller: ActorContext) =>
   ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
 
 /** Rows the actor may see: Owner and Admin everything; others only owners in their scope. */
-const inScope = (scope: RecordScope): SQL | undefined => scope.condition(leads.ownerMembershipId);
+// A lead shared with the actor is in scope too (BR-TEN-037).
+const inScope = (scope: RecordScope): SQL | undefined => scope.condition(leads.ownerMembershipId, leads.id);
 
 /** BR-LEA-020: the display name, as sorted. */
 const displayName = sql`coalesce(nullif(concat_ws(' ', ${leads.firstName}, ${leads.lastName}), ''), ${leads.companyName}, ${leads.email}, ${leads.phone})`;
@@ -491,6 +493,8 @@ export class Leads {
         .where(eq(leads.id, current.id))
         .returning(columns)) as LeadRow[];
       if (!updated) throw notFound();
+      // BR-TEN-037: a share ends when the record changes owner.
+      await recordShareEnded(tx, caller.workspaceId, "LEAD", [current.id]);
       await append(tx, member(caller), {
         action: "lead.reassigned",
         entityType: "lead",
@@ -545,6 +549,7 @@ export class Leads {
         .update(leads)
         .set({ archivedAt: sql`statement_timestamp()`, version: current.version + 1, updatedAt: sql`statement_timestamp()` })
         .where(eq(leads.id, current.id));
+      await recordShareEnded(tx, caller.workspaceId, "LEAD", [current.id]);
       await append(tx, member(caller), {
         action: "lead.archived",
         entityType: "lead",
@@ -628,6 +633,7 @@ export class Leads {
           .where(eq(leads.id, lead.id))
           .returning({ id: leads.id });
         if (!converted) throw notFound();
+        await recordShareEnded(tx, caller.workspaceId, "LEAD", [lead.id]);
         await append(tx, member(caller), {
           action: "lead.converted",
           entityType: "lead",
@@ -720,7 +726,12 @@ export class Leads {
       .from(leads)
       .where(and(eq(leads.workspaceId, caller.workspaceId), eq(leads.id, leadId), inScope(scope)))
       .for("update")) as LeadRow[];
-    if (!row) throw notFound();
+    if (!row) {
+      // BR-TEN-037: a lead the caller can open (a share, say) but this permission does not reach is refused, not hidden.
+      if (permission === "leads.read") throw notFound();
+      await this.findVisible(tx, caller, leadId);
+      throw forbidden();
+    }
     return row;
   }
 

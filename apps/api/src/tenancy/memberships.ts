@@ -9,6 +9,7 @@ import { after, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { can } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
 import { assertWithinCeiling } from "./roles.js";
+import { endMemberShares } from "./shares.js";
 
 const DEFAULT_PAGE = 25;
 const roleJoin = and(eq(customRoles.workspaceId, memberships.workspaceId), eq(customRoles.id, memberships.customRoleId));
@@ -144,6 +145,8 @@ export class Memberships {
         .where(eq(memberships.id, target.id))
         .returning({ id: memberships.id, userId: memberships.userId, role: memberships.role, customRoleId: memberships.customRoleId, status: memberships.status, version: memberships.version, createdAt: memberships.createdAt });
       if (!updated) throw notFound();
+      // BR-TEN-037: a deactivated member's shares end, both those they received and those they made.
+      if (input.status === "DEACTIVATED") await endMemberShares(tx, actor.workspaceId, target.id);
       const row: MembershipRow = {
         ...updated,
         role: updated.role as WorkspaceRole,

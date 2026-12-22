@@ -39,3 +39,4 @@ export {
 // The scope classes are types only here: no other context can construct one (BR-TEN-038).
 export { memberScope, recordScope, reportScope, teamNames, teamsOf, type MemberScope, type RecordScope } from "./scope.js";
 export { REASSIGN_BATCH, ReassignParticipants, reassignOrder, type ReassignBatch, type ReassignEntity, type ReassignParticipant } from "./reassign.js";
+export { ShareParticipants, recordShareEnded, type ShareParticipant, type ShareableRecord } from "./shares.js";
