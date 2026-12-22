@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Customers-owned tables. Row-level security and the app-role grants live in the hand-written migrations
@@ -32,6 +32,9 @@ export const companies = pgTable(
     address: text("address"),
     ownerMembershipId: uuid("owner_membership_id"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    // BR-CUS-025: set only when the record was merged into another; then `merged_into_id` names the survivor.
+    archivedReason: text("archived_reason"),
+    mergedIntoId: uuid("merged_into_id"),
     version: integer("version").notNull().default(1),
     createdAt: instant("created_at").defaultNow().notNull(),
     updatedAt: instant("updated_at").defaultNow().notNull(),
@@ -72,6 +75,10 @@ export const companies = pgTable(
       sql`char_length(${t.address}) between 1 and 500 and ${t.address} !~ '^[[:space:]]|[[:space:]]$' and ${t.address} !~ '[\\x01-\\x09\\x0b-\\x1f\\x7f]'`,
     ),
     check("companies_version", sql`${t.version} >= 1`),
+    foreignKey({ name: "companies_merged_into_fk", columns: [t.workspaceId, t.mergedIntoId], foreignColumns: [t.workspaceId, t.id] }).onDelete("restrict"),
+    check("companies_archived_reason", sql`${t.archivedReason} = 'MERGED'`),
+    check("companies_merged", sql`(${t.archivedReason} is not null) = (${t.mergedIntoId} is not null) and (${t.archivedReason} is null or ${t.archivedAt} is not null)`),
+    check("companies_not_merged_into_self", sql`${t.mergedIntoId} <> ${t.id}`),
   ],
 );
 
@@ -98,6 +105,9 @@ export const contacts = pgTable(
     companyId: uuid("company_id"),
     ownerMembershipId: uuid("owner_membership_id"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    // BR-CUS-025: set only when the record was merged into another; then `merged_into_id` names the survivor.
+    archivedReason: text("archived_reason"),
+    mergedIntoId: uuid("merged_into_id"),
     version: integer("version").notNull().default(1),
     createdAt: instant("created_at").defaultNow().notNull(),
     updatedAt: instant("updated_at").defaultNow().notNull(),
@@ -142,5 +152,82 @@ export const contacts = pgTable(
     check("contacts_lifecycle_stage_key", sql`${t.lifecycleStage} ~ '^[A-Z0-9_]{1,40}$'`),
     index("contacts_lifecycle_stage").on(t.workspaceId, t.lifecycleStage),
     check("contacts_version", sql`${t.version} >= 1`),
+    foreignKey({ name: "contacts_merged_into_fk", columns: [t.workspaceId, t.mergedIntoId], foreignColumns: [t.workspaceId, t.id] }).onDelete("restrict"),
+    check("contacts_archived_reason", sql`${t.archivedReason} = 'MERGED'`),
+    check("contacts_merged", sql`(${t.archivedReason} is not null) = (${t.mergedIntoId} is not null) and (${t.archivedReason} is null or ${t.archivedAt} is not null)`),
+    check("contacts_not_merged_into_self", sql`${t.mergedIntoId} <> ${t.id}`),
+  ],
+);
+
+export const mergeEntities = ["CONTACT", "COMPANY"] as const;
+export type MergeEntity = (typeof mergeEntities)[number];
+export const mergeStatuses = ["RUNNING", "COMPLETED", "FAILED", "UNDONE"] as const;
+/** Rows counted or moved per participant, by its name. */
+export type MergeCounts = Partial<Record<string, number>>;
+
+/**
+ * A merge of two contacts or two companies (BR-CUS-022 to BR-CUS-026). The survivor and loser have no foreign key, as
+ * the table holds both kinds. `survivor_snapshot` keeps the survivor's prior values for undo until the window ends.
+ */
+export const mergeJobs = pgTable(
+  "merge_jobs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    entity: text("entity", { enum: mergeEntities }).notNull(),
+    survivorId: uuid("survivor_id").notNull(),
+    loserId: uuid("loser_id").notNull(),
+    resolution: jsonb("resolution").$type<Record<string, "SURVIVOR" | "LOSER">>().notNull(),
+    survivorSnapshot: jsonb("survivor_snapshot").$type<Record<string, unknown>>(),
+    // The two records' versions right after the merge: undo needs both unchanged.
+    survivorVersion: integer("survivor_version").notNull(),
+    loserVersion: integer("loser_version").notNull(),
+    status: text("status", { enum: mergeStatuses }).notNull().default("RUNNING"),
+    failureCode: text("failure_code"),
+    attempts: integer("attempts").notNull().default(0),
+    cursors: jsonb("cursors").$type<Partial<Record<string, string>>>().notNull().default(sql`'{}'::jsonb`),
+    previewCounts: jsonb("preview_counts").$type<MergeCounts>().notNull(),
+    movedCounts: jsonb("moved_counts").$type<MergeCounts>().notNull().default(sql`'{}'::jsonb`),
+    undoUntil: instant("undo_until").notNull(),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    version: integer("version").notNull().default(1),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+    finishedAt: instant("finished_at"),
+    undoneAt: instant("undone_at"),
+  },
+  (t) => [
+    unique("merge_jobs_tenant_key").on(t.workspaceId, t.id),
+    index("merge_jobs_records").on(t.workspaceId, t.survivorId),
+    index("merge_jobs_losers").on(t.workspaceId, t.loserId),
+    foreignKey({ name: "merge_jobs_creator_fk", columns: [t.workspaceId, t.createdByMembershipId], foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id] }).onDelete("restrict"),
+    check("merge_jobs_entity", sql`${t.entity} in ('CONTACT', 'COMPANY')`),
+    check("merge_jobs_status", sql`${t.status} in ('RUNNING', 'COMPLETED', 'FAILED', 'UNDONE')`),
+    check("merge_jobs_two_records", sql`${t.survivorId} <> ${t.loserId}`),
+    check("merge_jobs_failure", sql`(${t.status} = 'FAILED') = (${t.failureCode} is not null)`),
+    check("merge_jobs_undone", sql`(${t.status} = 'UNDONE') = (${t.undoneAt} is not null)`),
+    check("merge_jobs_attempts", sql`${t.attempts} >= 0`),
+    check("merge_jobs_version", sql`${t.version} >= 1`),
+  ],
+);
+
+/** Every row a merge re-pointed, by participant, so a resumed job skips it and undo can put it back. */
+export const mergeMoves = pgTable(
+  "merge_moves",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    jobId: uuid("job_id").notNull(),
+    participant: text("participant").notNull(),
+    rowId: uuid("row_id").notNull(),
+    // The row's version right after the move, when it has one: undo needs it unchanged.
+    rowVersion: integer("row_version"),
+    detail: jsonb("detail").$type<Record<string, unknown>>(),
+  },
+  (t) => [
+    primaryKey({ name: "merge_moves_pkey", columns: [t.workspaceId, t.jobId, t.participant, t.rowId] }),
+    foreignKey({ name: "merge_moves_job_fk", columns: [t.workspaceId, t.jobId], foreignColumns: [mergeJobs.workspaceId, mergeJobs.id] }).onDelete("cascade"),
+    check("merge_moves_participant", sql`${t.participant} ~ '^[a-z]+(-[a-z]+)*[.][a-z][a-z-]{0,62}$'`),
   ],
 );
