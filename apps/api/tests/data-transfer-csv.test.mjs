@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CsvProblem, parseCsv } from "../dist/data-transfer/csv.js";
+import { CsvProblem, csvCell, parseCsv, toCsv } from "../dist/data-transfer/csv.js";
+import { exportLayout, isoInZone } from "../dist/data-transfer/export-format.js";
 import { checkMapping, suggestMapping } from "../dist/data-transfer/imports.js";
 
 const bytes = (text) => new TextEncoder().encode(text);
@@ -123,5 +124,53 @@ test("TC-DAT-002 mapping suggestions and rules", async (t) => {
       columns: [{ index: 1, field: "lastName" }, { index: 3, field: "phone" }],
       createMissingCompanies: false,
     });
+  });
+});
+
+// TC-DAT-001 AC-DAT-014 and BR-DAT-013: export cells: formula neutralization, quoting, dates, names and amounts.
+test("TC-DAT-001 export cells", async (t) => {
+  await t.test("AC-DAT-014: every cell starting with =, +, -, @, a tab or a carriage return gets a single quote", () => {
+    for (const lead of ["=", "+", "-", "@", "\t", "\r"]) assert.ok(csvCell(`${lead}1+1`).replace(/^"/, "").startsWith(`'${lead}`), JSON.stringify(lead));
+    assert.equal(csvCell("plain"), "plain");
+    assert.equal(csvCell("a,b"), '"a,b"');
+    assert.equal(csvCell('say "hi"'), '"say ""hi"""');
+    assert.equal(csvCell("two\nlines"), '"two\nlines"');
+    assert.equal(csvCell("=HYPERLINK(\"x\")"), '"\'=HYPERLINK(""x"")"');
+    assert.equal(toCsv([["a"], ["b"]]), "\uFEFFa\r\nb\r\n");
+  });
+
+  await t.test("instants are ISO 8601 in the workspace time zone, across a clock change", () => {
+    assert.equal(isoInZone(new Date("2026-12-22T03:30:00Z"), "Asia/Dhaka"), "2026-12-22T09:30:00+06:00");
+    assert.equal(isoInZone(new Date("2026-07-01T12:00:00Z"), "Europe/London"), "2026-07-01T13:00:00+01:00");
+    assert.equal(isoInZone(new Date("2026-01-01T12:00:00Z"), "Europe/London"), "2026-01-01T12:00:00+00:00");
+    assert.equal(isoInZone(new Date("2026-01-01T00:00:00Z"), "UTC"), "2026-01-01T00:00:00+00:00");
+    assert.equal(isoInZone(new Date("2026-03-01T00:00:00Z"), "Asia/Kolkata"), "2026-03-01T05:30:00+05:30");
+  });
+
+  await t.test("names, labels, hidden references, many values and a currency column", () => {
+    const fields = [
+      { key: "title", label: "Title", type: "text" },
+      { key: "amount", label: "Amount", type: "money" },
+      { key: "custom.budget", label: "Budget", type: "money" },
+      { key: "owner", label: "Owner", type: "membership" },
+      { key: "company", label: "Company", type: "reference" },
+      { key: "tags", label: "Tags", type: "enum", options: [{ value: "t1", label: "VIP" }, { value: "t2", label: "=Hot" }] },
+      { key: "state", label: "State", type: "enum", options: [{ value: "open", label: "Open" }] },
+      { key: "closedAt", label: "Closed", type: "timestamp" },
+      { key: "expectedCloseDate", label: "Expected close date", type: "date" },
+    ].map((field) => ({ source: "COLUMN", operators: [], filterable: true, sortable: false, ...field }));
+    const layout = exportLayout(fields.map((field) => field.key), { fields, timeZone: "UTC", currency: "EUR" });
+    assert.deepEqual(layout.header, ["Title", "Amount", "Currency", "Budget", "Owner", "Company", "Tags", "State", "Closed", "Expected close date"]);
+    assert.equal(layout.headerLine(), "\uFEFFTitle,Amount,Currency,Budget,Owner,Company,Tags,State,Closed,Expected close date\r\n");
+    const names = new Map([["m1", "Olga Owner"]]);
+    const references = new Map([["c1", "Acme"]]);
+    const row = ["Deal", "10.50", "3", "m1", "c1", ["t1", "t2"], "open", new Date("2026-02-03T04:05:06Z"), "2026-03-31"];
+    assert.equal(layout.line(row, names, references), "Deal,10.50,EUR,3,Olga Owner,Acme,VIP; =Hot,Open,2026-02-03T04:05:06+00:00,2026-03-31\r\n");
+    assert.deepEqual(layout.memberIds([row, [null, null, null, "m2"]]), ["m1", "m2"]);
+    const hidden = [null, null, null, "m9", "c9", [], "gone", "2026-02-03T04:05:06Z", null];
+    assert.equal(layout.line(hidden, names, references), ",,,,,,,gone,2026-02-03T04:05:06+00:00,\r\n", "unknown member and hidden company export empty; no amount, no currency");
+    const formula = exportLayout(["tags"], { fields, timeZone: "UTC", currency: "EUR" });
+    assert.equal(formula.line([["t2"]], names, references), "'=Hot\r\n", "a label that looks like a formula is neutralized too");
+    assert.throws(() => exportLayout(["nope"], { fields, timeZone: "UTC", currency: "EUR" }), /Unknown export field/);
   });
 });

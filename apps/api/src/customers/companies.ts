@@ -13,7 +13,21 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL }
 import { append } from "../audit/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
 import { SavedViews, assertOption, assertTags, customFieldSet, readCustomValues, writeCustomValues, withView } from "../customization/public.js";
-import { Database, apiError, compileQuery, describeFields, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
+import {
+  Database,
+  apiError,
+  compileQuery,
+  describeFields,
+  exportSelection,
+  exportValues,
+  notFound,
+  parseQuery,
+  textMatch,
+  type ExportPage,
+  type SearchHit,
+  type Transaction,
+} from "../platform/public.js";
+import { filterLimits } from "@folio/contracts/analytics";
 import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { companyQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
@@ -192,25 +206,7 @@ export class Companies {
    */
   async query(actor: ActorContext, body: unknown) {
     const { query, compiled, rows, total, applied } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const fields = await companyQueryFields(tx, actor.workspaceId);
-      const asked = parseQuery(fields, body);
-      // A saved view is checked again here, and joined with AND inside the scope below (BR-CFG-011).
-      const resolved = asked.viewId ? await this.savedViews.resolve(tx, actor, "COMPANY", asked.viewId, describeFields(fields)) : undefined;
-      const query = resolved ? withView(asked, resolved) : asked;
-      const scope = await visibilityScope(tx, actor);
-      const { timezone } = await workspaceSettings(tx, actor.workspaceId);
-      const compiled = compileQuery(fields, sql`${companies.id}`, query, {
-        workspaceId: actor.workspaceId,
-        timeZone: timezone,
-        defaultSort: [{ field: "name", direction: "asc" }],
-      });
-      const matching = and(
-        eq(companies.workspaceId, actor.workspaceId),
-        inScope(scope),
-        query.archived === "false" ? isNull(companies.archivedAt) : query.archived === "true" ? isNotNull(companies.archivedAt) : undefined,
-        query.q ? textSearch(query.q) : undefined,
-        compiled.where,
-      );
+      const { query, compiled, matching, applied } = await this.plan(tx, actor, body);
       const found = (await tx
         .select({ ...columns, position: compiled.position })
         .from(companies)
@@ -219,9 +215,53 @@ export class Companies {
         .limit(compiled.fetch)
         .offset(compiled.offset)) as Array<CompanyRow & { position: Array<string | null> }>;
       const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(companies).where(matching);
-      return { query, compiled, rows: found, total: counted?.total ?? 0, applied: resolved?.applied };
+      return { query, compiled, rows: found, total: counted?.total ?? 0, applied };
     });
     return { data: await this.views(actor, rows.slice(0, query.limit)), nextCursor: compiled.nextCursor(rows), total, ...(applied ? { view: applied } : {}) };
+  }
+
+  /** One page of visible companies matching a list query, as the chosen fields' raw values (Data transfer BR-DAT-011). */
+  async exportPage(actor: ActorContext, body: Record<string, unknown>, keys: readonly string[], cursor: string | null): Promise<ExportPage> {
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const { query, fields, compiled, matching } = await this.plan(tx, actor, { ...body, limit: filterLimits.pageSize, ...(cursor ? { cursor } : {}) });
+      const found = (await tx
+        .select({ id: companies.id, position: compiled.position, ...exportSelection(fields, keys) })
+        .from(companies)
+        .where(and(matching, compiled.after))
+        .orderBy(...compiled.orderBy)
+        .limit(compiled.fetch)) as Array<Record<string, unknown> & { id: string; position: Array<string | null> }>;
+      const counted = cursor ? undefined : (await tx.select({ total: sql<number>`count(*)::int` }).from(companies).where(matching))[0];
+      return {
+        rows: found.slice(0, query.limit).map((row) => exportValues(row, keys.length)),
+        references: new Map(),
+        nextCursor: compiled.nextCursor(found),
+        ...(counted ? { total: counted.total } : {}),
+      };
+    });
+  }
+
+  /** The list query's conditions: the member's filter or view inside the workspace, scope and archived rules (BR-ANL-003). */
+  private async plan(tx: Transaction, actor: ActorContext, body: unknown) {
+    const fields = await companyQueryFields(tx, actor.workspaceId);
+    const asked = parseQuery(fields, body);
+    // A saved view is checked again here, and joined with AND inside the scope below (BR-CFG-011).
+    const resolved = asked.viewId ? await this.savedViews.resolve(tx, actor, "COMPANY", asked.viewId, describeFields(fields)) : undefined;
+    const query = resolved ? withView(asked, resolved) : asked;
+    const scope = await visibilityScope(tx, actor);
+    const { timezone } = await workspaceSettings(tx, actor.workspaceId);
+    const compiled = compileQuery(fields, sql`${companies.id}`, query, {
+      workspaceId: actor.workspaceId,
+      timeZone: timezone,
+      defaultSort: [{ field: "name", direction: "asc" }],
+    });
+    const matching = and(
+      eq(companies.workspaceId, actor.workspaceId),
+      inScope(scope),
+      query.archived === "false" ? isNull(companies.archivedAt) : query.archived === "true" ? isNotNull(companies.archivedAt) : undefined,
+      query.q ? textSearch(query.q) : undefined,
+      compiled.where,
+    );
+    return { query, fields, compiled, matching, applied: resolved?.applied };
   }
 
   /**

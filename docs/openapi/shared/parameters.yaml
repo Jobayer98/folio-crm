@@ -174,3 +174,10 @@ ImportJobId:
   schema:
     type: "string"
     format: "uuid"
+ExportId:
+  name: "exportId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"

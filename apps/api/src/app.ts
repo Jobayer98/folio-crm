@@ -104,7 +104,7 @@ export function openapi(app: INestApplication) {
     "AddOptionInput", "UpdateOptionInput", "ReorderOptionsInput", "OptionVersionInput",
     "CreateCustomFieldInput", "UpdateCustomFieldInput", "ReorderCustomFieldsInput", "CreateTagInput", "UpdateTagInput",
     "CreateSavedViewInput", "UpdateSavedViewInput", "SetDefaultViewInput", "ImportColumnMapping", "SaveImportMappingInput",
-    "ImportVersionInput", "CreateImportForm",
+    "ImportVersionInput", "CreateImportForm", "CreateExportInput", "ExportSort",
     "ConnectionVersionInput",
   ]) {
     const schema = document.components?.schemas?.[name];

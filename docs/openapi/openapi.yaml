@@ -290,6 +290,10 @@ paths:
     $ref: "./modules/data-transfer/paths.yaml#/importRows"
   "/api/v1/workspaces/{workspaceId}/imports/{jobId}/issues.csv":
     $ref: "./modules/data-transfer/paths.yaml#/importIssues"
+  "/api/v1/workspaces/{workspaceId}/exports":
+    $ref: "./modules/data-transfer/paths.yaml#/exports"
+  "/api/v1/workspaces/{workspaceId}/exports/{exportId}/file":
+    $ref: "./modules/data-transfer/paths.yaml#/exportFile"
 components:
   schemas:
     ErrorDetail:

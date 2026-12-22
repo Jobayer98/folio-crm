@@ -62,6 +62,15 @@ export {
   type ImportRow,
 } from "./imports.js";
 export {
+  ExportParticipants,
+  exportSelection,
+  exportValues,
+  type ExportActor,
+  type ExportEntity,
+  type ExportPage,
+  type ExportParticipant,
+} from "./exports.js";
+export {
   ConditionInvalid,
   MAX_CONDITION_BATCH,
   checkCondition,

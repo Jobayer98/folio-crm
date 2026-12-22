@@ -182,6 +182,18 @@ export function readInboundPayloadDays(env: Environment) {
   return integer(env, "INBOUND_PAYLOAD_DAYS", 30, 7);
 }
 
+/**
+ * Export limits (Data transfer BR-DAT-012): the most rows one export may hold, exports one member may start per hour,
+ * and days a stored export is kept. The defaults are the specification's proposal, provisional until the owner sets them.
+ */
+export function readExportLimits(env: Environment) {
+  return {
+    maxRows: integer(env, "EXPORT_MAX_ROWS", 1_000_000, 100_000),
+    perHour: integer(env, "EXPORT_PER_HOUR", 1_000, 10),
+    retentionDays: integer(env, "EXPORT_RETENTION_DAYS", 30, 7),
+  };
+}
+
 /** Interface the API binds to: loopback by default; `0.0.0.0` inside a container behind the HTTPS proxy. */
 export function readApiHost(env: Environment) {
   const host = env.API_HOST ?? "127.0.0.1";

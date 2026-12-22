@@ -69,3 +69,34 @@ export const listImportRowsQuery = z.strictObject({
     .optional(),
 });
 export type ListImportRowsQuery = z.infer<typeof listImportRowsQuery>;
+
+/** Lists a member can export (Data transfer BR-DAT-011). */
+export const exportEntities = ["COMPANY", "CONTACT", "DEAL", "LEAD"] as const;
+export type ExportEntity = (typeof exportEntities)[number];
+export const exportStatuses = ["RUNNING", "READY", "FAILED", "EXPIRED"] as const;
+export type ExportStatus = (typeof exportStatuses)[number];
+
+/** BR-DAT-011 and BR-DAT-012: columns per export, and the rows sent in the response instead of a stored file. */
+export const exportLimits = { columns: 50, streamRows: 5_000 } as const;
+
+/**
+ * An export of a list as it is shown: its filter or saved view, text search, archived rule and sort, which the list's
+ * owner checks as it checks its own query, and the columns in order.
+ */
+export const createExportInput = z.strictObject({
+  entity: z.enum(exportEntities, "Choose leads, contacts, companies or deals."),
+  columns: z
+    .array(fieldKey)
+    .min(1, "Choose at least one column.")
+    .max(exportLimits.columns, `Choose at most ${exportLimits.columns} columns.`)
+    .refine((keys) => new Set(keys).size === keys.length, "Choose each column once."),
+  filter: z.unknown().optional(),
+  q: z.string().max(200).optional(),
+  archived: z.enum(["false", "true", "all"]).optional(),
+  sort: z.array(z.strictObject({ field: fieldKey, direction: z.enum(["asc", "desc"]) })).max(2).optional(),
+  viewId: z.string().uuid().optional(),
+});
+export type CreateExportInput = z.infer<typeof createExportInput>;
+
+export const listExportsQuery = listImportsQuery;
+export type ListExportsQuery = ListImportsQuery;

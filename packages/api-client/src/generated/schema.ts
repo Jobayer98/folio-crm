@@ -2564,6 +2564,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your exports, newest first
+         * @description Workspace-scoped read for data.export: the exports the member created, streamed and stored, newest first. A stored export is downloadable until it expires. Keyset pages; the cursor is bound to the workspace.
+         */
+        get: operations["listExports"];
+        put?: never;
+        /**
+         * Export a list as CSV: up to 5,000 rows in the response, more as a stored file
+         * @description Workspace-scoped command for data.export (Owner, Admin, Manager) and the list's read permission. The rows are the list's own query as the member (its filter or saved view, text search, archived rule and sort) joined with AND to the workspace and visibility conditions; the owner refuses a filter it cannot use with 400 INVALID_FILTER. Columns are 1 to 50 fields of the list's metadata, in order; another is 400 COLUMN_NOT_ALLOWED. More rows than the configured limit is 400 EXPORT_TOO_LARGE; more exports per member per hour than configured is 429. Up to 5,000 rows are returned at once as UTF-8 CSV with a byte-order mark, comma-delimited, dates in ISO 8601 in the workspace time zone, member and record names instead of IDs, a Currency column after the first amount, and cells that a spreadsheet would run as a formula prefixed with a single quote (BR-DAT-013). More rows are written in the background and kept for the configured days (202). Audited as export.created with the query, columns and row count. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/exports/{exportId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a stored export you created
+         * @description Workspace-scoped read for data.export, by the export's creator only (BR-DAT-014); there is no bearer link. Anyone else, a file not ready yet, expired or deleted gets 404. Audited as export.downloaded.
+         */
+        get: operations["downloadExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4666,6 +4710,53 @@ export interface components {
             data: components["schemas"]["ImportRowView"][];
             nextCursor: string | null;
         };
+        /** @enum {string} */
+        ExportEntity: "COMPANY" | "CONTACT" | "DEAL" | "LEAD";
+        /** @enum {string} */
+        ExportStatus: "RUNNING" | "READY" | "FAILED" | "EXPIRED";
+        ExportJobView: {
+            /** Format: uuid */
+            id: string;
+            entity: components["schemas"]["ExportEntity"];
+            status: components["schemas"]["ExportStatus"];
+            rowCount: number;
+            fileName: string;
+            columns: string[];
+            byteSize: number | null;
+            failureCode: string | null;
+            /** @description A stored file its creator can download now. */
+            downloadable: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+        };
+        ExportListResponse: {
+            data: components["schemas"]["ExportJobView"][];
+            nextCursor: string | null;
+        };
+        ExportSort: {
+            field: string;
+            /** @enum {string} */
+            direction: "asc" | "desc";
+        };
+        CreateExportInput: {
+            entity: components["schemas"]["ExportEntity"];
+            columns: string[];
+            /** @description The list's filter tree, as its query operation takes it. */
+            filter?: Record<string, never>;
+            q?: string;
+            /** @enum {string} */
+            archived?: "false" | "true" | "all";
+            sort?: components["schemas"]["ExportSort"][];
+            /** Format: uuid */
+            viewId?: string;
+        };
+        ExportJobResponse: {
+            data: components["schemas"]["ExportJobView"];
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -5032,6 +5123,7 @@ export interface components {
         SavedViewId: string;
         SourceId: string;
         ImportJobId: string;
+        ExportId: string;
     };
     requestBodies: never;
     headers: {
@@ -11626,6 +11718,123 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             410: components["responses"]["ApiGone"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listExports: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of exports. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createExport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateExportInput"];
+            };
+        };
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark: the chosen columns' labels, then one line per row. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description More than 5,000 rows; the file is prepared in the background. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    downloadExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

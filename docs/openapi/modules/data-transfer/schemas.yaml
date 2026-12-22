@@ -197,3 +197,71 @@ ImportRowListResponse:
       type: array
       items: {$ref: "#/ImportRowView"}
     nextCursor: {type: string, nullable: true}
+ExportEntity:
+  type: string
+  enum: [COMPANY, CONTACT, DEAL, LEAD]
+ExportStatus:
+  type: string
+  enum: [RUNNING, READY, FAILED, EXPIRED]
+ExportSort:
+  type: object
+  additionalProperties: false
+  required: [field, direction]
+  properties:
+    field: {type: string, minLength: 1, maxLength: 100}
+    direction: {type: string, enum: [asc, desc]}
+CreateExportInput:
+  type: object
+  additionalProperties: false
+  required: [entity, columns]
+  properties:
+    entity: {$ref: "#/ExportEntity"}
+    columns:
+      type: array
+      minItems: 1
+      maxItems: 50
+      uniqueItems: true
+      items: {type: string, minLength: 1, maxLength: 100}
+    filter:
+      type: object
+      description: The list's filter tree, as its query operation takes it.
+    q: {type: string, maxLength: 200}
+    archived: {type: string, enum: ["false", "true", all]}
+    sort:
+      type: array
+      maxItems: 2
+      items: {$ref: "#/ExportSort"}
+    viewId: {type: string, format: uuid}
+ExportJobView:
+  type: object
+  required: [id, entity, status, rowCount, fileName, columns, byteSize, failureCode, downloadable, createdAt, finishedAt, expiresAt]
+  properties:
+    id: {type: string, format: uuid}
+    entity: {$ref: "#/ExportEntity"}
+    status: {$ref: "#/ExportStatus"}
+    rowCount: {type: integer, minimum: 0}
+    fileName: {type: string, minLength: 1, maxLength: 255}
+    columns:
+      type: array
+      minItems: 1
+      maxItems: 50
+      items: {type: string, minLength: 1, maxLength: 100}
+    byteSize: {type: integer, minimum: 0, nullable: true}
+    failureCode: {type: string, nullable: true}
+    downloadable: {type: boolean, description: A stored file its creator can download now.}
+    createdAt: {type: string, format: date-time}
+    finishedAt: {type: string, format: date-time, nullable: true}
+    expiresAt: {type: string, format: date-time, nullable: true}
+ExportJobResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/ExportJobView"}
+ExportListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/ExportJobView"}
+    nextCursor: {type: string, nullable: true}

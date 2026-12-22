@@ -10,13 +10,25 @@ import {
   ApiQuery,
   ApiTags,
 } from "@nestjs/swagger";
-import { importVersionInput, listImportRowsQuery, listImportsQuery, saveImportMappingInput } from "@folio/contracts/data-transfer";
+import { pipeline } from "node:stream/promises";
+import { createExportInput, importVersionInput, listExportsQuery, listImportRowsQuery, listImportsQuery, saveImportMappingInput } from "@folio/contracts/data-transfer";
 import { idempotencyKey } from "@folio/contracts/tenancy";
 import type { Request, Response } from "express";
-import { apiError, commandOperation, errors, idempotencyKeyRequired, invalid, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
+import { apiError, commandOperation, errors, failureCode, idempotencyKeyRequired, invalid, log, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { AcceptsMultipart, RequirePermission, actorOf } from "../tenancy/public.js";
+import { Exports } from "./exports.js";
 import { Imports } from "./imports.js";
-import { CreateImportForm, ImportJobResponse, ImportListResponse, ImportRowListResponse, ImportVersionInput, SaveImportMappingInput } from "./types.js";
+import {
+  CreateExportInput,
+  CreateImportForm,
+  ExportJobResponse,
+  ExportListResponse,
+  ImportJobResponse,
+  ImportListResponse,
+  ImportRowListResponse,
+  ImportVersionInput,
+  SaveImportMappingInput,
+} from "./types.js";
 import { readUpload } from "./upload.js";
 
 /**
@@ -189,3 +201,86 @@ export class ImportsController {
     return file.body;
   }
 }
+
+/**
+ * CSV exports of lists (Data transfer BR-DAT-011 to BR-DAT-014). `data.export` is held by Owners, Admins and Managers;
+ * a stored file is downloaded only by its creator, through this authorized call.
+ */
+@ApiTags("data-transfer")
+@Controller("api/v1/workspaces/:workspaceId/exports")
+export class ExportsController {
+  constructor(@Inject(Exports) private readonly exports: Exports) {}
+
+  @Post()
+  @RequirePermission("data.export")
+  @HttpCode(200)
+  @commandOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "createExport", summary: "Export a list as CSV: up to 5,000 rows in the response, more as a stored file" })
+  @ApiBody({ type: CreateExportInput })
+  @ApiOkResponse({
+    description: "UTF-8 CSV with a byte-order mark: the chosen columns' labels, then one line per row.",
+    content: { "text/csv": { schema: { type: "string" } } },
+  })
+  @ApiAcceptedResponse({ type: ExportJobResponse, description: "More than 5,000 rows: the file is prepared in the background." })
+  @errors(400, 401, 403, 404, 413, 429, 503)
+  async create(@Req() req: Request, @Res() res: Response): Promise<void> {
+    noQuery(req);
+    const input = createExportInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    const created = await this.exports.create(actorOf(req), input.data, res);
+    if (created.kind === "job") {
+      res.status(202).json({ data: created.job });
+      return;
+    }
+    res.status(200);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", attachment(created.fileName));
+    // Headers are sent with the first line; a failure after that can only cut the file short.
+    try {
+      for await (const line of created.lines) if (!res.write(line)) await new Promise((resolve) => res.once("drain", resolve));
+      res.end();
+    } catch (error) {
+      log.error("Streamed export stopped.", { errorCode: failureCode(error) });
+      res.destroy();
+    }
+  }
+
+  @Get()
+  @RequirePermission("data.export")
+  @readOperation()
+  @ApiQuery({ name: "cursor", required: false, schema: { type: "string", minLength: 1, maxLength: 1024 } })
+  @ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 100 } })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "listExports", summary: "List your exports, newest first" })
+  @ApiOkResponse({ type: ExportListResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  async list(@Req() req: Request): Promise<ExportListResponse> {
+    const query = listExportsQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return this.exports.list(actorOf(req), query.data);
+  }
+
+  @Get(":exportId/file")
+  @RequirePermission("data.export")
+  @readOperation()
+  @uuidParam("exportId")
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "downloadExport", summary: "Download a stored export you created" })
+  @ApiOkResponse({ description: "UTF-8 CSV with a byte-order mark.", content: { "text/csv": { schema: { type: "string" } } } })
+  @errors(400, 401, 403, 404, 429, 503)
+  async download(@Req() req: Request, @Res() res: Response): Promise<void> {
+    noQuery(req);
+    const exportId = pathId(req, "exportId", "export");
+    const file = await this.exports.download(actorOf(req), exportId);
+    res.status(200);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", attachment(file.fileName));
+    await pipeline(file.body, res).catch((error: unknown) => {
+      log.error("Export download stopped.", { errorCode: failureCode(error) });
+      res.destroy();
+    });
+  }
+}
+
+const attachment = (fileName: string) => `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, "_")}"`;

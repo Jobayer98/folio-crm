@@ -13867,6 +13867,269 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/exports": {
+      "post": {
+        "tags": [
+          "data-transfer"
+        ],
+        "operationId": "createExport",
+        "summary": "Export a list as CSV: up to 5,000 rows in the response, more as a stored file",
+        "description": "Workspace-scoped command for data.export (Owner, Admin, Manager) and the list's read permission. The rows are the list's own query as the member (its filter or saved view, text search, archived rule and sort) joined with AND to the workspace and visibility conditions; the owner refuses a filter it cannot use with 400 INVALID_FILTER. Columns are 1 to 50 fields of the list's metadata, in order; another is 400 COLUMN_NOT_ALLOWED. More rows than the configured limit is 400 EXPORT_TOO_LARGE; more exports per member per hour than configured is 429. Up to 5,000 rows are returned at once as UTF-8 CSV with a byte-order mark, comma-delimited, dates in ISO 8601 in the workspace time zone, member and record names instead of IDs, a Currency column after the first amount, and cells that a spreadsheet would run as a formula prefixed with a single quote (BR-DAT-013). More rows are written in the background and kept for the configured days (202). Audited as export.created with the query, columns and row count. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExportInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "UTF-8 CSV with a byte-order mark: the chosen columns' labels, then one line per row.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "More than 5,000 rows; the file is prepared in the background.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJobResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "data-transfer"
+        ],
+        "operationId": "listExports",
+        "summary": "List your exports, newest first",
+        "description": "Workspace-scoped read for data.export: the exports the member created, streamed and stored, newest first. A stored export is downloadable until it expires. Keyset pages; the cursor is bound to the workspace.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of exports.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/exports/{exportId}/file": {
+      "get": {
+        "tags": [
+          "data-transfer"
+        ],
+        "operationId": "downloadExport",
+        "summary": "Download a stored export you created",
+        "description": "Workspace-scoped read for data.export, by the export's creator only (BR-DAT-014); there is no bearer link. Anyone else, a file not ready yet, expired or deleted gets 404. Audited as export.downloaded.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ExportId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "UTF-8 CSV with a byte-order mark.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -21650,6 +21913,202 @@
             "nullable": true
           }
         }
+      },
+      "ExportEntity": {
+        "type": "string",
+        "enum": [
+          "COMPANY",
+          "CONTACT",
+          "DEAL",
+          "LEAD"
+        ]
+      },
+      "ExportStatus": {
+        "type": "string",
+        "enum": [
+          "RUNNING",
+          "READY",
+          "FAILED",
+          "EXPIRED"
+        ]
+      },
+      "ExportJobView": {
+        "type": "object",
+        "required": [
+          "id",
+          "entity",
+          "status",
+          "rowCount",
+          "fileName",
+          "columns",
+          "byteSize",
+          "failureCode",
+          "downloadable",
+          "createdAt",
+          "finishedAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/ExportEntity"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExportStatus"
+          },
+          "rowCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "columns": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "byteSize": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "failureCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "downloadable": {
+            "type": "boolean",
+            "description": "A stored file its creator can download now."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "ExportListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportJobView"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "ExportSort": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "direction"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          }
+        }
+      },
+      "CreateExportInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity",
+          "columns"
+        ],
+        "properties": {
+          "entity": {
+            "$ref": "#/components/schemas/ExportEntity"
+          },
+          "columns": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "filter": {
+            "type": "object",
+            "description": "The list's filter tree, as its query operation takes it."
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "archived": {
+            "type": "string",
+            "enum": [
+              "false",
+              "true",
+              "all"
+            ]
+          },
+          "sort": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/ExportSort"
+            }
+          },
+          "viewId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ExportJobResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ExportJobView"
+          }
+        }
       }
     },
     "parameters": {
@@ -21872,6 +22331,15 @@
       },
       "ImportJobId": {
         "name": "jobId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ExportId": {
+        "name": "exportId",
         "in": "path",
         "required": true,
         "schema": {

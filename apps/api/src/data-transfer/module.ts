@@ -1,15 +1,16 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/module.js";
 import { TenancyModule } from "../tenancy/module.js";
-import { ImportsController } from "./controller.js";
+import { ExportsController, ImportsController } from "./controller.js";
 import { DataTransferErasure } from "./erasure.js";
+import { Exports } from "./exports.js";
 import { Imports } from "./imports.js";
 import { ImportRunner } from "./process.js";
 
-/** Data transfer: CSV imports through the record owners' import participants. */
+/** Data transfer: CSV imports and exports through the record owners' import and export participants. */
 @Module({
   imports: [AuthModule, TenancyModule],
-  controllers: [ImportsController],
-  providers: [Imports, ImportRunner, DataTransferErasure],
+  controllers: [ImportsController, ExportsController],
+  providers: [Imports, ImportRunner, Exports, DataTransferErasure],
 })
 export class DataTransferModule {}

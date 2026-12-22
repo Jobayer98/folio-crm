@@ -120,3 +120,42 @@ export class ImportRowListResponse {
   @ApiProperty({ type: [ImportRowView] }) data!: ImportRowView[];
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
 }
+
+const exportEntities = ["COMPANY", "CONTACT", "DEAL", "LEAD"];
+const exportStatuses = ["RUNNING", "READY", "FAILED", "EXPIRED"];
+
+export class ExportSort {
+  @ApiProperty(fieldKey) field!: string;
+  @ApiProperty({ type: String, enum: ["asc", "desc"] }) direction!: "asc" | "desc";
+}
+export class CreateExportInput {
+  @ApiProperty({ type: String, enum: exportEntities }) entity!: string;
+  @ApiProperty({ type: "array", items: { type: "string", minLength: 1, maxLength: 100 }, minItems: 1, maxItems: 50, uniqueItems: true })
+  columns!: string[];
+  @ApiPropertyOptional({ type: Object, description: "The list's filter tree, as its query operation takes it." }) filter?: unknown;
+  @ApiPropertyOptional({ type: String, maxLength: 200 }) q?: string;
+  @ApiPropertyOptional({ type: String, enum: ["false", "true", "all"] }) archived?: string;
+  @ApiPropertyOptional({ type: [ExportSort], maxItems: 2 }) sort?: ExportSort[];
+  @ApiPropertyOptional(uuid) viewId?: string;
+}
+export class ExportJobView {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, enum: exportEntities }) entity!: string;
+  @ApiProperty({ type: String, enum: exportStatuses }) status!: string;
+  @ApiProperty({ type: "integer", minimum: 0 }) rowCount!: number;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 255 }) fileName!: string;
+  @ApiProperty({ type: "array", items: { type: "string", minLength: 1, maxLength: 100 }, minItems: 1, maxItems: 50 }) columns!: string[];
+  @ApiProperty({ type: "integer", minimum: 0, nullable: true }) byteSize!: number | null;
+  @ApiProperty({ type: String, nullable: true }) failureCode!: string | null;
+  @ApiProperty({ type: Boolean, description: "A stored file its creator can download now." }) downloadable!: boolean;
+  @ApiProperty({ type: String, format: "date-time" }) createdAt!: string;
+  @ApiProperty(instant) finishedAt!: string | null;
+  @ApiProperty(instant) expiresAt!: string | null;
+}
+export class ExportJobResponse {
+  @ApiProperty({ type: ExportJobView }) data!: ExportJobView;
+}
+export class ExportListResponse {
+  @ApiProperty({ type: [ExportJobView] }) data!: ExportJobView[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}

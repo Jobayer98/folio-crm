@@ -11,6 +11,7 @@ import {
   Purges,
   failureCode,
   log,
+  outbox,
   type ImportActor,
   type ImportParticipant,
   type ImportPlacement,
@@ -19,6 +20,7 @@ import {
 import { MemberDirectory, memberActor } from "../tenancy/public.js";
 
 export const IMPORT_JOB = "data-transfer.import";
+export const importFinishedEvent = { type: "data-transfer.import-finished", version: 1 } as const;
 /** Rows per unit of work (BR-DAT-009). */
 export const BATCH = 200;
 const RECOVERY = "data-transfer.import-recovery";
@@ -337,6 +339,18 @@ export class ImportRunner implements OnModuleInit {
           entityType: "import",
           entityId: job.id,
           changes: { entity: job.entity, ...counts },
+        });
+        await outbox.add(tx, {
+          ...importFinishedEvent,
+          payload: {
+            importJobId: job.id,
+            entity: job.entity,
+            createdByMembershipId: job.createdByMembershipId,
+            createdCount: counts.createdCount,
+            duplicateCount: counts.duplicateCount,
+            errorCount: counts.errorCount,
+          },
+          actorMembershipId: job.createdByMembershipId,
         });
       }
     });

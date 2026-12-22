@@ -8,6 +8,7 @@ import { Deals } from "./deals.js";
 import { Pipelines } from "./pipelines.js";
 import { SalesQueries } from "./queries.js";
 import { SalesReports } from "./reports.js";
+import { DealExport } from "./export.js";
 import { DealListViews } from "./list-views.js";
 import { DealTagUsage } from "./tag-usage.js";
 
@@ -15,7 +16,7 @@ import { DealTagUsage } from "./tag-usage.js";
 @Module({
   imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [PipelinesController, DealsController],
-  providers: [Pipelines, Deals, SalesQueries, SalesReports, DealTagUsage, DealListViews],
+  providers: [Pipelines, Deals, SalesQueries, SalesReports, DealTagUsage, DealListViews, DealExport],
   exports: [SalesQueries, SalesReports],
 })
 export class SalesModule {}
