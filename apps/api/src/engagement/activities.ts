@@ -12,11 +12,12 @@ import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-
 import { append, type AuditActor } from "../audit/public.js";
 import { contactIdsForCompany } from "../customers/public.js";
 import { convertedLeadsFor } from "../leads/public.js";
-import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
+import { Database, Participants, apiError, notFound, type Transaction } from "../platform/public.js";
 import { dealIdsFor } from "../sales/public.js";
 import { MemberDirectory, can, resolveActor, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import { assertTargetVisible, targetColumns, targetOf, type RecordTarget } from "./targets.js";
+import { TimelineSources, type TimelineEmail } from "./timeline-source.js";
 
 const DEFAULT_PAGE = 25;
 /** BR-ENG-022: a timeline composes from at most this many related records. */
@@ -163,20 +164,22 @@ export class Activities {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
+    @Inject(Participants) private readonly participants: Participants,
   ) {}
 
   /**
    * A visible record's timeline (BR-ENG-022, BR-ENG-023): its own unarchived activities and those of its related
    * records, newest first (occurredAt, then ID). An activity has exactly one target, so one pass over the distinct
    * target IDs returns each activity once. The cursor is bound to the workspace and the record; the related set is
-   * recomposed on every page, so visibility changes apply at once.
+   * recomposed on every page, so visibility changes apply at once. Other modules' entries (`timeline-source`) join the
+   * same order: each source is asked for a whole page after the cursor, and the page is cut from everything together.
    */
   async timeline(actor: ActorContext, query: TimelineQuery) {
     const limit = query.limit ?? DEFAULT_PAGE;
     const root: ActivityTarget = { type: query.targetType, id: query.targetId };
     const filter = fingerprint({ targetType: root.type, targetId: root.id });
     const position = query.cursor ? decodeCursor(query.cursor, actor.workspaceId, filter, isInstant) : undefined;
-    const { rows, truncated } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+    const { rows, emails, truncated } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       await assertTargetVisible(tx, actor, root);
       const related = await relatedRecords(tx, actor, root);
       // Keyset in the order of the per-target partial indexes: occurred_at descending, then ID ascending.
@@ -195,16 +198,23 @@ export class Activities {
         .where(and(eq(activities.workspaceId, actor.workspaceId), composedTargets(root, related), isNull(activities.archivedAt), after))
         .orderBy(desc(activities.occurredAt), asc(activities.id))
         .limit(limit + 1)) as Array<ActivityRow & { position: string }>;
-      return { rows, truncated: related.truncated };
+      const emails: TimelineEmail[] = [];
+      const targets = { root, leadIds: related.leadIds, contactIds: related.contactIds };
+      for (const source of this.participants.list(TimelineSources)) emails.push(...(await source.impl.emails(tx, actor, targets, position, limit + 1)));
+      return { rows, emails, truncated: related.truncated };
     });
-    const page = rows.slice(0, limit);
-    const last = page.at(-1);
+    const all = [...rows.map((row) => ({ row, position: row.position, id: row.id })), ...emails.map((email) => ({ email, position: email.position, id: email.id }))].sort((a, b) =>
+      a.position === b.position ? (a.id < b.id ? -1 : 1) : a.position < b.position ? 1 : -1,
+    );
+    const shown = all.slice(0, limit);
+    const last = shown.at(-1);
+    const page = shown.flatMap((entry) => ("row" in entry ? [entry.row] : []));
     const views = await this.views(actor, page);
     return {
       // On a lead's own timeline its activities are its own, not lead history.
       data: views.map((view): TimelineEntry => ({ ...view, fromLead: view.target.type === "lead" && root.type !== "lead" })),
-      nextCursor:
-        rows.length > limit && last ? encodeCursor(actor.workspaceId, filter, { value: last.position, id: last.id }) : null,
+      emails: shown.flatMap((entry) => ("email" in entry ? [(({ position: _position, ...email }) => email)(entry.email)] : [])),
+      nextCursor: all.length > limit && last ? encodeCursor(actor.workspaceId, filter, { value: last.position, id: last.id }) : null,
       relatedHistoryTruncated: truncated,
     };
   }

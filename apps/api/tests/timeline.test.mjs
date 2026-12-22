@@ -290,7 +290,7 @@ test("TC-ENG-002 timelines composed per W11 against PostgreSQL and Redis", async
     for (const hidden of [ottoContact.id, ottoDeal.id, maxDeal.id, onOttoContact.id, onOttoDeal.id, onMaxDeal.id]) {
       assert.ok(!text.includes(hidden), `the Rep's answer does not name ${hidden}`);
     }
-    assert.deepEqual(Object.keys(forRep.body).sort(), ["data", "nextCursor", "relatedHistoryTruncated"]);
+    assert.deepEqual(Object.keys(forRep.body).sort(), ["data", "emails", "nextCursor", "relatedHistoryTruncated"]);
     assert.equal(forRep.body.relatedHistoryTruncated, false);
     assert.equal(forRep.body.nextCursor, null);
     // Losing sight of a related record removes its activities at once.
@@ -316,10 +316,10 @@ test("TC-ENG-002 timelines composed per W11 against PostgreSQL and Redis", async
     assert.deepEqual(ids((await timeline(rep, "company", firm.id)).body.data), [kept.id]);
   });
 
-  await t.test("BR-ENG-023 a timeline contains activities only", async () => {
+  await t.test("BR-ENG-023 a timeline contains activities and emails only", async () => {
     const firm = await company(repId);
     const res = await timeline(rep, "company", firm.id);
-    assert.deepEqual(res.body, { data: [], nextCursor: null, relatedHistoryTruncated: false });
+    assert.deepEqual(res.body, { data: [], emails: [], nextCursor: null, relatedHistoryTruncated: false });
   });
 
   await t.test("AC-ENG-012 at most 500 related records: 500 shows all with no notice, 501 and 600 set the notice", async () => {

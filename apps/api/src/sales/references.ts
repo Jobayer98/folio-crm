@@ -124,3 +124,13 @@ export async function wonDeal(tx: Transaction, workspaceId: string, dealId: stri
     );
   return row ?? null;
 }
+
+/** The contacts of a deal the actor can see (404 otherwise), whether or not they can see each contact. */
+export async function contactIdsOfDeal(tx: Transaction, actor: ActorContext, dealId: string) {
+  await assertVisible(tx, actor, [dealId]);
+  const rows = await tx
+    .select({ contactId: dealContacts.contactId })
+    .from(dealContacts)
+    .where(and(eq(dealContacts.workspaceId, actor.workspaceId), eq(dealContacts.dealId, dealId)));
+  return rows.map((row) => row.contactId);
+}

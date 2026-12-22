@@ -35,8 +35,26 @@ export class ActivityResponse {
 export class TimelineActivity extends Activity {
   @ApiProperty({ type: Boolean }) fromLead!: boolean;
 }
+/** An email of a conversation linked to the record or to one its timeline is composed from. */
+export class TimelineEmail {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(uuid) conversationId!: string;
+  @ApiProperty({ type: String, enum: ["INBOUND", "OUTBOUND"] }) direction!: "INBOUND" | "OUTBOUND";
+  @ApiProperty({ type: String, maxLength: 500 }) subject!: string;
+  @ApiProperty({ type: String, maxLength: 200 }) preview!: string;
+  @ApiProperty({
+    type: "object",
+    nullable: true,
+    required: ["address", "name"],
+    properties: { address: { type: "string", maxLength: 254 }, name: { type: "string", nullable: true, maxLength: 200 } },
+    selfRequired: true,
+  } as never)
+  correspondent!: { address: string; name: string | null } | null;
+  @ApiProperty(instant) occurredAt!: string;
+}
 export class TimelineResponse {
   @ApiProperty({ type: [TimelineActivity], maxItems: 100 }) data!: TimelineActivity[];
+  @ApiProperty({ type: [TimelineEmail], maxItems: 100 }) emails!: TimelineEmail[];
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
   @ApiProperty({ type: Boolean }) relatedHistoryTruncated!: boolean;
 }
