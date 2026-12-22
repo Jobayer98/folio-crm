@@ -84,3 +84,13 @@ function describe(row: { id: string; key: string; label: string; type: CustomFie
       return { ...base, type: "enum", operators: ["in", "isNull"], sortable: false, options: choices, column: sql`(${column} -> ${row.id}::text)`, matchAny: contains((value) => [value]) };
   }
 }
+
+/** The entity's active custom fields as import targets (`custom.<key>`), in definition order, with their labels. */
+export async function importableCustomFields(tx: Transaction, workspaceId: string, entity: CustomFieldEntity) {
+  const rows = await tx
+    .select({ key: fields.key, label: fields.label, required: fields.required })
+    .from(fields)
+    .where(and(eq(fields.workspaceId, workspaceId), eq(fields.entity, entity), isNull(fields.archivedAt)))
+    .orderBy(asc(fields.position));
+  return rows.map((row) => ({ key: `custom.${row.key}`, label: row.label, required: row.required, aliases: [row.key] }));
+}

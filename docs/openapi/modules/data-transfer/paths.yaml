@@ -1,0 +1,235 @@
+imports:
+  post:
+    tags: [data-transfer]
+    operationId: createImport
+    summary: "Upload a CSV file and stage its rows for import"
+    description: >-
+      Workspace-scoped command for data.import (Owner, Admin, Manager). Multipart form with entity and one file: CSV per
+      RFC 4180, UTF-8 with or without a byte-order mark, comma, semicolon or tab delimited, header first, at most 5 MiB,
+      10,000 data rows, 100 columns and 10,000 characters per cell (BR-DAT-001). A refused file is 400 FILE_INVALID with
+      details.reason (NOT_UTF8, TOO_LARGE, TOO_MANY_ROWS, TOO_MANY_COLUMNS, NO_HEADER, NO_ROWS or MALFORMED_ROW) and
+      details.line where known, and creates no job. A valid file creates a job UPLOADED with its headers, its first five
+      rows, the entity's importable fields and a suggested mapping; its rows are staged and its bytes are stored nowhere.
+      Audited as import.uploaded. Idempotency-Key required; requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/IdempotencyKey"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema: {$ref: "./schemas.yaml#/CreateImportForm"}
+    responses:
+      "201":
+        description: The import job, UPLOADED.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ImportJobResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  get:
+    tags: [data-transfer]
+    operationId: listImports
+    summary: "List imports, newest first: your own, or all for an Owner or Admin"
+    description: >-
+      Workspace-scoped read for data.import. A Manager sees the imports they created; an Owner or Admin sees every import.
+      Keyset pages, newest first; the cursor is bound to the workspace.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100}
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 1024}
+    responses:
+      "200":
+        description: A page of imports.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ImportListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+importJob:
+  get:
+    tags: [data-transfer]
+    operationId: getImport
+    summary: "Read an import with its columns, sample rows and mapping"
+    description: >-
+      Workspace-scoped read for data.import, by the import's creator or an Owner or Admin; anyone else gets 404. Returns
+      the importable fields of the entity today (custom fields included), the suggested and the saved mapping, and the
+      first five rows until the staged cells are purged.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ImportJobId"
+    responses:
+      "200":
+        description: The import job.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ImportJobResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+importMapping:
+  put:
+    tags: [data-transfer]
+    operationId: saveImportMapping
+    summary: "Map the file's columns to fields"
+    description: >-
+      The import's creator maps each column to at most one importable field, each field taken once (BR-DAT-004). An
+      unknown column or field, a column listed twice or a field mapped twice is 400 MAPPING_INVALID; a required field or a
+      group (an email or a phone) left unmapped is 400 MAPPING_INCOMPLETE, with details per field. A default owner other
+      than the importer may be chosen only by an Owner or Admin, and must be an active member, else 400
+      OWNER_NOT_ALLOWED (BR-DAT-005). Creating missing companies is for contact imports (400 MAPPING_INVALID otherwise)
+      by an Owner or Admin (403). Allowed in UPLOADED, MAPPED and VALIDATED, which returns to MAPPED; otherwise 409
+      INVALID_TRANSITION. A stale expectedVersion is 409 VERSION_CONFLICT. Another member who may read the import gets
+      403. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ImportJobId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SaveImportMappingInput"}
+    responses:
+      "200":
+        description: The import job, MAPPED.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ImportJobResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+cancelImport:
+  post:
+    tags: [data-transfer]
+    operationId: cancelImport
+    summary: "Cancel an import that is not validating or committing"
+    description: >-
+      The import's creator, or an Owner or Admin, cancels an import in UPLOADED, MAPPED or VALIDATED (BR-DAT-002);
+      otherwise 409 INVALID_TRANSITION. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as import.cancelled.
+      Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/ImportJobId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/ImportVersionInput"}
+    responses:
+      "200":
+        description: The import job, CANCELLED.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ImportJobResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

@@ -7,13 +7,14 @@ import { Contacts } from "./contacts.js";
 import { CompaniesController, ContactsController } from "./controller.js";
 import { CustomerQueries } from "./queries.js";
 import { CustomerListViews } from "./list-views.js";
+import { CustomerImport } from "./import.js";
 import { CustomerTagUsage } from "./tag-usage.js";
 
 /** Customers: companies and contacts. */
 @Module({
   imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [CompaniesController, ContactsController],
-  providers: [Companies, Contacts, CustomerQueries, CustomerTagUsage, CustomerListViews],
+  providers: [Companies, Contacts, CustomerQueries, CustomerTagUsage, CustomerListViews, CustomerImport],
   exports: [CustomerQueries],
 })
 export class CustomersModule {}

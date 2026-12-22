@@ -47,7 +47,7 @@ export class RequestAuthentication {
    * Requires the configured Origin, a matching CSRF proof and a JSON body without query parameters other than the
    * route's explicitly allowed ones.
    */
-  assertBrowserCommand(req: Request, allowedQuery: readonly string[] = []) {
-    assertBrowserCommand(req, allowedQuery);
+  assertBrowserCommand(req: Request, allowedQuery: readonly string[] = [], body: "json" | "multipart" = "json") {
+    assertBrowserCommand(req, allowedQuery, body);
   }
 }

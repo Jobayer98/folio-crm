@@ -47,6 +47,7 @@ export {
 } from "./safe-http.js";
 export { BlobError, BlobNotFound, BlobStore, BlobTooLarge, blobKey, blobWorkspace, type BlobKey, type BlobKind } from "./blobs.js";
 export { Participants, ParticipantRegistryError, defineKind, type ParticipantKind, type Registration } from "./participants.js";
+export { ImportParticipants, type ImportEntity, type ImportField, type ImportGroup, type ImportParticipant } from "./imports.js";
 export {
   ConditionInvalid,
   MAX_CONDITION_BATCH,

@@ -65,6 +65,8 @@ const matrix = {
   "customization.manage": OWNER_ADMIN,
   "tags.manage": NOT_REP,
   "views.share": NOT_REP,
+  "data.import": NOT_REP,
+  "data.export": NOT_REP,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;

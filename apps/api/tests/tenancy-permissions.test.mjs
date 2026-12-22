@@ -61,6 +61,8 @@ const expected = {
   "customization.manage": ownerAdmin,
   "tags.manage": notRep,
   "views.share": notRep,
+  "data.import": notRep,
+  "data.export": notRep,
 };
 
 // TC-TEN-001 Role matrix. Covers AC-TEN-013, AC-TEN-016 (each role's permission list equals its column) and the

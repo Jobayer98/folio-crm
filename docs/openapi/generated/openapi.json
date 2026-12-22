@@ -59,6 +59,10 @@
     {
       "name": "acquisition",
       "description": "Acquisition: lead capture sources and their field mappings, for a workspace's Owners and Admins."
+    },
+    {
+      "name": "data-transfer",
+      "description": "Data transfer: CSV imports of companies, contacts and leads."
     }
   ],
   "paths": {
@@ -13085,6 +13089,420 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/imports": {
+      "post": {
+        "tags": [
+          "data-transfer"
+        ],
+        "operationId": "createImport",
+        "summary": "Upload a CSV file and stage its rows for import",
+        "description": "Workspace-scoped command for data.import (Owner, Admin, Manager). Multipart form with entity and one file: CSV per RFC 4180, UTF-8 with or without a byte-order mark, comma, semicolon or tab delimited, header first, at most 5 MiB, 10,000 data rows, 100 columns and 10,000 characters per cell (BR-DAT-001). A refused file is 400 FILE_INVALID with details.reason (NOT_UTF8, TOO_LARGE, TOO_MANY_ROWS, TOO_MANY_COLUMNS, NO_HEADER, NO_ROWS or MALFORMED_ROW) and details.line where known, and creates no job. A valid file creates a job UPLOADED with its headers, its first five rows, the entity's importable fields and a suggested mapping; its rows are staged and its bytes are stored nowhere. Audited as import.uploaded. Idempotency-Key required; requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateImportForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The import job, UPLOADED.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "data-transfer"
+        ],
+        "operationId": "listImports",
+        "summary": "List imports, newest first: your own, or all for an Owner or Admin",
+        "description": "Workspace-scoped read for data.import. A Manager sees the imports they created; an Owner or Admin sees every import. Keyset pages, newest first; the cursor is bound to the workspace.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of imports.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/imports/{jobId}": {
+      "get": {
+        "tags": [
+          "data-transfer"
+        ],
+        "operationId": "getImport",
+        "summary": "Read an import with its columns, sample rows and mapping",
+        "description": "Workspace-scoped read for data.import, by the import's creator or an Owner or Admin; anyone else gets 404. Returns the importable fields of the entity today (custom fields included), the suggested and the saved mapping, and the first five rows until the staged cells are purged.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ImportJobId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The import job.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/imports/{jobId}/mapping": {
+      "put": {
+        "tags": [
+          "data-transfer"
+        ],
+        "operationId": "saveImportMapping",
+        "summary": "Map the file's columns to fields",
+        "description": "The import's creator maps each column to at most one importable field, each field taken once (BR-DAT-004). An unknown column or field, a column listed twice or a field mapped twice is 400 MAPPING_INVALID; a required field or a group (an email or a phone) left unmapped is 400 MAPPING_INCOMPLETE, with details per field. A default owner other than the importer may be chosen only by an Owner or Admin, and must be an active member, else 400 OWNER_NOT_ALLOWED (BR-DAT-005). Creating missing companies is for contact imports (400 MAPPING_INVALID otherwise) by an Owner or Admin (403). Allowed in UPLOADED, MAPPED and VALIDATED, which returns to MAPPED; otherwise 409 INVALID_TRANSITION. A stale expectedVersion is 409 VERSION_CONFLICT. Another member who may read the import gets 403. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ImportJobId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveImportMappingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The import job, MAPPED.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/imports/{jobId}/cancel": {
+      "post": {
+        "tags": [
+          "data-transfer"
+        ],
+        "operationId": "cancelImport",
+        "summary": "Cancel an import that is not validating or committing",
+        "description": "The import's creator, or an Owner or Admin, cancels an import in UPLOADED, MAPPED or VALIDATED (BR-DAT-002); otherwise 409 INVALID_TRANSITION. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as import.cancelled. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ImportJobId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The import job, CANCELLED.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -20274,6 +20692,487 @@
             }
           }
         }
+      },
+      "ImportEntity": {
+        "type": "string",
+        "enum": [
+          "COMPANY",
+          "CONTACT",
+          "LEAD"
+        ]
+      },
+      "ImportStatus": {
+        "type": "string",
+        "description": "BR-DAT-002: UPLOADED, MAPPED, VALIDATING, VALIDATED, COMMITTING, then COMPLETED; FAILED is resumable; CANCELLED is final.",
+        "enum": [
+          "UPLOADED",
+          "MAPPED",
+          "VALIDATING",
+          "VALIDATED",
+          "COMMITTING",
+          "COMPLETED",
+          "FAILED",
+          "CANCELLED"
+        ]
+      },
+      "ImportCreator": {
+        "type": "object",
+        "required": [
+          "membershipId",
+          "name"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "entity",
+          "fileName",
+          "status",
+          "rowCount",
+          "readyCount",
+          "duplicateCount",
+          "errorCount",
+          "createdCount",
+          "failureCode",
+          "createdBy",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "finishedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/ImportEntity"
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportStatus"
+          },
+          "rowCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "readyCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "duplicateCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "errorCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "createdCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "failureCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/ImportCreator"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "ImportListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportSummary"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CreateImportForm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity",
+          "file"
+        ],
+        "properties": {
+          "entity": {
+            "$ref": "#/components/schemas/ImportEntity"
+          },
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "A UTF-8 CSV file of at most 5 MiB with a header row."
+          }
+        }
+      },
+      "ImportField": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "required"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A built-in field name, or custom.<key> for a custom field."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ImportFieldGroup": {
+        "type": "object",
+        "description": "At least one of these fields must be mapped, such as an email or a phone.",
+        "required": [
+          "fields",
+          "message"
+        ],
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "minItems": 2
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportColumnMapping": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "field"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99,
+            "description": "The column's position in the header, from 0."
+          },
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "nullable": true,
+            "description": "Null ignores the column."
+          }
+        }
+      },
+      "ImportMappingView": {
+        "type": "object",
+        "required": [
+          "columns",
+          "defaultOwnerMembershipId",
+          "createMissingCompanies"
+        ],
+        "properties": {
+          "columns": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/ImportColumnMapping"
+            }
+          },
+          "defaultOwnerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null means the importer."
+          },
+          "createMissingCompanies": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ImportJobView": {
+        "type": "object",
+        "required": [
+          "id",
+          "entity",
+          "fileName",
+          "status",
+          "rowCount",
+          "readyCount",
+          "duplicateCount",
+          "errorCount",
+          "createdCount",
+          "failureCode",
+          "createdBy",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "finishedAt",
+          "headers",
+          "sampleRows",
+          "fields",
+          "groups",
+          "suggestedMapping",
+          "mapping",
+          "cellsPurgedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entity": {
+            "$ref": "#/components/schemas/ImportEntity"
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportStatus"
+          },
+          "rowCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "readyCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "duplicateCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "errorCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "createdCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "failureCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/ImportCreator"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "headers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "maxLength": 10000
+            }
+          },
+          "sampleRows": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "The first rows of the file, until its staged cells are purged.",
+            "items": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "maxLength": 10000
+              }
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportField"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportFieldGroup"
+            }
+          },
+          "suggestedMapping": {
+            "description": "Each column matched to a field by its name, when one matches.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportMappingView"
+              }
+            ]
+          },
+          "mapping": {
+            "nullable": true,
+            "description": "Null until a mapping is saved.",
+            "type": "object",
+            "required": [
+              "columns",
+              "defaultOwnerMembershipId",
+              "createMissingCompanies"
+            ],
+            "properties": {
+              "columns": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/components/schemas/ImportColumnMapping"
+                }
+              },
+              "defaultOwnerMembershipId": {
+                "type": "string",
+                "format": "uuid",
+                "nullable": true
+              },
+              "createMissingCompanies": {
+                "type": "boolean"
+              }
+            }
+          },
+          "cellsPurgedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "ImportJobResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ImportJobView"
+          }
+        }
+      },
+      "SaveImportMappingInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "columns"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "columns": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Columns left out are ignored.",
+            "items": {
+              "$ref": "#/components/schemas/ImportColumnMapping"
+            }
+          },
+          "defaultOwnerMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Owner of rows without an Owner column value; only an Owner or Admin may choose another member."
+          },
+          "createMissingCompanies": {
+            "type": "boolean",
+            "description": "Contacts only, Owner and Admin only: create a company for an unmatched Company value."
+          }
+        }
+      },
+      "ImportVersionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
       }
     },
     "parameters": {
@@ -20487,6 +21386,15 @@
       },
       "SourceId": {
         "name": "sourceId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ImportJobId": {
+        "name": "jobId",
         "in": "path",
         "required": true,
         "schema": {

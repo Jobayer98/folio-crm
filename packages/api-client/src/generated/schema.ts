@@ -2400,6 +2400,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List imports, newest first: your own, or all for an Owner or Admin
+         * @description Workspace-scoped read for data.import. A Manager sees the imports they created; an Owner or Admin sees every import. Keyset pages, newest first; the cursor is bound to the workspace.
+         */
+        get: operations["listImports"];
+        put?: never;
+        /**
+         * Upload a CSV file and stage its rows for import
+         * @description Workspace-scoped command for data.import (Owner, Admin, Manager). Multipart form with entity and one file: CSV per RFC 4180, UTF-8 with or without a byte-order mark, comma, semicolon or tab delimited, header first, at most 5 MiB, 10,000 data rows, 100 columns and 10,000 characters per cell (BR-DAT-001). A refused file is 400 FILE_INVALID with details.reason (NOT_UTF8, TOO_LARGE, TOO_MANY_ROWS, TOO_MANY_COLUMNS, NO_HEADER, NO_ROWS or MALFORMED_ROW) and details.line where known, and creates no job. A valid file creates a job UPLOADED with its headers, its first five rows, the entity's importable fields and a suggested mapping; its rows are staged and its bytes are stored nowhere. Audited as import.uploaded. Idempotency-Key required; requires the configured Origin and CSRF proof.
+         */
+        post: operations["createImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/imports/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an import with its columns, sample rows and mapping
+         * @description Workspace-scoped read for data.import, by the import's creator or an Owner or Admin; anyone else gets 404. Returns the importable fields of the entity today (custom fields included), the suggested and the saved mapping, and the first five rows until the staged cells are purged.
+         */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/imports/{jobId}/mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Map the file's columns to fields
+         * @description The import's creator maps each column to at most one importable field, each field taken once (BR-DAT-004). An unknown column or field, a column listed twice or a field mapped twice is 400 MAPPING_INVALID; a required field or a group (an email or a phone) left unmapped is 400 MAPPING_INCOMPLETE, with details per field. A default owner other than the importer may be chosen only by an Owner or Admin, and must be an active member, else 400 OWNER_NOT_ALLOWED (BR-DAT-005). Creating missing companies is for contact imports (400 MAPPING_INVALID otherwise) by an Owner or Admin (403). Allowed in UPLOADED, MAPPED and VALIDATED, which returns to MAPPED; otherwise 409 INVALID_TRANSITION. A stale expectedVersion is 409 VERSION_CONFLICT. Another member who may read the import gets 403. Requires the configured Origin and CSRF proof.
+         */
+        put: operations["saveImportMapping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/imports/{jobId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an import that is not validating or committing
+         * @description The import's creator, or an Owner or Admin, cancels an import in UPLOADED, MAPPED or VALIDATED (BR-DAT-002); otherwise 409 INVALID_TRANSITION. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as import.cancelled. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["cancelImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4345,6 +4429,132 @@ export interface components {
         LeadCaptureHistoryResponse: {
             data: components["schemas"]["LeadCaptureHistoryItem"][];
         };
+        /** @enum {string} */
+        ImportEntity: "COMPANY" | "CONTACT" | "LEAD";
+        /**
+         * @description BR-DAT-002: UPLOADED, MAPPED, VALIDATING, VALIDATED, COMMITTING, then COMPLETED; FAILED is resumable; CANCELLED is final.
+         * @enum {string}
+         */
+        ImportStatus: "UPLOADED" | "MAPPED" | "VALIDATING" | "VALIDATED" | "COMMITTING" | "COMPLETED" | "FAILED" | "CANCELLED";
+        ImportCreator: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        };
+        ImportSummary: {
+            /** Format: uuid */
+            id: string;
+            entity: components["schemas"]["ImportEntity"];
+            fileName: string;
+            status: components["schemas"]["ImportStatus"];
+            rowCount: number;
+            readyCount: number;
+            duplicateCount: number;
+            errorCount: number;
+            createdCount: number;
+            failureCode: string | null;
+            createdBy: components["schemas"]["ImportCreator"];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        ImportListResponse: {
+            data: components["schemas"]["ImportSummary"][];
+            nextCursor: string | null;
+        };
+        CreateImportForm: {
+            entity: components["schemas"]["ImportEntity"];
+            /**
+             * Format: binary
+             * @description A UTF-8 CSV file of at most 5 MiB with a header row.
+             */
+            file: string;
+        };
+        ImportField: {
+            /** @description A built-in field name, or custom.<key> for a custom field. */
+            key: string;
+            label: string;
+            required: boolean;
+        };
+        /** @description At least one of these fields must be mapped, such as an email or a phone. */
+        ImportFieldGroup: {
+            fields: string[];
+            message: string;
+        };
+        ImportColumnMapping: {
+            /** @description The column's position in the header, from 0. */
+            index: number;
+            /** @description Null ignores the column. */
+            field: string | null;
+        };
+        ImportMappingView: {
+            columns: components["schemas"]["ImportColumnMapping"][];
+            /**
+             * Format: uuid
+             * @description Null means the importer.
+             */
+            defaultOwnerMembershipId: string | null;
+            createMissingCompanies: boolean;
+        };
+        ImportJobView: {
+            /** Format: uuid */
+            id: string;
+            entity: components["schemas"]["ImportEntity"];
+            fileName: string;
+            status: components["schemas"]["ImportStatus"];
+            rowCount: number;
+            readyCount: number;
+            duplicateCount: number;
+            errorCount: number;
+            createdCount: number;
+            failureCode: string | null;
+            createdBy: components["schemas"]["ImportCreator"];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            headers: string[];
+            /** @description The first rows of the file, until its staged cells are purged. */
+            sampleRows: string[][];
+            fields: components["schemas"]["ImportField"][];
+            groups: components["schemas"]["ImportFieldGroup"][];
+            /** @description Each column matched to a field by its name, when one matches. */
+            suggestedMapping: components["schemas"]["ImportMappingView"];
+            /** @description Null until a mapping is saved. */
+            mapping: {
+                columns: components["schemas"]["ImportColumnMapping"][];
+                /** Format: uuid */
+                defaultOwnerMembershipId: string | null;
+                createMissingCompanies: boolean;
+            } | null;
+            /** Format: date-time */
+            cellsPurgedAt: string | null;
+        };
+        ImportJobResponse: {
+            data: components["schemas"]["ImportJobView"];
+        };
+        SaveImportMappingInput: {
+            expectedVersion: number;
+            /** @description Columns left out are ignored. */
+            columns: components["schemas"]["ImportColumnMapping"][];
+            /**
+             * Format: uuid
+             * @description Owner of rows without an Owner column value; only an Owner or Admin may choose another member.
+             */
+            defaultOwnerMembershipId?: string | null;
+            /** @description Contacts only, Owner and Admin only: create a company for an unmatched Company value. */
+            createMissingCompanies?: boolean;
+        };
+        ImportVersionInput: {
+            expectedVersion: number;
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -4691,6 +4901,7 @@ export interface components {
         TagId: string;
         SavedViewId: string;
         SourceId: string;
+        ImportJobId: string;
     };
     requestBodies: never;
     headers: {
@@ -10941,6 +11152,197 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listImports: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of imports. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateImportForm"];
+            };
+        };
+        responses: {
+            /** @description The import job, UPLOADED. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: components["parameters"]["ImportJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import job. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveImportMapping: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: components["parameters"]["ImportJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveImportMappingInput"];
+            };
+        };
+        responses: {
+            /** @description The import job, MAPPED. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    cancelImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                jobId: components["parameters"]["ImportJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The import job, CANCELLED. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

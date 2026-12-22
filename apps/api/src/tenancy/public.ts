@@ -28,6 +28,7 @@ export {
 } from "./principal.js";
 export {
   AcceptsCommandQuery,
+  AcceptsMultipart,
   RequirePermission,
   actorOf,
   declaredCommandQuery,

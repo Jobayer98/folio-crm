@@ -186,14 +186,16 @@ export async function client(base) {
   const cookie = csrf.headers.get("set-cookie").split(";")[0];
   return async function call(method, template, { path = template, as, body, headers = {}, contract = true } = {}) {
     const requestHeaders = { Cookie: [cookie, as?.cookie].filter(Boolean).join("; ") };
+    // A FormData body (an upload) gets its multipart Content-Type, with the boundary, from fetch.
+    const form = body instanceof FormData;
     if (method !== "GET") {
-      Object.assign(requestHeaders, { "Content-Type": "application/json", Origin: origin, "X-CSRF-Token": token });
+      Object.assign(requestHeaders, { ...(form ? {} : { "Content-Type": "application/json" }), Origin: origin, "X-CSRF-Token": token });
     }
     Object.assign(requestHeaders, headers);
     const res = await fetch(`${base}${path}`, {
       method,
       headers: requestHeaders,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : form ? body : JSON.stringify(body),
     });
     const json = await res.json().catch(() => null);
     if (contract) validateResponse(method, template, res.status, json);

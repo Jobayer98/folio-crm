@@ -27,6 +27,7 @@ export interface ActorContext {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PERMISSION = "folio:permission";
 const COMMAND_QUERY = "folio:command-query";
+const MULTIPART = "folio:multipart";
 const SAFE = new Set(["GET", "HEAD"]);
 
 /**
@@ -91,7 +92,8 @@ export class WorkspacePipeline implements CanActivate {
     }
     if (!SAFE.has(req.method)) {
       const allowedQuery = this.reflector.get<string[] | undefined>(COMMAND_QUERY, context.getHandler()) ?? [];
-      this.auth.assertBrowserCommand(req, allowedQuery);
+      const multipart = this.reflector.get<boolean | undefined>(MULTIPART, context.getHandler()) === true;
+      this.auth.assertBrowserCommand(req, allowedQuery, multipart ? "multipart" : "json");
     }
     const { userId } = await this.auth.authenticate(req);
     const id = workspaceId.toLowerCase();
@@ -119,6 +121,14 @@ export function RequirePermission(...permissions: [Permission, ...Permission[]])
  */
 export function AcceptsCommandQuery(...names: [string, ...string[]]) {
   return SetMetadata(COMMAND_QUERY, names);
+}
+
+/**
+ * Lets one unsafe workspace route take a `multipart/form-data` body (a file upload) instead of JSON; Origin and CSRF
+ * are checked as for any command. The route must read the body itself, with its own limits, and refuse any other type.
+ */
+export function AcceptsMultipart() {
+  return SetMetadata(MULTIPART, true);
 }
 
 /** The query parameters a command route accepts, for the route check. */

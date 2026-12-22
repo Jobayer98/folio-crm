@@ -7,13 +7,14 @@ import { Leads } from "./leads.js";
 import { LeadQueries } from "./queries.js";
 import { LeadReports } from "./reports.js";
 import { LeadListViews } from "./list-views.js";
+import { LeadImport } from "./import.js";
 import { LeadTagUsage } from "./tag-usage.js";
 
 /** Leads: capture, assignment, status changes, archive and conversion. */
 @Module({
   imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [LeadsController],
-  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews],
+  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews, LeadImport],
   exports: [LeadQueries, LeadReports],
 })
 export class LeadsModule {}

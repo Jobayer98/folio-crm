@@ -52,7 +52,7 @@ export function issueCsrf(req: Request, res: Response) {
  * except the names a route explicitly allows (`allowedQuery`, for example `expectedVersion` on an archive); the route
  * then validates them itself. The Origin and CSRF checks never change.
  */
-export function assertBrowserCommand(req: Request, allowedQuery: readonly string[] = []) {
+export function assertBrowserCommand(req: Request, allowedQuery: readonly string[] = [], body: "json" | "multipart" = "json") {
   const cookie = csrfCookie(req);
   const header = req.get("x-csrf-token");
   if (
@@ -65,8 +65,10 @@ export function assertBrowserCommand(req: Request, allowedQuery: readonly string
     throw authError(403, "FORBIDDEN", "Refresh the page and try again.");
   }
   // A body must be JSON; a command without a body (DELETE, resend) has no Content-Type, and `req.is` is then null.
+  // An upload route reads its multipart body itself and refuses any other, after authentication like any body error.
   const unexpected = Object.keys(req.query).some((name) => !allowedQuery.includes(name));
-  if (req.is("application/json") === false || unexpected) {
+  const wrongBody = body === "json" && req.is("application/json") === false;
+  if (wrongBody || unexpected) {
     throw authError(400, "INVALID_INPUT", "Send a JSON body without query parameters.");
   }
 }

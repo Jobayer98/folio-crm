@@ -17,11 +17,12 @@ import { AnalyticsModule } from "./analytics/module.js";
 import { IntegrationsModule } from "./integrations/module.js";
 import { AcquisitionModule } from "./acquisition/module.js";
 import { CustomizationModule } from "./customization/module.js";
+import { DataTransferModule } from "./data-transfer/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, observeRequests } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule],
 })
 export class ApiModule {}
 
@@ -76,6 +77,7 @@ export function openapi(app: INestApplication) {
     .addTag("integrations", "Integrations: providers and the workspace's connections to them, for its Owners and Admins.")
     .addTag("customization", "Customization: the workspace's pick lists, such as lead sources and lifecycle stages.")
     .addTag("acquisition", "Acquisition: lead capture sources and their field mappings, for a workspace's Owners and Admins.")
+    .addTag("data-transfer", "Data transfer: CSV imports of companies, contacts and leads.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -101,7 +103,8 @@ export function openapi(app: INestApplication) {
     "CaptureSourceVersionInput", "SaveCaptureMappingInput", "TestCaptureMappingInput",
     "AddOptionInput", "UpdateOptionInput", "ReorderOptionsInput", "OptionVersionInput",
     "CreateCustomFieldInput", "UpdateCustomFieldInput", "ReorderCustomFieldsInput", "CreateTagInput", "UpdateTagInput",
-    "CreateSavedViewInput", "UpdateSavedViewInput", "SetDefaultViewInput",
+    "CreateSavedViewInput", "UpdateSavedViewInput", "SetDefaultViewInput", "ImportColumnMapping", "SaveImportMappingInput",
+    "ImportVersionInput", "CreateImportForm",
     "ConnectionVersionInput",
   ]) {
     const schema = document.components?.schemas?.[name];

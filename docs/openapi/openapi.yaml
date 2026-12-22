@@ -43,6 +43,9 @@ tags:
   -
     name: "acquisition"
     description: "Acquisition: lead capture sources and their field mappings, for a workspace's Owners and Admins."
+  -
+    name: "data-transfer"
+    description: "Data transfer: CSV imports of companies, contacts and leads."
 security: []
 paths:
   "/api/v1/health/live":
@@ -271,6 +274,14 @@ paths:
     $ref: "./modules/acquisition/paths.yaml#/submissions"
   "/api/v1/workspaces/{workspaceId}/leads/{leadId}/submissions":
     $ref: "./modules/acquisition/paths.yaml#/leadSubmissions"
+  "/api/v1/workspaces/{workspaceId}/imports":
+    $ref: "./modules/data-transfer/paths.yaml#/imports"
+  "/api/v1/workspaces/{workspaceId}/imports/{jobId}":
+    $ref: "./modules/data-transfer/paths.yaml#/importJob"
+  "/api/v1/workspaces/{workspaceId}/imports/{jobId}/mapping":
+    $ref: "./modules/data-transfer/paths.yaml#/importMapping"
+  "/api/v1/workspaces/{workspaceId}/imports/{jobId}/cancel":
+    $ref: "./modules/data-transfer/paths.yaml#/cancelImport"
 components:
   schemas:
     ErrorDetail:
