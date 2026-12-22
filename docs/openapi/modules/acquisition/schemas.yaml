@@ -8,7 +8,7 @@ CaptureSource:
     externalFormName: {type: string, nullable: true}
     displayName: {type: string}
     status: {type: string, enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]}
-    leadSource: {type: string, enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]}
+    leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
     defaultOwner:
       nullable: true
       description: "Null: captured leads are unassigned."
@@ -41,7 +41,7 @@ CaptureSourceDetail:
     externalFormName: {type: string, nullable: true}
     displayName: {type: string}
     status: {type: string, enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]}
-    leadSource: {type: string, enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]}
+    leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
     defaultOwner:
       nullable: true
       description: "Null: captured leads are unassigned."
@@ -80,7 +80,7 @@ CreateCaptureSourceInput:
   properties:
     connectionId: {type: string, format: uuid}
     displayName: {type: string, minLength: 1, maxLength: 100}
-    leadSource: {type: string, enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]}
+    leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
     defaultOwnerMembershipId: {type: string, format: uuid, nullable: true}
 UpdateCaptureSourceInput:
   type: object
@@ -89,7 +89,7 @@ UpdateCaptureSourceInput:
   properties:
     expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
     displayName: {type: string, minLength: 1, maxLength: 100}
-    leadSource: {type: string, enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]}
+    leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
     defaultOwnerMembershipId: {type: string, format: uuid, nullable: true}
 CaptureSourceVersionInput:
   type: object

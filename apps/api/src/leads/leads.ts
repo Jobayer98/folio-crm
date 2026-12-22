@@ -13,7 +13,6 @@ import {
   type CreateLeadInput,
   type FindDuplicateLeadsQuery,
   type LeadSort,
-  type LeadSource,
   type LeadStatus,
   type ListLeadsQuery,
   type TransitionLeadInput,
@@ -23,6 +22,7 @@ import { leads } from "@folio/database/schema/leads";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { assertReusable, createForConversion, hintPhone } from "../customers/public.js";
+import { assertOption } from "../customization/public.js";
 import { Database, apiError, compileQuery, idempotent, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { createDealForConversion } from "../sales/public.js";
 import {
@@ -71,7 +71,7 @@ interface LeadRow {
   companyName: string | null;
   email: string | null;
   phone: string | null;
-  source: LeadSource | null;
+  source: string | null;
   status: LeadStatus;
   disqualificationReason: string | null;
   ownerMembershipId: string | null;
@@ -298,6 +298,8 @@ export class Leads {
   async create(actor: ActorContext, input: CreateLeadInput) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
+      // BR-CFG-014: a source from the workspace's list, active for a new value.
+      await assertOption(tx, actor.workspaceId, "LEAD_SOURCE", input.source, "source");
       const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
       const owner = await this.chooseOwner(
         tx,
@@ -338,7 +340,11 @@ export class Leads {
         const value = input[field];
         if (value !== undefined && value !== current[field]) next[field] = value;
       }
-      if (input.source !== undefined && input.source !== current.source) next.source = input.source;
+      if (input.source !== undefined && input.source !== current.source) {
+        // An archived source the lead already holds stays; a new one must be active (BR-CFG-014).
+        await assertOption(tx, actor.workspaceId, "LEAD_SOURCE", input.source, "source", current.source);
+        next.source = input.source;
+      }
       if (input.phone !== undefined) {
         const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
         if (phone !== undefined && phone !== current.phone) next.phone = phone;

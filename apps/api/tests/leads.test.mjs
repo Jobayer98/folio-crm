@@ -355,7 +355,9 @@ test("Leads against PostgreSQL and Redis", async (t) => {
     assert.ok(byName.length > 5);
     const first = await list(owner, "?limit=2");
     assert.equal((await list(owner, `?limit=2&status=NEW&cursor=${encodeURIComponent(first.body.nextCursor)}`)).status, 400, "cursor bound to filters");
-    for (const query of ["?status=WON", "?source=BILLBOARD", "?archived=yes", "?sort=email", "?status=NEW&status=NEW&status=NEW&status=NEW&status=NEW&status=NEW", "?owner=me", "?q=", "?extra=1", `?page=2&cursor=${encodeURIComponent(first.body.nextCursor)}`]) {
+    // Sources are a workspace pick list: a well-formed key the workspace lacks matches nothing; a malformed one is 400.
+    assert.deepEqual((await list(owner, "?source=BILLBOARD")).body.data, []);
+    for (const query of ["?status=WON", "?source=billboard", "?source=A%20B", "?archived=yes", "?sort=email", "?status=NEW&status=NEW&status=NEW&status=NEW&status=NEW&status=NEW", "?owner=me", "?q=", "?extra=1", `?page=2&cursor=${encodeURIComponent(first.body.nextCursor)}`]) {
       assert.equal((await list(owner, query)).status, 400, query);
     }
   });

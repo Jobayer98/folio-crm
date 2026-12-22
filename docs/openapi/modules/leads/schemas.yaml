@@ -36,7 +36,7 @@ Lead:
     source:
       type: string
       nullable: true
-      enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]
+      pattern: "^[A-Z0-9_]{1,40}$"
     status:
       type: string
       enum: [NEW, CONTACTED, QUALIFIED, CONVERTED, DISQUALIFIED]
@@ -116,7 +116,7 @@ CreateLeadInput:
     set. Text is trimmed; an empty optional value is stored as null. email keeps its display form, at most 254 bytes.
     Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without
     either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is
-    never stored. source is one of BR-LEA-012 or null (AC-LEA-003). ownerMembershipId omitted means the creator;
+    never stored. source is a key of the workspace's lead source list (BR-CFG-014), active for a new value, or null (AC-LEA-003). ownerMembershipId omitted means the creator;
     null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their
     scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005).
   properties:
@@ -149,7 +149,7 @@ CreateLeadInput:
     source:
       type: string
       nullable: true
-      enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]
+      pattern: "^[A-Z0-9_]{1,40}$"
     ownerMembershipId:
       type: string
       format: uuid
@@ -196,7 +196,7 @@ UpdateLeadInput:
     source:
       type: string
       nullable: true
-      enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]
+      pattern: "^[A-Z0-9_]{1,40}$"
 AssignLeadInput:
   type: object
   additionalProperties: false

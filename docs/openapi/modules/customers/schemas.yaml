@@ -3,7 +3,7 @@ Company:
   description: >-
     A customer company (Customers §F). Optional text fields are null when not set. Every value is plain text and is
     rendered as text by clients (AC-CUS-026). archivedAt is set while the company is archived (REQ-CUS-005).
-  required: [id, name, domain, website, industry, phone, address, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
+  required: [id, name, domain, website, industry, lifecycleStage, phone, address, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
   properties:
     id:
       type: string
@@ -26,6 +26,10 @@ Company:
       type: string
       nullable: true
       maxLength: 100
+    lifecycleStage:
+      type: string
+      nullable: true
+      pattern: "^[A-Z0-9_]{1,40}$"
     phone:
       type: string
       nullable: true
@@ -111,6 +115,10 @@ CreateCompanyInput:
       type: string
       nullable: true
       maxLength: 100
+    lifecycleStage:
+      type: string
+      nullable: true
+      pattern: "^[A-Z0-9_]{1,40}$"
     phone:
       type: string
       nullable: true
@@ -158,6 +166,10 @@ UpdateCompanyInput:
       type: string
       nullable: true
       maxLength: 100
+    lifecycleStage:
+      type: string
+      nullable: true
+      pattern: "^[A-Z0-9_]{1,40}$"
     phone:
       type: string
       nullable: true
@@ -189,7 +201,7 @@ Contact:
     plain text and is rendered as text by clients (AC-CUS-026). New contacts have a lastName and an email or phone (D62); contacts created before D62 may lack them until edited. The
     company link is shown per BR-CUS-020: companyId and companyName are set only when the viewer can see the linked
     company; companyRestricted is true when the contact is linked to a company the viewer cannot see.
-  required: [id, firstName, lastName, email, phone, jobTitle, companyId, companyName, companyArchived, companyRestricted, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
+  required: [id, firstName, lastName, email, phone, jobTitle, lifecycleStage, companyId, companyName, companyArchived, companyRestricted, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
   properties:
     id:
       type: string
@@ -216,6 +228,10 @@ Contact:
       type: string
       nullable: true
       maxLength: 200
+    lifecycleStage:
+      type: string
+      nullable: true
+      pattern: "^[A-Z0-9_]{1,40}$"
     companyId:
       type: string
       format: uuid
@@ -317,6 +333,10 @@ CreateContactInput:
       type: string
       nullable: true
       maxLength: 200
+    lifecycleStage:
+      type: string
+      nullable: true
+      pattern: "^[A-Z0-9_]{1,40}$"
     companyId:
       type: string
       format: uuid
@@ -364,6 +384,10 @@ UpdateContactInput:
       type: string
       nullable: true
       maxLength: 200
+    lifecycleStage:
+      type: string
+      nullable: true
+      pattern: "^[A-Z0-9_]{1,40}$"
     companyId:
       type: string
       format: uuid

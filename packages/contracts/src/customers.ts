@@ -132,6 +132,9 @@ export function formatPhone(e164: string) {
   return parsePhoneNumberFromString(e164)?.formatInternational() ?? e164;
 }
 
+/** A key of the workspace's lifecycle stage set, or null; the server checks it is an active option (BR-CFG-013). */
+const lifecycleStage = z.string().regex(/^[A-Z0-9_]{1,40}$/, "Choose a stage from the list.").nullable();
+
 const companyFields = {
   name: requiredText(200, "a company name"),
   domain,
@@ -141,6 +144,7 @@ const companyFields = {
   phoneRegion,
   address,
   ownerMembershipId,
+  lifecycleStage,
 };
 
 /** Single-field rules for inline validation in forms (the object schemas below use the same definitions). */
@@ -162,6 +166,7 @@ export const createCompanyInput = z.strictObject({
   phoneRegion: companyFields.phoneRegion.optional(),
   address: companyFields.address.optional(),
   ownerMembershipId: companyFields.ownerMembershipId.optional(),
+  lifecycleStage: companyFields.lifecycleStage.optional(),
 });
 export type CreateCompanyInput = z.infer<typeof createCompanyInput>;
 
@@ -177,6 +182,7 @@ export const updateCompanyInput = z
     phoneRegion: companyFields.phoneRegion.optional(),
     address: companyFields.address.optional(),
     ownerMembershipId: companyFields.ownerMembershipId.optional(),
+    lifecycleStage: companyFields.lifecycleStage.optional(),
   })
   .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion" && key !== "phoneRegion"), {
     message: "Change at least one field.",
@@ -220,6 +226,11 @@ const listShape = {
     .transform((value) => value.toLowerCase())
     .optional(),
   status: z.enum(companyStatuses).optional(),
+  // A stage key, or "none" for records without one (BR-CFG-013).
+  lifecycleStage: z
+    .string()
+    .regex(/^([A-Z0-9_]{1,40}|none)$/, "Choose a stage from the list.")
+    .optional(),
   q: z.string().min(1).max(100).optional(),
   page: z
     .string()
@@ -287,6 +298,7 @@ const contactFields = {
   jobTitle: optionalText(200),
   companyId,
   ownerMembershipId,
+  lifecycleStage,
 };
 
 /** Single-field rules for inline validation in forms (the object schemas below use the same definitions). */
@@ -320,6 +332,7 @@ export const createContactInput = z
     jobTitle: contactFields.jobTitle.optional(),
     companyId: contactFields.companyId.optional(),
     ownerMembershipId: contactFields.ownerMembershipId.optional(),
+    lifecycleStage: contactFields.lifecycleStage.optional(),
   })
   .refine(hasContactMethod, { message: contactMethodMessage, path: [contactMethodField] });
 export type CreateContactInput = z.infer<typeof createContactInput>;
@@ -339,6 +352,7 @@ export const updateContactInput = z
     jobTitle: contactFields.jobTitle.optional(),
     companyId: contactFields.companyId.optional(),
     ownerMembershipId: contactFields.ownerMembershipId.optional(),
+    lifecycleStage: contactFields.lifecycleStage.optional(),
   })
   .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion" && key !== "phoneRegion"), {
     message: "Change at least one field.",

@@ -65,6 +65,7 @@ export class CompaniesController {
   @ApiQuery({ name: "page", required: false, schema: { type: "integer", minimum: 1, maximum: 10000 } })
   @ApiQuery({ name: "q", required: false, schema: { type: "string", minLength: 1, maxLength: 100 } })
   @ApiQuery({ name: "status", required: false, schema: { type: "string", enum: ["active", "archived", "all"], default: "active" } })
+  @ApiQuery({ name: "lifecycleStage", required: false, schema: { type: "string", pattern: "^([A-Z0-9_]{1,40}|none)$" } })
   @ApiQuery({
     name: "owner",
     required: false,
@@ -211,6 +212,7 @@ export class ContactsController {
   @ApiQuery({ name: "companyId", required: false, schema: { type: "string", format: "uuid" } })
   @ApiQuery({ name: "q", required: false, schema: { type: "string", minLength: 1, maxLength: 100 } })
   @ApiQuery({ name: "status", required: false, schema: { type: "string", enum: ["active", "archived", "all"], default: "active" } })
+  @ApiQuery({ name: "lifecycleStage", required: false, schema: { type: "string", pattern: "^([A-Z0-9_]{1,40}|none)$" } })
   @ApiQuery({ name: "owner", required: false, schema: { type: "string", pattern: ownerPattern } })
   @ApiQuery({ name: "direction", required: false, schema: { type: "string", enum: ["asc", "desc"], default: "asc" } })
   @ApiQuery({

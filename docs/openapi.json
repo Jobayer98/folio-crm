@@ -3885,6 +3885,15 @@
             }
           },
           {
+            "name": "lifecycleStage",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^([A-Z0-9_]{1,40}|none)$"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -4849,6 +4858,15 @@
             "schema": {
               "type": "string",
               "pattern": "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "lifecycleStage",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^([A-Z0-9_]{1,40}|none)$"
             }
           },
           {
@@ -5871,18 +5889,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "WEBSITE",
-                "REFERRAL",
-                "PHONE",
-                "EMAIL",
-                "WALK_IN",
-                "EVENT",
-                "SOCIAL_MEDIA",
-                "ADVERTISING",
-                "PARTNER",
-                "OTHER"
-              ]
+              "pattern": "^[A-Z0-9_]{1,40}$"
             }
           },
           {
@@ -16949,6 +16956,919 @@
           "acquisition"
         ]
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/option-sets": {
+      "get": {
+        "operationId": "listOptionSets",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "purpose",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LEAD_SOURCE",
+                "LIFECYCLE_STAGE"
+              ]
+            }
+          },
+          {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "summary": "List the workspace's pick lists with their options",
+        "tags": [
+          "customization"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options": {
+      "post": {
+        "operationId": "addOption",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "setId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddOptionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Add an option at the end of a pick list",
+        "tags": [
+          "customization"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/order": {
+      "put": {
+        "operationId": "reorderOptions",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "setId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderOptionsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Put a pick list's active options in a new order",
+        "tags": [
+          "customization"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}": {
+      "patch": {
+        "operationId": "updateOption",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "setId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9_]{1,40}$"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOptionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Rename an option; its key never changes",
+        "tags": [
+          "customization"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}/archive": {
+      "post": {
+        "operationId": "archiveOption",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "setId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9_]{1,40}$"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Archive an option: hidden from new choices, kept on records",
+        "tags": [
+          "customization"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}/restore": {
+      "post": {
+        "operationId": "restoreOption",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "setId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9_]{1,40}$"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Restore an archived option",
+        "tags": [
+          "customization"
+        ]
+      }
     }
   },
   "info": {
@@ -16997,6 +17917,10 @@
     {
       "name": "integrations",
       "description": "Integrations: providers and the workspace's connections to them, for its Owners and Admins."
+    },
+    {
+      "name": "customization",
+      "description": "Customization: the workspace's pick lists, such as lead sources and lifecycle stages."
     },
     {
       "name": "acquisition",
@@ -18236,6 +19160,11 @@
             "nullable": true,
             "maxLength": 100
           },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
           "phone": {
             "type": "string",
             "nullable": true,
@@ -18280,6 +19209,7 @@
           "domain",
           "website",
           "industry",
+          "lifecycleStage",
           "phone",
           "address",
           "ownerMembershipId",
@@ -18389,6 +19319,11 @@
             "nullable": true,
             "maxLength": 100
           },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
           "phone": {
             "type": "string",
             "nullable": true,
@@ -18452,6 +19387,11 @@
             "type": "string",
             "nullable": true,
             "maxLength": 100
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "phone": {
             "type": "string",
@@ -18525,6 +19465,11 @@
             "nullable": true,
             "maxLength": 200
           },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
           "companyId": {
             "type": "string",
             "format": "uuid",
@@ -18576,6 +19521,7 @@
           "email",
           "phone",
           "jobTitle",
+          "lifecycleStage",
           "companyId",
           "companyName",
           "companyArchived",
@@ -18695,6 +19641,11 @@
             "nullable": true,
             "maxLength": 200
           },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
           "companyId": {
             "type": "string",
             "format": "uuid",
@@ -18758,6 +19709,11 @@
             "type": "string",
             "nullable": true,
             "maxLength": 200
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "companyId": {
             "type": "string",
@@ -18825,18 +19781,7 @@
           "source": {
             "type": "string",
             "nullable": true,
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "status": {
             "type": "string",
@@ -19038,18 +19983,7 @@
           "source": {
             "type": "string",
             "nullable": true,
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "ownerMembershipId": {
             "type": "string",
@@ -19113,18 +20047,7 @@
           "source": {
             "type": "string",
             "nullable": true,
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           }
         },
         "required": [
@@ -22487,18 +23410,7 @@
           },
           "leadSource": {
             "type": "string",
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "defaultOwner": {
             "type": "object",
@@ -22599,18 +23511,7 @@
           },
           "leadSource": {
             "type": "string",
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "defaultOwnerMembershipId": {
             "type": "string",
@@ -22658,18 +23559,7 @@
           },
           "leadSource": {
             "type": "string",
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "defaultOwner": {
             "type": "object",
@@ -22796,18 +23686,7 @@
           },
           "leadSource": {
             "type": "string",
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "defaultOwnerMembershipId": {
             "type": "string",
@@ -23047,6 +23926,170 @@
         "required": [
           "data"
         ]
+      },
+      "OptionView": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "position",
+          "archived",
+          "version"
+        ]
+      },
+      "OptionSetView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SYSTEM",
+              "FIELD"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "LEAD_SOURCE",
+              "LIFECYCLE_STAGE"
+            ],
+            "nullable": true
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionView"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "purpose",
+          "options"
+        ]
+      },
+      "OptionSetListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionSetView"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AddOptionInput": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "OptionSetResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OptionSetView"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ReorderOptionsInput": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z0-9_]{1,40}$"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateOptionInput": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "OptionVersionInput": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ],
+        "additionalProperties": false
       }
     }
   },

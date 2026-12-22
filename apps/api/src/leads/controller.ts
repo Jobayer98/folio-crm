@@ -6,7 +6,6 @@ import {
   convertLeadInput,
   createLeadInput,
   findDuplicateLeadsQuery,
-  leadSources,
   leadStatuses,
   listLeadsQuery,
   restoreLeadInput,
@@ -64,7 +63,7 @@ export class LeadsController {
   @ApiQuery({ name: "page", required: false, schema: { type: "integer", minimum: 1, maximum: 10000 } })
   @ApiQuery({ name: "archived", required: false, schema: { type: "string", enum: ["false", "true", "all"], default: "false" } })
   @ApiQuery({ name: "q", required: false, schema: { type: "string", minLength: 1, maxLength: 100 } })
-  @ApiQuery({ name: "source", required: false, schema: { type: "string", enum: [...leadSources] } })
+  @ApiQuery({ name: "source", required: false, schema: { type: "string", pattern: "^[A-Z0-9_]{1,40}$" } })
   @ApiQuery({ name: "owner", required: false, schema: { type: "string", pattern: ownerPattern } })
   @ApiQuery({
     name: "status",

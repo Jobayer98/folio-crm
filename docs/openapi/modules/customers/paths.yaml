@@ -36,6 +36,11 @@ companies:
         in: query
         required: false
         schema: {type: string, pattern: "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"}
+      - name: lifecycleStage
+        in: query
+        required: false
+        description: A key of the workspace's lifecycle stage list, or none for records without a stage (BR-CFG-013).
+        schema: {type: string, pattern: "^([A-Z0-9_]{1,40}|none)$"}
       - name: status
         in: query
         required: false
@@ -66,6 +71,7 @@ companies:
                   domain: "northwind.example"
                   website: "https://northwind.example/"
                   industry: "Wholesale"
+                  lifecycleStage: "CUSTOMER"
                   phone: "+442079460018"
                   address: null
                   ownerMembershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b"
@@ -350,6 +356,11 @@ contacts:
         in: query
         required: false
         schema: {type: string, pattern: "^(unassigned|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"}
+      - name: lifecycleStage
+        in: query
+        required: false
+        description: A key of the workspace's lifecycle stage list, or none for records without a stage (BR-CFG-013).
+        schema: {type: string, pattern: "^([A-Z0-9_]{1,40}|none)$"}
       - name: status
         in: query
         required: false
@@ -385,6 +396,7 @@ contacts:
                   email: "Sam@Example.test"
                   phone: "+442079460018"
                   jobTitle: "Head of Operations"
+                  lifecycleStage: "PROSPECT"
                   companyId: "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
                   companyName: "Northwind Traders"
                   companyArchived: false

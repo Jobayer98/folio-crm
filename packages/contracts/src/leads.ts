@@ -16,7 +16,7 @@ import { dealFieldRules } from "./sales.js";
 export const leadStatuses = ["NEW", "CONTACTED", "QUALIFIED", "CONVERTED", "DISQUALIFIED"] as const;
 export type LeadStatus = (typeof leadStatuses)[number];
 
-/** BR-LEA-012: the fixed source list (a workspace-configurable list is Post-MVP). */
+/** BR-LEA-012: the ten sources every workspace's LEAD_SOURCE option set starts with (BR-CFG-014). */
 export const leadSources = [
   "WEBSITE",
   "REFERRAL",
@@ -55,7 +55,8 @@ export { contactMethodField, contactMethodMessage, duplicateHintLimit, hasContac
 export const reasonMessage = "Enter a reason of up to 500 characters.";
 
 const { optionalText, requiredText, email, phone, phoneRegion, ownerMembershipId, version } = recordFields;
-const source = z.enum(leadSources, { error: "Choose a source from the list." }).nullable();
+// A key of the workspace's lead source set; the server checks it is an active option (BR-CFG-014).
+const source = z.string().regex(/^[A-Z0-9_]{1,40}$/, "Choose a source from the list.").nullable();
 
 const leadFields = {
   firstName: optionalText(200),
@@ -180,7 +181,7 @@ export const listLeadsQuery = z
       .transform((value) => [...new Set(Array.isArray(value) ? value : [value])].sort())
       .optional(),
     owner: recordFields.owner,
-    source: z.enum(leadSources).optional(),
+    source: z.string().regex(/^[A-Z0-9_]{1,40}$/, "Choose a source from the list.").optional(),
     q: recordFields.q,
     archived: z.enum(leadArchivedFilters).optional(),
     page: recordFields.page,

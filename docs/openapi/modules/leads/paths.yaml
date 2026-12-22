@@ -10,7 +10,7 @@ leads:
       the display name (BR-LEA-020). Page either by number (page, 1-based) or by cursor (valid only for the same
       workspace, filters and sort); both together is 400. total counts the leads matching the filters inside the
       viewer's scope only (D61). status may repeat (any of the values); owner takes a membership ID, or unassigned
-      (Owner and Admin only; for other roles it returns no rows); source is one of BR-LEA-012. q matches first name,
+      (Owner and Admin only; for other roles it returns no rows); source is a key of the workspace's lead source list (BR-CFG-014). q matches first name,
       last name, full name, company name or email, case-insensitive, with %, _ and \ matched literally. archived
       defaults to false (archived leads hidden, AC-LEA-017); true lists only archived leads; all lists both.
     security:
@@ -47,7 +47,7 @@ leads:
       - name: source
         in: query
         required: false
-        schema: {type: string, enum: [WEBSITE, REFERRAL, PHONE, EMAIL, WALK_IN, EVENT, SOCIAL_MEDIA, ADVERTISING, PARTNER, OTHER]}
+        schema: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
       - name: q
         in: query
         required: false

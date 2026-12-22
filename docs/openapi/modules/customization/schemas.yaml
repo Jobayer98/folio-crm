@@ -1,0 +1,61 @@
+OptionView:
+  type: object
+  required: [key, label, position, archived, version]
+  properties:
+    key: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    label: {type: string, minLength: 1, maxLength: 60}
+    position: {type: integer, minimum: 0}
+    archived: {type: boolean}
+    version: {type: integer, minimum: 1}
+OptionSetView:
+  type: object
+  required: [id, kind, purpose, options]
+  properties:
+    id: {type: string, format: uuid}
+    kind: {type: string, enum: [SYSTEM, FIELD]}
+    purpose: {type: string, enum: [LEAD_SOURCE, LIFECYCLE_STAGE], nullable: true}
+    options:
+      type: array
+      items: {$ref: "#/OptionView"}
+OptionSetListResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/OptionSetView"}
+OptionSetResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OptionSetView"}
+AddOptionInput:
+  type: object
+  additionalProperties: false
+  required: [key, label]
+  properties:
+    key: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    label: {type: string, minLength: 1, maxLength: 60}
+UpdateOptionInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, label]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    label: {type: string, minLength: 1, maxLength: 60}
+ReorderOptionsInput:
+  type: object
+  additionalProperties: false
+  required: [keys]
+  properties:
+    keys:
+      type: array
+      minItems: 1
+      maxItems: 100
+      items: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+OptionVersionInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}

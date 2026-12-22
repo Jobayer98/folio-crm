@@ -10,6 +10,8 @@ const name = { type: String, minLength: 1, maxLength: 200 } as const;
 const domain = { type: String, nullable: true, maxLength: 253 } as const;
 const website = { type: String, nullable: true, maxLength: 2048 } as const;
 const industry = { type: String, nullable: true, maxLength: 100 } as const;
+/** A key of the workspace's lifecycle stage set (BR-CFG-013), or null. */
+const lifecycleStage = { type: String, nullable: true, pattern: "^[A-Z0-9_]{1,40}$" } as const;
 const address = { type: String, nullable: true, maxLength: 500 } as const;
 const phoneInput = { type: String, nullable: true, maxLength: 32 } as const;
 const phoneRegion = { type: String, pattern: "^[A-Z]{2}$" } as const;
@@ -20,6 +22,7 @@ export class Company {
   @ApiProperty(domain) domain!: string | null;
   @ApiProperty(website) website!: string | null;
   @ApiProperty(industry) industry!: string | null;
+  @ApiProperty(lifecycleStage) lifecycleStage!: string | null;
   @ApiProperty({ type: String, nullable: true, pattern: "^\\+[1-9][0-9]{1,14}$" }) phone!: string | null;
   @ApiProperty(address) address!: string | null;
   @ApiProperty(nullableUuid) ownerMembershipId!: string | null;
@@ -42,6 +45,7 @@ export class CreateCompanyInput {
   @ApiPropertyOptional(domain) domain?: string | null;
   @ApiPropertyOptional(website) website?: string | null;
   @ApiPropertyOptional(industry) industry?: string | null;
+  @ApiPropertyOptional(lifecycleStage) lifecycleStage?: string | null;
   @ApiPropertyOptional(phoneInput) phone?: string | null;
   @ApiPropertyOptional(phoneRegion) phoneRegion?: string;
   @ApiPropertyOptional(address) address?: string | null;
@@ -53,6 +57,7 @@ export class UpdateCompanyInput {
   @ApiPropertyOptional(domain) domain?: string | null;
   @ApiPropertyOptional(website) website?: string | null;
   @ApiPropertyOptional(industry) industry?: string | null;
+  @ApiPropertyOptional(lifecycleStage) lifecycleStage?: string | null;
   @ApiPropertyOptional(phoneInput) phone?: string | null;
   @ApiPropertyOptional(phoneRegion) phoneRegion?: string;
   @ApiPropertyOptional(address) address?: string | null;
@@ -72,6 +77,7 @@ export class Contact {
   @ApiProperty(email) email!: string | null;
   @ApiProperty({ type: String, nullable: true, pattern: "^\\+[1-9][0-9]{1,14}$" }) phone!: string | null;
   @ApiProperty(personName) jobTitle!: string | null;
+  @ApiProperty(lifecycleStage) lifecycleStage!: string | null;
   @ApiProperty(nullableUuid) companyId!: string | null;
   @ApiProperty({ type: String, nullable: true, maxLength: 200 }) companyName!: string | null;
   @ApiProperty({ type: Boolean }) companyArchived!: boolean;
@@ -100,6 +106,7 @@ export class CreateContactInput {
   @ApiPropertyOptional(phoneInput) phone?: string | null;
   @ApiPropertyOptional(phoneRegion) phoneRegion?: string;
   @ApiPropertyOptional(personName) jobTitle?: string | null;
+  @ApiPropertyOptional(lifecycleStage) lifecycleStage?: string | null;
   @ApiPropertyOptional(nullableUuid) companyId?: string | null;
   @ApiPropertyOptional(nullableUuid) ownerMembershipId?: string | null;
 }
@@ -111,6 +118,7 @@ export class UpdateContactInput {
   @ApiPropertyOptional(phoneInput) phone?: string | null;
   @ApiPropertyOptional(phoneRegion) phoneRegion?: string;
   @ApiPropertyOptional(personName) jobTitle?: string | null;
+  @ApiPropertyOptional(lifecycleStage) lifecycleStage?: string | null;
   @ApiPropertyOptional(nullableUuid) companyId?: string | null;
   @ApiPropertyOptional(nullableUuid) ownerMembershipId?: string | null;
 }

@@ -53,6 +53,10 @@
       "description": "Integrations: providers and the workspace's connections to them, for its Owners and Admins."
     },
     {
+      "name": "customization",
+      "description": "Customization: the workspace's pick lists, such as lead sources and lifecycle stages."
+    },
+    {
       "name": "acquisition",
       "description": "Acquisition: lead capture sources and their field mappings, for a workspace's Owners and Admins."
     }
@@ -2586,6 +2590,16 @@
             }
           },
           {
+            "name": "lifecycleStage",
+            "in": "query",
+            "required": false,
+            "description": "A key of the workspace's lifecycle stage list, or none for records without a stage (BR-CFG-013).",
+            "schema": {
+              "type": "string",
+              "pattern": "^([A-Z0-9_]{1,40}|none)$"
+            }
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -2649,6 +2663,7 @@
                       "domain": "northwind.example",
                       "website": "https://northwind.example/",
                       "industry": "Wholesale",
+                      "lifecycleStage": "CUSTOMER",
                       "phone": "+442079460018",
                       "address": null,
                       "ownerMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
@@ -3262,6 +3277,16 @@
             }
           },
           {
+            "name": "lifecycleStage",
+            "in": "query",
+            "required": false,
+            "description": "A key of the workspace's lifecycle stage list, or none for records without a stage (BR-CFG-013).",
+            "schema": {
+              "type": "string",
+              "pattern": "^([A-Z0-9_]{1,40}|none)$"
+            }
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -3335,6 +3360,7 @@
                       "email": "Sam@Example.test",
                       "phone": "+442079460018",
                       "jobTitle": "Head of Operations",
+                      "lifecycleStage": "PROSPECT",
                       "companyId": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
                       "companyName": "Northwind Traders",
                       "companyArchived": false,
@@ -3897,7 +3923,7 @@
         ],
         "operationId": "listLeads",
         "summary": "List visible leads",
-        "description": "Workspace-scoped read for leads.read. Returns only leads inside the viewer's scope (Owner and Admin: all, including unassigned; Manager: own plus their managed teams' members'; Rep: own). Pages of 25 by default, at most 100, sorted by sort and direction with the ID as tie-breaker; the default is newest first. name sorts by the display name (BR-LEA-020). Page either by number (page, 1-based) or by cursor (valid only for the same workspace, filters and sort); both together is 400. total counts the leads matching the filters inside the viewer's scope only (D61). status may repeat (any of the values); owner takes a membership ID, or unassigned (Owner and Admin only; for other roles it returns no rows); source is one of BR-LEA-012. q matches first name, last name, full name, company name or email, case-insensitive, with %, _ and \\ matched literally. archived defaults to false (archived leads hidden, AC-LEA-017); true lists only archived leads; all lists both.",
+        "description": "Workspace-scoped read for leads.read. Returns only leads inside the viewer's scope (Owner and Admin: all, including unassigned; Manager: own plus their managed teams' members'; Rep: own). Pages of 25 by default, at most 100, sorted by sort and direction with the ID as tie-breaker; the default is newest first. name sorts by the display name (BR-LEA-020). Page either by number (page, 1-based) or by cursor (valid only for the same workspace, filters and sort); both together is 400. total counts the leads matching the filters inside the viewer's scope only (D61). status may repeat (any of the values); owner takes a membership ID, or unassigned (Owner and Admin only; for other roles it returns no rows); source is a key of the workspace's lead source list (BR-CFG-014). q matches first name, last name, full name, company name or email, case-insensitive, with %, _ and \\ matched literally. archived defaults to false (archived leads hidden, AC-LEA-017); true lists only archived leads; all lists both.",
         "security": [
           {
             "accessCookie": []
@@ -3988,18 +4014,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": [
-                "WEBSITE",
-                "REFERRAL",
-                "PHONE",
-                "EMAIL",
-                "WALK_IN",
-                "EVENT",
-                "SOCIAL_MEDIA",
-                "ADVERTISING",
-                "PARTNER",
-                "OTHER"
-              ]
+              "pattern": "^[A-Z0-9_]{1,40}$"
             }
           },
           {
@@ -10288,6 +10303,544 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/option-sets": {
+      "get": {
+        "tags": [
+          "customization"
+        ],
+        "operationId": "listOptionSets",
+        "summary": "List the workspace's pick lists with their options",
+        "description": "Workspace-scoped read for any active member. Returns the system pick lists (lead sources and lifecycle stages), each created with its starting options on first use, options in their order. Archived options are included only with includeArchived=true, marked archived.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LEAD_SOURCE",
+                "LIFECYCLE_STAGE"
+              ]
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pick lists.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options": {
+      "post": {
+        "tags": [
+          "customization"
+        ],
+        "operationId": "addOption",
+        "summary": "Add an option at the end of a pick list",
+        "description": "Adds a new key with its label at the end of the list (BR-CFG-001). A key the list has, or ever had, is 409 OPTION_EXISTS; an active option with the same label, case-insensitive, is 409 OPTION_EXISTS; a list of 100 options, archived ones included, is 409 OPTION_LIMIT. Audited as option.added with the list and key. Workspace-scoped command for customization.manage (Owner and Admin). Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/OptionSetId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddOptionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The option set with its options.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/order": {
+      "put": {
+        "tags": [
+          "customization"
+        ],
+        "operationId": "reorderOptions",
+        "summary": "Put a pick list's active options in a new order",
+        "description": "keys lists every active option exactly once; anything else is 400. Archived options keep their places after the active ones. Audited as option.reordered when the order changes. Workspace-scoped command for customization.manage (Owner and Admin). Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/OptionSetId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderOptionsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The option set with its options.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}": {
+      "patch": {
+        "tags": [
+          "customization"
+        ],
+        "operationId": "updateOption",
+        "summary": "Rename an option; its key never changes",
+        "description": "A new label, unique among the list's active options (409 OPTION_EXISTS). A stale expectedVersion is 409 VERSION_CONFLICT; an unknown key 404. Audited as option.updated with the old and new label. Workspace-scoped command for customization.manage (Owner and Admin). Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/OptionSetId"
+          },
+          {
+            "$ref": "#/components/parameters/OptionKey"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOptionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The option set with its options.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}/archive": {
+      "post": {
+        "tags": [
+          "customization"
+        ],
+        "operationId": "archiveOption",
+        "summary": "Archive an option: hidden from new choices, kept on records",
+        "description": "Records that hold the option keep it (BR-CFG-002). Refused with 409 OPTION_IN_USE_AS_DEFAULT while live items use it as their default (for lead sources, capture sources), with the count in details.uses, and with 409 LAST_ACTIVE_OPTION for the list's last active option. Archiving an archived option changes nothing. Audited as option.archived. Workspace-scoped command for customization.manage (Owner and Admin). Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/OptionSetId"
+          },
+          {
+            "$ref": "#/components/parameters/OptionKey"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The option set with its options.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}/restore": {
+      "post": {
+        "tags": [
+          "customization"
+        ],
+        "operationId": "restoreOption",
+        "summary": "Restore an archived option",
+        "description": "The option can be chosen again, unless an active option now has its label (409 OPTION_EXISTS). Restoring an active option changes nothing. Audited as option.restored. Workspace-scoped command for customization.manage (Owner and Admin). Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/OptionSetId"
+          },
+          {
+            "$ref": "#/components/parameters/OptionKey"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionVersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The option set with its options.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionSetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/capture-sources": {
       "get": {
         "tags": [
@@ -12327,6 +12880,7 @@
           "domain",
           "website",
           "industry",
+          "lifecycleStage",
           "phone",
           "address",
           "ownerMembershipId",
@@ -12362,6 +12916,11 @@
             "type": "string",
             "nullable": true,
             "maxLength": 100
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "phone": {
             "type": "string",
@@ -12474,6 +13033,11 @@
             "nullable": true,
             "maxLength": 100
           },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
           "phone": {
             "type": "string",
             "nullable": true,
@@ -12530,6 +13094,11 @@
             "nullable": true,
             "maxLength": 100
           },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
           "phone": {
             "type": "string",
             "nullable": true,
@@ -12575,6 +13144,7 @@
           "email",
           "phone",
           "jobTitle",
+          "lifecycleStage",
           "companyId",
           "companyName",
           "companyArchived",
@@ -12617,6 +13187,11 @@
             "type": "string",
             "nullable": true,
             "maxLength": 200
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "companyId": {
             "type": "string",
@@ -12746,6 +13321,11 @@
             "nullable": true,
             "maxLength": 200
           },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
           "companyId": {
             "type": "string",
             "format": "uuid",
@@ -12800,6 +13380,11 @@
             "type": "string",
             "nullable": true,
             "maxLength": 200
+          },
+          "lifecycleStage": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "companyId": {
             "type": "string",
@@ -12992,18 +13577,7 @@
           "source": {
             "type": "string",
             "nullable": true,
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "status": {
             "type": "string",
@@ -13115,7 +13689,7 @@
         "required": [
           "lastName"
         ],
-        "description": "lastName is required, and so is at least one of email and phone (BR-LEA-010, D62: 400 with the field error under lastName or emailOrPhone). companyName is optional (B2C leads have none). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form, at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. source is one of BR-LEA-012 or null (AC-LEA-003). ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005).",
+        "description": "lastName is required, and so is at least one of email and phone (BR-LEA-010, D62: 400 with the field error under lastName or emailOrPhone). companyName is optional (B2C leads have none). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form, at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. source is a key of the workspace's lead source list (BR-CFG-014), active for a new value, or null (AC-LEA-003). ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005).",
         "properties": {
           "firstName": {
             "type": "string",
@@ -13152,18 +13726,7 @@
           "source": {
             "type": "string",
             "nullable": true,
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "ownerMembershipId": {
             "type": "string",
@@ -13221,18 +13784,7 @@
           "source": {
             "type": "string",
             "nullable": true,
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           }
         }
       },
@@ -16702,6 +17254,170 @@
           }
         }
       },
+      "OptionView": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "position",
+          "archived",
+          "version"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "OptionSetView": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "purpose",
+          "options"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SYSTEM",
+              "FIELD"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "LEAD_SOURCE",
+              "LIFECYCLE_STAGE"
+            ],
+            "nullable": true
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionView"
+            }
+          }
+        }
+      },
+      "OptionSetListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionSetView"
+            }
+          }
+        }
+      },
+      "AddOptionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "label"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        }
+      },
+      "OptionSetResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OptionSetView"
+          }
+        }
+      },
+      "ReorderOptionsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "keys"
+        ],
+        "properties": {
+          "keys": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z0-9_]{1,40}$"
+            }
+          }
+        }
+      },
+      "UpdateOptionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "label"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        }
+      },
+      "OptionVersionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
       "CaptureSource": {
         "type": "object",
         "required": [
@@ -16751,18 +17467,7 @@
           },
           "leadSource": {
             "type": "string",
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "defaultOwner": {
             "nullable": true,
@@ -16853,18 +17558,7 @@
           },
           "leadSource": {
             "type": "string",
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "defaultOwnerMembershipId": {
             "type": "string",
@@ -16924,18 +17618,7 @@
           },
           "leadSource": {
             "type": "string",
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "defaultOwner": {
             "nullable": true,
@@ -17048,18 +17731,7 @@
           },
           "leadSource": {
             "type": "string",
-            "enum": [
-              "WEBSITE",
-              "REFERRAL",
-              "PHONE",
-              "EMAIL",
-              "WALK_IN",
-              "EVENT",
-              "SOCIAL_MEDIA",
-              "ADVERTISING",
-              "PARTNER",
-              "OTHER"
-            ]
+            "pattern": "^[A-Z0-9_]{1,40}$"
           },
           "defaultOwnerMembershipId": {
             "type": "string",
@@ -17565,6 +18237,24 @@
         "schema": {
           "type": "string",
           "format": "uuid"
+        }
+      },
+      "OptionSetId": {
+        "name": "setId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "OptionKey": {
+        "name": "key",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]{1,40}$"
         }
       },
       "SourceId": {

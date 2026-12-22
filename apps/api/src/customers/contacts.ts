@@ -14,6 +14,7 @@ import {
 import { companies, contacts } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { assertOption } from "../customization/public.js";
 import { Database, apiError, compileQuery, notFound, parseQuery, referencedIds, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { contactFields } from "./fields.js";
@@ -38,6 +39,7 @@ export interface ContactView {
   email: string | null;
   phone: string | null;
   jobTitle: string | null;
+  lifecycleStage: string | null;
   companyId: string | null;
   companyName: string | null;
   companyArchived: boolean;
@@ -57,6 +59,7 @@ interface ContactRow {
   email: string | null;
   phone: string | null;
   jobTitle: string | null;
+  lifecycleStage: string | null;
   companyId: string | null;
   ownerMembershipId: string | null;
   archivedAt: Date | null;
@@ -78,6 +81,7 @@ const columns = {
   email: contacts.email,
   phone: contacts.phone,
   jobTitle: contacts.jobTitle,
+  lifecycleStage: contacts.lifecycleStage,
   companyId: contacts.companyId,
   ownerMembershipId: contacts.ownerMembershipId,
   archivedAt: contacts.archivedAt,
@@ -87,7 +91,7 @@ const columns = {
 };
 
 /** Every editable field is structured, so the audit records old and new values. */
-const EDITABLE = ["firstName", "lastName", "email", "phone", "jobTitle", "companyId"] as const;
+const EDITABLE = ["firstName", "lastName", "email", "phone", "jobTitle", "lifecycleStage", "companyId"] as const;
 type EditableField = (typeof EDITABLE)[number];
 
 const versionConflict = () =>
@@ -155,7 +159,7 @@ export class Contacts {
     const sort = query.sort ?? "name";
     const direction = query.direction ?? "asc";
     const status = query.status ?? "active";
-    const filter = fingerprint({ sort, direction, status, owner: query.owner, q: query.q, companyId: query.companyId });
+    const filter = fingerprint({ sort, direction, status, owner: query.owner, q: query.q, companyId: query.companyId, lifecycleStage: query.lifecycleStage });
     const position = query.cursor
       ? decodeCursor(query.cursor, actor.workspaceId, filter, (value) =>
           sort === "name" ? value.length <= 1000 : isInstant(value),
@@ -179,6 +183,11 @@ export class Contacts {
             ? eq(contacts.ownerMembershipId, query.owner)
             : undefined,
         status === "active" ? isNull(contacts.archivedAt) : status === "archived" ? isNotNull(contacts.archivedAt) : undefined,
+        query.lifecycleStage === "none"
+          ? isNull(contacts.lifecycleStage)
+          : query.lifecycleStage
+            ? eq(contacts.lifecycleStage, query.lifecycleStage)
+            : undefined,
         query.companyId ? eq(contacts.companyId, query.companyId) : undefined,
         query.q
           ? textSearch(query.q)
@@ -287,6 +296,8 @@ export class Contacts {
     const { row, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await currentCaller(tx, actor);
       const scope = await visibilityScope(tx, caller);
+      // BR-CFG-013: a stage from the workspace's list, active for a new value.
+      await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
       const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
       const owner = await chooseOwner(
         tx,
@@ -306,6 +317,7 @@ export class Contacts {
             email: input.email ?? null,
             phone: phone === undefined ? null : phone,
             jobTitle: input.jobTitle ?? null,
+            lifecycleStage: input.lifecycleStage ?? null,
             companyId: input.companyId ?? null,
             ownerMembershipId: owner,
           })
@@ -337,6 +349,11 @@ export class Contacts {
       if (input.phone !== undefined) {
         const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
         if (phone !== undefined && phone !== current.phone) next.phone = phone;
+      }
+      if (input.lifecycleStage !== undefined && input.lifecycleStage !== current.lifecycleStage) {
+        // An archived stage the contact already holds stays; a new one must be active (BR-CFG-013).
+        await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage", current.lifecycleStage);
+        next.lifecycleStage = input.lifecycleStage;
       }
       if (input.companyId !== undefined && input.companyId !== current.companyId) {
         // A new link needs a visible, active company; unlinking is always allowed.
@@ -540,6 +557,7 @@ export class Contacts {
         email: row.email,
         phone: row.phone,
         jobTitle: row.jobTitle,
+        lifecycleStage: row.lifecycleStage,
         companyId: link ? row.companyId : null,
         companyName: link ? link.name : null,
         companyArchived: link ? link.archived : false,

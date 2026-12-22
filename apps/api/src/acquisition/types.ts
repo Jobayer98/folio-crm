@@ -2,7 +2,8 @@ import { ApiProperty } from "@nestjs/swagger";
 
 const uuid = { type: String, format: "uuid" } as const;
 const instant = { type: String, format: "date-time", nullable: true } as const;
-const leadSources = ["WEBSITE", "REFERRAL", "PHONE", "EMAIL", "WALK_IN", "EVENT", "SOCIAL_MEDIA", "ADVERTISING", "PARTNER", "OTHER"];
+// A key of the workspace's lead source set (BR-CFG-014).
+const leadSourceKey = { type: String, pattern: "^[A-Z0-9_]{1,40}$" } as const;
 const statuses = ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"];
 const version = { type: "integer", minimum: 1, maximum: 2147483647 } as const;
 
@@ -17,7 +18,7 @@ export class CaptureSource {
   @ApiProperty({ type: String, nullable: true }) externalFormName!: string | null;
   @ApiProperty({ type: String }) displayName!: string;
   @ApiProperty({ type: String, enum: statuses }) status!: string;
-  @ApiProperty({ type: String, enum: leadSources }) leadSource!: string;
+  @ApiProperty(leadSourceKey) leadSource!: string;
   @ApiProperty({
     type: "object",
     nullable: true,
@@ -68,13 +69,13 @@ export class CaptureSourceResponse {
 export class CreateCaptureSourceInput {
   @ApiProperty(uuid) connectionId!: string;
   @ApiProperty({ type: String, minLength: 1, maxLength: 100 }) displayName!: string;
-  @ApiProperty({ type: String, enum: leadSources }) leadSource!: string;
+  @ApiProperty(leadSourceKey) leadSource!: string;
   @ApiProperty({ ...uuid, nullable: true, required: false }) defaultOwnerMembershipId?: string | null;
 }
 export class UpdateCaptureSourceInput {
   @ApiProperty(version) expectedVersion!: number;
   @ApiProperty({ type: String, minLength: 1, maxLength: 100, required: false }) displayName?: string;
-  @ApiProperty({ type: String, enum: leadSources, required: false }) leadSource?: string;
+  @ApiProperty({ ...leadSourceKey, required: false }) leadSource?: string;
   @ApiProperty({ ...uuid, nullable: true, required: false }) defaultOwnerMembershipId?: string | null;
 }
 export class CaptureSourceVersionInput {

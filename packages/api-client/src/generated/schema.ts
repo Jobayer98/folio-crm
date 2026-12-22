@@ -745,7 +745,7 @@ export interface paths {
         };
         /**
          * List visible leads
-         * @description Workspace-scoped read for leads.read. Returns only leads inside the viewer's scope (Owner and Admin: all, including unassigned; Manager: own plus their managed teams' members'; Rep: own). Pages of 25 by default, at most 100, sorted by sort and direction with the ID as tie-breaker; the default is newest first. name sorts by the display name (BR-LEA-020). Page either by number (page, 1-based) or by cursor (valid only for the same workspace, filters and sort); both together is 400. total counts the leads matching the filters inside the viewer's scope only (D61). status may repeat (any of the values); owner takes a membership ID, or unassigned (Owner and Admin only; for other roles it returns no rows); source is one of BR-LEA-012. q matches first name, last name, full name, company name or email, case-insensitive, with %, _ and \ matched literally. archived defaults to false (archived leads hidden, AC-LEA-017); true lists only archived leads; all lists both.
+         * @description Workspace-scoped read for leads.read. Returns only leads inside the viewer's scope (Owner and Admin: all, including unassigned; Manager: own plus their managed teams' members'; Rep: own). Pages of 25 by default, at most 100, sorted by sort and direction with the ID as tie-breaker; the default is newest first. name sorts by the display name (BR-LEA-020). Page either by number (page, 1-based) or by cursor (valid only for the same workspace, filters and sort); both together is 400. total counts the leads matching the filters inside the viewer's scope only (D61). status may repeat (any of the values); owner takes a membership ID, or unassigned (Owner and Admin only; for other roles it returns no rows); source is a key of the workspace's lead source list (BR-CFG-014). q matches first name, last name, full name, company name or email, case-insensitive, with %, _ and \ matched literally. archived defaults to false (archived leads hidden, AC-LEA-017); true lists only archived leads; all lists both.
          */
         get: operations["listLeads"];
         put?: never;
@@ -1856,6 +1856,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/option-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace's pick lists with their options
+         * @description Workspace-scoped read for any active member. Returns the system pick lists (lead sources and lifecycle stages), each created with its starting options on first use, options in their order. Archived options are included only with includeArchived=true, marked archived.
+         */
+        get: operations["listOptionSets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an option at the end of a pick list
+         * @description Adds a new key with its label at the end of the list (BR-CFG-001). A key the list has, or ever had, is 409 OPTION_EXISTS; an active option with the same label, case-insensitive, is 409 OPTION_EXISTS; a list of 100 options, archived ones included, is 409 OPTION_LIMIT. Audited as option.added with the list and key. Workspace-scoped command for customization.manage (Owner and Admin). Requires the configured Origin and CSRF proof.
+         */
+        post: operations["addOption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a pick list's active options in a new order
+         * @description keys lists every active option exactly once; anything else is 400. Archived options keep their places after the active ones. Audited as option.reordered when the order changes. Workspace-scoped command for customization.manage (Owner and Admin). Requires the configured Origin and CSRF proof.
+         */
+        put: operations["reorderOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename an option; its key never changes
+         * @description A new label, unique among the list's active options (409 OPTION_EXISTS). A stale expectedVersion is 409 VERSION_CONFLICT; an unknown key 404. Audited as option.updated with the old and new label. Workspace-scoped command for customization.manage (Owner and Admin). Requires the configured Origin and CSRF proof.
+         */
+        patch: operations["updateOption"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive an option: hidden from new choices, kept on records
+         * @description Records that hold the option keep it (BR-CFG-002). Refused with 409 OPTION_IN_USE_AS_DEFAULT while live items use it as their default (for lead sources, capture sources), with the count in details.uses, and with 409 LAST_ACTIVE_OPTION for the list's last active option. Archiving an archived option changes nothing. Audited as option.archived. Workspace-scoped command for customization.manage (Owner and Admin). Requires the configured Origin and CSRF proof.
+         */
+        post: operations["archiveOption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived option
+         * @description The option can be chosen again, unless an active option now has its label (409 OPTION_EXISTS). Restoring an active option changes nothing. Audited as option.restored. Workspace-scoped command for customization.manage (Owner and Admin). Requires the configured Origin and CSRF proof.
+         */
+        post: operations["restoreOption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/capture-sources": {
         parameters: {
             query?: never;
@@ -2371,6 +2491,7 @@ export interface components {
             /** @description Absolute http or https URL (BR-CUS-012). Never fetched by the server. */
             website: string | null;
             industry: string | null;
+            lifecycleStage: string | null;
             /** @description E.164 (BR-CUS-013). */
             phone: string | null;
             /** @description Plain text; line breaks are kept. */
@@ -2409,6 +2530,7 @@ export interface components {
             /** @description Absolute http:// or https:// URL. Other schemes are rejected (AC-CUS-006). */
             website?: string | null;
             industry?: string | null;
+            lifecycleStage?: string | null;
             phone?: string | null;
             /** @description ISO 3166-1 alpha-2 region for phone input without a leading +. */
             phoneRegion?: string;
@@ -2423,6 +2545,7 @@ export interface components {
             domain?: string | null;
             website?: string | null;
             industry?: string | null;
+            lifecycleStage?: string | null;
             phone?: string | null;
             phoneRegion?: string;
             address?: string | null;
@@ -2443,6 +2566,7 @@ export interface components {
             /** @description E.164 (BR-CUS-013). */
             phone: string | null;
             jobTitle: string | null;
+            lifecycleStage: string | null;
             /**
              * Format: uuid
              * @description The linked company when the viewer can see it; null when unlinked or restricted.
@@ -2490,6 +2614,7 @@ export interface components {
             /** @description ISO 3166-1 alpha-2 region for phone input without a leading +. */
             phoneRegion?: string;
             jobTitle?: string | null;
+            lifecycleStage?: string | null;
             /** Format: uuid */
             companyId?: string | null;
             /** Format: uuid */
@@ -2504,6 +2629,7 @@ export interface components {
             phone?: string | null;
             phoneRegion?: string;
             jobTitle?: string | null;
+            lifecycleStage?: string | null;
             /** Format: uuid */
             companyId?: string | null;
             /** Format: uuid */
@@ -2546,8 +2672,7 @@ export interface components {
             email: string | null;
             /** @description E.164 (BR-CUS-013). */
             phone: string | null;
-            /** @enum {string|null} */
-            source: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER" | null;
+            source: string | null;
             /** @enum {string} */
             status: "NEW" | "CONTACTED" | "QUALIFIED" | "CONVERTED" | "DISQUALIFIED";
             /** @description Free text, line breaks kept; set exactly when status is DISQUALIFIED (BR-LEA-014). */
@@ -2585,7 +2710,7 @@ export interface components {
             /** @description Leads matching the filters inside the viewer's scope (D61). Hidden leads never count. */
             total: number;
         };
-        /** @description lastName is required, and so is at least one of email and phone (BR-LEA-010, D62: 400 with the field error under lastName or emailOrPhone). companyName is optional (B2C leads have none). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form, at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. source is one of BR-LEA-012 or null (AC-LEA-003). ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005). */
+        /** @description lastName is required, and so is at least one of email and phone (BR-LEA-010, D62: 400 with the field error under lastName or emailOrPhone). companyName is optional (B2C leads have none). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form, at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. source is a key of the workspace's lead source list (BR-CFG-014), active for a new value, or null (AC-LEA-003). ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005). */
         CreateLeadInput: {
             /** @description Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters. */
             firstName?: string | null;
@@ -2596,8 +2721,7 @@ export interface components {
             phone?: string | null;
             /** @description ISO 3166-1 alpha-2 region for phone input without a leading +. */
             phoneRegion?: string;
-            /** @enum {string|null} */
-            source?: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER" | null;
+            source?: string | null;
             /** Format: uuid */
             ownerMembershipId?: string | null;
         };
@@ -2613,8 +2737,7 @@ export interface components {
             phone?: string | null;
             /** @description ISO 3166-1 alpha-2 region for phone input without a leading +. */
             phoneRegion?: string;
-            /** @enum {string|null} */
-            source?: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER" | null;
+            source?: string | null;
         };
         /** @description The new owner's membership ID, or null to unassign (Owner and Admin only). */
         AssignLeadInput: {
@@ -3539,6 +3662,42 @@ export interface components {
         RotatedSecretResponse: {
             data: components["schemas"]["RotatedSecret"];
         };
+        OptionView: {
+            key: string;
+            label: string;
+            position: number;
+            archived: boolean;
+            version: number;
+        };
+        OptionSetView: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "SYSTEM" | "FIELD";
+            /** @enum {string|null} */
+            purpose: "LEAD_SOURCE" | "LIFECYCLE_STAGE" | null;
+            options: components["schemas"]["OptionView"][];
+        };
+        OptionSetListResponse: {
+            data: components["schemas"]["OptionSetView"][];
+        };
+        AddOptionInput: {
+            key: string;
+            label: string;
+        };
+        OptionSetResponse: {
+            data: components["schemas"]["OptionSetView"];
+        };
+        ReorderOptionsInput: {
+            keys: string[];
+        };
+        UpdateOptionInput: {
+            expectedVersion: number;
+            label: string;
+        };
+        OptionVersionInput: {
+            expectedVersion: number;
+        };
         CaptureSource: {
             /** Format: uuid */
             id: string;
@@ -3549,8 +3708,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
-            /** @enum {string} */
-            leadSource: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER";
+            leadSource: string;
             /** @description Null: captured leads are unassigned. */
             defaultOwner: {
                 /** Format: uuid */
@@ -3576,8 +3734,7 @@ export interface components {
             /** Format: uuid */
             connectionId: string;
             displayName: string;
-            /** @enum {string} */
-            leadSource: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER";
+            leadSource: string;
             /** Format: uuid */
             defaultOwnerMembershipId?: string | null;
         };
@@ -3591,8 +3748,7 @@ export interface components {
             displayName: string;
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
-            /** @enum {string} */
-            leadSource: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER";
+            leadSource: string;
             /** @description Null: captured leads are unassigned. */
             defaultOwner: {
                 /** Format: uuid */
@@ -3627,8 +3783,7 @@ export interface components {
         UpdateCaptureSourceInput: {
             expectedVersion: number;
             displayName?: string;
-            /** @enum {string} */
-            leadSource?: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER";
+            leadSource?: string;
             /** Format: uuid */
             defaultOwnerMembershipId?: string | null;
         };
@@ -4068,6 +4223,8 @@ export interface components {
         ReminderId: string;
         ConnectionId: string;
         DeliveryId: string;
+        OptionSetId: string;
+        OptionKey: string;
         SourceId: string;
     };
     requestBodies: never;
@@ -5442,6 +5599,8 @@ export interface operations {
                 sort?: "name" | "createdAt" | "updatedAt";
                 direction?: "asc" | "desc";
                 owner?: string;
+                /** @description A key of the workspace's lifecycle stage list, or none for records without a stage (BR-CFG-013). */
+                lifecycleStage?: string;
                 status?: "active" | "archived" | "all";
                 q?: string;
                 page?: number;
@@ -5471,6 +5630,7 @@ export interface operations {
                      *           "domain": "northwind.example",
                      *           "website": "https://northwind.example/",
                      *           "industry": "Wholesale",
+                     *           "lifecycleStage": "CUSTOMER",
                      *           "phone": "+442079460018",
                      *           "address": null,
                      *           "ownerMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
@@ -5761,6 +5921,8 @@ export interface operations {
                 sort?: "name" | "createdAt" | "updatedAt";
                 direction?: "asc" | "desc";
                 owner?: string;
+                /** @description A key of the workspace's lifecycle stage list, or none for records without a stage (BR-CFG-013). */
+                lifecycleStage?: string;
                 status?: "active" | "archived" | "all";
                 q?: string;
                 companyId?: string;
@@ -5792,6 +5954,7 @@ export interface operations {
                      *           "email": "Sam@Example.test",
                      *           "phone": "+442079460018",
                      *           "jobTitle": "Head of Operations",
+                     *           "lifecycleStage": "PROSPECT",
                      *           "companyId": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
                      *           "companyName": "Northwind Traders",
                      *           "companyArchived": false,
@@ -6089,7 +6252,7 @@ export interface operations {
                 direction?: "asc" | "desc";
                 status?: ("NEW" | "CONTACTED" | "QUALIFIED" | "CONVERTED" | "DISQUALIFIED")[];
                 owner?: string;
-                source?: "WEBSITE" | "REFERRAL" | "PHONE" | "EMAIL" | "WALK_IN" | "EVENT" | "SOCIAL_MEDIA" | "ADVERTISING" | "PARTNER" | "OTHER";
+                source?: string;
                 q?: string;
                 archived?: "false" | "true" | "all";
                 page?: number;
@@ -9038,6 +9201,251 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RotatedSecretResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listOptionSets: {
+        parameters: {
+            query?: {
+                purpose?: "LEAD_SOURCE" | "LIFECYCLE_STAGE";
+                includeArchived?: "true" | "false";
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pick lists. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionSetListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    addOption: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                setId: components["parameters"]["OptionSetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddOptionInput"];
+            };
+        };
+        responses: {
+            /** @description The option set with its options. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionSetResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    reorderOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                setId: components["parameters"]["OptionSetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderOptionsInput"];
+            };
+        };
+        responses: {
+            /** @description The option set with its options. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionSetResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateOption: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                setId: components["parameters"]["OptionSetId"];
+                key: components["parameters"]["OptionKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOptionInput"];
+            };
+        };
+        responses: {
+            /** @description The option set with its options. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionSetResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archiveOption: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                setId: components["parameters"]["OptionSetId"];
+                key: components["parameters"]["OptionKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The option set with its options. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionSetResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    restoreOption: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                setId: components["parameters"]["OptionSetId"];
+                key: components["parameters"]["OptionKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The option set with its options. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionSetResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

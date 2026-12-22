@@ -3,6 +3,7 @@ import { createLeadInput } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { isActiveOption } from "../customization/public.js";
 import { WorkRefused, type Transaction } from "../platform/public.js";
 import { isActiveMember, principalCan, workspaceSettings, type DelegatedPrincipal } from "../tenancy/public.js";
 
@@ -56,6 +57,10 @@ export async function createFromIntegration(
     throw new LeadInputInvalid(String(issue?.path[0] ?? "body"), issue?.message ?? "Check the details.");
   }
   const fields = parsed.data;
+  // The capture source's lead source must still be an active option (BR-CFG-014); a refusal names the field.
+  if (fields.source && !(await isActiveOption(tx, principal.workspaceId, "LEAD_SOURCE", fields.source))) {
+    throw new LeadInputInvalid("source", "The capture source's lead source is no longer in the list.");
+  }
   let phone: string | null = null;
   if (fields.phone) {
     const region = fields.phone.trim().startsWith("+") ? null : (await workspaceSettings(tx, principal.workspaceId)).defaultPhoneRegion;

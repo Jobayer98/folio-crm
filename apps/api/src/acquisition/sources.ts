@@ -13,6 +13,7 @@ import { captureFieldMappings as mappings, captureSources as sources } from "@fo
 import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { Response } from "express";
 import { append } from "../audit/public.js";
+import { assertOption } from "../customization/public.js";
 import { IntegrationProviders, connectionSummary } from "../integrations/public.js";
 import { Database, RateLimiter, apiError, idempotent, notFound, type Transaction } from "../platform/public.js";
 import {
@@ -119,6 +120,7 @@ export class CaptureSources {
         }
         const owner = input.defaultOwnerMembershipId ?? null;
         if (owner && !(await isActiveMember(tx, caller, owner))) throw ownerInactive();
+        await assertOption(tx, caller.workspaceId, "LEAD_SOURCE", input.leadSource, "leadSource");
         const id = randomUUID();
         try {
           await tx.transaction((step) =>
@@ -162,6 +164,7 @@ export class CaptureSources {
         changes.displayName = { old: row.displayName, new: input.displayName };
       }
       if (input.leadSource !== undefined && input.leadSource !== row.leadSource) {
+        await assertOption(tx, caller.workspaceId, "LEAD_SOURCE", input.leadSource, "leadSource", row.leadSource);
         set.leadSource = input.leadSource;
         changes.leadSource = { old: row.leadSource, new: input.leadSource };
       }

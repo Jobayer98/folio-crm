@@ -132,3 +132,17 @@ DeliveryId:
   schema:
     type: "string"
     format: "uuid"
+OptionSetId:
+  name: "setId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
+OptionKey:
+  name: "key"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    pattern: "^[A-Z0-9_]{1,40}$"

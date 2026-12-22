@@ -1,4 +1,4 @@
-import { leadSources, leadStatuses } from "@folio/contracts/leads";
+import { leadStatuses } from "@folio/contracts/leads";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 // Swagger mirrors of docs/openapi/modules/leads/schemas.yaml for the migration bridge (pnpm api:check).
@@ -13,7 +13,8 @@ const lastName = { type: String, minLength: 1, maxLength: 200 } as const;
 const email = { type: String, nullable: true, maxLength: 254 } as const;
 const phoneInput = { type: String, nullable: true, maxLength: 32 } as const;
 const phoneRegion = { type: String, pattern: "^[A-Z]{2}$" } as const;
-const source = { type: String, nullable: true, enum: [...leadSources] } as const;
+// A key of the workspace's lead source set (BR-CFG-014).
+const source = { type: String, nullable: true, pattern: "^[A-Z0-9_]{1,40}$" } as const;
 const status = { type: String, enum: [...leadStatuses] } as const;
 
 export class Lead {

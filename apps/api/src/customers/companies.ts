@@ -11,6 +11,7 @@ import {
 import { companies } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { assertOption } from "../customization/public.js";
 import { Database, apiError, compileQuery, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { companyFields } from "./fields.js";
@@ -28,6 +29,7 @@ export interface CompanyView {
   industry: string | null;
   phone: string | null;
   address: string | null;
+  lifecycleStage: string | null;
   ownerMembershipId: string | null;
   ownerName: string | null;
   archivedAt: string | null;
@@ -44,6 +46,7 @@ interface CompanyRow {
   industry: string | null;
   phone: string | null;
   address: string | null;
+  lifecycleStage: string | null;
   ownerMembershipId: string | null;
   archivedAt: Date | null;
   version: number;
@@ -59,6 +62,7 @@ const columns = {
   industry: companies.industry,
   phone: companies.phone,
   address: companies.address,
+  lifecycleStage: companies.lifecycleStage,
   ownerMembershipId: companies.ownerMembershipId,
   archivedAt: companies.archivedAt,
   version: companies.version,
@@ -67,7 +71,7 @@ const columns = {
 };
 
 /** Fields whose old and new values may be audited (BR-AUD-003). The address is free text: changed, never its value. */
-const STRUCTURED = ["name", "domain", "website", "industry", "phone"] as const;
+const STRUCTURED = ["name", "domain", "website", "industry", "phone", "lifecycleStage"] as const;
 type EditableField = (typeof STRUCTURED)[number] | "address";
 
 const versionConflict = () =>
@@ -110,7 +114,7 @@ export class Companies {
     const sort = query.sort ?? "name";
     const direction = query.direction ?? "asc";
     const status = query.status ?? "active";
-    const filter = fingerprint({ sort, direction, status, owner: query.owner, q: query.q });
+    const filter = fingerprint({ sort, direction, status, owner: query.owner, q: query.q, lifecycleStage: query.lifecycleStage });
     const position = query.cursor
       ? decodeCursor(query.cursor, actor.workspaceId, filter, (value) =>
           sort === "name" ? value.length <= 1000 : isInstant(value),
@@ -131,6 +135,11 @@ export class Companies {
             ? eq(companies.ownerMembershipId, query.owner)
             : undefined,
         status === "active" ? isNull(companies.archivedAt) : status === "archived" ? isNotNull(companies.archivedAt) : undefined,
+        query.lifecycleStage === "none"
+          ? isNull(companies.lifecycleStage)
+          : query.lifecycleStage
+            ? eq(companies.lifecycleStage, query.lifecycleStage)
+            : undefined,
         query.q
           ? textSearch(query.q)
           : undefined,
@@ -230,6 +239,8 @@ export class Companies {
   async create(actor: ActorContext, input: CreateCompanyInput) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await currentCaller(tx, actor);
+      // BR-CFG-013: a stage from the workspace's list, active for a new value.
+      await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
       const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
       const owner = await chooseOwner(
         tx,
@@ -248,12 +259,13 @@ export class Companies {
           industry: input.industry ?? null,
           phone: phone === undefined ? null : phone,
           address: input.address ?? null,
+          lifecycleStage: input.lifecycleStage ?? null,
           ownerMembershipId: owner,
         })
         .returning(columns)) as CompanyRow[];
       if (!created) throw new Error("Insert returned no row.");
       const changes: Record<string, unknown> = { name: created.name, ownerMembershipId: created.ownerMembershipId };
-      for (const field of ["domain", "website", "industry", "phone"] as const) {
+      for (const field of ["domain", "website", "industry", "phone", "lifecycleStage"] as const) {
         if (created[field] !== null) changes[field] = created[field];
       }
       if (created.address !== null) changes.address = { changed: true };
@@ -278,6 +290,11 @@ export class Companies {
       if (input.phone !== undefined) {
         const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
         if (phone !== undefined && phone !== current.phone) next.phone = phone;
+      }
+      if (input.lifecycleStage !== undefined && input.lifecycleStage !== current.lifecycleStage) {
+        // An archived stage the company already holds stays; a new one must be active (BR-CFG-013).
+        await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage", current.lifecycleStage);
+        next.lifecycleStage = input.lifecycleStage;
       }
       let owner: string | null | undefined;
       if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {
@@ -438,6 +455,7 @@ export class Companies {
       industry: row.industry,
       phone: row.phone,
       address: row.address,
+      lifecycleStage: row.lifecycleStage,
       ownerMembershipId: row.ownerMembershipId,
       ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
       archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,

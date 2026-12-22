@@ -38,6 +38,9 @@ tags:
     name: "integrations"
     description: "Integrations: providers and the workspace's connections to them, for its Owners and Admins."
   -
+    name: "customization"
+    description: "Customization: the workspace's pick lists, such as lead sources and lifecycle stages."
+  -
     name: "acquisition"
     description: "Acquisition: lead capture sources and their field mappings, for a workspace's Owners and Admins."
 security: []
@@ -216,6 +219,18 @@ paths:
     $ref: "./modules/integrations/paths.yaml#/replayDelivery"
   "/api/v1/workspaces/{workspaceId}/integrations/connections/{connectionId}/rotate-secret":
     $ref: "./modules/integrations/paths.yaml#/rotateSecret"
+  "/api/v1/workspaces/{workspaceId}/option-sets":
+    $ref: "./modules/customization/paths.yaml#/optionSets"
+  "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options":
+    $ref: "./modules/customization/paths.yaml#/options"
+  "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/order":
+    $ref: "./modules/customization/paths.yaml#/optionOrder"
+  "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}":
+    $ref: "./modules/customization/paths.yaml#/option"
+  "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}/archive":
+    $ref: "./modules/customization/paths.yaml#/archiveOption"
+  "/api/v1/workspaces/{workspaceId}/option-sets/{setId}/options/{key}/restore":
+    $ref: "./modules/customization/paths.yaml#/restoreOption"
   "/api/v1/workspaces/{workspaceId}/capture-sources":
     $ref: "./modules/acquisition/paths.yaml#/sources"
   "/api/v1/workspaces/{workspaceId}/capture-sources/{sourceId}":

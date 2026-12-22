@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { normalizePhone } from "./customers.js";
-import { leadSources } from "./leads.js";
 import { isPhoneRegion } from "./tenancy.js";
 
 /** Attribution a submission may keep (Acquisition §F); values are text of at most 500 characters. */
@@ -251,7 +250,8 @@ const uuid = z
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Choose a member.")
   .transform((value) => value.toLowerCase());
 const version = z.number().int().min(1).max(2147483647);
-const leadSource = z.enum(leadSources, { error: "Choose a source from the list." });
+// A key of the workspace's lead source set; the server checks it is an active option (BR-CFG-014).
+const leadSource = z.string().regex(/^[A-Z0-9_]{1,40}$/, "Choose a lead source from the list.");
 
 export const captureSourceStatuses = ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] as const;
 
