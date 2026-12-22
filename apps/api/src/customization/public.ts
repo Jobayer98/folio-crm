@@ -2,5 +2,6 @@
 // use an option as a default register a counter so it cannot be archived from under them (BR-CFG-002).
 export { OptionDefaultReferences, assertOption, isActiveOption, type OptionDefaultReference } from "./option-sets.js";
 export { customFieldSet, readCustomValues, writeCustomValues, type CustomFieldSet } from "./custom-values.js";
+export { customDescriptors, pickListChoices } from "./descriptors.js";
 export { customFieldsView, customFieldsWrite } from "./types.js";
 export { CustomizationModule } from "./module.js";

@@ -2937,9 +2937,9 @@ export interface components {
             key: string;
             label: string;
             /** @enum {string} */
-            type: "text" | "enum" | "membership" | "reference" | "money" | "date" | "timestamp";
+            type: "text" | "enum" | "membership" | "reference" | "money" | "number" | "date" | "timestamp";
             /** @enum {string} */
-            source: "COLUMN";
+            source: "COLUMN" | "CUSTOM";
             operators: ("eq" | "in" | "contains" | "gte" | "lte" | "isNull")[];
             filterable: boolean;
             sortable: boolean;

@@ -11,7 +11,7 @@ export class FieldDescriptor {
   @ApiProperty(text) key!: string;
   @ApiProperty(text) label!: string;
   @ApiProperty({ type: String, enum: [...fieldTypes] }) type!: string;
-  @ApiProperty({ type: String, enum: ["COLUMN"] }) source!: string;
+  @ApiProperty({ type: String, enum: ["COLUMN", "CUSTOM"] }) source!: string;
   @ApiProperty({ type: [String], enum: [...filterOperators], minItems: 1 }) operators!: string[];
   @ApiProperty({ type: Boolean }) filterable!: boolean;
   @ApiProperty({ type: Boolean }) sortable!: boolean;

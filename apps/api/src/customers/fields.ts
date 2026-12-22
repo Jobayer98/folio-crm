@@ -1,6 +1,7 @@
 import { companies, contacts } from "@folio/database/schema/customers";
 import { sql } from "drizzle-orm";
-import type { QueryField } from "../platform/public.js";
+import { customDescriptors, pickListChoices } from "../customization/public.js";
+import type { QueryField, Transaction } from "../platform/public.js";
 
 const base = { source: "COLUMN", filterable: true } as const;
 const text = { ...base, type: "text", operators: ["contains", "eq", "isNull"] } satisfies Partial<QueryField>;
@@ -29,3 +30,32 @@ export const companyFields: readonly QueryField[] = [
   { ...base, key: "createdAt", label: "Created", type: "timestamp", operators: ["gte", "lte"], sortable: true, column: sql`${companies.createdAt}` },
   { ...base, key: "updatedAt", label: "Last updated", type: "timestamp", operators: ["gte", "lte"], sortable: true, column: sql`${companies.updatedAt}` },
 ];
+
+/** A lifecycle stage descriptor; its choices come from the workspace's pick list. */
+const lifecycle = (column: ReturnType<typeof sql>): QueryField => ({
+  ...base,
+  key: "lifecycleStage",
+  label: "Lifecycle stage",
+  type: "enum",
+  operators: ["eq", "in", "isNull"],
+  sortable: false,
+  options: [],
+  column,
+});
+
+/**
+ * The fields a member filters, sorts and shows contacts by in this workspace: the built-in ones, the lifecycle stage
+ * with the workspace's choices, then the workspace's own fields (`custom.<key>`). Read once per unit of work.
+ */
+export async function contactQueryFields(tx: Transaction, workspaceId: string): Promise<QueryField[]> {
+  const stages = await pickListChoices(tx, workspaceId, "LIFECYCLE_STAGE");
+  const custom = await customDescriptors(tx, workspaceId, "CONTACT", sql`${contacts.customValues}`);
+  return [...contactFields, { ...lifecycle(sql`${contacts.lifecycleStage}`), options: stages }, ...custom];
+}
+
+/** As `contactQueryFields`, for companies. */
+export async function companyQueryFields(tx: Transaction, workspaceId: string): Promise<QueryField[]> {
+  const stages = await pickListChoices(tx, workspaceId, "LIFECYCLE_STAGE");
+  const custom = await customDescriptors(tx, workspaceId, "COMPANY", sql`${companies.customValues}`);
+  return [...companyFields, { ...lifecycle(sql`${companies.lifecycleStage}`), options: stages }, ...custom];
+}

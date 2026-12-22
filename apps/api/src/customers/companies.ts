@@ -13,9 +13,9 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL }
 import { append } from "../audit/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
 import { assertOption, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
-import { Database, apiError, compileQuery, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
+import { Database, apiError, compileQuery, describeFields, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
-import { companyFields } from "./fields.js";
+import { companyQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import { chooseOwner, currentCaller, forbidden, member, prefixPattern, storedPhone } from "./records.js";
 
@@ -175,17 +175,23 @@ export class Companies {
     };
   }
 
+  /** The fields this workspace's members can filter, sort and show by, as the metadata publishes them. */
+  async describeFields(actor: ActorContext) {
+    return describeFields(await this.database.run({ workspaceId: actor.workspaceId }, (tx) => companyQueryFields(tx, actor.workspaceId)));
+  }
+
   /**
    * Visible companies matching a filter tree. The workspace, the viewer's scope and the archived rule are joined with AND
    * around the member's own conditions, which can therefore only narrow the answer (BR-ANL-003). `total` counts the
    * visible matches.
    */
   async query(actor: ActorContext, body: unknown) {
-    const query = parseQuery(companyFields, body);
-    const { compiled, rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+    const { query, compiled, rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const fields = await companyQueryFields(tx, actor.workspaceId);
+      const query = parseQuery(fields, body);
       const scope = await visibilityScope(tx, actor);
       const { timezone } = await workspaceSettings(tx, actor.workspaceId);
-      const compiled = compileQuery(companyFields, sql`${companies.id}`, query, {
+      const compiled = compileQuery(fields, sql`${companies.id}`, query, {
         workspaceId: actor.workspaceId,
         timeZone: timezone,
         defaultSort: [{ field: "name", direction: "asc" }],
@@ -205,7 +211,7 @@ export class Companies {
         .limit(compiled.fetch)
         .offset(compiled.offset)) as Array<CompanyRow & { position: Array<string | null> }>;
       const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(companies).where(matching);
-      return { compiled, rows: found, total: counted?.total ?? 0 };
+      return { query, compiled, rows: found, total: counted?.total ?? 0 };
     });
     return { data: await this.views(actor, rows.slice(0, query.limit)), nextCursor: compiled.nextCursor(rows), total };
   }

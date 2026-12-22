@@ -23108,6 +23108,7 @@
               "membership",
               "reference",
               "money",
+              "number",
               "date",
               "timestamp"
             ]
@@ -23115,7 +23116,8 @@
           "source": {
             "type": "string",
             "enum": [
-              "COLUMN"
+              "COLUMN",
+              "CUSTOM"
             ]
           },
           "operators": {

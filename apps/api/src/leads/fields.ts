@@ -1,7 +1,8 @@
 import { leadSources, leadStatuses, type LeadSource, type LeadStatus } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
 import { sql } from "drizzle-orm";
-import type { QueryField } from "../platform/public.js";
+import { customDescriptors, pickListChoices } from "../customization/public.js";
+import type { QueryField, Transaction } from "../platform/public.js";
 
 const statusLabels: Record<LeadStatus, string> = {
   NEW: "New",
@@ -39,3 +40,13 @@ export const leadFields: readonly QueryField[] = [
   { ...base, key: "createdAt", label: "Created", type: "timestamp", operators: ["gte", "lte"], sortable: true, column: sql`${leads.createdAt}` },
   { ...base, key: "updatedAt", label: "Last updated", type: "timestamp", operators: ["gte", "lte"], sortable: true, column: sql`${leads.updatedAt}` },
 ];
+
+/**
+ * The fields a member filters, sorts and shows leads by in this workspace: the built-in ones, with the source choices
+ * from the workspace's pick list, then the workspace's own fields (`custom.<key>`). Read once per unit of work.
+ */
+export async function leadQueryFields(tx: Transaction, workspaceId: string): Promise<QueryField[]> {
+  const sources = await pickListChoices(tx, workspaceId, "LEAD_SOURCE");
+  const custom = await customDescriptors(tx, workspaceId, "LEAD", sql`${leads.customValues}`);
+  return [...leadFields.map((field) => (field.key === "source" ? { ...field, options: sources } : field)), ...custom];
+}

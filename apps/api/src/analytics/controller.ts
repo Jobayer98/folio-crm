@@ -32,17 +32,18 @@ export class AnalyticsController {
   @ApiOperation({ operationId: "getFieldDescriptors", summary: "List the fields an entity can be filtered and sorted by" })
   @ApiOkResponse({ type: FieldDescriptorsResponse })
   @errors(400, 401, 404, 429, 503)
-  fields(@Req() req: Request): { data: FieldDescriptor[] } {
+  async fields(@Req() req: Request): Promise<{ data: FieldDescriptor[] }> {
     noQuery(req);
-    const fields: Record<FilterableEntity, FieldDescriptor[]> = {
-      leads: this.leads.fields,
-      contacts: this.customers.contactFields,
-      companies: this.customers.companyFields,
-      deals: this.sales.fields,
+    const actor = actorOf(req);
+    const fields: Record<FilterableEntity, () => Promise<FieldDescriptor[]>> = {
+      leads: () => this.leads.fields(actor),
+      contacts: () => this.customers.contactFields(actor),
+      companies: () => this.customers.companyFields(actor),
+      deals: () => this.sales.fields(actor),
     };
     const entity = filterableEntities.find((name) => name === req.params.entity);
     if (!entity) throw notFound();
-    return { data: fields[entity] };
+    return { data: await fields[entity]() };
   }
 
   @Post("leads/query")

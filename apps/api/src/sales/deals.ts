@@ -19,7 +19,7 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL }
 import { append, type AuditActor } from "../audit/public.js";
 import { assertVisible, summaries, type CustomerSummary } from "../customers/public.js";
 import { customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
-import { Database, apiError, compileQuery, currentRequestId, notFound, outbox, parseQuery, referencedIds, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
+import { Database, apiError, compileQuery, describeFields, currentRequestId, notFound, outbox, parseQuery, referencedIds, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import {
   MemberDirectory,
   assertActiveMember,
@@ -31,7 +31,7 @@ import {
   type ActorContext,
   type VisibilityScope,
 } from "../tenancy/public.js";
-import { dealFields } from "./fields.js";
+import { dealQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 
 const DEFAULT_PAGE = 25;
@@ -252,20 +252,26 @@ export class Deals {
     };
   }
 
+  /** The fields this workspace's members can filter, sort and show by, as the metadata publishes them. */
+  async describeFields(actor: ActorContext) {
+    return describeFields(await this.database.run({ workspaceId: actor.workspaceId }, (tx) => dealQueryFields(tx, actor.workspaceId)));
+  }
+
   /**
    * Visible deals matching a filter tree. The workspace, the viewer's scope and the archived rule are joined with AND
    * around the member's own conditions, which can therefore only narrow the answer (BR-ANL-003). `total` counts the
    * visible matches.
    */
   async query(actor: ActorContext, body: unknown) {
-    const query = parseQuery(dealFields, body);
     const { compiled, rows, total, loaded } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const fields = await dealQueryFields(tx, actor.workspaceId);
+      const query = parseQuery(fields, body);
       const caller = await this.caller(tx, actor);
       const scope = await visibilityScope(tx, caller);
       const { timezone } = await workspaceSettings(tx, actor.workspaceId);
       const named = await summaries(tx, caller, { companyIds: referencedIds(query, "company") });
       const visible = new Set([...named.companies.values()].flatMap((company) => (company.restricted ? [] : [company.id])));
-      const compiled = compileQuery(dealFields, sql`${deals.id}`, query, {
+      const compiled = compileQuery(fields, sql`${deals.id}`, query, {
         workspaceId: actor.workspaceId,
         timeZone: timezone,
         defaultSort: [{ field: "createdAt", direction: "desc" }],

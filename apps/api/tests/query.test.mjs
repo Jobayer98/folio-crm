@@ -152,8 +152,8 @@ test("TC-ANL-002, TC-ANL-003, TC-ANL-007 record queries", async (t) => {
     const member = ["membership", ref, false];
     const registry = {
       leads: { status: ["enum", ["eq", "in"], true], source: ["enum", ["eq", "in"], true], firstName: ["text", text, true], lastName: ["text", text, true], companyName: ["text", text, true], email: ["text", text, false], phone: ["text", ["eq", "isNull"], false], owner: member, ...times },
-      contacts: { firstName: ["text", text, true], lastName: ["text", text, true], email: ["text", text, false], jobTitle: ["text", text, false], phone: ["text", ["eq", "isNull"], false], company: ["reference", ref, false], owner: member, ...times },
-      companies: { name: ["text", text, true], domain: ["text", text, false], industry: ["text", text, false], owner: member, ...times },
+      contacts: { firstName: ["text", text, true], lastName: ["text", text, true], email: ["text", text, false], jobTitle: ["text", text, false], phone: ["text", ["eq", "isNull"], false], company: ["reference", ref, false], owner: member, ...times, lifecycleStage: ["enum", ref, false] },
+      companies: { name: ["text", text, true], domain: ["text", text, false], industry: ["text", text, false], owner: member, ...times, lifecycleStage: ["enum", ref, false] },
       deals: { title: ["text", ["contains"], true], amount: ["money", range, true], pipeline: ["reference", ["eq", "in"], false], stage: ["reference", ["eq", "in"], false], state: ["enum", ["eq", "in"], false], owner: member, company: ["reference", ref, false], expectedCloseDate: ["date", ["gte", "lte", "isNull"], true], closedAt: ["timestamp", range, true], createdAt: ["timestamp", range, true] },
     };
     for (const [entity, expected] of Object.entries(registry)) {

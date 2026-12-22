@@ -1441,7 +1441,7 @@ export interface paths {
         };
         /**
          * List the fields an entity can be filtered and sorted by
-         * @description Workspace-scoped read for every role. Each descriptor names the field, its type, the operators it accepts and whether it can be sorted; enum fields carry their values, and reference fields say what they point to. The descriptors are the same for every member and never reveal columns or SQL. An unknown entity is 404.
+         * @description Workspace-scoped read for every role. Each descriptor names the field, its type, the operators it accepts and whether it can be sorted; enum fields carry their values, and reference fields say what they point to. After the built-in fields come the workspace's active custom fields (source CUSTOM, key `custom.<key>`, in their form order); lead source and lifecycle stage carry the workspace's pick list choices, archived ones marked. The descriptors are the same for every member of the workspace and never reveal columns or SQL. An unknown entity is 404.
          */
         get: operations["getFieldDescriptors"];
         put?: never;
@@ -3440,12 +3440,16 @@ export interface components {
             label: string;
         };
         FieldDescriptor: {
+            /** @description A built-in field's name, or `custom.<key>` for one of the workspace's own fields. */
             key: string;
             label: string;
             /** @enum {string} */
-            type: "text" | "enum" | "membership" | "reference" | "money" | "date" | "timestamp";
-            /** @enum {string} */
-            source: "COLUMN";
+            type: "text" | "enum" | "membership" | "reference" | "money" | "number" | "date" | "timestamp";
+            /**
+             * @description CUSTOM for the workspace's own fields (Customization). Their choices and the field list differ per workspace.
+             * @enum {string}
+             */
+            source: "COLUMN" | "CUSTOM";
             operators: ("eq" | "in" | "contains" | "gte" | "lte" | "isNull")[];
             filterable: boolean;
             sortable: boolean;

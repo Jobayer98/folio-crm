@@ -24,7 +24,7 @@ import { append } from "../audit/public.js";
 import { assertReusable, createForConversion, hintPhone } from "../customers/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
 import { assertOption, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
-import { Database, apiError, compileQuery, idempotent, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
+import { Database, apiError, compileQuery, describeFields, idempotent, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { createDealForConversion } from "../sales/public.js";
 import {
   MemberDirectory,
@@ -37,7 +37,7 @@ import {
   type ActorContext,
   type VisibilityScope,
 } from "../tenancy/public.js";
-import { leadFields } from "./fields.js";
+import { leadQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 
 const DEFAULT_PAGE = 25;
@@ -231,17 +231,23 @@ export class Leads {
     };
   }
 
+  /** The fields this workspace's members can filter, sort and show by, as the metadata publishes them. */
+  async describeFields(actor: ActorContext) {
+    return describeFields(await this.database.run({ workspaceId: actor.workspaceId }, (tx) => leadQueryFields(tx, actor.workspaceId)));
+  }
+
   /**
    * Visible leads matching a filter tree. The workspace, the viewer's scope and the archived rule are joined with AND
    * around the member's own conditions, which can therefore only narrow the answer (BR-ANL-003). `total` counts the
    * visible matches.
    */
   async query(actor: ActorContext, body: unknown) {
-    const query = parseQuery(leadFields, body);
-    const { compiled, rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+    const { query, compiled, rows, total } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const fields = await leadQueryFields(tx, actor.workspaceId);
+      const query = parseQuery(fields, body);
       const scope = await visibilityScope(tx, actor);
       const { timezone } = await workspaceSettings(tx, actor.workspaceId);
-      const compiled = compileQuery(leadFields, sql`${leads.id}`, query, {
+      const compiled = compileQuery(fields, sql`${leads.id}`, query, {
         workspaceId: actor.workspaceId,
         timeZone: timezone,
         defaultSort: [{ field: "createdAt", direction: "desc" }],
@@ -261,7 +267,7 @@ export class Leads {
         .limit(compiled.fetch)
         .offset(compiled.offset)) as Array<LeadRow & { position: Array<string | null> }>;
       const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(leads).where(matching);
-      return { compiled, rows: found, total: counted?.total ?? 0 };
+      return { query, compiled, rows: found, total: counted?.total ?? 0 };
     });
     return { data: await this.views(actor, rows.slice(0, query.limit)), nextCursor: compiled.nextCursor(rows), total };
   }

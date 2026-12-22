@@ -16,9 +16,9 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL }
 import { append } from "../audit/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
 import { assertOption, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
-import { Database, apiError, compileQuery, notFound, parseQuery, referencedIds, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
+import { Database, apiError, compileQuery, describeFields, notFound, parseQuery, referencedIds, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
-import { contactFields } from "./fields.js";
+import { contactQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import {
   chooseOwner,
@@ -225,18 +225,24 @@ export class Contacts {
     };
   }
 
+  /** The fields this workspace's members can filter, sort and show by, as the metadata publishes them. */
+  async describeFields(actor: ActorContext) {
+    return describeFields(await this.database.run({ workspaceId: actor.workspaceId }, (tx) => contactQueryFields(tx, actor.workspaceId)));
+  }
+
   /**
    * Visible contacts matching a filter tree. The workspace, the viewer's scope and the archived rule are joined with AND
    * around the member's own conditions, which can therefore only narrow the answer (BR-ANL-003). `total` counts the
    * visible matches.
    */
   async query(actor: ActorContext, body: unknown) {
-    const query = parseQuery(contactFields, body);
-    const { compiled, rows, total, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+    const { query, compiled, rows, total, links } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const fields = await contactQueryFields(tx, actor.workspaceId);
+      const query = parseQuery(fields, body);
       const scope = await visibilityScope(tx, actor);
       const { timezone } = await workspaceSettings(tx, actor.workspaceId);
       const visible = new Set((await this.companyLinks(tx, actor.workspaceId, scope, referencedIds(query, "company"))).keys());
-      const compiled = compileQuery(contactFields, sql`${contacts.id}`, query, {
+      const compiled = compileQuery(fields, sql`${contacts.id}`, query, {
         workspaceId: actor.workspaceId,
         timeZone: timezone,
         defaultSort: [{ field: "lastName", direction: "asc" }],
@@ -258,7 +264,7 @@ export class Contacts {
         .offset(compiled.offset)) as Array<ContactRow & { position: Array<string | null> }>;
       const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(contacts).where(matching);
       const links = await this.companyLinks(tx, actor.workspaceId, scope, found.slice(0, query.limit).map((row) => row.companyId));
-      return { compiled, rows: found, total: counted?.total ?? 0, links };
+      return { query, compiled, rows: found, total: counted?.total ?? 0, links };
     });
     return { data: await this.views(actor, rows.slice(0, query.limit), links), nextCursor: compiled.nextCursor(rows), total };
   }
