@@ -54,7 +54,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await page.goto(`${base}/contacts`);
     await nav.getByRole("link", { name: "Settings" }).waitFor();
     for (const [group, links] of [
-      ["Workspace", ["Home", "Dashboard", "My tasks"]],
+      ["Workspace", ["Home", "Inbox", "Dashboard", "My tasks"]],
       ["Customers", ["Companies", "Contacts"]],
       ["Sales", ["Leads", "Deals", "Reports"]],
       ["Administration", ["Settings"]],
@@ -123,7 +123,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await nav.getByRole("link", { name: "Leads" }).waitFor();
     assert.equal(await nav.getByRole("list", { name: "Customers" }).count(), 0);
     assert.equal(await nav.getByRole("list", { name: "Administration" }).count(), 0);
-    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Home", "Dashboard", "My tasks", "Leads", "Deals", "Reports"]);
+    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Home", "Inbox", "Dashboard", "My tasks", "Leads", "Deals", "Reports"]);
     await page.unroute(`**/api/v1/workspaces/${home.id}/me`);
   });
 
@@ -301,7 +301,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await menu.waitFor();
     assert.match(await menu.textContent(), /Sam Lee/);
     assert.match(await menu.textContent(), /@example\.test/);
-    assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Sign out"]);
+    assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["My mailbox", "Sign out"]);
     await snap("header-user-menu-1440");
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
@@ -312,7 +312,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await account.focus();
     await page.keyboard.press("Enter");
     await menu.waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Sign out");
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), "My mailbox");
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
   });
