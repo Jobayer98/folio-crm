@@ -393,6 +393,13 @@
       "when": 1797941700423,
       "tag": "0055_communication_inboxes",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797946075784,
+      "tag": "0056_communication_conversations",
+      "breakpoints": true
     }
   ]
 }

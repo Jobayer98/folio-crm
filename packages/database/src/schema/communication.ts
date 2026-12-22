@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { companies, contacts } from "./customers.js";
 import { integrationConnections } from "./integrations.js";
+import { leads } from "./leads.js";
 import { teams, workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Communication-owned tables (MOD-COM). Row-level security lives in the migration.
@@ -16,6 +18,21 @@ export const channelAccountStatuses = ["ACTIVE", "PAUSED", "DISCONNECTED"] as co
 export type ChannelAccountStatus = (typeof channelAccountStatuses)[number];
 export const assignmentStrategies = ["UNASSIGNED", "ROUND_ROBIN"] as const;
 export type AssignmentStrategy = (typeof assignmentStrategies)[number];
+export const conversationStatuses = ["OPEN", "PENDING", "CLOSED"] as const;
+export type ConversationStatus = (typeof conversationStatuses)[number];
+export const participantRoles = ["FROM", "TO", "CC"] as const;
+export type ParticipantRole = (typeof participantRoles)[number];
+export const linkOrigins = ["AUTO", "MANUAL"] as const;
+export type LinkOrigin = (typeof linkOrigins)[number];
+export const messageDirections = ["INBOUND", "OUTBOUND"] as const;
+export type MessageDirection = (typeof messageDirections)[number];
+export const messageVisibilities = ["EXTERNAL", "INTERNAL"] as const;
+export type MessageVisibility = (typeof messageVisibilities)[number];
+export const messageStatuses = ["QUEUED", "SENDING", "SENT", "DELIVERED", "FAILED"] as const;
+export type MessageStatus = (typeof messageStatuses)[number];
+/** A normalized email address, as accounts and participants keep it. */
+const addressCheck = (column: unknown) =>
+  sql`char_length(${column}) between 3 and 254 and ${column} = lower(${column}) and ${column} ~ '^[^@[:space:]]+@[^@[:space:]]+$'`;
 
 /**
  * A mailbox Folio reads and sends from (BR-COM-001), one per Integrations connection. A PERSONAL account belongs to the
@@ -144,5 +161,231 @@ export const inboxMembers = pgTable(
       foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
     }).onDelete("restrict"),
     index("inbox_members_membership").on(t.workspaceId, t.membershipId),
+  ],
+);
+
+/**
+ * One thread of email on one account (BR-COM-004). `inbox_id` is the inbox the account fed when it started, null for a
+ * personal account in no inbox. `matched` is false while a shared account's conversation waits in the unmatched list.
+ */
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    channelAccountId: uuid("channel_account_id").notNull(),
+    inboxId: uuid("inbox_id"),
+    subject: text("subject").notNull().default(""),
+    status: text("status").$type<ConversationStatus>().notNull().default("OPEN"),
+    matched: boolean("matched").notNull(),
+    assigneeMembershipId: uuid("assignee_membership_id"),
+    lastMessageAt: instant("last_message_at").notNull(),
+    /** The provider's thread ID, the fallback for threading. */
+    externalThreadId: text("external_thread_id"),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [
+    unique("conversations_tenant_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "conversations_account_fk",
+      columns: [t.workspaceId, t.channelAccountId],
+      foreignColumns: [channelAccounts.workspaceId, channelAccounts.id],
+    }).onDelete("restrict"),
+    // The migration narrows this to SET NULL ("inbox_id"): a deleted inbox leaves its closed conversations on the account.
+    foreignKey({
+      name: "conversations_inbox_fk",
+      columns: [t.workspaceId, t.inboxId],
+      foreignColumns: [inboxes.workspaceId, inboxes.id],
+    }).onDelete("set null"),
+    foreignKey({
+      name: "conversations_assignee_fk",
+      columns: [t.workspaceId, t.assigneeMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("conversations_subject", sql`char_length(${t.subject}) <= 500 and ${t.subject} !~ '[[:cntrl:]]'`),
+    check("conversations_status", sql`${t.status} in ('OPEN', 'PENDING', 'CLOSED')`),
+    check("conversations_external_thread_id", sql`char_length(${t.externalThreadId}) between 1 and 255`),
+    check("conversations_version_positive", sql`${t.version} >= 1`),
+    index("conversations_inbox_status").on(t.workspaceId, t.inboxId, t.status, t.lastMessageAt.desc()),
+    index("conversations_account").on(t.workspaceId, t.channelAccountId, t.lastMessageAt.desc()),
+    index("conversations_thread").on(t.workspaceId, t.channelAccountId, t.externalThreadId).where(sql`${t.externalThreadId} is not null`),
+  ],
+);
+
+/** Every address that took part in a conversation, once, with the role it first had. */
+export const conversationParticipants = pgTable(
+  "conversation_participants",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    conversationId: uuid("conversation_id").notNull(),
+    address: text("address").notNull(),
+    role: text("role").$type<ParticipantRole>().notNull(),
+    displayName: text("display_name"),
+  },
+  (t) => [
+    primaryKey({ name: "conversation_participants_pkey", columns: [t.workspaceId, t.conversationId, t.address] }),
+    foreignKey({
+      name: "conversation_participants_conversation_fk",
+      columns: [t.workspaceId, t.conversationId],
+      foreignColumns: [conversations.workspaceId, conversations.id],
+    }).onDelete("cascade"),
+    check("conversation_participants_address", addressCheck(t.address)),
+    check("conversation_participants_role", sql`${t.role} in ('FROM', 'TO', 'CC')`),
+    check("conversation_participants_display_name", sql`char_length(${t.displayName}) between 1 and 200 and ${t.displayName} !~ '[[:cntrl:]]'`),
+  ],
+);
+
+/** A conversation's link to exactly one contact, lead or company (BR-COM-005). */
+export const conversationLinks = pgTable(
+  "conversation_links",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    conversationId: uuid("conversation_id").notNull(),
+    contactId: uuid("contact_id"),
+    leadId: uuid("lead_id"),
+    companyId: uuid("company_id"),
+    origin: text("origin").$type<LinkOrigin>().notNull(),
+    createdByMembershipId: uuid("created_by_membership_id"),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("conversation_links_tenant_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "conversation_links_conversation_fk",
+      columns: [t.workspaceId, t.conversationId],
+      foreignColumns: [conversations.workspaceId, conversations.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "conversation_links_contact_fk",
+      columns: [t.workspaceId, t.contactId],
+      foreignColumns: [contacts.workspaceId, contacts.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "conversation_links_lead_fk",
+      columns: [t.workspaceId, t.leadId],
+      foreignColumns: [leads.workspaceId, leads.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "conversation_links_company_fk",
+      columns: [t.workspaceId, t.companyId],
+      foreignColumns: [companies.workspaceId, companies.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "conversation_links_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("conversation_links_one_record", sql`num_nonnulls(${t.contactId}, ${t.leadId}, ${t.companyId}) = 1`),
+    check("conversation_links_origin", sql`${t.origin} in ('AUTO', 'MANUAL')`),
+    check("conversation_links_manual_author", sql`${t.origin} = 'AUTO' or ${t.createdByMembershipId} is not null`),
+    uniqueIndex("conversation_links_contact_key").on(t.workspaceId, t.conversationId, t.contactId).where(sql`${t.contactId} is not null`),
+    uniqueIndex("conversation_links_lead_key").on(t.workspaceId, t.conversationId, t.leadId).where(sql`${t.leadId} is not null`),
+    uniqueIndex("conversation_links_company_key").on(t.workspaceId, t.conversationId, t.companyId).where(sql`${t.companyId} is not null`),
+    index("conversation_links_contact").on(t.workspaceId, t.contactId).where(sql`${t.contactId} is not null`),
+    index("conversation_links_lead").on(t.workspaceId, t.leadId).where(sql`${t.leadId} is not null`),
+    index("conversation_links_company").on(t.workspaceId, t.companyId).where(sql`${t.companyId} is not null`),
+  ],
+);
+
+/**
+ * One email or internal note. Append-only except an outbound message's status. A provider message is stored once per
+ * account (BR-COM-004). `body_html` stays empty until sanitized HTML is kept; `body_text` is the plain part.
+ */
+export const messages = pgTable(
+  "messages",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    conversationId: uuid("conversation_id").notNull(),
+    channelAccountId: uuid("channel_account_id").notNull(),
+    direction: text("direction").$type<MessageDirection>().notNull(),
+    visibility: text("visibility").$type<MessageVisibility>().notNull().default("EXTERNAL"),
+    externalMessageId: text("external_message_id"),
+    /** The RFC 5322 Message-ID, which replies name in In-Reply-To and References. */
+    rfcMessageId: text("rfc_message_id"),
+    inReplyTo: text("in_reply_to"),
+    fromAddress: text("from_address"),
+    fromName: text("from_name"),
+    toAddresses: text("to_addresses").array().notNull().default(sql`'{}'::text[]`),
+    ccAddresses: text("cc_addresses").array().notNull().default(sql`'{}'::text[]`),
+    sentAt: instant("sent_at").notNull(),
+    subject: text("subject").notNull().default(""),
+    bodyHtml: text("body_html"),
+    bodyText: text("body_text").notNull().default(""),
+    truncated: boolean("truncated").notNull().default(false),
+    status: text("status").$type<MessageStatus>(),
+    authorMembershipId: uuid("author_membership_id"),
+    idempotencyKey: text("idempotency_key"),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("messages_tenant_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "messages_conversation_fk",
+      columns: [t.workspaceId, t.conversationId],
+      foreignColumns: [conversations.workspaceId, conversations.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "messages_account_fk",
+      columns: [t.workspaceId, t.channelAccountId],
+      foreignColumns: [channelAccounts.workspaceId, channelAccounts.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "messages_author_fk",
+      columns: [t.workspaceId, t.authorMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("messages_direction", sql`${t.direction} in ('INBOUND', 'OUTBOUND')`),
+    check("messages_visibility", sql`${t.visibility} in ('EXTERNAL', 'INTERNAL')`),
+    // Only outbound email has a sending state; notes and inbound mail never do.
+    check(
+      "messages_status",
+      sql`(${t.status} is null) or (${t.direction} = 'OUTBOUND' and ${t.visibility} = 'EXTERNAL' and ${t.status} in ('QUEUED', 'SENDING', 'SENT', 'DELIVERED', 'FAILED'))`,
+    ),
+    check("messages_external_message_id", sql`char_length(${t.externalMessageId}) between 1 and 255`),
+    check("messages_rfc_message_id", sql`char_length(${t.rfcMessageId}) between 1 and 998`),
+    check("messages_in_reply_to", sql`char_length(${t.inReplyTo}) between 1 and 998`),
+    check("messages_from_address", addressCheck(t.fromAddress)),
+    check("messages_from_name", sql`char_length(${t.fromName}) between 1 and 200`),
+    check("messages_recipients", sql`cardinality(${t.toAddresses}) + cardinality(${t.ccAddresses}) <= 500`),
+    check("messages_subject", sql`char_length(${t.subject}) <= 500`),
+    check("messages_body_text", sql`octet_length(${t.bodyText}) <= 1048576`),
+    check("messages_body_html", sql`octet_length(${t.bodyHtml}) <= 1048576`),
+    uniqueIndex("messages_external_key").on(t.workspaceId, t.channelAccountId, t.externalMessageId).where(sql`${t.externalMessageId} is not null`),
+    index("messages_rfc").on(t.workspaceId, t.channelAccountId, t.rfcMessageId).where(sql`${t.rfcMessageId} is not null`),
+    index("messages_conversation").on(t.workspaceId, t.conversationId, t.sentAt),
+  ],
+);
+
+/** Where an account's sync stands (BR-COM-014): the provider's cursor, the last success and error, and the lag. */
+export const channelSyncStates = pgTable(
+  "channel_sync_states",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    channelAccountId: uuid("channel_account_id").notNull(),
+    /** Opaque to Folio; the adapter's resume point. */
+    cursor: text("cursor"),
+    lastSuccessAt: instant("last_success_at"),
+    lastErrorCode: text("last_error_code"),
+    lastErrorAt: instant("last_error_at"),
+    lagSeconds: integer("lag_seconds"),
+    nextReconcileAt: instant("next_reconcile_at"),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "channel_sync_states_pkey", columns: [t.workspaceId, t.channelAccountId] }),
+    foreignKey({
+      name: "channel_sync_states_account_fk",
+      columns: [t.workspaceId, t.channelAccountId],
+      foreignColumns: [channelAccounts.workspaceId, channelAccounts.id],
+    }).onDelete("cascade"),
+    check("channel_sync_states_cursor", sql`octet_length(${t.cursor}) between 1 and 2048`),
+    check("channel_sync_states_error_code", sql`${t.lastErrorCode} ~ '^[A-Z][A-Z_]{0,49}$'`),
+    check("channel_sync_states_lag", sql`${t.lagSeconds} >= 0`),
   ],
 );
