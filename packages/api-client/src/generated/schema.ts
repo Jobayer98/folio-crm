@@ -1840,6 +1840,210 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/automation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List automation rules
+         * @description Workspace-scoped read for automation.read, by name, with what each rule's current version says and how many runs it had in the last 24 hours. Disabled rules are listed only with status=DISABLED.
+         */
+        get: operations["listAutomationRules"];
+        put?: never;
+        /**
+         * Create an automation rule as a draft
+         * @description Workspace-scoped command for automation.manage. The caller becomes the rule's author. ceiling lists the permissions the rule acts with. It must be among those the caller holds and an automation may hold, and include reading the rule's records (BR-AUT-007). 400 RULE_INVALID names every wrong setting in fields, for example steps[1].title. 409 RULE_LIMIT at 200 rules, not counting disabled ones. Audited as automation-rule.created.
+         */
+        post: operations["createAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one automation rule
+         * @description Workspace-scoped read for automation.read.
+         */
+        get: operations["getAutomationRule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an automation rule as a new version
+         * @description Workspace-scoped command for automation.manage. A version never changes; runs that already started finish on theirs (BR-AUT-001). The caller becomes the rule's author. An active rule goes on with the new version. 409 RULE_DISABLED for a disabled rule, 409 VERSION_CONFLICT when the rule changed since expectedVersion. Audited as automation-rule.saved.
+         */
+        post: operations["saveAutomationRuleVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate an automation rule
+         * @description Workspace-scoped command for automation.manage. The rule is checked again first, with 400 RULE_INVALID when something it names is gone. 409 AUTHOR_INACTIVE when its author is no longer an Owner or Admin. Audited as automation-rule.activated.
+         */
+        post: operations["activateAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause an automation rule
+         * @description Workspace-scoped command for automation.manage. Runs that have started finish. 409 RULE_NOT_ACTIVE unless it is active. Audited as automation-rule.paused.
+         */
+        post: operations["pauseAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable an automation rule for good
+         * @description Workspace-scoped command for automation.manage. The rule stays readable with its runs and cannot be activated or saved again. Audited as automation-rule.disabled.
+         */
+        post: operations["disableAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List automation runs, newest first
+         * @description Workspace-scoped read for automation.read. recordName is null when the caller cannot see the record. refusalCode says which limit or check kept a REFUSED run from starting (BR-AUT-008).
+         */
+        get: operations["listAutomationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one automation run with its steps
+         * @description Workspace-scoped read for automation.read. Lists every step of the version that ran; a step that was not reached is NOT_RUN.
+         */
+        get: operations["getAutomationRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a failed automation run
+         * @description Workspace-scoped command for automation.manage. Starts again with the step that failed; steps already done are not done again. 409 RUN_NOT_FAILED for any other run, 409 RULE_NOT_ACTIVE unless its rule is active. Audited as automation-run.retried.
+         */
+        post: operations["retryAutomationRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/automation-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what automation rules can react to and do
+         * @description Workspace-scoped read for automation.read. The closed list of triggers and actions with their settings, and the permissions the caller could give a rule (BR-AUT-002, BR-AUT-005).
+         */
+        get: operations["listAutomationCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/scoring-model": {
         parameters: {
             query?: never;
@@ -4870,6 +5074,8 @@ export interface components {
             /** Format: uuid */
             authorMembershipId: string;
             authorName: string;
+            /** @description The automation rule that logged it in its author's name. Null for a member's own. */
+            loggedByRule: string | null;
             /** Format: date-time */
             archivedAt: string | null;
             version: number;
@@ -5421,6 +5627,8 @@ export interface components {
             /** Format: uuid */
             authorMembershipId: string;
             authorName: string;
+            /** @description The automation rule that logged it in its author's name. Null for a member's own. */
+            loggedByRule: string | null;
             /** Format: date-time */
             archivedAt: string | null;
             version: number;
@@ -5471,6 +5679,184 @@ export interface components {
         };
         FieldDescriptorsResponse: {
             data: components["schemas"]["FieldDescriptor"][];
+        };
+        /** @description A rule with the content of its current version (Automation §E). trigger is {kind} with the trigger's settings, condition a filter tree over the record's fields or null for every record, and each step {action} with the action's settings; listAutomationCatalogue names them all. version is the number to send as expectedVersion. */
+        AutomationRule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "PAUSED" | "DISABLED";
+            /** @enum {string|null} */
+            pauseReason: "MEMBER" | "CONDITION_INVALID" | "AUTHOR_INACTIVE" | "RATE_EXCEEDED" | null;
+            currentVersion: number;
+            trigger: {
+                [key: string]: unknown;
+            };
+            condition: {
+                [key: string]: unknown;
+            } | null;
+            steps: {
+                [key: string]: unknown;
+            }[];
+            ceiling: string[];
+            /** Format: uuid */
+            authorMembershipId: string;
+            authorName: string;
+            runsLastDay: number;
+            failuresLastDay: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        AutomationRuleListResponse: {
+            data: components["schemas"]["AutomationRule"][];
+        };
+        CreateAutomationRuleInput: {
+            name: string;
+            trigger: {
+                [key: string]: unknown;
+            };
+            condition?: {
+                [key: string]: unknown;
+            } | null;
+            steps: {
+                [key: string]: unknown;
+            }[];
+            ceiling: string[];
+        };
+        AutomationRuleResponse: {
+            data: components["schemas"]["AutomationRule"];
+        };
+        SaveAutomationRuleInput: {
+            expectedVersion: number;
+            name?: string;
+            trigger: {
+                [key: string]: unknown;
+            };
+            condition?: {
+                [key: string]: unknown;
+            } | null;
+            steps: {
+                [key: string]: unknown;
+            }[];
+            ceiling: string[];
+        };
+        AutomationRuleVersionInput: {
+            expectedVersion: number;
+        };
+        /** @description One rule version applied to one record because of one event (BR-AUT-006). */
+        AutomationRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ruleId: string;
+            ruleName: string;
+            ruleVersion: number;
+            triggerKind: string;
+            /** @enum {string} */
+            entity: "LEAD" | "CONTACT" | "COMPANY" | "DEAL";
+            /** Format: uuid */
+            recordId: string;
+            recordName: string | null;
+            /** @enum {string} */
+            status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "SKIPPED" | "SKIPPED_INVALID" | "REFUSED";
+            refusalCode: string | null;
+            depth: number;
+            /** Format: uuid */
+            originRunId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        AutomationRunListResponse: {
+            data: components["schemas"]["AutomationRun"][];
+            nextCursor: string | null;
+        };
+        AutomationRunStep: {
+            index: number;
+            /** @enum {string} */
+            action: "create-task" | "assign-owner" | "add-tag" | "remove-tag" | "set-field" | "add-note" | "notify";
+            /** @enum {string} */
+            status: "SUCCEEDED" | "FAILED" | "NO_CHANGE" | "NOT_RUN";
+            code: string | null;
+            /** Format: uuid */
+            targetId: string | null;
+            /** Format: date-time */
+            at: string | null;
+        };
+        AutomationRunDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ruleId: string;
+            ruleName: string;
+            ruleVersion: number;
+            triggerKind: string;
+            /** @enum {string} */
+            entity: "LEAD" | "CONTACT" | "COMPANY" | "DEAL";
+            /** Format: uuid */
+            recordId: string;
+            recordName: string | null;
+            /** @enum {string} */
+            status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "SKIPPED" | "SKIPPED_INVALID" | "REFUSED";
+            refusalCode: string | null;
+            depth: number;
+            /** Format: uuid */
+            originRunId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            steps: components["schemas"]["AutomationRunStep"][];
+        };
+        AutomationRunResponse: {
+            data: components["schemas"]["AutomationRunDetail"];
+        };
+        AutomationChoice: {
+            value: string;
+            label: string;
+        };
+        AutomationParameter: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            type: "text" | "integer" | "choice" | "reference" | "person" | "people" | "field" | "value";
+            required: boolean;
+            /** @enum {string} */
+            reference?: "pipeline" | "stage" | "inbox" | "captureSource" | "tag" | "member";
+            options?: components["schemas"]["AutomationChoice"][];
+            minimum?: number;
+            maximum?: number;
+            maxLength?: number;
+            multiline?: boolean;
+            mergeFields?: boolean;
+        };
+        AutomationTrigger: {
+            /** @enum {string} */
+            kind: "lead.created" | "lead.captured" | "lead.assigned" | "lead.status-changed" | "lead.converted" | "contact.created" | "company.created" | "deal.created" | "deal.assigned" | "deal.stage-changed" | "deal.won" | "deal.lost" | "task.completed" | "conversation.message-received";
+            label: string;
+            entities: ("LEAD" | "CONTACT" | "COMPANY" | "DEAL")[];
+            parameters: components["schemas"]["AutomationParameter"][];
+        };
+        AutomationAction: {
+            /** @enum {string} */
+            kind: "create-task" | "assign-owner" | "add-tag" | "remove-tag" | "set-field" | "add-note" | "notify";
+            label: string;
+            entities: ("LEAD" | "CONTACT" | "COMPANY" | "DEAL")[];
+            parameters: components["schemas"]["AutomationParameter"][];
+        };
+        AutomationCatalogue: {
+            triggers: components["schemas"]["AutomationTrigger"][];
+            actions: components["schemas"]["AutomationAction"][];
+            permissions: string[];
+            mergeFields: string[];
+        };
+        AutomationCatalogueResponse: {
+            data: components["schemas"]["AutomationCatalogue"];
         };
         /** @description A saved rule. */
         ScoringRule: {
@@ -5747,6 +6133,11 @@ export interface components {
             /** @description The member's current name, or the integration's or rule's name as it was when it acted. Null for the system. */
             name: string | null;
             deactivated: boolean;
+            /**
+             * Format: uuid
+             * @description The automation run that acted. Null for anyone else.
+             */
+            runId: string | null;
         };
         AuditEntity: {
             type: string;
@@ -6775,11 +7166,11 @@ export interface components {
             data: components["schemas"]["ExportJobView"];
         };
         /** @enum {string} */
-        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY";
+        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED";
         /** @description What the notification is about, as the caller may see it now; href is a path in the web app. */
         NotificationSubject: {
             /** @enum {string} */
-            type: "lead" | "deal" | "task" | "import" | "export" | "integration";
+            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule";
             /** Format: uuid */
             id: string;
             title: string;
@@ -12960,6 +13351,499 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FieldDescriptorsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listAutomationRules: {
+        parameters: {
+            query?: {
+                status?: "DRAFT" | "ACTIVE" | "PAUSED" | "DISABLED";
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createAutomationRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "New web lead follow-up",
+                 *       "trigger": {
+                 *         "kind": "lead.created"
+                 *       },
+                 *       "condition": {
+                 *         "op": "and",
+                 *         "children": [
+                 *           {
+                 *             "field": "source",
+                 *             "operator": "eq",
+                 *             "value": "WEBSITE"
+                 *           }
+                 *         ]
+                 *       },
+                 *       "steps": [
+                 *         {
+                 *           "action": "create-task",
+                 *           "title": "Call them back",
+                 *           "dueInDays": 1,
+                 *           "assignee": {
+                 *             "type": "owner"
+                 *           }
+                 *         }
+                 *       ],
+                 *       "ceiling": [
+                 *         "leads.read",
+                 *         "tasks.create"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateAutomationRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The rule. */
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveAutomationRuleVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The rule. */
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "trigger": {
+                 *         "kind": "lead.created"
+                 *       },
+                 *       "condition": {
+                 *         "op": "and",
+                 *         "children": [
+                 *           {
+                 *             "field": "source",
+                 *             "operator": "eq",
+                 *             "value": "WEBSITE"
+                 *           }
+                 *         ]
+                 *       },
+                 *       "steps": [
+                 *         {
+                 *           "action": "create-task",
+                 *           "title": "Call them back",
+                 *           "dueInDays": 1,
+                 *           "assignee": {
+                 *             "type": "owner"
+                 *           }
+                 *         }
+                 *       ],
+                 *       "ceiling": [
+                 *         "leads.read",
+                 *         "tasks.create"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SaveAutomationRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    activateAutomationRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The rule. */
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["AutomationRuleVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    pauseAutomationRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The rule. */
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["AutomationRuleVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    disableAutomationRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The rule. */
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["AutomationRuleVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listAutomationRuns: {
+        parameters: {
+            query?: {
+                ruleId?: string;
+                recordId?: string;
+                status?: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "SKIPPED" | "SKIPPED_INVALID" | "REFUSED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of runs. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRunListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getAutomationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The run. */
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRunResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    retryAutomationRun: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The run. */
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run, queued again. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRunResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listAutomationCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationCatalogueResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

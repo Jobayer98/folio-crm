@@ -17,6 +17,8 @@ export const auditLogs = pgTable(
     // The connection, key or rule that acted. No foreign key: the entry outlives its actor.
     actorId: uuid("actor_id"),
     actorLabel: text("actor_label"),
+    // The automation run that acted. No foreign key either.
+    actorRunId: uuid("actor_run_id"),
     action: text("action").notNull(),
     entityType: text("entity_type").notNull(),
     entityId: uuid("entity_id").notNull(),
@@ -39,6 +41,7 @@ export const auditLogs = pgTable(
         and (${t.actorType} in ('INTEGRATION', 'AUTOMATION')) = (${t.actorId} is not null)
         and (${t.actorId} is null) = (${t.actorLabel} is null)`,
     ),
+    check("audit_logs_actor_run", sql`${t.actorRunId} is null or ${t.actorType} = 'AUTOMATION'`),
     check("audit_logs_actor_label", sql`char_length(${t.actorLabel}) between 1 and 100`),
     check(
       "audit_logs_action",

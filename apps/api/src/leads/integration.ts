@@ -4,10 +4,10 @@ import { createLeadInput } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { leadAssigned } from "./events.js";
+import { leadAssigned, leadCreated } from "./events.js";
 import { customFieldSet, isActiveOption, writeCustomValues } from "../customization/public.js";
 import { WorkRefused, type ApiError, type Transaction } from "../platform/public.js";
-import { isActiveMember, principalCan, workspaceSettings, type DelegatedPrincipal } from "../tenancy/public.js";
+import { eventActorOf, isActiveMember, principalCan, workspaceSettings, type DelegatedPrincipal } from "../tenancy/public.js";
 
 /** A field the lead cannot be created with, named as the Leads form names it. */
 export class LeadInputInvalid extends WorkRefused {
@@ -111,7 +111,8 @@ export async function createFromIntegration(
     entityId: created.id,
     changes,
   });
-  await leadAssigned(tx, { leadId: created.id, from: null, to: ownerMembershipId, actorMembershipId: null, actor: { kind: "INTEGRATION", id: principal.id } });
+  await leadCreated(tx, { leadId: created.id, ownerMembershipId, source: created.source }, eventActorOf(principal));
+  await leadAssigned(tx, { leadId: created.id, from: null, to: ownerMembershipId, ...eventActorOf(principal) });
   return created.id;
 }
 

@@ -3,7 +3,7 @@ import { assertVisible as assertCustomersVisible, summaries as customerSummaries
 import { assertVisible as assertLeadsVisible, summaries as leadSummaries } from "../leads/public.js";
 import type { Transaction } from "../platform/public.js";
 import { assertVisible as assertDealsVisible, summaries as dealSummaries } from "../sales/public.js";
-import type { ActorContext } from "../tenancy/public.js";
+import type { ActorContext, Caller } from "../tenancy/public.js";
 
 /** The one record an activity or task is about (BR-ENG-001). */
 export interface RecordTarget {
@@ -44,7 +44,7 @@ const key = (target: RecordTarget) => `${target.type}:${target.id}`;
  * BR-ENG-011: the target must exist in the workspace and be visible to the actor under its owner's rules. Missing,
  * hidden and foreign targets are the same 404.
  */
-export async function assertTargetVisible(tx: Transaction, actor: ActorContext, target: RecordTarget) {
+export async function assertTargetVisible(tx: Transaction, actor: Caller, target: RecordTarget) {
   switch (target.type) {
     case "lead":
       return assertLeadsVisible(tx, actor, [target.id]);

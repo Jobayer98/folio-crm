@@ -1,11 +1,12 @@
+import { notificationKinds, type NotificationKind } from "@folio/database/schema/notifications";
 import { ApiProperty } from "@nestjs/swagger";
 
 const uuid = { type: String, format: "uuid" } as const;
-const kinds = ["LEAD_ASSIGNED", "DEAL_ASSIGNED", "TASK_ASSIGNED", "IMPORT_FINISHED", "EXPORT_READY", "INTEGRATION_ATTENTION", "CONVERSATION_ASSIGNED", "CONVERSATION_REPLY"];
+const kinds = [...notificationKinds];
 const unread = { type: "integer", minimum: 0, maximum: 500 } as const;
 
 export class NotificationSubject {
-  @ApiProperty({ type: String, enum: ["lead", "deal", "task", "import", "export", "integration"] }) type!: string;
+  @ApiProperty({ type: String, enum: ["lead", "deal", "task", "import", "export", "integration", "conversation", "automation-step", "automation-rule"] }) type!: string;
   @ApiProperty(uuid) id!: string;
   @ApiProperty({ type: String, maxLength: 300 }) title!: string;
   @ApiProperty({ type: String, maxLength: 300 }) href!: string;
@@ -16,7 +17,7 @@ export class NotificationActor {
 }
 export class NotificationItem {
   @ApiProperty(uuid) id!: string;
-  @ApiProperty({ type: String, enum: kinds }) kind!: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY";
+  @ApiProperty({ type: String, enum: kinds }) kind!: NotificationKind;
   @ApiProperty({ type: NotificationSubject }) subject!: NotificationSubject;
   @ApiProperty({ type: NotificationActor }) actor!: NotificationActor;
   @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) itemCount!: number;
@@ -39,7 +40,7 @@ export class MarkNotificationsReadInput {
   @ApiProperty({ type: Boolean, enum: [true], required: false }) all?: true;
 }
 export class NotificationPreference {
-  @ApiProperty({ type: String, enum: kinds }) kind!: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY";
+  @ApiProperty({ type: String, enum: kinds }) kind!: NotificationKind;
   @ApiProperty({ type: Boolean }) enabled!: boolean;
   @ApiProperty({ type: Boolean }) mandatory!: boolean;
 }
@@ -51,5 +52,5 @@ export class NotificationPreferenceChange {
   @ApiProperty({ type: Boolean }) enabled!: boolean;
 }
 export class UpdateNotificationPreferencesInput {
-  @ApiProperty({ type: [NotificationPreferenceChange], minItems: 1, maxItems: 6 }) preferences!: NotificationPreferenceChange[];
+  @ApiProperty({ type: [NotificationPreferenceChange], minItems: 1, maxItems: notificationKinds.length }) preferences!: NotificationPreferenceChange[];
 }

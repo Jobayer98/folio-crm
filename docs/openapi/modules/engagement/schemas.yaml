@@ -13,7 +13,7 @@ Activity:
     subject is single-line text; description is plain text with line breaks kept. Every value is plain text and is
     rendered as text by clients (AC-ENG-036). occurredAt is when it happened; createdAt when it was logged.
     authorName comes from Tenancy (describeMembers) and stays for former members.
-  required: [id, type, subject, description, occurredAt, target, authorMembershipId, authorName, archivedAt, version, createdAt, updatedAt]
+  required: [id, type, subject, description, occurredAt, target, authorMembershipId, authorName, loggedByRule, archivedAt, version, createdAt, updatedAt]
   properties:
     id: {type: string, format: uuid}
     type: {type: string, enum: [CALL, EMAIL, MEETING, NOTE]}
@@ -23,6 +23,7 @@ Activity:
     target: {$ref: "#/ActivityTarget"}
     authorMembershipId: {type: string, format: uuid}
     authorName: {type: string, maxLength: 200}
+    loggedByRule: {type: string, nullable: true, maxLength: 100, description: The automation rule that logged it in its author's name. Null for a member's own.}
     archivedAt: {type: string, format: date-time, nullable: true}
     version: {type: integer, minimum: 1}
     createdAt: {type: string, format: date-time}
@@ -38,7 +39,7 @@ TimelineActivity:
     An Activity as a timeline shows it. fromLead is true for activities logged on a lead the record was converted from
     (W11), which clients label "From lead"; on a lead's own timeline it is always false. target names the record the
     activity was logged on, which on a composed timeline may be a related contact, deal or lead.
-  required: [id, type, subject, description, occurredAt, target, authorMembershipId, authorName, archivedAt, version, createdAt, updatedAt, fromLead]
+  required: [id, type, subject, description, occurredAt, target, authorMembershipId, authorName, loggedByRule, archivedAt, version, createdAt, updatedAt, fromLead]
   properties:
     id: {type: string, format: uuid}
     type: {type: string, enum: [CALL, EMAIL, MEETING, NOTE]}
@@ -48,6 +49,7 @@ TimelineActivity:
     target: {$ref: "#/ActivityTarget"}
     authorMembershipId: {type: string, format: uuid}
     authorName: {type: string, maxLength: 200}
+    loggedByRule: {type: string, nullable: true, maxLength: 100, description: The automation rule that logged it in its author's name. Null for a member's own.}
     archivedAt: {type: string, format: date-time, nullable: true}
     version: {type: integer, minimum: 1}
     createdAt: {type: string, format: date-time}

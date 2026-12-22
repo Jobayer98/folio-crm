@@ -11,3 +11,14 @@ export async function membershipDeactivated(tx: Transaction, input: { membership
   const payload: MembershipDeactivatedPayloadV1 = { membershipId: input.membershipId };
   await outbox.add(tx, { ...membershipDeactivatedEvent, payload: { ...payload }, actorMembershipId: input.actorMembershipId });
 }
+
+/** EVT-tenancy.membership-role-changed.v1: a member holds another role from now on. */
+export const membershipRoleChangedEvent = { type: "tenancy.membership-role-changed", version: 1 } as const;
+export interface MembershipRoleChangedPayloadV1 {
+  membershipId: string;
+  from: string;
+  to: string;
+}
+export async function membershipRoleChanged(tx: Transaction, payload: MembershipRoleChangedPayloadV1, actorMembershipId: string) {
+  await outbox.add(tx, { ...membershipRoleChangedEvent, payload: { ...payload }, actorMembershipId });
+}

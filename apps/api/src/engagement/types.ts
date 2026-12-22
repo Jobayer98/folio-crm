@@ -24,6 +24,7 @@ export class Activity {
   @ApiProperty({ type: ActivityTarget }) target!: ActivityTarget;
   @ApiProperty(uuid) authorMembershipId!: string;
   @ApiProperty({ type: String, maxLength: 200 }) authorName!: string;
+  @ApiProperty({ type: String, nullable: true, maxLength: 100 }) loggedByRule!: string | null;
   @ApiProperty(nullableInstant) archivedAt!: string | null;
   @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
   @ApiProperty(instant) createdAt!: string;

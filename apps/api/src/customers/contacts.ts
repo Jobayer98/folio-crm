@@ -14,6 +14,7 @@ import {
 import { companies, contacts } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { contactCreated } from "./events.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
 import { SavedViews, assertOption, assertTags, customFieldSet, readCustomValues, writeCustomValues, withView } from "../customization/public.js";
 import {
@@ -32,7 +33,7 @@ import {
   type Transaction,
 } from "../platform/public.js";
 import { filterLimits } from "@folio/contracts/analytics";
-import { MemberDirectory, auditActorOf, can, isDelegated, principalScope, recordScope, recordShareEnded, workspaceSettings, type ActorContext, type Caller, type RecordScope } from "../tenancy/public.js";
+import { MemberDirectory, auditActorOf, eventActorOf, can, isDelegated, principalScope, recordScope, recordShareEnded, workspaceSettings, type ActorContext, type Caller, type RecordScope } from "../tenancy/public.js";
 import { contactQueryFields } from "./fields.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import {
@@ -419,6 +420,7 @@ export class Contacts {
     if (newTags.length) changes.tagIds = newTags;
     if (importJobId) changes.importJobId = importJobId;
     await append(tx, auditActorOf(caller), { action: "contact.created", entityType: "contact", entityId: created.id, changes });
+    if (!importJobId) await contactCreated(tx, { contactId: created.id, ownerMembershipId: created.ownerMembershipId }, eventActorOf(caller));
     return created;
   }
 

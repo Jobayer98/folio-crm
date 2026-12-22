@@ -3,9 +3,22 @@ import { maxReminders, type CreateTaskInput, type ListTasksQuery, type TaskPrior
 import { reminders, tasks } from "@folio/database/schema/engagement";
 import { and, asc, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
-import { taskAssigned } from "./events.js";
+import { taskAssigned, taskCompleted } from "./events.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
-import { MemberDirectory, isAdministrator, memberActor, memberScope, resolveActor, type ActorContext } from "../tenancy/public.js";
+import {
+  MemberDirectory,
+  auditActorOf,
+  eventActorOf,
+  isAdministrator,
+  isDelegated,
+  memberActor,
+  memberScope,
+  principalCan,
+  resolveActor,
+  type ActorContext,
+  type Caller,
+  type DelegatedPrincipal,
+} from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import { assertRemindAt, cancelScheduled, remindersOf, scheduleReminder, type ReminderView } from "./reminders.js";
 import { ReminderDelivery } from "./reminder-delivery.js";
@@ -93,6 +106,7 @@ const transitions: Record<Transition, { from: readonly TaskStatus[]; to: TaskSta
   reopen: { from: ["COMPLETED", "CANCELLED"], to: "PENDING", action: "task.reopened", refused: "This task is already open." },
 };
 
+const forbidden = () => apiError(403, "FORBIDDEN", "You do not have permission to do this.");
 const versionConflict = () => apiError(409, "VERSION_CONFLICT", "This task changed since you loaded it. Reload and try again.");
 const assigneeNotAllowed = (message: string) =>
   apiError(400, "ASSIGNEE_NOT_ALLOWED", message, { assigneeMembershipId: message });
@@ -212,37 +226,47 @@ export class Tasks {
     for (const remindAt of input.reminders ?? []) assertRemindAt(remindAt, "reminders");
     const { row, around } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      await assertTargetVisible(tx, caller, input.target);
-      const assignee = input.assigneeMembershipId ?? caller.membershipId;
-      await this.assertAssignable(tx, caller, assignee, input.target);
-      const [created] = (await tx
-        .insert(tasks)
-        .values({
-          workspaceId: caller.workspaceId,
-          title: input.title,
-          description: input.description ?? null,
-          dueAt: new Date(input.dueAt),
-          priority: input.priority ?? "NORMAL",
-          ...targetColumns(input.target),
-          assigneeMembershipId: assignee,
-          createdByMembershipId: caller.membershipId,
-        })
-        .returning(columns)) as TaskRow[];
-      if (!created) throw new Error("Insert returned no row.");
-      const changes: Record<string, unknown> = {
-        title: created.title,
-        dueAt: created.dueAt.toISOString(),
-        priority: created.priority,
-        assigneeMembershipId: created.assigneeMembershipId,
-        target: input.target,
-      };
-      if (created.description !== null) changes.description = { changed: true };
-      await append(tx, member(caller), { action: "task.created", entityType: "task", entityId: created.id, changes });
-      await taskAssigned(tx, { taskId: created.id, from: null, to: created.assigneeMembershipId, actorMembershipId: caller.membershipId });
+      const created = await this.insert(tx, caller, input, input.assigneeMembershipId ?? caller.membershipId);
       for (const remindAt of input.reminders ?? []) this.delivery.plan(await scheduleReminder(tx, member(caller), created.id, remindAt));
       return { row: created, around: await this.surroundings(tx, caller, [created]) };
     });
     return { data: (await this.views(actor, [row], around))[0] };
+  }
+
+  /** `createTask` for an automation rule, in its unit of work: the same rules, no reminders, and no member as creator. */
+  async createFor(tx: Transaction, principal: DelegatedPrincipal, input: Omit<CreateTaskInput, "reminders" | "assigneeMembershipId"> & { assigneeMembershipId: string }): Promise<string> {
+    if (!principalCan(principal, "tasks.create")) throw forbidden();
+    return (await this.insert(tx, principal, input, input.assigneeMembershipId)).id;
+  }
+
+  private async insert(tx: Transaction, caller: Caller, input: CreateTaskInput, assignee: string): Promise<TaskRow> {
+    await assertTargetVisible(tx, caller, input.target);
+    await this.assertAssignable(tx, caller, assignee, input.target);
+    const [created] = (await tx
+      .insert(tasks)
+      .values({
+        workspaceId: caller.workspaceId,
+        title: input.title,
+        description: input.description ?? null,
+        dueAt: new Date(input.dueAt),
+        priority: input.priority ?? "NORMAL",
+        ...targetColumns(input.target),
+        assigneeMembershipId: assignee,
+        createdByMembershipId: isDelegated(caller) ? null : caller.membershipId,
+      })
+      .returning(columns)) as TaskRow[];
+    if (!created) throw new Error("Insert returned no row.");
+    const changes: Record<string, unknown> = {
+      title: created.title,
+      dueAt: created.dueAt.toISOString(),
+      priority: created.priority,
+      assigneeMembershipId: created.assigneeMembershipId,
+      target: input.target,
+    };
+    if (created.description !== null) changes.description = { changed: true };
+    await append(tx, auditActorOf(caller), { action: "task.created", entityType: "task", entityId: created.id, changes });
+    await taskAssigned(tx, { taskId: created.id, from: null, to: created.assigneeMembershipId, ...eventActorOf(caller) });
+    return created;
   }
 
   /** REQ-ENG-005: field edits and reassignment, each audited as its own action. */
@@ -323,6 +347,10 @@ export class Tasks {
         changes: { status: { old: current.status, new: updated.status } },
       });
       // BR-ENG-017: reopening finds none Scheduled, and restores none (BR-ENG-016).
+      if (rule.to === "COMPLETED") {
+        const target = targetOf(current);
+        await taskCompleted(tx, { taskId: current.id, targetType: target.type, targetId: target.id }, eventActorOf(caller));
+      }
       if (rule.to !== "PENDING") await cancelScheduled(tx, member(caller), current.id, "task_finished");
       return { row: updated, around: await this.surroundings(tx, caller, [updated]) };
     });
@@ -434,8 +462,8 @@ export class Tasks {
    * Every refusal is 400 ASSIGNEE_NOT_ALLOWED. The membership is share-locked, so a concurrent deactivation cannot slip
    * in before this transaction commits.
    */
-  private async assertAssignable(tx: Transaction, caller: ActorContext, assigneeId: string, target: RecordTarget) {
-    if (assigneeId !== caller.membershipId) {
+  private async assertAssignable(tx: Transaction, caller: Caller, assigneeId: string, target: RecordTarget) {
+    if (!isDelegated(caller) && assigneeId !== caller.membershipId) {
       const people = await memberScope(tx, caller, "tasks.update");
       if (people.none || people.onlySelf) throw assigneeNotAllowed("You can only assign tasks to yourself.");
       if (!people.allows(assigneeId)) throw assigneeNotAllowed("You can only assign tasks to members of your teams.");

@@ -1,0 +1,517 @@
+# Automation rules and their runs (MOD-AUT). Who may do what: Automation specification, BR-AUT-014.
+automationRules:
+  get:
+    tags: [automation]
+    operationId: listAutomationRules
+    summary: List automation rules
+    description: >-
+      Workspace-scoped read for automation.read, by name, with what each rule's current version says and how many runs it
+      had in the last 24 hours. Disabled rules are listed only with status=DISABLED.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, enum: [DRAFT, ACTIVE, PAUSED, DISABLED]}
+    responses:
+      "200":
+        description: The rules.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationRuleListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [automation]
+    operationId: createAutomationRule
+    summary: Create an automation rule as a draft
+    description: >-
+      Workspace-scoped command for automation.manage. The caller becomes the rule's author. ceiling lists the permissions the
+      rule acts with. It must be among those the caller holds and an automation may hold, and include reading the rule's
+      records (BR-AUT-007). 400 RULE_INVALID names every wrong setting in fields, for example steps[1].title. 409 RULE_LIMIT
+      at 200 rules, not counting disabled ones. Audited as automation-rule.created.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/CreateAutomationRuleInput"}
+          example: {name: New web lead follow-up, trigger: {kind: lead.created}, condition: {op: and, children: [{field: source, operator: eq, value: WEBSITE}]}, steps: [{action: create-task, title: Call them back, dueInDays: 1, assignee: {type: owner}}], ceiling: [leads.read, tasks.create]}
+    responses:
+      "201":
+        description: The rule.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationRuleResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+automationRule:
+  get:
+    tags: [automation]
+    operationId: getAutomationRule
+    summary: Read one automation rule
+    description: >-
+      Workspace-scoped read for automation.read.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: ruleId
+        in: path
+        required: true
+        description: The rule.
+        schema: {type: string, format: uuid}
+    responses:
+      "200":
+        description: The rule.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationRuleResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+automationRuleVersions:
+  post:
+    tags: [automation]
+    operationId: saveAutomationRuleVersion
+    summary: Save an automation rule as a new version
+    description: >-
+      Workspace-scoped command for automation.manage. A version never changes; runs that already started finish on theirs
+      (BR-AUT-001). The caller becomes the rule's author. An active rule goes on with the new version. 409 RULE_DISABLED for a
+      disabled rule, 409 VERSION_CONFLICT when the rule changed since expectedVersion. Audited as automation-rule.saved.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: ruleId
+        in: path
+        required: true
+        description: The rule.
+        schema: {type: string, format: uuid}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SaveAutomationRuleInput"}
+          example: {expectedVersion: 1, trigger: {kind: lead.created}, condition: {op: and, children: [{field: source, operator: eq, value: WEBSITE}]}, steps: [{action: create-task, title: Call them back, dueInDays: 1, assignee: {type: owner}}], ceiling: [leads.read, tasks.create]}
+    responses:
+      "201":
+        description: The rule.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationRuleResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+automationRuleActivate:
+  post:
+    tags: [automation]
+    operationId: activateAutomationRule
+    summary: Activate an automation rule
+    description: >-
+      Workspace-scoped command for automation.manage. The rule is checked again first, with 400 RULE_INVALID when something it
+      names is gone. 409 AUTHOR_INACTIVE when its author is no longer an Owner or Admin. Audited as automation-rule.activated.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: ruleId
+        in: path
+        required: true
+        description: The rule.
+        schema: {type: string, format: uuid}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/AutomationRuleVersionInput"}
+          example: {expectedVersion: 2}
+    responses:
+      "200":
+        description: The rule.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationRuleResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+automationRulePause:
+  post:
+    tags: [automation]
+    operationId: pauseAutomationRule
+    summary: Pause an automation rule
+    description: >-
+      Workspace-scoped command for automation.manage. Runs that have started finish. 409 RULE_NOT_ACTIVE unless it is active.
+      Audited as automation-rule.paused.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: ruleId
+        in: path
+        required: true
+        description: The rule.
+        schema: {type: string, format: uuid}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/AutomationRuleVersionInput"}
+          example: {expectedVersion: 2}
+    responses:
+      "200":
+        description: The rule.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationRuleResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+automationRuleDisable:
+  post:
+    tags: [automation]
+    operationId: disableAutomationRule
+    summary: Disable an automation rule for good
+    description: >-
+      Workspace-scoped command for automation.manage. The rule stays readable with its runs and cannot be activated or saved
+      again. Audited as automation-rule.disabled.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: ruleId
+        in: path
+        required: true
+        description: The rule.
+        schema: {type: string, format: uuid}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/AutomationRuleVersionInput"}
+          example: {expectedVersion: 2}
+    responses:
+      "200":
+        description: The rule.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationRuleResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+automationRuns:
+  get:
+    tags: [automation]
+    operationId: listAutomationRuns
+    summary: List automation runs, newest first
+    description: >-
+      Workspace-scoped read for automation.read. recordName is null when the caller cannot see the record. refusalCode says which
+      limit or check kept a REFUSED run from starting (BR-AUT-008).
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: ruleId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: recordId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, SKIPPED, SKIPPED_INVALID, REFUSED]}
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 1024}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    responses:
+      "200":
+        description: A page of runs.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationRunListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+automationRun:
+  get:
+    tags: [automation]
+    operationId: getAutomationRun
+    summary: Read one automation run with its steps
+    description: >-
+      Workspace-scoped read for automation.read. Lists every step of the version that ran; a step that was not reached is NOT_RUN.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: runId
+        in: path
+        required: true
+        description: The run.
+        schema: {type: string, format: uuid}
+    responses:
+      "200":
+        description: The run.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationRunResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+automationRunRetry:
+  post:
+    tags: [automation]
+    operationId: retryAutomationRun
+    summary: Continue a failed automation run
+    description: >-
+      Workspace-scoped command for automation.manage. Starts again with the step that failed; steps already done are not done
+      again. 409 RUN_NOT_FAILED for any other run, 409 RULE_NOT_ACTIVE unless its rule is active. Audited as automation-run.retried.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: runId
+        in: path
+        required: true
+        description: The run.
+        schema: {type: string, format: uuid}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "202":
+        description: The run, queued again.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationRunResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+automationCatalogue:
+  get:
+    tags: [automation]
+    operationId: listAutomationCatalogue
+    summary: List what automation rules can react to and do
+    description: >-
+      Workspace-scoped read for automation.read. The closed list of triggers and actions with their settings, and the
+      permissions the caller could give a rule (BR-AUT-002, BR-AUT-005).
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: The catalogue.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationCatalogueResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

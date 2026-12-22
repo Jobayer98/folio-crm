@@ -1,6 +1,7 @@
 import { companies, contacts } from "@folio/database/schema/customers";
 import { and, eq } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { companyCreated, contactCreated } from "./events.js";
 import { apiError, notFound, type Transaction } from "../platform/public.js";
 import { recordScope, type ActorContext } from "../tenancy/public.js";
 import { databaseError, member, storedPhone } from "./records.js";
@@ -68,6 +69,7 @@ export async function createForConversion(
       entityId: created.id,
       changes: { name: created.name, ownerMembershipId: owner },
     });
+    await companyCreated(tx, { companyId: created.id, ownerMembershipId: owner }, { actorMembershipId: actor.membershipId });
     companyId = created.id;
   }
   let contactId: string | null = null;
@@ -102,6 +104,7 @@ export async function createForConversion(
     if (phone) changes.phone = phone;
     if (companyId) changes.companyId = companyId;
     await append(tx, member(actor), { action: "contact.created", entityType: "contact", entityId: created.id, changes });
+    await contactCreated(tx, { contactId: created.id, ownerMembershipId: owner }, { actorMembershipId: actor.membershipId });
     contactId = created.id;
   }
   return { contactId, companyId };

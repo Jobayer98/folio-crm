@@ -22,7 +22,7 @@ import {
 import { leads, type ScoreReason } from "@folio/database/schema/leads";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { leadAssigned } from "./events.js";
+import { leadAssigned, leadConverted, leadCreated, leadStatusChanged } from "./events.js";
 import { assertReusable, createForConversion, hintPhone } from "../customers/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
 import { SavedViews, assertOption, assertTags, customFieldSet, readCustomValues, writeCustomValues, withView } from "../customization/public.js";
@@ -430,6 +430,7 @@ export class Leads {
     if (newTags.length) changes.tagIds = newTags;
     if (importJobId) changes.importJobId = importJobId;
     await append(tx, auditActorOf(caller), { action: "lead.created", entityType: "lead", entityId: created.id, changes });
+    if (!importJobId) await leadCreated(tx, { leadId: created.id, ownerMembershipId: created.ownerMembershipId, source: created.source }, eventActorOf(caller));
     await leadAssigned(tx, { leadId: created.id, from: null, to: created.ownerMembershipId, jobId: importJobId ?? null, ...eventActorOf(caller) });
     return created;
   }
@@ -498,11 +499,11 @@ export class Leads {
     return { data: (await this.views(actor, [row]))[0] };
   }
 
-  async assign(actor: ActorContext, leadId: string, input: AssignLeadInput) {
+  async assign(actor: Caller, leadId: string, input: AssignLeadInput) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       // The pipeline checked leads.assign with the role it read; recheck under this transaction.
-      if (!can(caller, "leads.assign")) throw forbidden();
+      if (!principalCan(caller, "leads.assign")) throw forbidden();
       // A Manager never sees an unassigned lead, so assigning one is 404 like any lead outside scope.
       const current = await this.lockOpen(tx, caller, leadId, input.expectedVersion, "leads.assign");
       if (input.ownerMembershipId === current.ownerMembershipId) return current;
@@ -515,13 +516,13 @@ export class Leads {
       if (!updated) throw notFound();
       // BR-TEN-037: a share ends when the record changes owner.
       await recordShareEnded(tx, caller.workspaceId, "LEAD", [current.id]);
-      await append(tx, member(caller), {
+      await append(tx, auditActorOf(caller), {
         action: "lead.reassigned",
         entityType: "lead",
         entityId: current.id,
         changes: { ownerMembershipId: { old: current.ownerMembershipId, new: owner } },
       });
-      await leadAssigned(tx, { leadId: current.id, from: current.ownerMembershipId, to: owner, actorMembershipId: caller.membershipId });
+      await leadAssigned(tx, { leadId: current.id, from: current.ownerMembershipId, to: owner, ...eventActorOf(caller) });
       return updated;
     });
     return { data: (await this.views(actor, [row]))[0] };
@@ -554,6 +555,7 @@ export class Leads {
         entityId: current.id,
         changes,
       });
+      await leadStatusChanged(tx, { leadId: current.id, from: current.status, to: updated.status }, eventActorOf(caller));
       return updated;
     });
     return { data: (await this.views(actor, [row]))[0] };
@@ -668,6 +670,7 @@ export class Leads {
             dealId,
           },
         });
+        await leadConverted(tx, { leadId: lead.id, contactId, companyId, dealId }, eventActorOf(caller));
         return { status: 200, body: { data: { leadId: lead.id, contactId, companyId, dealId } } };
       });
       return result.body;
@@ -777,7 +780,7 @@ export class Leads {
   private async chooseOwner(tx: Transaction, caller: Caller, owner: string | null, wasUnassigned: boolean) {
     if (isDelegated(caller)) {
       if (owner === null) return null;
-      if (!principalCan(caller, "leads.assign")) throw forbidden("This API key can't choose a lead's owner.");
+      if (!principalCan(caller, "leads.assign")) throw forbidden("This integration or rule can't choose a lead's owner.");
       await assertActiveMember(tx, caller, owner);
       return owner;
     }

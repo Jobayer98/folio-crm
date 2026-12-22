@@ -75,10 +75,10 @@ test("Compose roles, migration journal, seed and Redis configuration", async (t)
   const owner = new pg.Client(readDatabaseEnv(settings, "migration"));
   await owner.connect();
   try {
-    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 66);
+    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 67);
     const tables = await owner.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
     assert.deepEqual(tables.rows.map((row) => row.tablename), [
-      "activities", "api_keys", "audit_logs", "auth_sessions", "capture_field_mappings", "capture_form_versions", "capture_forms", "capture_sources", "channel_accounts", "channel_sync_states", "companies", "contacts", "conversation_assignments", "conversation_links", "conversation_participants", "conversations", "custom_field_definitions", "custom_role_grants", "custom_roles", "deal_contacts", "deal_history", "deals", "departments", "email_verification_tokens",
+      "activities", "api_keys", "audit_logs", "auth_sessions", "automation_rule_versions", "automation_rules", "automation_run_steps", "automation_runs", "capture_field_mappings", "capture_form_versions", "capture_forms", "capture_sources", "channel_accounts", "channel_sync_states", "companies", "contacts", "conversation_assignments", "conversation_links", "conversation_participants", "conversations", "custom_field_definitions", "custom_role_grants", "custom_roles", "deal_contacts", "deal_history", "deals", "departments", "email_verification_tokens",
       "event_handler_failures", "export_jobs", "idempotency_keys", "import_jobs", "import_rows", "inbound_deliveries", "inbox_channels", "inbox_members", "inboxes", "integration_account_routes", "integration_connections",
       "integration_credentials", "integration_oauth_states", "integration_sync_runs", "invitations", "lead_submissions", "leads", "member_view_defaults", "merge_jobs", "merge_moves", "message_delivery_events", "message_templates", "messages", "notification_preferences", "notifications", "option_set_options", "option_sets", "outbox_events", "password_reset_tokens", "pipeline_stages", "pipelines",
       "processed_events", "reassignment_jobs", "record_shares", "reminders", "saved_views", "scoring_models", "tags", "tasks", "team_members", "teams", "users", "workspace_memberships",

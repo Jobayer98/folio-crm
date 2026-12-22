@@ -15,6 +15,7 @@ import { LeadsModule } from "./leads/module.js";
 import { SalesModule } from "./sales/module.js";
 import { EngagementModule } from "./engagement/module.js";
 import { AnalyticsModule } from "./analytics/module.js";
+import { AutomationModule } from "./automation/module.js";
 import { IntegrationsModule } from "./integrations/module.js";
 import { AcquisitionModule } from "./acquisition/module.js";
 import { CustomizationModule } from "./customization/module.js";
@@ -25,7 +26,7 @@ import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, observeRequests } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule],
 })
 export class ApiModule {}
 
@@ -83,6 +84,7 @@ export function openapi(app: INestApplication) {
     .addTag("data-transfer", "Data transfer: CSV imports of companies, contacts and leads.")
     .addTag("communication", "Conversations: mailboxes connected to the workspace and the inboxes they feed.")
     .addTag("notifications", "Notifications: the caller's in-app notifications and which kinds they receive.")
+    .addTag("automation", "Automation: rules that act on records when something happens, and what their runs did.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -111,6 +113,7 @@ export function openapi(app: INestApplication) {
     "CreateSavedViewInput", "UpdateSavedViewInput", "SetDefaultViewInput", "ImportColumnMapping", "SaveImportMappingInput",
     "ImportVersionInput", "CreateImportForm", "CreateExportInput", "ExportSort", "PreviewReassignmentInput", "CreateReassignmentInput", "ReassignmentVersionInput", "PreviewMergeInput", "MergeRecordsInput", "MergeVersions",
     "ConnectionVersionInput", "SaveScoringModelInput", "TestScoringModelInput", "ScoringRuleInput", "ScoringBand",
+    "CreateAutomationRuleInput", "SaveAutomationRuleInput", "AutomationRuleVersionInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;

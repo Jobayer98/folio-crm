@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "drizzle-orm";
-import { Participants, apiError, defineKind, type Transaction } from "../platform/public.js";
+import { Participants, apiError, defineKind, type EventActor, type Transaction } from "../platform/public.js";
 import { can, isAdministrator, type Permission } from "./permissions.js";
 import type { ActorContext } from "./pipeline.js";
 import { RecordScope, recordScope } from "./scope.js";
@@ -11,9 +11,10 @@ export interface DelegatedPrincipal {
   workspaceId: string;
   /** The connection, key or rule. */
   id: string;
-  /** For automation: the rule version and the run that acts. */
-  ruleVersionId?: string;
+  /** For automation: the run that acts, the run that started its chain, and how many runs led to it. */
   runId?: string;
+  originRunId?: string;
+  depth?: number;
   source?: "CONNECTION" | "API_KEY" | "FORM";
   ceiling: ReadonlySet<Permission>;
   visibility: "WORKSPACE" | "NONE";
@@ -88,14 +89,25 @@ export async function principalScope(tx: Transaction, principal: Caller, permiss
 export function auditActorOf(principal: Caller) {
   return !isDelegated(principal)
     ? ({ type: "MEMBER", workspaceId: principal.workspaceId, membershipId: principal.membershipId } as const)
-    : ({ type: principal.kind, workspaceId: principal.workspaceId, id: principal.id, label: principal.label } as const);
+    : ({
+        type: principal.kind,
+        workspaceId: principal.workspaceId,
+        id: principal.id,
+        label: principal.label,
+        ...(principal.runId ? { runId: principal.runId } : {}),
+      } as const);
 }
 
-/** The event envelope's actor fields for a principal. */
-export function eventActorOf(principal: Caller) {
-  return !isDelegated(principal)
-    ? { actorMembershipId: principal.membershipId }
-    : { actorMembershipId: null, actor: { kind: principal.kind, id: principal.id } };
+/** The event envelope's actor fields for a principal. What a run causes is one step further down its chain (BR-AUT-008). */
+export function eventActorOf(principal: Caller): EventActor {
+  if (!isDelegated(principal)) return { actorMembershipId: principal.membershipId };
+  const actor: EventActor = { actorMembershipId: null, actor: { kind: principal.kind, id: principal.id } };
+  if (principal.kind === "AUTOMATION") {
+    actor.causationDepth = (principal.depth ?? 0) + 1;
+    const origin = principal.originRunId ?? principal.runId;
+    if (origin) actor.originRunId = origin;
+  }
+  return actor;
 }
 
 /**

@@ -4,6 +4,7 @@ import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { AcquisitionModule } from "./acquisition/module.js";
 import { AuthModule } from "./auth/module.js";
+import { AutomationModule } from "./automation/module.js";
 import { CommunicationModule } from "./communication/module.js";
 import { webOrigin } from "./auth/public.js";
 import { CustomersModule } from "./customers/module.js";
@@ -35,6 +36,7 @@ import { TenancyModule } from "./tenancy/module.js";
     DataTransferModule,
     NotificationsModule,
     CommunicationModule,
+    AutomationModule,
   ],
 })
 class WorkerModule {}

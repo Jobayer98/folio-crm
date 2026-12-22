@@ -10,5 +10,6 @@ import { Notifications } from "./notifications.js";
   imports: [AuthModule, TenancyModule],
   controllers: [NotificationsController],
   providers: [Notifications, NotificationFanout],
+  exports: [NotificationFanout],
 })
 export class NotificationsModule {}

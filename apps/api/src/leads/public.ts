@@ -20,4 +20,14 @@ export { findActiveLeadIdsByEmail } from "./integration.js";
 export { mergeValues, visibleActiveLeads, visibleLeadIds } from "./references.js";
 export { Leads, type LeadView } from "./leads.js";
 export { CreateLeadInput } from "./types.js";
-export { leadAssignedEvent, type LeadAssignedPayloadV1 } from "./events.js";
+export {
+  leadAssignedEvent,
+  leadConvertedEvent,
+  leadCreatedEvent,
+  leadStatusChangedEvent,
+  type LeadAssignedPayloadV1,
+  type LeadConvertedPayloadV1,
+  type LeadCreatedPayloadV1,
+  type LeadStatusChangedPayloadV1,
+} from "./events.js";
+export { leadFacts } from "./references.js";

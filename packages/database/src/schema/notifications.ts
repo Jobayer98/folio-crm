@@ -15,10 +15,12 @@ export const notificationKinds = [
   "INTEGRATION_ATTENTION",
   "CONVERSATION_ASSIGNED",
   "CONVERSATION_REPLY",
+  "AUTOMATION_NOTICE",
+  "AUTOMATION_PAUSED",
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 /** Kinds a member cannot turn off (BR-NTF-004). */
-export const mandatoryNotificationKinds: readonly NotificationKind[] = ["INTEGRATION_ATTENTION"];
+export const mandatoryNotificationKinds: readonly NotificationKind[] = ["INTEGRATION_ATTENTION", "AUTOMATION_PAUSED"];
 
 /**
  * One notification for one member (BR-NTF-003): IDs only, composed into words when read. `subject_id` has no foreign
@@ -47,7 +49,7 @@ export const notifications = pgTable(
   (t) => [
     check(
       "notifications_kind",
-      sql`${t.kind} in ('LEAD_ASSIGNED', 'DEAL_ASSIGNED', 'TASK_ASSIGNED', 'IMPORT_FINISHED', 'EXPORT_READY', 'INTEGRATION_ATTENTION', 'CONVERSATION_ASSIGNED', 'CONVERSATION_REPLY')`,
+      sql`${t.kind} in ('LEAD_ASSIGNED', 'DEAL_ASSIGNED', 'TASK_ASSIGNED', 'IMPORT_FINISHED', 'EXPORT_READY', 'INTEGRATION_ATTENTION', 'CONVERSATION_ASSIGNED', 'CONVERSATION_REPLY', 'AUTOMATION_NOTICE', 'AUTOMATION_PAUSED')`,
     ),
     check("notifications_subject", sql`(${t.subjectType} is null) = (${t.subjectId} is null)`),
     check("notifications_count", sql`${t.itemCount} >= 1`),

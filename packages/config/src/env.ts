@@ -223,6 +223,18 @@ export function readNotificationRetention(env: Environment) {
   };
   return { readDays: days("NOTIFICATION_READ_DAYS", 90), unreadDays: days("NOTIFICATION_UNREAD_DAYS", 180) };
 }
+/**
+ * What stops automation from running away (Automation BR-AUT-008, `[OPEN]`): how many runs may follow from one another,
+ * how long a rule leaves a record alone, and how many runs a workspace and one rule may start in an hour.
+ */
+export function readAutomationLimits(env: Environment) {
+  return {
+    depth: integer(env, "AUTOMATION_MAX_DEPTH", 10, 3),
+    cooldownSeconds: integer(env, "AUTOMATION_COOLDOWN_SECONDS", 3600, 60),
+    workspaceRunsPerHour: integer(env, "AUTOMATION_RUNS_PER_HOUR", 100_000, 1000),
+    ruleRunsPerHour: integer(env, "AUTOMATION_RULE_RUNS_PER_HOUR", 100_000, 300),
+  };
+}
 export function readCustomRolesMax(env: Environment) {
   return integer(env, "CUSTOM_ROLES_MAX", 200, 20);
 }

@@ -25,7 +25,16 @@ const optionalId = (value: unknown, name: string) => (value === null || value ==
 /** Kinds that report the end of the recipient's own job: telling them is the point, so BR-NTF-002's self rule skips them. */
 const ownJobKinds: readonly NotificationKind[] = ["IMPORT_FINISHED", "EXPORT_READY"];
 
-interface Delivery {
+/** What gives rise to a notification; `eventId` keeps a repeat from adding a second row. */
+export interface NotificationCause {
+  workspaceId: string;
+  eventId: string;
+  actorKind: StoredEvent["actorKind"];
+  /** The acting member, connection or rule; null for the system. */
+  actorId: string | null;
+}
+
+export interface Delivery {
   kind: NotificationKind;
   recipients: string[];
   subject: { type: string; id: string };
@@ -59,7 +68,8 @@ export class NotificationFanout implements OnModuleInit {
         handle: async (tx, stored) => {
           if (!stored.workspaceId) throw new InvalidEvent("A notification event without a workspace.");
           const payload = (stored.payload ?? {}) as Record<string, unknown>;
-          await this.deliver(tx, stored, await plan(tx, stored, payload));
+          const actorId = stored.actorKind === "MEMBER" ? stored.actorMembershipId : stored.actorId;
+          await this.notify(tx, { workspaceId: stored.workspaceId, eventId: stored.id, actorKind: stored.actorKind, actorId }, await plan(tx, stored, payload));
         },
       });
     on("notifications.lead-assigned", leadAssignedEvent, async (_tx, _e, p) => ({
@@ -115,10 +125,14 @@ export class NotificationFanout implements OnModuleInit {
     });
   }
 
-  private async deliver(tx: Transaction, event: StoredEvent, delivery: Delivery) {
-    const workspaceId = event.workspaceId as string;
+  /**
+   * `notify`: tells the recipients who are active members and want this kind, in the caller's unit of work. The acting
+   * member is left out, unless the kind reports the end of their own job.
+   */
+  async notify(tx: Transaction, cause: NotificationCause, delivery: Delivery) {
+    const { workspaceId } = cause;
     const mandatory = mandatoryNotificationKinds.includes(delivery.kind);
-    const self = event.actorKind === "MEMBER" && !ownJobKinds.includes(delivery.kind) ? event.actorMembershipId : null;
+    const self = cause.actorKind === "MEMBER" && !ownJobKinds.includes(delivery.kind) ? cause.actorId : null;
     const candidates = [...new Set(delivery.recipients)].filter((recipient) => recipient !== self);
     if (candidates.length === 0) return;
     const off = mandatory
@@ -144,7 +158,6 @@ export class NotificationFanout implements OnModuleInit {
       if (await isActiveMember(tx, { workspaceId }, recipient)) recipients.push(recipient);
     }
     if (recipients.length === 0) return;
-    const actor = { actorKind: event.actorKind, actorId: event.actorKind === "MEMBER" ? event.actorMembershipId : event.actorId };
     for (const recipient of recipients) {
       const row = {
         workspaceId,
@@ -152,9 +165,10 @@ export class NotificationFanout implements OnModuleInit {
         kind: delivery.kind,
         subjectType: delivery.subject.type,
         subjectId: delivery.subject.id,
-        ...actor,
+        actorKind: cause.actorKind,
+        actorId: cause.actorId,
         jobId: delivery.jobId ?? null,
-        eventId: event.id,
+        eventId: cause.eventId,
       };
       if (delivery.jobId) {
         // BR-NTF-002: one row per job and kind; each further record raises the count and makes it new and unread again.

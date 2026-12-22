@@ -4,14 +4,8 @@ import { sql } from "drizzle-orm";
 import type { Transaction } from "./database.js";
 import { currentRequestId } from "./request-context.js";
 
-/** An event as its producer describes it; the envelope fields come from the unit of work. */
-export interface OutboxEvent {
-  /** `<context>.<name>`, for example `sales.deal-won`. */
-  type: string;
-  /** Starts at 1; an incompatible change adds a version. */
-  version: number;
-  /** IDs and the minimum facts the consumer needs; no secrets, no personal data beyond IDs; at most 16 KiB. */
-  payload: Record<string, string | number | boolean | null>;
+/** Who caused an event, as the envelope carries it. */
+export interface EventActor {
   /** The acting member, or null for a system action or a non-member principal. */
   actorMembershipId: string | null;
   /** A non-member principal that acted: the connection, key or rule. Omitted for members and the system. */
@@ -19,6 +13,16 @@ export interface OutboxEvent {
   /** Automation hops that led here, and the run that started the chain; 0 and none outside automation. */
   causationDepth?: number;
   originRunId?: string;
+}
+
+/** An event as its producer describes it; the envelope fields come from the unit of work. */
+export interface OutboxEvent extends EventActor {
+  /** `<context>.<name>`, for example `sales.deal-won`. */
+  type: string;
+  /** Starts at 1; an incompatible change adds a version. */
+  version: number;
+  /** IDs and the minimum facts the consumer needs; no secrets, no personal data beyond IDs; at most 16 KiB. */
+  payload: Record<string, string | number | boolean | null>;
 }
 
 export type ActorKind = "MEMBER" | "SYSTEM" | "INTEGRATION" | "AUTOMATION";

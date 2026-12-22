@@ -56,14 +56,15 @@ const compile = (target: ConditionTarget, filter: unknown, limit: number, cursor
 
 /**
  * Whether one record meets the condition and the owner's mandatory rules: one indexed query in the caller's unit of
- * work. A record the principal may not see never matches. Adds no operator of its own (BR-PLT-013).
+ * work. A record the principal may not see never matches. Without a condition only the mandatory rules count. Adds no
+ * operator of its own (BR-PLT-013).
  */
 export async function conditionMatches(tx: Transaction, target: ConditionTarget, recordId: string, filter: unknown): Promise<boolean> {
-  const compiled = compile(target, filter, 1);
+  const compiled = filter === null ? undefined : compile(target, filter, 1);
   const rows = await tx
     .select({ one: sql<number>`1` })
     .from(target.table)
-    .where(and(target.mandatory, compiled.where, sql`${target.id} = ${recordId}::uuid`))
+    .where(and(target.mandatory, compiled?.where, sql`${target.id} = ${recordId}::uuid`))
     .limit(1);
   return rows.length > 0;
 }

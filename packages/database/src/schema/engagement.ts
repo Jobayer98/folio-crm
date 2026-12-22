@@ -33,6 +33,9 @@ export const activities = pgTable(
     companyId: uuid("company_id"),
     dealId: uuid("deal_id"),
     authorMembershipId: uuid("author_membership_id").notNull(),
+    // The automation rule that logged it in the author's name, and its name then. No foreign key to a higher context.
+    ruleId: uuid("rule_id"),
+    ruleName: text("rule_name"),
     archivedAt: instant("archived_at"),
     version: integer("version").notNull().default(1),
     createdAt: instant("created_at").defaultNow().notNull(),
@@ -67,6 +70,7 @@ export const activities = pgTable(
     }).onDelete("restrict"),
     // BR-ENG-001: exactly one target, in the activity's own workspace (the composite keys above).
     check("activities_one_target", sql`num_nonnulls(${t.leadId}, ${t.contactId}, ${t.companyId}, ${t.dealId}) = 1`),
+    check("activities_rule", sql`(${t.ruleId} is null) = (${t.ruleName} is null) and char_length(${t.ruleName}) between 1 and 100`),
     check("activities_type", sql`${t.type} in ('CALL', 'EMAIL', 'MEETING', 'NOTE')`),
     // BR-ENG-010: a single-line subject; a description keeps its line breaks.
     check("activities_subject_bounds", textBounds(t.subject, 200)),

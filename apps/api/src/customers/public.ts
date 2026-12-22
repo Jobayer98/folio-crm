@@ -20,3 +20,7 @@ export { MergeParticipants, columnMerge, type MergeMove, type MergeParticipant, 
 // The public API runs the same commands as a key's principal.
 export { Companies, type CompanyView } from "./companies.js";
 export { Contacts, type ContactView } from "./contacts.js";
+// Automation starts rules on new contacts and companies, evaluates conditions over them, and tags and updates them.
+export { companyCreatedEvent, contactCreatedEvent, type CompanyCreatedPayloadV1, type ContactCreatedPayloadV1 } from "./events.js";
+export { companyConditionTarget, contactConditionTarget } from "./conditions.js";
+export { companyFacts, contactFacts } from "./references.js";

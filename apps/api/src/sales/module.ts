@@ -21,6 +21,6 @@ import { DealSubjects } from "./subjects.js";
   imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [PipelinesController, DealsController],
   providers: [Pipelines, Deals, SalesQueries, SalesReports, DealTagUsage, DealListViews, DealExport, DealReassign, DealShares, DealSubjects, SalesMerge],
-  exports: [SalesQueries, SalesReports],
+  exports: [SalesQueries, SalesReports, Deals],
 })
 export class SalesModule {}

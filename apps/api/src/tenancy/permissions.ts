@@ -93,6 +93,9 @@ const matrix = {
   "mailbox.connect": ALL,
   "inboxes.manage": OWNER_ADMIN,
   "templates.manage": NOT_REP,
+  // Automation (BR-AUT-014); neither is delegable
+  "automation.read": NOT_REP,
+  "automation.manage": OWNER_ADMIN,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;

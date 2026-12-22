@@ -52,6 +52,9 @@ tags:
   -
     name: "notifications"
     description: "Notifications: the caller's in-app notifications and which kinds they receive."
+  -
+    name: "automation"
+    description: "Automation: rules that act on records when something happens, and what their runs did."
 security: []
 paths:
   "/api/v1/health/live":
@@ -224,6 +227,26 @@ paths:
     $ref: "./modules/engagement/paths.yaml#/task-reminder"
   "/api/v1/workspaces/{workspaceId}/metadata/{entity}/fields":
     $ref: "./modules/analytics/paths.yaml#/fieldDescriptors"
+  "/api/v1/workspaces/{workspaceId}/automation-rules":
+    $ref: "./modules/automation/paths.yaml#/automationRules"
+  "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}":
+    $ref: "./modules/automation/paths.yaml#/automationRule"
+  "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/versions":
+    $ref: "./modules/automation/paths.yaml#/automationRuleVersions"
+  "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/activate":
+    $ref: "./modules/automation/paths.yaml#/automationRuleActivate"
+  "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/pause":
+    $ref: "./modules/automation/paths.yaml#/automationRulePause"
+  "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/disable":
+    $ref: "./modules/automation/paths.yaml#/automationRuleDisable"
+  "/api/v1/workspaces/{workspaceId}/automation-runs":
+    $ref: "./modules/automation/paths.yaml#/automationRuns"
+  "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}":
+    $ref: "./modules/automation/paths.yaml#/automationRun"
+  "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}/retry":
+    $ref: "./modules/automation/paths.yaml#/automationRunRetry"
+  "/api/v1/workspaces/{workspaceId}/automation-catalogue":
+    $ref: "./modules/automation/paths.yaml#/automationCatalogue"
   "/api/v1/workspaces/{workspaceId}/scoring-model":
     $ref: "./modules/leads/paths.yaml#/scoringModel"
   "/api/v1/workspaces/{workspaceId}/scoring-model/versions":

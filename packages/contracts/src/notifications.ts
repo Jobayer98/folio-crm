@@ -10,10 +10,12 @@ export const notificationKinds = [
   "INTEGRATION_ATTENTION",
   "CONVERSATION_ASSIGNED",
   "CONVERSATION_REPLY",
+  "AUTOMATION_NOTICE",
+  "AUTOMATION_PAUSED",
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 /** Kinds a member cannot turn off (BR-NTF-004). */
-export const mandatoryNotificationKinds: readonly NotificationKind[] = ["INTEGRATION_ATTENTION"];
+export const mandatoryNotificationKinds: readonly NotificationKind[] = ["INTEGRATION_ATTENTION", "AUTOMATION_PAUSED"];
 
 const uuid = z.uuid("Use a valid ID.");
 

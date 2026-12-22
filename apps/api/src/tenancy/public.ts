@@ -43,4 +43,4 @@ export {
 export { memberScope, recordScope, reportScope, teamNames, teamsOf, type MemberScope, type RecordScope } from "./scope.js";
 export { REASSIGN_BATCH, ReassignParticipants, reassignOrder, type ReassignBatch, type ReassignEntity, type ReassignParticipant } from "./reassign.js";
 export { ShareParticipants, recordShareEnded, type ShareParticipant, type ShareableRecord } from "./shares.js";
-export { membershipDeactivatedEvent, type MembershipDeactivatedPayloadV1 } from "./events.js";
+export { membershipDeactivatedEvent, membershipRoleChangedEvent, type MembershipDeactivatedPayloadV1, type MembershipRoleChangedPayloadV1 } from "./events.js";

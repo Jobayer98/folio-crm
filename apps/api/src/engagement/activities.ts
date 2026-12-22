@@ -14,7 +14,7 @@ import { contactIdsForCompany } from "../customers/public.js";
 import { convertedLeadsFor } from "../leads/public.js";
 import { Database, Participants, apiError, notFound, type Transaction } from "../platform/public.js";
 import { dealIdsFor } from "../sales/public.js";
-import { MemberDirectory, can, resolveActor, type ActorContext } from "../tenancy/public.js";
+import { MemberDirectory, auditActorOf, can, isDelegated, principalCan, resolveActor, type ActorContext, type Caller, type DelegatedPrincipal } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import { assertTargetVisible, targetColumns, targetOf, type RecordTarget } from "./targets.js";
 import { TimelineSources, type TimelineEmail } from "./timeline-source.js";
@@ -36,6 +36,8 @@ export interface ActivityView {
   target: ActivityTarget;
   authorMembershipId: string;
   authorName: string;
+  /** The automation rule that logged it in its author's name; null for a member's own. */
+  loggedByRule: string | null;
   archivedAt: string | null;
   version: number;
   createdAt: string;
@@ -71,9 +73,13 @@ interface ActivityRow {
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  ruleId: string | null;
+  ruleName: string | null;
 }
 
 const columns = {
+  ruleId: activities.ruleId,
+  ruleName: activities.ruleName,
   id: activities.id,
   type: activities.type,
   subject: activities.subject,
@@ -222,32 +228,46 @@ export class Activities {
   async log(actor: ActorContext, input: LogActivityInput) {
     const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      const when = input.occurredAt === undefined ? undefined : occurredAt(input.occurredAt);
-      await assertTargetVisible(tx, caller, input.target);
-      const [created] = (await tx
-        .insert(activities)
-        .values({
-          workspaceId: caller.workspaceId,
-          type: input.type,
-          subject: input.subject,
-          description: input.description ?? null,
-          occurredAt: when ?? sql`statement_timestamp()`,
-          ...targetColumns(input.target),
-          authorMembershipId: caller.membershipId,
-        })
-        .returning(columns)) as ActivityRow[];
-      if (!created) throw new Error("Insert returned no row.");
-      const changes: Record<string, unknown> = {
-        type: created.type,
-        subject: created.subject,
-        occurredAt: created.occurredAt.toISOString(),
-        target: input.target,
-      };
-      if (created.description !== null) changes.description = { changed: true };
-      await append(tx, member(caller), { action: "activity.logged", entityType: "activity", entityId: created.id, changes });
-      return created;
+      return this.insert(tx, caller, input, caller.membershipId);
     });
     return { data: (await this.views(actor, [row]))[0] };
+  }
+
+  /**
+   * `logActivity` for an automation rule, in its unit of work: a note that names the rule. Its author is the rule's
+   * author, who can edit it like their own.
+   */
+  async noteFor(tx: Transaction, principal: DelegatedPrincipal, authorMembershipId: string, note: { target: ActivityTarget; subject: string; description?: string }): Promise<string> {
+    if (!principalCan(principal, "activities.log")) throw forbidden();
+    return (await this.insert(tx, principal, { type: "NOTE", ...note }, authorMembershipId)).id;
+  }
+
+  private async insert(tx: Transaction, caller: Caller, input: LogActivityInput, authorMembershipId: string): Promise<ActivityRow> {
+    const when = input.occurredAt === undefined ? undefined : occurredAt(input.occurredAt);
+    await assertTargetVisible(tx, caller, input.target);
+    const [created] = (await tx
+      .insert(activities)
+      .values({
+        workspaceId: caller.workspaceId,
+        type: input.type,
+        subject: input.subject,
+        description: input.description ?? null,
+        occurredAt: when ?? sql`statement_timestamp()`,
+        ...targetColumns(input.target),
+        authorMembershipId,
+        ...(isDelegated(caller) ? { ruleId: caller.id, ruleName: caller.label } : {}),
+      })
+      .returning(columns)) as ActivityRow[];
+    if (!created) throw new Error("Insert returned no row.");
+    const changes: Record<string, unknown> = {
+      type: created.type,
+      subject: created.subject,
+      occurredAt: created.occurredAt.toISOString(),
+      target: input.target,
+    };
+    if (created.description !== null) changes.description = { changed: true };
+    await append(tx, auditActorOf(caller), { action: "activity.logged", entityType: "activity", entityId: created.id, changes });
+    return created;
   }
 
   async update(actor: ActorContext, activityId: string, input: UpdateActivityInput) {
@@ -340,6 +360,7 @@ export class Activities {
       target: targetOf(row),
       authorMembershipId: row.authorMembershipId,
       authorName: authors.get(row.authorMembershipId)?.name ?? "Unknown member",
+      loggedByRule: row.ruleName,
       archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
       version: row.version,
       createdAt: row.createdAt.toISOString(),

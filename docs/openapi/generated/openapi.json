@@ -71,6 +71,10 @@
     {
       "name": "notifications",
       "description": "Notifications: the caller's in-app notifications and which kinds they receive."
+    },
+    {
+      "name": "automation",
+      "description": "Automation: rules that act on records when something happens, and what their runs did."
     }
   ],
   "paths": {
@@ -10542,6 +10546,1034 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FieldDescriptorsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "listAutomationRules",
+        "summary": "List automation rules",
+        "description": "Workspace-scoped read for automation.read, by name, with what each rule's current version says and how many runs it had in the last 24 hours. Disabled rules are listed only with status=DISABLED.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "ACTIVE",
+                "PAUSED",
+                "DISABLED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rules.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRuleListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "createAutomationRule",
+        "summary": "Create an automation rule as a draft",
+        "description": "Workspace-scoped command for automation.manage. The caller becomes the rule's author. ceiling lists the permissions the rule acts with. It must be among those the caller holds and an automation may hold, and include reading the rule's records (BR-AUT-007). 400 RULE_INVALID names every wrong setting in fields, for example steps[1].title. 409 RULE_LIMIT at 200 rules, not counting disabled ones. Audited as automation-rule.created.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAutomationRuleInput"
+              },
+              "example": {
+                "name": "New web lead follow-up",
+                "trigger": {
+                  "kind": "lead.created"
+                },
+                "condition": {
+                  "op": "and",
+                  "children": [
+                    {
+                      "field": "source",
+                      "operator": "eq",
+                      "value": "WEBSITE"
+                    }
+                  ]
+                },
+                "steps": [
+                  {
+                    "action": "create-task",
+                    "title": "Call them back",
+                    "dueInDays": 1,
+                    "assignee": {
+                      "type": "owner"
+                    }
+                  }
+                ],
+                "ceiling": [
+                  "leads.read",
+                  "tasks.create"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The rule.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "getAutomationRule",
+        "summary": "Read one automation rule",
+        "description": "Workspace-scoped read for automation.read.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "description": "The rule.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rule.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/versions": {
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "saveAutomationRuleVersion",
+        "summary": "Save an automation rule as a new version",
+        "description": "Workspace-scoped command for automation.manage. A version never changes; runs that already started finish on theirs (BR-AUT-001). The caller becomes the rule's author. An active rule goes on with the new version. 409 RULE_DISABLED for a disabled rule, 409 VERSION_CONFLICT when the rule changed since expectedVersion. Audited as automation-rule.saved.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "description": "The rule.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAutomationRuleInput"
+              },
+              "example": {
+                "expectedVersion": 1,
+                "trigger": {
+                  "kind": "lead.created"
+                },
+                "condition": {
+                  "op": "and",
+                  "children": [
+                    {
+                      "field": "source",
+                      "operator": "eq",
+                      "value": "WEBSITE"
+                    }
+                  ]
+                },
+                "steps": [
+                  {
+                    "action": "create-task",
+                    "title": "Call them back",
+                    "dueInDays": 1,
+                    "assignee": {
+                      "type": "owner"
+                    }
+                  }
+                ],
+                "ceiling": [
+                  "leads.read",
+                  "tasks.create"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The rule.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/activate": {
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "activateAutomationRule",
+        "summary": "Activate an automation rule",
+        "description": "Workspace-scoped command for automation.manage. The rule is checked again first, with 400 RULE_INVALID when something it names is gone. 409 AUTHOR_INACTIVE when its author is no longer an Owner or Admin. Audited as automation-rule.activated.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "description": "The rule.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationRuleVersionInput"
+              },
+              "example": {
+                "expectedVersion": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rule.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/pause": {
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "pauseAutomationRule",
+        "summary": "Pause an automation rule",
+        "description": "Workspace-scoped command for automation.manage. Runs that have started finish. 409 RULE_NOT_ACTIVE unless it is active. Audited as automation-rule.paused.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "description": "The rule.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationRuleVersionInput"
+              },
+              "example": {
+                "expectedVersion": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rule.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/disable": {
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "disableAutomationRule",
+        "summary": "Disable an automation rule for good",
+        "description": "Workspace-scoped command for automation.manage. The rule stays readable with its runs and cannot be activated or saved again. Audited as automation-rule.disabled.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "description": "The rule.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationRuleVersionInput"
+              },
+              "example": {
+                "expectedVersion": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rule.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-runs": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "listAutomationRuns",
+        "summary": "List automation runs, newest first",
+        "description": "Workspace-scoped read for automation.read. recordName is null when the caller cannot see the record. refusalCode says which limit or check kept a REFUSED run from starting (BR-AUT-008).",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "ruleId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "recordId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QUEUED",
+                "RUNNING",
+                "SUCCEEDED",
+                "FAILED",
+                "SKIPPED",
+                "SKIPPED_INVALID",
+                "REFUSED"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of runs.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRunListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "getAutomationRun",
+        "summary": "Read one automation run with its steps",
+        "description": "Workspace-scoped read for automation.read. Lists every step of the version that ran; a step that was not reached is NOT_RUN.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "The run.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The run.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}/retry": {
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "retryAutomationRun",
+        "summary": "Continue a failed automation run",
+        "description": "Workspace-scoped command for automation.manage. Starts again with the step that failed; steps already done are not done again. 409 RUN_NOT_FAILED for any other run, 409 RULE_NOT_ACTIVE unless its rule is active. Audited as automation-run.retried.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "The run.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The run, queued again.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/automation-catalogue": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "listAutomationCatalogue",
+        "summary": "List what automation rules can react to and do",
+        "description": "Workspace-scoped read for automation.read. The closed list of triggers and actions with their settings, and the permissions the caller could give a rule (BR-AUT-002, BR-AUT-005).",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The catalogue.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationCatalogueResponse"
                 }
               }
             }
@@ -24079,6 +25111,7 @@
           "target",
           "authorMembershipId",
           "authorName",
+          "loggedByRule",
           "archivedAt",
           "version",
           "createdAt",
@@ -24122,6 +25155,12 @@
           "authorName": {
             "type": "string",
             "maxLength": 200
+          },
+          "loggedByRule": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "The automation rule that logged it in its author's name. Null for a member's own."
           },
           "archivedAt": {
             "type": "string",
@@ -26020,6 +27059,7 @@
           "target",
           "authorMembershipId",
           "authorName",
+          "loggedByRule",
           "archivedAt",
           "version",
           "createdAt",
@@ -26064,6 +27104,12 @@
           "authorName": {
             "type": "string",
             "maxLength": 200
+          },
+          "loggedByRule": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "The automation rule that logged it in its author's name. Null for a member's own."
           },
           "archivedAt": {
             "type": "string",
@@ -26251,6 +27297,749 @@
             "items": {
               "$ref": "#/components/schemas/FieldDescriptor"
             }
+          }
+        }
+      },
+      "AutomationRule": {
+        "type": "object",
+        "description": "A rule with the content of its current version (Automation §E). trigger is {kind} with the trigger's settings, condition a filter tree over the record's fields or null for every record, and each step {action} with the action's settings; listAutomationCatalogue names them all. version is the number to send as expectedVersion.",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "pauseReason",
+          "currentVersion",
+          "trigger",
+          "condition",
+          "steps",
+          "ceiling",
+          "authorMembershipId",
+          "authorName",
+          "runsLastDay",
+          "failuresLastDay",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "PAUSED",
+              "DISABLED"
+            ]
+          },
+          "pauseReason": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "CONDITION_INVALID",
+              "AUTHOR_INACTIVE",
+              "RATE_EXCEEDED"
+            ],
+            "nullable": true
+          },
+          "currentVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "trigger": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "condition": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "ceiling": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "authorMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "runsLastDay": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failuresLastDay": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "AutomationRuleListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationRule"
+            }
+          }
+        }
+      },
+      "CreateAutomationRuleInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "trigger",
+          "steps",
+          "ceiling"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "trigger": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "condition": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "ceiling": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        }
+      },
+      "AutomationRuleResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AutomationRule"
+          }
+        }
+      },
+      "SaveAutomationRuleInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "trigger",
+          "steps",
+          "ceiling"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "trigger": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "condition": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "ceiling": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        }
+      },
+      "AutomationRuleVersionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "AutomationRun": {
+        "type": "object",
+        "description": "One rule version applied to one record because of one event (BR-AUT-006).",
+        "required": [
+          "id",
+          "ruleId",
+          "ruleName",
+          "ruleVersion",
+          "triggerKind",
+          "entity",
+          "recordId",
+          "recordName",
+          "status",
+          "refusalCode",
+          "depth",
+          "originRunId",
+          "createdAt",
+          "finishedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ruleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ruleName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "ruleVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "triggerKind": {
+            "type": "string"
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "LEAD",
+              "CONTACT",
+              "COMPANY",
+              "DEAL"
+            ]
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "SUCCEEDED",
+              "FAILED",
+              "SKIPPED",
+              "SKIPPED_INVALID",
+              "REFUSED"
+            ]
+          },
+          "refusalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "originRunId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "AutomationRunListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationRun"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "AutomationRunStep": {
+        "type": "object",
+        "required": [
+          "index",
+          "action",
+          "status",
+          "code",
+          "targetId",
+          "at"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create-task",
+              "assign-owner",
+              "add-tag",
+              "remove-tag",
+              "set-field",
+              "add-note",
+              "notify"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUCCEEDED",
+              "FAILED",
+              "NO_CHANGE",
+              "NOT_RUN"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "AutomationRunDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "ruleId",
+          "ruleName",
+          "ruleVersion",
+          "triggerKind",
+          "entity",
+          "recordId",
+          "recordName",
+          "status",
+          "refusalCode",
+          "depth",
+          "originRunId",
+          "createdAt",
+          "finishedAt",
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ruleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ruleName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "ruleVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "triggerKind": {
+            "type": "string"
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "LEAD",
+              "CONTACT",
+              "COMPANY",
+              "DEAL"
+            ]
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "SUCCEEDED",
+              "FAILED",
+              "SKIPPED",
+              "SKIPPED_INVALID",
+              "REFUSED"
+            ]
+          },
+          "refusalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "originRunId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/AutomationRunStep"
+            }
+          }
+        }
+      },
+      "AutomationRunResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AutomationRunDetail"
+          }
+        }
+      },
+      "AutomationChoice": {
+        "type": "object",
+        "required": [
+          "value",
+          "label"
+        ],
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "AutomationParameter": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "type",
+          "required"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "integer",
+              "choice",
+              "reference",
+              "person",
+              "people",
+              "field",
+              "value"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "reference": {
+            "type": "string",
+            "enum": [
+              "pipeline",
+              "stage",
+              "inbox",
+              "captureSource",
+              "tag",
+              "member"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationChoice"
+            }
+          },
+          "minimum": {
+            "type": "integer"
+          },
+          "maximum": {
+            "type": "integer"
+          },
+          "maxLength": {
+            "type": "integer"
+          },
+          "multiline": {
+            "type": "boolean"
+          },
+          "mergeFields": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AutomationTrigger": {
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "entities",
+          "parameters"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "lead.created",
+              "lead.captured",
+              "lead.assigned",
+              "lead.status-changed",
+              "lead.converted",
+              "contact.created",
+              "company.created",
+              "deal.created",
+              "deal.assigned",
+              "deal.stage-changed",
+              "deal.won",
+              "deal.lost",
+              "task.completed",
+              "conversation.message-received"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "LEAD",
+                "CONTACT",
+                "COMPANY",
+                "DEAL"
+              ]
+            }
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationParameter"
+            }
+          }
+        }
+      },
+      "AutomationAction": {
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "entities",
+          "parameters"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "create-task",
+              "assign-owner",
+              "add-tag",
+              "remove-tag",
+              "set-field",
+              "add-note",
+              "notify"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "LEAD",
+                "CONTACT",
+                "COMPANY",
+                "DEAL"
+              ]
+            }
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationParameter"
+            }
+          }
+        }
+      },
+      "AutomationCatalogue": {
+        "type": "object",
+        "required": [
+          "triggers",
+          "actions",
+          "permissions",
+          "mergeFields"
+        ],
+        "properties": {
+          "triggers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationTrigger"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationAction"
+            }
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mergeFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AutomationCatalogueResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AutomationCatalogue"
           }
         }
       },
@@ -27358,7 +29147,8 @@
           "type",
           "membershipId",
           "name",
-          "deactivated"
+          "deactivated",
+          "runId"
         ],
         "properties": {
           "type": {
@@ -27382,6 +29172,12 @@
           },
           "deactivated": {
             "type": "boolean"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The automation run that acted. Null for anyone else."
           }
         }
       },
@@ -31284,7 +33080,9 @@
           "EXPORT_READY",
           "INTEGRATION_ATTENTION",
           "CONVERSATION_ASSIGNED",
-          "CONVERSATION_REPLY"
+          "CONVERSATION_REPLY",
+          "AUTOMATION_NOTICE",
+          "AUTOMATION_PAUSED"
         ]
       },
       "NotificationSubject": {
@@ -31305,7 +33103,10 @@
               "task",
               "import",
               "export",
-              "integration"
+              "integration",
+              "conversation",
+              "automation-step",
+              "automation-rule"
             ]
           },
           "id": {
@@ -31516,7 +33317,7 @@
           "preferences": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 6,
+            "maxItems": 10,
             "items": {
               "$ref": "#/components/schemas/NotificationPreferenceChange"
             }

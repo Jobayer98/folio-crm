@@ -14,6 +14,7 @@ export class AuditActor {
   @ApiProperty({ ...uuid, nullable: true }) membershipId!: string | null;
   @ApiProperty({ type: String, nullable: true }) name!: string | null;
   @ApiProperty({ type: Boolean }) deactivated!: boolean;
+  @ApiProperty({ type: String, format: "uuid", nullable: true }) runId!: string | null;
 }
 export class AuditEntity {
   @ApiProperty({ type: String }) type!: string;

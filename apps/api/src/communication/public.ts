@@ -7,5 +7,8 @@ export {
   type MessageReceivedPayloadV1,
 } from "./events.js";
 
+// Automation finds the lead or contact a received message is from through `linkedRecord`.
+export { linkedRecord } from "./references.js";
+
 // The header's search asks Conversations for matching conversations inside the member's scope.
 export { Conversations } from "./inbox.js";

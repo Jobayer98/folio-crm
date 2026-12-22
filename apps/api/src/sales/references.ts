@@ -1,17 +1,17 @@
 import { dealContacts, dealHistory, deals } from "@folio/database/schema/sales";
 import { and, asc, desc, eq, exists, inArray, or, sql } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
-import { recordScope, type ActorContext } from "../tenancy/public.js";
+import { principalScope, recordScope, type ActorContext, type Caller } from "../tenancy/public.js";
 
 /**
  * Not found (404) unless every deal exists in the workspace and is visible to the actor: Owner and Admin see every
  * deal, others the deals whose owner is in their scope. Runs inside the caller's unit of work, so RLS confines it to
  * the workspace; archived and closed deals stay visible. Missing and hidden deals fail the same way.
  */
-export async function assertVisible(tx: Transaction, actor: ActorContext, dealIds: readonly string[]) {
+export async function assertVisible(tx: Transaction, actor: Caller, dealIds: readonly string[]) {
   const ids = [...new Set(dealIds)];
   if (ids.length === 0) return;
-  const scope = await recordScope(tx, actor, "deals.read");
+  const scope = await principalScope(tx, actor, "deals.read");
   const rows = await tx
     .select({ id: deals.id })
     .from(deals)
@@ -133,4 +133,14 @@ export async function contactIdsOfDeal(tx: Transaction, actor: ActorContext, dea
     .from(dealContacts)
     .where(and(eq(dealContacts.workspaceId, actor.workspaceId), eq(dealContacts.dealId, dealId)));
   return rows.map((row) => row.contactId);
+}
+
+/** What a rule needs to know of one deal the caller can see: how it is called, whose it is, and what an update starts from. */
+export async function dealFacts(tx: Transaction, caller: Caller, id: string) {
+  const scope = await principalScope(tx, caller, "deals.read");
+  const [row] = await tx
+    .select({ title: deals.title, ownerMembershipId: deals.ownerMembershipId, tagIds: deals.tagIds, version: deals.version })
+    .from(deals)
+    .where(and(eq(deals.workspaceId, caller.workspaceId), eq(deals.id, id), scope.condition(deals.ownerMembershipId, deals.id)));
+  return row ? { name: row.title, ownerMembershipId: row.ownerMembershipId, tagIds: row.tagIds, version: row.version } : null;
 }

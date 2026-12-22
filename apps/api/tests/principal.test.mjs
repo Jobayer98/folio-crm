@@ -242,5 +242,6 @@ test("TC-PLT-013 AC-PLT-037 the principal-kinds migration backfills existing eve
     { conname: "audit_logs_actor_kind", convalidated: true },
     { conname: "audit_logs_actor_label", convalidated: true },
     { conname: "audit_logs_actor_membership_fk", convalidated: true },
+    { conname: "audit_logs_actor_run", convalidated: true },
   ]);
 });

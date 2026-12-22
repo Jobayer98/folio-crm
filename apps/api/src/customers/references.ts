@@ -2,7 +2,7 @@ import { contactName } from "@folio/contracts/customers";
 import { companies, contacts } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
-import { recordScope, type ActorContext } from "../tenancy/public.js";
+import { principalScope, recordScope, type ActorContext, type Caller } from "../tenancy/public.js";
 
 /** A company or contact as another context may show it (`summaries`). */
 export type CustomerSummary =
@@ -19,20 +19,20 @@ export interface CustomerIds {
  * to the workspace). Any other ID, missing or hidden, gets the same restricted marker, so the answer never tells the
  * two apart.
  */
-export async function summaries(tx: Transaction, actor: ActorContext, ids: CustomerIds) {
+export async function summaries(tx: Transaction, actor: Caller, ids: CustomerIds) {
   const companyIds = [...new Set(ids.companyIds ?? [])];
   const contactIds = [...new Set(ids.contactIds ?? [])];
   const companyRows = companyIds.length
     ? await tx
         .select({ id: companies.id, name: companies.name, archivedAt: companies.archivedAt })
         .from(companies)
-        .where(and(eq(companies.workspaceId, actor.workspaceId), inArray(companies.id, companyIds), (await recordScope(tx, actor, "companies.read")).condition(companies.ownerMembershipId, companies.id)))
+        .where(and(eq(companies.workspaceId, actor.workspaceId), inArray(companies.id, companyIds), (await principalScope(tx, actor, "companies.read")).condition(companies.ownerMembershipId, companies.id)))
     : [];
   const contactRows = contactIds.length
     ? await tx
         .select({ id: contacts.id, firstName: contacts.firstName, lastName: contacts.lastName, email: contacts.email, archivedAt: contacts.archivedAt })
         .from(contacts)
-        .where(and(eq(contacts.workspaceId, actor.workspaceId), inArray(contacts.id, contactIds), (await recordScope(tx, actor, "contacts.read")).condition(contacts.ownerMembershipId, contacts.id)))
+        .where(and(eq(contacts.workspaceId, actor.workspaceId), inArray(contacts.id, contactIds), (await principalScope(tx, actor, "contacts.read")).condition(contacts.ownerMembershipId, contacts.id)))
     : [];
   const companyMap = new Map<string, CustomerSummary>(companyIds.map((id) => [id, { id, restricted: true }]));
   for (const row of companyRows) companyMap.set(row.id, { id: row.id, restricted: false, name: row.name, archived: row.archivedAt !== null });
@@ -62,7 +62,7 @@ export async function visibleCustomerIds(tx: Transaction, actor: ActorContext) {
 }
 
 /** Not found (404) unless every ID exists in the workspace and is visible to the actor. */
-export async function assertVisible(tx: Transaction, actor: ActorContext, ids: CustomerIds) {
+export async function assertVisible(tx: Transaction, actor: Caller, ids: CustomerIds) {
   const found = await summaries(tx, actor, ids);
   for (const summary of [...found.companies.values(), ...found.contacts.values()]) {
     if (summary.restricted) throw notFound();
@@ -111,4 +111,24 @@ export async function mergeValues(tx: Transaction, actor: ActorContext, ids: { c
     contact: contact ? { firstName: contact.firstName, lastName: contact.lastName, fullName: contactName(contact) || null } : null,
     companyName: company && !company.restricted ? company.name : null,
   };
+}
+
+/** What a rule needs to know of one contact the caller can see: how it is called, whose it is, and what an update starts from. */
+export async function contactFacts(tx: Transaction, caller: Caller, id: string) {
+  const scope = await principalScope(tx, caller, "contacts.read");
+  const [row] = await tx
+    .select({ firstName: contacts.firstName, lastName: contacts.lastName, email: contacts.email, ownerMembershipId: contacts.ownerMembershipId, tagIds: contacts.tagIds, version: contacts.version })
+    .from(contacts)
+    .where(and(eq(contacts.workspaceId, caller.workspaceId), eq(contacts.id, id), scope.condition(contacts.ownerMembershipId, contacts.id)));
+  return row ? { name: contactName(row) || row.email || "Unnamed contact", ownerMembershipId: row.ownerMembershipId, tagIds: row.tagIds, version: row.version } : null;
+}
+
+/** What a rule needs to know of one company the caller can see: how it is called, whose it is, and what an update starts from. */
+export async function companyFacts(tx: Transaction, caller: Caller, id: string) {
+  const scope = await principalScope(tx, caller, "companies.read");
+  const [row] = await tx
+    .select({ name: companies.name, ownerMembershipId: companies.ownerMembershipId, tagIds: companies.tagIds, version: companies.version })
+    .from(companies)
+    .where(and(eq(companies.workspaceId, caller.workspaceId), eq(companies.id, id), scope.condition(companies.ownerMembershipId, companies.id)));
+  return row ? { name: row.name, ownerMembershipId: row.ownerMembershipId, tagIds: row.tagIds, version: row.version } : null;
 }

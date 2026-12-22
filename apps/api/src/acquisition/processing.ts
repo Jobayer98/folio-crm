@@ -11,7 +11,8 @@ import { duplicateContactIds } from "../customers/public.js";
 import { ConnectionPrincipals, Deliveries, deliveryReceived, type NormalizedNotice } from "../integrations/public.js";
 import { LeadInputInvalid, LeadPermissionMissing, createFromIntegration, duplicateLeadIds } from "../leads/public.js";
 import { EventHandlers, type StoredEvent, type Transaction } from "../platform/public.js";
-import { isActiveMember, workspaceSettings, type DelegatedPrincipal } from "../tenancy/public.js";
+import { eventActorOf, isActiveMember, workspaceSettings, type DelegatedPrincipal } from "../tenancy/public.js";
+import { leadCaptured } from "./events.js";
 
 /** The handler's stored name and the consumer Integrations hands lead-source deliveries to. */
 export const LEAD_CAPTURE = "acquisition.lead-capture";
@@ -200,15 +201,20 @@ export class LeadCapture implements OnModuleInit {
       if (error instanceof LeadPermissionMissing) return { kind: "rejected", code: "PERMISSION_MISSING" };
       throw error;
     }
-    await tx.insert(submissions).values({
-      ...base,
-      ...recorded,
-      outcome: "CREATED",
-      leadId,
-      ownerApplied,
-      duplicateLeadIds: duplicateLeads,
-      duplicateContactIds: duplicateContacts,
-    });
+    const [submission] = await tx
+      .insert(submissions)
+      .values({
+        ...base,
+        ...recorded,
+        outcome: "CREATED",
+        leadId,
+        ownerApplied,
+        duplicateLeadIds: duplicateLeads,
+        duplicateContactIds: duplicateContacts,
+      })
+      .returning({ id: submissions.id });
+    if (!submission) throw new Error("Insert returned no row.");
+    await leadCaptured(tx, { submissionId: submission.id, leadId, sourceId: source.id }, eventActorOf(principal));
     await this.reviewRejects(tx, source);
     return { kind: "created" };
   }

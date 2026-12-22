@@ -17,7 +17,7 @@ import type { CustomValues } from "@folio/contracts/custom-values";
 import { dealContacts, dealHistory, deals, pipelineStages, pipelines } from "@folio/database/schema/sales";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
-import { dealAssigned } from "./events.js";
+import { dealAssigned, dealCreated, dealStageChanged } from "./events.js";
 import { assertVisible, summaries, type CustomerSummary } from "../customers/public.js";
 import { SavedViews, assertTags, customFieldSet, readCustomValues, writeCustomValues, withView } from "../customization/public.js";
 import {
@@ -41,14 +41,19 @@ import { filterLimits } from "@folio/contracts/analytics";
 import {
   MemberDirectory,
   assertActiveMember,
+  auditActorOf,
   can,
+  eventActorOf,
   lockCurrency,
+  principalScope,
   resolveActor,
   memberScope,
   recordScope,
   recordShareEnded,
   workspaceSettings,
   type ActorContext,
+  type Caller,
+  type DelegatedPrincipal,
   type Permission,
   type RecordScope,
 } from "../tenancy/public.js";
@@ -407,6 +412,19 @@ export class Deals {
     return { data: (await this.views(actor, loaded))[0] };
   }
 
+  /**
+   * `updateDeal` for an automation rule, in its unit of work: the deal's tags and the workspace's own fields, under the
+   * same rules. Nothing else of a deal is a rule's to change (BR-AUT-009). Returns whether anything changed.
+   */
+  async annotateFor(tx: Transaction, principal: DelegatedPrincipal, dealId: string, input: Pick<UpdateDealInput, "expectedVersion" | "tagIds" | "customFields">): Promise<boolean> {
+    const current = await this.lockDeal(tx, principal, dealId, input.expectedVersion);
+    const { set, changes } = await annotations(tx, principal.workspaceId, current, input);
+    if (Object.keys(changes).length === 0) return false;
+    await tx.update(deals).set({ ...set, version: current.version + 1, updatedAt: now }).where(eq(deals.id, current.id));
+    await append(tx, auditActorOf(principal), { action: "deal.updated", entityType: "deal", entityId: current.id, changes });
+    return true;
+  }
+
   /** Edit and reassign; an amount change on an open deal appends AMOUNT_CHANGED (BR-SAL-024). */
   async update(actor: ActorContext, dealId: string, input: UpdateDealInput) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
@@ -432,30 +450,12 @@ export class Deals {
         if (!(await recordScope(tx, caller, "deals.reassign")).allows(current.ownerMembershipId)) throw forbidden("You can't reassign deals.");
         next.ownerMembershipId = await this.chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null);
       }
-      let customChanged: string[] = [];
-      let customValues: Record<string, unknown> | undefined;
-      if (input.customFields !== undefined) {
-        const fieldSet = await customFieldSet(tx, caller.workspaceId, "DEAL");
-        const custom = await writeCustomValues(tx, caller.workspaceId, fieldSet, input.customFields, { mode: "update", stored: current.customValues, enforceRequired: true });
-        if (custom.changed.length) {
-          customChanged = custom.changed;
-          customValues = custom.stored;
-        }
-      }
-      // BR-CFG-009: the record's new set of tags; ones it has may stay even if archived since.
-      let tagIds: string[] | undefined;
-      if (input.tagIds !== undefined) {
-        const wanted = input.tagIds.map((id) => id.toLowerCase());
-        if (!sameTags(wanted, current.tagIds)) {
-          await assertTags(tx, caller.workspaceId, wanted, current.tagIds);
-          tagIds = wanted;
-        }
-      }
+      const annotated = await annotations(tx, caller.workspaceId, current, input);
       const fields = Object.keys(next) as Array<keyof typeof next>;
-      if (fields.length === 0 && customValues === undefined && tagIds === undefined) return this.load(tx, caller, [current]);
+      if (fields.length === 0 && Object.keys(annotated.changes).length === 0) return this.load(tx, caller, [current]);
       const [updated] = (await tx
         .update(deals)
-        .set({ ...next, ...(customValues !== undefined ? { customValues } : {}), ...(tagIds !== undefined ? { tagIds } : {}), version: current.version + 1, updatedAt: now })
+        .set({ ...next, ...annotated.set, version: current.version + 1, updatedAt: now })
         .where(eq(deals.id, current.id))
         .returning(columns)) as DealRow[];
       if (!updated) throw notFound();
@@ -464,9 +464,7 @@ export class Deals {
       }
       const changes: Record<string, unknown> = {};
       for (const field of fields) if (field !== "ownerMembershipId") changes[field] = { old: current[field], new: updated[field] };
-      // Keys only, never values (TM-105).
-      if (customChanged.length) changes.customFields = customChanged;
-      if (tagIds !== undefined) changes.tagIds = { old: current.tagIds, new: tagIds };
+      Object.assign(changes, annotated.changes);
       if (Object.keys(changes).length) {
         await append(tx, member(caller), { action: "deal.updated", entityType: "deal", entityId: current.id, changes });
       }
@@ -590,6 +588,7 @@ export class Deals {
           entityId: current.id,
           changes: { stageId: { old: current.stageId, new: target.id } },
         });
+        await dealStageChanged(tx, stagePayload(current, target), false, eventActorOf(caller));
         return this.load(tx, caller, [moved]);
       }
       // A close (BR-SAL-016): the closing amount defaults to the current amount; Lost needs a reason, Won takes none.
@@ -615,6 +614,7 @@ export class Deals {
           ...(kind === "LOST" ? { lostReason: { changed: true } } : {}),
         },
       });
+      await dealStageChanged(tx, stagePayload(current, target), kind === "LOST", eventActorOf(caller));
       // Every close as Won, including a re-win after a reopen; the consumer deduplicates.
       if (kind === "WON") {
         await outbox.add(tx, {
@@ -655,6 +655,7 @@ export class Deals {
           ...(current.lostReason !== null ? { lostReason: { changed: true } } : {}),
         },
       });
+      await dealStageChanged(tx, stagePayload(current, target), false, eventActorOf(caller));
       return this.load(tx, caller, [reopened]);
     }, { retrySafe: true });
     return { data: (await this.views(actor, loaded))[0] };
@@ -926,8 +927,8 @@ export class Deals {
   }
 
   /** A deal `permission` reaches for the caller (by default: read, or update when locking), or 404. */
-  private async findVisible(tx: Transaction, caller: ActorContext, dealId: string, lock = false, permission: Permission = lock ? "deals.update" : "deals.read") {
-    const scope = await recordScope(tx, caller, permission);
+  private async findVisible(tx: Transaction, caller: Caller, dealId: string, lock = false, permission: Permission = lock ? "deals.update" : "deals.read") {
+    const scope = await principalScope(tx, caller, permission);
     const query = tx
       .select(columns)
       .from(deals)
@@ -949,7 +950,7 @@ export class Deals {
    * takes that key-share lock anyway, and taken after the deal's lock it deadlocks with a reorder that holds the stage
    * and waits for this deal. If the deal moves between the two reads, its version changed and the check fails.
    */
-  private async lockDeal(tx: Transaction, caller: ActorContext, dealId: string, expectedVersion: number, lockStage = false, permission: Permission = "deals.update") {
+  private async lockDeal(tx: Transaction, caller: Caller, dealId: string, expectedVersion: number, lockStage = false, permission: Permission = "deals.update") {
     const seen = await this.findVisible(tx, caller, dealId);
     await tx.select({ id: pipelines.id }).from(pipelines).where(eq(pipelines.id, seen.pipelineId)).for("share");
     if (lockStage) await tx.select({ id: pipelineStages.id }).from(pipelineStages).where(eq(pipelineStages.id, seen.stageId)).for("key share");
@@ -1168,6 +1169,8 @@ export class Deals {
     });
   }
 }
+
+const stagePayload = (deal: DealRow, target: StageRef) => ({ dealId: deal.id, pipelineId: deal.pipelineId, fromStageId: deal.stageId, toStageId: target.id });
 
 const stageNotInPipeline = () =>
   apiError(400, "STAGE_NOT_IN_PIPELINE", "Choose a stage of this deal's pipeline.", { targetStageId: "Choose a stage of this deal's pipeline." });
@@ -1470,8 +1473,34 @@ export async function createDealIn(
       ...(newTags.length ? { tagIds: newTags } : {}),
     },
   });
+  await dealCreated(tx, { dealId: created.id, pipelineId: created.pipelineId, stageId: created.stageId, ownerMembershipId: created.ownerMembershipId }, { actorMembershipId: caller.membershipId });
   await dealAssigned(tx, { dealId: created.id, from: null, to: created.ownerMembershipId, actorMembershipId: caller.membershipId });
   return created;
+}
+
+/** The tags and the workspace's own fields an update changes, with what the audit records of them. */
+async function annotations(tx: Transaction, workspaceId: string, current: DealRow, input: Pick<UpdateDealInput, "tagIds" | "customFields">) {
+  const set: { customValues?: Record<string, unknown>; tagIds?: string[] } = {};
+  const changes: Record<string, unknown> = {};
+  if (input.customFields !== undefined) {
+    const fieldSet = await customFieldSet(tx, workspaceId, "DEAL");
+    const custom = await writeCustomValues(tx, workspaceId, fieldSet, input.customFields, { mode: "update", stored: current.customValues, enforceRequired: true });
+    if (custom.changed.length) {
+      set.customValues = custom.stored;
+      // Keys only, never values (TM-105).
+      changes.customFields = custom.changed;
+    }
+  }
+  if (input.tagIds !== undefined) {
+    // BR-CFG-009: the record's new set of tags; ones it has may stay even if archived since.
+    const wanted = input.tagIds.map((id) => id.toLowerCase());
+    if (!sameTags(wanted, current.tagIds)) {
+      await assertTags(tx, workspaceId, wanted, current.tagIds);
+      set.tagIds = wanted;
+      changes.tagIds = { old: current.tagIds, new: wanted };
+    }
+  }
+  return { set, changes };
 }
 
 /** Whether two tag lists hold the same tags, whatever their order. */

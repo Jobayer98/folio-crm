@@ -6,7 +6,7 @@ export type AuditActor =
   | { type: "MEMBER"; workspaceId: string; membershipId: string }
   | { type: "SYSTEM"; workspaceId: string }
   /** `id` is the connection, key or rule; `label` a snapshot name of at most 100 characters, never a secret. */
-  | { type: "INTEGRATION" | "AUTOMATION"; workspaceId: string; id: string; label: string };
+  | { type: "INTEGRATION" | "AUTOMATION"; workspaceId: string; id: string; label: string; /** The automation run that acted. */ runId?: string };
 
 export interface AuditEntry {
   /** `<record>.<verb>`, lowercase with hyphens (BR-AUD-005). */
@@ -72,6 +72,7 @@ export async function append(tx: Transaction, actor: AuditActor, entry: AuditEnt
     actorMembershipId: actor.type === "MEMBER" ? actor.membershipId : null,
     actorId: principal?.id ?? null,
     actorLabel: principal?.label ?? null,
+    actorRunId: principal?.runId ?? null,
     action: entry.action,
     entityType: entry.entityType,
     entityId: entry.entityId,

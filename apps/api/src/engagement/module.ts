@@ -14,6 +14,7 @@ import { TaskSubjects } from "./subjects.js";
 @Module({
   imports: [AuthModule, TenancyModule],
   controllers: [EngagementController],
+  exports: [Activities, Tasks],
   providers: [Activities, Tasks, ReminderDelivery, OnboardingTasks, TaskReassign, TaskSubjects, EngagementMerge],
 })
 export class EngagementModule {}

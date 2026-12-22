@@ -73,6 +73,8 @@ const expected = {
   "conversations.read": all,
   "conversations.reply": all,
   "mailbox.connect": all,
+  "automation.read": notRep,
+  "automation.manage": ownerAdmin,
   "inboxes.manage": ownerAdmin,
   "templates.manage": notRep,
 };
@@ -305,5 +307,26 @@ test("TC-ENG-007 every Engagement route declares permissions that exist in the t
     "addReminder:tasks.update", "archive:activities.archive?expectedVersion", "cancelReminder:tasks.update?expectedVersion", "cancelTask:tasks.update", "completeTask:tasks.update", "createTask:tasks.create",
     "getTask:tasks.read", "listTasks:tasks.read", "log:activities.log", "reopenTask:tasks.update", "rescheduleReminder:tasks.update", "timeline:activities.read",
     "update:activities.update", "updateTask:tasks.update",
+  ]);
+});
+
+// AC-TEN-057 for Automation: every route runs the workspace pipeline; a Manager reads, an Owner or Admin writes.
+test("TC-AUT-002 every Automation route declares permissions that exist in the table", async () => {
+  const { AutomationModule } = await import("../dist/automation/module.js");
+  const declared = [];
+  for (const controller of Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, AutomationModule)) {
+    assert.match(Reflect.getMetadata(PATH_METADATA, controller), /:workspaceId/);
+    for (const name of Object.getOwnPropertyNames(controller.prototype)) {
+      const handler = controller.prototype[name];
+      if (name === "constructor" || typeof handler !== "function" || typeof Reflect.getMetadata(PATH_METADATA, handler) !== "string") continue;
+      const permissionsOfRoute = declaredPermissions(handler);
+      for (const permission of permissionsOfRoute) assert.ok(permissions.includes(permission), `${name}: ${permission}`);
+      assert.deepEqual(declaredCommandQuery(handler), []);
+      declared.push(`${name}:${permissionsOfRoute.join("|")}`);
+    }
+  }
+  assert.deepEqual(declared.sort(), [
+    "activate:automation.manage", "create:automation.manage", "disable:automation.manage", "get:automation.read", "get:automation.read",
+    "list:automation.read", "list:automation.read", "list:automation.read", "pause:automation.manage", "retry:automation.manage", "save:automation.manage",
   ]);
 });

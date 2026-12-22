@@ -2,17 +2,17 @@ import { leadName } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
-import { recordScope, type ActorContext } from "../tenancy/public.js";
+import { principalScope, recordScope, type ActorContext, type Caller } from "../tenancy/public.js";
 
 /**
  * Not found (404) unless every lead exists in the workspace and is visible to the actor: Owner and Admin see every lead,
  * others the leads whose owner is in their scope. Runs inside the caller's unit of work, so RLS confines it to the
  * workspace; archived leads stay visible. Missing and hidden leads fail the same way.
  */
-export async function assertVisible(tx: Transaction, actor: ActorContext, leadIds: readonly string[]) {
+export async function assertVisible(tx: Transaction, actor: Caller, leadIds: readonly string[]) {
   const ids = [...new Set(leadIds)];
   if (ids.length === 0) return;
-  const scope = await recordScope(tx, actor, "leads.read");
+  const scope = await principalScope(tx, actor, "leads.read");
   const rows = await tx
     .select({ id: leads.id })
     .from(leads)
@@ -130,4 +130,14 @@ export async function mergeValues(tx: Transaction, actor: ActorContext, leadId: 
     .where(and(eq(leads.workspaceId, actor.workspaceId), eq(leads.id, leadId)));
   if (!lead) throw notFound();
   return lead;
+}
+
+/** What a rule needs to know of one lead the caller can see: how it is called, whose it is, and what an update starts from. */
+export async function leadFacts(tx: Transaction, caller: Caller, id: string) {
+  const scope = await principalScope(tx, caller, "leads.read");
+  const [row] = await tx
+    .select({ firstName: leads.firstName, lastName: leads.lastName, companyName: leads.companyName, email: leads.email, phone: leads.phone, ownerMembershipId: leads.ownerMembershipId, tagIds: leads.tagIds, version: leads.version })
+    .from(leads)
+    .where(and(eq(leads.workspaceId, caller.workspaceId), eq(leads.id, id), scope.condition(leads.ownerMembershipId, leads.id)));
+  return row ? { name: leadName(row), ownerMembershipId: row.ownerMembershipId, tagIds: row.tagIds, version: row.version } : null;
 }

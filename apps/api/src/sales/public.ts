@@ -58,4 +58,16 @@ export { SalesQueries } from "./queries.js";
 export { DealListResponse } from "./types.js";
 /** Dashboard figures and the funnel over visible deals. */
 export { SalesReports, type SalesAggregates } from "./reports.js";
-export { dealAssignedEvent, type DealAssignedPayloadV1 } from "./events.js";
+export {
+  dealAssignedEvent,
+  dealCreatedEvent,
+  dealLostEvent,
+  dealStageChangedEvent,
+  type DealAssignedPayloadV1,
+  type DealCreatedPayloadV1,
+  type DealStagePayloadV1,
+} from "./events.js";
+// Automation evaluates conditions over deals and updates their tags and own fields as a rule.
+export { dealConditionTarget } from "./conditions.js";
+export { dealFacts } from "./references.js";
+export { Deals } from "./deals.js";

@@ -1,6 +1,6 @@
 AuditActor:
   type: object
-  required: [type, membershipId, name, deactivated]
+  required: [type, membershipId, name, deactivated, runId]
   properties:
     type: {type: string, enum: [MEMBER, SYSTEM, INTEGRATION, AUTOMATION]}
     membershipId: {type: string, format: uuid, nullable: true}
@@ -9,6 +9,7 @@ AuditActor:
       nullable: true
       description: The member's current name, or the integration's or rule's name as it was when it acted. Null for the system.
     deactivated: {type: boolean}
+    runId: {type: string, format: uuid, nullable: true, description: The automation run that acted. Null for anyone else.}
 AuditEntity:
   type: object
   required: [type, id]

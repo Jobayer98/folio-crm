@@ -104,9 +104,9 @@ test("TC-AUD-004 the audit log", async (t) => {
     const system = await write("2026-04-03T10:00:00Z", { entity: deal, actor: null, action: "deal.archived" });
     const record = await page({ entityType: "deal", entityId: deal.toUpperCase() });
     assert.deepEqual(record.data.map((entry) => [entry.id, entry.actor]), [
-      [system, { type: "SYSTEM", membershipId: null, name: null, deactivated: false }],
-      [left, { type: "MEMBER", membershipId: goneId, name: "Gil Gone", deactivated: true }],
-      [mine, { type: "MEMBER", membershipId: repId, name: "Rae Rep", deactivated: false }],
+      [system, { type: "SYSTEM", membershipId: null, name: null, deactivated: false, runId: null }],
+      [left, { type: "MEMBER", membershipId: goneId, name: "Gil Gone", deactivated: true, runId: null }],
+      [mine, { type: "MEMBER", membershipId: repId, name: "Rae Rep", deactivated: false, runId: null }],
     ]);
     assert.deepEqual(record.data[2], {
       id: mine, occurredAt: "2026-04-01T10:00:00.000Z", actor: record.data[2].actor, action: "deal.updated",

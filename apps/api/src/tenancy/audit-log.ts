@@ -47,6 +47,7 @@ export class AuditLog {
             membershipId: row.actorMembershipId,
             name: member ? (people.get(member.userId)?.name ?? "Unknown member") : row.actorLabel,
             deactivated: member?.status === "DEACTIVATED",
+            runId: row.actorRunId,
           },
           action: row.action,
           entity: { type: row.entityType, id: row.entityId },
