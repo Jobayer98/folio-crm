@@ -3688,3 +3688,79 @@ Manual test steps:
 1. As an Owner, set up lead capture on a custom webhook (M13-C06 steps) and activate it.
 2. Send a signed request with `{"name":"Jo Price","email":"jo@example.com"}`. Once the worker runs, the Lead capture section lists "Lead created Jo Price"; open it, and the lead page shows "How this lead arrived".
 3. Send `{"name":"","email":"x@example.com"}`. Expected: "Rejected. No last name in the enquiry, so no lead was created."
+
+### 2026-12-22 · M14-C01 Option sets, lead source as a pick list, lifecycle stage · DONE (D84, D150, D151)
+
+Summary: Customization gets workspace pick lists (option sets). Lead sources and Lifecycle stages are the two system lists. The migration seeds them for existing workspaces; newer workspaces get them on first use (D156).
+- **Options.** Owners and Admins (`customization.manage`) add, rename, reorder, archive and restore options. Keys are fixed once saved; at most 100 options per list, archived ones included; labels unique among active options; a list keeps one active option; an option that a capture source uses as its default cannot be archived (`OPTION_IN_USE_AS_DEFAULT` with the count). Writers to one list are serialised with an advisory lock. Every change is audited as `option.*` on the `option-set` entity, with the list and key.
+- **Lead source.** Leads and capture sources take any active Lead source key instead of the fixed enum. Records keep an archived value on edit; new values must be active (400 `INVALID_INPUT`).
+- **Lifecycle stage.** New optional field on contacts and companies: create, edit, audit, list filter (a key or `none`) and list fingerprint.
+- **Web.**
+  - Settings → Customization (Owners and Admins): both lists with move up and down, Rename and Archive in a menu, archived options with Restore, and an add row whose key follows the label until edited.
+  - Lead form, list filter, list column and lead page use the Lead sources list. The capture source dialog and Lead capture section use it too.
+  - Contact and company forms gain Lifecycle stage. Lists gain a Stage column and a stage filter with "No stage". Record pages show the stage. Archived values read "(archived)".
+  - Audit labels for `option.*` and "Pick list".
+
+Migration: `0041_option_sets.sql`: `option_sets` and `option_set_options` with composite keys, checks, unique active label and RLS. Seeds for existing workspaces. `leads.source` and `capture_sources.lead_source` change from the enum check to the key pattern; `lifecycle_stage` on contacts and companies with key checks and indexes. The app role cannot UPDATE, DELETE or TRUNCATE sets, nor DELETE or TRUNCATE options. No data dropped.
+
+Decisions: D156 (seeding, lead-source widening, refusals, restore position and repeats, read permission, filter-builder fields deferred to M14-C04).
+
+Files changed:
+- Database: `packages/database/{package.json,src/schema/{customization,leads,acquisition,customers}.ts,migrations/0041_*,migrations/meta/*,tests/foundation.test.mjs}`.
+- Contracts: `packages/contracts/{package.json,src/{customization,leads,acquisition,customers}.ts}`.
+- API contract: `docs/openapi/{openapi.yaml,shared/parameters.yaml,modules/{customization,leads,acquisition,customers}/*}` and the generated files.
+- API: `apps/api/src/customization/*` (new), `apps/api/src/app.ts`, `apps/api/src/tenancy/permissions.ts`, `apps/api/src/leads/{leads,integration,controller,types}.ts`, `apps/api/src/acquisition/{sources,types,module,option-defaults}.ts`, `apps/api/src/customers/{companies,contacts,controller,types}.ts`.
+- Web: `apps/web/features/customization/*` (new), `apps/web/app/w/[workspaceId]/settings/customization/*`, `apps/web/features/tenancy/app-shell.tsx`, `apps/web/features/leads/{labels,filters,public,lead-form,leads-list,lead-detail}.ts|tsx`, `apps/web/features/acquisition/{lead-capture,source-dialog}.tsx`, `apps/web/features/customers/{api,filters,lifecycle,company-form,contact-form,companies-list,contacts-list,company-detail,contact-detail,company-columns,contact-columns}.ts|tsx`, `apps/web/features/audit/labels.ts`.
+- Docs: `docs/modules/tenancy/specification.md` (permission row).
+- Tests: new `customization-options.test.mjs`, `customization-browser.test.mjs`; updated `tenancy-permissions.test.mjs` (new permission) and `leads.test.mjs` (`?source=BILLBOARD` is now a well-formed key matching nothing; malformed keys stay 400).
+
+Checks:
+- Contract: `pnpm api:check` reproduced the bundle. `pnpm api:diff HEAD` exits 1 with 20 findings, all the lead-source widening (15 response enums removed, 5 request patterns added), accepted in D156.
+- Static: `pnpm typecheck` and `pnpm lint` pass; `pnpm architecture:check` 5/5; `pnpm docs:check` no problems.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| customization-options | 12/12 |
+| customization-browser | 7/7 |
+| foundation | 4/4 |
+| leads | 18/18 |
+| companies | 15/15 |
+| contacts | 16/16 |
+| acquisition-sources | 11/11 |
+| acquisition-processing | 13/13 |
+| tenancy-permissions | 9/9 |
+| leads-integration | 8/8 |
+| leads-browser, lead-conversion-browser, companies-browser, contacts-browser, pipelines-browser | 1/1 each |
+| acquisition-browser | 11/11 |
+| acquisition-capture-browser | 8/8 |
+| audit-browser | 11/11 |
+| filter-browser | 9/9 |
+
+Tests cover:
+- Seeding once on first read (also under a second reader), purpose filter, bad queries.
+- Add, rename (with a stale version 409), reorder, positions and audit contents.
+- Boundary input: lowercase or long keys, blank, long or control-character labels, unknown properties, duplicate or incomplete reorder lists, unknown and malformed keys (404), another workspace's set (404).
+- `OPTION_EXISTS` for a used key (archived too) and an active label; restore blocked by a taken label; restore to the end; repeat restore unchanged; `LAST_ACTIVE_OPTION`; `OPTION_LIMIT` at 100 including archived.
+- `OPTION_IN_USE_AS_DEFAULT` from a capture source with the count; cleared once the source is archived; a capture source refused an archived source.
+- Manager and Rep 403 on every write with nothing changed; Owner allowed.
+- Concurrent adds: distinct positions; the same key twice gives one 201 and one 409.
+- Lifecycle stage: create, filter by key and `none`, unknown and malformed refused, archived value kept on edit but refused as a new choice, clear to null, audit diff.
+- Leads: a custom source at once, unknown and archived refused, filter, archived value kept on edit.
+- RLS scoping and app-role DELETE and UPDATE refused.
+- Migration: leads holding the ten old sources survive 0041 untouched, both lists seeded, a new well-formed key accepted by the column and a malformed one refused.
+- Browser: Settings tab; add with suggested and edited key; duplicate and blank label errors; move up by keyboard; rename with focus return; archive and restore; last active stage refused in the dialog; Rep has no tab and no controls; lead form with a custom source; company form, Stage column, "No stage" filter; archived stage shown as "(archived)" and kept on edit; 390 px; failed load with Try again; no page errors.
+
+Seen in screenshots: Customization at 1440 px and 390 px (the add button was moved to align with the inputs at 390 px after the first look); companies list filtered to "No stage".
+
+Not verified:
+- Drag to reorder from the mockup: move up and down buttons are used, as in Pipelines.
+- Lead source and lifecycle stage in the filter builder (M14-C04, D156).
+
+Manual test steps:
+1. As an Owner, open Settings → Customization. Expected: Lead sources (10) and Lifecycle stages (3).
+2. Type "Trade fair" under New source. Expected: Key shows TRADE_FAIR; Add source puts it last with a toast.
+3. Create a lead and choose Source "Trade fair". Expected: the lead page shows "Source: Trade fair".
+4. Archive "Trade fair". Expected: it leaves the lead form's choices; the lead still shows "Trade fair (archived)".
+5. Create a company with Lifecycle stage "Customer"; on Companies, filter "No stage". Expected: the company is not listed.
+6. As a Rep, open Settings. Expected: no Customization tab.

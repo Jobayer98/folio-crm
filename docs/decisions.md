@@ -2608,3 +2608,17 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 4. **Duplicate lookup timing.** Duplicates are looked up before the lead is created, so the new lead is never among them.
 
 **Status.** Accepted. Acquisition §H applies as written.
+
+## D156 · Pick lists: seeding, the lead-source widening and option rules · 2026-12-22
+
+**Context.** M14-C01 needs six details that Customization §E–§G leave open.
+
+**Choice** (agent, under D84 and D151).
+1. **Seeding.** The migration seeds Lead sources and Lifecycle stages for every existing workspace. A newer workspace gets them on first use, inserted if absent; no hook on workspace creation.
+2. **Lead-source widening.** The fixed lead-source enum becomes the key pattern `^[A-Z0-9_]{1,40}$` in the contract. `pnpm api:diff` reports this as breaking (enum removed, pattern added). It is the widening §G describes; the only client is our web, and there is no public API yet.
+3. **Refusals.** A value that is not an active option of its list is 400 `INVALID_INPUT` with the field named. On edit, a record may keep the archived value it already holds.
+4. **Restore and repeats.** A restored option goes to the end of the list. Archiving an archived option or restoring an active one changes nothing and answers 200.
+5. **Reading.** Listing pick lists needs `workspace.settings.read`, which every role holds ("any member").
+6. **Filter builder.** Lead source and lifecycle stage as filter-builder fields arrive with the custom descriptors in M14-C04. The lists' own quick filters ship now.
+
+**Status.** Accepted. Customization §G applies as written.
