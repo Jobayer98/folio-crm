@@ -2971,3 +2971,18 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 10. **Plain text only.** Emails are sent as plain text. HTML writing is not in the first release (BR-COM-010).
 
 **Status.** Accepted.
+
+## D177 · Gmail: verification note and adapter · 2026-12-22
+
+**Context.** M18-C05 adds the first real mailbox provider. Google's official documentation was read on 2026-12-22 ([provider note](integrations/providers/gmail.md)).
+
+**Choice** (agent, under D84 and D151).
+1. **Permissions.** `gmail.readonly` and `gmail.send`, both required. Reading is a restricted scope: Google's app review and a yearly security assessment are needed before customers connect. The owner decides that (readiness item 25).
+2. **Push is optional.** With a Pub/Sub topic set on the server, Gmail's notices start a sync at once; without it the five-minute poll reads. The daily reconciliation renews the notices.
+3. **A webhook verifier may be asynchronous**, because Pub/Sub signs with Google's published keys instead of a shared secret.
+4. **Rate limits are not failures.** A reached limit (`ProviderThrottled`) pauses the sync for a minute and does not count against the connection's health.
+5. **Long reads.** A reconciliation that needs more than one run goes on where it stopped. Before, every run began again, so a mailbox with more than 20 pages of recent mail never finished its first read.
+6. **HTML-only email** becomes plain text through a single-pass reader, since the input is hostile.
+7. **No Google library.** The API is plain HTTPS through the safe client, so no dependency is added.
+
+**Status.** Accepted. Item 1 leaves Google's review to the owner.

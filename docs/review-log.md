@@ -4780,3 +4780,34 @@ Security:
 - Another member's mailbox, or a shared one outside the sender's inboxes, is 403 when queued and refused again when sent (TM-135).
 - An internal note is refused by the send job and by the database.
 - Addresses and subjects are single lines, so no header can be added. The audit entry holds IDs and a count, no address or text.
+
+### 2026-12-22 · M18-C05 Gmail adapter (D177)
+
+Baseline: 0ea60f9. Criteria: AC-COM-016 (TC-COM-007).
+
+What changed:
+- The [Gmail verification note](integrations/providers/gmail.md), from Google's official pages.
+- API: the Gmail adapter (sign-in, reading, sending, push), MIME helpers, `ProviderThrottled`, asynchronous webhook verification.
+- Sync: long reads continue across runs; the daily reconciliation asks for push notices; a rate limit pauses instead of failing.
+- Settings: optional `GOOGLE_*` and `GMAIL_*` variables, passed through the release Compose file.
+- Tests: `mailbox-contract.mjs`, the suite every mailbox adapter must pass.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/communication-gmail.test.mjs` | pass: the contract (9 cases), Gmail's own cases (5), and connect, sync, push and reply in the app |
+| Regressions, with the file above: foundation, communication, integrations, acquisition, erasure, worker-handlers, security | 170/170 |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:check` | pass |
+
+Found and fixed during verification:
+- The first HTML-to-text version took minutes on crafted HTML and would have blocked the worker. The new one reads the input once; the test holds it to 3 seconds for several hostile inputs together.
+- A first read of more than 20 pages started again on every run and never finished (since M18-C02).
+
+Not verified:
+- Real Gmail. Every test uses a fake of its API. The note lists what to check with a test account, first whether Gmail keeps Folio's Message-ID: if it does not, a retry after an unclear failure could send twice.
+- The release Compose file with the new variables.
+
+Security:
+- A push is accepted only with Google's signature, the expected service account and audience, and before its expiry. It never carries content.
+- Header values are single lines, so a subject or name cannot add recipients.
+- Tokens go only to the three declared Google hosts, through the safe HTTP client.
