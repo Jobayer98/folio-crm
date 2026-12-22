@@ -6,7 +6,16 @@ import { workspaceMemberships, workspaces } from "./tenancy.js";
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
 /** The closed list of kinds (BR-NTF-001); kinds of later modules are added with them. */
-export const notificationKinds = ["LEAD_ASSIGNED", "DEAL_ASSIGNED", "TASK_ASSIGNED", "IMPORT_FINISHED", "EXPORT_READY", "INTEGRATION_ATTENTION"] as const;
+export const notificationKinds = [
+  "LEAD_ASSIGNED",
+  "DEAL_ASSIGNED",
+  "TASK_ASSIGNED",
+  "IMPORT_FINISHED",
+  "EXPORT_READY",
+  "INTEGRATION_ATTENTION",
+  "CONVERSATION_ASSIGNED",
+  "CONVERSATION_REPLY",
+] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 /** Kinds a member cannot turn off (BR-NTF-004). */
 export const mandatoryNotificationKinds: readonly NotificationKind[] = ["INTEGRATION_ATTENTION"];
@@ -36,7 +45,10 @@ export const notifications = pgTable(
     readAt: instant("read_at"),
   },
   (t) => [
-    check("notifications_kind", sql`${t.kind} in ('LEAD_ASSIGNED', 'DEAL_ASSIGNED', 'TASK_ASSIGNED', 'IMPORT_FINISHED', 'EXPORT_READY', 'INTEGRATION_ATTENTION')`),
+    check(
+      "notifications_kind",
+      sql`${t.kind} in ('LEAD_ASSIGNED', 'DEAL_ASSIGNED', 'TASK_ASSIGNED', 'IMPORT_FINISHED', 'EXPORT_READY', 'INTEGRATION_ATTENTION', 'CONVERSATION_ASSIGNED', 'CONVERSATION_REPLY')`,
+    ),
     check("notifications_subject", sql`(${t.subjectType} is null) = (${t.subjectId} is null)`),
     check("notifications_count", sql`${t.itemCount} >= 1`),
     uniqueIndex("notifications_event_recipient").on(t.workspaceId, t.eventId, t.recipientMembershipId),

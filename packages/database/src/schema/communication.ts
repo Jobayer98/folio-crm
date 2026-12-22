@@ -356,9 +356,57 @@ export const messages = pgTable(
     check("messages_subject", sql`char_length(${t.subject}) <= 500`),
     check("messages_body_text", sql`octet_length(${t.bodyText}) <= 1048576`),
     check("messages_body_html", sql`octet_length(${t.bodyHtml}) <= 1048576`),
+    // An internal note is written by a member in Folio and never comes from or goes to a mailbox.
+    check(
+      "messages_internal_note",
+      sql`${t.visibility} = 'EXTERNAL' or (${t.authorMembershipId} is not null and ${t.externalMessageId} is null and ${t.status} is null)`,
+    ),
     uniqueIndex("messages_external_key").on(t.workspaceId, t.channelAccountId, t.externalMessageId).where(sql`${t.externalMessageId} is not null`),
     index("messages_rfc").on(t.workspaceId, t.channelAccountId, t.rfcMessageId).where(sql`${t.rfcMessageId} is not null`),
     index("messages_conversation").on(t.workspaceId, t.conversationId, t.sentAt),
+  ],
+);
+
+/**
+ * Every change of a conversation's assignee, append-only (BR-COM-007). `actor_kind` SYSTEM is the default strategy;
+ * a member's change names them in `actor_id`.
+ */
+export const conversationAssignments = pgTable(
+  "conversation_assignments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    conversationId: uuid("conversation_id").notNull(),
+    fromMembershipId: uuid("from_membership_id"),
+    toMembershipId: uuid("to_membership_id"),
+    actorKind: text("actor_kind").$type<"MEMBER" | "SYSTEM">().notNull(),
+    actorId: uuid("actor_id"),
+    at: instant("at").defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "conversation_assignments_conversation_fk",
+      columns: [t.workspaceId, t.conversationId],
+      foreignColumns: [conversations.workspaceId, conversations.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "conversation_assignments_from_fk",
+      columns: [t.workspaceId, t.fromMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "conversation_assignments_to_fk",
+      columns: [t.workspaceId, t.toMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "conversation_assignments_actor_fk",
+      columns: [t.workspaceId, t.actorId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("conversation_assignments_actor", sql`(${t.actorKind} = 'MEMBER' and ${t.actorId} is not null) or (${t.actorKind} = 'SYSTEM' and ${t.actorId} is null)`),
+    check("conversation_assignments_change", sql`${t.fromMembershipId} is distinct from ${t.toMembershipId}`),
+    index("conversation_assignments_conversation").on(t.workspaceId, t.conversationId, t.at.desc()),
   ],
 );
 
