@@ -5051,3 +5051,32 @@ Manual test: Settings → Lead scoring → Add rule (Source is Website, 20 point
 
 Not verified: rescoring speed with very many leads; screen readers by ear; Swagger UI by hand.
 Open: `shell-browser` reads the user menu before permissions have loaded, so it can fail under load. It is one of the owner's changed files and was left alone.
+
+### 2026-12-23 · M20-C01, automation rules and runs (D186)
+
+Baseline: b441311. Criteria: AC-AUT-001 to AC-AUT-009, AC-AUT-011, AC-AUT-017 (TC-AUT-001 to TC-AUT-004, TC-AUT-007). Migration 0066 only adds.
+
+What changed:
+- Leads, Customers, Sales, Engagement, Acquisition and Tenancy emit the events of event catalog §2b; events carry the run that caused them and its depth.
+- API: ten operations for the catalogue, rules, versions, states, runs and retry. The worker starts runs and does their steps through the owners' own commands.
+- Audit entries and notes name the rule; notifications have two new kinds.
+- Web: labels only. The screens are M20-C03.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `automation`, `automation-contract` tests | pass |
+| Permissions, leads, integration, conversion, transitions, scoring, contacts, companies, deals, conditions, principal | 159/160; the failure was an exact list of constraints, extended, passes since |
+| Activities, tasks, notifications, audit, events, worker, acquisition, communication, public API, tenancy, roles, reassign, merge | 181/185; the failures were the exact audit and notification lists, extended, pass since |
+| `audit-browser`, `notifications-browser`, `activities-browser` | pass |
+| `foundation`, `workspace` tests | 9/9 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check` | pass |
+| `pnpm api:diff b441311` | nine expected findings, all new values of `kind` and `subject.type` in the notifications response (exit 1) |
+
+Tests changed: four exact lists got the new entries (audit `runId`, notification kinds, mandatory kinds, constraints). Nothing was loosened.
+
+Security: only Owners and Admins write rules; a rule acts within its ceiling and its author's rights as they are at each step; conditions go through the one compiler; other workspaces are 404; saved versions cannot be changed by the application.
+
+Manual test (no screen yet): with the worker running, create and activate a rule through `createAutomationRule` and `activateAutomationRule` (trigger `lead.created`, step `create-task`), then add a lead. Expected: the task appears on the lead, and `listAutomationRuns` shows the run as succeeded.
+
+Not verified: condition and run speed at volume (specification section K); runs in a deployed worker; Swagger UI by hand.

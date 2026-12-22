@@ -3108,3 +3108,24 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 10. **`scoring.manage`** is for Owner and Admin and cannot be given to a custom role.
 
 **Status.** Accepted.
+
+## D186 · Automation: rules and runs · 2026-12-23
+
+**Context.** M20-C01 builds BR-AUT-001, 002, 004 to 008 and 014.
+
+**Choice** (agent, under D84 and D151).
+1. **Limits are settings** of the worker: depth 3, cooldown 60 seconds, 1,000 runs per workspace and 300 per rule an hour. `[OPEN]` until the owner confirms them. A rule's own share is checked first, so one busy rule pauses before it uses up the workspace's budget.
+2. **Refused runs are kept** with a reason: `DEPTH_LIMIT`, `COOLDOWN`, `RATE_EXCEEDED`, `BUDGET_EXCEEDED`, `RULE_PAUSED`, `AUTHOR_INACTIVE`. Starting runs is one at a time per workspace, so two events cannot pass a limit together.
+3. **Which record.** `task.completed` and `conversation.message-received` name the record type the rule acts on.
+4. **Imports and bulk reassignments start no rules.** A conversion is its own trigger, not a status change.
+5. **The ceiling must include reading the record.** A step beyond it is saved but fails when it runs, with `NOT_PERMITTED`.
+6. **A rule pauses itself only while the failing version is still its current one.** Any Owner or Admin takes it over by saving it.
+7. **Retries.** 5 tries, then `GAVE_UP`; 3 on a version conflict. By hand only for a failed run of an active rule. Steps already done are skipped.
+8. **Pausing lets a run finish; disabling stops it** (`RULE_DISABLED`).
+9. **Notes carry the rule's author as author, with the rule's name.** Tasks fall due at 23:59 of the day in the workspace time zone.
+10. **`notify` needs no extra permission.** The record's name is added when read, and only if the reader can see the record.
+11. **`automation.read` and `automation.manage`** cannot be given to a custom role.
+12. **Audit entries carry the run** in a column of their own, not in `request_id`.
+13. **The pause notification links to Settings → Automation**, a page that comes with M20-C03.
+
+**Status.** Accepted.

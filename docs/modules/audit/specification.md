@@ -64,7 +64,8 @@ Audit is the workspace's tamper-resistant record of who changed what, and when. 
 | `actor_type` | text | no | `MEMBER`, `SYSTEM`, `INTEGRATION` or `AUTOMATION` (the last two from M12) |
 | `actor_membership_id` | uuid | yes | Set exactly when `actor_type = 'MEMBER'`; composite FK `(workspace_id, actor_membership_id)` to memberships |
 | `actor_id` | uuid | yes | Set exactly for `INTEGRATION` and `AUTOMATION`: the connection, key or rule. No foreign key, so the entry outlives its actor |
-| `actor_label` | text | yes | Set exactly with `actor_id`: a snapshot name, at most 100 characters, never a secret. For automation, `request_id` carries the run ID |
+| `actor_label` | text | yes | Set exactly with `actor_id`: a snapshot name, at most 100 characters, never a secret. |
+| `actor_run_id` | uuid | yes | Set only for `AUTOMATION`: the run (D186). Shown as `runId` |
 | `action` | text | no | Matches `^[a-z]+(-[a-z]+)*\.[a-z]+(-[a-z]+)*$`, at most 100 characters |
 | `entity_type` | text | no | Lowercase, at most 50 characters |
 | `entity_id` | uuid | no | No foreign key: the entry must outlive any change to the record |
