@@ -42,7 +42,8 @@ export const leads = pgTable(
     // BR-LEA-011 follows BR-CUS-014: compared lowercase; derived by the database, so it is set exactly with `email`.
     normalizedEmail: text("normalized_email").generatedAlwaysAs(sql`lower(email)`),
     phone: text("phone"),
-    source: text("source", { enum: leadSources }),
+    // A key of the workspace's LEAD_SOURCE option set (BR-CFG-014); the ten seeded keys are `leadSources`.
+    source: text("source"),
     status: text("status", { enum: leadStatuses }).notNull().default("NEW"),
     disqualificationReason: text("disqualification_reason"),
     ownerMembershipId: uuid("owner_membership_id"),
@@ -96,7 +97,7 @@ export const leads = pgTable(
       sql`octet_length(${t.email}) <= 254 and ${t.email} ~ '^[^@[:space:][:cntrl:]]+@[^@[:space:][:cntrl:]]+$'`,
     ),
     check("leads_phone_e164", sql`${t.phone} ~ '^\\+[1-9][0-9]{1,14}$'`),
-    check("leads_source", sql`${t.source} in (${list(leadSources)})`),
+    check("leads_source_key", sql`${t.source} ~ '^[A-Z0-9_]{1,40}$'`),
     check("leads_status", sql`${t.status} in (${list(leadStatuses)})`),
     // BR-LEA-014: free text, line breaks allowed, other control characters not; set exactly when Disqualified.
     check(

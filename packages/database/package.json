@@ -6,6 +6,7 @@
     ".": "./dist/pool.js",
     "./schema": "./dist/schema/auth.js",
     "./schema/acquisition": "./dist/schema/acquisition.js",
+    "./schema/customization": "./dist/schema/customization.js",
     "./schema/audit": "./dist/schema/audit.js",
     "./schema/auth": "./dist/schema/auth.js",
     "./schema/customers": "./dist/schema/customers.js",

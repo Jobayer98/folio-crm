@@ -21,6 +21,8 @@ export const companies = pgTable(
     domain: text("domain"),
     website: text("website"),
     industry: text("industry"),
+    // A key of the workspace's LIFECYCLE_STAGE option set (BR-CFG-013), or none.
+    lifecycleStage: text("lifecycle_stage"),
     phone: text("phone"),
     address: text("address"),
     ownerMembershipId: uuid("owner_membership_id"),
@@ -50,6 +52,8 @@ export const companies = pgTable(
       sql`char_length(${t.website}) <= 2048 and ${t.website} ~* '^https?://[^[:space:][:cntrl:]]+$'`,
     ),
     check("companies_industry_bounds", textBounds(t.industry, 100)),
+    check("companies_lifecycle_stage_key", sql`${t.lifecycleStage} ~ '^[A-Z0-9_]{1,40}$'`),
+    index("companies_lifecycle_stage").on(t.workspaceId, t.lifecycleStage),
     check("companies_phone_e164", sql`${t.phone} ~ '^\\+[1-9][0-9]{1,14}$'`),
     // Free text: line breaks allowed (BR-CUS-010), other control characters not.
     check(
@@ -74,6 +78,7 @@ export const contacts = pgTable(
     normalizedEmail: text("normalized_email").generatedAlwaysAs(sql`lower(email)`),
     phone: text("phone"),
     jobTitle: text("job_title"),
+    lifecycleStage: text("lifecycle_stage"),
     companyId: uuid("company_id"),
     ownerMembershipId: uuid("owner_membership_id"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -112,6 +117,8 @@ export const contacts = pgTable(
     ),
     check("contacts_phone_e164", sql`${t.phone} ~ '^\\+[1-9][0-9]{1,14}$'`),
     check("contacts_job_title_bounds", textBounds(t.jobTitle, 200)),
+    check("contacts_lifecycle_stage_key", sql`${t.lifecycleStage} ~ '^[A-Z0-9_]{1,40}$'`),
+    index("contacts_lifecycle_stage").on(t.workspaceId, t.lifecycleStage),
     check("contacts_version", sql`${t.version} >= 1`),
   ],
 );

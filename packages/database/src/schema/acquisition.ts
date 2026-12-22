@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { integrationConnections } from "./integrations.js";
-import { leadSources, leads } from "./leads.js";
+import { leads } from "./leads.js";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Acquisition-owned tables (Acquisition §F). Row-level security and the app-role grants live in the hand-written part
@@ -28,7 +28,7 @@ export const captureSources = pgTable(
     externalFormName: text("external_form_name"),
     displayName: text("display_name").notNull(),
     status: text("status", { enum: captureSourceStatuses }).notNull().default("DRAFT"),
-    leadSource: text("lead_source", { enum: leadSources }).notNull(),
+    leadSource: text("lead_source").notNull(),
     defaultOwnerMembershipId: uuid("default_owner_membership_id"),
     currentMappingVersion: integer("current_mapping_version"),
     attentionCode: text("attention_code", { enum: captureAttentionCodes }),
@@ -59,7 +59,7 @@ export const captureSources = pgTable(
     check("capture_sources_external_form_id", sql`char_length(${t.externalFormId}) between 1 and 200`),
     check("capture_sources_external_form_name", sql`char_length(${t.externalFormName}) <= 200`),
     check("capture_sources_status", sql`${t.status} in (${list(captureSourceStatuses)})`),
-    check("capture_sources_lead_source", sql`${t.leadSource} in (${list(leadSources)})`),
+    check("capture_sources_lead_source_key", sql`${t.leadSource} ~ '^[A-Z0-9_]{1,40}$'`),
     check("capture_sources_attention", sql`${t.attentionCode} in (${list(captureAttentionCodes)})`),
     check("capture_sources_mapping_version", sql`${t.currentMappingVersion} >= 1`),
     // BR-ACQ-004 holds in the service; the database guarantees an active source has a mapping at all.
