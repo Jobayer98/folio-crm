@@ -3077,3 +3077,16 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 10. **Campaign values inside a frame** come from the frame's own address; the outer page's address is not visible to it. The builder's text speaks of the link only.
 
 **Status.** Accepted.
+
+## D184 · Acquisition: lead sources report · 2026-12-23
+
+**Context.** M19-C04 builds the report of BR-ACQ-019.
+
+**Choice** (agent, under D84 and D151).
+1. **Permission `leads.read`.** The specification named `reports.read`, which the permission catalogue does not have. The report shows only leads, so the right to read leads decides. Reports appears in the menu for readers of deals or of leads, each with the tabs they may open.
+2. **What counts.** Active leads that a capture source created, dated by when the submission was received. Test submissions, archived leads (BR-ANL-010) and leads added by hand, import or API do not count, and the page says so.
+3. **Converted and disqualified are as of now**, as in the dashboard's lead conversion.
+4. **At most 100 groups.** Campaign names come from visitors and have no bound. The totals cover all groups.
+5. **Who owns what.** Leads offers its visible leads as a subquery, Acquisition joins them to its submissions, Analytics serves the result. No context reads another's table by name.
+
+**Status.** Accepted.

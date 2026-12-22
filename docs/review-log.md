@@ -4996,3 +4996,28 @@ Seen in the browser: builder and hosted page at 1440 and 390 px, errors, sent, n
 Manual test: Settings → Integrations → New form, then Activate, then open the link in a private window and send it. Expected: the message shows, and the lead appears under Leads once the worker has run.
 
 Not verified: the page behind Caddy with `API_URL`; Firefox and Safari; screen readers by ear; Swagger UI by hand.
+
+### 2026-12-23 · M19-C04, lead sources report (D184)
+
+Baseline: 135d684. Criterion: AC-ACQ-022 (TC-ACQ-010 and the report part of TC-ACQ-011). No migration.
+
+What changed:
+- API: `getAttributionReport`, through Acquisition's new `public.ts` and a visible-leads subquery from Leads.
+- Web: Reports has a third tab, Lead sources. Reports now opens for members who read leads but not deals, and that tab works without a pipeline.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/lead-sources.test.mjs` and `lead-sources-browser.test.mjs` | 16/16 |
+| `reports.test.mjs`, `reports-browser.test.mjs` | 23/23 |
+| Shell, roles and acquisition processing tests | 36/36 |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:lint`, `pnpm api:check` | pass |
+| `pnpm api:diff 135d684` | no breaking change |
+
+Security: figures and campaign names come only from leads the reader can see; another workspace is 404; the report shares the limit of 30 a minute.
+
+Seen in the browser: data, loading, empty and failure at 1440 px; both groupings from 320 to 1440 px.
+
+Manual test: Reports → Lead sources, then By campaign. Expected: one row per campaign of the leads your web forms brought in this month.
+
+Not verified: speed with very many submissions; screen readers by ear; Swagger UI by hand.

@@ -270,7 +270,7 @@ An Admin builds a **web form** from the lead's fields (including custom fields),
 | REQ-ACQ-011 | Each active form has a hosted page at a random public address, embeddable only in its allowed origins; submissions pass the public endpoint guard and the inbound ledger, and become leads through the same processing as other capture sources | M19 |
 | REQ-ACQ-012 | Spam defences (hidden field, signed time token, per-address and per-form limits, strict lengths) reject automated submissions without telling the sender; a challenge provider can be added behind a port later | M19 |
 | REQ-ACQ-013 | A submission records the form version and the consent text version shown, and whether consent was given | M19 |
-| REQ-ACQ-014 | Members with `reports.read` see leads per source and per campaign for a period, with how many were converted, inside their visibility | M19 |
+| REQ-ACQ-014 | Members with `leads.read` (D184) see leads per source and per campaign for a period, with how many were converted, inside their visibility | M19 |
 
 ### Stories
 
@@ -290,7 +290,7 @@ An Admin builds a **web form** from the lead's fields (including custom fields),
 | BR-ACQ-016 | **Hosted page** at `/f/{publicId}` (B6 public ID, rotatable), served without cookies, with `Content-Security-Policy: frame-ancestors` limited to the form's allowed origins (at most 10, `https` only; none means not embeddable), no third-party scripts, and the workspace's name. The page sends its answers from Folio's own origin, also inside a frame; other origins get the uniform 404 and CORS stays off (D183). Redirect URLs must be `https` and on an allowed origin |
 | BR-ACQ-017 | **Spam defences** (D134, architecture §13 question 6). A hidden honeypot field; a time token signed when the page is rendered, valid from 3 seconds to 24 hours; B6 limits of 10 submissions per address per minute and 600 per form per minute (within B6's defaults); body at most 64 KiB; every field within its descriptor's length. A failed check returns the same success page to the sender and records the submission as `REJECTED` with `SPAM_SUSPECTED` (no lead, no submitted values). Answers a visitor can correct are 400 with a message per question and do not use up the token; one token makes at most one lead (D183). A `ChallengeVerifier` port exists with no adapter; adding one is a later decision |
 | BR-ACQ-018 | **Consent.** Optional per form: a checkbox with the workspace's own text (1–1,000 characters), versioned with the form. When present and required, a submission without it is rejected with `CONSENT_MISSING`. The submission stores the form version and `consentGiven`; Folio does not write or judge the legal wording (D134, architecture §13 question 7; jurisdiction stays `[OPEN]`, W10) |
-| BR-ACQ-019 | **Attribution report.** Counts of submissions `CREATED`, leads converted and leads disqualified, grouped by lead source option and by campaign (`utmCampaign` or `attribution.campaign`), for a period in the workspace time zone, limited to leads the reader can see. Read through Acquisition's public query, not by Analytics reading ACQ tables |
+| BR-ACQ-019 | **Attribution report.** Counts of submissions `CREATED`, leads converted and leads disqualified, grouped by lead source option and by campaign (`utmCampaign` or `attribution.campaign`), for a period in the workspace time zone, limited to active leads the reader can see; test submissions do not count (D184). Read through Acquisition's public query, not by Analytics reading ACQ tables |
 
 ### Database
 
@@ -312,7 +312,7 @@ An Admin builds a **web form** from the lead's fields (including custom fields),
 | Activate, pause, archive | Existing capture-source operations | | |
 | `getPublicForm` | GET `/public/forms/{publicId}` | None (B6) | Fields, labels, consent, time token; 404 when not active |
 | `submitPublicForm` | POST `/public/forms/{publicId}/submissions` | None (B6) | 202 with the success message or redirect; same answer for spam |
-| `getAttributionReport` | GET `/{workspaceId}/reports/lead-sources` | `reports.read` | `from`, `to`, `groupBy (source \| campaign)` |
+| `getAttributionReport` | GET `/{workspaceId}/reports/lead-sources` | `leads.read` (D184) | `from`, `to`, `groupBy (source \| campaign)`; at most 100 groups, totals over all |
 
 ### Security
 
