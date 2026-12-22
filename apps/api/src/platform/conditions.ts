@@ -69,6 +69,21 @@ export async function conditionMatches(tx: Transaction, target: ConditionTarget,
 }
 
 /**
+ * Which of these records (at most 500) meet the condition and the owner's mandatory rules: one query in the caller's
+ * unit of work, so that a rule over a batch costs one round trip.
+ */
+export async function conditionMatching(tx: Transaction, target: ConditionTarget, recordIds: readonly string[], filter: unknown): Promise<Set<string>> {
+  if (recordIds.length > MAX_CONDITION_BATCH) throw new ConditionInvalid("limit", `Use 1 to ${MAX_CONDITION_BATCH}.`);
+  const compiled = compile(target, filter, 1);
+  if (recordIds.length === 0) return new Set();
+  const rows = await tx
+    .select({ id: sql<string>`${target.id}` })
+    .from(target.table)
+    .where(and(target.mandatory, sql`${target.id} = any(${`{${recordIds.join(",")}}`}::uuid[])`, compiled.where));
+  return new Set(rows.map((row) => row.id));
+}
+
+/**
  * The IDs of matching records in ID order, at most `limit` (1–500) a call. `next` continues after the last one; it is
  * bound to this workspace and condition, so a changed condition starts again from the first batch.
  */

@@ -110,7 +110,7 @@ export function openapi(app: INestApplication) {
     "CreateCustomFieldInput", "UpdateCustomFieldInput", "ReorderCustomFieldsInput", "CreateTagInput", "UpdateTagInput",
     "CreateSavedViewInput", "UpdateSavedViewInput", "SetDefaultViewInput", "ImportColumnMapping", "SaveImportMappingInput",
     "ImportVersionInput", "CreateImportForm", "CreateExportInput", "ExportSort", "PreviewReassignmentInput", "CreateReassignmentInput", "ReassignmentVersionInput", "PreviewMergeInput", "MergeRecordsInput", "MergeVersions",
-    "ConnectionVersionInput",
+    "ConnectionVersionInput", "SaveScoringModelInput", "TestScoringModelInput", "ScoringRuleInput", "ScoringBand",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;

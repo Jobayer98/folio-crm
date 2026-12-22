@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { companies, contacts } from "./customers.js";
 import { deals } from "./sales.js";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
@@ -57,6 +57,14 @@ export const leads = pgTable(
     convertedCompanyId: uuid("converted_company_id"),
     convertedDealId: uuid("converted_deal_id"),
     archivedAt: instant("archived_at"),
+    // BR-LEA-023: derived by the scoring job, never written by clients; all empty until the lead is first scored.
+    // `scoredVersion` is the model's version, `scoredLeadVersion` the lead's own when it was scored.
+    score: integer("score"),
+    scoreBand: text("score_band"),
+    scoreBreakdown: jsonb("score_breakdown").$type<ScoreReason[]>(),
+    scoredVersion: integer("scored_version"),
+    scoredLeadVersion: integer("scored_lead_version"),
+    scoredAt: instant("scored_at"),
     version: integer("version").notNull().default(1),
     createdAt: instant("created_at").defaultNow().notNull(),
     updatedAt: instant("updated_at").defaultNow().notNull(),
@@ -126,5 +134,74 @@ export const leads = pgTable(
       sql`${t.status} = 'CONVERTED' or (${t.convertedCompanyId} is null and ${t.convertedDealId} is null)`,
     ),
     check("leads_version", sql`${t.version} >= 1`),
+    index("leads_score").on(t.workspaceId, t.score.desc().nullsFirst(), t.id),
+    // The leads that changed since they were scored; the scoring job empties it, so it stays small.
+    index("leads_unscored").on(t.workspaceId, t.updatedAt).where(sql`${t.archivedAt} is null and ${t.scoredLeadVersion} is distinct from ${t.version}`),
+    check("leads_score_bounds", sql`${t.score} between -1000 and 1000`),
+    check(
+      "leads_scored_together",
+      sql`num_nonnulls(${t.score}, ${t.scoreBreakdown}, ${t.scoredVersion}, ${t.scoredLeadVersion}, ${t.scoredAt}) in (0, 5) and (${t.scoreBand} is null or ${t.score} is not null)`,
+    ),
+    check("leads_score_breakdown", sql`jsonb_typeof(${t.scoreBreakdown}) = 'array' and jsonb_array_length(${t.scoreBreakdown}) <= 50`),
+  ],
+);
+
+/** A rule that gave a lead points: its place in the model, from 0, with what it said then. */
+export interface ScoreReason {
+  rule: number;
+  label: string;
+  points: number;
+}
+export interface ScoringRuleRow {
+  label: string;
+  points: number;
+  /** A filter tree, checked against the lead fields when it is saved and again whenever it is used. */
+  condition: unknown;
+}
+export interface ScoringBandRow {
+  name: string;
+  minimum: number;
+}
+export const scoringModelStatuses = ["DRAFT", "ACTIVE", "SUPERSEDED"] as const;
+
+/**
+ * A version of the workspace's scoring model (BR-LEA-022). Its rules and bands never change: the app role may update
+ * only the status and the progress of the rescoring that its activation started.
+ */
+export const scoringModels = pgTable(
+  "scoring_models",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    version: integer("version").notNull(),
+    rules: jsonb("rules").$type<ScoringRuleRow[]>().notNull(),
+    bands: jsonb("bands").$type<ScoringBandRow[]>().notNull(),
+    status: text("status", { enum: scoringModelStatuses }).notNull().default("DRAFT"),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    activatedAt: instant("activated_at"),
+    // The rescoring of every active lead, in ID order: the last lead done, how many, and of how many at the start.
+    rescoring: boolean("rescoring").notNull().default(false),
+    rescoreCursor: uuid("rescore_cursor"),
+    rescoredCount: integer("rescored_count").notNull().default(0),
+    rescoreTotal: integer("rescore_total").notNull().default(0),
+  },
+  (t) => [
+    unique("scoring_models_version_once").on(t.workspaceId, t.version),
+    uniqueIndex("scoring_models_one_active").on(t.workspaceId).where(sql`${t.status} = 'ACTIVE'`),
+    foreignKey({
+      name: "scoring_models_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("scoring_models_version", sql`${t.version} >= 1`),
+    check("scoring_models_status", sql`${t.status} in (${list(scoringModelStatuses)})`),
+    check("scoring_models_activated", sql`${t.status} = 'DRAFT' or ${t.activatedAt} is not null`),
+    check("scoring_models_rescoring", sql`not ${t.rescoring} or ${t.status} = 'ACTIVE'`),
+    check("scoring_models_rules", sql`jsonb_typeof(${t.rules}) = 'array' and jsonb_array_length(${t.rules}) between 1 and 50 and octet_length(${t.rules}::text) <= 65536`),
+    check("scoring_models_bands", sql`jsonb_typeof(${t.bands}) = 'array' and jsonb_array_length(${t.bands}) between 1 and 5`),
+    check("scoring_models_progress", sql`${t.rescoredCount} >= 0 and ${t.rescoreTotal} >= 0`),
   ],
 );

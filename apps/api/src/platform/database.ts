@@ -27,7 +27,7 @@ export interface TransactionContext {
   /** A global event (one without a workspace) whose own outbox row and records this work may reach. Never combined. */
   eventId?: string;
   /** Background work across workspaces: shows only the rows the named job's own policy allows. Never combined. */
-  systemJob?: "due-reminders" | "purge-expired" | "inbound-intake" | "secrets-rewrap" | "import-recovery" | "reassignment-recovery" | "merge-recovery" | "mailbox-sync" | "mail-send";
+  systemJob?: "due-reminders" | "purge-expired" | "inbound-intake" | "secrets-rewrap" | "import-recovery" | "reassignment-recovery" | "merge-recovery" | "mailbox-sync" | "mail-send" | "lead-scoring";
   /** SHA-256 hex of a public endpoint's target ID, for the target lookup only (Platform §17). Never combined. */
   publicTargetHash?: string;
   /** One unresolved inbound delivery that this work may read and resolve (Platform §18). Never combined. */

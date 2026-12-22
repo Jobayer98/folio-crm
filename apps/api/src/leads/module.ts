@@ -7,6 +7,8 @@ import { Leads } from "./leads.js";
 import { LeadQueries } from "./queries.js";
 import { LeadReports } from "./reports.js";
 import { LeadListViews } from "./list-views.js";
+import { ScoringController } from "./scoring-controller.js";
+import { LeadScoring } from "./scoring.js";
 import { LeadExport } from "./export.js";
 import { LeadReassign } from "./reassign.js";
 import { LeadShares } from "./shares.js";
@@ -18,8 +20,8 @@ import { LeadSubjects } from "./subjects.js";
 /** Leads: capture, assignment, status changes, archive and conversion. */
 @Module({
   imports: [AuthModule, CustomizationModule, TenancyModule],
-  controllers: [LeadsController],
-  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews, LeadImport, LeadExport, LeadReassign, LeadShares, LeadSubjects, LeadMerge],
+  controllers: [LeadsController, ScoringController],
+  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews, LeadImport, LeadExport, LeadReassign, LeadShares, LeadSubjects, LeadMerge, LeadScoring],
   exports: [LeadQueries, LeadReports, Leads],
 })
 export class LeadsModule {}

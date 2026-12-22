@@ -224,6 +224,14 @@ paths:
     $ref: "./modules/engagement/paths.yaml#/task-reminder"
   "/api/v1/workspaces/{workspaceId}/metadata/{entity}/fields":
     $ref: "./modules/analytics/paths.yaml#/fieldDescriptors"
+  "/api/v1/workspaces/{workspaceId}/scoring-model":
+    $ref: "./modules/leads/paths.yaml#/scoringModel"
+  "/api/v1/workspaces/{workspaceId}/scoring-model/versions":
+    $ref: "./modules/leads/paths.yaml#/scoringModelVersions"
+  "/api/v1/workspaces/{workspaceId}/scoring-model/versions/{version}/activate":
+    $ref: "./modules/leads/paths.yaml#/scoringModelActivate"
+  "/api/v1/workspaces/{workspaceId}/scoring-model/test":
+    $ref: "./modules/leads/paths.yaml#/scoringModelTest"
   "/api/v1/workspaces/{workspaceId}/leads/query":
     $ref: "./modules/analytics/paths.yaml#/queryLeads"
   "/api/v1/workspaces/{workspaceId}/contacts/query":

@@ -20,6 +20,7 @@
     "./custom-values": "./dist/custom-values.js",
     "./analytics": "./dist/analytics.js",
     "./reports": "./dist/reports.js",
+    "./scoring": "./dist/scoring.js",
     "./data-transfer": "./dist/data-transfer.js",
     "./notifications": "./dist/notifications.js",
     "./communication": "./dist/communication.js"

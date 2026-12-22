@@ -59,6 +59,8 @@ const matrix = {
   "leads.assign": NOT_REP,
   "leads.archive": NOT_REP,
   "leads.convert": ALL,
+  // BR-LEA-026; not delegable
+  "scoring.manage": OWNER_ADMIN,
   // Sales
   "pipelines.read": ALL,
   "pipelines.manage": OWNER_ADMIN,

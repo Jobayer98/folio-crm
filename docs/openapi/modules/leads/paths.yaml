@@ -557,3 +557,221 @@ leadDuplicates:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+scoringModel:
+  get:
+    tags: [leads]
+    operationId: getScoringModel
+    summary: Read the lead scoring rules in use
+    description: >-
+      Workspace-scoped read for leads.read. Returns the active version with its rescoring progress, then the latest
+      version while it is saved but not activated. A rule whose condition no longer works is skipped when leads are
+      scored and says why in problem; needsAttention is then true (BR-LEA-024).
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: The rules in use.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ScoringModelStateResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+scoringModelVersions:
+  get:
+    tags: [leads]
+    operationId: listScoringModelVersions
+    summary: List every version of the lead scoring rules
+    description: >-
+      Workspace-scoped read for leads.read, newest version first.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: before
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 2147483647}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+    responses:
+      "200":
+        description: A page of versions.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ScoringModelVersionListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [leads]
+    operationId: saveScoringModel
+    summary: Save the lead scoring rules as a new version
+    description: >-
+      Workspace-scoped command for scoring.manage. Every save makes a new version, which never changes afterwards and
+      scores nothing until it is activated (BR-LEA-022). 400 MODEL_INVALID names the rule or band in fields, for example
+      rules[2].points. 409 VERSION_CONFLICT when another version was saved since expectedVersion. Audited as
+      scoring-model.saved.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SaveScoringModelInput"}
+          example: {expectedVersion: 0, rules: [{label: "Came from the website", points: 20, condition: {op: and, children: [{field: source, operator: eq, value: WEBSITE}]}}], bands: [{name: Warm, minimum: 10}, {name: Hot, minimum: 40}]}
+    responses:
+      "201":
+        description: The saved version.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ScoringModelResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+scoringModelActivate:
+  post:
+    tags: [leads]
+    operationId: activateScoringModel
+    summary: Score leads with a saved version
+    description: >-
+      Workspace-scoped command for scoring.manage. Makes the version the only active one and starts rescoring every lead
+      that is not archived; rescoring says how far that has come (BR-LEA-025). An earlier version may be activated again.
+      Activating the active version changes nothing. Audited as scoring-model.activated.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: version
+        in: path
+        required: true
+        schema: {type: integer, minimum: 1, maximum: 2147483647}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "202":
+        description: The active version; leads are rescored in the background.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/ScoringModelResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+scoringModelTest:
+  post:
+    tags: [leads]
+    operationId: testScoringModel
+    summary: Try scoring rules on one lead without saving
+    description: >-
+      Workspace-scoped command for scoring.manage on a lead the caller can see. Returns what the given rules and bands
+      would make of the lead; nothing is stored. 400 MODEL_INVALID as in saveScoringModel.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/TestScoringModelInput"}
+          example: {rules: [{label: "Came from the website", points: 20, condition: {op: and, children: [{field: source, operator: eq, value: WEBSITE}]}}], bands: [{name: Warm, minimum: 10}, {name: Hot, minimum: 40}], leadId: "0b9f6d0e-6f0a-4c51-9d0a-0d2f3f1f9a11"}
+    responses:
+      "200":
+        description: The lead's score under these rules.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/LeadScoreResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

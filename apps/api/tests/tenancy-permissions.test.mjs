@@ -47,6 +47,7 @@ const expected = {
   "leads.assign": notRep,
   "leads.archive": notRep,
   "leads.convert": all,
+  "scoring.manage": ownerAdmin,
   "pipelines.read": all,
   "pipelines.manage": ownerAdmin,
   "deals.read": all,
@@ -247,9 +248,9 @@ test("TC-LEA-007 every Leads route declares permissions that exist in the table"
     }
   }
   assert.deepEqual(declared.sort(), [
-    "archive:leads.archive?expectedVersion", "assign:leads.assign", "convert:leads.convert", "create:leads.create", "duplicates:leads.read",
-    "get:leads.read",
-    "list:leads.read", "restore:leads.archive", "transition:leads.update", "update:leads.update",
+    "activate:scoring.manage", "archive:leads.archive?expectedVersion", "assign:leads.assign", "convert:leads.convert", "create:leads.create", "duplicates:leads.read",
+    "get:leads.read", "get:leads.read",
+    "list:leads.read", "restore:leads.archive", "save:scoring.manage", "test:scoring.manage", "transition:leads.update", "update:leads.update", "versions:leads.read",
   ]);
 });
 

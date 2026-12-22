@@ -1,6 +1,6 @@
 import { leadSources, leadStatuses, type LeadSource, type LeadStatus } from "@folio/contracts/leads";
-import { leads } from "@folio/database/schema/leads";
-import { sql } from "drizzle-orm";
+import { leads, scoringModels } from "@folio/database/schema/leads";
+import { and, eq, sql } from "drizzle-orm";
 import { customDescriptors, pickListChoices, tagDescriptor } from "../customization/public.js";
 import type { QueryField, Transaction } from "../platform/public.js";
 
@@ -49,5 +49,19 @@ export async function leadQueryFields(tx: Transaction, workspaceId: string): Pro
   const sources = await pickListChoices(tx, workspaceId, "LEAD_SOURCE");
   const tags = await tagDescriptor(tx, workspaceId, sql`${leads.tagIds}`);
   const custom = await customDescriptors(tx, workspaceId, "LEAD", sql`${leads.customValues}`);
-  return [...leadFields.map((field) => (field.key === "source" ? { ...field, options: sources } : field)), tags, ...custom];
+  const score = await scoreDescriptors(tx, workspaceId);
+  return [...leadFields.map((field) => (field.key === "source" ? { ...field, options: sources } : field)), ...score, tags, ...custom];
+}
+
+/** The score and its band, once the workspace scores its leads; the choices are the active model's bands. */
+async function scoreDescriptors(tx: Transaction, workspaceId: string): Promise<QueryField[]> {
+  const [model] = await tx
+    .select({ bands: scoringModels.bands })
+    .from(scoringModels)
+    .where(and(eq(scoringModels.workspaceId, workspaceId), eq(scoringModels.status, "ACTIVE")));
+  if (!model) return [];
+  return [
+    { ...base, key: "score", label: "Score", type: "number", operators: ["gte", "lte", "eq", "isNull"], sortable: true, column: sql`${leads.score}` },
+    { ...base, key: "scoreBand", label: "Score band", type: "enum", operators: ["eq", "in", "isNull"], sortable: false, options: model.bands.map(({ name }) => ({ value: name, label: name })), column: sql`${leads.scoreBand}` },
+  ];
 }

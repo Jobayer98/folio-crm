@@ -19,7 +19,7 @@ import {
   type TransitionLeadInput,
   type UpdateLeadInput,
 } from "@folio/contracts/leads";
-import { leads } from "@folio/database/schema/leads";
+import { leads, type ScoreReason } from "@folio/database/schema/leads";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { leadAssigned } from "./events.js";
@@ -89,6 +89,11 @@ export interface LeadView {
   convertedContactId: string | null;
   convertedCompanyId: string | null;
   convertedDealId: string | null;
+  /** Set by the scoring job (BR-LEA-023); null until the lead is first scored. */
+  score: number | null;
+  scoreBand: string | null;
+  /** The rules that gave the score, empty when none matched or the lead is not scored. */
+  scoreBreakdown: ScoreReason[];
   archivedAt: string | null;
   version: number;
   createdAt: string;
@@ -112,6 +117,9 @@ interface LeadRow {
   convertedContactId: string | null;
   convertedCompanyId: string | null;
   convertedDealId: string | null;
+  score: number | null;
+  scoreBand: string | null;
+  scoreBreakdown: ScoreReason[] | null;
   archivedAt: Date | null;
   version: number;
   createdAt: Date;
@@ -135,6 +143,9 @@ const columns = {
   convertedContactId: leads.convertedContactId,
   convertedCompanyId: leads.convertedCompanyId,
   convertedDealId: leads.convertedDealId,
+  score: leads.score,
+  scoreBand: leads.scoreBand,
+  scoreBreakdown: leads.scoreBreakdown,
   archivedAt: leads.archivedAt,
   version: leads.version,
   createdAt: leads.createdAt,
@@ -819,6 +830,9 @@ export class Leads {
       convertedContactId: row.convertedContactId,
       convertedCompanyId: row.convertedCompanyId,
       convertedDealId: row.convertedDealId,
+      score: row.score,
+      scoreBand: row.scoreBand,
+      scoreBreakdown: row.scoreBreakdown ?? [],
       archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
       version: row.version,
       createdAt: row.createdAt.toISOString(),

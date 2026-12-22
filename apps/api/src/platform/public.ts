@@ -76,6 +76,7 @@ export {
   ConditionInvalid,
   MAX_CONDITION_BATCH,
   checkCondition,
+  conditionMatching,
   conditionMatches,
   conditionSelect,
   type ConditionTarget,

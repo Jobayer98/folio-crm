@@ -1840,6 +1840,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/scoring-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the lead scoring rules in use
+         * @description Workspace-scoped read for leads.read. Returns the active version with its rescoring progress, then the latest version while it is saved but not activated. A rule whose condition no longer works is skipped when leads are scored and says why in problem; needsAttention is then true (BR-LEA-024).
+         */
+        get: operations["getScoringModel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/scoring-model/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every version of the lead scoring rules
+         * @description Workspace-scoped read for leads.read, newest version first.
+         */
+        get: operations["listScoringModelVersions"];
+        put?: never;
+        /**
+         * Save the lead scoring rules as a new version
+         * @description Workspace-scoped command for scoring.manage. Every save makes a new version, which never changes afterwards and scores nothing until it is activated (BR-LEA-022). 400 MODEL_INVALID names the rule or band in fields, for example rules[2].points. 409 VERSION_CONFLICT when another version was saved since expectedVersion. Audited as scoring-model.saved.
+         */
+        post: operations["saveScoringModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/scoring-model/versions/{version}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Score leads with a saved version
+         * @description Workspace-scoped command for scoring.manage. Makes the version the only active one and starts rescoring every lead that is not archived; rescoring says how far that has come (BR-LEA-025). An earlier version may be activated again. Activating the active version changes nothing. Audited as scoring-model.activated.
+         */
+        post: operations["activateScoringModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/scoring-model/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try scoring rules on one lead without saving
+         * @description Workspace-scoped command for scoring.manage on a lead the caller can see. Returns what the given rules and bands would make of the lead; nothing is stored. 400 MODEL_INVALID as in saveScoringModel.
+         */
+        post: operations["testScoringModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/leads/query": {
         parameters: {
             query?: never;
@@ -4382,6 +4466,12 @@ export interface components {
             convertedCompanyId: string | null;
             /** Format: uuid */
             convertedDealId: string | null;
+            /** @description What the workspace's scoring rules give the lead (BR-LEA-023), updated shortly after the lead changes. null until the lead is first scored. Never written by clients. */
+            score: number | null;
+            /** @description The highest band the score reaches; null when it reaches none. */
+            scoreBand: string | null;
+            /** @description The rules that matched, in the order of the model. */
+            scoreBreakdown: components["schemas"]["ScoreReason"][];
             /** Format: date-time */
             archivedAt: string | null;
             version: number;
@@ -5248,6 +5338,13 @@ export interface components {
         ContactMergePreviewResponse: {
             data: components["schemas"]["ContactMergePreview"];
         };
+        /** @description One rule that matched the lead (BR-LEA-023). */
+        ScoreReason: {
+            /** @description The rule's position in the version that made the score. */
+            rule: number;
+            label: string;
+            points: number;
+        };
         /** @description A card on the board. Every value is plain text, rendered as text (AC-SAL-039). */
         BoardDeal: {
             /** Format: uuid */
@@ -5374,6 +5471,98 @@ export interface components {
         };
         FieldDescriptorsResponse: {
             data: components["schemas"]["FieldDescriptor"][];
+        };
+        /** @description A saved rule. */
+        ScoringRule: {
+            label: string;
+            points: number;
+            condition: {
+                [key: string]: unknown;
+            };
+            /** @description Why the rule is skipped, for example a field that was archived; null while it works (BR-LEA-024). */
+            problem: string | null;
+        };
+        /** @description A named range of scores, from its minimum up to the next band. */
+        ScoringBand: {
+            /** @description Unique in the model ignoring case. */
+            name: string;
+            /** @description Higher than the band before it. */
+            minimum: number;
+        };
+        /** @description One version of the workspace's scoring rules. Its rules and bands never change (BR-LEA-022). */
+        ScoringModel: {
+            version: number;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "SUPERSEDED";
+            rules: components["schemas"]["ScoringRule"][];
+            bands: components["schemas"]["ScoringBand"][];
+            /** @description true when at least one rule is skipped. */
+            needsAttention: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: string;
+            /** Format: date-time */
+            activatedAt: string | null;
+            /** @description How far the rescoring started by the activation has come; null unless this version is ACTIVE. */
+            rescoring: {
+                done: boolean;
+                scored: number;
+                total: number;
+            } | null;
+        };
+        /** @description What scores leads now, and what was saved since. */
+        ScoringModelState: {
+            /** @description The version to send as expectedVersion; 0 when none was saved. */
+            latestVersion: number;
+            /** @description The ACTIVE version, if any, then the latest version while it is a DRAFT. */
+            models: components["schemas"]["ScoringModel"][];
+        };
+        /** @description Scoring rules response. */
+        ScoringModelStateResponse: {
+            data: components["schemas"]["ScoringModelState"];
+        };
+        /** @description A page of versions, newest first. */
+        ScoringModelVersionListResponse: {
+            data: components["schemas"]["ScoringModel"][];
+            /** @description Send as before for the next page; null on the last page. */
+            nextBefore: number | null;
+        };
+        /** @description Points for leads that meet a condition (BR-LEA-022). */
+        ScoringRuleInput: {
+            label: string;
+            points: number;
+            /** @description A filter group over the lead's fields, as in queryLeads. The score fields cannot be used. */
+            condition: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description The rules and bands to save as the next version. */
+        SaveScoringModelInput: {
+            /** @description latestVersion as the author last saw it. */
+            expectedVersion: number;
+            rules: components["schemas"]["ScoringRuleInput"][];
+            bands: components["schemas"]["ScoringBand"][];
+        };
+        /** @description One version response. */
+        ScoringModelResponse: {
+            data: components["schemas"]["ScoringModel"];
+        };
+        /** @description Rules and bands to try on one lead; nothing is stored. */
+        TestScoringModelInput: {
+            rules: components["schemas"]["ScoringRuleInput"][];
+            bands: components["schemas"]["ScoringBand"][];
+            /** Format: uuid */
+            leadId: string;
+        };
+        /** @description The outcome of a try. */
+        LeadScore: {
+            score: number;
+            band: string | null;
+            breakdown: components["schemas"]["ScoreReason"][];
+        };
+        /** @description Score response. */
+        LeadScoreResponse: {
+            data: components["schemas"]["LeadScore"];
         };
         FilterLeaf: {
             field: string;
@@ -12777,6 +12966,249 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getScoringModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules in use. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoringModelStateResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listScoringModelVersions: {
+        parameters: {
+            query?: {
+                before?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of versions. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoringModelVersionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveScoringModel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 0,
+                 *       "rules": [
+                 *         {
+                 *           "label": "Came from the website",
+                 *           "points": 20,
+                 *           "condition": {
+                 *             "op": "and",
+                 *             "children": [
+                 *               {
+                 *                 "field": "source",
+                 *                 "operator": "eq",
+                 *                 "value": "WEBSITE"
+                 *               }
+                 *             ]
+                 *           }
+                 *         }
+                 *       ],
+                 *       "bands": [
+                 *         {
+                 *           "name": "Warm",
+                 *           "minimum": 10
+                 *         },
+                 *         {
+                 *           "name": "Hot",
+                 *           "minimum": 40
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SaveScoringModelInput"];
+            };
+        };
+        responses: {
+            /** @description The saved version. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoringModelResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    activateScoringModel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The active version; leads are rescored in the background. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoringModelResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    testScoringModel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "rules": [
+                 *         {
+                 *           "label": "Came from the website",
+                 *           "points": 20,
+                 *           "condition": {
+                 *             "op": "and",
+                 *             "children": [
+                 *               {
+                 *                 "field": "source",
+                 *                 "operator": "eq",
+                 *                 "value": "WEBSITE"
+                 *               }
+                 *             ]
+                 *           }
+                 *         }
+                 *       ],
+                 *       "bands": [
+                 *         {
+                 *           "name": "Warm",
+                 *           "minimum": 10
+                 *         },
+                 *         {
+                 *           "name": "Hot",
+                 *           "minimum": 40
+                 *         }
+                 *       ],
+                 *       "leadId": "0b9f6d0e-6f0a-4c51-9d0a-0d2f3f1f9a11"
+                 *     }
+                 */
+                "application/json": components["schemas"]["TestScoringModelInput"];
+            };
+        };
+        responses: {
+            /** @description The lead's score under these rules. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadScoreResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

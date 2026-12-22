@@ -1,5 +1,6 @@
 import { leadStatuses } from "@folio/contracts/leads";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { ScoreReason } from "./scoring-types.js";
 import { AppliedView, customFieldsView, customFieldsWrite, tagIdsView, tagIdsWrite } from "../customization/public.js";
 
 // Swagger mirrors of docs/openapi/modules/leads/schemas.yaml for the migration bridge (pnpm api:check).
@@ -36,6 +37,9 @@ export class Lead {
   @ApiProperty(nullableUuid) convertedContactId!: string | null;
   @ApiProperty(nullableUuid) convertedCompanyId!: string | null;
   @ApiProperty(nullableUuid) convertedDealId!: string | null;
+  @ApiProperty({ type: "integer", minimum: -1000, maximum: 1000, nullable: true }) score!: number | null;
+  @ApiProperty({ type: String, maxLength: 30, nullable: true }) scoreBand!: string | null;
+  @ApiProperty({ type: [ScoreReason], maxItems: 50 }) scoreBreakdown!: ScoreReason[];
   @ApiProperty(nullableInstant) archivedAt!: string | null;
   @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
   @ApiProperty(instant) createdAt!: string;
