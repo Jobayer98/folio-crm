@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { integrationConnections as connections } from "@folio/database/schema/integrations";
 import { and, eq, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { connectionAttention } from "./events.js";
 import { Database, type Transaction } from "../platform/public.js";
 
 /** Failures in a row that move a connection to `ERROR` (D119). */
@@ -72,7 +73,8 @@ export class ConnectionHealth {
     return this.database.run({ workspaceId }, (tx) => this.failed(tx, workspaceId, connectionId, code));
   }
 
-  private changed(tx: Transaction, workspaceId: string, connectionId: string, status: "ACTIVE" | "ERROR", reason: string | null) {
+  private async changed(tx: Transaction, workspaceId: string, connectionId: string, status: "ACTIVE" | "ERROR", reason: string | null) {
+    if (status === "ERROR") await connectionAttention(tx, { connectionId, status });
     return append(tx, { type: "SYSTEM", workspaceId }, {
       action: "integration.status-changed",
       entityType: "integration",

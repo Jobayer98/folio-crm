@@ -22,6 +22,7 @@ import {
 import { leads } from "@folio/database/schema/leads";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { leadAssigned } from "./events.js";
 import { assertReusable, createForConversion, hintPhone } from "../customers/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
 import { SavedViews, assertOption, assertTags, customFieldSet, readCustomValues, writeCustomValues, withView } from "../customization/public.js";
@@ -411,6 +412,7 @@ export class Leads {
     if (newTags.length) changes.tagIds = newTags;
     if (importJobId) changes.importJobId = importJobId;
     await append(tx, member(caller), { action: "lead.created", entityType: "lead", entityId: created.id, changes });
+    await leadAssigned(tx, { leadId: created.id, from: null, to: created.ownerMembershipId, jobId: importJobId ?? null, actorMembershipId: caller.membershipId });
     return created;
   }
 
@@ -501,6 +503,7 @@ export class Leads {
         entityId: current.id,
         changes: { ownerMembershipId: { old: current.ownerMembershipId, new: owner } },
       });
+      await leadAssigned(tx, { leadId: current.id, from: current.ownerMembershipId, to: owner, actorMembershipId: caller.membershipId });
       return updated;
     });
     return { data: (await this.views(actor, [row]))[0] };

@@ -17,6 +17,7 @@ import type { CustomValues } from "@folio/contracts/custom-values";
 import { dealContacts, dealHistory, deals, pipelineStages, pipelines } from "@folio/database/schema/sales";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
+import { dealAssigned } from "./events.js";
 import { assertVisible, summaries, type CustomerSummary } from "../customers/public.js";
 import { SavedViews, assertTags, customFieldSet, readCustomValues, writeCustomValues, withView } from "../customization/public.js";
 import {
@@ -478,6 +479,7 @@ export class Deals {
           entityId: current.id,
           changes: { ownerMembershipId: { old: current.ownerMembershipId, new: updated.ownerMembershipId } },
         });
+        await dealAssigned(tx, { dealId: current.id, from: current.ownerMembershipId, to: updated.ownerMembershipId, actorMembershipId: caller.membershipId });
       }
       return this.load(tx, caller, [updated]);
     });
@@ -1468,6 +1470,7 @@ export async function createDealIn(
       ...(newTags.length ? { tagIds: newTags } : {}),
     },
   });
+  await dealAssigned(tx, { dealId: created.id, from: null, to: created.ownerMembershipId, actorMembershipId: caller.membershipId });
   return created;
 }
 

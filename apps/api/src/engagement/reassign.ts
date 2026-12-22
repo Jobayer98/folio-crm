@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { tasks } from "@folio/database/schema/engagement";
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
+import { taskAssigned } from "./events.js";
 import { Participants, apiError, type Transaction } from "../platform/public.js";
 import { ReassignParticipants, can, memberActor, memberScope, type ActorContext } from "../tenancy/public.js";
 import { cancelScheduled } from "./reminders.js";
@@ -71,6 +72,7 @@ async function reassign(
       changes: { assigneeMembershipId: { old: move.from, new: move.to }, reassignmentJobId: move.jobId },
     });
     await cancelScheduled(tx, auditActor, id, "reassigned");
+    await taskAssigned(tx, { taskId: id, from: move.from, to: move.to, jobId: move.jobId, actorMembershipId: actor.membershipId });
   }
   return { moved: moved.length, skipped: candidates.length - moved.length, next: candidates.length < limit ? null : (candidates.at(-1)?.id ?? null) };
 }

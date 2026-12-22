@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { deals } from "@folio/database/schema/sales";
 import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { dealAssigned } from "./events.js";
 import { Participants, apiError, type Transaction } from "../platform/public.js";
 import { ReassignParticipants, assertActiveMember, can, memberScope, recordShareEnded, type ActorContext } from "../tenancy/public.js";
 
@@ -63,6 +64,7 @@ async function reassign(
       entityId: id,
       changes: { ownerMembershipId: { old: move.from, new: move.to }, reassignmentJobId: move.jobId },
     });
+    await dealAssigned(tx, { dealId: id, from: move.from, to: move.to, jobId: move.jobId, actorMembershipId: actor.membershipId });
   }
   return { moved: moved.length, skipped: candidates.length - moved.length, next: candidates.length < limit ? null : (candidates.at(-1)?.id ?? null) };
 }

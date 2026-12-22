@@ -3,6 +3,7 @@ import { maxReminders, type CreateTaskInput, type ListTasksQuery, type TaskPrior
 import { reminders, tasks } from "@folio/database/schema/engagement";
 import { and, asc, eq, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
+import { taskAssigned } from "./events.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, isAdministrator, memberActor, memberScope, resolveActor, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
@@ -237,6 +238,7 @@ export class Tasks {
       };
       if (created.description !== null) changes.description = { changed: true };
       await append(tx, member(caller), { action: "task.created", entityType: "task", entityId: created.id, changes });
+      await taskAssigned(tx, { taskId: created.id, from: null, to: created.assigneeMembershipId, actorMembershipId: caller.membershipId });
       for (const remindAt of input.reminders ?? []) this.delivery.plan(await scheduleReminder(tx, member(caller), created.id, remindAt));
       return { row: created, around: await this.surroundings(tx, caller, [created]) };
     });
@@ -286,6 +288,7 @@ export class Tasks {
           entityId: current.id,
           changes: { assigneeMembershipId: { old: current.assigneeMembershipId, new: reassignTo } },
         });
+        await taskAssigned(tx, { taskId: current.id, from: current.assigneeMembershipId, to: reassignTo, actorMembershipId: caller.membershipId });
         await cancelScheduled(tx, member(caller), current.id, "reassigned");
       }
       return { row: updated, around: await this.surroundings(tx, caller, [updated]) };

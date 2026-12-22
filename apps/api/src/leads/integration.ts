@@ -3,6 +3,7 @@ import { createLeadInput } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { leadAssigned } from "./events.js";
 import { isActiveOption } from "../customization/public.js";
 import { WorkRefused, type Transaction } from "../platform/public.js";
 import { isActiveMember, principalCan, workspaceSettings, type DelegatedPrincipal } from "../tenancy/public.js";
@@ -104,6 +105,7 @@ export async function createFromIntegration(
     entityId: created.id,
     changes,
   });
+  await leadAssigned(tx, { leadId: created.id, from: null, to: ownerMembershipId, actorMembershipId: null, actor: { kind: "INTEGRATION", id: principal.id } });
   return created.id;
 }
 

@@ -3,6 +3,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { integrationConnections as connections, integrationCredentials as credentialRows } from "@folio/database/schema/integrations";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { connectionAttention } from "./events.js";
 import { Database, RedisConnection, apiError } from "../platform/public.js";
 import { Credentials } from "./credentials.js";
 import { GrantRefused } from "./ports.js";
@@ -126,6 +127,7 @@ export class AccessTokens {
           entityId: row.id,
           changes: { status: "NEEDS_REAUTH", reason: "REFRESH_REFUSED" },
         });
+        await connectionAttention(tx, { connectionId: row.id, status: "NEEDS_REAUTH" });
       }
     });
   }

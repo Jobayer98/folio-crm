@@ -1,6 +1,7 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { tasks } from "@folio/database/schema/engagement";
 import { append } from "../audit/public.js";
+import { taskAssigned } from "./events.js";
 import { EventHandlers, WorkRefused, type StoredEvent, type Transaction } from "../platform/public.js";
 import { dealWonEvent, wonDeal, type DealWonPayloadV1 } from "../sales/public.js";
 import { memberActor } from "../tenancy/public.js";
@@ -62,6 +63,7 @@ export class OnboardingTasks implements OnModuleInit {
         source: "ONBOARDING",
       },
     });
+    await taskAssigned(tx, { taskId: created.id, from: null, to: created.assigneeMembershipId, actorMembershipId: null });
   }
 }
 

@@ -14,3 +14,4 @@ export { ConnectionHealth } from "./health.js";
 export { SyncRuns, type SyncRunEnd, type SyncRunKind, type SyncRunRequester } from "./sync-runs.js";
 // Acquisition checks the connection a capture source belongs to.
 export { connectionSummary } from "./connections.js";
+export { connectionAttentionEvent, type ConnectionAttentionPayloadV1 } from "./events.js";
