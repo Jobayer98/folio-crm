@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -190,5 +191,58 @@ export const invitations = pgTable(
     check("invitations_status", sql`${t.status} in ('PENDING', 'ACCEPTED', 'REVOKED')`),
     check("invitations_token_hash_format", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
     check("invitations_accepted", sql`(${t.status} = 'ACCEPTED') = (${t.acceptedMembershipId} is not null)`),
+  ],
+);
+
+export const reassignEntities = ["LEAD", "CONTACT", "COMPANY", "DEAL", "TASK"] as const;
+/** BR-TEN-032. */
+export const reassignmentStatuses = ["QUEUED", "RUNNING", "COMPLETED", "CANCELLED", "FAILED"] as const;
+const quoted = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
+
+/** Counts per entity, such as `{LEAD: 23, TASK: 4}`. */
+export type ReassignCounts = Partial<Record<(typeof reassignEntities)[number], number>>;
+
+/**
+ * A bulk reassignment of one member's records to another (BR-TEN-031 to BR-TEN-033). `cursors` holds, per entity, the
+ * last record moved or `"done"`, written in the same unit of work as the batch, so a resume never moves a record twice.
+ */
+export const reassignmentJobs = pgTable(
+  "reassignment_jobs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    sourceMembershipId: uuid("source_membership_id").notNull(),
+    targetMembershipId: uuid("target_membership_id").notNull(),
+    entities: text("entities").array().notNull(),
+    openOnly: boolean("open_only").notNull(),
+    status: text("status", { enum: reassignmentStatuses }).notNull().default("QUEUED"),
+    cursors: jsonb("cursors").$type<Partial<Record<string, string>>>().notNull().default(sql`'{}'::jsonb`),
+    previewCounts: jsonb("preview_counts").$type<ReassignCounts>().notNull(),
+    movedCounts: jsonb("moved_counts").$type<ReassignCounts>().notNull().default(sql`'{}'::jsonb`),
+    skippedCounts: jsonb("skipped_counts").$type<ReassignCounts>().notNull().default(sql`'{}'::jsonb`),
+    failureCode: text("failure_code"),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    version: integer("version").notNull().default(1),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+    finishedAt: instant("finished_at"),
+  },
+  (t) => [
+    unique("reassignment_jobs_tenant_key").on(t.workspaceId, t.id),
+    index("reassignment_jobs_recent").on(t.workspaceId, t.createdAt),
+    // BR-TEN-032: one job at a time per source member.
+    uniqueIndex("reassignment_jobs_one_running")
+      .on(t.workspaceId, t.sourceMembershipId)
+      .where(sql`${t.status} in ('QUEUED', 'RUNNING')`),
+    foreignKey({ name: "reassignment_jobs_source_fk", columns: [t.workspaceId, t.sourceMembershipId], foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id] }).onDelete("restrict"),
+    foreignKey({ name: "reassignment_jobs_target_fk", columns: [t.workspaceId, t.targetMembershipId], foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id] }).onDelete("restrict"),
+    foreignKey({ name: "reassignment_jobs_creator_fk", columns: [t.workspaceId, t.createdByMembershipId], foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id] }).onDelete("restrict"),
+    check("reassignment_jobs_status", sql`${t.status} in (${quoted(reassignmentStatuses)})`),
+    check("reassignment_jobs_entities", sql`cardinality(${t.entities}) between 1 and 5 and ${t.entities} <@ array[${quoted(reassignEntities)}]::text[]`),
+    check("reassignment_jobs_people", sql`${t.sourceMembershipId} <> ${t.targetMembershipId}`),
+    check("reassignment_jobs_failure", sql`(${t.status} = 'FAILED') = (${t.failureCode} is not null)`),
+    check("reassignment_jobs_version", sql`${t.version} >= 1`),
   ],
 );
