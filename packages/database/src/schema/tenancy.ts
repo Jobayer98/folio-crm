@@ -26,8 +26,11 @@ const auditTimes = () => ({
   updatedAt: instant("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
 });
 
-export const workspaceRoles = ["OWNER", "ADMIN", "MANAGER", "REP"] as const;
+/** The four built-in roles, then `CUSTOM`: a member holding a workspace-defined role (BR-TEN-035). */
+export const workspaceRoles = ["OWNER", "ADMIN", "MANAGER", "REP", "CUSTOM"] as const;
 export type WorkspaceRole = (typeof workspaceRoles)[number];
+export const grantScopes = ["OWN", "TEAM", "DEPARTMENT", "ALL"] as const;
+export type GrantScope = (typeof grantScopes)[number];
 
 export const workspaces = pgTable(
   "workspaces",
@@ -79,6 +82,8 @@ export const workspaceMemberships = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
     role: text("role").$type<WorkspaceRole>().notNull(),
+    /** Set exactly when `role` is `CUSTOM`. */
+    customRoleId: uuid("custom_role_id"),
     status: text("status").$type<"ACTIVE" | "DEACTIVATED">().notNull().default("ACTIVE"),
     deactivatedAt: instant("deactivated_at"),
     version: integer("version").notNull().default(1),
@@ -88,13 +93,73 @@ export const workspaceMemberships = pgTable(
     unique("workspace_memberships_one_per_user").on(t.workspaceId, t.userId),
     unique("workspace_memberships_tenant_key").on(t.workspaceId, t.id),
     index("workspace_memberships_active_user").on(t.userId).where(sql`${t.status} = 'ACTIVE'`),
-    check("workspace_memberships_role", sql`${t.role} in ('OWNER', 'ADMIN', 'MANAGER', 'REP')`),
+    check("workspace_memberships_role", sql`${t.role} in ('OWNER', 'ADMIN', 'MANAGER', 'REP', 'CUSTOM')`),
+    check("workspace_memberships_custom_role", sql`(${t.role} = 'CUSTOM') = (${t.customRoleId} is not null)`),
+    // A role in use cannot be deleted (BR-TEN-036).
+    foreignKey({
+      name: "workspace_memberships_custom_role_fk",
+      columns: [t.workspaceId, t.customRoleId],
+      foreignColumns: [customRoles.workspaceId, customRoles.id],
+    }).onDelete("restrict"),
+    index("workspace_memberships_custom_role").on(t.workspaceId, t.customRoleId),
     check("workspace_memberships_status", sql`${t.status} in ('ACTIVE', 'DEACTIVATED')`),
     check(
       "workspace_memberships_deactivation",
       sql`(${t.status} = 'DEACTIVATED') = (${t.deactivatedAt} is not null)`,
     ),
     check("workspace_memberships_version", sql`${t.version} >= 1`),
+  ],
+);
+
+/**
+ * Workspace-defined roles (BR-TEN-035). Names are unique ignoring case and never a built-in role's name. Grants live in
+ * `custom_role_grants`; a role held by a member cannot be deleted.
+ */
+export const customRoles = pgTable(
+  "custom_roles",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    // No foreign key: memberships already reference this table, and the audit log records who created the role.
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    version: integer("version").notNull().default(1),
+    ...auditTimes(),
+  },
+  (t) => [
+    unique("custom_roles_tenant_key").on(t.workspaceId, t.id),
+    uniqueIndex("custom_roles_name_unique").on(t.workspaceId, sql`lower(${t.name})`),
+    check(
+      "custom_roles_name_bounds",
+      sql`char_length(${t.name}) between 1 and 40 and ${t.name} !~ '^[[:space:]]|[[:space:]]$' and ${t.name} !~ '[[:cntrl:]]'
+        and lower(${t.name}) not in ('owner', 'admin', 'manager', 'rep')`,
+    ),
+    check("custom_roles_description_bounds", sql`char_length(${t.description}) <= 200 and ${t.description} !~ '[[:cntrl:]]'`),
+    check("custom_roles_version", sql`${t.version} >= 1`),
+  ],
+);
+
+/** One row per permission a custom role grants; `scope` is set exactly for record permissions (BR-TEN-035). */
+export const customRoleGrants = pgTable(
+  "custom_role_grants",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    roleId: uuid("role_id").notNull(),
+    permission: text("permission").notNull(),
+    scope: text("scope").$type<GrantScope>(),
+  },
+  (t) => [
+    primaryKey({ name: "custom_role_grants_pk", columns: [t.workspaceId, t.roleId, t.permission] }),
+    foreignKey({
+      name: "custom_role_grants_role_fk",
+      columns: [t.workspaceId, t.roleId],
+      foreignColumns: [customRoles.workspaceId, customRoles.id],
+    }).onDelete("cascade"),
+    check("custom_role_grants_scope", sql`${t.scope} in ('OWN', 'TEAM', 'DEPARTMENT', 'ALL')`),
+    check("custom_role_grants_permission", sql`${t.permission} ~ '^[a-z]+([.][a-z]+)+$'`),
   ],
 );
 
