@@ -11,6 +11,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
+import { ImportButton } from "../data-transfer/public";
 import { PageHeader } from "../../components/shared/page-header";
 import { Pagination } from "../../components/shared/pagination";
 import { Toast } from "../../components/shared/toast";
@@ -220,12 +221,15 @@ export function ContactsList() {
       <PageHeader
         title="Contacts"
         actions={
-          canCreate && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus aria-hidden="true" />
-              New contact
-            </Button>
-          )
+          <>
+            <ImportButton workspaceId={workspaceId} entity="CONTACT" permissions={me?.permissions} />
+            {canCreate && (
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                <Plus aria-hidden="true" />
+                New contact
+              </Button>
+            )}
+          </>
         }
       />
 

@@ -91,7 +91,8 @@ async function attempt(path: string, { method = "GET", body, idempotencyKey, sig
     const csrf = await fetch("/api/v1/auth/csrf", { cache: "no-store", credentials: "same-origin", signal });
     if (!csrf.ok) throw new ApiFailure(csrf.status, "UNAVAILABLE");
     const proof: Schema["CsrfResponse"] = await csrf.json();
-    headers["Content-Type"] = "application/json";
+    // An upload's multipart Content-Type, with its boundary, comes from fetch itself.
+    if (!(body instanceof FormData)) headers["Content-Type"] = "application/json";
     headers["X-CSRF-Token"] = proof.data.token;
     if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   }
@@ -101,7 +102,7 @@ async function attempt(path: string, { method = "GET", body, idempotencyKey, sig
     cache: "no-store",
     credentials: "same-origin",
     signal,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
   });
 }
 

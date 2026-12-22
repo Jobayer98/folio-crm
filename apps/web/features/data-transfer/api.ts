@@ -1,0 +1,23 @@
+import { request, type Schema } from "../tenancy/public";
+
+export type ImportJob = Schema["ImportJobView"];
+export type ImportEntity = ImportJob["entity"];
+export type ImportColumn = Schema["ImportColumnMapping"];
+export type SaveImportMappingBody = Schema["SaveImportMappingInput"];
+
+const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/imports`;
+
+export const dataTransferApi = {
+  createImport: (workspaceId: string, entity: ImportEntity, file: File, idempotencyKey: string) => {
+    const body = new FormData();
+    body.set("entity", entity);
+    body.set("file", file, file.name);
+    return request<Schema["ImportJobResponse"]>(base(workspaceId), { method: "POST", body, idempotencyKey }).then((r) => r.data);
+  },
+  getImport: (workspaceId: string, jobId: string, signal?: AbortSignal) =>
+    request<Schema["ImportJobResponse"]>(`${base(workspaceId)}/${jobId}`, { signal }).then((r) => r.data),
+  saveMapping: (workspaceId: string, jobId: string, body: SaveImportMappingBody) =>
+    request<Schema["ImportJobResponse"]>(`${base(workspaceId)}/${jobId}/mapping`, { method: "PUT", body }).then((r) => r.data),
+  cancelImport: (workspaceId: string, jobId: string, expectedVersion: number) =>
+    request<Schema["ImportJobResponse"]>(`${base(workspaceId)}/${jobId}/cancel`, { method: "POST", body: { expectedVersion } }).then((r) => r.data),
+};

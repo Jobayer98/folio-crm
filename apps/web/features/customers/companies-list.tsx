@@ -11,6 +11,7 @@ import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Pagination } from "../../components/shared/pagination";
+import { ImportButton } from "../data-transfer/public";
 import { PageHeader } from "../../components/shared/page-header";
 import { Toast } from "../../components/shared/toast";
 import { OwnerName } from "../../components/shared/person";
@@ -201,12 +202,15 @@ export function CompaniesList() {
       <PageHeader
         title="Companies"
         actions={
-          canCreate && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus aria-hidden="true" />
-              New company
-            </Button>
-          )
+          <>
+            <ImportButton workspaceId={workspaceId} entity="COMPANY" permissions={me?.permissions} />
+            {canCreate && (
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                <Plus aria-hidden="true" />
+                New company
+              </Button>
+            )}
+          </>
         }
       />
 

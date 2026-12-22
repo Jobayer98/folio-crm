@@ -11,6 +11,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
+import { ImportButton } from "../data-transfer/public";
 import { PageHeader } from "../../components/shared/page-header";
 import { Pagination } from "../../components/shared/pagination";
 import { SelectField } from "../../components/shared/select-field";
@@ -210,12 +211,15 @@ export function LeadsList() {
       <PageHeader
         title="Leads"
         actions={
-          canCreate && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus aria-hidden="true" />
-              New lead
-            </Button>
-          )
+          <>
+            <ImportButton workspaceId={workspaceId} entity="LEAD" permissions={me?.permissions} />
+            {canCreate && (
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                <Plus aria-hidden="true" />
+                New lead
+              </Button>
+            )}
+          </>
         }
       />
 
