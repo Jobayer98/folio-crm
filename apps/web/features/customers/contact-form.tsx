@@ -16,7 +16,7 @@ import { SelectField } from "../../components/shared/select-field";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { afterGesture } from "../../lib/after-gesture";
-import { CustomFieldInputs, useCustomFieldDraft, usePickList } from "../customization/public";
+import { CustomFieldInputs, TagPicker, useCustomFieldDraft, usePickList, useTagDraft } from "../customization/public";
 import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
 import { contactsApi, type Contact, type CreateContactBody, type UpdateContactBody } from "./api";
 import { CompanyPicker } from "./company-picker";
@@ -124,6 +124,7 @@ export function ContactFormDialog({
     formState: { errors, dirtyFields },
   } = useForm<Values>({ defaultValues: fromContact(contact, defaultRegion, company) });
   const custom = useCustomFieldDraft(workspaceId, "CONTACT", contact?.customFields, "contact");
+  const tags = useTagDraft(contact?.tagIds);
   // Possible duplicates by email or phone, checked while the dialog is open; the edited contact is excluded.
   const [hintEmail, hintPhone, hintRegion] = useWatch({ control, name: ["email", "phone", "phoneRegion"] });
   const hintInput = open ? personHintInput(hintEmail, hintPhone, hintRegion, contact?.id) : null;
@@ -145,10 +146,11 @@ export function ContactFormDialog({
     shown.current = { contact, company };
     reset(fromContact(contact, defaultRegion, company));
     custom.reset();
+    tags.reset();
     setCompanyName(initialCompanyName);
     setFailure(null);
     setMethodError(undefined);
-  }, [open, contact, defaultRegion, company, reset, initialCompanyName, getFieldState, setValue, custom.reset]);
+  }, [open, contact, defaultRegion, company, reset, initialCompanyName, getFieldState, setValue, custom.reset, tags.reset]);
 
   const save = useContactCommand(
     workspaceId,
@@ -187,6 +189,7 @@ export function ContactFormDialog({
     // The fields both bodies share; an emptied optional field is sent as null when editing, omitted when creating.
     const changes: Omit<UpdateContactBody, "expectedVersion"> = {};
     if (extra.customFields) changes.customFields = extra.customFields;
+    Object.assign(changes, tags.body(contact ? "update" : "create"));
     if (!contact || dirtyFields.lastName) changes.lastName = values.lastName;
     for (const field of ["firstName", "email", "jobTitle"] as const) {
       if (contact && !dirtyFields[field]) continue;
@@ -247,6 +250,7 @@ export function ContactFormDialog({
             if (field) fail(field, message, false);
           }
           custom.showServerErrors(error.details);
+          tags.showServerErrors(error.details);
         }
       },
     });
@@ -268,7 +272,7 @@ export function ContactFormDialog({
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent
         title={editing ? "Edit contact" : "New contact"}
-        unsaved={Object.keys(dirtyFields).length > 0 || custom.dirty}
+        unsaved={Object.keys(dirtyFields).length > 0 || custom.dirty || tags.dirty}
         description="Fields marked * are required."
         className="w-[min(40rem,calc(100vw-2rem))] max-md:inset-0 max-md:h-svh max-md:max-h-none max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none"
       >
@@ -411,6 +415,7 @@ export function ContactFormDialog({
                   )}
                 />
               ))}
+            <TagPicker workspaceId={workspaceId} idPrefix="contact" draft={tags} />
             <CustomFieldInputs draft={custom} />
           </fieldset>
           <DialogFooter>

@@ -18,6 +18,19 @@ export function useCustomFields(workspaceId: string, entity: CustomFieldEntity) 
   });
 }
 
+/**
+ * The workspace's tags, archived ones too: records keep archived tags and show their names. Record counts come only
+ * to members who manage tags.
+ */
+export function useTags(workspaceId: string) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...scope(identity.id, workspaceId), "tags"],
+    queryFn: ({ signal }) => customizationApi.tags(workspaceId, signal),
+    staleTime: 60_000,
+  });
+}
+
 /** Every pick list with archived options too: forms need the labels of archived values records still hold. */
 export function useOptionSets(workspaceId: string) {
   const { identity } = useSession();

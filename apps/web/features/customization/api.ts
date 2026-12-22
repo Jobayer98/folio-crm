@@ -8,7 +8,10 @@ export type CustomFieldEntity = CustomField["entity"];
 export type CustomFieldType = CustomField["type"];
 export type CreateCustomFieldBody = Schema["CreateCustomFieldInput"];
 export type UpdateCustomFieldBody = Schema["UpdateCustomFieldInput"];
+export type Tag = Schema["TagView"];
+export type TagColor = Tag["color"];
 
+const tagsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/tags`;
 const fieldsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/custom-fields`;
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/option-sets`;
@@ -40,4 +43,13 @@ export const customizationApi = {
     request<Schema["CustomFieldResponse"]>(`${fieldsBase(workspaceId)}/${field.id}/${action}`, { method: "POST", body: { expectedVersion: field.version } }).then(
       (r) => r.data,
     ),
+
+  tags: (workspaceId: string, signal?: AbortSignal) =>
+    request<Schema["TagListResponse"]>(`${tagsBase(workspaceId)}?includeArchived=true`, { signal }).then((r) => r.data),
+  createTag: (workspaceId: string, body: Schema["CreateTagInput"]) =>
+    request<Schema["TagResponse"]>(tagsBase(workspaceId), { method: "POST", body }).then((r) => r.data),
+  updateTag: (workspaceId: string, tagId: string, body: Schema["UpdateTagInput"]) =>
+    request<Schema["TagResponse"]>(`${tagsBase(workspaceId)}/${tagId}`, { method: "PATCH", body }).then((r) => r.data),
+  archiveTag: (workspaceId: string, tag: Tag) =>
+    request<Schema["TagResponse"]>(`${tagsBase(workspaceId)}/${tag.id}/archive`, { method: "POST", body: { expectedVersion: tag.version } }).then((r) => r.data),
 };

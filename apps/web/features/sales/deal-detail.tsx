@@ -22,7 +22,7 @@ import { useRecordTitle } from "../../lib/title";
 import { setUrl } from "../../lib/url";
 import { cn } from "../../lib/cn";
 import { ContactPicker, ReassignDialog } from "../customers/public";
-import { ArchivedCustomFieldFacts, CustomFieldFacts } from "../customization/public";
+import { ArchivedCustomFieldFacts, CustomFieldFacts, TagFacts } from "../customization/public";
 import { ApiFailure, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import { dealsApi, type Deal, type DealContact, type DealHistoryEntry } from "./api";
@@ -243,6 +243,7 @@ export function DealDetail() {
                         ))}
                     </Fact>
                     <Fact label="Expected close date">{data.expectedCloseDate && formatDay(data.expectedCloseDate)}</Fact>
+                    <TagFacts workspaceId={workspaceId} tagIds={data.tagIds} />
                     <CustomFieldFacts workspaceId={workspaceId} entity="DEAL" values={data.customFields} />
                     <Fact label="Owner">{owner}</Fact>
                     {data.closedAt && <Fact label="Closed">{dateFormat.format(new Date(data.closedAt))}</Fact>}

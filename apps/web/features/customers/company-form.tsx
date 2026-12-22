@@ -10,7 +10,7 @@ import { FormField } from "../../components/shared/form-field";
 import { SelectField } from "../../components/shared/select-field";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
-import { CustomFieldInputs, useCustomFieldDraft, usePickList } from "../customization/public";
+import { CustomFieldInputs, TagPicker, useCustomFieldDraft, usePickList, useTagDraft } from "../customization/public";
 import { ApiFailure, failureMessage, useWorkspaceSettings } from "../tenancy/public";
 import { companiesApi, type Company, type CreateCompanyBody, type UpdateCompanyBody } from "./api";
 import { CompanyHints, companyHintInput } from "./duplicate-hints";
@@ -92,6 +92,7 @@ export function CompanyFormDialog({
     formState: { errors, dirtyFields },
   } = useForm<Values>({ defaultValues: fromCompany(company, defaultRegion) });
   const custom = useCustomFieldDraft(workspaceId, "COMPANY", company?.customFields, "company");
+  const tags = useTagDraft(company?.tagIds);
 
   // Opening, or another version of the company, starts clean. The workspace's default region can arrive after the
   // dialog opened: it then fills in an untouched region only, so nothing typed or reported is lost.
@@ -110,8 +111,9 @@ export function CompanyFormDialog({
     shown.current = company;
     reset(fromCompany(company, defaultRegion));
     custom.reset();
+    tags.reset();
     setFailure(null);
-  }, [open, company, defaultRegion, reset, getFieldState, setValue, custom.reset]);
+  }, [open, company, defaultRegion, reset, getFieldState, setValue, custom.reset, tags.reset]);
 
   const save = useCompanyCommand(
     workspaceId,
@@ -146,6 +148,7 @@ export function CompanyFormDialog({
     // The fields both bodies share; an emptied optional field is sent as null when editing, omitted when creating.
     const changes: Omit<UpdateCompanyBody, "expectedVersion"> = {};
     if (extra.customFields) changes.customFields = extra.customFields;
+    Object.assign(changes, tags.body(company ? "update" : "create"));
     if (!company || dirtyFields.name) changes.name = values.name;
     for (const field of ["domain", "website", "industry", "address"] as const) {
       if (company && !dirtyFields[field]) continue;
@@ -200,6 +203,7 @@ export function CompanyFormDialog({
             if (known) fail(known, message, false);
           }
           custom.showServerErrors(error.details);
+          tags.showServerErrors(error.details);
         }
       },
     });
@@ -219,7 +223,7 @@ export function CompanyFormDialog({
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent
         title={editing ? "Edit company" : "New company"}
-        unsaved={Object.keys(dirtyFields).length > 0 || custom.dirty}
+        unsaved={Object.keys(dirtyFields).length > 0 || custom.dirty || tags.dirty}
         description="Fields marked * are required."
         className="w-[min(40rem,calc(100vw-2rem))] max-md:inset-0 max-md:h-svh max-md:max-h-none max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none"
       >
@@ -360,6 +364,7 @@ export function CompanyFormDialog({
                   )}
                 />
               ))}
+            <TagPicker workspaceId={workspaceId} idPrefix="company" draft={tags} />
             <CustomFieldInputs draft={custom} />
           </fieldset>
           <DialogFooter>

@@ -27,6 +27,18 @@
   --warning-tint: #fbefd9;
   --danger: #a1232e;
   --danger-tint: #fbe8e9;
+  /*
+   * Tag colours: a decorative dot beside the tag's name, which stays ink. Six reuse the status tones; purple and pink
+   * are tags' own. Each dot is at least 3:1 on surface.
+   */
+  --tag-gray: var(--ink-subtle);
+  --tag-blue: var(--action);
+  --tag-teal: var(--info);
+  --tag-green: var(--success);
+  --tag-amber: var(--warning);
+  --tag-red: var(--danger);
+  --tag-purple: #6b3fb8;
+  --tag-pink: #a3246f;
   --scrim: rgb(28 29 34 / 0.42);
   /* Sign-in pages: the accent at its deepest, with its own text tones (7.4:1 for the secondary one). */
   --brand-panel: #163893;

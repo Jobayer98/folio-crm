@@ -19,7 +19,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { afterGesture } from "../../lib/after-gesture";
 import { CompanyPicker, ContactPicker, useOwnerOptions } from "../customers/public";
-import { CustomFieldInputs, useCustomFieldDraft } from "../customization/public";
+import { CustomFieldInputs, TagPicker, useCustomFieldDraft, useTagDraft } from "../customization/public";
 import { ApiFailure, useWorkspaceSettings } from "../tenancy/public";
 import { dealsApi, type CreateDealBody, type Deal, type Pipeline, type UpdateDealBody } from "./api";
 import { dealFailure } from "./labels";
@@ -117,6 +117,7 @@ export function DealFormDialog({
     formState: { errors, dirtyFields },
   } = useForm<Values>({ defaultValues: initial });
   const custom = useCustomFieldDraft(workspaceId, "DEAL", deal?.customFields, "deal");
+  const tags = useTagDraft(deal?.tagIds);
   const pipelineId = useWatch({ control, name: "pipelineId" });
   const stages = openStages(pipelines.find((p) => p.id === pipelineId));
 
@@ -137,10 +138,11 @@ export function DealFormDialog({
     setCompanyName(deal?.company && !deal.company.restricted ? (deal.company.name ?? undefined) : undefined);
     if (!fresh) return;
     custom.reset();
+    tags.reset();
     setFailure(null);
     setContacts([]);
     setContactsError(undefined);
-  }, [open, initial, deal, reset, custom.reset]);
+  }, [open, initial, deal, reset, custom.reset, tags.reset]);
 
   const save = useDealCommand(
     workspaceId,
@@ -175,6 +177,7 @@ export function DealFormDialog({
             ...(dirtyFields.companyId && { companyId: values.companyId || null }),
             ...(dirtyFields.expectedCloseDate && { expectedCloseDate: values.expectedCloseDate || null }),
             ...(extra.customFields && { customFields: extra.customFields }),
+            ...tags.body("update"),
           },
         } as const)
       : ({
@@ -188,6 +191,7 @@ export function DealFormDialog({
             ...(contacts.length > 0 && { contacts: contacts.map(({ contactId, isPrimary }) => ({ contactId, isPrimary })) }),
             ...(values.expectedCloseDate && { expectedCloseDate: values.expectedCloseDate }),
             ...(extra.customFields && { customFields: extra.customFields }),
+            ...tags.body("create"),
             ...(owners.me?.role !== "REP" && values.owner !== SELF
               ? { ownerMembershipId: values.owner === UNASSIGNED ? null : values.owner }
               : {}),
@@ -219,6 +223,7 @@ export function DealFormDialog({
           else if (field) fail(field, message, false);
         }
         custom.showServerErrors(error.details);
+        tags.showServerErrors(error.details);
         if (["STAGE_NOT_OPEN", "STAGE_ARCHIVED", "STAGE_NOT_IN_PIPELINE"].includes(error.code)) fail("stageId", dealFailure(error)?.message ?? "", false);
         if (error.code === "COMPANY_ARCHIVED") fail("companyId", dealFailure(error)?.message ?? "", false);
         if (error.code === "CONTACT_ARCHIVED") setContactsError(dealFailure(error)?.message);
@@ -242,7 +247,7 @@ export function DealFormDialog({
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent
         title={editing ? "Edit deal" : "New deal"}
-        unsaved={Object.keys(dirtyFields).length > 0 || contacts.length > 0 || custom.dirty}
+        unsaved={Object.keys(dirtyFields).length > 0 || contacts.length > 0 || custom.dirty || tags.dirty}
         description="Fields marked * are required."
         className="w-[min(40rem,calc(100vw-2rem))] max-md:inset-0 max-md:h-svh max-md:max-h-none max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none"
       >
@@ -405,6 +410,7 @@ export function DealFormDialog({
                   )}
                 />
               ))}
+            <TagPicker workspaceId={workspaceId} idPrefix="deal" draft={tags} />
             <CustomFieldInputs draft={custom} />
           </fieldset>
           <DialogFooter>

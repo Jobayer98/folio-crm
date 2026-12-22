@@ -51,8 +51,11 @@ interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  /** Sub-pages of a section, shown as tabs inside it and as the breadcrumb's last step. */
-  pages?: ReadonlyArray<{ href: string; label: string; permission?: string; record?: string }>;
+  /**
+   * Sub-pages of a section, shown as tabs inside it and as the breadcrumb's last step. A page shows when the member
+   * holds its permission, or any one of a list.
+   */
+  pages?: ReadonlyArray<{ href: string; label: string; permission?: string | readonly string[]; record?: string }>;
   /** Permission from the role matrix that the item needs; the server enforces it regardless. */
   permission?: string;
   /** What one record of the section is called, for the breadcrumb on its detail page ("Contact"). */
@@ -107,7 +110,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/members", label: "Members" },
           { href: "/teams", label: "Teams" },
           { href: "/pipelines", label: "Pipelines" },
-          { href: "/customization", label: "Customization", permission: "customization.manage" },
+          { href: "/customization", label: "Customization", permission: ["customization.manage", "tags.manage"] },
           { href: "/integrations", label: "Integrations", permission: "integrations.read", record: "Connection" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
           { href: "/erase", label: "Erase workspace", permission: "workspace.erase" },

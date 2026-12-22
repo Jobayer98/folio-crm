@@ -11,7 +11,9 @@ export function SettingsNav() {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();
   const permissions = useMembership(workspaceId).data?.permissions;
-  const pages = settingsPages.filter((page) => !page.permission || permissions?.includes(page.permission));
+  const pages = settingsPages.filter(
+    (page) => !page.permission || [page.permission].flat().some((permission) => permissions?.includes(permission)),
+  );
   // On a narrow screen the row scrolls; the open section's tab must not stay outside it.
   const row = useRef<HTMLElement>(null);
   const shown = pages.length;

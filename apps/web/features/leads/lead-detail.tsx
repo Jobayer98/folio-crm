@@ -21,7 +21,7 @@ import { cn } from "../../lib/cn";
 import { ApiFailure, failureReference, failureScope, failureMessage, useMembership, useWorkspaceId } from "../tenancy/public";
 import { ActivityCardSkeleton, ActivityTimeline, TasksPanel, TasksPanelSkeleton, useTimeline } from "../engagement/public";
 import { leadsApi, type Lead, type LeadStatus } from "./api";
-import { ArchivedCustomFieldFacts, CustomFieldFacts, usePickList } from "../customization/public";
+import { ArchivedCustomFieldFacts, CustomFieldFacts, TagFacts, usePickList } from "../customization/public";
 import { statusLabel, statusTone } from "./labels";
 import { ConvertLeadDialog } from "./convert-dialog";
 import { LeadActionDialogs, leadActions, type LeadAction } from "./lead-actions";
@@ -280,6 +280,7 @@ export function LeadDetail({ arrival }: { arrival?: ReactNode } = {}) {
               <Fact label="Source">{sources.label(data.source)}</Fact>
               <Fact label="Email">{data.email && <a href={`mailto:${data.email}`}>{data.email}</a>}</Fact>
               <Fact label="Phone">{data.phone && <a href={`tel:${data.phone}`}>{formatPhone(data.phone)}</a>}</Fact>
+              <TagFacts workspaceId={workspaceId} tagIds={data.tagIds} />
               <CustomFieldFacts workspaceId={workspaceId} entity="LEAD" values={data.customFields} />
               <Fact label="Owner">{owner}</Fact>
               <Fact label="Created">{dateFormat.format(new Date(data.createdAt))}</Fact>

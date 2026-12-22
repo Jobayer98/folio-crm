@@ -10,19 +10,21 @@ import { FieldsSection, FieldsSkeleton } from "./fields";
 import { customizationFailure } from "./labels";
 import { CustomizationSkeleton, PickList } from "./pick-lists";
 import { useOptionSets } from "./queries";
+import { TagsSection } from "./tags";
 
-export const customizationDescription = "Your own fields and pick lists. Owners and Admins add, rename, reorder and archive them.";
+export const customizationDescription = "Your own fields, pick lists and tags. Owners and Admins change fields and pick lists; Managers also manage tags.";
 const order: OptionSetPurpose[] = ["LEAD_SOURCE", "LIFECYCLE_STAGE"];
 
 /**
- * Settings → Customization: the workspace's pick lists. Keys are fixed once saved (BR-CFG-001); labels, order and
- * archiving change freely, and nothing is deleted, so records keep the values they hold. Reordering uses move up and
+ * Settings → Customization: fields, pick lists and tags. Managers hold only `tags.manage`, so they see the tags alone.
+ * Pick list keys are fixed once saved (BR-CFG-001); labels, order and archiving change freely, and nothing is deleted, so records keep the values they hold. Reordering uses move up and
  * move down buttons, which work by keyboard and touch alike.
  */
 export function CustomizationSettings() {
   const workspaceId = useWorkspaceId();
   const membership = useMembership(workspaceId);
   const canManage = Boolean(membership.data?.permissions.includes("customization.manage"));
+  const canTag = Boolean(membership.data?.permissions.includes("tags.manage"));
   const sets = useOptionSets(workspaceId);
   const [toast, setToast] = useState<string | null>(null);
   const dismiss = useCallback(() => setToast(null), []);
@@ -32,26 +34,31 @@ export function CustomizationSettings() {
   return (
     <div className="grid min-w-0 gap-8">
       <PageHeader level={2} title="Customization" description={customizationDescription} />
-      {/* Fields own their request and states; the pick lists below own theirs. */}
-      {membership.data ? <FieldsSection canManage={canManage} onDone={setToast} /> : <FieldsSkeleton />}
-      {scope === "load" && failure ? (
-        <ErrorState message={failure.message} requestId={failure.requestId} onRetry={() => void sets.refetch()} />
-      ) : !sets.data || !membership.data ? (
-        <div className="grid gap-4" aria-busy="true">
-          <LoadingStatus label="Loading pick lists" />
-          <CustomizationSkeleton />
-        </div>
-      ) : (
+      {canTag && !canManage ? null : (
         <>
-          {scope === "refresh" && failure && (
-            <RefreshFailure requestId={failure.requestId} onRetry={() => void sets.refetch()} />
+          {/* Fields own their request and states; the pick lists below own theirs. */}
+          {membership.data ? <FieldsSection canManage={canManage} onDone={setToast} /> : <FieldsSkeleton />}
+          {scope === "load" && failure ? (
+            <ErrorState message={failure.message} requestId={failure.requestId} onRetry={() => void sets.refetch()} />
+          ) : !sets.data || !membership.data ? (
+            <div className="grid gap-4" aria-busy="true">
+              <LoadingStatus label="Loading pick lists" />
+              <CustomizationSkeleton />
+            </div>
+          ) : (
+            <>
+              {scope === "refresh" && failure && (
+                <RefreshFailure requestId={failure.requestId} onRetry={() => void sets.refetch()} />
+              )}
+              {order.map((purpose) => {
+                const set = sets.data.find((entry) => entry.purpose === purpose);
+                return set ? <PickList key={set.id} set={set} canManage={canManage} onDone={setToast} /> : null;
+              })}
+            </>
           )}
-          {order.map((purpose) => {
-            const set = sets.data.find((entry) => entry.purpose === purpose);
-            return set ? <PickList key={set.id} set={set} canManage={canManage} onDone={setToast} /> : null;
-          })}
         </>
       )}
+      {canTag && <TagsSection onDone={setToast} />}
       <Toast message={toast} onDismiss={dismiss} />
     </div>
   );

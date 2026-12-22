@@ -1,5 +1,5 @@
 "use client";
-import { ArchivedCustomFieldFacts, CustomFieldFacts, usePickList } from "../customization/public";
+import { ArchivedCustomFieldFacts, CustomFieldFacts, TagFacts, usePickList } from "../customization/public";
 import { formatPhone } from "@folio/contracts/customers";
 import { Archive, ChevronLeft, Ellipsis } from "lucide-react";
 import Link from "next/link";
@@ -186,6 +186,7 @@ export function CompanyDetail() {
                 <Fact label="Address" wide>
                   {data.address && <span className="whitespace-pre-line">{data.address}</span>}
                 </Fact>
+                <TagFacts workspaceId={workspaceId} tagIds={data.tagIds} />
                 <CustomFieldFacts workspaceId={workspaceId} entity="COMPANY" values={data.customFields} />
               </dl>
               <ArchivedCustomFieldFacts workspaceId={workspaceId} entity="COMPANY" values={data.customFields} />
