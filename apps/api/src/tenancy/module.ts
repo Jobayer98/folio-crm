@@ -19,6 +19,7 @@ import { Roles } from "./roles.js";
 import { RolesController } from "./roles-controller.js";
 import { Shares } from "./shares.js";
 import { SharesController } from "./shares-controller.js";
+import { SignalsController } from "./signals-controller.js";
 import { Teams } from "./teams.js";
 import { TeamsController } from "./teams-controller.js";
 import { Workspaces } from "./workspaces.js";
@@ -27,7 +28,7 @@ import { Reassignments } from "./reassignments.js";
 
 @Module({
   imports: [AuthModule],
-  controllers: [TenancyController, InvitationsController, InvitationAcceptanceController, TeamsController, DepartmentsController, RolesController, SharesController, AuditController, ReassignmentsController],
+  controllers: [TenancyController, InvitationsController, InvitationAcceptanceController, TeamsController, DepartmentsController, RolesController, SharesController, SignalsController, AuditController, ReassignmentsController],
   providers: [Workspaces, Memberships, Erasure, ErasureMail, Invitations, InvitationMail, Teams, Departments, Roles, Shares, AuditLog, Reassignments, WorkspacePipeline, MemberDirectory, DeliveryAddresses, PrincipalResolvers],
   exports: [WorkspacePipeline, MemberDirectory, DeliveryAddresses, PrincipalResolvers],
 })

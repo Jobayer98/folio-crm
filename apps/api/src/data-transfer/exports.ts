@@ -27,6 +27,7 @@ import {
   type ExportActor,
   type ExportParticipant,
   type Transaction,
+  Signals,
 } from "../platform/public.js";
 import { MemberDirectory, can, memberActor, resolveActor, workspaceSettings, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
@@ -66,6 +67,7 @@ export class Exports implements OnModuleInit {
     @Inject(Jobs) private readonly jobs: Jobs,
     @Inject(JobQueues) private readonly queues: JobQueues,
     @Inject(Purges) private readonly purges: Purges,
+    @Inject(Signals) private readonly signals: Signals,
   ) {}
 
   onModuleInit() {
@@ -240,6 +242,7 @@ export class Exports implements OnModuleInit {
           .where(and(eq(exportJobs.workspaceId, workspaceId), eq(exportJobs.id, exportId), eq(exportJobs.status, "RUNNING")))
           .returning({ id: exportJobs.id });
         if (!done) return;
+        this.signals.publish(workspaceId, [row.createdByMembershipId], { topic: "export", ids: [row.id] });
         await outbox.add(tx, {
           ...exportReadyEvent,
           payload: { exportId: row.id, createdByMembershipId: row.createdByMembershipId, rowCount: rows },
@@ -261,12 +264,13 @@ export class Exports implements OnModuleInit {
   }
 
   private async fail(row: JobRow, code: "EXPORTER_INACTIVE" | "INTERRUPTED") {
-    await this.database.run({ workspaceId: row.workspaceId }, (tx) =>
-      tx
+    await this.database.run({ workspaceId: row.workspaceId }, async (tx) => {
+      await tx
         .update(exportJobs)
         .set({ status: "FAILED", failureCode: code, blobKey: null, finishedAt: sql`statement_timestamp()` })
-        .where(and(eq(exportJobs.workspaceId, row.workspaceId), eq(exportJobs.id, row.id), eq(exportJobs.status, "RUNNING"))),
-    );
+        .where(and(eq(exportJobs.workspaceId, row.workspaceId), eq(exportJobs.id, row.id), eq(exportJobs.status, "RUNNING")));
+      this.signals.publish(row.workspaceId, [row.createdByMembershipId], { topic: "export", ids: [row.id] });
+    });
   }
 
   private participant(entity: ExportEntity): ExportParticipant {

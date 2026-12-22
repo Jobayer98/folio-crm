@@ -17,9 +17,10 @@ import { RateLimiter } from "./rate-limit.js";
 import { RedisConnection } from "./redis.js";
 import { OutboxRelay, RelayDatabase } from "./relay.js";
 import { WorkerRuntime } from "./runtime.js";
+import { SignalHub, Signals } from "./signals.js";
 
 const services = [
-  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Purges, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges,
+  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Purges, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges, Signals, SignalHub,
 ];
 
 /**

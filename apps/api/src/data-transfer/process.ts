@@ -16,6 +16,7 @@ import {
   type ImportParticipant,
   type ImportPlacement,
   type Transaction,
+  Signals,
 } from "../platform/public.js";
 import { MemberDirectory, memberActor } from "../tenancy/public.js";
 
@@ -71,7 +72,13 @@ export class ImportRunner implements OnModuleInit {
     @Inject(Jobs) private readonly jobs: Jobs,
     @Inject(JobQueues) private readonly queues: JobQueues,
     @Inject(Purges) private readonly purges: Purges,
+    @Inject(Signals) private readonly signals: Signals,
   ) {}
+
+  /** Tells the importer's open pages that the job changed (BR-PLT-015: a hint; the page refetches the job). */
+  private changed(job: JobRow) {
+    this.signals.publish(job.workspaceId, [job.createdByMembershipId], { topic: "import", ids: [job.id] });
+  }
 
   onModuleInit() {
     this.jobs.handle({ name: IMPORT_JOB, run: (data) => this.run(data as { workspaceId: string; jobId: string }) });
@@ -203,6 +210,7 @@ export class ImportRunner implements OnModuleInit {
         .update(importJobs)
         .set({ status: "VALIDATED", ...counts, version: job.version + 1, updatedAt: sql`statement_timestamp()` })
         .where(and(eq(importJobs.workspaceId, job.workspaceId), eq(importJobs.id, job.id), eq(importJobs.status, "VALIDATING"), eq(importJobs.version, job.version)));
+      this.changed(job);
     });
   }
 
@@ -334,6 +342,7 @@ export class ImportRunner implements OnModuleInit {
         .where(and(eq(importJobs.workspaceId, job.workspaceId), eq(importJobs.id, job.id), eq(importJobs.status, "COMMITTING"), eq(importJobs.version, job.version)))
         .returning({ id: importJobs.id });
       if (done) {
+        this.changed(job);
         await append(tx, { type: "MEMBER", workspaceId: job.workspaceId, membershipId: job.createdByMembershipId }, {
           action: "import.committed",
           entityType: "import",
@@ -366,6 +375,7 @@ export class ImportRunner implements OnModuleInit {
         .where(and(eq(importJobs.workspaceId, job.workspaceId), eq(importJobs.id, job.id), eq(importJobs.status, "COMMITTING"), eq(importJobs.version, job.version)))
         .returning({ id: importJobs.id });
       if (failed) {
+        this.changed(job);
         await append(tx, { type: "MEMBER", workspaceId: job.workspaceId, membershipId: job.createdByMembershipId }, {
           action: "import.failed",
           entityType: "import",
@@ -383,6 +393,7 @@ export class ImportRunner implements OnModuleInit {
         .update(importJobs)
         .set({ status: "CANCELLED", version: job.version + 1, updatedAt: sql`statement_timestamp()`, finishedAt: sql`statement_timestamp()` })
         .where(and(eq(importJobs.workspaceId, job.workspaceId), eq(importJobs.id, job.id), eq(importJobs.status, "VALIDATING"), eq(importJobs.version, job.version)));
+      this.changed(job);
     });
   }
 

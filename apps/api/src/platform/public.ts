@@ -7,6 +7,7 @@ export { mailBody, type MailBlock } from "./mail-content.js";
 export { idempotent, idempotencyKeyRequired, type IdempotencyScope, type IdempotentResult } from "./idempotency.js";
 export { RateLimiter, type LimitRule } from "./rate-limit.js";
 export { RedisConnection } from "./redis.js";
+export { SignalHub, Signals, signalTopics, type Signal, type SignalSink, type SignalTopic } from "./signals.js";
 export { outbox, type ActorKind, type OutboxEvent } from "./outbox.js";
 export { assignRequestId, currentRequestId, describeRequest, errorReference, runAs } from "./request-context.js";
 export { EventHandlers, type DeliveryHandler, type EffectHandler, type EventHandler, type StoredEvent } from "./events.js";
