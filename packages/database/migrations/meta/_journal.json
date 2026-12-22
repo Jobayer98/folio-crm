@@ -379,6 +379,13 @@
       "when": 1797930876807,
       "tag": "0053_record_shares",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797939557607,
+      "tag": "0054_notifications",
+      "breakpoints": true
     }
   ]
 }
