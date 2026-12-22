@@ -2181,6 +2181,10 @@ export interface components {
             website: string | null;
             industry: string | null;
             lifecycleStage: string | null;
+            /** @description Custom values by field key: text, decimal and date strings, booleans, or lists of option keys. */
+            customFields: {
+                [key: string]: string | boolean | string[];
+            };
             phone: string | null;
             address: string | null;
             /** Format: uuid */
@@ -2215,6 +2219,10 @@ export interface components {
             website?: string | null;
             industry?: string | null;
             lifecycleStage?: string | null;
+            /** @description Custom values by field key; null clears a value. Each value is checked against its field's type. */
+            customFields?: {
+                [key: string]: unknown;
+            };
             phone?: string | null;
             phoneRegion?: string;
             address?: string | null;
@@ -2231,6 +2239,10 @@ export interface components {
             website?: string | null;
             industry?: string | null;
             lifecycleStage?: string | null;
+            /** @description Custom values by field key; null clears a value. Each value is checked against its field's type. */
+            customFields?: {
+                [key: string]: unknown;
+            };
             phone?: string | null;
             phoneRegion?: string;
             address?: string | null;
@@ -2249,6 +2261,10 @@ export interface components {
             phone: string | null;
             jobTitle: string | null;
             lifecycleStage: string | null;
+            /** @description Custom values by field key: text, decimal and date strings, booleans, or lists of option keys. */
+            customFields: {
+                [key: string]: string | boolean | string[];
+            };
             /** Format: uuid */
             companyId: string | null;
             companyName: string | null;
@@ -2288,6 +2304,10 @@ export interface components {
             phoneRegion?: string;
             jobTitle?: string | null;
             lifecycleStage?: string | null;
+            /** @description Custom values by field key; null clears a value. Each value is checked against its field's type. */
+            customFields?: {
+                [key: string]: unknown;
+            };
             /** Format: uuid */
             companyId?: string | null;
             /** Format: uuid */
@@ -2305,6 +2325,10 @@ export interface components {
             phoneRegion?: string;
             jobTitle?: string | null;
             lifecycleStage?: string | null;
+            /** @description Custom values by field key; null clears a value. Each value is checked against its field's type. */
+            customFields?: {
+                [key: string]: unknown;
+            };
             /** Format: uuid */
             companyId?: string | null;
             /** Format: uuid */
@@ -2322,6 +2346,10 @@ export interface components {
             email: string | null;
             phone: string | null;
             source: string | null;
+            /** @description Custom values by field key: text, decimal and date strings, booleans, or lists of option keys. */
+            customFields: {
+                [key: string]: string | boolean | string[];
+            };
             /** @enum {string} */
             status: "NEW" | "CONTACTED" | "QUALIFIED" | "CONVERTED" | "DISQUALIFIED";
             disqualificationReason: string | null;
@@ -2370,6 +2398,10 @@ export interface components {
             source?: string | null;
             /** Format: uuid */
             ownerMembershipId?: string | null;
+            /** @description Custom values by field key; null clears a value. Each value is checked against its field's type. */
+            customFields?: {
+                [key: string]: unknown;
+            };
         };
         LeadResponse: {
             data: components["schemas"]["Lead"];
@@ -2383,6 +2415,10 @@ export interface components {
             phone?: string | null;
             phoneRegion?: string;
             source?: string | null;
+            /** @description Custom values by field key; null clears a value. Each value is checked against its field's type. */
+            customFields?: {
+                [key: string]: unknown;
+            };
         };
         AssignLeadInput: {
             expectedVersion: number;
@@ -2598,6 +2634,10 @@ export interface components {
             ownerName: string | null;
             /** Format: date */
             expectedCloseDate: string | null;
+            /** @description Custom values by field key: text, decimal and date strings, booleans, or lists of option keys. */
+            customFields: {
+                [key: string]: string | boolean | string[];
+            };
             /** Format: date-time */
             closedAt: string | null;
             lostReason: string | null;
@@ -2634,6 +2674,10 @@ export interface components {
             ownerMembershipId?: string | null;
             /** Format: date */
             expectedCloseDate?: string | null;
+            /** @description Custom values by field key; null clears a value. Each value is checked against its field's type. */
+            customFields?: {
+                [key: string]: unknown;
+            };
         };
         DealResponse: {
             data: components["schemas"]["Deal"];
@@ -2646,6 +2690,10 @@ export interface components {
             companyId?: string | null;
             /** Format: date */
             expectedCloseDate?: string | null;
+            /** @description Custom values by field key; null clears a value. Each value is checked against its field's type. */
+            customFields?: {
+                [key: string]: unknown;
+            };
             /** Format: uuid */
             ownerMembershipId?: string | null;
         };

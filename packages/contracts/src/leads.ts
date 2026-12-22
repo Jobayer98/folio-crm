@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { customFieldsInput } from "./customization.js";
 import {
   contactMethodField,
   contactMethodMessage,
@@ -90,6 +91,7 @@ export const createLeadInput = z
     phoneRegion: leadFields.phoneRegion.optional(),
     source: leadFields.source.optional(),
     ownerMembershipId: ownerMembershipId.optional(),
+    customFields: customFieldsInput.optional(),
   })
   .refine(hasContactMethod, { message: contactMethodMessage, path: [contactMethodField] });
 export type CreateLeadInput = z.infer<typeof createLeadInput>;
@@ -108,6 +110,7 @@ export const updateLeadInput = z
     phone: leadFields.phone.optional(),
     phoneRegion: leadFields.phoneRegion.optional(),
     source: leadFields.source.optional(),
+    customFields: customFieldsInput.optional(),
   })
   .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion" && key !== "phoneRegion"), {
     message: "Change at least one field.",

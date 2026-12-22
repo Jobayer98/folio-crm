@@ -3,8 +3,9 @@ Company:
   description: >-
     A customer company (Customers §F). Optional text fields are null when not set. Every value is plain text and is
     rendered as text by clients (AC-CUS-026). archivedAt is set while the company is archived (REQ-CUS-005).
-  required: [id, name, domain, website, industry, lifecycleStage, phone, address, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
+  required: [id, name, domain, website, industry, lifecycleStage, customFields, phone, address, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
   properties:
+    customFields: {$ref: "../customization/schemas.yaml#/CustomFieldValues"}
     id:
       type: string
       format: uuid
@@ -96,6 +97,7 @@ CreateCompanyInput:
     ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be
     active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015).
   properties:
+    customFields: {$ref: "../customization/schemas.yaml#/CustomFieldsInput"}
     name:
       type: string
       minLength: 1
@@ -146,6 +148,7 @@ UpdateCompanyInput:
     in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned company to
     themselves (AC-CUS-017). Archived companies stay editable (BR-CUS-021).
   properties:
+    customFields: {$ref: "../customization/schemas.yaml#/CustomFieldsInput"}
     expectedVersion:
       type: integer
       minimum: 1
@@ -201,8 +204,9 @@ Contact:
     plain text and is rendered as text by clients (AC-CUS-026). New contacts have a lastName and an email or phone (D62); contacts created before D62 may lack them until edited. The
     company link is shown per BR-CUS-020: companyId and companyName are set only when the viewer can see the linked
     company; companyRestricted is true when the contact is linked to a company the viewer cannot see.
-  required: [id, firstName, lastName, email, phone, jobTitle, lifecycleStage, companyId, companyName, companyArchived, companyRestricted, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
+  required: [id, firstName, lastName, email, phone, jobTitle, lifecycleStage, customFields, companyId, companyName, companyArchived, companyRestricted, ownerMembershipId, ownerName, archivedAt, version, createdAt, updatedAt]
   properties:
+    customFields: {$ref: "../customization/schemas.yaml#/CustomFieldValues"}
     id:
       type: string
       format: uuid
@@ -307,6 +311,7 @@ CreateContactInput:
     see. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member
     must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015).
   properties:
+    customFields: {$ref: "../customization/schemas.yaml#/CustomFieldsInput"}
     firstName:
       type: string
       nullable: true
@@ -357,6 +362,7 @@ UpdateContactInput:
     records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an
     unassigned contact to themselves. Archived contacts stay editable (BR-CUS-021).
   properties:
+    customFields: {$ref: "../customization/schemas.yaml#/CustomFieldsInput"}
     expectedVersion:
       type: integer
       minimum: 1

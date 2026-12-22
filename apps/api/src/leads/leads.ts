@@ -22,7 +22,8 @@ import { leads } from "@folio/database/schema/leads";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { assertReusable, createForConversion, hintPhone } from "../customers/public.js";
-import { assertOption } from "../customization/public.js";
+import type { CustomValues } from "@folio/contracts/custom-values";
+import { assertOption, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
 import { Database, apiError, compileQuery, idempotent, notFound, parseQuery, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { createDealForConversion } from "../sales/public.js";
 import {
@@ -50,6 +51,8 @@ export interface LeadView {
   email: string | null;
   phone: string | null;
   source: string | null;
+  /** Custom values by field key (BR-CFG-007). */
+  customFields: CustomValues;
   status: LeadStatus;
   disqualificationReason: string | null;
   ownerMembershipId: string | null;
@@ -72,6 +75,7 @@ interface LeadRow {
   email: string | null;
   phone: string | null;
   source: string | null;
+  customValues: unknown;
   status: LeadStatus;
   disqualificationReason: string | null;
   ownerMembershipId: string | null;
@@ -93,6 +97,7 @@ const columns = {
   email: leads.email,
   phone: leads.phone,
   source: leads.source,
+  customValues: leads.customValues,
   status: leads.status,
   disqualificationReason: leads.disqualificationReason,
   ownerMembershipId: leads.ownerMembershipId,
@@ -300,6 +305,8 @@ export class Leads {
       const caller = await this.caller(tx, actor);
       // BR-CFG-014: a source from the workspace's list, active for a new value.
       await assertOption(tx, actor.workspaceId, "LEAD_SOURCE", input.source, "source");
+      const fieldSet = await customFieldSet(tx, actor.workspaceId, "LEAD");
+      const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: true });
       const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
       const owner = await this.chooseOwner(
         tx,
@@ -317,6 +324,7 @@ export class Leads {
           email: input.email ?? null,
           phone: phone ?? null,
           source: input.source ?? null,
+          customValues: custom.stored,
           ownerMembershipId: owner,
         })
         .returning(columns)) as LeadRow[];
@@ -325,6 +333,8 @@ export class Leads {
       for (const field of EDITABLE) {
         if (created[field] !== null) changes[field] = created[field];
       }
+      // Keys only, never values (TM-105).
+      if (custom.changed.length) changes.customFields = custom.changed;
       await append(tx, member(caller), { action: "lead.created", entityType: "lead", entityId: created.id, changes });
       return created;
     });
@@ -358,16 +368,27 @@ export class Leads {
       if (!after("email") && !after("phone")) {
         throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { [contactMethodField]: contactMethodMessage });
       }
+      let customChanged: string[] = [];
+      let customValues: Record<string, unknown> | undefined;
+      if (input.customFields !== undefined) {
+        const fieldSet = await customFieldSet(tx, actor.workspaceId, "LEAD");
+        const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "update", stored: current.customValues, enforceRequired: true });
+        if (custom.changed.length) {
+          customChanged = custom.changed;
+          customValues = custom.stored;
+        }
+      }
       const fields = Object.keys(next) as EditableField[];
-      if (fields.length === 0) return current;
+      if (fields.length === 0 && customValues === undefined) return current;
       const [updated] = (await tx
         .update(leads)
-        .set({ ...next, version: current.version + 1, updatedAt: sql`statement_timestamp()` })
+        .set({ ...next, ...(customValues !== undefined ? { customValues } : {}), version: current.version + 1, updatedAt: sql`statement_timestamp()` })
         .where(eq(leads.id, current.id))
         .returning(columns)) as LeadRow[];
       if (!updated) throw notFound();
       const changes: Record<string, unknown> = {};
       for (const field of fields) changes[field] = { old: current[field], new: updated[field] };
+      if (customChanged.length) changes.customFields = customChanged;
       await append(tx, member(caller), { action: "lead.updated", entityType: "lead", entityId: current.id, changes });
       return updated;
     });
@@ -660,6 +681,7 @@ export class Leads {
   }
 
   private async views(actor: ActorContext, rows: LeadRow[]): Promise<LeadView[]> {
+    const fieldSet = rows.length ? await this.database.run({ workspaceId: actor.workspaceId }, (tx) => customFieldSet(tx, actor.workspaceId, "LEAD")) : null;
     const owners = await this.members.describeMembers(
       actor,
       rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])),
@@ -672,6 +694,7 @@ export class Leads {
       email: row.email,
       phone: row.phone,
       source: row.source,
+      customFields: fieldSet ? readCustomValues(fieldSet, row.customValues) : {},
       status: row.status,
       disqualificationReason: row.disqualificationReason,
       ownerMembershipId: row.ownerMembershipId,

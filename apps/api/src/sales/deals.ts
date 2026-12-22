@@ -13,10 +13,12 @@ import {
   type StageCategory,
   type UpdateDealInput,
 } from "@folio/contracts/sales";
+import type { CustomValues } from "@folio/contracts/custom-values";
 import { dealContacts, dealHistory, deals, pipelineStages, pipelines } from "@folio/database/schema/sales";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
 import { assertVisible, summaries, type CustomerSummary } from "../customers/public.js";
+import { customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
 import { Database, apiError, compileQuery, currentRequestId, notFound, outbox, parseQuery, referencedIds, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import {
   MemberDirectory,
@@ -46,6 +48,7 @@ interface DealRow {
   companyId: string | null;
   ownerMembershipId: string | null;
   expectedCloseDate: string | null;
+  customValues: unknown;
   closedAt: Date | null;
   lostReason: string | null;
   version: number;
@@ -64,6 +67,7 @@ const columns = {
   companyId: deals.companyId,
   ownerMembershipId: deals.ownerMembershipId,
   expectedCloseDate: deals.expectedCloseDate,
+  customValues: deals.customValues,
   closedAt: deals.closedAt,
   lostReason: deals.lostReason,
   version: deals.version,
@@ -110,6 +114,8 @@ export interface DealView {
   ownerMembershipId: string | null;
   ownerName: string | null;
   expectedCloseDate: string | null;
+  /** Custom values by field key (BR-CFG-007). */
+  customFields: CustomValues;
   closedAt: string | null;
   lostReason: string | null;
   archivedAt: string | null;
@@ -317,7 +323,7 @@ export class Deals {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
       if (!can(caller.role, "deals.create")) throw forbidden();
-      const created = await createDealIn(tx, caller, input, () =>
+      const created = await createDealIn(tx, caller, { ...input, enforceCustomRequired: true }, () =>
         this.chooseOwner(tx, caller, input.ownerMembershipId === undefined ? caller.membershipId : input.ownerMembershipId, false),
       );
       return this.load(tx, caller, [created]);
@@ -349,11 +355,21 @@ export class Deals {
         if (!can(caller.role, "deals.reassign")) throw forbidden("You can't reassign deals.");
         next.ownerMembershipId = await this.chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null);
       }
+      let customChanged: string[] = [];
+      let customValues: Record<string, unknown> | undefined;
+      if (input.customFields !== undefined) {
+        const fieldSet = await customFieldSet(tx, caller.workspaceId, "DEAL");
+        const custom = await writeCustomValues(tx, caller.workspaceId, fieldSet, input.customFields, { mode: "update", stored: current.customValues, enforceRequired: true });
+        if (custom.changed.length) {
+          customChanged = custom.changed;
+          customValues = custom.stored;
+        }
+      }
       const fields = Object.keys(next) as Array<keyof typeof next>;
-      if (fields.length === 0) return this.load(tx, caller, [current]);
+      if (fields.length === 0 && customValues === undefined) return this.load(tx, caller, [current]);
       const [updated] = (await tx
         .update(deals)
-        .set({ ...next, version: current.version + 1, updatedAt: now })
+        .set({ ...next, ...(customValues !== undefined ? { customValues } : {}), version: current.version + 1, updatedAt: now })
         .where(eq(deals.id, current.id))
         .returning(columns)) as DealRow[];
       if (!updated) throw notFound();
@@ -362,6 +378,8 @@ export class Deals {
       }
       const changes: Record<string, unknown> = {};
       for (const field of fields) if (field !== "ownerMembershipId") changes[field] = { old: current[field], new: updated[field] };
+      // Keys only, never values (TM-105).
+      if (customChanged.length) changes.customFields = customChanged;
       if (Object.keys(changes).length) {
         await append(tx, member(caller), { action: "deal.updated", entityType: "deal", entityId: current.id, changes });
       }
@@ -1010,6 +1028,7 @@ export class Deals {
   }
 
   private async views(actor: ActorContext, loaded: Loaded): Promise<DealView[]> {
+    const fieldSet = loaded.rows.length ? await this.database.run({ workspaceId: actor.workspaceId }, (tx) => customFieldSet(tx, actor.workspaceId, "DEAL")) : null;
     const owners = await this.members.describeMembers(actor, loaded.rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])));
     const shown = (summary: CustomerSummary | undefined, id: string) =>
       summary && !summary.restricted
@@ -1040,6 +1059,7 @@ export class Deals {
         ownerMembershipId: row.ownerMembershipId,
         ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
         expectedCloseDate: row.expectedCloseDate,
+        customFields: fieldSet ? readCustomValues(fieldSet, row.customValues) : {},
         closedAt: row.closedAt?.toISOString() ?? null,
         lostReason: row.lostReason,
         archivedAt: row.archivedAt?.toISOString() ?? null,
@@ -1274,6 +1294,9 @@ export interface NewDeal {
   companyId?: string | null | undefined;
   contacts?: Array<{ contactId: string; isPrimary: boolean; relationshipLabel?: string | null | undefined }> | undefined;
   expectedCloseDate?: string | null | undefined;
+  customFields?: Record<string, unknown> | undefined;
+  /** A member's create supplies required custom values; a conversion cannot (BR-CFG-005). */
+  enforceCustomRequired?: boolean | undefined;
 }
 
 /**
@@ -1294,6 +1317,8 @@ export async function createDealIn(
   const owner = await resolveOwner();
   const contacts = input.contacts ?? [];
   await assertAttachable(tx, caller, input.companyId ?? null, contacts.map((c) => c.contactId));
+  const fieldSet = await customFieldSet(tx, caller.workspaceId, "DEAL");
+  const custom = await writeCustomValues(tx, caller.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: input.enforceCustomRequired ?? false });
   const next = await nextSortOrder(tx, stage, caller.workspaceId);
   const [created] = (await tx
     .insert(deals)
@@ -1306,6 +1331,7 @@ export async function createDealIn(
       companyId: input.companyId ?? null,
       ownerMembershipId: owner,
       expectedCloseDate: input.expectedCloseDate ?? null,
+      customValues: custom.stored,
       sortOrder: next,
     })
     .returning(columns)) as DealRow[];
@@ -1337,6 +1363,7 @@ export async function createDealIn(
       ...(created.companyId ? { companyId: created.companyId } : {}),
       ...(created.expectedCloseDate ? { expectedCloseDate: created.expectedCloseDate } : {}),
       ...(contacts.length ? { contactIds: contacts.map((c) => c.contactId) } : {}),
+      ...(custom.changed.length ? { customFields: custom.changed } : {}),
     },
   });
   return created;

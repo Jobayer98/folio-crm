@@ -2664,6 +2664,7 @@
                       "website": "https://northwind.example/",
                       "industry": "Wholesale",
                       "lifecycleStage": "CUSTOMER",
+                      "customFields": {},
                       "phone": "+442079460018",
                       "address": null,
                       "ownerMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
@@ -3361,6 +3362,7 @@
                       "phone": "+442079460018",
                       "jobTitle": "Head of Operations",
                       "lifecycleStage": "PROSPECT",
+                      "customFields": {},
                       "companyId": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
                       "companyName": "Northwind Traders",
                       "companyArchived": false,
@@ -13407,6 +13409,7 @@
           "website",
           "industry",
           "lifecycleStage",
+          "customFields",
           "phone",
           "address",
           "ownerMembershipId",
@@ -13417,6 +13420,9 @@
           "updatedAt"
         ],
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldValues"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -13536,6 +13542,9 @@
         ],
         "description": "Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015).",
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -13595,6 +13604,9 @@
         "minProperties": 2,
         "description": "An omitted field is unchanged; null clears an optional field. Same field rules as CreateCompanyInput. ownerMembershipId reassigns the company and needs companies.reassign: a Manager moves records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned company to themselves (AC-CUS-017). Archived companies stay editable (BR-CUS-021).",
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
           "expectedVersion": {
             "type": "integer",
             "minimum": 1,
@@ -13671,6 +13683,7 @@
           "phone",
           "jobTitle",
           "lifecycleStage",
+          "customFields",
           "companyId",
           "companyName",
           "companyArchived",
@@ -13683,6 +13696,9 @@
           "updatedAt"
         ],
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldValues"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -13815,6 +13831,9 @@
         ],
         "description": "lastName is required, and so is at least one of email and phone (BR-CUS-011, D62: 400 with the field error under lastName or emailOrPhone). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form; it is compared lowercase for uniqueness (BR-CUS-014) and must be at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. companyId must name an active company the caller can see. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015).",
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
           "firstName": {
             "type": "string",
             "nullable": true,
@@ -13873,6 +13892,9 @@
         "minProperties": 2,
         "description": "An omitted field is unchanged; null clears an optional field or unlinks the company. Same field rules as CreateContactInput; lastName can change but never be cleared, and an email or phone must remain (D62). A new companyId must name an active company the caller can see. ownerMembershipId reassigns the contact and needs contacts.reassign: a Manager moves records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned contact to themselves. Archived contacts stay editable (BR-CUS-021).",
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
           "expectedVersion": {
             "type": "integer",
             "minimum": 1,
@@ -14055,6 +14077,7 @@
           "email",
           "phone",
           "source",
+          "customFields",
           "status",
           "disqualificationReason",
           "ownerMembershipId",
@@ -14069,6 +14092,9 @@
           "updatedAt"
         ],
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldValues"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -14217,6 +14243,9 @@
         ],
         "description": "lastName is required, and so is at least one of email and phone (BR-LEA-010, D62: 400 with the field error under lastName or emailOrPhone). companyName is optional (B2C leads have none). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form, at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. source is a key of the workspace's lead source list (BR-CFG-014), active for a new value, or null (AC-LEA-003). ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005).",
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
           "firstName": {
             "type": "string",
             "nullable": true,
@@ -14270,6 +14299,9 @@
         "minProperties": 2,
         "description": "An omitted field is unchanged; null clears it. Same field rules as CreateLeadInput; lastName can change but never be cleared, and an email or phone must remain (D62). Status and owner are not editable here (transitionLead, assignLead).",
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
           "expectedVersion": {
             "type": "integer",
             "minimum": 1,
@@ -15061,6 +15093,7 @@
           "ownerMembershipId",
           "ownerName",
           "expectedCloseDate",
+          "customFields",
           "closedAt",
           "lostReason",
           "archivedAt",
@@ -15069,6 +15102,9 @@
           "updatedAt"
         ],
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldValues"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -15215,6 +15251,9 @@
           "stageId"
         ],
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
           "title": {
             "type": "string",
             "minLength": 1,
@@ -15267,6 +15306,9 @@
         ],
         "minProperties": 2,
         "properties": {
+          "customFields": {
+            "$ref": "#/components/schemas/CustomFieldsInput"
+          },
           "expectedVersion": {
             "type": "integer",
             "minimum": 1,
@@ -16060,6 +16102,32 @@
             "maxLength": 128
           }
         }
+      },
+      "CustomFieldValues": {
+        "type": "object",
+        "description": "Custom values by field key: text, decimal and date strings, booleans, or lists of option keys.",
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        }
+      },
+      "CustomFieldsInput": {
+        "type": "object",
+        "maxProperties": 100,
+        "description": "Custom values by field key; null clears a value. Each value is checked against its field's type.",
+        "additionalProperties": true
       },
       "BoardDeal": {
         "type": "object",

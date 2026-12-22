@@ -154,3 +154,11 @@ export const reorderCustomFieldsInput = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length, "List every active field once."),
 });
 export type ReorderCustomFieldsInput = z.infer<typeof reorderCustomFieldsInput>;
+
+/**
+ * `customFields` on the owners' create and update operations: values keyed by field key, `null` to clear. The shape
+ * is checked here; each value is checked against its field by Customization (BR-CFG-007).
+ */
+export const customFieldsInput = z
+  .record(z.string().max(40, "Use a field key."), z.unknown())
+  .refine((values) => Object.keys(values).length <= customFieldLimit, `Send at most ${customFieldLimit} values.`);

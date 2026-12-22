@@ -6,8 +6,9 @@ Lead:
     D62); leads created before D62 may lack them until edited. Its display name is the first and last name, else the company name, else the email,
     else the phone (BR-LEA-020). disqualificationReason is set exactly when DISQUALIFIED; the converted fields exactly
     when CONVERTED (set by conversion, M05).
-  required: [id, firstName, lastName, companyName, email, phone, source, status, disqualificationReason, ownerMembershipId, ownerName, convertedAt, convertedContactId, convertedCompanyId, convertedDealId, archivedAt, version, createdAt, updatedAt]
+  required: [id, firstName, lastName, companyName, email, phone, source, customFields, status, disqualificationReason, ownerMembershipId, ownerName, convertedAt, convertedContactId, convertedCompanyId, convertedDealId, archivedAt, version, createdAt, updatedAt]
   properties:
+    customFields: {$ref: "../customization/schemas.yaml#/CustomFieldValues"}
     id:
       type: string
       format: uuid
@@ -120,6 +121,7 @@ CreateLeadInput:
     null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their
     scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005).
   properties:
+    customFields: {$ref: "../customization/schemas.yaml#/CustomFieldsInput"}
     firstName:
       type: string
       nullable: true
@@ -163,6 +165,7 @@ UpdateLeadInput:
     An omitted field is unchanged; null clears it. Same field rules as CreateLeadInput; lastName can change but never be
     cleared, and an email or phone must remain (D62). Status and owner are not editable here (transitionLead, assignLead).
   properties:
+    customFields: {$ref: "../customization/schemas.yaml#/CustomFieldsInput"}
     expectedVersion:
       type: integer
       minimum: 1

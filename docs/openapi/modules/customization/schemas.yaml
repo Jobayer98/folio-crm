@@ -128,3 +128,16 @@ ReorderCustomFieldsInput:
       minItems: 1
       maxItems: 100
       items: {type: string, format: uuid}
+CustomFieldValues:
+  type: object
+  description: "Custom values by field key: text, decimal and date strings, booleans, or lists of option keys."
+  additionalProperties:
+    oneOf:
+      - {type: string}
+      - {type: boolean}
+      - {type: array, items: {type: string}}
+CustomFieldsInput:
+  type: object
+  maxProperties: 100
+  description: "Custom values by field key; null clears a value. Each value is checked against its field's type."
+  additionalProperties: true

@@ -1,5 +1,6 @@
 import { getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 import { z } from "zod";
+import { customFieldsInput } from "./customization.js";
 import { isPhoneRegion } from "./tenancy.js";
 
 // Browser-safe wire validation for Customers (BR-CUS-010 to BR-CUS-015). The API re-validates with these same schemas;
@@ -167,6 +168,7 @@ export const createCompanyInput = z.strictObject({
   address: companyFields.address.optional(),
   ownerMembershipId: companyFields.ownerMembershipId.optional(),
   lifecycleStage: companyFields.lifecycleStage.optional(),
+  customFields: customFieldsInput.optional(),
 });
 export type CreateCompanyInput = z.infer<typeof createCompanyInput>;
 
@@ -183,6 +185,7 @@ export const updateCompanyInput = z
     address: companyFields.address.optional(),
     ownerMembershipId: companyFields.ownerMembershipId.optional(),
     lifecycleStage: companyFields.lifecycleStage.optional(),
+    customFields: customFieldsInput.optional(),
   })
   .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion" && key !== "phoneRegion"), {
     message: "Change at least one field.",
@@ -333,6 +336,7 @@ export const createContactInput = z
     companyId: contactFields.companyId.optional(),
     ownerMembershipId: contactFields.ownerMembershipId.optional(),
     lifecycleStage: contactFields.lifecycleStage.optional(),
+    customFields: customFieldsInput.optional(),
   })
   .refine(hasContactMethod, { message: contactMethodMessage, path: [contactMethodField] });
 export type CreateContactInput = z.infer<typeof createContactInput>;
@@ -353,6 +357,7 @@ export const updateContactInput = z
     companyId: contactFields.companyId.optional(),
     ownerMembershipId: contactFields.ownerMembershipId.optional(),
     lifecycleStage: contactFields.lifecycleStage.optional(),
+    customFields: customFieldsInput.optional(),
   })
   .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion" && key !== "phoneRegion"), {
     message: "Change at least one field.",

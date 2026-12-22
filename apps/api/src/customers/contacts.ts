@@ -14,7 +14,8 @@ import {
 import { companies, contacts } from "@folio/database/schema/customers";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { assertOption } from "../customization/public.js";
+import type { CustomValues } from "@folio/contracts/custom-values";
+import { assertOption, customFieldSet, readCustomValues, writeCustomValues } from "../customization/public.js";
 import { Database, apiError, compileQuery, notFound, parseQuery, referencedIds, textMatch, type SearchHit, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, visibilityScope, workspaceSettings, type ActorContext, type VisibilityScope } from "../tenancy/public.js";
 import { contactFields } from "./fields.js";
@@ -40,6 +41,8 @@ export interface ContactView {
   phone: string | null;
   jobTitle: string | null;
   lifecycleStage: string | null;
+  /** Custom values by field key (BR-CFG-007). */
+  customFields: CustomValues;
   companyId: string | null;
   companyName: string | null;
   companyArchived: boolean;
@@ -60,6 +63,7 @@ interface ContactRow {
   phone: string | null;
   jobTitle: string | null;
   lifecycleStage: string | null;
+  customValues: unknown;
   companyId: string | null;
   ownerMembershipId: string | null;
   archivedAt: Date | null;
@@ -82,6 +86,7 @@ const columns = {
   phone: contacts.phone,
   jobTitle: contacts.jobTitle,
   lifecycleStage: contacts.lifecycleStage,
+  customValues: contacts.customValues,
   companyId: contacts.companyId,
   ownerMembershipId: contacts.ownerMembershipId,
   archivedAt: contacts.archivedAt,
@@ -298,6 +303,8 @@ export class Contacts {
       const scope = await visibilityScope(tx, caller);
       // BR-CFG-013: a stage from the workspace's list, active for a new value.
       await assertOption(tx, actor.workspaceId, "LIFECYCLE_STAGE", input.lifecycleStage, "lifecycleStage");
+      const fieldSet = await customFieldSet(tx, actor.workspaceId, "CONTACT");
+      const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "create", enforceRequired: true });
       const phone = await storedPhone(tx, actor.workspaceId, input.phone, input.phoneRegion);
       const owner = await chooseOwner(
         tx,
@@ -318,6 +325,7 @@ export class Contacts {
             phone: phone === undefined ? null : phone,
             jobTitle: input.jobTitle ?? null,
             lifecycleStage: input.lifecycleStage ?? null,
+            customValues: custom.stored,
             companyId: input.companyId ?? null,
             ownerMembershipId: owner,
           })
@@ -328,6 +336,8 @@ export class Contacts {
       for (const field of EDITABLE) {
         if (created[field] !== null) changes[field] = created[field];
       }
+      // Keys only, never values (TM-105).
+      if (custom.changed.length) changes.customFields = custom.changed;
       await append(tx, member(caller), { action: "contact.created", entityType: "contact", entityId: created.id, changes });
       return { row: created, links: await this.companyLinks(tx, actor.workspaceId, scope, [created.companyId]) };
     });
@@ -369,13 +379,23 @@ export class Contacts {
       if (Object.keys(next).length > 0 && !after("email") && !after("phone")) {
         throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { [contactMethodField]: contactMethodMessage });
       }
+      let customChanged: string[] = [];
+      let customValues: Record<string, unknown> | undefined;
+      if (input.customFields !== undefined) {
+        const fieldSet = await customFieldSet(tx, actor.workspaceId, "CONTACT");
+        const custom = await writeCustomValues(tx, actor.workspaceId, fieldSet, input.customFields, { mode: "update", stored: current.customValues, enforceRequired: true });
+        if (custom.changed.length) {
+          customChanged = custom.changed;
+          customValues = custom.stored;
+        }
+      }
       let owner: string | null | undefined;
       if (input.ownerMembershipId !== undefined && input.ownerMembershipId !== current.ownerMembershipId) {
         if (!can(caller.role, "contacts.reassign")) throw forbidden();
         owner = await chooseOwner(tx, caller, input.ownerMembershipId, current.ownerMembershipId === null, "contact");
       }
       const fields = Object.keys(next) as EditableField[];
-      if (fields.length === 0 && owner === undefined) {
+      if (fields.length === 0 && owner === undefined && customValues === undefined) {
         return { row: current, links: await this.companyLinks(tx, actor.workspaceId, scope, [current.companyId]) };
       }
 
@@ -384,6 +404,7 @@ export class Contacts {
           .update(contacts)
           .set({
             ...next,
+            ...(customValues !== undefined ? { customValues } : {}),
             ...(owner !== undefined ? { ownerMembershipId: owner } : {}),
             version: current.version + 1,
             updatedAt: sql`statement_timestamp()`,
@@ -392,9 +413,10 @@ export class Contacts {
           .returning(columns),
       )) as ContactRow[];
       if (!updated) throw notFound();
-      if (fields.length) {
+      if (fields.length || customChanged.length) {
         const changes: Record<string, unknown> = {};
         for (const field of fields) changes[field] = { old: current[field], new: updated[field] };
+        if (customChanged.length) changes.customFields = customChanged;
         await append(tx, member(caller), { action: "contact.updated", entityType: "contact", entityId: current.id, changes });
       }
       if (owner !== undefined) {
@@ -544,6 +566,7 @@ export class Contacts {
   }
 
   private async views(actor: ActorContext, rows: ContactRow[], links: Map<string, CompanyLink>): Promise<ContactView[]> {
+    const fieldSet = rows.length ? await this.database.run({ workspaceId: actor.workspaceId }, (tx) => customFieldSet(tx, actor.workspaceId, "CONTACT")) : null;
     const owners = await this.members.describeMembers(
       actor,
       rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])),
@@ -558,6 +581,7 @@ export class Contacts {
         phone: row.phone,
         jobTitle: row.jobTitle,
         lifecycleStage: row.lifecycleStage,
+        customFields: fieldSet ? readCustomValues(fieldSet, row.customValues) : {},
         companyId: link ? row.companyId : null,
         companyName: link ? link.name : null,
         companyArchived: link ? link.archived : false,

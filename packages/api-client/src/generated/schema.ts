@@ -2587,6 +2587,7 @@ export interface components {
         };
         /** @description A customer company (Customers §F). Optional text fields are null when not set. Every value is plain text and is rendered as text by clients (AC-CUS-026). archivedAt is set while the company is archived (REQ-CUS-005). */
         Company: {
+            customFields: components["schemas"]["CustomFieldValues"];
             /** Format: uuid */
             id: string;
             name: string;
@@ -2627,6 +2628,7 @@ export interface components {
         };
         /** @description Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015). */
         CreateCompanyInput: {
+            customFields?: components["schemas"]["CustomFieldsInput"];
             /** @description Trim surrounding whitespace, then count Unicode code points (1–200). Reject control characters. */
             name: string;
             /** @description Hostname such as example.com, without scheme, path or port; stored lowercase. */
@@ -2644,6 +2646,7 @@ export interface components {
         };
         /** @description An omitted field is unchanged; null clears an optional field. Same field rules as CreateCompanyInput. ownerMembershipId reassigns the company and needs companies.reassign: a Manager moves records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned company to themselves (AC-CUS-017). Archived companies stay editable (BR-CUS-021). */
         UpdateCompanyInput: {
+            customFields?: components["schemas"]["CustomFieldsInput"];
             expectedVersion: number;
             name?: string;
             domain?: string | null;
@@ -2661,6 +2664,7 @@ export interface components {
         };
         /** @description A person the workspace deals with (Customers §F). Optional text fields are null when not set; every value is plain text and is rendered as text by clients (AC-CUS-026). New contacts have a lastName and an email or phone (D62); contacts created before D62 may lack them until edited. The company link is shown per BR-CUS-020: companyId and companyName are set only when the viewer can see the linked company; companyRestricted is true when the contact is linked to a company the viewer cannot see. */
         Contact: {
+            customFields: components["schemas"]["CustomFieldValues"];
             /** Format: uuid */
             id: string;
             firstName: string | null;
@@ -2709,6 +2713,7 @@ export interface components {
         };
         /** @description lastName is required, and so is at least one of email and phone (BR-CUS-011, D62: 400 with the field error under lastName or emailOrPhone). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form; it is compared lowercase for uniqueness (BR-CUS-014) and must be at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. companyId must name an active company the caller can see. ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-CUS-015). */
         CreateContactInput: {
+            customFields?: components["schemas"]["CustomFieldsInput"];
             /** @description Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters. */
             firstName?: string | null;
             /** @description Required (D62). Trimmed, at most 200 code points. */
@@ -2726,6 +2731,7 @@ export interface components {
         };
         /** @description An omitted field is unchanged; null clears an optional field or unlinks the company. Same field rules as CreateContactInput; lastName can change but never be cleared, and an email or phone must remain (D62). A new companyId must name an active company the caller can see. ownerMembershipId reassigns the contact and needs contacts.reassign: a Manager moves records in scope to members in scope; Owner and Admin to any active member or null (unassign); nobody assigns an unassigned contact to themselves. Archived contacts stay editable (BR-CUS-021). */
         UpdateContactInput: {
+            customFields?: components["schemas"]["CustomFieldsInput"];
             expectedVersion: number;
             firstName?: string | null;
             lastName?: string;
@@ -2767,6 +2773,7 @@ export interface components {
         };
         /** @description An enquiry that is not a customer yet (Leads §F). Optional text fields are null when not set; every value is plain text and is rendered as text by clients (AC-LEA-031). New leads have a lastName and an email or phone (BR-LEA-010, D62); leads created before D62 may lack them until edited. Its display name is the first and last name, else the company name, else the email, else the phone (BR-LEA-020). disqualificationReason is set exactly when DISQUALIFIED; the converted fields exactly when CONVERTED (set by conversion, M05). */
         Lead: {
+            customFields: components["schemas"]["CustomFieldValues"];
             /** Format: uuid */
             id: string;
             firstName: string | null;
@@ -2816,6 +2823,7 @@ export interface components {
         };
         /** @description lastName is required, and so is at least one of email and phone (BR-LEA-010, D62: 400 with the field error under lastName or emailOrPhone). companyName is optional (B2C leads have none). Omitted optional fields are not set. Text is trimmed; an empty optional value is stored as null. email keeps its display form, at most 254 bytes. Phone input without a leading + is read in phoneRegion, else in the workspace's default phone region; without either, or when the number is not valid for that region, the request fails with 400 (BR-CUS-013). phoneRegion is never stored. source is a key of the workspace's lead source list (BR-CFG-014), active for a new value, or null (AC-LEA-003). ownerMembershipId omitted means the creator; null means unassigned (Owner and Admin only); another member must be active and, for a Manager, inside their scope; a Rep may only name themselves (BR-LEA-016, AC-LEA-005). */
         CreateLeadInput: {
+            customFields?: components["schemas"]["CustomFieldsInput"];
             /** @description Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters. */
             firstName?: string | null;
             lastName: string;
@@ -2831,6 +2839,7 @@ export interface components {
         };
         /** @description An omitted field is unchanged; null clears it. Same field rules as CreateLeadInput; lastName can change but never be cleared, and an email or phone must remain (D62). Status and owner are not editable here (transitionLead, assignLead). */
         UpdateLeadInput: {
+            customFields?: components["schemas"]["CustomFieldsInput"];
             expectedVersion: number;
             /** @description Trim surrounding whitespace, then count Unicode code points (at most 200). Reject control characters. */
             firstName?: string | null;
@@ -3038,6 +3047,7 @@ export interface components {
         };
         /** @description A sales opportunity (Sales §F). amount and closingAmount are decimal strings in the workspace currency (BR-SAL-015). closedAt, closingAmount and lostReason are set by closing (M05-C04). Every value is plain text, rendered as text (AC-SAL-039). */
         Deal: {
+            customFields: components["schemas"]["CustomFieldValues"];
             /** Format: uuid */
             id: string;
             title: string;
@@ -3078,6 +3088,7 @@ export interface components {
             relationshipLabel?: string | null;
         };
         CreateDealInput: {
+            customFields?: components["schemas"]["CustomFieldsInput"];
             title: string;
             /** @description A decimal string from 0 to 9999999999999999.99 with at most 2 decimals (BR-SAL-015). */
             amount: string;
@@ -3098,6 +3109,7 @@ export interface components {
             expectedCloseDate?: string | null;
         };
         UpdateDealInput: {
+            customFields?: components["schemas"]["CustomFieldsInput"];
             expectedVersion: number;
             title?: string;
             amount?: string;
@@ -3329,6 +3341,14 @@ export interface components {
             name: string;
             /** Format: password */
             password: string;
+        };
+        /** @description Custom values by field key: text, decimal and date strings, booleans, or lists of option keys. */
+        CustomFieldValues: {
+            [key: string]: string | boolean | string[];
+        };
+        /** @description Custom values by field key; null clears a value. Each value is checked against its field's type. */
+        CustomFieldsInput: {
+            [key: string]: unknown;
         };
         /** @description A card on the board. Every value is plain text, rendered as text (AC-SAL-039). */
         BoardDeal: {
@@ -5784,6 +5804,7 @@ export interface operations {
                      *           "website": "https://northwind.example/",
                      *           "industry": "Wholesale",
                      *           "lifecycleStage": "CUSTOMER",
+                     *           "customFields": {},
                      *           "phone": "+442079460018",
                      *           "address": null,
                      *           "ownerMembershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
@@ -6108,6 +6129,7 @@ export interface operations {
                      *           "phone": "+442079460018",
                      *           "jobTitle": "Head of Operations",
                      *           "lifecycleStage": "PROSPECT",
+                     *           "customFields": {},
                      *           "companyId": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
                      *           "companyName": "Northwind Traders",
                      *           "companyArchived": false,

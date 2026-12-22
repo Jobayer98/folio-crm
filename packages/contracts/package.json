@@ -16,6 +16,7 @@
     "./integrations": "./dist/integrations.js",
     "./acquisition": "./dist/acquisition.js",
     "./customization": "./dist/customization.js",
+    "./custom-values": "./dist/custom-values.js",
     "./analytics": "./dist/analytics.js",
     "./reports": "./dist/reports.js"
   },

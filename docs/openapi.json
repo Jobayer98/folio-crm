@@ -20042,6 +20042,26 @@
             "nullable": true,
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "customFields": {
+            "type": "object",
+            "description": "Custom values by field key: text, decimal and date strings, booleans, or lists of option keys.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
           "phone": {
             "type": "string",
             "nullable": true,
@@ -20087,6 +20107,7 @@
           "website",
           "industry",
           "lifecycleStage",
+          "customFields",
           "phone",
           "address",
           "ownerMembershipId",
@@ -20201,6 +20222,12 @@
             "nullable": true,
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "customFields": {
+            "type": "object",
+            "maxProperties": 100,
+            "description": "Custom values by field key; null clears a value. Each value is checked against its field's type.",
+            "additionalProperties": true
+          },
           "phone": {
             "type": "string",
             "nullable": true,
@@ -20269,6 +20296,12 @@
             "type": "string",
             "nullable": true,
             "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "customFields": {
+            "type": "object",
+            "maxProperties": 100,
+            "description": "Custom values by field key; null clears a value. Each value is checked against its field's type.",
+            "additionalProperties": true
           },
           "phone": {
             "type": "string",
@@ -20347,6 +20380,26 @@
             "nullable": true,
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "customFields": {
+            "type": "object",
+            "description": "Custom values by field key: text, decimal and date strings, booleans, or lists of option keys.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
           "companyId": {
             "type": "string",
             "format": "uuid",
@@ -20399,6 +20452,7 @@
           "phone",
           "jobTitle",
           "lifecycleStage",
+          "customFields",
           "companyId",
           "companyName",
           "companyArchived",
@@ -20523,6 +20577,12 @@
             "nullable": true,
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "customFields": {
+            "type": "object",
+            "maxProperties": 100,
+            "description": "Custom values by field key; null clears a value. Each value is checked against its field's type.",
+            "additionalProperties": true
+          },
           "companyId": {
             "type": "string",
             "format": "uuid",
@@ -20592,6 +20652,12 @@
             "nullable": true,
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "customFields": {
+            "type": "object",
+            "maxProperties": 100,
+            "description": "Custom values by field key; null clears a value. Each value is checked against its field's type.",
+            "additionalProperties": true
+          },
           "companyId": {
             "type": "string",
             "format": "uuid",
@@ -20659,6 +20725,26 @@
             "type": "string",
             "nullable": true,
             "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "customFields": {
+            "type": "object",
+            "description": "Custom values by field key: text, decimal and date strings, booleans, or lists of option keys.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
           },
           "status": {
             "type": "string",
@@ -20731,6 +20817,7 @@
           "email",
           "phone",
           "source",
+          "customFields",
           "status",
           "disqualificationReason",
           "ownerMembershipId",
@@ -20866,6 +20953,12 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "customFields": {
+            "type": "object",
+            "maxProperties": 100,
+            "description": "Custom values by field key; null clears a value. Each value is checked against its field's type.",
+            "additionalProperties": true
           }
         },
         "required": [
@@ -20925,6 +21018,12 @@
             "type": "string",
             "nullable": true,
             "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "customFields": {
+            "type": "object",
+            "maxProperties": 100,
+            "description": "Custom values by field key; null clears a value. Each value is checked against its field's type.",
+            "additionalProperties": true
           }
         },
         "required": [
@@ -21801,6 +21900,26 @@
             "format": "date",
             "nullable": true
           },
+          "customFields": {
+            "type": "object",
+            "description": "Custom values by field key: text, decimal and date strings, booleans, or lists of option keys.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
           "closedAt": {
             "type": "string",
             "format": "date-time",
@@ -21841,6 +21960,7 @@
           "ownerMembershipId",
           "ownerName",
           "expectedCloseDate",
+          "customFields",
           "closedAt",
           "lostReason",
           "archivedAt",
@@ -21937,6 +22057,12 @@
             "type": "string",
             "format": "date",
             "nullable": true
+          },
+          "customFields": {
+            "type": "object",
+            "maxProperties": 100,
+            "description": "Custom values by field key; null clears a value. Each value is checked against its field's type.",
+            "additionalProperties": true
           }
         },
         "required": [
@@ -21984,6 +22110,12 @@
             "type": "string",
             "format": "date",
             "nullable": true
+          },
+          "customFields": {
+            "type": "object",
+            "maxProperties": 100,
+            "description": "Custom values by field key; null clears a value. Each value is checked against its field's type.",
+            "additionalProperties": true
           },
           "ownerMembershipId": {
             "type": "string",

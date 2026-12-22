@@ -72,6 +72,7 @@ companies:
                   website: "https://northwind.example/"
                   industry: "Wholesale"
                   lifecycleStage: "CUSTOMER"
+                  customFields: {}
                   phone: "+442079460018"
                   address: null
                   ownerMembershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b"
@@ -397,6 +398,7 @@ contacts:
                   phone: "+442079460018"
                   jobTitle: "Head of Operations"
                   lifecycleStage: "PROSPECT"
+                  customFields: {}
                   companyId: "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
                   companyName: "Northwind Traders"
                   companyArchived: false
