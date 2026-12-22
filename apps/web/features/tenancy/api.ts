@@ -11,6 +11,7 @@ export type Member = Schema["Member"];
 export type Invitation = Schema["Invitation"];
 export type Team = Schema["Team"];
 export type TeamMember = Schema["TeamMember"];
+export type Department = Schema["Department"];
 export type Reassignment = Schema["ReassignmentJob"];
 export type ReassignmentPreview = Schema["ReassignmentPreview"];
 export type ReassignEntity = Reassignment["counts"][number]["entity"];
@@ -49,6 +50,8 @@ const messages: Record<string, string> = {
   UNDO_EXPIRED: "This merge can no longer be undone.",
   MERGED: "This record was merged into another. Undo the merge to bring it back.",
   EMAIL_IN_USE: "Another active contact already uses this email address.",
+  TEAM_IN_DEPARTMENT: "A team you chose is already in another department. Remove it there first.",
+  DEPARTMENT_HAS_TEAMS: "This department still has teams. Remove them from it first.",
 };
 
 /** A failed API call with the server's error code, field errors and request reference. */
@@ -227,6 +230,16 @@ export const tenancyApi = {
     }).then((r) => r.data),
   removeTeamMember: (id: string, teamId: string, membershipId: string) =>
     request<void>(`/api/v1/workspaces/${id}/teams/${teamId}/members/${membershipId}`, { method: "DELETE" }),
+  listDepartments: (id: string, signal?: AbortSignal) =>
+    request<Schema["DepartmentListResponse"]>(`/api/v1/workspaces/${id}/departments`, { signal }).then((r) => r.data),
+  createDepartment: (id: string, input: Schema["CreateDepartmentInput"]) =>
+    request<Schema["DepartmentResponse"]>(`/api/v1/workspaces/${id}/departments`, { method: "POST", body: input }).then((r) => r.data),
+  updateDepartment: (id: string, departmentId: string, input: Schema["UpdateDepartmentInput"]) =>
+    request<Schema["DepartmentResponse"]>(`/api/v1/workspaces/${id}/departments/${departmentId}`, { method: "PATCH", body: input }).then(
+      (r) => r.data,
+    ),
+  deleteDepartment: (id: string, departmentId: string) =>
+    request<void>(`/api/v1/workspaces/${id}/departments/${departmentId}`, { method: "DELETE" }),
   previewReassignment: (id: string, input: Schema["PreviewReassignmentInput"], signal?: AbortSignal) =>
     request<Schema["ReassignmentPreviewResponse"]>(`/api/v1/workspaces/${id}/reassignments/preview`, { method: "POST", body: input, signal }).then(
       (r) => r.data,

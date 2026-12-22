@@ -14,6 +14,7 @@ export const keys = {
   members: (userId: string, id: string) => ["identity", userId, "workspace", id, "members"] as const,
   invitations: (userId: string, id: string) => ["identity", userId, "workspace", id, "invitations"] as const,
   teams: (userId: string, id: string) => ["identity", userId, "workspace", id, "teams"] as const,
+  departments: (userId: string, id: string) => ["identity", userId, "workspace", id, "departments"] as const,
   reassignments: (userId: string, id: string) => ["identity", userId, "workspace", id, "reassignments"] as const,
 };
 
@@ -117,11 +118,16 @@ export function useTeams(id: string) {
   return useQuery({ queryKey: keys.teams(identity.id, id), queryFn: ({ signal }) => tenancyApi.listTeams(id, signal) });
 }
 
+export function useDepartments(id: string) {
+  const { identity } = useSession();
+  return useQuery({ queryKey: keys.departments(identity.id, id), queryFn: ({ signal }) => tenancyApi.listDepartments(id, signal) });
+}
+
 /**
  * One mutation hook for the Members, Invitations and Teams screens. After the server confirms (or refuses with a
  * conflict), the affected lists are refetched, so the screen always shows server state.
  */
-export function useTenancyCommand<I, O>(id: string, run: (input: I) => Promise<O>, refresh: ReadonlyArray<"members" | "invitations" | "teams" | "membership">) {
+export function useTenancyCommand<I, O>(id: string, run: (input: I) => Promise<O>, refresh: ReadonlyArray<"members" | "invitations" | "teams" | "departments" | "membership">) {
   const { identity } = useSession();
   const client = useQueryClient();
   const reload = () =>
