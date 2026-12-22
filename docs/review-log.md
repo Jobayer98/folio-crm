@@ -3828,3 +3828,60 @@ Manual test steps:
 3. Edit it and try to send a type change through the API. Expected: 400 `FIELD_IMMUTABLE`.
 4. Archive it, open Archived fields and Restore. Expected: it returns as the last field.
 5. As a Rep, open the page. Expected: fields listed, no buttons.
+
+### 2026-12-22 · M14-C03 Custom values on leads, contacts, companies and deals · DONE (D84, D150, D151)
+
+Summary: Records carry values for the workspace's own fields (BR-CFG-005 to BR-CFG-007, AC-CFG-006 to AC-CFG-008; the forms and record pages of AC-CFG-019).
+- **Values.** `customFields` on the create and update inputs and views of leads, contacts, companies and deals. One shared validator (`@folio/contracts/custom-values`) checks every type in the form and in the API: text up to 255, long text up to 10,000, numbers with the field's decimals, money, dates from 2000-01-01, yes/no, pick lists (an archived option only when the record holds it), web address, email, and phone in E.164.
+- **Rules.** Unknown key 400 `CUSTOM_FIELD_UNKNOWN`; archived field 400 `CUSTOM_FIELD_ARCHIVED`; bad value 400 `INVALID_INPUT` on `customFields.<key>`. Required on member create; on update a required value cannot be cleared, and older records stay editable. 64 KiB per record. Update merges, and `null` clears. Lead conversion and integration captures skip required custom fields (D158).
+- **Audit.** `changes.customFields` lists the changed keys only, never values.
+- **Web.** The four forms show active fields after the built-in ones, with the `*` marker, help text and errors on the inputs. Edits send changed values only. Record pages show the values formatted: money in the workspace currency, dates, Yes/No, option labels, links for URL and email, line breaks kept. Values of archived fields sit in a read-only "Archived fields" section.
+
+Migration: `0043_custom_values.sql` adds `custom_values jsonb not null default '{}'` to leads, contacts, companies and deals, with an object-and-128 KiB check and a GIN index (`jsonb_path_ops`). Additive.
+
+Decisions: D158 (stored by field ID, `INVALID_INPUT`, system creates, decimal strings, size, tags later).
+
+Files changed:
+- Database: `packages/database/{src/schema/{customers,leads,sales}.ts,migrations/0043_*,migrations/meta/*,tests/foundation.test.mjs}`.
+- Contracts: `packages/contracts/{package.json,src/custom-values.ts,src/customization.ts,src/customers.ts,src/leads.ts,src/sales.ts}`.
+- API contract: `docs/openapi/modules/{customization,customers,leads,sales}/*` and the generated files.
+- API: `apps/api/src/customization/{custom-values,public,types}.ts`, `apps/api/src/customers/{companies,contacts,types}.ts`, `apps/api/src/leads/{leads,types}.ts`, `apps/api/src/sales/{deals,types}.ts`.
+- Web: `apps/web/features/customization/{custom-values.tsx,public.ts}`, the lead, contact, company and deal forms and detail pages.
+- Tests (new): `custom-values.test.mjs`, `customization-values.test.mjs`, `customization-values-browser.test.mjs`.
+
+Checks:
+- Contract: `pnpm api:check` reproduced the bundle; `pnpm api:diff HEAD` reports no breaking change.
+- Static: web `tsc --noEmit` and `pnpm lint` pass; `pnpm architecture:check` 5/5; `pnpm docs:check` no problems.
+- `node --test`:
+
+| Suite | Result |
+|---|---|
+| custom-values (unit) | 2/2 |
+| customization-values | 8/8 |
+| customization-values-browser | 6/6 |
+| foundation | 4/4 |
+| companies, contacts, leads, deals | 15/15, 16/16, 18/18, 20/20 |
+| lead-conversion, leads-integration, acquisition-processing | 19/19, 8/8, 13/13 |
+| customization-fields, query, reports | 13/13, 15/15, 14/14 |
+| leads, lead-conversion, companies, contacts, deals, pipelines browser | 1/1 each |
+| customization-browser, customization-fields-browser | 7/7, 6/6 |
+
+Tests cover:
+- Every type stored by ID and shown by key; the audit lists keys only.
+- Bad values of each type and 64 KiB over the limit refused with nothing stored.
+- Merge and clear; required on create and on clearing; older records still editable.
+- An archived field read-only, then editable after restore; an archived option kept by the record that holds it.
+- Contacts, leads and deals; conversion with required fields succeeds.
+- Browser: required marker; errors on the custom inputs with focus on the first; every type through the form, by keyboard for the multi-select; values formatted on the page; edit sends only the changed key with `null` to clear; required value cannot be cleared; archived section read-only with no input in the form; long text line breaks; URL link with `noopener`; deal edit; 390 px form and pages fit; no page errors.
+
+Seen in screenshots: lead form errors and lead page at 1440 px; company page with the archived section; lead form and page at 390 px.
+
+Not verified:
+- Filters, sorts and columns on custom fields: M14-C04.
+- Bulk edit and import of custom values: not in this chore.
+
+Manual test steps:
+1. In Settings → Customization, add a required text field "Badge number" on leads. Open New lead. Expected: "Badge number *" after Owner.
+2. Save without it. Expected: "Enter Badge number." under the field, focus on it, nothing saved.
+3. Fill it and save. Expected: the lead page shows Badge number among the details.
+4. Archive the field in Settings, then reopen the lead. Expected: "Archived fields" with the value, and no input in Edit lead.

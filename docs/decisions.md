@@ -2635,3 +2635,17 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 5. **Restore and repeats, reading, order.** As D156: a restored field goes last; repeating archive or restore changes nothing; any member reads fields (`workspace.settings.read`). Move up and down buttons replace the mockup's drag handles.
 
 **Status.** Accepted. Customization §G applies as written, with `FIELD_LABEL_EXISTS` added.
+
+## D158 · Custom values: storage, errors, system creates and limits · 2026-12-22
+
+**Context.** M14-C03 needs six details that Customization §E–§G leave open.
+
+**Choice** (agent, under D84 and D151).
+1. **Storage.** Each record keeps its values in `custom_values` (JSONB) keyed by field ID, so a key never has to be rewritten. The API reads and writes them keyed by field key.
+2. **Errors.** A bad value is 400 `INVALID_INPUT` with `customFields.<key>` named, as every other field error in the product. §G's `VALIDATION_FAILED` is not used. `CUSTOM_FIELD_UNKNOWN` and `CUSTOM_FIELD_ARCHIVED` are used as §G names them.
+3. **System creates.** Lead conversion and integration captures create records without custom values, and required custom fields do not block them. Member creates enforce required fields; an update may not clear a required value, but older records stay editable.
+4. **Numbers.** NUMBER and MONEY values travel and are stored as decimal strings, like deal amounts.
+5. **Size.** At most 64 KiB of values per record, checked by the API. A database check at 128 KiB is a backstop only.
+6. **Tags.** Tags (`tag_ids`) arrive with M14-C05, not with values.
+
+**Status.** Accepted. Customization §G applies as written, with `INVALID_INPUT` for value errors.
