@@ -1932,6 +1932,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reports/lead-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read where captured leads came from */
+        get: operations["getAttributionReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/channel-accounts/sending": {
         parameters: {
             query?: never;
@@ -4868,6 +4885,31 @@ export interface components {
         };
         StageDurationResponse: {
             data: components["schemas"]["StageDuration"];
+        };
+        AttributionTotals: {
+            leads: number;
+            converted: number;
+            conversionRate: number | null;
+            disqualified: number;
+        };
+        AttributionGroup: {
+            key: string | null;
+            label: string | null;
+            leads: number;
+            converted: number;
+            conversionRate: number | null;
+            disqualified: number;
+        };
+        AttributionReport: {
+            period: components["schemas"]["ReportPeriod"];
+            /** @enum {string} */
+            groupBy: "source" | "campaign";
+            totals: components["schemas"]["AttributionTotals"];
+            groupCount: number;
+            groups: components["schemas"]["AttributionGroup"][];
+        };
+        AttributionReportResponse: {
+            data: components["schemas"]["AttributionReport"];
         };
         SendingAccount: {
             /** Format: uuid */
@@ -18554,6 +18596,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StageDurationResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getAttributionReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                groupBy: "source" | "campaign";
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributionReportResponse"];
                 };
             };
             400: {

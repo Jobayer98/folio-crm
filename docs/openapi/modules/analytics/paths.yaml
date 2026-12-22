@@ -467,3 +467,56 @@ stageDuration:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+leadSources:
+  get:
+    tags: [analytics]
+    operationId: getAttributionReport
+    summary: Read where captured leads came from
+    description: >-
+      Workspace-scoped read for leads.read. The leads that capture sources and web forms created in the period, counted
+      by the lead's source or by campaign (the utm campaign, or else the campaign the source sent), with how many of
+      them are converted or disqualified by now and the share converted. Only active leads the viewer can see now count;
+      test submissions, and leads added by hand, by import or through the API, do not. The largest groups come first, at
+      most 100; the group without a value has a null key and comes last. totals and groupCount cover every group, also
+      those beyond 100. label is the name of the pick list option, or the campaign as it was sent. from and to are whole
+      days in the workspace time zone, both included, at most 366 days (400 otherwise). Counts against the 30 report
+      requests per minute per member.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: from
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      - name: groupBy
+        in: query
+        required: true
+        schema: {type: string, enum: [source, campaign]}
+    responses:
+      "200":
+        description: The groups with their counts.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AttributionReportResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

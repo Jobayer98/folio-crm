@@ -1,17 +1,19 @@
 import { Controller, Get, Inject, Req, Res } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
-import { dashboardQuery, funnelQuery, reportLimits, stageDurationQuery } from "@folio/contracts/reports";
+import { attributionGroupings, attributionReportQuery, dashboardQuery, funnelQuery, reportLimits, stageDurationQuery } from "@folio/contracts/reports";
 import type { Request, Response } from "express";
+import { AttributionReports, type AttributionCounts } from "../acquisition/public.js";
 import { LeadReports } from "../leads/public.js";
 import { RateLimiter, errors, invalid, readOperation, uuidParam } from "../platform/public.js";
 import { SalesReports } from "../sales/public.js";
 import { RequirePermission, actorOf, type ActorContext } from "../tenancy/public.js";
-import { DashboardResponse, FunnelResponse, StageDurationResponse } from "./report-types.js";
+import { AttributionReportResponse, DashboardResponse, FunnelResponse, StageDurationResponse } from "./report-types.js";
 
 const day = { type: "string", format: "date" } as const;
 const uuid = { type: "string", format: "uuid" } as const;
 /** A share of a whole to four decimals, or null when the whole is empty. */
 const rate = (part: number, whole: number) => (whole === 0 ? null : Number((part / whole).toFixed(4)));
+const withRate = ({ leads, converted, disqualified }: AttributionCounts) => ({ leads, converted, conversionRate: rate(converted, leads), disqualified });
 
 /** Reports over what the member can see now. Each owner computes its own figures; the share of two counts is made here. */
 @ApiTags("analytics")
@@ -20,6 +22,7 @@ export class ReportsController {
   constructor(
     @Inject(LeadReports) private readonly leads: LeadReports,
     @Inject(SalesReports) private readonly sales: SalesReports,
+    @Inject(AttributionReports) private readonly attribution: AttributionReports,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
   ) {}
 
@@ -94,6 +97,34 @@ export class ReportsController {
     const { from, to } = query.data;
     const { timezone, ...report } = await this.sales.stageDurations(actor, query.data);
     return { data: { period: { from, to, timezone }, ...report } };
+  }
+
+  @Get("lead-sources")
+  @RequirePermission("leads.read")
+  @readOperation()
+  @ApiQuery({ name: "groupBy", required: true, schema: { type: "string", enum: [...attributionGroupings] } })
+  @ApiQuery({ name: "to", required: true, schema: day })
+  @ApiQuery({ name: "from", required: true, schema: day })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getAttributionReport", summary: "Read where captured leads came from" })
+  @ApiOkResponse({ type: AttributionReportResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  async leadSources(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<AttributionReportResponse> {
+    const actor = actorOf(req);
+    await this.limit(res, actor);
+    const query = attributionReportQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    const { from, to, groupBy } = query.data;
+    const { timezone, totals, groupCount, groups } = await this.attribution.bySource(actor, query.data);
+    return {
+      data: {
+        period: { from, to, timezone },
+        groupBy,
+        totals: withRate(totals),
+        groupCount,
+        groups: groups.map((group) => ({ key: group.key, label: group.label, ...withRate(group) })),
+      },
+    };
   }
 
   /** BR-ANL-013: one budget for all reports of a member. Without Redis they stay open; they reveal nothing new. */

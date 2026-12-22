@@ -240,6 +240,8 @@ paths:
     $ref: "./modules/analytics/paths.yaml#/funnel"
   "/api/v1/workspaces/{workspaceId}/reports/stage-duration":
     $ref: "./modules/analytics/paths.yaml#/stageDuration"
+  "/api/v1/workspaces/{workspaceId}/reports/lead-sources":
+    $ref: "./modules/analytics/paths.yaml#/leadSources"
   "/api/v1/workspaces/{workspaceId}/audit":
     $ref: "./modules/audit/paths.yaml#/entries"
   "/api/v1/workspaces/{workspaceId}/api-keys":

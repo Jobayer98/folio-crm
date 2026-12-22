@@ -20378,6 +20378,133 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/reports/lead-sources": {
+      "get": {
+        "operationId": "getAttributionReport",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "groupBy",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "source",
+                "campaign"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttributionReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "summary": "Read where captured leads came from",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/channel-accounts/sending": {
       "get": {
         "operationId": "listSendingAccounts",
@@ -38595,6 +38722,121 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/StageDuration"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AttributionTotals": {
+        "type": "object",
+        "properties": {
+          "leads": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "converted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "conversionRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "disqualified": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "leads",
+          "converted",
+          "conversionRate",
+          "disqualified"
+        ]
+      },
+      "AttributionGroup": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "nullable": true
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "leads": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "converted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "conversionRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          },
+          "disqualified": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "leads",
+          "converted",
+          "conversionRate",
+          "disqualified"
+        ]
+      },
+      "AttributionReport": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/ReportPeriod"
+          },
+          "groupBy": {
+            "type": "string",
+            "enum": [
+              "source",
+              "campaign"
+            ]
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AttributionTotals"
+          },
+          "groupCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "groups": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttributionGroup"
+            }
+          }
+        },
+        "required": [
+          "period",
+          "groupBy",
+          "totals",
+          "groupCount",
+          "groups"
+        ]
+      },
+      "AttributionReportResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AttributionReport"
           }
         },
         "required": [

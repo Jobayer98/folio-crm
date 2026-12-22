@@ -3,6 +3,7 @@ import { AuthModule } from "../auth/module.js";
 import { IntegrationsModule } from "../integrations/module.js";
 import { TenancyModule } from "../tenancy/module.js";
 import { CaptureSourcesController, LeadCaptureHistoryController } from "./controller.js";
+import { AttributionReports } from "./attribution.js";
 import { AcquisitionErasure } from "./erasure.js";
 import { FormIntake } from "./form-intake.js";
 import { FormTokens } from "./form-tokens.js";
@@ -17,6 +18,7 @@ import { Submissions } from "./submissions.js";
 @Module({
   imports: [AuthModule, TenancyModule, IntegrationsModule],
   controllers: [CaptureSourcesController, LeadCaptureHistoryController, CaptureFormsController, PublicFormsController],
-  providers: [CaptureSources, Submissions, LeadCapture, CaptureForms, FormTokens, FormIntake, AcquisitionErasure, CaptureSourceDefaults],
+  providers: [CaptureSources, Submissions, LeadCapture, CaptureForms, FormTokens, FormIntake, AcquisitionErasure, CaptureSourceDefaults, AttributionReports],
+  exports: [AttributionReports],
 })
 export class AcquisitionModule {}

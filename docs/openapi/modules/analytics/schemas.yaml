@@ -250,3 +250,35 @@ StageDurationResponse:
   required: [data]
   properties:
     data: {$ref: "#/StageDuration"}
+AttributionTotals:
+  type: object
+  required: [leads, converted, conversionRate, disqualified]
+  properties:
+    leads: {type: integer, minimum: 0}
+    converted: {type: integer, minimum: 0}
+    conversionRate: {type: number, minimum: 0, maximum: 1, nullable: true}
+    disqualified: {type: integer, minimum: 0}
+AttributionGroup:
+  type: object
+  required: [key, label, leads, converted, conversionRate, disqualified]
+  properties:
+    key: {type: string, nullable: true}
+    label: {type: string, nullable: true}
+    leads: {type: integer, minimum: 0}
+    converted: {type: integer, minimum: 0}
+    conversionRate: {type: number, minimum: 0, maximum: 1, nullable: true}
+    disqualified: {type: integer, minimum: 0}
+AttributionReport:
+  type: object
+  required: [period, groupBy, totals, groupCount, groups]
+  properties:
+    period: {$ref: "#/ReportPeriod"}
+    groupBy: {type: string, enum: [source, campaign]}
+    totals: {$ref: "#/AttributionTotals"}
+    groupCount: {type: integer, minimum: 0}
+    groups: {type: array, maxItems: 100, items: {$ref: "#/AttributionGroup"}}
+AttributionReportResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/AttributionReport"}

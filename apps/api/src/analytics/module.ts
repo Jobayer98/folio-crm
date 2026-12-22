@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AcquisitionModule } from "../acquisition/module.js";
 import { AuthModule } from "../auth/module.js";
 import { CommunicationModule } from "../communication/module.js";
 import { CustomersModule } from "../customers/module.js";
@@ -10,7 +11,7 @@ import { ReportsController } from "./reports-controller.js";
 
 /** Analytics: filters, search and reports over the record owners' data. It owns no tables and reads only through the owners. */
 @Module({
-  imports: [AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, CommunicationModule],
+  imports: [AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, CommunicationModule, AcquisitionModule],
   controllers: [AnalyticsController, ReportsController],
 })
 export class AnalyticsModule {}

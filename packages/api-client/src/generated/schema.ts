@@ -2000,6 +2000,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reports/lead-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where captured leads came from
+         * @description Workspace-scoped read for leads.read. The leads that capture sources and web forms created in the period, counted by the lead's source or by campaign (the utm campaign, or else the campaign the source sent), with how many of them are converted or disqualified by now and the share converted. Only active leads the viewer can see now count; test submissions, and leads added by hand, by import or through the API, do not. The largest groups come first, at most 100; the group without a value has a null key and comes last. totals and groupCount cover every group, also those beyond 100. label is the name of the pick list option, or the campaign as it was sent. from and to are whole days in the workspace time zone, both included, at most 366 days (400 otherwise). Counts against the 30 report requests per minute per member.
+         */
+        get: operations["getAttributionReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/audit": {
         parameters: {
             query?: never;
@@ -5504,6 +5524,31 @@ export interface components {
         };
         StageDurationResponse: {
             data: components["schemas"]["StageDuration"];
+        };
+        AttributionTotals: {
+            leads: number;
+            converted: number;
+            conversionRate: number | null;
+            disqualified: number;
+        };
+        AttributionGroup: {
+            key: string | null;
+            label: string | null;
+            leads: number;
+            converted: number;
+            conversionRate: number | null;
+            disqualified: number;
+        };
+        AttributionReport: {
+            period: components["schemas"]["ReportPeriod"];
+            /** @enum {string} */
+            groupBy: "source" | "campaign";
+            totals: components["schemas"]["AttributionTotals"];
+            groupCount: number;
+            groups: components["schemas"]["AttributionGroup"][];
+        };
+        AttributionReportResponse: {
+            data: components["schemas"]["AttributionReport"];
         };
         AuditActor: {
             /** @enum {string} */
@@ -13121,6 +13166,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StageDurationResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getAttributionReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                groupBy: "source" | "campaign";
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups with their counts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributionReportResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

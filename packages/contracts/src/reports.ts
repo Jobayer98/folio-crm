@@ -55,3 +55,13 @@ export const stageDurationQuery = z
   })
   .superRefine(checkPeriod);
 export type StageDurationQuery = z.infer<typeof stageDurationQuery>;
+
+export const attributionGroupings = ["source", "campaign"] as const;
+export type AttributionGrouping = (typeof attributionGroupings)[number];
+export const attributionLimits = { groups: 100 } as const;
+
+/** `getAttributionReport`: the leads captured in the period, by lead source or by campaign (BR-ACQ-019). */
+export const attributionReportQuery = z
+  .strictObject({ from: day, to: day, groupBy: z.enum(attributionGroupings, { error: "Choose source or campaign." }) })
+  .superRefine(checkPeriod);
+export type AttributionReportQuery = z.infer<typeof attributionReportQuery>;

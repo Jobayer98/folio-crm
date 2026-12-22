@@ -1,6 +1,6 @@
 import { leadName } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
 import { recordScope, type ActorContext } from "../tenancy/public.js";
 
@@ -69,6 +69,21 @@ export async function visibleLeadIds(tx: Transaction, actor: ActorContext) {
   const scope = await recordScope(tx, actor, "leads.read");
   return {
     leadIds: tx.select({ id: leads.id }).from(leads).where(and(eq(leads.workspaceId, actor.workspaceId), scope.condition(leads.ownerMembershipId, leads.id))),
+  };
+}
+
+/**
+ * The active leads the actor can see, with their source and status, as a subquery another context joins in the same unit
+ * of work to count what became of them (BR-ANL-009, BR-ANL-010).
+ */
+export async function visibleActiveLeads(tx: Transaction, actor: ActorContext) {
+  const scope = await recordScope(tx, actor, "leads.read");
+  return {
+    visible: tx
+      .select({ id: leads.id, source: leads.source, status: leads.status })
+      .from(leads)
+      .where(and(eq(leads.workspaceId, actor.workspaceId), isNull(leads.archivedAt), scope.condition(leads.ownerMembershipId, leads.id)))
+      .as("visible_leads"),
   };
 }
 
