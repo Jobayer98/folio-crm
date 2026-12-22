@@ -70,7 +70,7 @@ Shared: BR-ENG-001 to 003 ([domain model](../../architecture/domain-model.md#5-i
 | BR-ENG-020 | Onboarding task (D06): on `EVT-sales.deal-won.v1`, create at most one task per deal with title "Onboard: {deal title}" (truncated to 200), target the deal, priority Normal, due 7 days after the close time, assigned to the deal's owner if that owner is Active, otherwise unassigned (*settled by this specification, D35*) |
 | BR-ENG-021 | Only system-created onboarding tasks may be unassigned. Unassigned tasks are visible to Owner and Admin, who assign them. They take no reminders until assigned (D89) |
 | BR-ENG-022 | Timeline composition follows W11, considering at most 500 related records per timeline; beyond that the timeline says some related history is not shown (*settled by this specification, D35*) |
-| BR-ENG-023 | Timelines contain activities only. Tasks are shown in a separate Tasks panel on the record (*settled by this specification, D35*) |
+| BR-ENG-023 | Timelines contain activities, and emails from Conversations (D180). Tasks are shown in a separate Tasks panel on the record (*settled by this specification, D35*) |
 | BR-ENG-024 | Completing a task does not log an activity; completed tasks remain visible in the Tasks panel (V-12, D40) |
 
 Audited actions: `activity.logged`, `activity.updated`, `activity.archived`, `task.created`, `task.updated`, `task.reassigned`, `task.completed`, `task.cancelled`, `task.reopened`, `reminder.scheduled`, `reminder.rescheduled`, `reminder.cancelled`. Descriptions are recorded as changed without values. Reminder sends are logged operationally, not audited.

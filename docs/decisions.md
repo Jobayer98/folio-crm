@@ -3014,3 +3014,17 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 7. **Thread order.** Messages of one mailbox are stored one at a time, and a message joins a reply to it that was stored first. Before, two messages of a new thread processed together could each start a conversation.
 
 **Status.** Accepted.
+
+## D180 · Conversations: emails on records, timelines and in search · 2026-12-23
+
+**Context.** The last slices of M18-C07 that need no files (Conversations REQ-COM-006, 013; §F search, §J record tab).
+
+**Choice** (agent, under D84 and D151).
+1. **Deals.** Conversations link to people and companies, not to deals. A deal's Emails tab shows the conversations of its contacts. "New email" on a deal is linked through the address it is sent to.
+2. **Emails tab.** The record's main column has two tabs, Activity and Emails. The route passes the emails in, so the record features do not depend on Conversations.
+3. **Timeline.** Engagement defines the `timeline-source` kind; Conversations registers its emails. One page is cut from activities and emails together, in one order, with one cursor. The response gains `emails`. Notes stay in the inbox. A deal's timeline shows emails only of the lead it came from. BR-ENG-023 ("activities only") is amended: it settled that tasks stay in their own panel, which still holds, and D133 had already planned emails on timelines.
+4. **Search.** `messages.search` holds the words of the subject and the first 100,000 characters, without language rules. It matches whole words; subjects, addresses and names still match in part. It has no index: under row security PostgreSQL cannot use one for this operator. Measure before a workspace holds very many emails.
+5. **Header search** gains a "Conversations" group. Analytics now depends on Conversations.
+6. **Erasure.** Conversations' purger already runs before inboxes and accounts. Customers and Leads have no purger of their own yet; M11-C02 must run theirs after it (D174 item 10).
+
+**Status.** Accepted.

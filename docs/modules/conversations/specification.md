@@ -105,7 +105,7 @@ All tables: `workspace_id`, composite tenant keys, RLS on `app.workspace_id`, mi
 | `message_templates` | `id`, `name`, `subject`, `body`, `visibility`, `owner_membership_id`, `created_at`, `version` |
 | `channel_sync_states` | `channel_account_id`, `cursor` (opaque, ≤ 2 KiB), `last_success_at`, `last_error_code`, `last_error_at`, `lag_seconds`, `next_reconcile_at` |
 
-Search: `body_text` and `subject` are searchable through a `tsvector` column, inside the conversation scope (Analytics search gains a "Conversations" group in M18-C07).
+Search: `subject` and the first 100,000 characters of `body_text` are searchable by whole words through a generated `tsvector` column, inside the conversation scope. Analytics search has a "Conversations" group (D180).
 
 Purger (B2 `purge`): all COM tables, after attachment files are purged by Files. B2 `merge` participant: re-points `conversation_links` (and later `channel_identities`). B2 `timeline-source` participant for ENG.
 
@@ -181,7 +181,7 @@ Mockups: [inbox.html](../../../design/mockups/inbox.html) (conversation list, th
 | View | Where | Content |
 |---|---|---|
 | Inbox | `/w/{workspaceId}/inbox`, new sidebar item under Workspace | List: View (Mine, Unassigned, Unmatched, All open, Closed), Inbox and search above the conversations (sender, subject, snippet, time, assignee, linked record). Conversation: thread with messages and notes, composer with template picker, and details with assignment, status, linked records and suggested company, beside the thread from 1600 px and above it below. Under 1024 px the list and the conversation take turns (D175) |
-| Record conversations | "Emails" tab on contact, lead, company and deal pages | Conversations linked to the record that the viewer may see, and "New email" |
+| Record conversations | "Emails" tab on contact, lead, company and deal pages | Conversations linked to the record that the viewer may see, and "New email". A deal shows those of its contacts (D180) |
 | Mailboxes | Settings → Inboxes (Owners, Admins) and "My mailbox" in the user menu | Connect, health, pause, disconnect; for personal accounts a plain statement of what is and is not stored |
 | Inboxes | Settings → Inboxes | Name, team, members, mailboxes feeding it, default assignment |
 | Templates | Settings → Inboxes and My mailbox, "Email templates" (D176) | Shared and own templates; editor with merge-field picker and preview |

@@ -4869,3 +4869,30 @@ Not verified:
 Security:
 - 22 hostile samples are cleaned, and in Chromium none runs a script or asks for anything outside Folio until images are shown.
 - The document is 404 for anyone who does not see the conversation.
+
+### 2026-12-23 · M18-C07, last slices without files: records, timelines and search (D180)
+
+Baseline: 8210754. Criteria: AC-COM-008 for timelines and search, AC-COM-022 timeline part (TC-COM-008 record tab, TC-COM-009). Attachments stay open (M17-C02), so the chore is BLOCKED, not done.
+
+What changed:
+- Database: `messages.search`, a generated column (migration 0061).
+- API: conversations by deal; emails on timelines through the new `timeline-source` kind; full-text search; "Conversations" in the header search.
+- Web: Activity and Emails tabs on record pages, "New email" from a record, emails in the timeline.
+- BR-ENG-023 amended: timelines hold activities and emails; tasks stay in their panel.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/communication-records.test.mjs` | pass, with Chromium at 1440 and 390 px; screenshots at 1440 px checked |
+| Wide regressions: foundation, communication, timeline, activities, search, merge, security, worker-handlers, record pages, shell | 201/216; the 15 were tests that pinned the old search label and response shapes |
+| After updating those: search, search-browser, timeline, timeline-browser, journey-browser, communication-records | 45/45 |
+| `pnpm typecheck`, `pnpm lint`, `pnpm architecture:check`, `pnpm api:check` | pass |
+
+Changed tests: the search tests expect the `conversations` group and the longer label; the timeline tests expect `emails`. No check was removed.
+
+Found and fixed during verification:
+- Clicking a conversation in the header search led to a missing page; Enter worked.
+
+Not verified:
+- Search and timeline speed with very many emails. The search column has no usable index under row security (D180 item 4).
+- `loading-states-browser` and `motion-browser`, which hold the owner's uncommitted changes and were not run. Record pages gained a row of tabs.
