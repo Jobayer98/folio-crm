@@ -22,6 +22,7 @@ import { type CreateLeadBody, LeadFormDialog, type LeadPrefill } from "../leads/
 import { ApiFailure, failureMessage, failureReference, failureScope, useSession } from "../tenancy/public";
 import { type ConversationDetail, type ConversationMessage, type ConversationStatus, communicationApi, type LinkedRecordType } from "./api";
 import { Composer } from "./email-composer";
+import { EmailBody } from "./email-body";
 import { conversationStatusLabel, conversationStatusTone, messageStatusLabel, recordPath, recordTypeLabel, sendFailure } from "./labels";
 import { useConversation, useConversationCommand } from "./queries";
 
@@ -246,7 +247,11 @@ function MessageCard({ workspaceId, message, zone, onDone }: { workspaceId: stri
           {message.status && <Badge tone={message.status === "FAILED" ? "danger" : "neutral"}>{messageStatusLabel[message.status]}</Badge>}
         </span>
       </div>
-      <div className="text-sm whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{message.text || <span className="text-ink-muted">(no text)</span>}</div>
+      {message.hasHtml ? (
+        <EmailBody workspaceId={workspaceId} message={message} from={who} />
+      ) : (
+        <div className="text-sm whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{message.text || <span className="text-ink-muted">(no text)</span>}</div>
+      )}
       {message.status === "FAILED" && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-danger-tint px-3 py-2 text-sm text-ink">
           <span>Not sent. {sendFailure(message.failureCode)}</span>
