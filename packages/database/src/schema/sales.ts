@@ -123,6 +123,7 @@ export const deals = pgTable(
     lostReason: text("lost_reason"),
     // BR-CFG-007: custom values keyed by field ID; Customization validates them.
     customValues: jsonb("custom_values").$type<Record<string, unknown>>().notNull().default({}),
+    tagIds: uuid("tag_ids").array().notNull().default(sql`'{}'::uuid[]`),
     sortOrder: bigint("sort_order", { mode: "number" }).notNull(),
     version: integer("version").notNull().default(1),
     archivedAt: instant("archived_at"),
@@ -132,6 +133,9 @@ export const deals = pgTable(
   (t) => [
     check("deals_custom_values", sql`jsonb_typeof(${t.customValues}) = 'object' and octet_length(${t.customValues}::text) <= 131072`),
     index("deals_custom_values").using("gin", sql`${t.customValues} jsonb_path_ops`),
+    // BR-CFG-009: at most 20 tags; Customization checks the IDs, as no foreign key reaches into an array.
+    check("deals_tag_ids", sql`cardinality(${t.tagIds}) <= 20`),
+    index("deals_tag_ids").using("gin", t.tagIds),
     unique("deals_tenant_key").on(t.workspaceId, t.id),
     // BR-SAL-002: the stage belongs to the deal's pipeline, enforced by the key that names both.
     foreignKey({

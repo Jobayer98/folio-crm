@@ -46,6 +46,7 @@ export const leads = pgTable(
     source: text("source"),
     // BR-CFG-007: custom values keyed by field ID; Customization validates them.
     customValues: jsonb("custom_values").$type<Record<string, unknown>>().notNull().default({}),
+    tagIds: uuid("tag_ids").array().notNull().default(sql`'{}'::uuid[]`),
     status: text("status", { enum: leadStatuses }).notNull().default("NEW"),
     disqualificationReason: text("disqualification_reason"),
     ownerMembershipId: uuid("owner_membership_id"),
@@ -61,6 +62,9 @@ export const leads = pgTable(
   (t) => [
     check("leads_custom_values", sql`jsonb_typeof(${t.customValues}) = 'object' and octet_length(${t.customValues}::text) <= 131072`),
     index("leads_custom_values").using("gin", sql`${t.customValues} jsonb_path_ops`),
+    // BR-CFG-009: at most 20 tags; Customization checks the IDs, as no foreign key reaches into an array.
+    check("leads_tag_ids", sql`cardinality(${t.tagIds}) <= 20`),
+    index("leads_tag_ids").using("gin", t.tagIds),
     unique("leads_tenant_key").on(t.workspaceId, t.id),
     foreignKey({
       name: "leads_owner_fk",

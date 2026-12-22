@@ -130,6 +130,39 @@ export const customFieldDefinitions = pgTable(
   ],
 );
 
+/** BR-CFG-009: the tag colours, each a design-system tag token. */
+export const tagColors = ["GRAY", "BLUE", "TEAL", "GREEN", "AMBER", "RED", "PURPLE", "PINK"] as const;
+
+/** A free label for grouping records (BR-CFG-009). Archived, never deleted; records keep archived tags. */
+export const tags = pgTable(
+  "tags",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    color: text("color", { enum: tagColors }).notNull(),
+    archivedAt: instant("archived_at"),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [
+    unique("tags_tenant_key").on(t.workspaceId, t.id),
+    uniqueIndex("tags_active_name").on(t.workspaceId, sql`lower(${t.name})`).where(sql`${t.archivedAt} is null`),
+    foreignKey({
+      name: "tags_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("tags_name", sql`char_length(${t.name}) between 1 and 40 and ${t.name} !~ '^[[:space:]]|[[:space:]]$' and ${t.name} !~ '[[:cntrl:]]'`),
+    check("tags_color", sql`${t.color} in (${list(tagColors)})`),
+    check("tags_version", sql`${t.version} >= 1`),
+  ],
+);
+
 /**
  * The options each workspace's system sets start with (BR-CFG-013, BR-CFG-014): the ten lead sources of BR-LEA-012 in
  * their order and wording, and three lifecycle stages. 0041_option_sets.sql seeds existing workspaces with the same.
