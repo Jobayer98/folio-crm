@@ -198,7 +198,8 @@ test("TC-INT-003 custom webhook: create, secret once, signed intake, rotation an
     const before = (await ledger(hook.id)).length;
     const body = JSON.stringify({ name: "Forged" });
     const old = String(Math.floor(Date.now() / 1000) - 301);
-    const future = String(Math.floor(Date.now() / 1000) + 301);
+    // Past the 300 seconds by enough that the clock moving on before it is sent does not bring it inside.
+    const future = String(Math.floor(Date.now() / 1000) + 310);
     const answers = [
       await deliver(hook.intakePath, "whsec_wrong", body),
       await deliver(hook.intakePath, secret, body, { timestamp: old }),
