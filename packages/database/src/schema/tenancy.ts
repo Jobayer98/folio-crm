@@ -102,6 +102,38 @@ export const workspaceMemberships = pgTable(
 const nameBounds = (column: unknown) =>
   sql`char_length(${column}) between 1 and 200 and ${column} !~ '^[[:space:]]|[[:space:]]$' and ${column} !~ '[[:cntrl:]]'`;
 
+/**
+ * Groups of whole teams (BR-TEN-034). The head is a label and grants nothing; a department with teams cannot be deleted
+ * (the teams' foreign key restricts it).
+ */
+export const departments = pgTable(
+  "departments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    headMembershipId: uuid("head_membership_id"),
+    version: integer("version").notNull().default(1),
+    ...auditTimes(),
+  },
+  (t) => [
+    unique("departments_tenant_key").on(t.workspaceId, t.id),
+    uniqueIndex("departments_name_unique").on(t.workspaceId, sql`lower(${t.name})`),
+    check(
+      "departments_name_bounds",
+      sql`char_length(${t.name}) between 1 and 60 and ${t.name} !~ '^[[:space:]]|[[:space:]]$' and ${t.name} !~ '[[:cntrl:]]'`,
+    ),
+    check("departments_version", sql`${t.version} >= 1`),
+    foreignKey({
+      name: "departments_head_fk",
+      columns: [t.workspaceId, t.headMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+  ],
+);
+
 export const teams = pgTable(
   "teams",
   {
@@ -110,12 +142,20 @@ export const teams = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: "restrict" }),
     name: text("name").notNull(),
+    /** A team is in at most one department (BR-TEN-034). */
+    departmentId: uuid("department_id"),
     ...auditTimes(),
   },
   (t) => [
     unique("teams_tenant_key").on(t.workspaceId, t.id),
     uniqueIndex("teams_name_unique").on(t.workspaceId, sql`lower(${t.name})`),
     check("teams_name_bounds", nameBounds(t.name)),
+    foreignKey({
+      name: "teams_department_fk",
+      columns: [t.workspaceId, t.departmentId],
+      foreignColumns: [departments.workspaceId, departments.id],
+    }).onDelete("restrict"),
+    index("teams_department").on(t.workspaceId, t.departmentId),
   ],
 );
 
