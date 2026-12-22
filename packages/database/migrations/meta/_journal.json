@@ -414,6 +414,13 @@
       "when": 1797954515798,
       "tag": "0058_message_sending",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797954985476,
+      "tag": "0059_message_attempts",
+      "breakpoints": true
     }
   ]
 }

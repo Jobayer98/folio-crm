@@ -323,6 +323,8 @@ export const messages = pgTable(
     idempotencyKey: text("idempotency_key"),
     /** Why the latest attempt to send it failed; set exactly while it is FAILED. */
     failureCode: text("failure_code"),
+    /** When the latest attempt to send it began; a later attempt first asks the provider whether it already went out. */
+    attemptedAt: instant("attempted_at"),
     createdAt: instant("created_at").defaultNow().notNull(),
   },
   (t) => [
