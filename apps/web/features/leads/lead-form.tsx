@@ -39,11 +39,14 @@ type RuleField = keyof typeof leadFieldRules;
 const UNASSIGNED = "unassigned";
 const SELF = "";
 
-const fromLead = (lead: Lead | undefined, region: string): Values => ({
-  firstName: lead?.firstName ?? "",
-  lastName: lead?.lastName ?? "",
-  companyName: lead?.companyName ?? "",
-  email: lead?.email ?? "",
+/** What a new lead starts with when it comes from somewhere else, such as an email's sender. */
+export type LeadPrefill = Partial<Pick<Values, "firstName" | "lastName" | "companyName" | "email">>;
+
+const fromLead = (lead: Lead | undefined, region: string, prefill?: LeadPrefill): Values => ({
+  firstName: lead?.firstName ?? prefill?.firstName ?? "",
+  lastName: lead?.lastName ?? prefill?.lastName ?? "",
+  companyName: lead?.companyName ?? prefill?.companyName ?? "",
+  email: lead?.email ?? prefill?.email ?? "",
   phone: lead?.phone ?? "",
   phoneRegion: region,
   source: lead?.source ?? "",
@@ -61,7 +64,8 @@ const formField = (name: string): Field | undefined =>
  * Capture and edit form for leads: a 40rem dialog from 768 px, full page below it. Required (BR-LEA-010): the last
  * name, marked `*`, and an email or phone, marked as one required group; the company name is optional (B2C leads have
  * none). Fields are checked on leaving them against the shared contract; server field errors land on the same fields.
- * Editing never changes status or owner.
+ * Editing never changes status or owner. With `createWith`, a new lead is created by that call instead (for example
+ * from a conversation, which links it in the same step) and `onCreatedWith` runs in place of `onSaved`.
  */
 export function LeadFormDialog({
   workspaceId,
@@ -69,12 +73,18 @@ export function LeadFormDialog({
   open,
   onOpenChange,
   onSaved,
+  prefill,
+  createWith,
+  onCreatedWith,
 }: {
   workspaceId: string;
   lead?: Lead | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSaved: (lead: Lead, created: boolean) => void;
+  onSaved?: (lead: Lead, created: boolean) => void;
+  prefill?: LeadPrefill | undefined;
+  createWith?: ((body: CreateLeadBody) => Promise<unknown>) | undefined;
+  onCreatedWith?: (() => void) | undefined;
 }) {
   const settings = useWorkspaceSettings(workspaceId);
   const owners = useOwnerOptions(workspaceId);
@@ -97,7 +107,7 @@ export function LeadFormDialog({
     setValue,
     trigger,
     formState: { errors, dirtyFields },
-  } = useForm<Values>({ defaultValues: fromLead(lead, defaultRegion) });
+  } = useForm<Values>({ defaultValues: fromLead(lead, defaultRegion, prefill) });
   // Look-alike leads and contacts by email or phone while the dialog is open.
   const [hintEmail, hintPhone, hintRegion] = useWatch({ control, name: ["email", "phone", "phoneRegion"] });
   const hintInput = open ? personHintInput(hintEmail, hintPhone, hintRegion) : null;
@@ -117,17 +127,21 @@ export function LeadFormDialog({
     }
     opened.current = true;
     shown.current = lead;
-    reset(fromLead(lead, defaultRegion));
+    reset(fromLead(lead, defaultRegion, prefill));
     custom.reset();
     tags.reset();
     setFailure(null);
     setMethodError(undefined);
-  }, [open, lead, defaultRegion, reset, getFieldState, setValue, custom.reset, tags.reset]);
+  }, [open, lead, prefill, defaultRegion, reset, getFieldState, setValue, custom.reset, tags.reset]);
 
   const save = useLeadCommand(
     workspaceId,
     (command: { kind: "create"; body: CreateLeadBody } | { kind: "update"; id: string; body: UpdateLeadBody }) =>
-      command.kind === "update" ? leadsApi.update(workspaceId, command.id, command.body) : leadsApi.create(workspaceId, command.body),
+      command.kind === "update"
+        ? leadsApi.update(workspaceId, command.id, command.body)
+        : createWith
+          ? createWith(command.body).then(() => undefined)
+          : leadsApi.create(workspaceId, command.body),
   );
 
   const fail = (field: Field, message: string, focus: boolean) => setError(field, { message }, { shouldFocus: focus });
@@ -198,9 +212,14 @@ export function LeadFormDialog({
     }
     save.mutate(command, {
       onSuccess: (saved) => {
+        if (!lead && createWith) {
+          onOpenChange(false);
+          onCreatedWith?.();
+          return;
+        }
         if (!saved) return;
         onOpenChange(false);
-        onSaved(saved, !lead);
+        onSaved?.(saved, !lead);
       },
       onError: (error) => {
         setFailure(error);

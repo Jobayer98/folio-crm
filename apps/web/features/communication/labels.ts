@@ -1,4 +1,4 @@
-import type { ChannelAccount, Inbox } from "./api";
+import type { ChannelAccount, ConversationCounts, ConversationFilter, ConversationMessage, ConversationStatus, Inbox, LinkedRecordType } from "./api";
 
 type Tone = "success" | "warning" | "danger" | "neutral" | "outline";
 
@@ -56,3 +56,39 @@ export const storedFrom = {
     "Owners and admins can see that your mailbox is connected, and can disconnect it. Leaving the workspace disconnects it.",
   ],
 } as const;
+
+export const conversationStatusLabel: Record<ConversationStatus, string> = { OPEN: "Open", PENDING: "Pending", CLOSED: "Closed" };
+export const conversationStatusTone: Record<ConversationStatus, Tone | "info"> = { OPEN: "info", PENDING: "warning", CLOSED: "neutral" };
+
+/** The inbox's views. Every view but Closed holds open and pending conversations, as the counts do. */
+export const inboxViews = [
+  { id: "mine", label: "Mine", count: "mine", filter: { assignee: "me", status: "OPEN,PENDING" } },
+  { id: "unassigned", label: "Unassigned", count: "unassigned", filter: { assignee: "none", status: "OPEN,PENDING" } },
+  { id: "unmatched", label: "Unmatched", count: "unmatched", filter: { matched: "false", status: "OPEN,PENDING" } },
+  { id: "open", label: "All open", count: "open", filter: { status: "OPEN,PENDING" } },
+  { id: "closed", label: "Closed", count: null, filter: { status: "CLOSED" } },
+] as const satisfies ReadonlyArray<{ id: string; label: string; count: keyof ConversationCounts | null; filter: ConversationFilter }>;
+export type InboxView = (typeof inboxViews)[number]["id"];
+
+/** What each view says when it holds nothing. */
+export const emptyView: Record<InboxView, { title: string; body: string }> = {
+  mine: { title: "Nothing waiting for you", body: "Conversations assigned to you show here." },
+  unassigned: { title: "Everything is assigned", body: "New conversations nobody has taken yet show here." },
+  unmatched: { title: "No unknown senders", body: "Email from people who are not in Folio yet shows here, to link or turn into a lead." },
+  open: { title: "No open conversations", body: "Email that reaches your inboxes and mailboxes shows here." },
+  closed: { title: "No closed conversations", body: "Conversations you close move here." },
+};
+
+export const recordTypeLabel: Record<LinkedRecordType, string> = { CONTACT: "Contact", LEAD: "Lead", COMPANY: "Company" };
+
+/** Where a linked record's page is, under the workspace. */
+export const recordPath: Record<LinkedRecordType, string> = { CONTACT: "/contacts", LEAD: "/leads", COMPANY: "/companies" };
+
+export const messageStatusLabel: Record<NonNullable<ConversationMessage["status"]>, string> = {
+  QUEUED: "Queued",
+  SENDING: "Sending",
+  SENT: "Sent",
+  DELIVERED: "Delivered",
+  FAILED: "Not sent",
+};
+

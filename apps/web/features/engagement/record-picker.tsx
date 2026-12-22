@@ -19,7 +19,7 @@ interface Option {
 const person = (first: string | null | undefined, last: string | null | undefined) => [first, last].filter(Boolean).join(" ");
 
 /** The first matching records the caller can see, through each owner's own list (`q`, default filters, 20 at a time). */
-async function searchRecords(workspaceId: string, type: ActivityTargetType, q: string, signal?: AbortSignal): Promise<Option[]> {
+export async function searchRecords(workspaceId: string, type: ActivityTargetType, q: string, signal?: AbortSignal): Promise<Option[]> {
   const params = new URLSearchParams({ limit: "20" });
   if (q) params.set("q", q);
   const url = `/api/v1/workspaces/${workspaceId}/${recordPath[type]}?${params}`;

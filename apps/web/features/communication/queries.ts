@@ -1,7 +1,7 @@
 "use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSession } from "../tenancy/public";
-import { communicationApi } from "./api";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiFailure, useSession, useSignal } from "../tenancy/public";
+import { type ConversationDetail, type ConversationFilter, communicationApi } from "./api";
 
 const key = (identity: string, workspaceId: string) => ["identity", identity, "workspace", workspaceId, "communication"] as const;
 
@@ -49,3 +49,69 @@ export function useCommunicationCommand<I, O>(workspaceId: string, run: (input: 
     },
   });
 }
+
+const conversationsKey = (identity: string, workspaceId: string) => [...key(identity, workspaceId), "conversations"] as const;
+
+/**
+ * Every conversation query of the workspace is asked again when the server signals a change to one: a new email, an
+ * assignment, a status, a note or a link. The signal carries IDs only; the lists and counts are read again in scope.
+ */
+export function useConversationSignal(workspaceId: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  useSignal("conversation", () => void client.invalidateQueries({ queryKey: conversationsKey(identity.id, workspaceId) }));
+}
+
+/** One view of the inbox, newest activity first, a page at a time. */
+export function useConversationList(workspaceId: string, filter: ConversationFilter, enabled: boolean) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: [...conversationsKey(identity.id, workspaceId), "list", filter],
+    queryFn: ({ pageParam, signal }) => communicationApi.conversations(workspaceId, filter, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    enabled,
+  });
+}
+
+/** How many open conversations each view holds, inside one inbox or mailbox or across all of them. */
+export function useConversationCounts(workspaceId: string, scope: Pick<ConversationFilter, "inboxId" | "accountId">, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...conversationsKey(identity.id, workspaceId), "counts", scope],
+    queryFn: ({ signal }) => communicationApi.counts(workspaceId, scope, signal),
+    enabled,
+  });
+}
+
+export function useConversation(workspaceId: string, conversationId: string | null) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...conversationsKey(identity.id, workspaceId), "one", conversationId],
+    queryFn: ({ signal }) => communicationApi.conversation(workspaceId, conversationId ?? "", signal),
+    enabled: conversationId !== null,
+  });
+}
+
+/**
+ * A change to one conversation. A command that answers with the conversation puts it in place at once; every list and
+ * count is then asked again, since the change can move it between views. The refresh is awaited only after a version
+ * conflict: the command stays pending until the latest version is on screen, so trying again uses it.
+ */
+export function useConversationCommand<I, O>(workspaceId: string, run: (input: I) => Promise<O>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (output) => {
+      if (isDetail(output)) client.setQueryData([...conversationsKey(identity.id, workspaceId), "one", output.id], output);
+    },
+    onSettled: async (_output, error) => {
+      const refresh = client.invalidateQueries({ queryKey: conversationsKey(identity.id, workspaceId) });
+      if (error instanceof ApiFailure && error.code === "VERSION_CONFLICT") await refresh;
+    },
+  });
+}
+
+const isDetail = (value: unknown): value is ConversationDetail =>
+  typeof value === "object" && value !== null && "canWork" in value && "messages" in value;

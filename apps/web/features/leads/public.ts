@@ -2,3 +2,5 @@
 export { LeadDetail, LeadSkeleton } from "./lead-detail";
 export { LeadsList } from "./leads-list";
 export { leadList } from "./columns";
+export { LeadFormDialog, type LeadPrefill } from "./lead-form";
+export type { CreateLeadBody } from "./api";

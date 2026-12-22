@@ -12,6 +12,7 @@ import {
   ListChecks,
   LogOut,
   Mail,
+  Mails,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -77,6 +78,7 @@ const navigation: readonly NavGroup[] = [
     label: "Workspace",
     items: [
       { href: "", label: "Home", icon: House },
+      { href: "/inbox", label: "Inbox", icon: Mails, permission: "conversations.read" },
       { href: "/dashboard", label: "Dashboard", icon: ChartColumn, permission: "deals.read" },
       { href: "/tasks", label: "My tasks", icon: ListChecks, permission: "tasks.read" },
     ],

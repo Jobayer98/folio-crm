@@ -7,3 +7,5 @@ export { MyTasks, MyTasksSkeleton } from "./my-tasks";
 // Days on the workspace's clock.
 export { formatDay, formatInZone, zoneAbbreviation, zonedDay } from "./time";
 export { TasksPanel, TasksPanelSkeleton } from "./tasks-panel";
+// A server search of the records of one kind the caller can see, for pickers elsewhere.
+export { searchRecords } from "./record-picker";
