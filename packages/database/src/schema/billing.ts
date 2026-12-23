@@ -78,6 +78,9 @@ export const subscriptions = pgTable(
     // The plan whose longer run history still applies for a while after a change (BR-BIL-011).
     previousPlanCode: text("previous_plan_code").references(() => billingPlans.code, { onDelete: "restrict" }),
     planChangedAt: instant("plan_changed_at"),
+    // The deadline that Owners were last told about, so that each one is announced once (BR-BIL-010).
+    trialNoticedFor: instant("trial_noticed_for"),
+    lockNoticedFor: instant("lock_noticed_for"),
     // The payment provider's names for the payer and for what it charges. Nothing else about them is kept.
     providerCustomerId: text("provider_customer_id"),
     providerSubscriptionId: text("provider_subscription_id"),
