@@ -10,7 +10,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { usePickList } from "../customization/public";
 import { failureMessage, failureReference, failureScope, useWorkspaceId } from "../tenancy/public";
-import { lastSevenDaysText, sourceStatusLabel } from "./labels";
+import { lastSevenDaysText, newLeadsGoTo, sourceStatusLabel } from "./labels";
 import { useCaptureForms } from "./queries";
 import { SourceDialog } from "./source-dialog";
 
@@ -106,7 +106,7 @@ export function FormsSection({ canManage }: { canManage: boolean }) {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-ink-muted tabular-nums max-md:hidden">{lastSevenDaysText(row.lastSevenDays)}</td>
-                        <td className="px-4 py-3 text-ink-muted max-md:hidden">{row.defaultOwner?.name ?? "Nobody (unassigned)"}</td>
+                        <td className="px-4 py-3 text-ink-muted max-md:hidden">{newLeadsGoTo(row)}</td>
                       </tr>
                     );
                   })}

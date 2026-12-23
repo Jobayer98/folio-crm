@@ -1,4 +1,5 @@
 import { type RuleEntity, triggerSpec } from "@folio/contracts/automation";
+import type { RoutingStrategy } from "@folio/contracts/routing";
 import { clock12 } from "../../components/shared/date-field";
 import { recordKinds, type Rule, type Run, type RunDetail } from "./api";
 
@@ -114,4 +115,11 @@ export const builtInDates: Partial<Record<RuleEntity, ReadonlyArray<{ value: str
     { value: "expectedCloseDate", label: "Expected close date" },
     { value: "taskDue", label: "Due date of an open task" },
   ],
+};
+
+export const strategyLabel: Record<RoutingStrategy, string> = { FIXED: "Always the same member", ROUND_ROBIN: "In turn", FEWEST_OPEN: "Fewest open leads" };
+export const strategyHint: Record<RoutingStrategy, string> = {
+  FIXED: "One member gets every lead of this rule.",
+  ROUND_ROBIN: "Each new lead goes to the next one.",
+  FEWEST_OPEN: "Whoever has the fewest new, contacted and qualified leads.",
 };

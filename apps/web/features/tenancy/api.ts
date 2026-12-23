@@ -29,6 +29,7 @@ const messages: Record<string, string> = {
   NOT_FOUND: "This item is no longer available. The list has been refreshed.",
   MODEL_INVALID: "Check the highlighted rules and bands and try again.",
   RULE_INVALID: "Check the highlighted settings of the rule and try again.",
+  ROUTING_INVALID: "Check the highlighted settings of the routing rule and try again.",
   RULE_LIMIT: "This workspace has 200 rules, the most it can have. Disable one you no longer need.",
   RULE_DISABLED: "This rule is disabled. Copy it to use it again.",
   RULE_NOT_ACTIVE: "The rule isn't active. Activate it and try again.",

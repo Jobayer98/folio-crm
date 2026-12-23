@@ -57,6 +57,16 @@ export function useRun(workspaceId: string, runId: string) {
   });
 }
 
+/** The lead routing rules in their order, and the fallback. */
+export function useRouting(workspaceId: string) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...key(identity.id, workspaceId), "routing"],
+    queryFn: ({ signal }) => automationApi.routing(workspaceId, signal),
+    refetchOnMount: "always",
+  });
+}
+
 /** A change to a rule or run. Everything about automation is asked again once it settles, also after a conflict. */
 export function useAutomationCommand<I, O>(workspaceId: string, run: (input: I) => Promise<O>) {
   const { identity } = useSession();

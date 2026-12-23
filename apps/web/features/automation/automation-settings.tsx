@@ -12,14 +12,16 @@ import { Button } from "../../components/ui/button";
 import { isRecordId } from "../../lib/record-id";
 import { setUrl } from "../../lib/url";
 import { failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
+import { RoutingRules } from "./routing-rules";
 import { ruleColumns, RulesList } from "./rules-list";
 import { RunHistory } from "./run-history";
 
-export const automationDescription = "Rules that do routine work for you, such as a call task for every new lead.";
+export const automationDescription = "Rules that do routine work for you, such as a call task for every new lead, and who gets new leads.";
 
 const tabs = [
   { id: "rules", label: "Rules" },
   { id: "runs", label: "Run history" },
+  { id: "routing", label: "Lead routing" },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
 
@@ -46,7 +48,7 @@ export function AutomationSettings() {
   const membership = useMembership(workspaceId);
   const settings = useWorkspaceSettings(workspaceId);
   const canManage = Boolean(membership.data?.permissions.includes("automation.manage"));
-  const tab: Tab = params.get("tab") === "runs" ? "runs" : "rules";
+  const tab: Tab = tabs.find(({ id }) => id === params.get("tab"))?.id ?? "rules";
   const go = (next: Record<string, string>) => {
     const text = new URLSearchParams(Object.entries(next).filter(([, value]) => value)).toString();
     setUrl(text ? `${pathname}?${text}` : pathname);
@@ -69,7 +71,8 @@ export function AutomationSettings() {
         title="Automation"
         description={automationDescription}
         actions={
-          canManage && (
+          canManage &&
+          tab !== "routing" && (
             <Button asChild variant="primary">
               <Link href={`/w/${workspaceId}/settings/automation/new`}>
                 <Plus aria-hidden="true" />
@@ -88,10 +91,12 @@ export function AutomationSettings() {
         </div>
       ) : (
         <>
-          <Tabs idPrefix="automation" label="Automation" tabs={tabs} value={tab} onChange={(next) => go({ tab: next === "runs" ? next : "" })} />
+          <Tabs idPrefix="automation" label="Automation" tabs={tabs} value={tab} onChange={(next) => go({ tab: next === "rules" ? "" : next })} />
           <div role="tabpanel" id={`automation-panel-${tab}`} aria-labelledby={`automation-tab-${tab}`} className="min-w-0">
             {tab === "rules" ? (
               <RulesList canManage={canManage} />
+            ) : tab === "routing" ? (
+              <RoutingRules canManage={membership.data.permissions.includes("routing.manage")} />
             ) : (
               <RunHistory
                 zone={settings.data.timezone}

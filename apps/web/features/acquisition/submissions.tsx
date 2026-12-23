@@ -72,6 +72,7 @@ export function RecentSubmissions({ sourceId, zone, empty = "Nothing has arrived
                         <Badge tone="success">Lead created</Badge>
                         {row.leadId && row.leadName ? <Link href={`/w/${workspaceId}/leads/${row.leadId}`}>{row.leadName}</Link> : null}
                         {row.ownerApplied === "UNASSIGNED_INACTIVE_OWNER" && <span className="text-ink-muted">unassigned: the owner was deactivated</span>}
+                        {row.ownerApplied === "ROUTED" && <span className="text-ink-muted">assigned by routing</span>}
                         {row.duplicateCount > 0 && <span className="text-ink-muted">possible duplicate</span>}
                         {row.isTest && <Badge tone="info">Test</Badge>}
                       </span>

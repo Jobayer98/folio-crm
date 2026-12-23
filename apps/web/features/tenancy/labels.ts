@@ -38,6 +38,7 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
     permissions: [
       ["automation.read", "See automation rules and their runs"],
       ["automation.manage", "Set up automation rules"],
+      ["routing.manage", "Set up lead routing"],
     ],
   },
   {

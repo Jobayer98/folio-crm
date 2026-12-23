@@ -5,6 +5,10 @@ export type Rule = Schema["AutomationRule"];
 export type Run = Schema["AutomationRun"];
 export type RunDetail = Schema["AutomationRunDetail"];
 export type DryRun = Schema["AutomationDryRun"];
+export type Routing = Schema["RoutingRules"];
+export type RoutingRule = Schema["RoutingRule"];
+export type RoutingRuleBody = Schema["RoutingRuleInput"];
+export type RoutingTest = Schema["RoutingTest"];
 /** A rule as it is sent: its name and what a version holds. */
 export interface RuleBody {
   name: string;
@@ -42,6 +46,11 @@ export const automationApi = {
     request<Schema["AutomationRunResponse"]>(at(workspaceId, `automation-runs/${runId}`), { signal }).then((r) => r.data),
   retry: (workspaceId: string, runId: string) =>
     request<Schema["AutomationRunResponse"]>(at(workspaceId, `automation-runs/${runId}/retry`), { method: "POST" }).then((r) => r.data),
+  routing: (workspaceId: string, signal?: AbortSignal) => request<Schema["RoutingRulesResponse"]>(at(workspaceId, "routing-rules"), { signal }).then((r) => r.data),
+  saveRouting: (workspaceId: string, body: Schema["SaveRoutingRulesInput"]) =>
+    request<Schema["RoutingRulesResponse"]>(at(workspaceId, "routing-rules"), { method: "PUT", body }).then((r) => r.data),
+  testRouting: (workspaceId: string, leadId: string) =>
+    request<Schema["RoutingTestResponse"]>(at(workspaceId, "routing-rules/test"), { method: "POST", body: { leadId } }).then((r) => r.data),
 };
 
 /** How each kind of record is named here, in the address and to the server's searches. */

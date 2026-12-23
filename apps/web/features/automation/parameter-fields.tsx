@@ -1,6 +1,5 @@
 "use client";
-import { automationLimits, noteMergeFields, type RuleEntity, type RuleParameter } from "@folio/contracts/automation";
-import { X } from "lucide-react";
+import { BY_ROUTING, automationLimits, noteMergeFields, type RuleEntity, type RuleParameter } from "@folio/contracts/automation";
 import { useEffect, useState } from "react";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { clock12, parseClock } from "../../components/shared/date-field";
@@ -14,6 +13,7 @@ import { recordKinds } from "./api";
 import { offered, type Choice, type Choices } from "./choices";
 import { clearKey, membersKey, type Errors, type Value, type Values } from "./draft";
 import { builtInDates } from "./labels";
+import { MemberListField } from "./member-list-field";
 
 interface FieldsProps {
   /** The start of the controls' IDs. */
@@ -114,6 +114,18 @@ function ParameterField(props: FieldProps) {
     }
     case "reference":
       return <ReferenceField {...props} value={value} set={set} />;
+    case "newOwner":
+      return (
+        <ComboboxField
+          {...common}
+          value={value}
+          options={[{ value: BY_ROUTING, label: "Whoever the routing rules choose", detail: "Lead routing" }, ...offered(choices.members, value)]}
+          selectedLabel="A member who is no longer here"
+          loading={choices.membersLoading}
+          searchPlaceholder="Search members"
+          onChange={set}
+        />
+      );
     case "person":
       return <ComboboxField {...common} value={value} options={people(entity, choices, value)} selectedLabel="A member who is no longer here" loading={choices.membersLoading} searchPlaceholder="Search members" onChange={set} />;
     case "people":
@@ -253,46 +265,7 @@ function PeopleField({ id, parameter, values, entity, choices, error, onChange }
         onValueChange={(next) => onChange({ [key]: next })}
       />
       {named && (
-        <div className="grid min-w-0 content-start gap-2">
-          <ComboboxField
-            id={`${id}-member`}
-            label="Members"
-            required
-            value=""
-            placeholder={members.length >= automationLimits.people ? "That is the most" : "Add a member"}
-            disabled={members.length >= automationLimits.people}
-            options={choices.members.filter((one) => !one.gone && !members.includes(one.value)).map(({ gone: _gone, ...one }) => one)}
-            loading={choices.membersLoading}
-            searchPlaceholder="Search members"
-            error={error}
-            onChange={(member) => setMembers([...members, member])}
-          />
-          {members.length > 0 && (
-            <ul aria-label="Chosen members" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-              {members.map((member) => {
-                const choice = choices.members.find((one) => one.value === member);
-                const name = choice?.label ?? "A member who is no longer here";
-                return (
-                  <li key={member} className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-inline bg-surface-muted pl-2 text-meta text-ink">
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{choice?.gone ? `${name} (deactivated)` : name}</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${name}`}
-                      className="inline-grid size-7 shrink-0 cursor-pointer place-items-center rounded-inline border-0 bg-transparent text-ink-muted hover:text-ink disabled:cursor-not-allowed"
-                      onClick={() => {
-                        setMembers(members.filter((one) => one !== member));
-                        // The button is gone with its name.
-                        requestAnimationFrame(() => document.getElementById(`${id}-member`)?.focus());
-                      }}
-                    >
-                      <X className="size-3.5" aria-hidden="true" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+        <MemberListField id={`${id}-member`} members={members} maximum={automationLimits.people} choices={choices.members} loading={choices.membersLoading} error={error} onChange={setMembers} />
       )}
     </div>
   );

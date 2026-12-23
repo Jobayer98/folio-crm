@@ -12,7 +12,7 @@ import { formatDay } from "../engagement/public";
 import { usePickList } from "../customization/public";
 import { failureMessage, failureReference, failureScope, useWorkspaceId } from "../tenancy/public";
 import { acquisitionApi, type CaptureSourceDetail } from "./api";
-import { captureFailure, cleanUpText, sourceStatusLabel, targetLabel } from "./labels";
+import { captureFailure, cleanUpText, newLeadsGoTo, sourceStatusLabel, targetLabel } from "./labels";
 import { MappingDialog } from "./mapping-dialog";
 import { useCaptureCommand, useConnectionSource } from "./queries";
 import { RecentSubmissions } from "./submissions";
@@ -180,7 +180,7 @@ export function LeadCaptureSection({
       <dl className="m-0 grid gap-x-6 gap-y-4 md:grid-cols-3">
         <Fact label="Name">{source.displayName}</Fact>
         <Fact label="Lead source">{leadSources.label(source.leadSource)}</Fact>
-        <Fact label="New leads go to">{source.defaultOwner?.name ?? "Nobody (unassigned)"}</Fact>
+        <Fact label="New leads go to">{newLeadsGoTo(source)}</Fact>
       </dl>
       {rules.length > 0 ? (
         <div className="min-w-0 overflow-x-auto rounded-control border border-border-subtle">
@@ -240,7 +240,7 @@ export function LeadCaptureSection({
       {dialog === "settings" && (
         <SourceDialog connectionId={connectionId} source={source} open onOpenChange={openDialog("settings")} onDone={onDone} />
       )}
-      <TestDialog sourceId={source.id} rules={rules} ownerName={source.defaultOwner?.name ?? null} open={dialog === "test"} onOpenChange={openDialog("test")} />
+      <TestDialog sourceId={source.id} rules={rules} ownerName={newLeadsGoTo(source)} open={dialog === "test"} onOpenChange={openDialog("test")} />
       <ConfirmDialog
         open={dialog === "archive"}
         onOpenChange={(open) => {

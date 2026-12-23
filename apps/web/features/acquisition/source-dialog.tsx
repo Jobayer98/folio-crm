@@ -20,16 +20,18 @@ type Command =
   | { createForm: Schema["CreateCaptureFormInput"] }
   | { update: Schema["UpdateCaptureSourceInput"] };
 /** What both a connection's source and a web form have; both change through the source's own endpoint. */
-type Source = Pick<CaptureSourceDetail, "id" | "displayName" | "leadSource" | "defaultOwner" | "version">;
+type Source = Pick<CaptureSourceDetail, "id" | "displayName" | "leadSource" | "ownerSetting" | "defaultOwner" | "version">;
 type Saved = Pick<CaptureSourceDetail, "id" | "displayName">;
 
+/** The choice that leaves the owner to the workspace's lead routing rules. */
+const BY_ROUTING = "ROUTING";
 const fieldOf: Record<string, keyof Form> = { displayName: "displayName", leadSource: "leadSource", defaultOwnerMembershipId: "owner" };
 
 /** The active members a source may hand its leads to (BR-ACQ-006), plus the current owner while it is still set. */
 function useOwnerOptions(workspaceId: string, current: CaptureSourceDetail["defaultOwner"] | undefined) {
   const members = useMembers(workspaceId);
   const active = (members.data?.pages ?? []).flatMap((page) => page.data).filter((member) => member.status === "ACTIVE");
-  const options = active.map((member) => ({ value: member.membershipId, label: member.name }));
+  const options = [{ value: BY_ROUTING, label: "Routing rules" }, ...active.map((member) => ({ value: member.membershipId, label: member.name }))];
   if (current && !options.some((option) => option.value === current.membershipId)) {
     options.push({ value: current.membershipId, label: `${current.name} (deactivated)` });
   }
@@ -58,7 +60,7 @@ export function SourceDialog({
   onDone: (message: string) => void;
 }) {
   const workspaceId = useWorkspaceId();
-  const initial: Form = { displayName: source?.displayName ?? "", leadSource: source?.leadSource ?? "", owner: source?.defaultOwner?.membershipId ?? "" };
+  const initial: Form = { displayName: source?.displayName ?? "", leadSource: source?.leadSource ?? "", owner: source?.ownerSetting === BY_ROUTING ? BY_ROUTING : (source?.defaultOwner?.membershipId ?? "") };
   const [form, setForm] = useState<Form>(initial);
   const [errors, setErrors] = useState<Errors>({});
   const [key, setKey] = useState(() => crypto.randomUUID());
@@ -87,13 +89,13 @@ export function SourceDialog({
     return next;
   };
   const submit = () => {
-    const owner = form.owner || null;
+    const owner = form.owner === BY_ROUTING ? { ownerSetting: "ROUTING" } : { ownerSetting: "MEMBER", defaultOwnerMembershipId: form.owner || null };
     let command: Command;
     if (source) {
       const changes: Record<string, unknown> = {};
       if (form.displayName !== source.displayName) changes.displayName = form.displayName;
       if (form.leadSource !== source.leadSource) changes.leadSource = form.leadSource;
-      if (owner !== (source.defaultOwner?.membershipId ?? null)) changes.defaultOwnerMembershipId = owner;
+      if (form.owner !== initial.owner) Object.assign(changes, owner);
       if (!Object.keys(changes).length) {
         close(false);
         return;
@@ -102,7 +104,7 @@ export function SourceDialog({
       if (!parsed.success) return setErrors(fieldErrors(parsed.error.issues));
       command = { update: parsed.data };
     } else {
-      const values = { displayName: form.displayName, leadSource: form.leadSource || undefined, defaultOwnerMembershipId: owner };
+      const values = { displayName: form.displayName, leadSource: form.leadSource || undefined, ...owner };
       const connection = connectionId === undefined ? undefined : createCaptureSourceInput.safeParse({ ...values, connectionId });
       const parsed = connection ?? createCaptureFormInput.safeParse(values);
       if (!parsed.success) {
@@ -183,7 +185,7 @@ export function SourceDialog({
             options={owners.options}
             disabled={save.isPending || owners.loading}
             onValueChange={(owner) => setForm({ ...form, owner })}
-            hint="Owners and Admins can assign unassigned leads later."
+            hint={form.owner === BY_ROUTING ? "Set the rules under Settings, Automation, Lead routing." : "Owners and Admins can assign unassigned leads later."}
             error={errors.owner}
           />
           {failure && <ErrorState message={captureFailure(failure)} requestId={failureReference(failure)} />}

@@ -29,7 +29,7 @@ import { FormFields } from "../public-form/public";
 import { ApiFailure, failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { acquisitionApi, type CaptureFormDetail } from "./api";
 import { type FormDraft, addable, definitionOf, draftOf, eitherContact, folioFieldName, lockedRequired, questionsOf, sitesError, withoutField } from "./form-draft";
-import { captureFailure, lastSevenDaysText, sourceStatusLabel } from "./labels";
+import { captureFailure, lastSevenDaysText, newLeadsGoTo, sourceStatusLabel } from "./labels";
 import { useCaptureCommand, useCaptureForm } from "./queries";
 import { SourceDialog } from "./source-dialog";
 import { RecentSubmissions } from "./submissions";
@@ -353,7 +353,7 @@ function Builder({
             <dl className="m-0 grid gap-x-6 gap-y-4 md:grid-cols-3">
               <Fact label="Form name">{form.displayName}</Fact>
               <Fact label="Lead source">{leadSources.label(form.leadSource)}</Fact>
-              <Fact label="New leads go to">{form.defaultOwner?.name ?? "Nobody (unassigned)"}</Fact>
+              <Fact label="New leads go to">{newLeadsGoTo(form)}</Fact>
             </dl>
           </section>
 

@@ -10,7 +10,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { ApiFailure, failureReference, regions, useWorkspaceId } from "../tenancy/public";
 import { acquisitionApi, type CaptureSourceDetail } from "./api";
-import { captureFailure, cleanUpText, leadRows, targetLabel } from "./labels";
+import { captureFailure, cleanUpText, leadRows, newLeadsGoTo, targetLabel } from "./labels";
 import { useCaptureCommand } from "./queries";
 import { TestPanel } from "./test-panel";
 
@@ -164,7 +164,7 @@ export function MappingDialog({
       >
         {step === "test" ? (
           <>
-            <TestPanel sourceId={source.id} rules={build()} ownerName={source.defaultOwner?.name ?? null} />
+            <TestPanel sourceId={source.id} rules={build()} ownerName={newLeadsGoTo(source)} />
             <DialogFooter>
               <Button onClick={() => setStep("edit")}>
                 <ChevronLeft aria-hidden="true" />

@@ -31,7 +31,7 @@ function readSample(text: string): { sample: Record<string, unknown> } | { error
  * Runs rules against a pasted example (`testCaptureMapping`). Nothing is saved and no lead is created; the server says
  * what the lead would be, field by field.
  */
-export function TestPanel({ sourceId, rules, ownerName }: { sourceId: string; rules: MappingRule[]; ownerName: string | null }) {
+export function TestPanel({ sourceId, rules, ownerName }: { sourceId: string; rules: MappingRule[]; ownerName: string }) {
   const workspaceId = useWorkspaceId();
   const [text, setText] = useState("");
   const [fieldError, setFieldError] = useState<string>();
@@ -97,12 +97,12 @@ export function TestPanel({ sourceId, rules, ownerName }: { sourceId: string; ru
   );
 }
 
-function TestResult({ result, ownerName }: { result: MappingTestResult; ownerName: string | null }) {
+function TestResult({ result, ownerName }: { result: MappingTestResult; ownerName: string }) {
   const { attribution, ...lead } = result.fields as Record<string, unknown> & { attribution?: Record<string, string> };
   const rows = [
     // In the mapping dialog's order, not the order the server happened to fill them.
     ...order.filter((target) => lead[target] !== undefined).map((target) => [targetLabel(target), String(lead[target])] as const),
-    ["Owner", ownerName ?? "Nobody (unassigned)"] as const,
+    ["Owner", ownerName] as const,
     ...Object.entries(attribution ?? {}).map(([name, value]) => [targetLabel(`attribution.${name}`), value] as const),
   ];
   const created = result.errors.length === 0;
@@ -157,7 +157,7 @@ export function TestDialog({
 }: {
   sourceId: string;
   rules: MappingRule[];
-  ownerName: string | null;
+  ownerName: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {

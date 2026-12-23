@@ -136,3 +136,7 @@ export const leadRows: { target: MappingTarget; transforms: Transform[] }[] = [
   { target: "submittedAt", transforms: [{ op: "trim" }] },
   { target: "consentTextRef", transforms: [{ op: "trim" }] },
 ];
+
+/** Who a source's or form's new leads go to. */
+export const newLeadsGoTo = ({ ownerSetting, defaultOwner }: { ownerSetting: string; defaultOwner: { name: string } | null }) =>
+  ownerSetting === "ROUTING" ? "Whoever the routing rules choose" : (defaultOwner?.name ?? "Nobody (unassigned)");
