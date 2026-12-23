@@ -1,8 +1,8 @@
 import type { ActivityTargetType } from "@folio/contracts/engagement";
-import { assertVisible as assertCustomersVisible, summaries as customerSummaries } from "../customers/public.js";
-import { assertVisible as assertLeadsVisible, summaries as leadSummaries } from "../leads/public.js";
-import type { Transaction } from "../platform/public.js";
-import { assertVisible as assertDealsVisible, summaries as dealSummaries } from "../sales/public.js";
+import { assertVisible as assertCustomersVisible, companyAccess, contactAccess, summaries as customerSummaries } from "../customers/public.js";
+import { assertVisible as assertLeadsVisible, leadAccess, summaries as leadSummaries } from "../leads/public.js";
+import { apiError, type Transaction } from "../platform/public.js";
+import { assertVisible as assertDealsVisible, dealAccess, summaries as dealSummaries } from "../sales/public.js";
 import type { ActorContext, Caller } from "../tenancy/public.js";
 
 /** The one record an activity or task is about (BR-ENG-001). */
@@ -55,6 +55,17 @@ export async function assertTargetVisible(tx: Transaction, actor: Caller, target
     case "deal":
       return assertDealsVisible(tx, actor, [target.id]);
   }
+}
+
+const accessOf = { lead: leadAccess, contact: contactAccess, company: companyAccess, deal: dealAccess } as const;
+
+/**
+ * BR-ENG-014: the actor may change the target record. 404 when they cannot see it, 403 when they can only read it, as
+ * with a record shared for viewing.
+ */
+export async function assertTargetEditable(tx: Transaction, actor: ActorContext, target: RecordTarget) {
+  const { editable } = await accessOf[target.type](tx, actor, target.id);
+  if (!editable) throw apiError(403, "FORBIDDEN", "You can view this record but not change it.");
 }
 
 /** How a set of targets looks to one actor: each record's display name, or null when the actor cannot see it. */

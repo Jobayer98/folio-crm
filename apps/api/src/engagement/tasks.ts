@@ -22,7 +22,7 @@ import {
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 import { assertRemindAt, cancelScheduled, remindersOf, scheduleReminder, type ReminderView } from "./reminders.js";
 import { ReminderDelivery } from "./reminder-delivery.js";
-import { assertTargetVisible, describeTargets, targetColumns, targetOf, type RecordTarget, type TargetNames } from "./targets.js";
+import { assertTargetEditable, assertTargetVisible, describeTargets, targetColumns, targetOf, type RecordTarget, type TargetNames } from "./targets.js";
 
 const DEFAULT_PAGE = 25;
 
@@ -125,8 +125,8 @@ interface Surroundings {
 /**
  * Tasks and their reminders (Engagement). Every statement runs in the workspace's unit of work, so RLS confines it to
  * that workspace. A task is visible to its assignee and to anyone who can see its target (BR-ENG-014); anyone else
- * finds it missing (404). Edit rights on every target record follow its visibility (Own, Scope, All), so whoever sees a
- * task may edit, complete, cancel and reopen it. Assignees follow BR-ENG-013. Nobody deletes a task. Every change writes its audit
+ * finds it missing (404). Its assignee and whoever may change the target record edit, complete, cancel and reopen it; for
+ * someone who only sees the record that is 403. Assignees follow BR-ENG-013. Nobody deletes a task. Every change writes its audit
  * entry in the same transaction, with descriptions recorded as changed without their text.
  * Reminder changes take the task's row lock first, so they cannot cross a completion, a reassignment or each other.
  */
@@ -273,7 +273,7 @@ export class Tasks {
   async update(actor: ActorContext, taskId: string, input: UpdateTaskInput) {
     const { row, around } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      const current = await this.lockVisible(tx, caller, taskId);
+      const current = await this.lockEditable(tx, caller, taskId);
       if (current.version !== input.expectedVersion) throw versionConflict();
       const next: Partial<Pick<typeof tasks.$inferInsert, "title" | "description" | "dueAt" | "priority">> = {};
       if (input.title !== undefined && input.title !== current.title) next.title = input.title;
@@ -325,7 +325,7 @@ export class Tasks {
     const rule = transitions[kind];
     const { row, around } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      const current = await this.lockVisible(tx, caller, taskId);
+      const current = await this.lockEditable(tx, caller, taskId);
       if (current.version !== expectedVersion) throw versionConflict();
       if (!rule.from.includes(current.status)) throw apiError(409, "INVALID_TRANSITION", rule.refused);
       const [updated] = (await tx
@@ -421,7 +421,7 @@ export class Tasks {
   ) {
     const { row, around } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);
-      const current = await this.lockVisible(tx, caller, taskId);
+      const current = await this.lockEditable(tx, caller, taskId);
       if (current.version !== expectedVersion) throw versionConflict();
       let row = current;
       if (await change(tx, caller, current)) {
@@ -488,15 +488,15 @@ export class Tasks {
     return current;
   }
 
-  /** Locks a task the caller may act on (BR-ENG-014), or 404. */
-  private async lockVisible(tx: Transaction, caller: ActorContext, taskId: string): Promise<TaskRow> {
+  /** Locks a task the caller may change (BR-ENG-014): 404 when they cannot see it, 403 when they can only see it. */
+  private async lockEditable(tx: Transaction, caller: ActorContext, taskId: string): Promise<TaskRow> {
     const [row] = (await tx
       .select(columns)
       .from(tasks)
       .where(and(eq(tasks.workspaceId, caller.workspaceId), eq(tasks.id, taskId)))
       .for("update")) as TaskRow[];
     if (!row || (!row.assigneeMembershipId && !seesUnassigned(caller))) throw notFound();
-    if (row.assigneeMembershipId !== caller.membershipId) await assertTargetVisible(tx, caller, targetOf(row));
+    if (row.assigneeMembershipId !== caller.membershipId) await assertTargetEditable(tx, caller, targetOf(row));
     return row;
   }
 

@@ -193,6 +193,21 @@ test("TC-CFG-006 saved views and default views", async (t) => {
     teamView = back.body.data;
   });
 
+  await t.test("a creator who may no longer share a view only takes it back; an Owner keeps it in order", async () => {
+    await admin.query("update workspace_memberships set role = 'REP' where id = $1", [managerId]);
+    assert.equal((await update(teamView, { name: "Still mine" }, manager)).status, 403);
+    assert.equal((await update(teamView, { filter: hot }, manager)).status, 403);
+    const renamed = await update(teamView, { name: "Kept in order" }, owner);
+    assert.equal(renamed.status, 200, "the Owner is in no team");
+    const taken = await update(renamed.body.data, { visibility: "PRIVATE" }, manager);
+    assert.equal(taken.status, 200, JSON.stringify(taken.body));
+    assert.equal((await update(taken.body.data, { visibility: "TEAM", teamId: north.id }, manager)).status, 403);
+    await admin.query("update workspace_memberships set role = 'MANAGER' where id = $1", [managerId]);
+    const back = await update(taken.body.data, { name: "Hot this week", visibility: "TEAM", teamId: north.id }, manager);
+    assert.equal(back.status, 200);
+    teamView = back.body.data;
+  });
+
   await t.test("AC-CFG-014 a view whose field was archived needs attention and is not applied in part", async () => {
     const field = await call("POST", T.fields, {
       path: at(T.fields),

@@ -3,7 +3,7 @@ import { createSign, generateKeyPairSync, randomBytes, randomUUID } from "node:c
 import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { Gmail } from "../dist/communication/adapters/email/gmail.js";
-import { decodeWords, encodeWords, parseAddresses, textOfHtml } from "../dist/communication/adapters/email/mime.js";
+import { decodeWords, encodeWords, parseAddresses, parseSender, textOfHtml } from "../dist/communication/adapters/email/mime.js";
 import { Sending } from "../dist/communication/sending.js";
 import { MailboxSync } from "../dist/communication/sync.js";
 import { GrantRefused, ProviderUnavailable } from "../dist/integrations/public.js";
@@ -155,6 +155,13 @@ test("MIME helpers: addresses, encoded words and HTML", () => {
     { address: "q@x.test", name: 'Q"t' },
   ]);
   assert.deepEqual(parseAddresses(undefined), []);
+  // A quoted part can be made to read like someone else's address. It is a name at most, never the sender.
+  assert.deepEqual(parseAddresses('"Boss <known@contact.test>" <real@evil.test>'), [{ address: "real@evil.test", name: "Boss <known@contact.test>" }]);
+  for (const sender of ['"<known@contact.test>"@evil.test', 'Mei <"<known@contact.test>"@evil.test>', '"known@contact.test"@evil.test', "<known@contact.test@evil.test>", '"known@contact.test"', "<>", '""@evil.test']) {
+    assert.deepEqual(parseAddresses(sender), [], sender);
+    assert.equal(parseSender(`${sender}, known@contact.test`), undefined, "the next one is not the sender instead");
+  }
+  assert.deepEqual(parseSender("Mei <Mei@X.test>, ops@x.test"), { address: "mei@x.test", name: "Mei" });
   for (const text of ["Plain", "Größe ".repeat(30).trim(), "日本語の件名", "=?odd?="]) assert.equal(decodeWords(encodeWords(text).replace(/\r\n /g, " ")), text);
   assert.ok(encodeWords("ü".repeat(200)).split("\r\n").every((line) => line.trim().length <= 75));
   assert.equal(encodeWords("a\r\nBcc: x@y.test"), "a Bcc: x@y.test");

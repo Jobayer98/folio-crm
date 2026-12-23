@@ -27,12 +27,16 @@ test("TC-FIL-002 the ClamAV adapter against ClamAV", async (t) => {
   assert.equal((await scan(...Array.from(eicar, (character) => Buffer.from(character)))).clean, false, "in pieces of one byte");
   assert.equal((await scan(office("docx", { extra: [["word/media/note.txt", eicar]] }))).clean, false, "inside an Office file");
 
+  const crowded = office("docx", { extra: [...Array.from({ length: 11_000 }, (_, i) => [`word/part${i}.txt`, `n${i}`]), ["word/media/note.txt", eicar]] });
+
   const large = Array.from({ length: 25 }, () => randomBytes(MIB));
   const started = Date.now();
   assert.deepEqual(await scan(...large), { clean: true });
   const took = Date.now() - started;
   t.diagnostic(`25 MiB checked in ${took} ms`);
   assert.ok(took < 60_000);
+  // More parts than ClamAV opens: what lies behind them was not read.
+  await assert.rejects(scan(crowded), ScanFailed, "a packed file it does not read to its end");
   // More than ClamAV accepts: no verdict, which is never a clean file.
   await assert.rejects(scan(...Array.from({ length: 101 }, () => large[0])), ScanFailed);
 

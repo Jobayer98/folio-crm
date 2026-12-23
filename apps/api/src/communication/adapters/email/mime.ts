@@ -94,39 +94,67 @@ export function decodeWords(value: string): string {
     });
 }
 
+/** A character that was inside quotes, for finding the address: only what stands outside them can be one. */
+const QUOTED = "\0";
+const ADDRESS = /^[^\s@<>\0]+@[^\s@<>\0]+$/;
+
 /** The addresses of a header such as `"Tanaka, Mei" <mei@x.test>, ops@x.test`. Quotes and comments keep their commas. */
 export function parseAddresses(header: string | undefined): MailAddress[] {
-  const parts: string[] = [];
+  return addressEntries(header).filter((entry) => entry !== null);
+}
+
+/** The one a message says it is from: the header's first entry, or nothing when that is not a plain address. */
+export function parseSender(header: string | undefined): MailAddress | undefined {
+  return addressEntries(header)[0] ?? undefined;
+}
+
+/**
+ * A header's entries in order; null for one without an address Folio can compare. An address whose local part is quoted
+ * is legal but can read like another person's, so it counts as none.
+ */
+function addressEntries(header: string | undefined): Array<MailAddress | null> {
+  // The text, and beside it the same with every quoted character masked, position by position.
+  const parts: Array<{ text: string; plain: string }> = [];
   let part = "";
+  let plain = "";
+  const add = (char: string, hidden: boolean) => {
+    part += char;
+    plain += hidden ? QUOTED.repeat(char.length) : char;
+  };
   let quoted = false;
   let depth = 0;
   const value = header ?? "";
   for (let i = 0; i < value.length; i += 1) {
     const char = value[i] as string;
     if (quoted && char === "\\") {
-      part += value[i + 1] ?? "";
+      add(value[i + 1] ?? "", true);
       i += 1;
       continue;
     }
-    if (char === '"' && depth === 0) quoted = !quoted;
+    if (char === '"' && depth === 0) {
+      quoted = !quoted;
+      add(QUOTED, true);
+    }
     else if (!quoted && char === "(") depth += 1;
     else if (!quoted && char === ")" && depth > 0) depth -= 1;
     else if (!quoted && depth === 0 && (char === "," || char === ";")) {
-      parts.push(part);
+      parts.push({ text: part, plain });
       part = "";
-    } else if (depth === 0) part += char;
+      plain = "";
+    } else if (depth === 0) add(char, quoted);
   }
-  parts.push(part);
-  return parts.flatMap((entry): MailAddress[] => {
-    const angle = entry.lastIndexOf("<");
-    const end = entry.indexOf(">", angle);
+  parts.push({ text: part, plain });
+  return parts.map((entry): MailAddress | null => {
+    const angle = entry.plain.lastIndexOf("<");
+    const end = entry.plain.indexOf(">", angle);
     if (angle >= 0 && end > angle) {
-      const name = decodeWords(entry.slice(0, angle).trim());
-      return [{ address: entry.slice(angle + 1, end).trim().toLowerCase(), ...(name ? { name } : {}) }];
+      const name = decodeWords(entry.text.slice(0, angle).replaceAll(QUOTED, "").trim());
+      const address = entry.plain.slice(angle + 1, end).trim().toLowerCase();
+      return ADDRESS.test(address) ? { address, ...(name ? { name } : {}) } : null;
     }
     // A group's label ("Team: a@x.test") is not part of the address.
-    const address = entry.slice(entry.lastIndexOf(":") + 1).trim().toLowerCase();
-    return address.includes("@") ? [{ address }] : [];
+    const address = entry.plain.slice(entry.plain.lastIndexOf(":") + 1).trim().toLowerCase();
+    return ADDRESS.test(address) ? { address } : null;
   });
 }
 

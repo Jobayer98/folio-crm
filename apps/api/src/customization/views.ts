@@ -134,7 +134,9 @@ export class SavedViews {
       if (visibility === "TEAM" && !teamId) {
         throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { teamId: "Choose a team for a team view, and only then." });
       }
-      if (visibility !== row.visibility || teamId !== row.teamId) await mayShare(tx, caller, visibility, teamId ?? undefined);
+      // Owners and Admins keep any shared view in order; its creator changes it only while they could still share it so.
+      const sameAudience = visibility === row.visibility && teamId === row.teamId;
+      if (!sameAudience || !can(caller, "customization.manage")) await mayShare(tx, caller, visibility, teamId ?? undefined);
       const fields = await this.fields(tx, caller.workspaceId, row.entity);
       const values: Partial<typeof savedViews.$inferInsert> = {};
       const changed: string[] = [];

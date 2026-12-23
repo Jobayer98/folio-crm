@@ -289,14 +289,13 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     return { limit, used: row?.used ?? 0 };
   }
 
-  async isLocked(workspaceId: string): Promise<boolean> {
-    return this.database.run({ workspaceId }, async (tx) => {
-      const [row] = await tx
-        .select({ locked: sql<boolean>`${subscriptions.state} = 'LOCKED' or ${over}` })
-        .from(subscriptions)
-        .where(eq(subscriptions.workspaceId, workspaceId));
-      return row?.locked ?? false;
-    });
+  async isLocked(workspaceId: string, tx?: Transaction): Promise<boolean> {
+    if (!tx) return this.database.run({ workspaceId }, (own) => this.isLocked(workspaceId, own));
+    const [row] = await tx
+      .select({ locked: sql<boolean>`${subscriptions.state} = 'LOCKED' or ${over}` })
+      .from(subscriptions)
+      .where(eq(subscriptions.workspaceId, workspaceId));
+    return row?.locked ?? false;
   }
 
   /** The subscription, locked; a workspace that has none yet starts its trial here. */

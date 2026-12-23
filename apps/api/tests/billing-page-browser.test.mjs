@@ -142,19 +142,24 @@ test("TC-BIL-005 the billing page and the banners", async (t) => {
       await dialog.getByRole("alert").getByText(message).waitFor();
     }
     await snap("billing-choose-error-1440");
-    assert.equal(stripe.sessions.size, 0, "nothing was asked for");
     await seats.fill("2");
+    await page.keyboard.press("Enter");
+    await dialog.getByText(/This workspace has 3 active members/).waitFor();
+    await both("billing-choose-too-few");
+    assert.equal(stripe.sessions.size, 0, "nothing was asked for");
+    await seats.fill("3");
     await page.keyboard.press("Enter");
     await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//);
     const session = [...stripe.sessions.values()].at(-1);
-    assert.deepEqual([session.form["line_items[0][price]"], session.form["line_items[0][quantity]"]], ["price_starter", "2"]);
+    assert.deepEqual([session.form["line_items[0][price]"], session.form["line_items[0][quantity]"]], ["price_starter", "3"]);
 
     // The provider's page leads back before Folio has heard of the payment.
     await page.goto(session.form.success_url);
     await page.getByText(/Waiting for the payment provider/).waitFor();
     assert.equal(await page.getByRole("button", { name: "Choose a plan" }).isDisabled(), true, "nobody pays twice while waiting");
     await both("billing-waiting");
-    stripe.subscribe(session.customer);
+    // Seats can still be lowered on the provider's own page.
+    stripe.subscribe(session.customer, { quantity: 2 });
     stripe.invoice(session.customer, { total: 3000 });
     await app.get(Payments).ask(id);
     await page.getByText("Payment confirmed").waitFor();

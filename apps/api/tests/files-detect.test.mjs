@@ -109,6 +109,7 @@ test("TC-FIL-001 file names are cleaned", () => {
 test("TC-FIL-001 only the scanner's exact word counts as clean", () => {
   assert.deepEqual(verdict("stream: OK"), { clean: true });
   assert.deepEqual(verdict("stream: Eicar-Signature FOUND"), { clean: false, threat: "Eicar-Signature" });
+  assert.throws(() => verdict("stream: Heuristics.Limits.Exceeded.MaxFileSize FOUND"), ScanFailed, "not checked to its end");
   assert.equal(verdict(`stream: ${"x".repeat(500)} FOUND`).threat.length, 200);
   for (const answer of ["", "OK", "stream: OK ERROR", "INSTREAM size limit exceeded. ERROR", "stream: ok", "stream: OK\nstream: Bad FOUND"]) {
     assert.throws(() => verdict(answer), ScanFailed, answer);

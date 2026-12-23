@@ -367,4 +367,37 @@ test("TC-TEN-014 record shares", async (t) => {
     assert.equal((await shareRows(fromSharer)).length, 0, "the sharer leaving");
     assert.equal((await read(repC, "deal", fromSharer)).status, 404);
   });
+
+  await t.test("BR-ENG-014 a record shared for viewing opens its tasks for reading only", async () => {
+    await admin.query("update workspace_memberships set status = 'ACTIVE', deactivated_at = null where id = $1", [repBId]);
+    const seen = { lead: await lead("Tasklead"), contact: await contact("Taskcontact"), company: await company("Taskco"), deal: await deal("Taskdeal") };
+    const command = async (as, taskId, kind, body = {}, method = "POST") => {
+      const template = kind ? `${W}/tasks/{taskId}/${kind}` : `${W}/tasks/{taskId}`;
+      const { version: expectedVersion } = (await admin.query("select version from tasks where id = $1", [taskId])).rows[0];
+      return call(method, template, { path: path(template, { taskId }), as, body: { expectedVersion, ...body } });
+    };
+    for (const [entity, recordId] of Object.entries(seen)) {
+      const taskId = await one(`insert into tasks (workspace_id, title, due_at, ${entity}_id, assignee_membership_id) values ($1, 'Call', now() + interval '1 day', $2, $3)`, [ws.id, recordId, repAId]);
+      const all = () => [
+        command(repB, taskId, "", { title: "Changed" }, "PATCH"),
+        command(repB, taskId, "complete"),
+        command(repB, taskId, "cancel"),
+        command(repB, taskId, "reminders", { remindAt: new Date(Date.now() + 3_600_000).toISOString() }),
+      ];
+      for (const res of await Promise.all(all())) assert.equal(res.status, 404, "not shared yet");
+      ok(await share(owner, entity, recordId, member(repBId, "READ")));
+      const [given] = await shareRows(recordId);
+      const shown = await call("GET", `${W}/tasks/{taskId}`, { path: path(`${W}/tasks/{taskId}`, { taskId }), as: repB });
+      assert.equal(shown.status, 200, "seen with the record");
+      for (const res of await Promise.all(all())) assert.deepEqual([res.status, res.body.error?.code], [403, "FORBIDDEN"], entity);
+      assert.deepEqual((await admin.query("select title, status, version from tasks where id = $1", [taskId])).rows, [{ title: "Call", status: "PENDING", version: 1 }]);
+      // One's own task on such a record stays one's own.
+      const own = await one(`insert into tasks (workspace_id, title, due_at, ${entity}_id, assignee_membership_id) values ($1, 'Mine', now() + interval '1 day', $2, $3)`, [ws.id, recordId, repBId]);
+      assert.equal((await command(repB, own, "complete")).status, 200);
+      ok(await revoke(owner, entity, recordId, given.id), 204);
+      ok(await share(owner, entity, recordId, member(repBId, "EDIT")));
+      assert.equal((await command(repB, taskId, "complete")).status, 200, "a share for editing allows it");
+      assert.equal((await command(repB, taskId, "reopen")).status, 200);
+    }
+  });
 });

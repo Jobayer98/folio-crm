@@ -54,7 +54,7 @@ export class RunExecutor implements OnModuleInit {
   /** Counts the attempt in a unit of work of its own, so that a run which keeps breaking off ends. */
   private open(workspaceId: string, runId: string): Promise<boolean> {
     return this.database.run({ workspaceId }, async (tx) => {
-      if (await this.entitlements.isLocked(workspaceId)) return false;
+      if (await this.entitlements.isHeld(workspaceId, tx)) return false;
       const run = await lock(tx, workspaceId, runId);
       if (!run || (run.status !== "QUEUED" && run.status !== "RUNNING")) return false;
       if (run.attempts >= MAX_ATTEMPTS) {
@@ -131,7 +131,7 @@ export class RunExecutor implements OnModuleInit {
   private async step(tx: Transaction, workspaceId: string, runId: string): Promise<boolean> {
     const run = await lock(tx, workspaceId, runId);
     if (run?.status !== "RUNNING") return false;
-    if (await this.entitlements.isLocked(workspaceId)) {
+    if (await this.entitlements.isHeld(workspaceId, tx)) {
       // Waiting for a payment is not a failed attempt.
       await set(tx, run, { attempts: 0 });
       return false;

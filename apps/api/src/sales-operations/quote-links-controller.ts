@@ -77,8 +77,8 @@ export class SharedQuotesController {
   constructor(@Inject(QuoteLinks) private readonly links: QuoteLinks) {}
 
   @Get(":token")
-  // The web server reads quotes for every visitor, so its one address needs far more room than a person's.
-  @PublicEndpoint({ name: LINK_VIEW_ENDPOINT, target: "token", maxBodyBytes: 0, contentTypes: [], perAddress: 6000, perTarget: 120 })
+  // The page's server names the visitor it reads for, so this is each visitor's own share.
+  @PublicEndpoint({ name: LINK_VIEW_ENDPOINT, target: "token", maxBodyBytes: 0, contentTypes: [], perAddress: 600, perTarget: 120 })
   @Header("X-Robots-Tag", NO_INDEX)
   @tokenParam()
   @ApiOperation({ operationId: "viewSharedQuote", summary: "What a shared quote's page shows" })

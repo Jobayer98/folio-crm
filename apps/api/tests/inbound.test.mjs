@@ -52,6 +52,19 @@ function hookFixture(state) {
     descriptor,
   );
 
+  class TestProviderController {
+    receive() {
+      return { data: { received: true } };
+    }
+  }
+  Reflect.decorate([Controller("hooks/test-provider")], TestProviderController);
+  Reflect.decorate(
+    [Post(":provider"), HttpCode(202), PublicEndpoint({ name: "hook.test", target: "provider", maxBodyBytes: 1024, contentTypes: ["application/json"], perTarget: 3 })],
+    TestProviderController.prototype,
+    "receive",
+    Object.getOwnPropertyDescriptor(TestProviderController.prototype, "receive"),
+  );
+
   class TestHookRegistrar {
     constructor(participants) {
       this.participants = participants;
@@ -61,6 +74,7 @@ function hookFixture(state) {
         name: "hook.test",
         impl: {
           name: "hook.test",
+          lookupProvider: (provider) => (provider === "known" ? { id: provider, workspaceId: null, active: true, secret: state.providerSecret } : null),
           lookup: async (tx, hash) => {
             // The lookup runs with the hashed ID as its only context, as an owner's policy needs.
             const { rows } = await tx.execute(sql`select current_setting('app.public_target_hash', true) as hash, current_setting('app.workspace_id', true) as ws`);
@@ -94,7 +108,7 @@ function hookFixture(state) {
   Reflect.defineMetadata("design:paramtypes", [Participants], TestHookRegistrar);
 
   class TestModule {}
-  Reflect.decorate([Module({ imports: [ApiModule], controllers: [TestHookController], providers: [TestHookRegistrar] })], TestModule);
+  Reflect.decorate([Module({ imports: [ApiModule], controllers: [TestHookController, TestProviderController], providers: [TestHookRegistrar] })], TestModule);
   return TestModule;
 }
 
@@ -117,7 +131,7 @@ function send(base, path, { body = "{}", headers = {}, chunks } = {}) {
 
 test("TC-PLT-018 and TC-PLT-019 public endpoints and the inbound ledger", async (t) => {
   const { admin, user, workspace, cleanup, redisCommand } = await startStack(t, "folio_inbound_test");
-  const state = { targets: new Map(), lookups: [], processed: [], acknowledged: [], perAddress: 40 };
+  const state = { targets: new Map(), lookups: [], processed: [], acknowledged: [], perAddress: 40, providerSecret: randomBytes(32).toString("hex") };
   const app = await createApp(hookFixture(state));
   await app.listen(0, "127.0.0.1");
   cleanup.push(() => app.close());
@@ -273,6 +287,29 @@ test("TC-PLT-018 and TC-PLT-019 public endpoints and the inbound ledger", async 
     await app.get(Purges).run();
     assert.equal((await rows("id = $1", [row.id]))[0].payload, null);
     assert.equal((await rows("id = $1", [old])).length, 0);
+  });
+
+  await t.test("a provider's shared limit counts its own requests only, and an unknown provider's body is not read", async () => {
+    await redisCommand("FLUSHALL");
+    const known = { secret: state.providerSecret };
+    for (let i = 0; i < 5; i += 1) assert.equal((await send(base, "/hooks/test-provider/known", { body: "{}", headers: { "X-Signature": "00" } })).status, 404);
+    const answers = [];
+    for (let i = 0; i < 4; i += 1) answers.push((await send(base, "/hooks/test-provider/known", signed(known, "{}"))).status);
+    assert.deepEqual(answers, [202, 202, 202, 429], "forged requests used none of it");
+    // Past the cap, yet 404 and not 413: nobody looked at the body.
+    const big = await send(base, "/hooks/test-provider/unknown", { body: JSON.stringify({ x: "y".repeat(5000) }) });
+    assert.ok(big.status === 404 || big.status === "reset", String(big.status));
+  });
+
+  await t.test("a workspace that waits for its erasure takes nothing in, until that is called off", async () => {
+    await redisCommand("FLUSHALL");
+    const body = JSON.stringify({ held: true });
+    const options = signed(live, body, { "X-Delivery-Id": "evt-held" });
+    await admin.query("update workspaces set status = 'ERASURE_REQUESTED', erasure_requested_at = now(), erasure_due_at = now() + interval '30 days' where id = $1", [ws.id]);
+    assert.equal((await send(base, `/hooks/test/${live.publicId}`, options)).status, 404);
+    await admin.query("update workspaces set status = 'ACTIVE', erasure_requested_at = null, erasure_due_at = null where id = $1", [ws.id]);
+    assert.equal((await send(base, `/hooks/test/${live.publicId}`, options)).status, 202);
+    assert.equal((await rows("external_id = 'evt-held'")).length, 1);
   });
 
   await t.test("AC-PLT-046 the address limit answers before the body is read", async () => {

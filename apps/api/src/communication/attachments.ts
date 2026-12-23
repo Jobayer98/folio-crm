@@ -335,7 +335,7 @@ export class Attachments implements OnModuleInit {
     const { row, account, messageId, provider } = loaded;
     if (account.status === "DISCONNECTED") return this.settle(ref, { state: "FAILED" });
     // Reading waits, without counting an attempt, while the mailbox is paused or needs its member, or the workspace is locked.
-    if (!provider || account.status !== "ACTIVE" || (await this.entitlements.isLocked(workspaceId))) return this.later(ref, 15);
+    if (!provider || account.status !== "ACTIVE" || (await this.entitlements.isHeld(workspaceId))) return this.later(ref, 15);
     // What Files would refuse by name or size is not downloaded at all.
     if (!fileExtension(row.name)) return this.settle(ref, { state: "REFUSED" });
     if (row.size > this.intake.limits.fileBytes) return this.settle(ref, { state: "TOO_LARGE" });

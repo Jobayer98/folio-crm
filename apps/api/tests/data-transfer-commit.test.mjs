@@ -277,6 +277,59 @@ test("TC-DAT-003 import dry run and commit", async (t) => {
     }
   });
 
+  await t.test("an import needs the right to create its records, at every step and batch", async () => {
+    const { rows: [role] } = await admin.query("insert into custom_roles (workspace_id, name, created_by_membership_id) values ($1, 'Importer', $2) returning id", [ws.id, ownerId]);
+    const grant = (permission, scope) => admin.query("insert into custom_role_grants (workspace_id, role_id, permission, scope) values ($1, $2, $3, $4)", [ws.id, role.id, permission, scope]);
+    const become = (custom) => admin.query("update workspace_memberships set role = $2, custom_role_id = $3 where id = $1", [managerId, custom ? "CUSTOM" : "MANAGER", custom ? role.id : null]);
+    await grant("data.import", null);
+    await grant("leads.read", "ALL");
+    const csv = "Last name,Email\nRights,rights@example.com\n";
+    const refused = (res) => assert.deepEqual([res.status, res.body.error?.code], [403, "FORBIDDEN"], JSON.stringify(res.body));
+    const forbidden = async () => {
+      const body = new FormData();
+      body.set("entity", "LEAD");
+      body.set("file", new Blob([csv], { type: "text/csv" }), "rights.csv");
+      refused(await call("POST", T.imports, { path: at(T.imports), as: manager, body, headers: { "Idempotency-Key": randomUUID() } }));
+    };
+    const mapped = await map(await upload(manager, "LEAD", csv), manager);
+    const ready = await validated(await map(await upload(manager, "LEAD", csv), manager), manager);
+    const running = await validated(await map(await upload(manager, "LEAD", csv), manager), manager);
+    const checking = await map(await upload(manager, "LEAD", csv), manager);
+    assert.equal((await step("commit", running, manager)).status, 202);
+    assert.equal((await step("validate", checking, manager)).status, 202);
+    await become(true);
+    try {
+      await forbidden();
+      refused(await call("PUT", T.mapping, { path: at(T.mapping, { jobId: mapped.id }), as: manager, body: { expectedVersion: mapped.version, columns: mapped.suggestedMapping.columns } }));
+      refused(await step("validate", mapped, manager));
+      refused(await step("commit", ready, manager));
+      await run(running);
+      const failed = await get(running);
+      assert.deepEqual([failed.status, failed.failureCode, failed.createdCount], ["FAILED", "IMPORTER_INACTIVE", 0]);
+      await run(checking);
+      assert.equal((await get(checking)).status, "CANCELLED");
+      assert.equal(await count("select count(*) from leads where email = 'rights@example.com'"), 0);
+      await grant("leads.create", null);
+      assert.equal((await committed(ready, manager)).createdCount, 1, "with the right to create leads it goes on");
+      // The other half: creating leads without importing.
+      await admin.query("delete from custom_role_grants where role_id = $1 and permission = 'data.import'", [role.id]);
+      refused(await step("validate", mapped, manager));
+    } finally {
+      await become(false);
+    }
+  });
+
+  await t.test("a workspace that waits for its erasure imports nothing until that is called off", async () => {
+    const job = await validated(await map(await upload(owner, "LEAD", "Last name,Email\nHeld,held@example.com\n"), owner), owner);
+    assert.equal((await step("commit", job, owner)).status, 202);
+    await admin.query("update workspaces set status = 'ERASURE_REQUESTED', erasure_requested_at = now(), erasure_due_at = now() + interval '30 days' where id = $1", [ws.id]);
+    await run(job);
+    assert.equal(await count("select count(*) from leads where email = 'held@example.com'"), 0);
+    await admin.query("update workspaces set status = 'ACTIVE', erasure_requested_at = null, erasure_due_at = null where id = $1", [ws.id]);
+    await run(job);
+    assert.equal((await get(job)).status, "COMPLETED");
+  });
+
   await t.test("BR-DAT-006 and BR-DAT-007 contacts link companies by name, create missing ones on request, skip known emails", async () => {
     const csv = [
       "First,Last,Email,Company",

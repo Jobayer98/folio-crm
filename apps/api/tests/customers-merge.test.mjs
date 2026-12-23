@@ -217,6 +217,21 @@ test("TC-CUS-009 merge contacts and companies", async (t) => {
     }
   });
 
+  await t.test("AC-CUS-038: undo asks for the right to merge both records now, not when they were merged", async () => {
+    const unchanged = async (why) => {
+      assert.equal((await undo(manager, job.id)).status, 403, why);
+      assert.equal((await one("select status from merge_jobs where id = $1", [job.id])).status, "COMPLETED");
+    };
+    await admin.query("update workspace_memberships set role = 'REP' where id = $1", [managerId]);
+    await unchanged("a Rep merges nothing");
+    await admin.query("update workspace_memberships set role = 'MANAGER' where id = $1", [managerId]);
+    for (const id of [kept.id, gone.id]) {
+      await admin.query("update contacts set owner_membership_id = $2 where id = $1", [id, strangerId]);
+      await unchanged("one of them is out of reach");
+      await admin.query("update contacts set owner_membership_id = $2 where id = $1", [id, repId]);
+    }
+  });
+
   await t.test("AC-CUS-038: undo puts everything back", async () => {
     assert.equal((await getJob(stranger, job.id)).status, 403, "a Rep has no merge permission");
     assert.equal((await getJob(owner, job.id)).status, 200, "an Owner reads any merge");

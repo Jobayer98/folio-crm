@@ -127,6 +127,10 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
       if (!plan?.providerPriceId || !this.sells(plan)) throw notAvailable();
       const most = plan.entitlements.seats ?? 1;
       if (input.seats > most) throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { seats: `This plan has at most ${most} seats.` });
+      const members = await activeMemberCount(tx, workspaceId);
+      if (input.seats < members) {
+        throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { seats: `This workspace has ${members} active members. Choose at least that many seats.` });
+      }
       return { priceId: plan.providerPriceId, known: (await this.subscriptions.current(tx, workspaceId)).subscription.providerCustomerId };
     });
     const customerId = known && (await asked(this.provider.knowsCustomer(workspaceId, known))) ? known : await this.newPayer(actor, known);

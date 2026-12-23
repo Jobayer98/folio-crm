@@ -16,7 +16,7 @@ import { Database, Participants, apiError, notFound, type Transaction } from "..
 import { dealIdsFor } from "../sales/public.js";
 import { MemberDirectory, auditActorOf, can, isDelegated, principalCan, resolveActor, type ActorContext, type Caller, type DelegatedPrincipal } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
-import { assertTargetVisible, targetColumns, targetOf, type RecordTarget } from "./targets.js";
+import { assertTargetEditable, assertTargetVisible, targetColumns, targetOf, type RecordTarget } from "./targets.js";
 import { TimelineSources, type TimelineEmail } from "./timeline-source.js";
 
 const DEFAULT_PAGE = 25;
@@ -312,6 +312,7 @@ export class Activities {
       // The pipeline checked activities.archive with the role it read; recheck under this transaction.
       if (!can(caller, "activities.archive")) throw forbidden();
       const current = await this.lockVisible(tx, caller, activityId);
+      await assertTargetEditable(tx, caller, targetOf(current));
       if (current.version !== expectedVersion) throw versionConflict();
       if (current.archivedAt) throw apiError(409, "ALREADY_ARCHIVED", "This activity is already archived.");
       await tx

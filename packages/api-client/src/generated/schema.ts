@@ -1067,7 +1067,7 @@ export interface paths {
         put?: never;
         /**
          * Undo a merge while nothing involved has changed
-         * @description BR-CUS-026. Within the undo window (MERGE_UNDO_HOURS, 24 by default) and only while both records and every moved row are as the merge left them: the rows go back, the survivor's prior values return and the loser is restored. 409 MERGE_UNDO_CONFLICT after a change or before the job completes; 409 UNDO_EXPIRED after the window. For the member who merged, an Owner or an Admin. Requires the configured Origin and CSRF proof.
+         * @description BR-CUS-026. Within the undo window (MERGE_UNDO_HOURS, 24 by default) and only while both records and every moved row are as the merge left them: the rows go back, the survivor's prior values return and the loser is restored. 409 MERGE_UNDO_CONFLICT after a change or before the job completes; 409 UNDO_EXPIRED after the window. For the member who merged, an Owner or an Admin, while they may still merge both records (403 otherwise). Requires the configured Origin and CSRF proof.
          */
         post: operations["undoMerge"];
         delete?: never;
@@ -1711,7 +1711,7 @@ export interface paths {
         head?: never;
         /**
          * Edit or reassign a task
-         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). The assignee and anyone who can see the target edit the title, description, due time and priority (BR-ENG-014: edit rights on every target record follow its visibility); anyone else gets 404. A new assigneeMembershipId follows the same rules as createTask (400 ASSIGNEE_NOT_ALLOWED). The target and status never change here. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes (AC-ENG-021). Reassigning cancels the task's Scheduled reminders (BR-ENG-017); changing the due time leaves them as they are. A request whose values equal the stored ones returns the task without a new version or audit entry. Audited as task.updated for field changes and task.reassigned for an assignee change, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only.
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). The assignee and anyone who can change the target record edit the title, description, due time and priority (BR-ENG-014); a member who can only see the record gets 403, anyone else gets 404. A new assigneeMembershipId follows the same rules as createTask (400 ASSIGNEE_NOT_ALLOWED). The target and status never change here. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes (AC-ENG-021). Reassigning cancels the task's Scheduled reminders (BR-ENG-017); changing the due time leaves them as they are. A request whose values equal the stored ones returns the task without a new version or audit entry. Audited as task.updated for field changes and task.reassigned for an assignee change, with the description recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only.
          */
         patch: operations["updateTask"];
         trace?: never;
@@ -1727,7 +1727,7 @@ export interface paths {
         put?: never;
         /**
          * Complete a task
-         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Completed and completedAt is set; its Scheduled reminders are cancelled (BR-ENG-017). Completing does not log an activity (BR-ENG-024). Any other status is 409 INVALID_TRANSITION. Audited as task.completed. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can change its target record (BR-ENG-014); a member who can only see it gets 403, anyone else 404. A Pending task becomes Completed and completedAt is set; its Scheduled reminders are cancelled (BR-ENG-017). Completing does not log an activity (BR-ENG-024). Any other status is 409 INVALID_TRANSITION. Audited as task.completed. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["completeTask"];
         delete?: never;
@@ -1747,7 +1747,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a task
-         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Pending task becomes Cancelled and cancelledAt is set; its Scheduled reminders are cancelled (BR-ENG-017). Tasks are never deleted. Any other status is 409 INVALID_TRANSITION. Audited as task.cancelled. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can change its target record (BR-ENG-014); a member who can only see it gets 403, anyone else 404. A Pending task becomes Cancelled and cancelledAt is set; its Scheduled reminders are cancelled (BR-ENG-017). Tasks are never deleted. Any other status is 409 INVALID_TRANSITION. Audited as task.cancelled. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["cancelTask"];
         delete?: never;
@@ -1767,7 +1767,7 @@ export interface paths {
         put?: never;
         /**
          * Reopen a task
-         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. A Completed or Cancelled task becomes Pending again, with completedAt and cancelledAt cleared (BR-ENG-016, AC-ENG-019); cancelled reminders are not restored. A Pending task is 409 INVALID_TRANSITION (AC-ENG-020). Audited as task.reopened. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-005). Allowed to the task's assignee and to anyone who can change its target record (BR-ENG-014); a member who can only see it gets 403, anyone else 404. A Completed or Cancelled task becomes Pending again, with completedAt and cancelledAt cleared (BR-ENG-016, AC-ENG-019); cancelled reminders are not restored. A Pending task is 409 INVALID_TRANSITION (AC-ENG-020). Audited as task.reopened. Optimistic concurrency on expectedVersion: a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["reopenTask"];
         delete?: never;
@@ -1787,7 +1787,7 @@ export interface paths {
         put?: never;
         /**
          * Add a reminder to a task
-         * @description Workspace-scoped command for tasks.update (REQ-ENG-007). Schedules an email to the task's assignee at remindAt, at least 1 minute and at most 1 year ahead (400 otherwise). A task that is not Pending is 409 TASK_NOT_PENDING; a sixth Scheduled reminder is 409 LIMIT_REACHED (AC-ENG-023). Audited as reminder.scheduled. Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-007). Schedules an email to the task's assignee at remindAt, at least 1 minute and at most 1 year ahead (400 otherwise). A task that is not Pending is 409 TASK_NOT_PENDING; a sixth Scheduled reminder is 409 LIMIT_REACHED (AC-ENG-023). Audited as reminder.scheduled. Allowed to the task's assignee and to anyone who can change its target record (BR-ENG-014); a member who can only see it gets 403, anyone else 404. expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
          */
         post: operations["addReminder"];
         delete?: never;
@@ -1808,14 +1808,14 @@ export interface paths {
         post?: never;
         /**
          * Cancel a reminder
-         * @description Workspace-scoped command for tasks.update (REQ-ENG-007). A Scheduled reminder becomes Cancelled with the reason member and is not sent. One that is no longer Scheduled is 409 INVALID_TRANSITION; one that is not on this task is 404. Audited as reminder.cancelled. Returns the task, whose new version the next command needs. Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-007). A Scheduled reminder becomes Cancelled with the reason member and is not sent. One that is no longer Scheduled is 409 INVALID_TRANSITION; one that is not on this task is 404. Audited as reminder.cancelled. Returns the task, whose new version the next command needs. Allowed to the task's assignee and to anyone who can change its target record (BR-ENG-014); a member who can only see it gets 403, anyone else 404. expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
          */
         delete: operations["cancelReminder"];
         options?: never;
         head?: never;
         /**
          * Move a reminder to another time
-         * @description Workspace-scoped command for tasks.update (REQ-ENG-007). Moves a Scheduled reminder to remindAt, under the same time limits as addReminder, and replaces any delivery already planned for the old time (BR-ENG-017). A reminder that is no longer Scheduled is 409 INVALID_TRANSITION; one that is not on this task is 404. The stored time again changes nothing. Audited as reminder.rescheduled. Allowed to the task's assignee and to anyone who can see its target (BR-ENG-014); anyone else gets 404. expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
+         * @description Workspace-scoped command for tasks.update (REQ-ENG-007). Moves a Scheduled reminder to remindAt, under the same time limits as addReminder, and replaces any delivery already planned for the old time (BR-ENG-017). A reminder that is no longer Scheduled is 409 INVALID_TRANSITION; one that is not on this task is 404. The stored time again changes nothing. Audited as reminder.rescheduled. Allowed to the task's assignee and to anyone who can change its target record (BR-ENG-014); a member who can only see it gets 403, anyone else 404. expectedVersion is the task's version, and every reminder change adds 1 to it; a stale version is 409 VERSION_CONFLICT and nothing changes. Requires the configured Origin and CSRF proof.
          */
         patch: operations["rescheduleReminder"];
         trace?: never;
@@ -2443,7 +2443,7 @@ export interface paths {
         put?: never;
         /**
          * Start paying for a plan; returns the payment provider's page
-         * @description Workspace-scoped command for billing.manage (Owner), also while the workspace is locked. The page belongs to the payment provider: card data never reaches Folio. Nothing changes until the provider reports the payment. A new checkout closes an unfinished earlier one. More seats than the plan allows is 400. 409 PLAN_NOT_AVAILABLE when the plan cannot be bought, 409 SUBSCRIPTION_EXISTS when the provider already has a subscription to change in the portal, 409 BILLING_OFF when this server does not use billing. 503 when the provider does not answer. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         * @description Workspace-scoped command for billing.manage (Owner), also while the workspace is locked. The page belongs to the payment provider: card data never reaches Folio. Nothing changes until the provider reports the payment. A new checkout closes an unfinished earlier one. More seats than the plan allows, or fewer than there are active members, is 400. 409 PLAN_NOT_AVAILABLE when the plan cannot be bought, 409 SUBSCRIPTION_EXISTS when the provider already has a subscription to change in the portal, 409 BILLING_OFF when this server does not use billing. 503 when the provider does not answer. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
          */
         post: operations["createCheckout"];
         delete?: never;
@@ -3091,7 +3091,7 @@ export interface paths {
         head?: never;
         /**
          * Rename, change or share a saved view
-         * @description By the view's creator, or by an Owner or Admin when the view is shared (403 for another member who can see it; 404 when the caller cannot). A new filter, columns or sort is checked like a new view; a new visibility needs the same permissions as creating one. Values equal to the stored ones write nothing; a stale expectedVersion is 409 VERSION_CONFLICT. Shared views, before or after the change, are audited as saved-view.updated with the changed keys. Requires the configured Origin and CSRF proof.
+         * @description By the view's creator, or by an Owner or Admin when the view is shared (403 for another member who can see it; 404 when the caller cannot). A new filter, columns or sort is checked like a new view; a new visibility needs the same permissions as creating one, and so does any change by the creator of a view that stays shared. Values equal to the stored ones write nothing; a stale expectedVersion is 409 VERSION_CONFLICT. Shared views, before or after the change, are audited as saved-view.updated with the changed keys. Requires the configured Origin and CSRF proof.
          */
         patch: operations["updateSavedView"];
         trace?: never;

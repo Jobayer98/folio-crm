@@ -381,6 +381,8 @@ function messageOf(row: GraphMessage, folders: Folders, own: string): MailboxMes
   if (!row.id || !from || !row.receivedDateTime || row.isDraft || (row.parentFolderId && folders.skipped.has(row.parentFolderId))) return null;
   const header = (name: string) => row.internetMessageHeaders?.find((entry) => entry.name?.toLowerCase() === name)?.value?.match(/<[^<>\s]+>/g) ?? [];
   const [inReplyTo] = header("in-reply-to");
+  // Anyone can write the mailbox's own address as the sender. What came in from outside bears the marks of its way here.
+  const arrived = row.internetMessageHeaders?.some((entry) => ["received", "authentication-results"].includes(entry.name?.toLowerCase() ?? "")) ?? false;
   const content = row.body?.content ?? "";
   const html = row.body?.contentType?.toLowerCase() === "html" ? content : undefined;
   return {
@@ -397,7 +399,7 @@ function messageOf(row: GraphMessage, folders: Folders, own: string): MailboxMes
     text: html === undefined ? content : textOfHtml(html),
     ...(html === undefined ? {} : { html }),
     ...(row.hasAttachments ? { attachments: "ASK" as const } : {}),
-    sent: (folders.sent !== null && row.parentFolderId === folders.sent) || from.address === own,
+    sent: (folders.sent !== null && row.parentFolderId === folders.sent) || (from.address === own && !arrived),
   };
 }
 

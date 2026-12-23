@@ -1047,7 +1047,7 @@ mergeUndo:
     operationId: undoMerge
     summary: Undo a merge while nothing involved has changed
     description: >-
-      BR-CUS-026. Within the undo window (MERGE_UNDO_HOURS, 24 by default) and only while both records and every moved row are as the merge left them: the rows go back, the survivor's prior values return and the loser is restored. 409 MERGE_UNDO_CONFLICT after a change or before the job completes; 409 UNDO_EXPIRED after the window. For the member who merged, an Owner or an Admin. Requires the configured Origin and CSRF proof.
+      BR-CUS-026. Within the undo window (MERGE_UNDO_HOURS, 24 by default) and only while both records and every moved row are as the merge left them: the rows go back, the survivor's prior values return and the loser is restored. 409 MERGE_UNDO_CONFLICT after a change or before the job completes; 409 UNDO_EXPIRED after the window. For the member who merged, an Owner or an Admin, while they may still merge both records (403 otherwise). Requires the configured Origin and CSRF proof.
     security:
       - csrfCookie: []
         accessCookie: []

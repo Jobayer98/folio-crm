@@ -73,7 +73,7 @@ checkout:
     description: >-
       Workspace-scoped command for billing.manage (Owner), also while the workspace is locked. The page belongs to the payment
       provider: card data never reaches Folio. Nothing changes until the provider reports the payment. A new checkout closes an
-      unfinished earlier one. More seats than the plan allows is 400. 409 PLAN_NOT_AVAILABLE when the plan cannot be bought, 409
+      unfinished earlier one. More seats than the plan allows, or fewer than there are active members, is 400. 409 PLAN_NOT_AVAILABLE when the plan cannot be bought, 409
       SUBSCRIPTION_EXISTS when the provider already has a subscription to change in the portal, 409 BILLING_OFF when this server
       does not use billing. 503 when the provider does not answer. Requires the configured Origin and CSRF proof. JSON only, no
       query parameters.

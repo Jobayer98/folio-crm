@@ -835,7 +835,7 @@ savedView:
     operationId: updateSavedView
     summary: "Rename, change or share a saved view"
     description: >-
-      By the view's creator, or by an Owner or Admin when the view is shared (403 for another member who can see it; 404 when the caller cannot). A new filter, columns or sort is checked like a new view; a new visibility needs the same permissions as creating one. Values equal to the stored ones write nothing; a stale expectedVersion is 409 VERSION_CONFLICT. Shared views, before or after the change, are audited as saved-view.updated with the changed keys. Requires the configured Origin and CSRF proof.
+      By the view's creator, or by an Owner or Admin when the view is shared (403 for another member who can see it; 404 when the caller cannot). A new filter, columns or sort is checked like a new view; a new visibility needs the same permissions as creating one, and so does any change by the creator of a view that stays shared. Values equal to the stored ones write nothing; a stale expectedVersion is 409 VERSION_CONFLICT. Shared views, before or after the change, are audited as saved-view.updated with the changed keys. Requires the configured Origin and CSRF proof.
     security:
       - csrfCookie: []
         accessCookie: []

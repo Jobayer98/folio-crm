@@ -18,11 +18,17 @@ export interface EntitlementProvider {
   limitForUpdate(tx: Transaction, workspaceId: string, key: CountedEntitlement): Promise<number | null>;
   /** Adds to the month's use, unless that would pass the limit; then what is used and the limit. */
   reserve(tx: Transaction, workspaceId: string, key: MeteredEntitlement, quantity: number): Promise<{ limit: number; used: number } | null>;
-  isLocked(workspaceId: string): Promise<boolean>;
+  isLocked(workspaceId: string, tx?: Transaction): Promise<boolean>;
 }
 
 /** The participant kind of the one module that knows the plans. Without it nothing is limited or locked. */
 export const EntitlementProviders = defineKind<EntitlementProvider>("entitlement-provider", { owner: "platform" });
+
+/** A module's own reason why a workspace's background work waits. */
+export interface WorkHold {
+  isHeld(workspaceId: string, tx?: Transaction): Promise<boolean>;
+}
+export const WorkHolds = defineKind<WorkHold>("work-hold", { owner: "platform" });
 
 export const workspaceLocked = () =>
   apiError(402, "WORKSPACE_LOCKED", "This workspace is read-only until its subscription is paid. An owner can do that in Billing.");
@@ -68,9 +74,19 @@ export class Entitlements {
     if (over) throw refusal(key, over.limit, over.used);
   }
 
-  /** Read-only until it is paid. Background work asks before each step and leaves the rest for later. */
-  async isLocked(workspaceId: string): Promise<boolean> {
-    return (await this.provider?.isLocked(workspaceId)) ?? false;
+  /** Read-only until it is paid. */
+  async isLocked(workspaceId: string, tx?: Transaction): Promise<boolean> {
+    return (await this.provider?.isLocked(workspaceId, tx)) ?? false;
+  }
+
+  /**
+   * Locked, or held for another reason. Background work asks before each step and leaves the rest for later. Inside a
+   * unit of work pass its `tx`: a second connection there can wait for one that never comes free.
+   */
+  async isHeld(workspaceId: string, tx?: Transaction): Promise<boolean> {
+    if (await this.isLocked(workspaceId, tx)) return true;
+    for (const { impl } of this.participants.list(WorkHolds)) if (await impl.isHeld(workspaceId, tx)) return true;
+    return false;
   }
 
   /** 402 `WORKSPACE_LOCKED` for a write that does not come through the workspace pipeline. */
@@ -83,6 +99,13 @@ export class Entitlements {
     const locked = new Set<string>();
     for (const workspaceId of new Set(workspaceIds)) if (await this.isLocked(workspaceId)) locked.add(workspaceId);
     return locked;
+  }
+
+  /** The workspaces among these whose background work waits. */
+  async heldAmong(workspaceIds: Iterable<string>): Promise<Set<string>> {
+    const held = new Set<string>();
+    for (const workspaceId of new Set(workspaceIds)) if (await this.isHeld(workspaceId)) held.add(workspaceId);
+    return held;
   }
 }
 

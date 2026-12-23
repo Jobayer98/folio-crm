@@ -19,7 +19,7 @@ import {
   type Transaction,
   Signals,
 } from "../platform/public.js";
-import { MemberDirectory, memberActor } from "../tenancy/public.js";
+import { MemberDirectory, can, isAdministrator, memberActor, type ActorContext } from "../tenancy/public.js";
 
 export const IMPORT_JOB = "data-transfer.import";
 export const importFinishedEvent = { type: "data-transfer.import-finished", version: 1 } as const;
@@ -28,6 +28,13 @@ export const BATCH = 200;
 const RECOVERY = "data-transfer.import-recovery";
 
 type JobRow = typeof importJobs.$inferSelect;
+
+const creates = { COMPANY: "companies.create", CONTACT: "contacts.create", LEAD: "leads.create" } as const;
+
+/** What an import needs of its member, now and at every batch: importing, creating such records, and what its mapping asks for. */
+export function mayImport(actor: ActorContext, job: Pick<JobRow, "entity" | "mapping">): boolean {
+  return can(actor, "data.import") && can(actor, creates[job.entity]) && (!job.mapping?.createMissingCompanies || isAdministrator(actor));
+}
 type StagedRow = { rowNo: number; cells: string[] | null };
 type Verdict = {
   verdict: "READY" | "DUPLICATE" | "ERROR";
@@ -140,7 +147,7 @@ export class ImportRunner implements OnModuleInit {
 
   /**
    * One unit of work of a run: the workspace's import lock, the job still in `status` at `version`, and the importer
-   * still an active member. Not `done` when the batch must not run, also because the workspace is locked.
+   * still an active member who may import it. Not `done` when the batch must not run, also because the workspace is held.
    */
   private async batch<T>(
     job: JobRow,
@@ -155,13 +162,13 @@ export class ImportRunner implements OnModuleInit {
         .where(and(eq(importJobs.workspaceId, job.workspaceId), eq(importJobs.id, job.id)))
         .for("update");
       if (!current || current.status !== job.status || current.version !== job.version) return { kind: "stale" as const };
-      if (await this.entitlements.isLocked(job.workspaceId)) {
+      if (await this.entitlements.isHeld(job.workspaceId, tx)) {
         // The job waits where it is; the recovery takes it up again, and this keeps it from crowding out the others.
         await tx.update(importJobs).set({ updatedAt: sql`statement_timestamp()` }).where(and(eq(importJobs.workspaceId, job.workspaceId), eq(importJobs.id, job.id)));
         return { kind: "stale" as const };
       }
       const actor = await memberActor(tx, job, job.createdByMembershipId);
-      if (!actor) return { kind: "inactive" as const };
+      if (!actor || !mayImport(actor, job)) return { kind: "inactive" as const };
       const value = await work(tx, actor);
       await tx.update(importJobs).set({ updatedAt: sql`statement_timestamp()` }).where(and(eq(importJobs.workspaceId, job.workspaceId), eq(importJobs.id, job.id)));
       return { kind: "done" as const, value };

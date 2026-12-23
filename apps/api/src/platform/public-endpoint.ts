@@ -83,7 +83,9 @@ export function PublicEndpoint(options: PublicEndpointOptions) {
 
 /**
  * The public endpoint pipeline (B6), in order: address limit before any byte of the body, the body with a hard cap and
- * an allowed content type, the target by its hashed public ID, the target limit, then the owner's verification.
+ * an allowed content type, the target by its hashed public ID, the target limit, then the owner's verification. A
+ * provider is looked up before the body, as that needs no database; its limit is shared by every workspace, so only
+ * verified requests count towards it.
  */
 @Injectable()
 export class PublicEndpointGuard implements CanActivate {
@@ -105,6 +107,18 @@ export class PublicEndpointGuard implements CanActivate {
     const limit = { windowSeconds: 60, failClosed: true };
     await this.limiter.limit(res, { name: "public-address", key: `public:${options.name}:address`, hashed: req.ip ?? "unknown", max: options.perAddress ?? 120, ...limit });
 
+    const handler = this.participants.find(PublicTargets, options.name);
+    if (!handler) throw new Error(`No target handler for ${options.name}.`);
+    let target: PublicTarget | null = null;
+    if (options.target === "provider") {
+      const provider = req.params.provider;
+      target = typeof provider === "string" && PROVIDER.test(provider) ? (handler.lookupProvider?.(provider) ?? null) : null;
+      if (!target?.active) {
+        req.resume();
+        throw hidden();
+      }
+    }
+
     if (options.maxBodyBytes > 0) {
       const type = (req.headers["content-type"] ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
       if (!options.contentTypes.includes(type)) {
@@ -114,24 +128,19 @@ export class PublicEndpointGuard implements CanActivate {
       req.rawBody = await readCapped(req, res, options.maxBodyBytes);
     } else req.rawBody = Buffer.alloc(0);
 
-    const handler = this.participants.find(PublicTargets, options.name);
-    if (!handler) throw new Error(`No target handler for ${options.name}.`);
-    let target: PublicTarget | null;
-    if (options.target === "provider") {
-      const provider = req.params.provider;
-      if (typeof provider !== "string" || !PROVIDER.test(provider) || !handler.lookupProvider) throw hidden();
-      target = handler.lookupProvider(provider);
-    } else {
+    if (options.target !== "provider") {
       const [value, shape] = options.target === "token" ? [req.params.token, TOKEN] : [req.params.publicId, PUBLIC_ID];
       if (typeof value !== "string" || !shape.test(value)) throw hidden();
       const hash = createHash("sha256").update(value).digest("hex");
       target = await this.database.run({ publicTargetHash: hash }, (tx) => handler.lookup(tx, hash));
     }
     if (!target?.active) throw hidden();
-    await this.limiter.limit(res, { name: "public-target", key: `public:${options.name}:target:${target.id}`, max: options.perTarget ?? 600, ...limit });
+    const targetLimit = { name: "public-target", key: `public:${options.name}:target:${target.id}`, max: options.perTarget ?? 600, ...limit };
+    if (options.target !== "provider") await this.limiter.limit(res, targetLimit);
     if (!(await handler.verify(target, req, req.rawBody))) throw hidden();
+    if (options.target === "provider") await this.limiter.limit(res, targetLimit);
     // BR-BIL-004: a locked workspace takes nothing in, and does not tell strangers why.
-    if (target.workspaceId && (await this.entitlements.isLocked(target.workspaceId))) throw hidden();
+    if (target.workspaceId && (await this.entitlements.isHeld(target.workspaceId))) throw hidden();
     req.publicTarget = target;
     return true;
   }

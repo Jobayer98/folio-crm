@@ -69,7 +69,7 @@ test("TC-BIL-002, TC-BIL-004 paying through the provider", async (t) => {
   await t.test("AC-BIL-012 an Owner pays, an Admin only looks, and nobody else sees billing", async () => {
     const [adm, manager, rep, stranger] = await Promise.all(["Ada Admin", "Mia Manager", "Rob Rep", "Sam Stranger"].map((name) => user(name)));
     const id = await company("Roles Co", [{ user: adm, role: "ADMIN" }, { user: manager, role: "MANAGER" }, { user: rep, role: "REP" }]);
-    const requests = [["GET", B], ["GET", `${B}/invoices`], ["POST", `${B}/checkout`, { planCode: "growth", seats: 1 }], ["POST", `${B}/portal`, {}]];
+    const requests = [["GET", B], ["GET", `${B}/invoices`], ["POST", `${B}/checkout`, { planCode: "growth", seats: 4 }], ["POST", `${B}/portal`, {}]];
     const statuses = async (as) => {
       const found = [];
       for (const [method, path, body] of requests) found.push((await call(method, path, { id, as, body })).status);
@@ -132,6 +132,16 @@ test("TC-BIL-002, TC-BIL-004 paying through the provider", async (t) => {
     failed(await call("POST", `${B}/portal`, { id, as: owner, body: { x: 1 } }), 400, "INVALID_INPUT");
     assert.equal(stripe.http.requests.length, asked, "Stripe was not asked");
     ok(await checkout(id, { planCode: "growth", seats: 10 }));
+  });
+
+  await t.test("a checkout for fewer seats than there are active members is refused", async () => {
+    const id = await company("Crowded Co", [{ user: await user("Rae Rep"), role: "REP" }, { user: await user("Fern Former"), role: "REP", status: "DEACTIVATED" }]);
+    const asked = stripe.http.requests.length;
+    const tooFew = await checkout(id, { planCode: "growth", seats: 1 });
+    failed(tooFew, 400, "INVALID_INPUT");
+    assert.match(tooFew.body.error.details.seats, /2 active members/);
+    assert.equal(stripe.http.requests.length, asked, "Stripe was not asked");
+    ok(await checkout(id, { planCode: "growth", seats: 2 }));
   });
 
   await t.test("a second checkout closes the first, and two at once make one customer", async () => {

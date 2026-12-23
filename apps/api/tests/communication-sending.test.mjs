@@ -269,6 +269,18 @@ test("TC-COM-005, TC-COM-006 sending and templates", async (t) => {
     await send(lost);
   });
 
+  await t.test("a workspace that waits for its erasure sends nothing until that is called off", async () => {
+    const { id } = ok(await post(rae, T.reply, { conversationId }, { ...body, body: "Held" }), 202).message;
+    await admin.query("update workspaces set status = 'ERASURE_REQUESTED', erasure_requested_at = now(), erasure_due_at = now() + interval '30 days' where id = $1", [ws.id]);
+    const before = calls.length;
+    await send(id);
+    assert.equal(calls.length, before);
+    assert.equal((await row(id)).status, "QUEUED");
+    await admin.query("update workspaces set status = 'ACTIVE', erasure_requested_at = null, erasure_due_at = null where id = $1", [ws.id]);
+    await send(id);
+    assert.equal((await row(id)).status, "SENT");
+  });
+
   await t.test("a new email starts a conversation with its sender, its record and the people it names", async () => {
     const input = { fromAccountId: personal.id, to: ["someone@new.test", "mei@harborline.test"], subject: "Trade fair", body: "Shall we meet?" };
     assert.equal((await post(rae, T.list, {}, { ...input, recordType: "CONTACT", recordId: randomUUID() })).status, 404);

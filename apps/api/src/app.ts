@@ -26,7 +26,7 @@ import { DataTransferModule } from "./data-transfer/module.js";
 import { NotificationsModule } from "./notifications/module.js";
 import { PublicApiModule } from "./public-api/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
-import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, observeRequests } from "./platform/public.js";
+import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, guardBodies, observeRequests } from "./platform/public.js";
 
 @Module({
   imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule, FilesModule, SalesOperationsModule],
@@ -48,6 +48,8 @@ export async function createApp(root: object = ApiModule) {
     next();
   };
   const invalidJson: ErrorRequestHandler = (error, _req, res, _next) => {
+    // The body never ended in time, and that was answered.
+    if (res.headersSent) return;
     const large = error.type === "entity.too.large";
     const code = large ? "PAYLOAD_TOO_LARGE" : "INVALID_INPUT";
     describeRequest({ errorCode: code });
@@ -61,6 +63,7 @@ export async function createApp(root: object = ApiModule) {
   };
   app.use(assignRequestId);
   app.use(observeRequests);
+  app.use(guardBodies());
   app.use("/api/v1/auth", privateResponse, json({ limit: "256kb" }), invalidJson);
   app.use("/api/v1/workspaces", privateResponse, json({ limit: "256kb" }), invalidJson);
   app.use("/api/v1/invitations", privateResponse, json({ limit: "256kb" }), invalidJson);

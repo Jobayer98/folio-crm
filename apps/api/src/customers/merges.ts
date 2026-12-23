@@ -222,7 +222,8 @@ export class Merges implements OnModuleInit {
       const [{ expired } = { expired: true }] = (await tx.execute(sql`select ${job.undoUntil}::timestamptz < statement_timestamp() as expired`)).rows as Array<{ expired: boolean }>;
       if (expired || !job.survivorSnapshot) throw apiError(409, "UNDO_EXPIRED", "This merge can no longer be undone.");
       if (job.status !== "COMPLETED") throw apiError(409, "MERGE_UNDO_CONFLICT", "Wait until every reference has moved, then undo.");
-      const { fields, noun } = kinds[job.entity];
+      const { fields, noun, permission } = kinds[job.entity];
+      const scope = await recordScope(tx, caller, permission);
       const t = tableOf(job.entity);
       const locked = (await tx
         .select()
@@ -232,6 +233,8 @@ export class Merges implements OnModuleInit {
         .for("update")) as unknown as MergeRow[];
       const survivor = locked.find((r) => r.id === job.survivorId);
       const loser = locked.find((r) => r.id === job.loserId);
+      // Who merged them may since have lost the right to merge, or one of the records.
+      for (const record of [survivor, loser]) if (record && !scope.allows(record.ownerMembershipId, record.id)) throw apiError(403, "FORBIDDEN", "You do not have permission to undo this merge.");
       if (!survivor || !loser || survivor.version !== job.survivorVersion || loser.version !== job.loserVersion) throw undoConflict();
       const target = { workspaceId: job.workspaceId, entity: job.entity, survivorId: job.survivorId, loserId: job.loserId };
       const moves = await this.movesOf(tx, job);

@@ -158,7 +158,7 @@ export class MailboxSync implements OnModuleInit {
         .select({ id: accounts.id, workspaceId: accounts.workspaceId, kind: accounts.kind, address: accounts.address, status: accounts.status, connectionId: accounts.connectionId })
         .from(accounts)
         .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, accountId)));
-      if (account?.status !== "ACTIVE" || (await this.entitlements.isLocked(workspaceId))) return undefined;
+      if (account?.status !== "ACTIVE" || (await this.entitlements.isHeld(workspaceId, tx))) return undefined;
       const connection = (await connectionStates(tx, workspaceId, [account.connectionId])).get(account.connectionId);
       const [state] = await tx
         .select({ cursor: syncStates.cursor, nextReconcileAt: syncStates.nextReconcileAt })
@@ -184,7 +184,7 @@ export class MailboxSync implements OnModuleInit {
       if (starting) await this.subscribe(connection.provider, token, account.address);
       let more = true;
       for (let page = 0; more && page < PAGES; page++) {
-        if (await this.entitlements.isLocked(workspaceId)) return;
+        if (await this.entitlements.isHeld(workspaceId)) return;
         const changes = await adapter.inbound.changes(token, { address: account.address }, cursor, since);
         if (changes.cursor === "" || Buffer.byteLength(changes.cursor) > CURSOR_BYTES) return this.stopped(workspaceId, accountId, "CURSOR_INVALID");
         await this.take(account, changes.messages, async (messageId) => (await adapter.inbound.attachments?.(token, { address: account.address }, messageId)) ?? []);

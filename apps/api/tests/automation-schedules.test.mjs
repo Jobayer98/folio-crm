@@ -59,6 +59,7 @@ test("TC-AUT-005 rules that start by the clock", async (t) => {
   const due = (rule, ago = "1 second") => admin.query("update automation_schedule_marks set next_at = now() - $2::interval where rule_id = $1", [rule.id, ago]);
   const runsOf = async (rule) => (await admin.query("select * from automation_runs where rule_id = $1 order by created_at, id", [rule.id])).rows;
   const lead = async (change = {}) => ok(await send("POST", `${W}/leads`, { body: { lastName: "Lead", email: `${randomUUID()}@example.com`, ownerMembershipId: ownerId, ...change } }), 201);
+  const ruleColumns = (await admin.query("select column_name from information_schema.columns where table_name = 'automation_rules' and column_name <> 'id'")).rows.map((row) => `"${row.column_name}"`).join(", ");
   const pipeline = ok(await send("POST", `${W}/pipelines`, { body: { name: "Sales", stages: [{ name: "New", category: "OPEN", probability: 10 }, { name: "Won", category: "WON", probability: 100 }, { name: "Lost", category: "LOST", probability: 0 }] } }), 201);
   const deal = async (title, expectedCloseDate) =>
     ok(await send("POST", `${W}/deals`, { body: { title, amount: "10.00", pipelineId: pipeline.id, stageId: pipeline.stages[0].id, ownerMembershipId: ownerId, ...(expectedCloseDate ? { expectedCloseDate } : {}) }, ...idempotent() }), 201);
@@ -219,6 +220,69 @@ test("TC-AUT-005 rules that start by the clock", async (t) => {
     const { status, pause_reason: reason } = await one("select status, pause_reason from automation_rules where id = $1", [rule.id]);
     assert.deepEqual([status, reason, (await runsOf(rule)).length], ["PAUSED", "AUTHOR_INACTIVE", 1]);
     await admin.query("update workspace_memberships set role = 'OWNER' where id = $1", [ownerId]);
+  });
+
+  await t.test("a rule saved again does not take the day's records a second time", async () => {
+    await admin.query("update leads set archived_at = now() where workspace_id = $1", [ws.id]);
+    const record = await lead();
+    const rule = await active(daily("00:00"));
+    await due(rule);
+    await schedules.round();
+    assert.equal((await runsOf(rule)).length, 1);
+    for (const time of ["00:01", "00:02"]) {
+      ok(await send("POST", `${R}/{ruleId}/versions`, { ids: { ruleId: rule.id }, body: { expectedVersion: (await get(rule)).version, trigger: daily(time), condition: null, steps, ceiling: LEAD } }), 201);
+      await due(rule);
+      await schedules.round();
+    }
+    assert.deepEqual((await runsOf(rule)).map((run) => run.record_id), [record.id]);
+    // A record that came since is new to the day.
+    const later = await lead();
+    await due(rule);
+    await schedules.round();
+    assert.deepEqual((await runsOf(rule)).map((run) => run.record_id).sort(), [record.id, later.id].sort());
+    await act("disable", rule);
+  });
+
+  await t.test("reading records goes round the workspaces and stops when its time is up", async () => {
+    const rows = [];
+    for (const [workspaceId, ago] of [[ws.id, 3], [ws.id, 2], [other.id, 1]]) rows.push({ workspaceId, ruleId: randomUUID(), ago });
+    const { page } = schedules;
+    const read = async (until) => {
+      const order = [];
+      const left = new Map(rows.map((row) => [row.ruleId, 2]));
+      schedules.page = async ({ ruleId }) => {
+        const index = rows.findIndex((row) => row.ruleId === ruleId);
+        if (index < 0) return false;
+        order.push(index);
+        left.set(ruleId, left.get(ruleId) - 1);
+        return left.get(ruleId) > 0;
+      };
+      try {
+        await schedules.collect(until);
+      } finally {
+        schedules.page = page;
+      }
+      return order;
+    };
+    const owned = [await active(daily("00:00")), await active(daily("00:00"))];
+    rows[0].ruleId = owned[0].id;
+    rows[1].ruleId = owned[1].id;
+    const { rows: [{ id: theirs }] } = await admin.query(
+      `insert into automation_rules (id, ${ruleColumns}) select gen_random_uuid(), ${ruleColumns.replace('"workspace_id"', "$2::uuid").replace('"author_membership_id"', "$3::uuid")} from automation_rules where id = $1 returning id`,
+      [owned[0].id, other.id, other.memberships[0]],
+    );
+    rows[2].ruleId = theirs;
+    await admin.query(
+      `insert into automation_rule_versions (workspace_id, rule_id, version, trigger, condition, steps, ceiling, visibility_all, created_by_membership_id)
+       select $2, $3, 1, trigger, condition, steps, ceiling, visibility_all, $4 from automation_rule_versions where rule_id = $1`,
+      [owned[0].id, other.id, theirs, other.memberships[0]],
+    );
+    await admin.query("insert into automation_schedule_marks (workspace_id, rule_id, rule_version, next_at) values ($1, $2, 1, now())", [other.id, theirs]);
+    for (const row of rows) await due({ id: row.ruleId }, `${row.ago} minutes`);
+    assert.deepEqual(await read(Date.now() + 60_000), [0, 2, 0, 2, 1, 1]);
+    assert.deepEqual(await read(Date.now() - 1), []);
+    await admin.query("delete from automation_schedule_marks where rule_id = $1", [theirs]);
+    for (const rule of owned) await act("disable", rule);
   });
 
   await t.test("marks belong to their workspace; the round sees only those that are due", async () => {

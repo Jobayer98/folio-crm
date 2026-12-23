@@ -20,7 +20,7 @@ import {
 import { MemberDirectory, isActiveMember, isAdministrator, resolveActor, type ActorContext } from "../tenancy/public.js";
 import { CsvProblem, parseCsv, toCsv } from "./csv.js";
 import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
-import { ImportRunner } from "./process.js";
+import { ImportRunner, mayImport } from "./process.js";
 import type { ImportJobView, ImportListResponse, ImportMappingView, ImportRowListResponse, ImportSummary } from "./types.js";
 import type { Upload } from "./upload.js";
 
@@ -48,6 +48,7 @@ const fileInvalid = (problem: CsvProblem) => {
 };
 const versionConflict = () => apiError(409, "VERSION_CONFLICT", "This import changed since you loaded it. Reload and try again.");
 const invalidTransition = () => apiError(409, "INVALID_TRANSITION", "This import can no longer be changed.");
+const notImportable = () => apiError(403, "FORBIDDEN", "You do not have permission to create the records in this import.");
 const ownerNotAllowed = (message: string) => apiError(400, "OWNER_NOT_ALLOWED", message, { defaultOwnerMembershipId: message });
 
 /** Matches each column to the first field whose key, label or alias has the same normalized name; a field once. */
@@ -101,6 +102,7 @@ export class Imports {
     const digest = createHash("sha256").update(bytes).digest("hex");
     const stored = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await member(tx, actor);
+      if (!mayImport(caller, { entity: upload.entity, mapping: null })) throw notImportable();
       return idempotent(
         tx,
         {
@@ -345,6 +347,8 @@ export class Imports {
     if (job.createdByMembershipId !== caller.membershipId) {
       throw apiError(403, "FORBIDDEN", "Only the member who uploaded this file can change its import.");
     }
+    // The mapping counts when the import runs; saving a new one checks it on its own.
+    if (!mayImport(caller, { entity: job.entity, mapping: states === remappable ? null : job.mapping })) throw notImportable();
     if (job.version !== version) throw versionConflict();
     if (!states.includes(job.status)) throw invalidTransition();
     return job;

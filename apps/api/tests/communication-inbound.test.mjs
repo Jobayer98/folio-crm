@@ -465,6 +465,16 @@ test("TC-COM-002 inbound mail", async (t) => {
     assert.deepEqual(requested, [shared.id], "resuming asks for a sync");
   });
 
+  await t.test("a workspace that waits for its erasure has no mail read", async () => {
+    await admin.query("update workspaces set status = 'ERASURE_REQUESTED', erasure_requested_at = now(), erasure_due_at = now() + interval '30 days' where id = $1", [ws.id]);
+    const calls = inbound.calls.length;
+    await run(shared);
+    assert.equal(inbound.calls.length, calls);
+    await admin.query("update workspaces set status = 'ACTIVE', erasure_requested_at = null, erasure_due_at = null where id = $1", [ws.id]);
+    await run(shared);
+    assert.ok(inbound.calls.length > calls, "and has again once that is called off");
+  });
+
   await t.test("tenancy: another workspace sees no conversation and links none", async () => {
     const [conversation] = await conversationsOf(shared);
     const there = await call("POST", T.links, { path: path(T.links, { conversationId: conversation.id }), as: outsider, body: { recordType: "CONTACT", recordId: jo.id } });

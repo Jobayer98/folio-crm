@@ -131,8 +131,8 @@ export class PublicFormsController {
   constructor(@Inject(FormIntake) private readonly intake: FormIntake) {}
 
   @Get(":publicId")
-  // The web server reads forms for every visitor, so its one address needs far more room than a person's.
-  @PublicEndpoint({ name: FORM_READ_ENDPOINT, maxBodyBytes: 0, contentTypes: [], perAddress: 6000, perTarget: 3000 })
+  // The page's server names the visitor it reads for, so this is each visitor's own share.
+  @PublicEndpoint({ name: FORM_READ_ENDPOINT, maxBodyBytes: 0, contentTypes: [], perAddress: 600, perTarget: 3000 })
   @publicIdParam()
   @ApiOperation({ operationId: "getPublicForm", summary: "What a form's hosted page shows" })
   @ApiOkResponse({ type: PublicFormResponse })

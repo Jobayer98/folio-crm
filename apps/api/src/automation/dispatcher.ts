@@ -172,7 +172,7 @@ export class RuleDispatcher implements OnModuleInit {
           .orderBy(asc(automationRuns.createdAt))
           .limit(RECOVERY_BATCH),
       );
-      const waiting = await this.entitlements.lockedAmong(open.map((run) => run.workspaceId));
+      const waiting = await this.entitlements.heldAmong(open.map((run) => run.workspaceId));
       for (const run of open) if (!waiting.has(run.workspaceId)) await this.queue(run.workspaceId, run.id);
       if (waiting.size === 0 || open.length < RECOVERY_BATCH) return;
       for (const workspaceId of waiting) locked.add(workspaceId);

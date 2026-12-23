@@ -11,7 +11,7 @@ import {
 } from "../../../integrations/public.js";
 import { Participants, SafeHttp, SafeHttpError, type ProviderEndpoint } from "../../../platform/public.js";
 import { AttachmentTooLarge, MailboxAdapters, SendRefused, type MailAttachment, type MailboxChanges, type MailboxMessage, type OutboundMail } from "../../adapters.js";
-import { decodeText, decodeWords, parseAddresses, rfcMessage, textOfHtml } from "./mime.js";
+import { decodeText, decodeWords, parseAddresses, parseSender, rfcMessage, textOfHtml } from "./mime.js";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 const UPLOAD = "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart";
@@ -97,7 +97,7 @@ function filesOf(message: GmailMessage, html: string | undefined): MailAttachmen
 /** A Gmail message as Folio's port describes it, or null for a draft, spam, trash, or one without a sender. */
 function messageOf(message: GmailMessage): MailboxMessage | null {
   const labels = message.labelIds ?? [];
-  const [from] = parseAddresses(headerOf(message.payload, "from"));
+  const from = parseSender(headerOf(message.payload, "from"));
   if (!message.id || !from || labels.some((label) => SKIPPED.has(label))) return null;
   const html = bodyOf(message.payload, "text/html");
   const attachments = filesOf(message, html);

@@ -81,10 +81,14 @@ export class ClamAvScanner extends MalwareScanner {
   }
 }
 
-/** Reads clamd's one-line answer. Only the exact word for a clean stream counts as clean. */
+/**
+ * Reads clamd's one-line answer. Only the exact word for a clean stream counts as clean. A file beyond what the scanner
+ * reads to its end, as with deeply packed archives, was not checked: that is no verdict either.
+ */
 export function verdict(answer: string): ScanResult {
   if (answer === "stream: OK") return { clean: true };
   const threat = /^stream: (.+) FOUND$/.exec(answer)?.[1];
+  if (threat?.startsWith("Heuristics.Limits.Exceeded")) throw new ScanFailed("The file is too large or too deeply packed to be scanned.");
   if (threat) return { clean: false, threat: threat.slice(0, 200) };
   throw new ScanFailed(answer ? "The scanner refused the file." : "The scanner closed the connection without an answer.");
 }

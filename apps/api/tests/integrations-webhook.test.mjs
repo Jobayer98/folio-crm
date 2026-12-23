@@ -227,6 +227,29 @@ test("TC-INT-003 custom webhook: create, secret once, signed intake, rotation an
     assert.equal((await deliver(foreign.body.data.connection.intakePath, secret, body)).status, 404);
   });
 
+  await t.test("AC-INT-009 equal content under two delivery IDs in one second is two deliveries, a repeated ID is one", async () => {
+    const before = (await ledger(hook.id)).length;
+    const body = JSON.stringify({ name: "Twice" });
+    const timestamp = now();
+    for (const id of ["first", "first", "second"]) assert.equal((await deliver(hook.intakePath, secret, body, { timestamp, headers: { "Folio-Delivery-Id": id } })).status, 200);
+    assert.deepEqual((await ledger(hook.id)).slice(before).map((row) => row.external_id).sort(), ["first", "second"]);
+    await drain();
+    seen.length = 2;
+  });
+
+  await t.test("two connections of a workspace may be sent the same delivery ID", async () => {
+    const made = await create(owner, { displayName: "Second site" });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    const { connection, signingSecret } = made.body.data;
+    const headers = { "Folio-Delivery-Id": "shared-id" };
+    assert.equal((await deliver(hook.intakePath, secret, JSON.stringify({ name: "One" }), { headers })).status, 200);
+    assert.equal((await deliver(connection.intakePath, signingSecret, JSON.stringify({ name: "Two" }), { headers })).status, 200);
+    for (const id of [hook.id, connection.id]) assert.equal((await ledger(id)).filter((row) => row.external_id === "shared-id").length, 1);
+    await drain();
+    assert.equal(seen.length, 4, "both reach the consumer");
+    seen.length = 2;
+  });
+
   await t.test("AC-INT-010 rotation: the previous secret works for 24 hours, then stops", async () => {
     const version = (await get(owner, hook.id)).body.data.version;
     assert.equal((await rotate(rep, hook.id, { expectedVersion: version })).status, 403);

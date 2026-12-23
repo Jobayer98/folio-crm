@@ -25,7 +25,7 @@ function fakeGraph(address = "sales@lanternbay.test") {
   let sequence = 0;
   let last = 0;
   const wire = (entry) => ({ emailAddress: { address: entry.address, name: entry.name ?? entry.address } });
-  const add = ({ at, thread, from = { address: "someone@elsewhere.test" }, to = [{ address }], cc = [], subject = "Hello", text = "Body", html, messageId, inReplyTo, folder = "INBOX", files = [] } = {}) => {
+  const add = ({ at, thread, from = { address: "someone@elsewhere.test" }, to = [{ address }], cc = [], subject = "Hello", text = "Body", html, messageId, inReplyTo, headers = [], folder = "INBOX", files = [] } = {}) => {
     sequence += 1;
     const id = `AAMk-${sequence}-${"x".repeat(100)}`;
     last = at ?? Math.max(Date.now(), last);
@@ -34,7 +34,7 @@ function fakeGraph(address = "sales@lanternbay.test") {
       id,
       conversationId: thread ?? `c-${sequence}`,
       internetMessageId: messageId ?? `<m-${sequence}@mail.test>`,
-      internetMessageHeaders: inReplyTo ? [{ name: "In-Reply-To", value: inReplyTo }, { name: "References", value: inReplyTo }] : [],
+      internetMessageHeaders: [...headers, ...(inReplyTo ? [{ name: "In-Reply-To", value: inReplyTo }, { name: "References", value: inReplyTo }] : [])],
       subject,
       from: wire(from),
       toRecipients: to.map(wire),
@@ -154,6 +154,20 @@ test("TC-COM-007 AC-COM-017 Microsoft 365 adapter", async (t) => {
     assert.deepEqual(await reader.attachments("token", own.mailbox, "gone"), []);
     own.http.fail.push({ when: /attachments/, status: 500 });
     await assert.rejects(reader.attachments("token", own.mailbox, id), ProviderUnavailable);
+  });
+
+  await t.test("mail from outside in the mailbox's own name does not count as sent", async () => {
+    const own = { address: provider.mailbox.address };
+    const start = await microsoft.changes("token", provider.mailbox, null, new Date());
+    const ids = {
+      forged: provider.add({ from: own, headers: [{ name: "Received", value: "from evil.test" }] }),
+      judged: provider.add({ from: own, headers: [{ name: "authentication-results", value: "spf=fail" }] }),
+      moved: provider.add({ from: own }),
+      sent: provider.add({ from: own, folder: "SENT" }),
+    };
+    const { messages } = await microsoft.changes("token", provider.mailbox, start.cursor, new Date());
+    const sent = (id) => messages.find((message) => message.externalId === id)?.sent;
+    assert.deepEqual(Object.values(ids).map(sent), [false, false, true, true]);
   });
 
   await t.test("a quiet mailbox keeps its place, and a late message within ten minutes is found", async () => {

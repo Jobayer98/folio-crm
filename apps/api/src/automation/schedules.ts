@@ -1,7 +1,7 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { scheduleOf, type ScheduleTrigger } from "@folio/contracts/automation";
 import { automationRules, automationRuleVersions, automationRuns, automationScheduleMarks } from "@folio/database/schema/automation";
-import { and, asc, eq, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, sql, type SQL } from "drizzle-orm";
 import { recordsWithTaskDue } from "../engagement/public.js";
 import { ConditionInvalid, Database, Entitlements, Jobs, MAX_CONDITION_BATCH, conditionSelect, failureCode, log, type ConditionTarget, type QueryField, type Transaction } from "../platform/public.js";
 import { isAdministrator, memberActor, workspaceSettings } from "../tenancy/public.js";
@@ -12,6 +12,8 @@ import { RulePausing } from "./pausing.js";
 const EVERY_SECONDS = 15;
 /** How long a round does runs before it looks again for rules that have come due. */
 const ROUND_MS = 60_000;
+/** How long a round reads the records of rules that are due before it does runs. */
+const COLLECT_MS = 30_000;
 /** Runs taken from one workspace before the next has its turn. */
 const TURN = 50;
 const MARKS = 500;
@@ -47,8 +49,11 @@ export class RuleSchedules implements OnModuleInit {
     await this.perform(Date.now() + ROUND_MS);
   }
 
-  /** Adds the runs of every rule that is due. One that breaks off is left for the next round. */
-  private async collect(): Promise<void> {
+  /**
+   * Adds the runs of the rules that are due: a page of records per workspace in turn, until all are read or the time is
+   * up. A rule that breaks off or is not finished goes on in the next round.
+   */
+  private async collect(until = Date.now() + COLLECT_MS): Promise<void> {
     const locked = new Set<string>();
     for (;;) {
       const due = await this.database.run({ systemJob: "automation-runs" }, (tx) =>
@@ -60,12 +65,19 @@ export class RuleSchedules implements OnModuleInit {
           .limit(MARKS),
       );
       const waiting = await this.entitlements.lockedAmong(due.map((mark) => mark.workspaceId));
-      for (const mark of due) {
-        if (waiting.has(mark.workspaceId)) continue;
-        try {
-          while (await this.page(mark));
-        } catch (error) {
-          log.warn("A scheduled automation rule was not read.", { workspaceId: mark.workspaceId, errorCode: failureCode(error) });
+      const turns = new Map<string, Mark[]>();
+      for (const mark of due) if (!waiting.has(mark.workspaceId)) turns.set(mark.workspaceId, [...(turns.get(mark.workspaceId) ?? []), mark]);
+      while (turns.size > 0) {
+        for (const [workspaceId, rules] of turns) {
+          if (Date.now() >= until) return;
+          const [mark] = rules;
+          try {
+            if (mark && (await this.page(mark))) continue;
+          } catch (error) {
+            log.warn("A scheduled automation rule was not read.", { workspaceId, errorCode: failureCode(error) });
+          }
+          rules.shift();
+          if (rules.length === 0) turns.delete(workspaceId);
         }
       }
       // A full batch with locked workspaces in it may hide rules that are due behind them.
@@ -109,11 +121,23 @@ export class RuleSchedules implements OnModuleInit {
         await this.pausing.pause(tx, workspaceId, ruleId, "CONDITION_INVALID", mark.ruleVersion);
         return false;
       }
-      if (found.ids.length > 0) {
+      // A rule saved again keeps its day: a record that an earlier version of it took does not get a second run.
+      const taken = new Set(
+        found.ids.length === 0
+          ? []
+          : (
+              await tx
+                .select({ recordId: automationRuns.recordId })
+                .from(automationRuns)
+                .where(and(eq(automationRuns.workspaceId, workspaceId), eq(automationRuns.ruleId, ruleId), eq(automationRuns.schedulePeriod, period), inArray(automationRuns.recordId, found.ids)))
+            ).map((run) => run.recordId),
+      );
+      const fresh = found.ids.filter((id) => !taken.has(id));
+      if (fresh.length > 0) {
         await tx
           .insert(automationRuns)
           .values(
-            found.ids.map((recordId) => ({
+            fresh.map((recordId) => ({
               workspaceId,
               ruleId,
               ruleVersion: mark.ruleVersion,
@@ -149,7 +173,7 @@ export class RuleSchedules implements OnModuleInit {
         return rows;
       });
       if (open.length === 0) return;
-      for (const workspaceId of await this.entitlements.lockedAmong(open.map((run) => run.workspace_id))) locked.add(workspaceId);
+      for (const workspaceId of await this.entitlements.heldAmong(open.map((run) => run.workspace_id))) locked.add(workspaceId);
       for (const run of open) {
         if (Date.now() >= until) return;
         if (locked.has(run.workspace_id)) continue;
