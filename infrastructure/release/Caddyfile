@@ -46,12 +46,13 @@
 	}
 
 	# Access log without customer data: a list's search words are in the query string, and the Referer header repeats it.
+	# The address of a shared quote opens it, so its last part is left out as well.
 	log {
 		output stdout
 		format filter {
 			wrap json
 			fields {
-				request>uri regexp \?.* ""
+				request>uri regexp "(/q/|/public/quotes/)[^/?]+|\?.*" "$1"
 				request>headers delete
 				resp_headers delete
 			}

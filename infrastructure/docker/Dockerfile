@@ -37,12 +37,20 @@ RUN pnpm install --frozen-lockfile --prod --filter "@folio/api..." --filter "@fo
 FROM ${NODE_IMAGE} AS runtime
 RUN apk upgrade --no-cache   && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn*      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
+# Chinese, Japanese and Korean for PDFs: only the two weights they use, of the many the package has.
+FROM ${NODE_IMAGE} AS cjk-fonts
+RUN apk add --no-cache font-noto-cjk \
+  && mkdir /fonts \
+  && cp /usr/share/fonts/noto/NotoSansCJK-Regular.ttc /usr/share/fonts/noto/NotoSansCJK-Bold.ttc /fonts/
+
 FROM runtime AS server
 ENV NODE_ENV=production API_HOST=0.0.0.0 API_PORT=3001
 WORKDIR /app
 # Manifests and production node_modules only (no sources), then the compiled output.
 COPY --from=prod-deps /repo ./
 COPY --from=build /repo/apps/api/dist apps/api/dist
+COPY --from=build /repo/apps/api/fonts apps/api/fonts
+COPY --from=cjk-fonts /fonts apps/api/fonts
 COPY --from=build /repo/apps/worker/dist apps/worker/dist
 COPY --from=build /repo/packages/config/dist packages/config/dist
 COPY --from=build /repo/packages/contracts/dist packages/contracts/dist

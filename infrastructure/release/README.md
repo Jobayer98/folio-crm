@@ -7,7 +7,8 @@ are reachable only inside the stack.
 Requirements: Docker with Compose v2.20 or later, and Node 22 to run `init-env.mjs` (or write `.env` by hand from it).
 A server needs about 4 GiB of memory, of which the malware scanner takes up to 1.5 GiB, and 10 GiB of disk plus the
 files people attach. On a 2 GiB server set `CLAMAV_HOST=` (empty) and start with
-`--scale clamav=0`: files are then not offered.
+`--scale clamav=0`: files are then not offered. The worker may use 448 MiB: about 80 at rest and up to 135 more while it makes a quote PDF.
+To measure that on your server, see the first lines of `scripts/spike-pdf.mjs`.
 
 Run every command below from this directory (`infrastructure/release`).
 

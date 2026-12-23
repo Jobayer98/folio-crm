@@ -269,7 +269,8 @@ services:
       retries: 3
     # Running jobs finish before the process stops.
     stop_grace_period: 30s
-    mem_limit: 320m
+    # Making a quote's PDF takes a second process of about 130 MiB for a moment.
+    mem_limit: 448m
 
   # Checks every attached file for malware. It fetches new signatures from ClamAV's servers daily. Nothing waits for it:
   # while it starts (up to a minute) or is away, files stay "Checking…" and the rest of Folio works.
