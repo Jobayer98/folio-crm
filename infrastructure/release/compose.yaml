@@ -105,6 +105,20 @@ services:
       postgres: { condition: service_healthy }
     mem_limit: 256m
 
+  # Writes what Folio sells, never started by `up`: the samples, or the plan file mounted at /plans.json (README).
+  plans:
+    <<: [*app, *server-image]
+    profiles: [tools]
+    restart: "no"
+    command: ["node", "packages/database/dist/seed-plans.js"]
+    environment:
+      <<: *database
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?set MIGRATION_PASSWORD}
+      BILLING_PLANS_FILE: ${BILLING_PLANS_FILE:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    mem_limit: 256m
+
   # Operator commands, never started by `up`: docker compose run --rm operator <command>
   operator:
     <<: [*app, *server-image]
@@ -172,6 +186,13 @@ services:
       MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
       MICROSOFT_PUSH_URL: ${MICROSOFT_PUSH_URL:-}
       MICROSOFT_PUSH_SECRET: ${MICROSOFT_PUSH_SECRET:-}
+      # Billing stays off until it is switched on here; the API and the worker must agree.
+      BILLING_ENABLED: ${BILLING_ENABLED:-false}
+      BILLING_TRIAL_DAYS: ${BILLING_TRIAL_DAYS:-14}
+      BILLING_GRACE_DAYS: ${BILLING_GRACE_DAYS:-14}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PORTAL_CONFIGURATION: ${STRIPE_PORTAL_CONFIGURATION:-}
       BLOB_DIR: /data/blobs
     volumes:
       - blobs:/data/blobs
@@ -200,6 +221,13 @@ services:
       MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
       MICROSOFT_PUSH_URL: ${MICROSOFT_PUSH_URL:-}
       MICROSOFT_PUSH_SECRET: ${MICROSOFT_PUSH_SECRET:-}
+      # Billing stays off until it is switched on here; the API and the worker must agree.
+      BILLING_ENABLED: ${BILLING_ENABLED:-false}
+      BILLING_TRIAL_DAYS: ${BILLING_TRIAL_DAYS:-14}
+      BILLING_GRACE_DAYS: ${BILLING_GRACE_DAYS:-14}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PORTAL_CONFIGURATION: ${STRIPE_PORTAL_CONFIGURATION:-}
       BLOB_DIR: /data/blobs
       WORKER_HEALTH_HOST: 0.0.0.0
       # Links in emails.

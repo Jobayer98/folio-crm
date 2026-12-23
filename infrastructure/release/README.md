@@ -90,6 +90,7 @@ with missing or invalid values; `docker compose logs <service>` says which.
 | `FOLIO_TAG` | Image tag. Use the commit (`git rev-parse --short HEAD`) so that the previous images stay for a rollback |
 | `POSTGRES_PASSWORD`, `MIGRATION_PASSWORD`, `APP_DB_PASSWORD`, `RELAY_DB_PASSWORD`, `ERASURE_DB_PASSWORD`, `REDIS_PASSWORD` | Generated. The database keeps the values it was created with: changing them here alone locks the apps out (see "Change a password") |
 | `SMTP_*`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Email provider. Port 587 uses STARTTLS and 465 TLS; unencrypted email is refused |
+| `BILLING_ENABLED`, `BILLING_TRIAL_DAYS`, `BILLING_GRACE_DAYS`, `STRIPE_*` | Optional; billing is off when not set. Before switching it on, write the plans (below) and set the Stripe keys ([note](../../docs/integrations/providers/stripe.md)) |
 | `COMPOSE_FILE` | Which Compose files run. On your machine it adds `compose.local.yaml` (the mail catcher) |
 
 ## Releasing a new version
@@ -113,6 +114,15 @@ docker compose exec postgres sh -c 'psql -U postgres -d "$POSTGRES_DB" -f /docke
 
 **Rollback:** set `FOLIO_TAG` back to the previous tag and run `docker compose up -d --wait` (no `--build`). The
 schema is never rolled back. If data was damaged, restore a backup.
+
+## Plans
+
+```sh
+docker compose run --rm plans                                                                          # the samples
+docker compose run --rm -v "$PWD/plans.json:/plans.json:ro" -e BILLING_PLANS_FILE=/plans.json plans    # your own
+```
+
+Run it before `BILLING_ENABLED=true` and after every change of the file. Repeating it changes nothing.
 
 ## Backups and restore
 

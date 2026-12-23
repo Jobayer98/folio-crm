@@ -48,6 +48,7 @@ COPY --from=build /repo/packages/config/dist packages/config/dist
 COPY --from=build /repo/packages/contracts/dist packages/contracts/dist
 COPY --from=build /repo/packages/database/dist packages/database/dist
 COPY --from=build /repo/packages/database/migrations packages/database/migrations
+COPY --from=build /repo/packages/database/billing-plans.sample.json packages/database/
 # The blob store (BLOB_DIR) and the folder of the erasure file (ERASURE_LEDGER_FILE), owned by the runtime user so that a
 # fresh volume starts writable.
 RUN mkdir -p /data/blobs /data/erasures && chown node:node /data/blobs /data/erasures && chmod 700 /data/blobs /data/erasures
