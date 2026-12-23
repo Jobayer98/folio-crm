@@ -1,7 +1,7 @@
 "use client";
 import { updateWorkspaceInput } from "@folio/contracts/tenancy";
 import { Info } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -31,7 +31,7 @@ const toValues = (w: Workspace): Values => ({
 });
 
 /** Settings → General: all members read; Owner and Admin edit; currency fixed once locked. */
-export function GeneralSettings() {
+export function GeneralSettings({ storage }: { storage?: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const settings = useWorkspaceSettings(workspaceId);
   const membership = useMembership(workspaceId);
@@ -62,6 +62,7 @@ export function GeneralSettings() {
           <GeneralFieldsSkeleton />
         </div>
       )}
+      {membership.data?.permissions.includes("workspace.settings.update") && storage}
     </div>
   );
 }

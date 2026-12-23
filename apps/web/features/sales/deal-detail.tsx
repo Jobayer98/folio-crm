@@ -56,7 +56,7 @@ const sections: ReadonlyArray<TabItem<Tab>> = [
  * control (move, close, reopen) and the history tab. Every value is plain text. An archived deal is restored before its
  * stage changes.
  */
-export function DealDetail({ emails, quotes }: { emails?: ReactNode; quotes?: ReactNode }) {
+export function DealDetail({ emails, files, quotes }: { emails?: ReactNode; files?: ReactNode; quotes?: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const { dealId } = useParams<{ dealId: string }>();
   const deal = useDeal(workspaceId, dealId);
@@ -269,7 +269,7 @@ export function DealDetail({ emails, quotes }: { emails?: ReactNode; quotes?: Re
                 <DealContacts workspaceId={workspaceId} deal={data} canEdit={can("deals.update")} onToast={setToast} />
               </>
             }
-            main={<RecordTabs activity={can("activities.read") ? <ActivityTimeline target={{ type: "deal", id: data.id }} /> : undefined} emails={emails} email={undefined} />}
+            main={<RecordTabs activity={can("activities.read") ? <ActivityTimeline target={{ type: "deal", id: data.id }} /> : undefined} emails={emails} files={files} email={undefined} />}
           />
         </div>
       ) : (

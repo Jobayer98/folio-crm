@@ -37,7 +37,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
 /**
  * Contact detail. The company shows per BR-CUS-020; values render as text and long values wrap.
  */
-export function ContactDetail({ emails }: { emails?: ReactNode }) {
+export function ContactDetail({ emails, files }: { emails?: ReactNode; files?: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
   const { contactId } = useParams<{ contactId: string }>();
@@ -221,7 +221,7 @@ export function ContactDetail({ emails }: { emails?: ReactNode }) {
             {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "contact", id: data.id }} targetName={name} />}
           </>
         }
-        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "contact", id: data.id }} /> : undefined} emails={emails} email={data.email} />}
+        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "contact", id: data.id }} /> : undefined} emails={emails} files={files} email={data.email} />}
       />
 
       <ContactActionDialogs

@@ -39,7 +39,7 @@ const progress: LeadStatus[] = ["NEW", "CONTACTED", "QUALIFIED"];
  * lead offers Convert; a converted lead's banner links to the records it produced (BR-LEA-019).
  */
 /** `arrival`: how the lead arrived, given by the route (Acquisition owns it); shown under the details. */
-export function LeadDetail({ arrival, emails }: { arrival?: ReactNode; emails?: ReactNode } = {}) {
+export function LeadDetail({ arrival, emails, files }: { arrival?: ReactNode; emails?: ReactNode; files?: ReactNode } = {}) {
   const workspaceId = useWorkspaceId();
   const { leadId } = useParams<{ leadId: string }>();
   const lead = useLead(workspaceId, leadId);
@@ -307,7 +307,7 @@ export function LeadDetail({ arrival, emails }: { arrival?: ReactNode; emails?: 
           {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "lead", id: data.id }} targetName={name} />}
           </>
         }
-        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "lead", id: data.id }} /> : undefined} emails={emails} email={data.email} />}
+        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "lead", id: data.id }} /> : undefined} emails={emails} files={files} email={data.email} />}
       />
 
 

@@ -5,41 +5,44 @@ import { Tabs } from "./tabs";
 const items = [
   { id: "activity", label: "Activity" },
   { id: "emails", label: "Emails" },
+  { id: "files", label: "Files" },
 ] as const;
+type Tab = (typeof items)[number]["id"];
 
 const EmailTo = createContext<string>("");
 /** The email address of the record whose page this is; empty when it has none. */
 export const useRecordEmail = () => useContext(EmailTo);
 
 /**
- * The main column of a record page: its activity and its emails, as tabs. The emails come from the route, so the
- * record's own feature needs no knowledge of them. They load when their tab is first opened and then stay. With only one
- * of the two there are no tabs.
+ * The main column of a record page: its activity, its emails and its files, as tabs. The last two come from the route,
+ * so the record's own feature needs no knowledge of them. Each loads when its tab is first opened and then stays. With
+ * only one of them there are no tabs.
  */
-export function RecordTabs({ activity, emails, email }: { activity?: ReactNode; emails?: ReactNode; email?: string | null | undefined }) {
-  const [tab, setTab] = useState<(typeof items)[number]["id"]>("activity");
-  const [opened, setOpened] = useState(false);
+export function RecordTabs({ activity, emails, files, email }: { activity?: ReactNode; emails?: ReactNode; files?: ReactNode; email?: string | null | undefined }) {
+  const [chosen, setChosen] = useState<Tab | null>(null);
+  const [opened, setOpened] = useState<readonly Tab[]>([]);
   const address = useMemo(() => email ?? "", [email]);
-  if (!emails) return activity;
-  if (!activity) return <EmailTo value={address}>{emails}</EmailTo>;
+  const content = { activity, emails: emails && <EmailTo value={address}>{emails}</EmailTo>, files };
+  const shown = items.filter((item) => content[item.id]);
+  const tab = (shown.find((item) => item.id === chosen) ?? shown[0])?.id;
+  if (!tab || shown.length === 1) return tab && content[tab];
   return (
     <div className="grid min-w-0 gap-4">
       <Tabs
         idPrefix="record"
-        label="Activity and emails"
-        tabs={items}
+        label="Activity, emails and files"
+        tabs={shown}
         value={tab}
         onChange={(next) => {
-          setTab(next);
-          if (next === "emails") setOpened(true);
+          setChosen(next);
+          setOpened((before) => [...new Set([...before, tab, next])]);
         }}
       />
-      <div role="tabpanel" id="record-panel-activity" aria-labelledby="record-tab-activity" hidden={tab !== "activity"} className="min-w-0">
-        {activity}
-      </div>
-      <div role="tabpanel" id="record-panel-emails" aria-labelledby="record-tab-emails" hidden={tab !== "emails"} className="min-w-0">
-        {opened && <EmailTo value={address}>{emails}</EmailTo>}
-      </div>
+      {shown.map(({ id }) => (
+        <div key={id} role="tabpanel" id={`record-panel-${id}`} aria-labelledby={`record-tab-${id}`} hidden={tab !== id} className="min-w-0">
+          {(tab === id || opened.includes(id)) && content[id]}
+        </div>
+      ))}
     </div>
   );
 }

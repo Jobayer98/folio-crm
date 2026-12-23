@@ -65,6 +65,10 @@ export const actionLabel: Record<string, string> = {
   "event.replayed": "Ran a failed background step again",
   "export.created": "Exported records",
   "export.downloaded": "Downloaded an export",
+  "file.deleted": "Deleted a file",
+  "file.renamed": "Renamed a file",
+  "file.scan-infected": "Blocked a file with malware",
+  "file.uploaded": "Attached a file",
   "import.committed": "Imported records",
   "import.failed": "An import stopped",
   "integration.connected": "Connected an integration",
@@ -197,6 +201,7 @@ export const entityLabel: Record<string, string> = {
   "option-set": "Pick list",
   pipeline: "Pipeline",
   product: "Product",
+  file: "File",
   quote: "Quote",
   reassignment: "Bulk reassignment",
   "record-share": "Share",
@@ -246,6 +251,8 @@ const fieldLabel: Record<string, string> = {
   targetDeals: "Target, deals won",
   dealAmountSet: "Deal amount set to the total",
   channels: "Mailboxes",
+  size: "Size in bytes",
+  threat: "Malware found",
 };
 
 /** "WALK_IN" as "Walk in". */

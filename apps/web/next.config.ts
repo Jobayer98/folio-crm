@@ -17,7 +17,9 @@ const config: NextConfig = {
   headers: async () => [{ source: "/:path*", headers: securityHeaders }],
   // Workspace pages are shells whose data the browser fetches, so a recently shown one can be reused at once; the
   // data keeps its own freshness rules. Without this every revisit waits for the server behind a skeleton.
-  experimental: { staleTimes: { dynamic: 30 } },
+  // An upload to the API passes through `proxy.ts`, which otherwise cuts a body at 10 MB. Room for the largest file the
+  // API can be set to take (90 MiB) and its form.
+  experimental: { staleTimes: { dynamic: 30 }, proxyClientMaxBodySize: "95mb" },
   ...(standalone ? { output: "standalone", outputFileTracingRoot: `${process.cwd()}/../..` } : {}),
 };
 

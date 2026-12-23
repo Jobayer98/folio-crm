@@ -127,9 +127,31 @@ interface RequestOptions {
   body?: unknown;
   idempotencyKey?: string;
   signal?: AbortSignal;
+  /** Told how much of a form has left, for an upload that takes a while. */
+  onProgress?: (sent: number, total: number) => void;
 }
 
-async function attempt(path: string, { method = "GET", body, idempotencyKey, signal }: RequestOptions) {
+/** As `fetch` for one form, but tells how much of it has left, which `fetch` cannot. */
+function send(path: string, headers: Record<string, string>, { method = "POST", signal, onProgress }: RequestOptions, body: FormData) {
+  return new Promise<Response>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    const stopped = () => new DOMException("The upload was cancelled.", "AbortError");
+    if (signal?.aborted) return reject(stopped());
+    xhr.open(method, path);
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    xhr.upload.onprogress = (event) => event.lengthComputable && onProgress?.(event.loaded, event.total);
+    xhr.onload = () => resolve(new Response(xhr.status === 204 ? null : xhr.responseText, { status: xhr.status }));
+    xhr.onerror = () => reject(new TypeError("The connection was lost."));
+    xhr.onabort = () => reject(stopped());
+    xhr.onloadend = () => signal?.removeEventListener("abort", abort);
+    signal?.addEventListener("abort", abort);
+    xhr.send(body);
+  });
+}
+
+async function attempt(path: string, options: RequestOptions) {
+  const { method = "GET", body, idempotencyKey, signal } = options;
   const headers: Record<string, string> = {};
   if (method !== "GET") {
     // Same CSRF proof as Identity: an HttpOnly cookie plus the matching header, sent with the same Origin.
@@ -141,6 +163,7 @@ async function attempt(path: string, { method = "GET", body, idempotencyKey, sig
     headers["X-CSRF-Token"] = proof.data.token;
     if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   }
+  if (options.onProgress && body instanceof FormData) return send(path, headers, options, body);
   return fetch(path, {
     method,
     headers,

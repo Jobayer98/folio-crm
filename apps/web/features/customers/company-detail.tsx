@@ -37,7 +37,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
  * Company detail. Values render as text and long values wrap. The Contacts section lists only the contacts the viewer
  * can see.
  */
-export function CompanyDetail({ emails }: { emails?: ReactNode }) {
+export function CompanyDetail({ emails, files }: { emails?: ReactNode; files?: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const stages = usePickList(workspaceId, "LIFECYCLE_STAGE");
   const { companyId } = useParams<{ companyId: string }>();
@@ -225,7 +225,7 @@ export function CompanyDetail({ emails }: { emails?: ReactNode }) {
             )}
           </>
         }
-        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "company", id: data.id }} /> : undefined} emails={emails} email={undefined} />}
+        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "company", id: data.id }} /> : undefined} emails={emails} files={files} email={undefined} />}
       />
 
       <CompanyActionDialogs
