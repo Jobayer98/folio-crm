@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { fillNote, type FieldValue, type Person, type RuleEntity, type RuleStep } from "@folio/contracts/automation";
+import { fillNote, stepPermission, type FieldValue, type Person, type RuleEntity, type RuleStep } from "@folio/contracts/automation";
 import { sql } from "drizzle-orm";
 import { Companies, Contacts } from "../customers/public.js";
 import { Activities, Tasks } from "../engagement/public.js";
@@ -43,21 +43,7 @@ export interface StepPlan {
   text: string | null;
 }
 
-/** The permission a step needs of its rule; notifying a colleague needs none beyond reading the record. */
-export function permissionFor(step: RuleStep, entity: RuleEntity): Permission {
-  switch (step.action) {
-    case "create-task":
-      return "tasks.create";
-    case "assign-owner":
-      return "leads.assign";
-    case "add-note":
-      return "activities.log";
-    case "notify":
-      return entities[entity].read;
-    default:
-      return entities[entity].update;
-  }
-}
+export const permissionFor = (step: RuleStep, entity: RuleEntity): Permission => stepPermission(step.action, entity);
 
 /** What a rule may do (BR-AUT-005). Every step is its owner's own command, run as the rule in the step's unit of work. */
 @Injectable()

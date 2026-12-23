@@ -2,7 +2,7 @@
 // public.ts). Transport, session, workspace context and member data that record screens need.
 export { ApiFailure, failureMessage, failureReference, failureScope, request, requestResponse, type Member, type Schema } from "./api";
 export { useWorkspaceId } from "./app-shell";
-export { roleLabel } from "./labels";
+export { permissionLabel, roleLabel } from "./labels";
 export { regions } from "./options";
 export { useInvitations, useMembers, useMembership, useTeams, useWorkspaceSettings } from "./queries";
 export { useSession } from "./session";

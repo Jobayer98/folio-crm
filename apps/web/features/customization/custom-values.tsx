@@ -126,7 +126,8 @@ export function CustomFieldInputs({ draft }: { draft: ReturnType<typeof useCusto
   );
 }
 
-function CustomFieldInput({
+/** The control for one custom field's value, by its type: text, a flag, or the chosen keys. */
+export function CustomFieldInput({
   id,
   field,
   value,

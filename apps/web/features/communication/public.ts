@@ -4,3 +4,5 @@ export { MyMailbox, MyMailboxSkeleton } from "./my-mailbox";
 export { Inbox, InboxSkeleton } from "./inbox";
 
 export { RecordEmails } from "./record-emails";
+// The shared inboxes, for settings elsewhere that name one.
+export { useInboxes } from "./queries";

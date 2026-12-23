@@ -18,7 +18,6 @@ interface EntityAccess {
   /** The record's type as other contexts name it. */
   type: "lead" | "contact" | "company" | "deal";
   read: Permission;
-  update: Permission;
   path: string;
   target(tx: Transaction, caller: Caller): Promise<ConditionTarget>;
   facts(tx: Transaction, caller: Caller, id: string): Promise<RecordFacts | null>;
@@ -34,7 +33,6 @@ export const entities: Record<RuleEntity, EntityAccess> = {
   LEAD: {
     type: "lead",
     read: "leads.read",
-    update: "leads.update",
     path: "leads",
     target: leadConditionTarget,
     facts: leadFacts,
@@ -43,7 +41,6 @@ export const entities: Record<RuleEntity, EntityAccess> = {
   CONTACT: {
     type: "contact",
     read: "contacts.read",
-    update: "contacts.update",
     path: "contacts",
     target: contactConditionTarget,
     facts: contactFacts,
@@ -52,7 +49,6 @@ export const entities: Record<RuleEntity, EntityAccess> = {
   COMPANY: {
     type: "company",
     read: "companies.read",
-    update: "companies.update",
     path: "companies",
     target: companyConditionTarget,
     facts: companyFacts,
@@ -61,7 +57,6 @@ export const entities: Record<RuleEntity, EntityAccess> = {
   DEAL: {
     type: "deal",
     read: "deals.read",
-    update: "deals.update",
     path: "deals",
     target: dealConditionTarget,
     facts: dealFacts,

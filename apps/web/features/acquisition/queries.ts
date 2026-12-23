@@ -24,6 +24,25 @@ export function useConnectionSource(workspaceId: string, connectionId: string, e
   });
 }
 
+/** Every capture source and form of the workspace, archived ones too: a setting may still name one. */
+export function useCaptureSources(workspaceId: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...key(identity.id, workspaceId), "sources"],
+    queryFn: async ({ signal }) => {
+      const all = [];
+      let cursor: string | null = null;
+      do {
+        const page: Awaited<ReturnType<typeof acquisitionApi.allSources>> = await acquisitionApi.allSources(workspaceId, cursor, signal);
+        all.push(...page.data);
+        cursor = page.nextCursor;
+      } while (cursor);
+      return all;
+    },
+    enabled,
+  });
+}
+
 /** The workspace's web forms, newest first. */
 export function useCaptureForms(workspaceId: string, enabled: boolean) {
   const { identity } = useSession();

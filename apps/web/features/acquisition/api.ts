@@ -14,6 +14,8 @@ const formsBase = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/ca
 export const acquisitionApi = {
   sources: (workspaceId: string, connectionId: string, signal?: AbortSignal) =>
     request<Schema["CaptureSourceListResponse"]>(`${base(workspaceId)}?${new URLSearchParams({ connectionId, limit: "100" })}`, { signal }),
+  allSources: (workspaceId: string, cursor: string | null, signal?: AbortSignal) =>
+    request<Schema["CaptureSourceListResponse"]>(`${base(workspaceId)}?${new URLSearchParams({ limit: "100", ...(cursor ? { cursor } : {}) })}`, { signal }),
   source: (workspaceId: string, sourceId: string, signal?: AbortSignal) =>
     request<Schema["CaptureSourceResponse"]>(`${base(workspaceId)}/${sourceId}`, { signal }).then((r) => r.data),
   create: (workspaceId: string, body: Schema["CreateCaptureSourceInput"], idempotencyKey: string) =>

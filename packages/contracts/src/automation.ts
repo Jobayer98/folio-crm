@@ -212,6 +212,25 @@ export const ruleActions = [
 ] as const satisfies readonly ActionSpec[];
 export type ActionKind = (typeof ruleActions)[number]["kind"];
 
+const recordPermissions = { LEAD: "leads", CONTACT: "contacts", COMPANY: "companies", DEAL: "deals" } as const satisfies Record<RuleEntity, string>;
+/** The permission every rule on these records needs. */
+export const readPermission = (entity: RuleEntity) => `${recordPermissions[entity]}.read` as const;
+/** The permission a step needs of its rule (BR-AUT-007); notifying a colleague needs none beyond seeing the record. */
+export function stepPermission(action: ActionKind, entity: RuleEntity) {
+  switch (action) {
+    case "create-task":
+      return "tasks.create";
+    case "assign-owner":
+      return "leads.assign";
+    case "add-note":
+      return "activities.log";
+    case "notify":
+      return readPermission(entity);
+    default:
+      return `${recordPermissions[entity]}.update` as const;
+  }
+}
+
 /** What a note may say about its record; anything else in double braces is refused. */
 export const noteMergeFields = ["record.name", "rule.name", "date"] as const;
 export type NoteMergeField = (typeof noteMergeFields)[number];
