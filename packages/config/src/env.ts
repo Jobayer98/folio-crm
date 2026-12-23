@@ -284,6 +284,23 @@ export function readStripeSettings(env: Environment) {
   if (mode === "live" && env.NODE_ENV !== "production") throw new Error("STRIPE_SECRET_KEY is a live key; use a test key outside production");
   return { secretKey, webhookSecret, portalConfiguration: portalConfiguration || null, live: mode === "live" };
 }
+/**
+ * What may be stored as files (Files BR-FIL-003, `[OPEN]`): the most one file may hold and, where no plan says so, all
+ * files of a workspace, in bytes. One file stays under what ClamAV scans whole.
+ */
+export function readFileLimits(env: Environment) {
+  const mib = 1024 * 1024;
+  return { fileBytes: integer(env, "FILE_MAX_MIB", 90, 25) * mib, workspaceBytes: integer(env, "FILE_WORKSPACE_MIB", 100 * 1024 * 1024, 5 * 1024) * mib };
+}
+
+/** Where the malware scanner (clamd) listens, or null when this server has none: files are not offered then. The API and the worker must agree. */
+export function readScannerAddress(env: Environment) {
+  const host = env.CLAMAV_HOST?.trim();
+  if (!host) return null;
+  if (!/^[A-Za-z0-9.:_-]{1,253}$/.test(host)) throw new Error("CLAMAV_HOST must be a host name or an address");
+  return { host, port: integer(env, "CLAMAV_PORT", 65535, 3310) };
+}
+
 export function readCustomRolesMax(env: Environment) {
   return integer(env, "CUSTOM_ROLES_MAX", 200, 20);
 }

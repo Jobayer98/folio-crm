@@ -39,6 +39,24 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+  # The malware scanner for files: `docker compose --profile files up -d --wait` (about 1 GiB of memory, half a minute).
+  clamav:
+    profiles: ["files"]
+    image: clamav/clamav:1.4@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b
+    environment:
+      # New signatures replace the old ones instead of standing beside them, which would take twice the memory.
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    ports:
+      - "127.0.0.1:${CLAMAV_PORT:-53310}:3310"
+    volumes:
+      - clamav-data:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      start_period: 120s
+      retries: 12
 volumes:
+  clamav-data:
   postgres-data:
   redis-data:
