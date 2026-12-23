@@ -58,6 +58,13 @@ groups:
         annotations:
           summary: "An event handler gave up; the event needs a replay"
           runbook: "docs/architecture/deployment.md#10-runbooks"
+      - alert: ErasureFailing
+        expr: >-
+          increase(folio_workspace_erasure_failures_total[2h]) > 0
+        labels: { severity: page }
+        annotations:
+          summary: "A workspace's erasure keeps failing"
+          runbook: "docs/architecture/deployment.md#10-runbooks"
       - alert: RemindersLate
         expr: >-
           histogram_quantile(0.95, sum by (le) (rate(folio_reminder_send_lag_seconds_bucket[15m]))) > 600

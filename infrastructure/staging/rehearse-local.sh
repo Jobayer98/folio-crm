@@ -33,6 +33,7 @@ POSTGRES_PASSWORD=$(secret)
 MIGRATION_PASSWORD=$(secret)
 APP_DB_PASSWORD=$(secret)
 RELAY_DB_PASSWORD=$(secret)
+ERASURE_DB_PASSWORD=$(secret)
 REDIS_PASSWORD=$(secret)
 SMTP_HOST=mailpit
 SMTP_PORT=1025
@@ -56,8 +57,10 @@ docker build -q -f "$root/infrastructure/docker/Dockerfile" --target server -t f
 docker build -q -f "$root/infrastructure/docker/Dockerfile" --target web -t folio-web:rehearsal "$root" >/dev/null
 echo "== database and queue"
 compose up -d --wait postgres redis
-echo "== relay role again, as a release does on an existing database"
-compose exec -T postgres sh -c 'psql -q -U postgres -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/20-relay-role.sql'
+echo "== relay and erasure roles again, as a release does on an existing database"
+for role in 20-relay-role 30-erasure-role; do
+  compose exec -T postgres sh -c "psql -q -U postgres -d \"\$POSTGRES_DB\" -f /docker-entrypoint-initdb.d/$role.sql"
+done
 echo "== migrations (one-off job)"
 compose run --rm migrate
 echo "== migrations again (idempotent)"
@@ -122,6 +125,9 @@ case "$delivered" in *new.person@example.test*) echo "verification email deliver
 echo "== failed-event command in the worker container"
 compose exec -T worker node apps/api/dist/operations/events-command.js list | tee "$work/events"
 grep -q '^No failed events\.$' "$work/events"
+echo "== erasure command in the worker container: its file is on a volume it can write"
+compose exec -T worker sh -c 'touch /data/erasures/check && rm /data/erasures/check'
+compose exec -T worker node apps/worker/dist/reapply-erasures.js | tail -1 | grep -qx 'No erasures are listed\.'
 echo "== memory use"
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $(docker ps -q --filter "label=com.docker.compose.project=$project")
 echo "REHEARSAL PASSED"

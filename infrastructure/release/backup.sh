@@ -7,6 +7,7 @@
 #   BACKUP_AGE_RECIPIENT=age1... bash backup.sh   # also encrypt with age (https://age-encryption.org) and keep only
 #                                                 # the encrypted file; keep the private key off this server
 # Nightly on a Linux server (crontab -e):  15 2 * * * cd /opt/folio/infrastructure/release && bash backup.sh
+# erasures.jsonl is a copy of the list of erased workspaces. It is never deleted: a restore of any backup needs all of it.
 # Copy the files off this server: a backup on the same disk does not survive the loss of the disk.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -24,9 +25,19 @@ mv "$file.partial" "$file"
 
 # The file store, read through a one-off container so it works whether the apps run or not.
 blobs="${file%.dump}-blobs.tar.gz"
-docker compose run --rm --no-deps -T --entrypoint tar api -C /data/blobs -czf - . > "$blobs.partial"
+docker compose run --rm --no-deps -T --entrypoint sh api -c 'tar -C /data/blobs -czf - .' > "$blobs.partial"
 gzip -t "$blobs.partial"
 mv "$blobs.partial" "$blobs"
+
+# The list of erased workspaces only grows. One that got shorter was lost or damaged, and must not replace the copy.
+erasures="$dir/erasures.jsonl"
+docker compose run --rm --no-deps -T --entrypoint sh worker -c 'if [ -f "$ERASURE_LEDGER_FILE" ]; then cat "$ERASURE_LEDGER_FILE"; fi' > "$erasures.partial"
+if [ -f "$erasures" ] && [ "$(wc -l < "$erasures.partial")" -lt "$(wc -l < "$erasures")" ]; then
+  rm -f "$erasures.partial"
+  echo "The server's list of erased workspaces is shorter than $erasures. The database backup is written, but find out why before you go on." >&2
+  exit 1
+fi
+mv "$erasures.partial" "$erasures"
 
 if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
   for part in "$file" "$blobs"; do

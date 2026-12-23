@@ -330,3 +330,23 @@ tests:
       - eval_time: 16h50m
         alertname: AuthAbuse
         exp_alerts: []
+
+  - name: an erasure that used up its attempts
+    interval: 1m
+    input_series:
+      - series: 'folio_workspace_erasure_failures_total'
+        values: '0x60 1x200'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: ErasureFailing
+        exp_alerts: []
+      - eval_time: 65m
+        alertname: ErasureFailing
+        exp_alerts:
+          - exp_labels: {severity: "page"}
+            exp_annotations:
+              summary: "A workspace's erasure keeps failing"
+              runbook: "docs/architecture/deployment.md#10-runbooks"
+      - eval_time: 200m
+        alertname: ErasureFailing
+        exp_alerts: []

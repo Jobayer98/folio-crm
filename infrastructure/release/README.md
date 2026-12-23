@@ -88,7 +88,7 @@ with missing or invalid values; `docker compose logs <service>` says which.
 | `HTTPS_PORT`, `HTTP_PORT` | Ports published on the host |
 | `FOLIO_HSTS` | `max-age=0` until HTTPS is confirmed, then `max-age=31536000` |
 | `FOLIO_TAG` | Image tag. Use the commit (`git rev-parse --short HEAD`) so that the previous images stay for a rollback |
-| `POSTGRES_PASSWORD`, `MIGRATION_PASSWORD`, `APP_DB_PASSWORD`, `RELAY_DB_PASSWORD`, `REDIS_PASSWORD` | Generated. The database keeps the values it was created with: changing them here alone locks the apps out (see "Change a password") |
+| `POSTGRES_PASSWORD`, `MIGRATION_PASSWORD`, `APP_DB_PASSWORD`, `RELAY_DB_PASSWORD`, `ERASURE_DB_PASSWORD`, `REDIS_PASSWORD` | Generated. The database keeps the values it was created with: changing them here alone locks the apps out (see "Change a password") |
 | `SMTP_*`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Email provider. Port 587 uses STARTTLS and 465 TLS; unencrypted email is refused |
 | `COMPOSE_FILE` | Which Compose files run. On your machine it adds `compose.local.yaml` (the mail catcher) |
 
@@ -102,6 +102,14 @@ docker compose up -d --build --wait        # migrations run before the apps rest
 ```
 
 Migrations only add to the schema, so the previous version still runs on the new schema.
+
+**Once, on a stack from before workspace erasure:** add a new secret as `ERASURE_DB_PASSWORD` to `.env`, then create its
+role before the release:
+
+```sh
+docker compose up -d --wait postgres
+docker compose exec postgres sh -c 'psql -U postgres -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/30-erasure-role.sql'
+```
 
 **Rollback:** set `FOLIO_TAG` back to the previous tag and run `docker compose up -d --wait` (no `--build`). The
 schema is never rolled back. If data was damaged, restore a backup.
@@ -117,7 +125,10 @@ bash restore.sh backups/folio-<time>.dump    # replaces ALL data; asks you to ty
 - Copy `backups/` off the server (object storage, another machine). Set `BACKUP_AGE_RECIPIENT` to an
   [age](https://age-encryption.org) public key to encrypt each backup, and keep the private key elsewhere.
 - `restore.sh` stops the apps, makes a safety backup of the current data, restores in one transaction (a failure
-  changes nothing), runs migrations, and starts everything again. Practise a restore before you rely on it.
+  changes nothing), runs migrations, erases again every workspace that was erased since the backup, and starts
+  everything again. If a step fails the apps stay stopped. Practise a restore before you rely on it.
+- `backups/erasures.jsonl` lists erased workspaces (IDs and times only). Keep it with every copy of the backups: without
+  it, a restore on a new server brings erased customers back. It is not encrypted and never deleted.
 - Redis is not backed up: pending background work is kept in PostgreSQL and re-queued when the worker starts.
 
 ## Everyday operations
@@ -141,12 +152,11 @@ docker compose exec postgres sh -c 'psql -U postgres -d "$POSTGRES_DB" -c "ALTER
 docker compose up -d --wait
 ```
 
-The roles are `folio_app` (`APP_DB_PASSWORD`), `folio_migrator` (`MIGRATION_PASSWORD`) and `folio_relay`
-(`RELAY_DB_PASSWORD`). `REDIS_PASSWORD` and the SMTP values need only the `.env` change and `docker compose up -d`.
+The roles are `folio_app` (`APP_DB_PASSWORD`), `folio_migrator` (`MIGRATION_PASSWORD`), `folio_relay`
+(`RELAY_DB_PASSWORD`) and `folio_erasure` (`ERASURE_DB_PASSWORD`). `REDIS_PASSWORD` and the SMTP values need only the `.env` change and `docker compose up -d`.
 
 ## Known limits
 
 - One server, so a release or restart briefly interrupts users.
 - Metrics (API port 9464, worker port 3002) are on the internal network only; nothing scrapes them unless you add a
   Prometheus container (rules in `infrastructure/monitoring`).
-- Workspace erasure is not built yet.

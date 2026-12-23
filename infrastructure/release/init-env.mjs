@@ -71,6 +71,7 @@ const lines = [
   `MIGRATION_PASSWORD=${secret()}`,
   `APP_DB_PASSWORD=${secret()}`,
   `RELAY_DB_PASSWORD=${secret()}`,
+  `ERASURE_DB_PASSWORD=${secret()}`,
   `REDIS_PASSWORD=${secret()}`,
   "",
   "# Email. Port 587 uses STARTTLS, 465 TLS.",

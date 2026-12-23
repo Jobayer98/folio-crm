@@ -30,7 +30,8 @@ services:
       MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?set MIGRATION_PASSWORD}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
       RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?set RELAY_DB_PASSWORD}
-    # Sized for 1 GiB: connection budget = API pool 5 + worker 5 + relay 2 + reserve 5, well under 30.
+      ERASURE_DB_PASSWORD: ${ERASURE_DB_PASSWORD:?set ERASURE_DB_PASSWORD}
+    # Sized for 1 GiB: connection budget = API pool 5 + worker 5 + relay 2 + erasure 2 + reserve 5, well under 30.
     command:
       - postgres
       - -c
@@ -47,6 +48,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ../postgres/init.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
       - ../postgres/relay-role.sql:/docker-entrypoint-initdb.d/20-relay-role.sql:ro
+      - ../postgres/erasure-role.sql:/docker-entrypoint-initdb.d/30-erasure-role.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d \"$$POSTGRES_DB\""]
       interval: 5s
@@ -157,10 +159,15 @@ services:
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?set MAIL_FROM_ADDRESS}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
       RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?set RELAY_DB_PASSWORD}
+      # Erased workspaces are also listed in a file of its own volume: a restored database would not know them.
+      ERASURE_DB_PASSWORD: ${ERASURE_DB_PASSWORD:?set ERASURE_DB_PASSWORD}
+      ERASURE_LEDGER_FILE: /data/erasures/erasures.jsonl
       DB_POOL_MAX: "5"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    volumes:
+      - erasures:/data/erasures
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -222,6 +229,8 @@ networks:
         - subnet: 172.30.0.0/24
 
 volumes:
+  # The list of erased workspaces. Never delete it: every restore needs it.
+  erasures:
   postgres-data:
   redis-data:
   caddy-data:
