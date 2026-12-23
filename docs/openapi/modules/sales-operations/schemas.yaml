@@ -122,10 +122,112 @@ QuotePerson:
   properties:
     membershipId: {type: string, format: uuid}
     name: {type: string, nullable: true}
+QuotePdf:
+  type: object
+  nullable: true
+  description: >-
+    The PDF of a sent version, null for a draft. PREPARING right after it was sent, DELAYED while the server tries again,
+    READY with the file to download, UNAVAILABLE on a server that keeps no files.
+  required: [status, fileId, name, size]
+  properties:
+    status: {type: string, enum: [PREPARING, DELAYED, READY, UNAVAILABLE]}
+    fileId: {type: string, format: uuid, nullable: true, description: "For downloadFile and copyFileToAttachment."}
+    name: {type: string, nullable: true}
+    size: {type: integer, minimum: 1, nullable: true}
+QuoteLink:
+  type: object
+  description: A working link to a quote. Its address was shown when it was created.
+  required: [id, createdAt, createdBy, expiresAt, viewCount, lastViewedAt]
+  properties:
+    id: {type: string, format: uuid}
+    createdAt: {type: string, format: date-time}
+    createdBy:
+      $ref: "./schemas.yaml#/QuotePerson"
+    expiresAt: {type: string, format: date-time, description: "It stops working then."}
+    viewCount: {type: integer, minimum: 0, description: "How often the page was opened, by anyone or anything."}
+    lastViewedAt: {type: string, format: date-time, nullable: true}
+CreateQuoteLinkInput:
+  type: object
+  additionalProperties: false
+  properties:
+    expiresOn: {type: string, format: date, description: "The last day the link works. Default: 30 days after validUntil."}
+CreatedQuoteLink:
+  type: object
+  required: [link, url]
+  properties:
+    link:
+      $ref: "./schemas.yaml#/QuoteLink"
+    url: {type: string, description: "The address to send. It cannot be shown again."}
+CreatedQuoteLinkResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/CreatedQuoteLink"
+QuoteDocument:
+  type: object
+  required: [quoteId, number, version, dealTitle, fileId, name, size]
+  properties:
+    quoteId: {type: string, format: uuid}
+    number: {type: string}
+    version: {type: integer, minimum: 1}
+    dealTitle: {type: string}
+    fileId: {type: string, format: uuid}
+    name: {type: string}
+    size: {type: integer, minimum: 1}
+QuoteDocumentListResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      maxItems: 50
+      items:
+        $ref: "./schemas.yaml#/QuoteDocument"
+SharedQuoteLine:
+  type: object
+  required: [name, sku, description, unit, quantity, unitPrice, discountPercent, lineTotal]
+  properties:
+    name: {type: string}
+    sku: {type: string, nullable: true}
+    description: {type: string, nullable: true}
+    unit: {type: string, nullable: true}
+    quantity: {type: string, pattern: "^(0|[1-9][0-9]{0,8})\\.[0-9]{3}$"}
+    unitPrice: {type: string, pattern: "^(0|[1-9][0-9]{0,12})\\.[0-9]{2}$"}
+    discountPercent: {type: string, pattern: "^(100|[1-9]?[0-9])\\.[0-9]{2}$"}
+    lineTotal: {type: string, pattern: "^(0|[1-9][0-9]{0,12})\\.[0-9]{2}$"}
+SharedQuote:
+  type: object
+  description: Everything a link gives away (BR-SOP-008).
+  required: [workspaceName, currency, number, version, status, sentOn, validUntil, companyName, contactName, note, lines, subtotal, pdfReady]
+  properties:
+    workspaceName: {type: string, description: "Who offers it."}
+    currency: {type: string, pattern: "^[A-Z]{3}$"}
+    number: {type: string}
+    version: {type: integer, minimum: 1}
+    status: {type: string, enum: [SENT, ACCEPTED, DECLINED, EXPIRED, SUPERSEDED]}
+    sentOn: {type: string, format: date, description: "In the workspace time zone."}
+    validUntil: {type: string, format: date}
+    companyName: {type: string, nullable: true, description: "The customer's company, from the deal."}
+    contactName: {type: string, nullable: true}
+    note: {type: string, nullable: true}
+    lines:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "./schemas.yaml#/SharedQuoteLine"
+    subtotal: {type: string, pattern: "^(0|[1-9][0-9]{0,12})\\.[0-9]{2}$"}
+    pdfReady: {type: boolean}
+SharedQuoteResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/SharedQuote"
 Quote:
   type: object
   description: One version of a quote (BR-SOP-003). Once sent, it never changes except for its status and answer.
-  required: [id, number, version, status, validUntil, subtotal, sentAt, createdAt, deal, contact, note, lines, decidedAt, decidedBy, decisionNote, versions, createdBy, updatedAt, rowVersion]
+  required: [id, number, version, status, validUntil, subtotal, sentAt, createdAt, deal, contact, note, lines, decidedAt, decidedBy, decisionNote, versions, pdf, links, createdBy, updatedAt, rowVersion]
   properties:
     id: {type: string, format: uuid}
     number: {type: string, minLength: 1, maxLength: 40, description: "Prefix, year and place in that year; the same for all versions."}
@@ -159,6 +261,14 @@ Quote:
       type: array
       items:
         $ref: "./schemas.yaml#/QuoteVersion"
+    pdf:
+      $ref: "./schemas.yaml#/QuotePdf"
+    links:
+      type: array
+      maxItems: 5
+      description: The links that work now, latest first.
+      items:
+        $ref: "./schemas.yaml#/QuoteLink"
     createdBy:
       $ref: "./schemas.yaml#/QuotePerson"
     updatedAt: {type: string, format: date-time}

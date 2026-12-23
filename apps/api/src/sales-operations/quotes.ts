@@ -19,12 +19,15 @@ import { MemberDirectory, resolveActor, type ActorContext } from "../tenancy/pub
 import { workspaceDay } from "./calendar.js";
 import { decodeCursor, encodeCursor, fingerprint } from "./cursor.js";
 import { quoteStatusChanged } from "./events.js";
+import { linesOf, type QuoteLineRow, type QuoteRow } from "./quote-document.js";
+import { linkView, linksOf } from "./quote-links.js";
+import { QuotePdfs } from "./quote-pdfs.js";
 import { totals } from "./money.js";
 import { takeNumber } from "./quote-numbers.js";
 import type { Quote, QuoteSummary } from "./types.js";
 
-type Row = typeof quotes.$inferSelect;
-type LineRow = typeof quoteLines.$inferSelect;
+type Row = QuoteRow;
+type LineRow = QuoteLineRow;
 type NewLine = typeof quoteLines.$inferInsert;
 
 const DEFAULT_PAGE = 25;
@@ -59,6 +62,7 @@ export class Quotes {
     @Inject(Database) private readonly database: Database,
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
     @Inject(Deals) private readonly deals: Deals,
+    @Inject(QuotePdfs) private readonly pdfs: QuotePdfs,
   ) {}
 
   /** The deal's quotes, newest first, without the versions that a later one replaced. */
@@ -95,7 +99,7 @@ export class Quotes {
       const [row] = await tx.select().from(quotes).where(and(eq(quotes.workspaceId, actor.workspaceId), eq(quotes.id, quoteId)));
       if (!row) throw notFound();
       await assertVisible(tx, actor, [row.dealId]);
-      const [lines, versions, deal, customers] = [
+      const [lines, versions, deal, customers, pdf, links] = [
         await linesOf(tx, row),
         await tx
           .select({ id: quotes.id, version: quotes.version, status: quotes.status, sentAt: quotes.sentAt })
@@ -104,11 +108,13 @@ export class Quotes {
           .orderBy(asc(quotes.version)),
         (await dealSummaries(tx, actor, [row.dealId])).get(row.dealId),
         await customerSummaries(tx, actor, { contactIds: row.contactId ? [row.contactId] : [] }),
+        await this.pdfs.view(tx, row),
+        await linksOf(tx, row),
       ];
-      return { row, lines, versions, deal, contact: row.contactId ? customers.contacts.get(row.contactId) : undefined };
+      return { row, lines, versions, deal, pdf, links, contact: row.contactId ? customers.contacts.get(row.contactId) : undefined };
     });
     const { row, deal, contact } = found;
-    const people = await this.members.describeMembers(actor, [row.createdByMembershipId, ...(row.decidedByMembershipId ? [row.decidedByMembershipId] : [])]);
+    const people = await this.members.describeMembers(actor, [row.createdByMembershipId, ...(row.decidedByMembershipId ? [row.decidedByMembershipId] : []), ...found.links.map((link) => link.createdByMembershipId)]);
     const person = (id: string) => ({ membershipId: id, name: people.get(id)?.name ?? null });
     return {
       data: {
@@ -132,6 +138,8 @@ export class Quotes {
         decidedBy: row.decidedByMembershipId ? person(row.decidedByMembershipId) : null,
         decisionNote: row.decisionNote,
         versions: found.versions.map((entry) => ({ ...entry, sentAt: entry.sentAt?.toISOString() ?? null })),
+        pdf: found.pdf,
+        links: found.links.map((link) => linkView(link, person(link.createdByMembershipId).name)),
         createdBy: person(row.createdByMembershipId),
         updatedAt: row.updatedAt.toISOString(),
         rowVersion: row.rowVersion,
@@ -210,7 +218,7 @@ export class Quotes {
     return this.get(actor, quoteId);
   }
 
-  /** From here on the version never changes. A version that was with the customer until now is replaced by it. */
+  /** From here on the version never changes, and its PDF is made. A version that was with the customer until now is replaced by it. */
   async send(actor: ActorContext, quoteId: string, expectedVersion: number) {
     await this.run(actor, async (tx) => {
       const { caller, row, versions, dealOwner } = await this.open(tx, actor, quoteId, expectedVersion, "DRAFT");
@@ -220,7 +228,7 @@ export class Quotes {
       if (row.validUntil < (await workspaceDay(tx, caller.workspaceId)).today) throw validPassed();
       if ((await linesOf(tx, row)).length === 0) throw apiError(409, "QUOTE_EMPTY", "Add at least one line before you send this quote.");
       for (const earlier of versions.filter((version) => version.status === "SENT")) await this.become(tx, caller.membershipId, dealOwner, earlier, "SUPERSEDED");
-      await this.become(tx, caller.membershipId, dealOwner, row, "SENT", { sentAt: now });
+      await this.become(tx, caller.membershipId, dealOwner, row, "SENT", { sentAt: now, ...this.pdfs.request(row) });
       await this.audit(tx, caller, "quote.sent", row, { subtotal: row.subtotal, validUntil: row.validUntil });
     });
     return this.get(actor, quoteId);
@@ -385,9 +393,6 @@ const given = ({ id: _id, productId: _productId, ...fields }: QuoteLineInput) =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<Pick<LineRow, "name" | "description" | "unit" | "quantity" | "unitPrice" | "discountPercent">>;
 
 const only = (row: Row) => and(eq(quotes.workspaceId, row.workspaceId), eq(quotes.id, row.id));
-
-const linesOf = (tx: Transaction, quote: Row): Promise<LineRow[]> =>
-  tx.select().from(quoteLines).where(and(eq(quoteLines.workspaceId, quote.workspaceId), eq(quoteLines.quoteId, quote.id))).orderBy(asc(quoteLines.position));
 
 async function assertDealContact(tx: Transaction, caller: ActorContext, dealId: string, contactId: string) {
   if (!(await contactIdsOfDeal(tx, caller, dealId)).includes(contactId)) throw refused("contactId", "Choose a contact of the deal.");

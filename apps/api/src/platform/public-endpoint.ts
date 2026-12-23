@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import {
   type CanActivate,
   type ExecutionContext,
-  Header,
   Inject,
   Injectable,
   SetMetadata,
@@ -30,10 +29,11 @@ export interface PublicEndpointOptions {
   perAddress?: number;
   perTarget?: number;
   /**
-   * How the route names its target: a `:publicId` (default), or a `:provider` code for a provider that sends every
-   * customer's events to one address. A provider target has no workspace; the owner resolves it later.
+   * How the route names its target: a `:publicId` (default); a `:token` of 256 bits, where having the address is what
+   * lets a visitor in; or a `:provider` code for a provider that sends every customer's events to one address. A
+   * provider target has no workspace; the owner resolves it later.
    */
-  target?: "public-id" | "provider";
+  target?: "public-id" | "token" | "provider";
 }
 
 /** A target found by its public ID, read under the owner's context-keyed policy. */
@@ -66,17 +66,19 @@ export interface PublicRequest extends Request {
 const OPTIONS = "folio:public-endpoint";
 /** 128-bit random value in base64url. */
 const PUBLIC_ID = /^[A-Za-z0-9_-]{22}$/;
+/** 256-bit random value in base64url. */
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const PROVIDER = /^[a-z]+(-[a-z]+)*$/;
 // One body for unknown, inactive and wrongly signed targets (BR-PLT-011): only the request ID differs.
 const hidden = () => apiError(404, "NOT_FOUND", "Not found.");
 
 /**
- * Declares a public route under `/hooks/` or `/public/` with a `:publicId` parameter. Routes are cookie-free: nothing
+ * Declares a public route under `/hooks/` or `/public/` with a `:publicId` or `:token` parameter. Routes are cookie-free: nothing
  * here reads a cookie, and the response sets none.
  */
 export function PublicEndpoint(options: PublicEndpointOptions) {
   if (options.maxBodyBytes < 0 || options.maxBodyBytes > MAX_PUBLIC_BODY) throw new Error("Public bodies are at most 1 MiB.");
-  return applyDecorators(SetMetadata(OPTIONS, options), UseGuards(PublicEndpointGuard), Header("Cache-Control", "no-store"));
+  return applyDecorators(SetMetadata(OPTIONS, options), UseGuards(PublicEndpointGuard));
 }
 
 /**
@@ -98,6 +100,8 @@ export class PublicEndpointGuard implements CanActivate {
     if (!options) throw new Error("Public route without options.");
     const req = context.switchToHttp().getRequest<PublicRequest>();
     const res = context.switchToHttp().getResponse<Response>();
+    // Set here, so that a refusal is not kept by a cache either.
+    res.setHeader("Cache-Control", "no-store");
     const limit = { windowSeconds: 60, failClosed: true };
     await this.limiter.limit(res, { name: "public-address", key: `public:${options.name}:address`, hashed: req.ip ?? "unknown", max: options.perAddress ?? 120, ...limit });
 
@@ -118,9 +122,9 @@ export class PublicEndpointGuard implements CanActivate {
       if (typeof provider !== "string" || !PROVIDER.test(provider) || !handler.lookupProvider) throw hidden();
       target = handler.lookupProvider(provider);
     } else {
-      const publicId = req.params.publicId;
-      if (typeof publicId !== "string" || !PUBLIC_ID.test(publicId)) throw hidden();
-      const hash = createHash("sha256").update(publicId).digest("hex");
+      const [value, shape] = options.target === "token" ? [req.params.token, TOKEN] : [req.params.publicId, PUBLIC_ID];
+      if (typeof value !== "string" || !shape.test(value)) throw hidden();
+      const hash = createHash("sha256").update(value).digest("hex");
       target = await this.database.run({ publicTargetHash: hash }, (tx) => handler.lookup(tx, hash));
     }
     if (!target?.active) throw hidden();

@@ -14,6 +14,7 @@
     "@folio/config": "workspace:*",
     "@folio/contracts": "workspace:*",
     "@folio/database": "workspace:*",
+    "@myriaddreamin/typst-ts-node-compiler": "0.7.0",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",

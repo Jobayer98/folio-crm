@@ -240,6 +240,23 @@ export const listDealQuotesQuery = z.strictObject({
 });
 export type ListDealQuotesQuery = z.infer<typeof listDealQuotesQuery>;
 
+/** How long after a quote's last day a link to it may work, and how many links to one quote may work at a time (BR-SOP-008). */
+export const quoteLinkExtraDays = 30;
+export const quoteLinkLimit = 5;
+export const linkDayMessage = "Choose the last day this link works.";
+/** `createQuoteLink`: without a day the link works as long as it may. */
+export const createQuoteLinkInput = z.strictObject({ expiresOn: z.string({ error: dayMessage }).trim().min(1, linkDayMessage).refine(isDay, dayMessage).optional() });
+export type CreateQuoteLinkInput = z.infer<typeof createQuoteLinkInput>;
+
+/** `listQuoteDocuments` query string: the deals of one record. */
+export const listQuoteDocumentsQuery = z
+  .strictObject({ dealId: id("Choose a deal.").optional(), contactId: id("Choose a contact.").optional(), companyId: id("Choose a company.").optional() })
+  .refine((query) => Object.values(query).filter((value) => value !== undefined).length === 1, { message: "Name one deal, contact or company.", path: ["dealId"] });
+export type ListQuoteDocumentsQuery = z.infer<typeof listQuoteDocumentsQuery>;
+
+export const quotePdfStatuses = ["PREPARING", "DELAYED", "READY", "UNAVAILABLE"] as const;
+export type QuotePdfStatus = (typeof quotePdfStatuses)[number];
+
 export const quotePrefixMessage = "Use 1 to 10 letters, digits, dots, slashes, dashes or underscores, without spaces.";
 export const quotePrefix = z.string({ error: quotePrefixMessage }).trim().min(1, "Enter a prefix.").regex(/^[A-Za-z0-9./_-]{1,10}$/, quotePrefixMessage);
 export const updateQuoteSettingsInput = z.strictObject({ prefix: quotePrefix });

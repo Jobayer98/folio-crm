@@ -498,6 +498,16 @@ paths:
     $ref: "./modules/sales-operations/paths.yaml#/quoteAccept"
   "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/decline":
     $ref: "./modules/sales-operations/paths.yaml#/quoteDecline"
+  "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/links":
+    $ref: "./modules/sales-operations/paths.yaml#/quoteLinks"
+  "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/links/{linkId}":
+    $ref: "./modules/sales-operations/paths.yaml#/quoteLink"
+  "/api/v1/workspaces/{workspaceId}/quote-documents":
+    $ref: "./modules/sales-operations/paths.yaml#/quoteDocuments"
+  "/public/quotes/{token}":
+    $ref: "./modules/sales-operations/paths.yaml#/sharedQuote"
+  "/public/quotes/{token}/pdf":
+    $ref: "./modules/sales-operations/paths.yaml#/sharedQuotePdf"
   "/api/v1/workspaces/{workspaceId}/settings/quotes":
     $ref: "./modules/sales-operations/paths.yaml#/quoteSettings"
   "/api/v1/workspaces/{workspaceId}/targets":

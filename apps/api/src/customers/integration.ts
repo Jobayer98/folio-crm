@@ -1,3 +1,4 @@
+import { contactName } from "@folio/contracts/customers";
 import { companies, contacts } from "@folio/database/schema/customers";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Transaction } from "../platform/public.js";
@@ -60,4 +61,14 @@ export async function companyIdsByDomain(tx: Transaction, workspaceId: string, d
     .from(companies)
     .where(and(eq(companies.workspaceId, workspaceId), isNull(companies.archivedAt), inArray(companies.domain, wanted)));
   return rows.flatMap((row) => (row.domain ? [{ id: row.id, domain: row.domain }] : []));
+}
+
+/**
+ * `customerNames`: the names of a company and a contact, regardless of visibility: only for what is written to that
+ * very customer. A contact without a name has none here; their address is not a name to print.
+ */
+export async function customerNames(tx: Transaction, workspaceId: string, ids: { companyId: string | null; contactId: string | null }): Promise<{ company: string | null; contact: string | null }> {
+  const [company] = ids.companyId ? await tx.select({ name: companies.name }).from(companies).where(and(eq(companies.workspaceId, workspaceId), eq(companies.id, ids.companyId))) : [];
+  const [contact] = ids.contactId ? await tx.select({ firstName: contacts.firstName, lastName: contacts.lastName }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, ids.contactId))) : [];
+  return { company: company?.name ?? null, contact: (contact && contactName(contact)) || null };
 }

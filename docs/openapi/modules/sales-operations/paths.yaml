@@ -426,7 +426,7 @@ quote:
     summary: Get a quote with its lines
     description: >-
       Workspace-scoped read for deals.read; the quote is visible with its deal. versions lists every version of the
-      quote's number, oldest first. A quote that is missing or whose deal is out of sight returns 404. No query
+      quote's number, oldest first. links are those that work now. A quote that is missing or whose deal is out of sight returns 404. No query
       parameters.
     security:
       - accessCookie: []
@@ -573,7 +573,7 @@ quoteSend:
       Workspace-scoped command for deals.update on a deal the member may edit. From here on this version never
       changes, and the version that was with the customer becomes SUPERSEDED. Refused with 409 QUOTE_NOT_DRAFT,
       QUOTE_EMPTY (no lines) or QUOTE_ALREADY_ACCEPTED (an earlier version was accepted), and with 400 when validUntil
-      has passed. Audited as quote.sent. Requires the configured Origin and CSRF proof. JSON only.
+      has passed. Its PDF is made right after (pdf.status). Audited as quote.sent. Requires the configured Origin and CSRF proof. JSON only.
     security:
       - csrfCookie: []
         accessCookie: []
@@ -771,6 +771,213 @@ quoteDecline:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+quoteLinks:
+  post:
+    tags: [sales-operations]
+    operationId: createQuoteLink
+    summary: Create a view-only link to a quote
+    description: >-
+      Workspace-scoped command for deals.update on a deal the member may edit. For a quote that is SENT, ACCEPTED or
+      DECLINED; any other state returns 409 QUOTE_NOT_SHAREABLE. The address with its secret is in this answer only: the
+      server keeps a hash. expiresOn is the last day the link works, in the workspace time zone, today at the earliest
+      and 30 days after validUntil at the latest, which is also the default; 409 LINK_PERIOD_OVER once that day has
+      passed. At most 5 working links per quote (409 LINK_LIMIT). Not idempotent. Audited as quote-link.created.
+      Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/QuoteId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/CreateQuoteLinkInput"}
+          example: {"expiresOn":"2027-02-07"}
+    responses:
+      "201":
+        description: The link and, once, its address.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/CreatedQuoteLinkResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+quoteLink:
+  delete:
+    tags: [sales-operations]
+    operationId: revokeQuoteLink
+    summary: Stop a link to a quote
+    description: >-
+      Workspace-scoped command for deals.update on a deal the member may edit, also when the deal is archived. The link
+      answers like an unknown one at once. Revoking it again changes nothing. Audited as quote-link.revoked. Requires
+      the configured Origin and CSRF proof; no body.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/QuoteId"
+      - name: linkId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "204":
+        description: Revoked.
+        headers:
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+quoteDocuments:
+  get:
+    tags: [sales-operations]
+    operationId: listQuoteDocuments
+    summary: "List the quote PDFs of a contact's, company's or deal's deals"
+    description: >-
+      Workspace-scoped read for deals.read: the PDFs an email can carry. The latest 50 that are ready, of quotes that are
+      SENT or ACCEPTED on deals the member can see, latest sent first. Exactly one of dealId, contactId and companyId.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - {name: dealId, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: contactId, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: companyId, in: query, required: false, schema: {type: string, format: uuid}}
+    responses:
+      "200":
+        description: The documents.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/QuoteDocumentListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+sharedQuote:
+  get:
+    tags: [sales-operations]
+    operationId: viewSharedQuote
+    summary: What a shared quote's page shows
+    description: >-
+      Public, without a session or cookie, for whoever has the link. Only this quote, the names on it and whether its PDF
+      is ready. An unknown, expired or revoked link is the same 404. Each answer counts as one view. A quote that ended or
+      was replaced keeps its link, and status says so.
+    security: []
+    parameters:
+      - name: token
+        in: path
+        required: true
+        description: The secret part of the link's address.
+        schema: {type: string, pattern: "^[A-Za-z0-9_-]{43}$"}
+    responses:
+      "200":
+        description: The quote as its customer sees it.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          X-Robots-Tag:
+            schema: {type: string, enum: ["noindex, nofollow"]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SharedQuoteResponse"}
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+sharedQuotePdf:
+  get:
+    tags: [sales-operations]
+    operationId: downloadSharedQuotePdf
+    summary: "Download a shared quote's PDF"
+    description: >-
+      Public, without a session or cookie. The same 404 as viewSharedQuote, also until the PDF is ready. Not counted as
+      a view.
+    security: []
+    parameters:
+      - name: token
+        in: path
+        required: true
+        description: The secret part of the link's address.
+        schema: {type: string, pattern: "^[A-Za-z0-9_-]{43}$"}
+    responses:
+      "200":
+        description: The PDF, always as a download.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          X-Robots-Tag:
+            schema: {type: string, enum: ["noindex, nofollow"]}
+          Content-Disposition:
+            schema: {type: string}
+          X-Content-Type-Options:
+            schema: {type: string, enum: [nosniff]}
+        content:
+          application/pdf:
+            schema: {type: string, format: binary}
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":

@@ -1,4 +1,4 @@
-import { quoteStatuses, targetMetrics, targetSubjects, type QuoteStatus, type TargetMetric, type TargetSubject } from "@folio/contracts/sales-operations";
+import { quotePdfStatuses, quoteStatuses, targetMetrics, targetSubjects, type QuotePdfStatus, type QuoteStatus, type TargetMetric, type TargetSubject } from "@folio/contracts/sales-operations";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 // Swagger mirrors of docs/openapi/modules/sales-operations/schemas.yaml for the migration bridge (pnpm api:check).
@@ -108,6 +108,77 @@ export class QuotePerson {
   @ApiProperty(uuid) membershipId!: string;
   @ApiProperty({ type: String, nullable: true }) name!: string | null;
 }
+export interface QuotePdf {
+  status: QuotePdfStatus;
+  fileId: string | null;
+  name: string | null;
+  size: number | null;
+}
+const quotePdf = nullableObject(["status", "fileId", "name", "size"], {
+  status: { type: "string", enum: [...quotePdfStatuses] },
+  fileId: { type: "string", format: "uuid", nullable: true },
+  name: nameOrNull,
+  size: { type: "integer", minimum: 1, nullable: true },
+});
+export class QuoteLink {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(instant) createdAt!: string;
+  @ApiProperty({ type: QuotePerson }) createdBy!: QuotePerson;
+  @ApiProperty(instant) expiresAt!: string;
+  @ApiProperty({ type: "integer", minimum: 0 }) viewCount!: number;
+  @ApiProperty({ ...instant, nullable: true }) lastViewedAt!: string | null;
+}
+export class CreateQuoteLinkInput {
+  @ApiPropertyOptional(day) expiresOn?: string;
+}
+export class CreatedQuoteLink {
+  @ApiProperty({ type: QuoteLink }) link!: QuoteLink;
+  @ApiProperty({ type: String }) url!: string;
+}
+export class CreatedQuoteLinkResponse {
+  @ApiProperty({ type: CreatedQuoteLink }) data!: CreatedQuoteLink;
+}
+export class QuoteDocument {
+  @ApiProperty(uuid) quoteId!: string;
+  @ApiProperty({ type: String }) number!: string;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty({ type: String }) dealTitle!: string;
+  @ApiProperty(uuid) fileId!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: "integer", minimum: 1 }) size!: number;
+}
+export class QuoteDocumentListResponse {
+  @ApiProperty({ type: [QuoteDocument], maxItems: 50 }) data!: QuoteDocument[];
+}
+const textOrNull = { type: String, nullable: true } as const;
+export class SharedQuoteLine {
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty(textOrNull) sku!: string | null;
+  @ApiProperty(textOrNull) description!: string | null;
+  @ApiProperty(textOrNull) unit!: string | null;
+  @ApiProperty({ type: String, pattern: String.raw`^(0|[1-9][0-9]{0,8})\.[0-9]{3}$` }) quantity!: string;
+  @ApiProperty(priceOut) unitPrice!: string;
+  @ApiProperty({ type: String, pattern: String.raw`^(100|[1-9]?[0-9])\.[0-9]{2}$` }) discountPercent!: string;
+  @ApiProperty(priceOut) lineTotal!: string;
+}
+export class SharedQuote {
+  @ApiProperty({ type: String }) workspaceName!: string;
+  @ApiProperty({ type: String, pattern: "^[A-Z]{3}$" }) currency!: string;
+  @ApiProperty({ type: String }) number!: string;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty({ type: String, enum: quoteStatuses.filter((one) => one !== "DRAFT") }) status!: QuoteStatus;
+  @ApiProperty(day) sentOn!: string;
+  @ApiProperty(day) validUntil!: string;
+  @ApiProperty(textOrNull) companyName!: string | null;
+  @ApiProperty(textOrNull) contactName!: string | null;
+  @ApiProperty(textOrNull) note!: string | null;
+  @ApiProperty({ type: [SharedQuoteLine], maxItems: 200 }) lines!: SharedQuoteLine[];
+  @ApiProperty(priceOut) subtotal!: string;
+  @ApiProperty({ type: Boolean }) pdfReady!: boolean;
+}
+export class SharedQuoteResponse {
+  @ApiProperty({ type: SharedQuote }) data!: SharedQuote;
+}
 export class Quote extends QuoteSummary {
   @ApiProperty({ type: QuoteDeal }) deal!: QuoteDeal;
   @ApiProperty(quoteContact) contact!: QuoteContact | null;
@@ -117,6 +188,8 @@ export class Quote extends QuoteSummary {
   @ApiProperty(decider) decidedBy!: QuotePerson | null;
   @ApiProperty(note) decisionNote!: string | null;
   @ApiProperty({ type: [QuoteVersion] }) versions!: QuoteVersion[];
+  @ApiProperty(quotePdf) pdf!: QuotePdf | null;
+  @ApiProperty({ type: [QuoteLink], maxItems: 5 }) links!: QuoteLink[];
   @ApiProperty({ type: QuotePerson }) createdBy!: QuotePerson;
   @ApiProperty(instant) updatedAt!: string;
   @ApiProperty({ type: "integer", minimum: 1 }) rowVersion!: number;

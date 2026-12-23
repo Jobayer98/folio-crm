@@ -8,7 +8,7 @@ export { assertVisible } from "./references.js";
 /** `dealIdsFor`: Engagement composes company timelines from the visible deals of the company. */
 export { dealIdsFor, type DealRelation } from "./references.js";
 /** Sales operations edits a deal's quotes as the member may edit the deal, and tells the deal's owner about them. */
-export { assertEditable, dealOwners } from "./references.js";
+export { assertEditable, dealCompanyId, dealOwners } from "./references.js";
 /** `contactIdsOfDeal`: Conversations shows a deal the emails of its contacts. */
 export { contactIdsOfDeal } from "./references.js";
 /** `summaries`: Engagement names a task's deal. */

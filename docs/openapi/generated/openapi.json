@@ -24073,7 +24073,7 @@
         ],
         "operationId": "getQuote",
         "summary": "Get a quote with its lines",
-        "description": "Workspace-scoped read for deals.read; the quote is visible with its deal. versions lists every version of the quote's number, oldest first. A quote that is missing or whose deal is out of sight returns 404. No query parameters.",
+        "description": "Workspace-scoped read for deals.read; the quote is visible with its deal. versions lists every version of the quote's number, oldest first. links are those that work now. A quote that is missing or whose deal is out of sight returns 404. No query parameters.",
         "security": [
           {
             "accessCookie": []
@@ -24339,7 +24339,7 @@
         ],
         "operationId": "sendQuote",
         "summary": "Mark a quote as sent",
-        "description": "Workspace-scoped command for deals.update on a deal the member may edit. From here on this version never changes, and the version that was with the customer becomes SUPERSEDED. Refused with 409 QUOTE_NOT_DRAFT, QUOTE_EMPTY (no lines) or QUOTE_ALREADY_ACCEPTED (an earlier version was accepted), and with 400 when validUntil has passed. Audited as quote.sent. Requires the configured Origin and CSRF proof. JSON only.",
+        "description": "Workspace-scoped command for deals.update on a deal the member may edit. From here on this version never changes, and the version that was with the customer becomes SUPERSEDED. Refused with 409 QUOTE_NOT_DRAFT, QUOTE_EMPTY (no lines) or QUOTE_ALREADY_ACCEPTED (an earlier version was accepted), and with 400 when validUntil has passed. Its PDF is made right after (pdf.status). Audited as quote.sent. Requires the configured Origin and CSRF proof. JSON only.",
         "security": [
           {
             "csrfCookie": [],
@@ -24705,6 +24705,405 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/links": {
+      "post": {
+        "tags": [
+          "sales-operations"
+        ],
+        "operationId": "createQuoteLink",
+        "summary": "Create a view-only link to a quote",
+        "description": "Workspace-scoped command for deals.update on a deal the member may edit. For a quote that is SENT, ACCEPTED or DECLINED; any other state returns 409 QUOTE_NOT_SHAREABLE. The address with its secret is in this answer only: the server keeps a hash. expiresOn is the last day the link works, in the workspace time zone, today at the earliest and 30 days after validUntil at the latest, which is also the default; 409 LINK_PERIOD_OVER once that day has passed. At most 5 working links per quote (409 LINK_LIMIT). Not idempotent. Audited as quote-link.created. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/QuoteId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateQuoteLinkInput"
+              },
+              "example": {
+                "expiresOn": "2027-02-07"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The link and, once, its address.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedQuoteLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/links/{linkId}": {
+      "delete": {
+        "tags": [
+          "sales-operations"
+        ],
+        "operationId": "revokeQuoteLink",
+        "summary": "Stop a link to a quote",
+        "description": "Workspace-scoped command for deals.update on a deal the member may edit, also when the deal is archived. The link answers like an unknown one at once. Revoking it again changes nothing. Audited as quote-link.revoked. Requires the configured Origin and CSRF proof; no body.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/QuoteId"
+          },
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/quote-documents": {
+      "get": {
+        "tags": [
+          "sales-operations"
+        ],
+        "operationId": "listQuoteDocuments",
+        "summary": "List the quote PDFs of a contact's, company's or deal's deals",
+        "description": "Workspace-scoped read for deals.read: the PDFs an email can carry. The latest 50 that are ready, of quotes that are SENT or ACCEPTED on deals the member can see, latest sent first. Exactly one of dealId, contactId and companyId.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "dealId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "contactId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "companyId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The documents.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteDocumentListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/public/quotes/{token}": {
+      "get": {
+        "tags": [
+          "sales-operations"
+        ],
+        "operationId": "viewSharedQuote",
+        "summary": "What a shared quote's page shows",
+        "description": "Public, without a session or cookie, for whoever has the link. Only this quote, the names on it and whether its PDF is ready. An unknown, expired or revoked link is the same 404. Each answer counts as one view. A quote that ended or was replaced keeps its link, and status says so.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "The secret part of the link's address.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The quote as its customer sees it.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Robots-Tag": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "noindex, nofollow"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedQuoteResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/public/quotes/{token}/pdf": {
+      "get": {
+        "tags": [
+          "sales-operations"
+        ],
+        "operationId": "downloadSharedQuotePdf",
+        "summary": "Download a shared quote's PDF",
+        "description": "Public, without a session or cookie. The same 404 as viewSharedQuote, also until the PDF is ready. Not counted as a view.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "The secret part of the link's address.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF, always as a download.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Robots-Tag": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "noindex, nofollow"
+                  ]
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "nosniff"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
           },
           "429": {
             "$ref": "#/components/responses/ApiRateLimited"
@@ -26484,6 +26883,8 @@
           "decidedBy",
           "decisionNote",
           "versions",
+          "pdf",
+          "links",
           "createdBy",
           "updatedAt",
           "rowVersion"
@@ -26587,6 +26988,17 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/QuoteVersion"
+            }
+          },
+          "pdf": {
+            "$ref": "#/components/schemas/QuotePdf"
+          },
+          "links": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "The links that work now, latest first.",
+            "items": {
+              "$ref": "#/components/schemas/QuoteLink"
             }
           },
           "createdBy": {
@@ -41203,6 +41615,314 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/RenderedTemplate"
+          }
+        }
+      },
+      "QuotePdf": {
+        "type": "object",
+        "nullable": true,
+        "description": "The PDF of a sent version, null for a draft. PREPARING right after it was sent, DELAYED while the server tries again, READY with the file to download, UNAVAILABLE on a server that keeps no files.",
+        "required": [
+          "status",
+          "fileId",
+          "name",
+          "size"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "DELAYED",
+              "READY",
+              "UNAVAILABLE"
+            ]
+          },
+          "fileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "For downloadFile and copyFileToAttachment."
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          }
+        }
+      },
+      "QuoteLink": {
+        "type": "object",
+        "description": "A working link to a quote. Its address was shown when it was created.",
+        "required": [
+          "id",
+          "createdAt",
+          "createdBy",
+          "expiresAt",
+          "viewCount",
+          "lastViewedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/QuotePerson"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "It stops working then."
+          },
+          "viewCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How often the page was opened, by anyone or anything."
+          },
+          "lastViewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "CreateQuoteLinkInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expiresOn": {
+            "type": "string",
+            "format": "date",
+            "description": "The last day the link works. Default: 30 days after validUntil."
+          }
+        }
+      },
+      "CreatedQuoteLink": {
+        "type": "object",
+        "required": [
+          "link",
+          "url"
+        ],
+        "properties": {
+          "link": {
+            "$ref": "#/components/schemas/QuoteLink"
+          },
+          "url": {
+            "type": "string",
+            "description": "The address to send. It cannot be shown again."
+          }
+        }
+      },
+      "CreatedQuoteLinkResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CreatedQuoteLink"
+          }
+        }
+      },
+      "QuoteDocument": {
+        "type": "object",
+        "required": [
+          "quoteId",
+          "number",
+          "version",
+          "dealTitle",
+          "fileId",
+          "name",
+          "size"
+        ],
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "dealTitle": {
+            "type": "string"
+          },
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "QuoteDocumentListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/QuoteDocument"
+            }
+          }
+        }
+      },
+      "SharedQuoteLine": {
+        "type": "object",
+        "required": [
+          "name",
+          "sku",
+          "description",
+          "unit",
+          "quantity",
+          "unitPrice",
+          "discountPercent",
+          "lineTotal"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,8})\\.[0-9]{3}$"
+          },
+          "unitPrice": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})\\.[0-9]{2}$"
+          },
+          "discountPercent": {
+            "type": "string",
+            "pattern": "^(100|[1-9]?[0-9])\\.[0-9]{2}$"
+          },
+          "lineTotal": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})\\.[0-9]{2}$"
+          }
+        }
+      },
+      "SharedQuote": {
+        "type": "object",
+        "description": "Everything a link gives away (BR-SOP-008).",
+        "required": [
+          "workspaceName",
+          "currency",
+          "number",
+          "version",
+          "status",
+          "sentOn",
+          "validUntil",
+          "companyName",
+          "contactName",
+          "note",
+          "lines",
+          "subtotal",
+          "pdfReady"
+        ],
+        "properties": {
+          "workspaceName": {
+            "type": "string",
+            "description": "Who offers it."
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "number": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "ACCEPTED",
+              "DECLINED",
+              "EXPIRED",
+              "SUPERSEDED"
+            ]
+          },
+          "sentOn": {
+            "type": "string",
+            "format": "date",
+            "description": "In the workspace time zone."
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "companyName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The customer's company, from the deal."
+          },
+          "contactName": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/SharedQuoteLine"
+            }
+          },
+          "subtotal": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})\\.[0-9]{2}$"
+          },
+          "pdfReady": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SharedQuoteResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SharedQuote"
           }
         }
       },

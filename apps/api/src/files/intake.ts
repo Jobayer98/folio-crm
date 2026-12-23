@@ -64,13 +64,18 @@ export class FileIntake {
     return this.hasStore && this.scanner.available;
   }
 
+  /** Whether this server can keep files that Folio writes itself, which need no scanner. */
+  get keeps(): boolean {
+    return this.hasStore;
+  }
+
   /**
    * Checks and keeps `body`. `before` runs in the unit of work that reserves the space, for the caller's own checks.
    * Throws 400 `FILE_TYPE_NOT_ALLOWED` or `INVALID_INPUT`, 402 or 409 without room, 413 past the size limit and 503
    * `FILES_UNAVAILABLE`; then nothing is kept.
    */
   async store(file: NewFile, body: Readable, before: (tx: Transaction) => Promise<void> = async () => {}): Promise<StoredFile> {
-    if (!this.offered) throw apiError(503, "FILES_UNAVAILABLE", "Files can't be attached on this server.");
+    if (!(file.origin === "GENERATED" ? this.keeps : this.offered)) throw apiError(503, "FILES_UNAVAILABLE", "Files can't be attached on this server.");
     const name = cleanFileName(file.name);
     if (!name || Array.from(name).length > maxFileName) throw apiError(400, "INVALID_INPUT", "Check the file's name and try again.", { file: `The file needs a name of at most ${maxFileName} characters.` });
     const extension = fileExtension(name);

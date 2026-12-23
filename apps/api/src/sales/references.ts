@@ -166,6 +166,12 @@ export async function assertEditable(tx: Transaction, actor: ActorContext, dealI
 
 export const dealArchived = () => apiError(409, "DEAL_ARCHIVED", "This deal is archived. Restore it first.");
 
+/** The company of a deal, regardless of visibility: Sales operations names it on a quote for that very company. */
+export async function dealCompanyId(tx: Transaction, workspaceId: string, dealId: string): Promise<string | null> {
+  const [row] = await tx.select({ companyId: deals.companyId }).from(deals).where(and(eq(deals.workspaceId, workspaceId), eq(deals.id, dealId)));
+  return row?.companyId ?? null;
+}
+
 /** Who owns each of these deals now, for the system, which acts for nobody; the caller shows it to no one. */
 export async function dealOwners(tx: Transaction, workspaceId: string, dealIds: readonly string[]): Promise<Map<string, string | null>> {
   if (dealIds.length === 0) return new Map();

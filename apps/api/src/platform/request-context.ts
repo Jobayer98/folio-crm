@@ -23,6 +23,7 @@ const modules: Record<string, string> = {
 function moduleOf(path: string) {
   if (path.startsWith("/public/api/")) return "public-api";
   if (path.startsWith("/public/forms/")) return "acquisition";
+  if (path.startsWith("/public/quotes/")) return "sales-operations";
   const [, , , area, , part] = path.split("/");
   if (area === "auth") return "identity";
   if (area === "health") return "health";

@@ -4453,7 +4453,7 @@ export interface paths {
         };
         /**
          * Get a quote with its lines
-         * @description Workspace-scoped read for deals.read; the quote is visible with its deal. versions lists every version of the quote's number, oldest first. A quote that is missing or whose deal is out of sight returns 404. No query parameters.
+         * @description Workspace-scoped read for deals.read; the quote is visible with its deal. versions lists every version of the quote's number, oldest first. links are those that work now. A quote that is missing or whose deal is out of sight returns 404. No query parameters.
          */
         get: operations["getQuote"];
         put?: never;
@@ -4499,7 +4499,7 @@ export interface paths {
         put?: never;
         /**
          * Mark a quote as sent
-         * @description Workspace-scoped command for deals.update on a deal the member may edit. From here on this version never changes, and the version that was with the customer becomes SUPERSEDED. Refused with 409 QUOTE_NOT_DRAFT, QUOTE_EMPTY (no lines) or QUOTE_ALREADY_ACCEPTED (an earlier version was accepted), and with 400 when validUntil has passed. Audited as quote.sent. Requires the configured Origin and CSRF proof. JSON only.
+         * @description Workspace-scoped command for deals.update on a deal the member may edit. From here on this version never changes, and the version that was with the customer becomes SUPERSEDED. Refused with 409 QUOTE_NOT_DRAFT, QUOTE_EMPTY (no lines) or QUOTE_ALREADY_ACCEPTED (an earlier version was accepted), and with 400 when validUntil has passed. Its PDF is made right after (pdf.status). Audited as quote.sent. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["sendQuote"];
         delete?: never;
@@ -4562,6 +4562,106 @@ export interface paths {
          * @description Workspace-scoped command for deals.update on a deal the member may edit. Sent quotes only (409 QUOTE_NOT_SENT); past its last day a quote returns 409 QUOTE_EXPIRED. Audited as quote.declined. Requires the configured Origin and CSRF proof. JSON only.
          */
         post: operations["declineQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a view-only link to a quote
+         * @description Workspace-scoped command for deals.update on a deal the member may edit. For a quote that is SENT, ACCEPTED or DECLINED; any other state returns 409 QUOTE_NOT_SHAREABLE. The address with its secret is in this answer only: the server keeps a hash. expiresOn is the last day the link works, in the workspace time zone, today at the earliest and 30 days after validUntil at the latest, which is also the default; 409 LINK_PERIOD_OVER once that day has passed. At most 5 working links per quote (409 LINK_LIMIT). Not idempotent. Audited as quote-link.created. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["createQuoteLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop a link to a quote
+         * @description Workspace-scoped command for deals.update on a deal the member may edit, also when the deal is archived. The link answers like an unknown one at once. Revoking it again changes nothing. Audited as quote-link.revoked. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["revokeQuoteLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/quote-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the quote PDFs of a contact's, company's or deal's deals
+         * @description Workspace-scoped read for deals.read: the PDFs an email can carry. The latest 50 that are ready, of quotes that are SENT or ACCEPTED on deals the member can see, latest sent first. Exactly one of dealId, contactId and companyId.
+         */
+        get: operations["listQuoteDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/quotes/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a shared quote's page shows
+         * @description Public, without a session or cookie, for whoever has the link. Only this quote, the names on it and whether its PDF is ready. An unknown, expired or revoked link is the same 404. Each answer counts as one view. A quote that ended or was replaced keeps its link, and status says so.
+         */
+        get: operations["viewSharedQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/quotes/{token}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a shared quote's PDF
+         * @description Public, without a session or cookie. The same 404 as viewSharedQuote, also until the PDF is ready. Not counted as a view.
+         */
+        get: operations["downloadSharedQuotePdf"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4995,6 +5095,9 @@ export interface components {
             /** @description What the member noted with the answer. */
             decisionNote: string | null;
             versions: components["schemas"]["QuoteVersion"][];
+            pdf: components["schemas"]["QuotePdf"];
+            /** @description The links that work now, latest first. */
+            links: components["schemas"]["QuoteLink"][];
             createdBy: components["schemas"]["QuotePerson"];
             /** Format: date-time */
             updatedAt: string;
@@ -8971,6 +9074,101 @@ export interface components {
         };
         RenderedTemplateResponse: {
             data: components["schemas"]["RenderedTemplate"];
+        };
+        /** @description The PDF of a sent version, null for a draft. PREPARING right after it was sent, DELAYED while the server tries again, READY with the file to download, UNAVAILABLE on a server that keeps no files. */
+        QuotePdf: {
+            /** @enum {string} */
+            status: "PREPARING" | "DELAYED" | "READY" | "UNAVAILABLE";
+            /**
+             * Format: uuid
+             * @description For downloadFile and copyFileToAttachment.
+             */
+            fileId: string | null;
+            name: string | null;
+            size: number | null;
+        } | null;
+        /** @description A working link to a quote. Its address was shown when it was created. */
+        QuoteLink: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: components["schemas"]["QuotePerson"];
+            /**
+             * Format: date-time
+             * @description It stops working then.
+             */
+            expiresAt: string;
+            /** @description How often the page was opened, by anyone or anything. */
+            viewCount: number;
+            /** Format: date-time */
+            lastViewedAt: string | null;
+        };
+        CreateQuoteLinkInput: {
+            /**
+             * Format: date
+             * @description The last day the link works. Default: 30 days after validUntil.
+             */
+            expiresOn?: string;
+        };
+        CreatedQuoteLink: {
+            link: components["schemas"]["QuoteLink"];
+            /** @description The address to send. It cannot be shown again. */
+            url: string;
+        };
+        CreatedQuoteLinkResponse: {
+            data: components["schemas"]["CreatedQuoteLink"];
+        };
+        QuoteDocument: {
+            /** Format: uuid */
+            quoteId: string;
+            number: string;
+            version: number;
+            dealTitle: string;
+            /** Format: uuid */
+            fileId: string;
+            name: string;
+            size: number;
+        };
+        QuoteDocumentListResponse: {
+            data: components["schemas"]["QuoteDocument"][];
+        };
+        SharedQuoteLine: {
+            name: string;
+            sku: string | null;
+            description: string | null;
+            unit: string | null;
+            quantity: string;
+            unitPrice: string;
+            discountPercent: string;
+            lineTotal: string;
+        };
+        /** @description Everything a link gives away (BR-SOP-008). */
+        SharedQuote: {
+            /** @description Who offers it. */
+            workspaceName: string;
+            currency: string;
+            number: string;
+            version: number;
+            /** @enum {string} */
+            status: "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
+            /**
+             * Format: date
+             * @description In the workspace time zone.
+             */
+            sentOn: string;
+            /** Format: date */
+            validUntil: string;
+            /** @description The customer's company, from the deal. */
+            companyName: string | null;
+            contactName: string | null;
+            note: string | null;
+            lines: components["schemas"]["SharedQuoteLine"][];
+            subtotal: string;
+            pdfReady: boolean;
+        };
+        SharedQuoteResponse: {
+            data: components["schemas"]["SharedQuote"];
         };
         SalesTarget: {
             /** Format: uuid */
@@ -21291,6 +21489,183 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createQuoteLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quoteId: components["parameters"]["QuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expiresOn": "2027-02-07"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateQuoteLinkInput"];
+            };
+        };
+        responses: {
+            /** @description The link and, once, its address. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedQuoteLinkResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    revokeQuoteLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quoteId: components["parameters"]["QuoteId"];
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listQuoteDocuments: {
+        parameters: {
+            query?: {
+                dealId?: string;
+                contactId?: string;
+                companyId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteDocumentListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    viewSharedQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret part of the link's address. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quote as its customer sees it. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedQuoteResponse"];
+                };
+            };
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    downloadSharedQuotePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret part of the link's address. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, always as a download. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
