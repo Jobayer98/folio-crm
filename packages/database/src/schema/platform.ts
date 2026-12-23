@@ -136,7 +136,10 @@ export const inboundDeliveries = pgTable(
     attempts: smallint("attempts").notNull().default(0),
   },
   (t) => [
-    uniqueIndex("inbound_deliveries_resolved_key").on(t.workspaceId, t.source, t.externalId).where(sql`${t.workspaceId} is not null`),
+    // Two connections of one workspace may well be sent the same ID. A source without targets has the zero ID here.
+    uniqueIndex("inbound_deliveries_resolved_key")
+      .on(t.workspaceId, t.source, sql`(coalesce(${t.targetId}, '00000000-0000-0000-0000-000000000000'::uuid))`, t.externalId)
+      .where(sql`${t.workspaceId} is not null`),
     uniqueIndex("inbound_deliveries_unresolved_key").on(t.source, t.externalId).where(sql`${t.workspaceId} is null`),
     index("inbound_deliveries_status").on(t.status, t.receivedAt),
     index("inbound_deliveries_payload_expiry").on(t.payloadExpiresAt).where(sql`${t.payload} is not null`),

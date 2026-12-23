@@ -1,0 +1,2 @@
+DROP INDEX "inbound_deliveries_resolved_key";--> statement-breakpoint
+CREATE UNIQUE INDEX "inbound_deliveries_resolved_key" ON "inbound_deliveries" USING btree ("workspace_id","source",(coalesce("target_id", '00000000-0000-0000-0000-000000000000'::uuid)),"external_id") WHERE "inbound_deliveries"."workspace_id" is not null;
