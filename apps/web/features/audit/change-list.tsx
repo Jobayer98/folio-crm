@@ -97,7 +97,7 @@ function Value({ field, value, names }: { field: string; value: unknown; names: 
     return JSON.stringify(value);
   }
   const text = String(value);
-  if (field.toLowerCase().endsWith("amount")) return formatMoney(text, names.currency);
+  if (field.toLowerCase().endsWith("amount") || field === "unitPrice") return formatMoney(text, names.currency);
   if (field === "probability") return `${text}%`;
   if (isRecordId(text)) {
     const kind = kinds[field];

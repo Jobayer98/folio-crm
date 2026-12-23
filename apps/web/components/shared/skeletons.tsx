@@ -283,6 +283,9 @@ export function TableSkeleton({ columns, actions, rows = 6 }: TableShape & { row
 
 export type ListShape = {
   title: string;
+  description?: string;
+  /** A list without the filter builder. */
+  plain?: boolean;
   /** Filter chips above the toolbar. */
   chips?: readonly string[];
   search: string;
@@ -292,7 +295,7 @@ export type ListShape = {
 };
 
 /** A list's filters, as they look before anything is chosen. */
-export function ListToolbarSkeleton({ shape }: { shape: Pick<ListShape, "chips" | "search" | "filters"> }) {
+export function ListToolbarSkeleton({ shape }: { shape: Pick<ListShape, "chips" | "search" | "filters" | "plain"> }) {
   return (
     <div aria-hidden="true" className="grid gap-3">
       {shape.chips && (
@@ -312,10 +315,12 @@ export function ListToolbarSkeleton({ shape }: { shape: Pick<ListShape, "chips" 
         {shape.filters.map((filter) => (
           <ControlSkeleton key={filter} kind="select" text={filter} className="w-full md:w-48" />
         ))}
-        <span className="inline-flex h-(--control-height) items-center gap-2 rounded-control border border-dashed border-border bg-surface px-4 text-sm font-medium text-ink">
-          <Plus className="size-4" />
-          Add filter
-        </span>
+        {!shape.plain && (
+          <span className="inline-flex h-(--control-height) items-center gap-2 rounded-control border border-dashed border-border bg-surface px-4 text-sm font-medium text-ink">
+            <Plus className="size-4" />
+            Add filter
+          </span>
+        )}
         <SegmentsSkeleton labels={["Active", "Archived", "All"]} />
       </div>
     </div>

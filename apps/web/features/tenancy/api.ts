@@ -57,6 +57,7 @@ const messages: Record<string, string> = {
   INVITATION_NOT_PENDING: "This invitation was already accepted or revoked. The list has been refreshed.",
   INVITATION_INVALID: "This invitation is no longer valid. Ask for a new one.",
   INVITATION_EMAIL_MISMATCH: "This invitation is for another email address. Sign in with that address.",
+  SKU_EXISTS: "Another product, perhaps an archived one, already has this SKU.",
   DUPLICATE_NAME: "Another team already has this name.",
   NOT_MANAGER_ROLE: "Only members with the Manager role can manage a team.",
   INACTIVE_MEMBER: "Only active members can join a team.",

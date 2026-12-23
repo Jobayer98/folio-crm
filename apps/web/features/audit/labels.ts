@@ -112,6 +112,10 @@ export const actionLabel: Record<string, string> = {
   "pipeline.created": "Created a pipeline",
   "pipeline.restored": "Restored a pipeline",
   "pipeline.updated": "Renamed a pipeline",
+  "product.archived": "Archived a product",
+  "product.created": "Added a product",
+  "product.restored": "Restored a product",
+  "product.updated": "Changed a product",
   "reassignment.cancelled": "Cancelled a bulk reassignment",
   "reassignment.completed": "Finished a bulk reassignment",
   "reassignment.failed": "A bulk reassignment stopped",
@@ -181,6 +185,7 @@ export const entityLabel: Record<string, string> = {
   membership: "Member",
   "option-set": "Pick list",
   pipeline: "Pipeline",
+  product: "Product",
   reassignment: "Bulk reassignment",
   "record-share": "Share",
   reminder: "Reminder",
@@ -219,6 +224,8 @@ const fieldLabel: Record<string, string> = {
   managerFlagsCleared: "No longer manager of",
   assignmentStrategy: "New conversations",
   teamId: "Team",
+  sku: "SKU",
+  unitPrice: "Price",
   channels: "Mailboxes",
 };
 

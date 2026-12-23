@@ -56,7 +56,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     for (const [group, links] of [
       ["Workspace", ["Home", "Inbox", "Dashboard", "My tasks"]],
       ["Customers", ["Companies", "Contacts"]],
-      ["Sales", ["Leads", "Deals", "Reports"]],
+      ["Sales", ["Leads", "Deals", "Products", "Reports"]],
       ["Administration", ["Settings"]],
     ]) {
       const list = nav.getByRole("list", { name: group });

@@ -19,18 +19,19 @@ export function PageSkeleton({ children, className }: { children: ReactNode; cla
 }
 
 /** A list page: its real title, then its filters and table as they will appear. */
-export function ListPageSkeleton({ title, chips, search, filters, table }: ListShape) {
+export function ListPageSkeleton({ title, description, chips, search, filters, plain, table }: ListShape) {
   return (
     <PageSkeleton>
       <PageHeader
         title={title}
+        description={description}
         actions={
           <div aria-hidden="true">
             <ButtonSkeleton primary className="w-fit min-w-32" />
           </div>
         }
       />
-      <ListToolbarSkeleton shape={{ chips, search, filters }} />
+      <ListToolbarSkeleton shape={{ chips, search, filters, plain }} />
       <TableSkeleton {...table} />
     </PageSkeleton>
   );

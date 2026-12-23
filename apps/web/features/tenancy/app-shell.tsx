@@ -14,6 +14,7 @@ import {
   Mail,
   Mails,
   Menu,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -97,6 +98,7 @@ const navigation: readonly NavGroup[] = [
     items: [
       { href: "/leads", label: "Leads", icon: Inbox, permission: "leads.read", record: "Lead" },
       { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", record: "Deal" },
+      { href: "/products", label: "Products", icon: Package, permission: "workspace.settings.read" },
       { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read"] },
     ],
   },
