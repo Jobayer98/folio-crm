@@ -1,0 +1,73 @@
+# Provider: Stripe (Folio's own subscriptions)
+
+Status: Accepted 2026-12-23 (D194, under D84 and D192). Built in M24-C02.
+Purpose: what Stripe officially says about subscriptions, and how Folio's billing uses it.
+Depends on: [Billing](../../modules/billing/specification.md) (BR-BIL-001, 003, 007, 008), [Platform](../../modules/platform/specification.md) (safe HTTP client, inbound ledger).
+
+## In plain terms
+
+The Owner chooses a plan in Folio and pays on Stripe's page. Changing the plan, seats or card, and cancelling, happen on Stripe's page too. Stripe then tells Folio that something changed, and Folio asks Stripe what is true now. Folio never sees a card.
+
+## Try it in test mode
+
+1. Create a Stripe account and stay in test mode (a sandbox). No company registration is needed for this.
+2. In Stripe, create one product per plan with one monthly price **per seat**. For the samples the price can be 0.
+3. Copy `packages/database/billing-plans.sample.json` outside the repository and add `"providerPriceId": "price_…"` to each plan. Set `BILLING_PLANS_FILE` to that file and run `pnpm billing:plans`.
+4. In the settings of the customer portal, allow: change the card, see invoices, cancel at the period's end, change plan and quantity. List the products, and set each one's highest quantity to the plan's seats.
+5. Run `stripe listen --forward-to http://127.0.0.1:3001/hooks/billing` (Stripe's command-line tool). It prints a `whsec_…` secret.
+6. In `.env`: `BILLING_ENABLED=true`, `STRIPE_SECRET_KEY=sk_test_…`, `STRIPE_WEBHOOK_SECRET=whsec_…`. Restart the API and the worker.
+7. Start a checkout (`createCheckout`; the page comes with M24-C03) and pay with Stripe's test card 4242 4242 4242 4242. Within about 20 seconds the workspace is `ACTIVE`.
+
+On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billing` with the events of part 2 instead of step 5.
+
+**A test key on a public server lets anyone "pay" with a test card.** Use one there only while testing.
+
+## Part 1: Verification note
+
+| | |
+|---|---|
+| Provider | Stripe Billing, API version `2026-12-16.endive` |
+| Verified on | 2026-12-23 |
+| Reviewer | Claude (M24-C02), for the owner's review |
+| Official sources | [versions](https://docs.stripe.com/api/versioning), [webhooks](https://docs.stripe.com/webhooks), [checkout sessions](https://docs.stripe.com/api/checkout/sessions/create), [portal configuration](https://docs.stripe.com/api/customer_portal/configurations/create), [portal sessions](https://docs.stripe.com/api/customer_portal/sessions/create), [subscriptions](https://docs.stripe.com/api/subscriptions/object), [subscription states](https://docs.stripe.com/billing/subscriptions/overview), [invoices](https://docs.stripe.com/api/invoices/object), [deleting customers](https://docs.stripe.com/api/customers/delete), [idempotency](https://docs.stripe.com/api/idempotent_requests), [keys](https://docs.stripe.com/keys) |
+
+| Section | What the official pages say |
+|---|---|
+| Version | The `Stripe-Version` header fixes the shape of an answer. Webhook events use the version of their endpoint |
+| Webhook signature | `Stripe-Signature: t=…,v1=…`; HMAC-SHA256 over `<t>.<raw body>` with the endpoint's secret. Several `v1` while a secret is replaced; `v0` is to be ignored. Stripe's libraries allow 5 minutes |
+| Webhook delivery | Any order, sometimes twice. Retried for up to three days in live mode, three times over a few hours in test mode, until a 2xx answer |
+| Subscription | `status`: `incomplete`, `incomplete_expired`, `trialing`, `active`, `past_due`, `unpaid`, `paused`, `canceled`. The end of the period is on the item, `items.data[].current_period_end` |
+| Cancellation | `cancel_at_period_end` or a date in `cancel_at`; `ended_at` once it is over |
+| Checkout | An open session can be expired; without that it lasts 24 hours. Stripe asks for an email address when the customer has none |
+| Customer | Deleting one ends its subscriptions at once and cannot be undone |
+| Idempotency | `Idempotency-Key` on POST, kept at least 24 hours |
+
+**Open issues** (to check with a real test account before release):
+
+1. Which of the two cancellation fields the portal sets. The pages do not say; Folio reads both.
+2. How Stripe answers when a customer that is already deleted is deleted again. Folio treats "not found" as done.
+3. Tax: Folio sends no tax setting (`[OPEN]`, Billing §N).
+
+**Expiry.** Re-verify before any adapter change and by 2027-12-23 at the latest.
+
+## Part 2: Adapter design
+
+| Field | Value |
+|---|---|
+| `allowedHosts` | `api.stripe.com`. Plain HTTP requests through the safe client; no Stripe library |
+| Server settings | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, both or neither. Optional: `STRIPE_PORTAL_CONFIGURATION`, else the account's default portal |
+| Rights of a restricted key | Write: customers, checkout sessions, customer portal. Read: subscriptions, invoices |
+| Webhook events | `checkout.session.completed`, `customer.deleted`, `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `invoice.payment_failed`. Others are acknowledged and dropped |
+
+| Stripe says | Folio's state |
+|---|---|
+| `active`, `trialing` | `ACTIVE`, or `CANCELING` when an end is set |
+| `past_due`, `unpaid`, `paused` | `PAST_DUE` with Folio's own grace period, then `LOCKED` |
+| `canceled`, or no such customer | `LOCKED` when it was `ACTIVE` or `CANCELING`. During a grace period, that period still runs |
+| `incomplete`, `incomplete_expired` | Nothing: the first payment never came |
+
+- **What is kept.** The customer ID, the subscription ID, and the ID and type of each event. The names and addresses in an event are not stored.
+- **Lost events.** Every hour the worker asks about subscriptions whose period ended without news, and about overdue payments.
+- **Price unknown to Folio.** The workspace keeps its plan and an error is logged. This happens when someone changes a price in Stripe without the plan file.
+- **Moving to live mode.** Customers from test mode are unknown there: their workspaces lock at the next check and can pay again.
+- **Erasure.** The customer is deleted at Stripe first, so nobody is charged for a workspace that is gone. If Stripe does not answer, the erasure goes on and the log names the customer to delete by hand.

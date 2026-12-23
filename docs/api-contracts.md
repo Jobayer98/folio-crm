@@ -62,7 +62,7 @@ Every planned operation is fixed in its module specification's section G, with o
 | 404 | Missing, or not visible to you (hidden records look missing) |
 | 409 | Stale version, duplicate, idempotency conflict, or a change the record's current state does not allow |
 | 429 | Rate limited (with `Retry-After`) |
-| 503 | A dependency is unavailable |
+| 503 | A dependency is unavailable, such as the database or the payment provider (`PAYMENT_PROVIDER_UNAVAILABLE`) |
 
 **Sessions.** Same-origin HttpOnly cookies, `Secure` in production, `SameSite=Lax`. Access token 15 minutes; refresh token 30 days absolute, rotating, opaque and stored hashed. Unsafe requests need a CSRF token and a matching `Origin`; plain HTTP is allowed only locally. The client serializes refresh. A replayed refresh token revokes its whole session family. No tokens in localStorage. Token lifetimes: verification 24 h, reset 30 min, invitation 7 days.
 

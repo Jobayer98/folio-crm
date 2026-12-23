@@ -5250,3 +5250,38 @@ Manual test: set `ERASURE_DB_PASSWORD`, run `erasure-role.sql` ([README](../READ
 Not verified: the staging rehearsal script and `deploy.sh` after their change (syntax only); backups encrypted with age; the full suite in one run.
 
 The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
+
+### 2026-12-23 · M24-C02, payment through Stripe in test mode (D194)
+
+Baseline: 1b8035c. Criteria: AC-BIL-003 to 006 and 011 (TC-BIL-002, TC-BIL-004); the API half of AC-BIL-012. Migration: 0073 adds `billing_events` and three nullable columns. Nothing is dropped.
+
+What changed:
+- Billing: five operations, the webhook `/hooks/billing`, the Stripe adapter, and two worker jobs that ask Stripe what is true.
+- Tenancy: the permissions `billing.read` (Owner, Admin) and `billing.manage` (Owner).
+- Plan file: `providerPriceId`.
+- Release stack: billing and Stripe settings, and the command `plans`. The image now holds the sample plan file.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `billing-provider` (new, 24 cases) and `billing-rules`, on the final build | 32/32 |
+| `billing`, `billing-lock`, `billing-browser`, `tenancy-permissions`, `teams-invitations`, `inbound`, `erasure-runner`, `health` | pass |
+| Workspace tests, database tests | 15/15, 6/6 |
+| `pnpm build`, `typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check` | pass |
+| `pnpm api:diff 1b8035c` | additions only, nothing breaking |
+| The adapter against `stripe-mock` 0.208.0, Stripe's own request checker | seven requests accepted; a wrong one was refused. Reading a customer was added afterwards and not run there |
+| Server image built; the sample plan file is in it | pass |
+
+Found and fixed during review: a customer deleted at Stripe would have blocked every later checkout; the image had no sample plan file; one test depended on the speed of the machine.
+
+Tested edges: eleven forged or damaged webhooks and one too large; the same event three times; late events; an answer overtaken by another change; two checkouts at once; paid but not reported; a price no plan has; a plan no longer offered; more seats than the plan; Stripe down, slow, refusing or with a wrong key; one workspace's failure beside another's news; a lost event; paying while locked; erasure while Stripe is down.
+
+Security: `billing.manage` is checked again inside the unit of work. The state never comes from an event, only from Stripe's answer. Events are stored without names or addresses. Keys appear in no error or log. A live key is refused outside production and with sample plans. Pages Folio sends people to must be https. No workspace reads another's events.
+
+Known gaps: no page yet, so checkout is started through the API (M24-C03). In a server with a **test** key, anyone can "pay" with Stripe's test card.
+
+Manual test: follow [Try it in test mode](integrations/providers/stripe.md#try-it-in-test-mode). Expected: about 20 seconds after paying, `getBilling` says `ACTIVE`; after cancelling in the portal it says `CANCELING`.
+
+Not verified: a real Stripe account, its portal and its webhooks (needs the owner's test keys); the release stack running with billing on (settings checked with `docker compose config` only); Swagger UI by hand; the full suite in one run.
+
+The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.

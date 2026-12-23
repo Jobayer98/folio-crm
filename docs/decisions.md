@@ -3254,3 +3254,23 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **Still open.** The waiting period (W10; 30 days until decided) and an off-site place for backups (D08).
 
 **Status.** Accepted.
+
+## D194 · Payment through Stripe as built · 2026-12-23
+
+**Context.** M24-C02 builds BR-BIL-007 and 008 in Stripe's test mode. Facts about Stripe are in the [provider note](integrations/providers/stripe.md).
+
+**Choice** (agent, under D84 and D192).
+1. **An event only says "look again".** Folio reads the subscription from Stripe and works out the changes from that. Lost, repeated and late events need no rules of their own.
+2. **An answer that was overtaken is dropped** (the subscription's version moved meanwhile) and asked for again.
+3. **The worker asks within 15 seconds** of an event, and every hour about periods that ended without one.
+4. **Stripe's keys are server settings, not vault entries.** Changes BR-BIL-008: the vault seals secrets of one workspace.
+5. **The webhook is `/hooks/billing`**, not `/webhooks/billing`: the proxy already limits `/hooks/*`. It answers 400 for a bad signature (AC-BIL-005), where other public endpoints answer 404, because its address is no secret.
+6. **No Stripe library.** Eight requests through the safe HTTP client do not need one.
+7. **Real money needs three things**: a live key, which only production accepts; plans that are not samples; and both keys. Otherwise the server does not start or the plan cannot be bought.
+8. **One subscription at a time.** A checkout closes open ones first and is refused while a subscription runs; changes go through the portal.
+9. **Erasure deletes the customer at Stripe**, which ends the subscription at once.
+10. **Plans get `providerPriceId`** in the plan file.
+
+**Still open.** A run against a real test account; prices, tax and country of registration before live mode.
+
+**Status.** Accepted.

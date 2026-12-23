@@ -1,6 +1,6 @@
 # MOD-BIL Billing: specification
 
-Status: Proposed 2026-12-21 (D140, expansion batch D138). Accepted 2026-12-21 (D150). Gaps closed 2026-12-23 (D190). M24-C01 built 2026-12-23 (D191).
+Status: Proposed 2026-12-21 (D140, expansion batch D138). Accepted 2026-12-21 (D150). Gaps closed 2026-12-23 (D190). M24-C01 (D191) and M24-C02 (D194) built 2026-12-23.
 Purpose: charge each workspace for Folio and enforce what its plan includes.
 Depends on: [Tenancy](../tenancy/specification.md), [Integrations](../integrations/specification.md), [Platform](../platform/specification.md) (B2, B5, B7), decisions D138, D140.
 Authoritative for (once accepted): `REQ-BIL-*`, `BR-BIL-*`, plans, entitlements, subscription states.
@@ -43,13 +43,13 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 | BR-BIL-004 | **Locked** means read-only: reads and exports work; every write returns 402 `WORKSPACE_LOCKED`, except billing actions, sign-out, erasure, actions that only take access away (revoke an API key, disconnect a connection or mailbox, withdraw an invitation, end a share, deactivate a member; D192), and requests that only look something up (searches, reports, previews and tests; D191). The lock holds from the moment the date passes, not from the next job run. Public endpoints (forms, booking, sites) stop accepting submissions and answer 404, so that a visitor does not learn why. Background work of the workspace (automation, email sync and sending, imports) pauses at its next safe point and continues after payment; missed schedule days follow BR-AUT-003 |
 | BR-BIL-005 | **Seats** = active memberships. The limit is the smaller of the plan's `seats` and the seats of the subscription. Inviting, accepting an invitation and reactivating a member past `seats` return 402 `SEAT_LIMIT`; the check locks the subscription row, so two people cannot take the last seat; adding seats goes through the portal. Removing a member frees a seat at once |
 | BR-BIL-006 | **Meters** count per calendar month in UTC. A metered action reserves its quantity in the same unit of work and fails with 402 `PLAN_LIMIT` when the meter would pass the limit |
-| BR-BIL-007 | **Webhooks** arrive through the inbound ledger (B7), are verified with the provider's signature, and are applied idempotently by provider event ID; out-of-order events are resolved by re-reading the subscription from the provider |
-| BR-BIL-008 | **Provider** is Stripe (owner, D192): Stripe Billing with hosted Checkout and Customer Portal. The secret key lives in the vault (B5). Folio stores only the provider's customer and subscription IDs |
+| BR-BIL-007 | **Webhooks** arrive through the inbound ledger (B7), are verified with the provider's signature, and are applied idempotently by provider event ID; the state always comes from re-reading the subscription from the provider, never from the event, so order does not matter. An event is kept without its content |
+| BR-BIL-008 | **Provider** is Stripe (owner, D192): Stripe Billing with hosted Checkout and Customer Portal. The keys are server settings, like those of the other providers' apps: the vault (B5) seals secrets of a workspace, and these belong to none (D194). Folio stores only the provider's customer and subscription IDs. Details: [Stripe note](../../integrations/providers/stripe.md) |
 | BR-BIL-009 | **Permissions**: `billing.read` (Owner, Admin), `billing.manage` (Owner only, not delegable) |
 | BR-BIL-010 | **Notices**: Owners get an email and see a banner in the app (from the billing state) 7 days before trial end, on payment failure and 3 days before lock |
 | BR-BIL-011 | **Smaller plan.** Usage above the new limits is kept and keeps working: members, rules and keys stay. Adding or activating more returns 402 until usage is below the limit. A shorter run history applies 30 days after the change, so nothing is deleted at once |
 | BR-BIL-012 | **Workspaces from before billing** get a trial of full length on the default plan, starting when billing is switched on |
-| BR-BIL-013 | **Switch.** Billing is off by default (`BILLING_ENABLED`). While it is off, nothing is limited by a plan or locked. It must not be switched on for customers before they can pay (M24-C02) |
+| BR-BIL-013 | **Switch.** Billing is off by default (`BILLING_ENABLED`). While it is off, nothing is limited by a plan or locked. In production it does not start without the provider's keys, and a live key does not start with sample plans |
 
 **Sample plans** (not real offers; every value is `[OPEN]`):
 
@@ -71,10 +71,10 @@ All tenant tables carry `workspace_id`, composite keys and RLS.
 
 | Table | Columns (main) | Notes |
 |---|---|---|
-| `billing_plans` | `code`, `name`, `interval`, `price_minor`, `currency`, `entitlements` jsonb, `is_default`, `sample`, `active`; from M24-C02 `provider_price_id` | Global, no RLS, read-only to the app |
-| `subscriptions` | `workspace_id`, `plan_code`, `state`, `seats`, `trial_ends_at`, `period_ends_at`, `grace_ends_at`, `previous_plan_code`, `plan_changed_at`, `version`; from M24-C02 `provider_customer_id`, `provider_subscription_id` | One per workspace |
+| `billing_plans` | `code`, `name`, `interval`, `price_minor`, `currency`, `entitlements` jsonb, `is_default`, `sample`, `active`, `provider_price_id` | Global, no RLS, read-only to the app |
+| `subscriptions` | `workspace_id`, `plan_code`, `state`, `seats`, `trial_ends_at`, `period_ends_at`, `grace_ends_at`, `previous_plan_code`, `plan_changed_at`, `version`, `provider_customer_id`, `provider_subscription_id` | One per workspace |
 | `usage_meters` | `workspace_id`, `key`, `period` (YYYY-MM), `used` | Unique `(workspace_id, key, period)`; updated with row lock |
-| `billing_events` | `provider_event_id` unique, `workspace_id`, `type`, `applied_at` | Idempotency of webhooks; from M24-C02 |
+| `billing_events` | `provider_event_id` unique, `workspace_id`, `type`, `received_at`, `applied_at` | Idempotency of webhooks. Without `applied_at` it still waits for the provider's answer |
 
 ## G. API
 
@@ -85,9 +85,11 @@ All tenant tables carry `workspace_id`, composite keys and RLS.
 | `createCheckout` | POST `/{workspaceId}/billing/checkout` | `billing.manage` | `{planCode, seats}` → provider URL |
 | `createPortalSession` | POST `/{workspaceId}/billing/portal` | `billing.manage` | Provider URL |
 | `listBillingInvoices` | GET `/{workspaceId}/billing/invoices` | `billing.read` | Provider invoices (number, date, amount, status, PDF link) |
-| `receiveBillingWebhook` | POST `/webhooks/billing` | Provider signature | 200 after the ledger write |
+| `receiveBillingWebhook` | POST `/hooks/billing` (outside the API contract, like every webhook) | Provider signature | 200 after the ledger write |
 
-Errors added to the catalogue: 402 `WORKSPACE_LOCKED`, `SEAT_LIMIT`, `PLAN_LIMIT`. The 409 `LIMIT_REACHED` of other modules is a fixed limit that no plan changes.
+`listBillingInvoices` gives the latest 24; older ones are in the portal. Checkout closes an unfinished earlier checkout and is refused while a subscription runs.
+
+Errors added to the catalogue: 402 `WORKSPACE_LOCKED`, `SEAT_LIMIT`, `PLAN_LIMIT`; 409 `BILLING_OFF`, `PLAN_NOT_AVAILABLE`, `SUBSCRIPTION_EXISTS`, `NO_SUBSCRIPTION`; 503 `PAYMENT_PROVIDER_UNAVAILABLE`. The 409 `LIMIT_REACHED` of other modules is a fixed limit that no plan changes.
 
 ## H. Cross-module contracts
 
@@ -99,7 +101,7 @@ Errors added to the catalogue: 402 `WORKSPACE_LOCKED`, `SEAT_LIMIT`, `PLAN_LIMIT
 | Used | Purpose |
 |---|---|
 | TEN `onWorkspaceCreated` (trial start), active member count | |
-| PLT B5 vault, B7 inbound ledger, B4 safe HTTP, mail | Built in M12 and the MVP |
+| PLT B7 inbound ledger, B4 safe HTTP, mail | Built in M12 and the MVP |
 
 Events: none emitted. The lock is read as current state.
 
@@ -140,4 +142,4 @@ Mockup: [settings-billing.html](../../../design/mockups/settings-billing.html). 
 
 ## N. Readiness
 
-**M24-C01 is built** with sample plans (D191). `[OPEN]`: plans, prices and limits; trial and grace length; tax handling (all before real charging); the country the business is registered in, which decides whether Stripe offers it an account (before real charging); whether to limit the number of records.
+**M24-C01 and M24-C02 are built** with sample plans and Stripe in test mode (D191, D194). Not yet tried with a real Stripe account. `[OPEN]`: plans, prices and limits; trial and grace length; tax handling (all before real charging); the country the business is registered in, which decides whether Stripe offers it an account (before real charging); whether to limit the number of records.
