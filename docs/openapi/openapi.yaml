@@ -58,6 +58,9 @@ tags:
   -
     name: "billing"
     description: "Billing: the workspace's plan, usage and invoices, and the way to the payment provider."
+  -
+    name: "sales-operations"
+    description: "Sales operations: the products and services a workspace sells."
 security: []
 paths:
   "/api/v1/health/live":
@@ -464,8 +467,26 @@ paths:
     $ref: "./modules/communication/paths.yaml#/messageTemplate"
   "/api/v1/workspaces/{workspaceId}/message-templates/{templateId}/render":
     $ref: "./modules/communication/paths.yaml#/messageTemplateRender"
+  "/api/v1/workspaces/{workspaceId}/products":
+    $ref: "./modules/sales-operations/paths.yaml#/products"
+  "/api/v1/workspaces/{workspaceId}/products/{productId}":
+    $ref: "./modules/sales-operations/paths.yaml#/product"
+  "/api/v1/workspaces/{workspaceId}/products/{productId}/restore":
+    $ref: "./modules/sales-operations/paths.yaml#/productRestore"
 components:
   schemas:
+    Product:
+      $ref: "./modules/sales-operations/schemas.yaml#/Product"
+    ProductResponse:
+      $ref: "./modules/sales-operations/schemas.yaml#/ProductResponse"
+    ProductListResponse:
+      $ref: "./modules/sales-operations/schemas.yaml#/ProductListResponse"
+    CreateProductInput:
+      $ref: "./modules/sales-operations/schemas.yaml#/CreateProductInput"
+    UpdateProductInput:
+      $ref: "./modules/sales-operations/schemas.yaml#/UpdateProductInput"
+    RestoreProductInput:
+      $ref: "./modules/sales-operations/schemas.yaml#/RestoreProductInput"
     BillingPlan:
       $ref: "./modules/billing/schemas.yaml#/BillingPlan"
     BillingPlanListResponse:

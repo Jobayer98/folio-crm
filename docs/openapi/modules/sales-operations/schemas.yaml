@@ -1,0 +1,67 @@
+Product:
+  type: object
+  description: A product or service the workspace sells (BR-SOP-001). Products are archived, never deleted.
+  required: [id, sku, name, description, unit, unitPrice, active, archivedAt, version, createdAt, updatedAt]
+  properties:
+    id: {type: string, format: uuid}
+    sku: {type: string, pattern: "^[A-Za-z0-9._-]{1,40}$", description: "Unique in the workspace in any letter case, archived products included."}
+    name: {type: string, minLength: 1, maxLength: 200}
+    description: {type: string, nullable: true, maxLength: 2000, description: "Plain text; line breaks are kept."}
+    unit: {type: string, minLength: 1, maxLength: 20, description: "What one of it is, such as hour or box."}
+    unitPrice: {type: string, pattern: "^(0|[1-9][0-9]{0,12})\\.[0-9]{2}$", description: "In the workspace currency, without tax; always 2 decimals."}
+    active: {type: boolean, description: "Offered in new quotes."}
+    archivedAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+ProductResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/Product"
+ProductListResponse:
+  type: object
+  required: [data, nextCursor, total]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "./schemas.yaml#/Product"
+    nextCursor:
+      type: string
+      nullable: true
+      description: Opaque; valid only with the same workspace, filters and sort. null on the last page.
+    total: {type: integer, minimum: 0, description: Products matching the filters.}
+CreateProductInput:
+  type: object
+  additionalProperties: false
+  required: [sku, name, unit, unitPrice]
+  description: Text is trimmed; an empty description is stored as null. active defaults to true.
+  properties:
+    sku: {type: string, pattern: "^[A-Za-z0-9._-]{1,40}$", description: "Unique in the workspace in any letter case, archived products included."}
+    name: {type: string, minLength: 1, maxLength: 200}
+    description: {type: string, nullable: true, maxLength: 2000, description: "Plain text; line breaks are kept."}
+    unit: {type: string, minLength: 1, maxLength: 20, description: "What one of it is, such as hour or box."}
+    unitPrice: {type: string, pattern: "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$", description: "A decimal string in the workspace currency, without tax; below 10000000000000."}
+    active: {type: boolean, description: "Offered in new quotes."}
+UpdateProductInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  description: expectedVersion and at least one change.
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    sku: {type: string, pattern: "^[A-Za-z0-9._-]{1,40}$", description: "Unique in the workspace in any letter case, archived products included."}
+    name: {type: string, minLength: 1, maxLength: 200}
+    description: {type: string, nullable: true, maxLength: 2000, description: "Plain text; line breaks are kept."}
+    unit: {type: string, minLength: 1, maxLength: 20, description: "What one of it is, such as hour or box."}
+    unitPrice: {type: string, pattern: "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$", description: "A decimal string in the workspace currency, without tax; below 10000000000000."}
+    active: {type: boolean, description: "Offered in new quotes."}
+RestoreProductInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}

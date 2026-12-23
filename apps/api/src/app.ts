@@ -14,6 +14,7 @@ import { TenancyModule } from "./tenancy/module.js";
 import { CustomersModule } from "./customers/module.js";
 import { LeadsModule } from "./leads/module.js";
 import { SalesModule } from "./sales/module.js";
+import { SalesOperationsModule } from "./sales-operations/module.js";
 import { EngagementModule } from "./engagement/module.js";
 import { AnalyticsModule } from "./analytics/module.js";
 import { AutomationModule } from "./automation/module.js";
@@ -27,7 +28,7 @@ import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, observeRequests } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule, SalesOperationsModule],
 })
 export class ApiModule {}
 
@@ -87,6 +88,7 @@ export function openapi(app: INestApplication) {
     .addTag("notifications", "Notifications: the caller's in-app notifications and which kinds they receive.")
     .addTag("automation", "Automation: rules that act on records when something happens, and what their runs did.")
     .addTag("billing", "Billing: the workspace's plan, usage and invoices, and the way to the payment provider.")
+    .addTag("sales-operations", "Sales operations: the products and services a workspace sells.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -116,14 +118,14 @@ export function openapi(app: INestApplication) {
     "ImportVersionInput", "CreateImportForm", "CreateExportInput", "ExportSort", "PreviewReassignmentInput", "CreateReassignmentInput", "ReassignmentVersionInput", "PreviewMergeInput", "MergeRecordsInput", "MergeVersions",
     "ConnectionVersionInput", "SaveScoringModelInput", "TestScoringModelInput", "ScoringRuleInput", "ScoringBand",
     "CreateAutomationRuleInput", "DryRunAutomationRuleInput", "SaveAutomationRuleInput", "AutomationRuleVersionInput",
-    "SaveRoutingRulesInput", "RoutingRuleInput", "TestRoutingInput", "CreateCheckoutInput",
+    "SaveRoutingRulesInput", "RoutingRuleInput", "TestRoutingInput", "CreateCheckoutInput", "CreateProductInput", "UpdateProductInput", "RestoreProductInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;
   }
   const update = document.components?.schemas?.UpdateWorkspaceInput;
   if (update && !("$ref" in update)) update.minProperties = 2;
-  for (const name of ["UpdateCompanyInput", "UpdateContactInput", "UpdateLeadInput", "UpdateStageInput", "UpdateDealInput", "UpdateActivityInput", "UpdateTaskInput", "UpdateSavedViewInput"]) {
+  for (const name of ["UpdateCompanyInput", "UpdateContactInput", "UpdateLeadInput", "UpdateStageInput", "UpdateDealInput", "UpdateActivityInput", "UpdateTaskInput", "UpdateSavedViewInput", "UpdateProductInput"]) {
     const recordUpdate = document.components?.schemas?.[name];
     if (recordUpdate && !("$ref" in recordUpdate)) recordUpdate.minProperties = 2;
   }

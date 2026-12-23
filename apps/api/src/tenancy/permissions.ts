@@ -100,6 +100,8 @@ const matrix = {
   // Billing (BR-BIL-009); neither is delegable
   "billing.read": OWNER_ADMIN,
   "billing.manage": ["OWNER"],
+  // Sales operations (BR-SOP-013); not delegable. Every member reads the catalog.
+  "products.manage": OWNER_ADMIN,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;

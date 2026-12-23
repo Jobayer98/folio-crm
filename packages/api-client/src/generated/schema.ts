@@ -4264,10 +4264,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the products and services the workspace sells
+         * @description Workspace-scoped read for any member (workspace.settings.read). Pages of 25 by default, at most 100, sorted by sort and direction with the ID as tie-breaker. Page either by number (page, 1-based) or by cursor (valid only for the same workspace, filters and sort); both together is 400. q matches the name or the SKU, case-insensitive, with %, _ and \ matched literally. status defaults to active (archived products hidden). active narrows to the products that are, or are not, offered in new quotes.
+         */
+        get: operations["listProducts"];
+        put?: never;
+        /**
+         * Add a product or service
+         * @description Workspace-scoped command for products.manage (Owner and Admin). The SKU, name, unit and price are required. The price is in the workspace currency, without tax. A SKU that another product has, in any letter case and archived ones included, returns 409 SKU_EXISTS with details.sku. Audited as product.created. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["createProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/products/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a product
+         * @description Workspace-scoped read for any member (workspace.settings.read). Archived products stay readable. A product of another workspace or a missing one returns 404. No query parameters.
+         */
+        get: operations["getProduct"];
+        put?: never;
+        post?: never;
+        /**
+         * Archive a product
+         * @description Workspace-scoped command for products.manage (Owner and Admin). Never deletes: sets archivedAt. The product leaves default lists and pickers and its SKU stays taken. expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Archiving an archived product returns 409 ALREADY_ARCHIVED. Audited as product.archived. Requires the configured Origin and CSRF proof; no body.
+         */
+        delete: operations["archiveProduct"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a product
+         * @description Workspace-scoped command for products.manage (Owner and Admin). Optimistic concurrency on expectedVersion: a stale version gets 409 VERSION_CONFLICT and nothing changes. A SKU that another product has returns 409 SKU_EXISTS with details.sku. A request whose values equal the stored ones returns the product without a new version or audit entry. Audited as product.updated; the description is recorded as changed without its value. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateProduct"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/products/{productId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived product
+         * @description Workspace-scoped command for products.manage (Owner and Admin). Clears archivedAt. A stale expectedVersion gets 409 VERSION_CONFLICT; a product that is not archived gets 409 NOT_ARCHIVED. Audited as product.restored. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["restoreProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A product or service the workspace sells (BR-SOP-001). Products are archived, never deleted. */
+        Product: {
+            /** Format: uuid */
+            id: string;
+            /** @description Unique in the workspace in any letter case, archived products included. */
+            sku: string;
+            name: string;
+            /** @description Plain text; line breaks are kept. */
+            description: string | null;
+            /** @description What one of it is, such as hour or box. */
+            unit: string;
+            /** @description In the workspace currency, without tax; always 2 decimals. */
+            unitPrice: string;
+            /** @description Offered in new quotes. */
+            active: boolean;
+            /** Format: date-time */
+            archivedAt: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ProductResponse: {
+            data: components["schemas"]["Product"];
+        };
+        ProductListResponse: {
+            data: components["schemas"]["Product"][];
+            /** @description Opaque; valid only with the same workspace, filters and sort. null on the last page. */
+            nextCursor: string | null;
+            /** @description Products matching the filters. */
+            total: number;
+        };
+        /** @description Text is trimmed; an empty description is stored as null. active defaults to true. */
+        CreateProductInput: {
+            /** @description Unique in the workspace in any letter case, archived products included. */
+            sku: string;
+            name: string;
+            /** @description Plain text; line breaks are kept. */
+            description?: string | null;
+            /** @description What one of it is, such as hour or box. */
+            unit: string;
+            /** @description A decimal string in the workspace currency, without tax; below 10000000000000. */
+            unitPrice: string;
+            /** @description Offered in new quotes. */
+            active?: boolean;
+        };
+        /** @description expectedVersion and at least one change. */
+        UpdateProductInput: {
+            expectedVersion: number;
+            /** @description Unique in the workspace in any letter case, archived products included. */
+            sku?: string;
+            name?: string;
+            /** @description Plain text; line breaks are kept. */
+            description?: string | null;
+            /** @description What one of it is, such as hour or box. */
+            unit?: string;
+            /** @description A decimal string in the workspace currency, without tax; below 10000000000000. */
+            unitPrice?: string;
+            /** @description Offered in new quotes. */
+            active?: boolean;
+        };
+        RestoreProductInput: {
+            expectedVersion: number;
+        };
         BillingPlan: {
             code: string;
             name: string;
@@ -8541,6 +8678,7 @@ export interface components {
         LinkId: string;
         MessageId: string;
         TemplateId: string;
+        ProductId: string;
     };
     requestBodies: never;
     headers: {
@@ -19476,6 +19614,283 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listProducts: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: "name" | "sku" | "unitPrice";
+                direction?: "asc" | "desc";
+                /** @description active means not archived. */
+                status?: "active" | "archived" | "all";
+                /** @description Only products that are, or are not, offered in new quotes. */
+                active?: "true" | "false";
+                q?: string;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of products. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                     *           "sku": "CCL-40",
+                     *           "name": "Cold-chain liner 40 cm",
+                     *           "description": "Insulated liner for 40 cm shipping cartons.",
+                     *           "unit": "liner",
+                     *           "unitPrice": "6.40",
+                     *           "active": true,
+                     *           "archivedAt": null,
+                     *           "version": 1,
+                     *           "createdAt": "2026-12-23T09:30:00.000Z",
+                     *           "updatedAt": "2026-12-23T09:30:00.000Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null,
+                     *       "total": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ProductListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "sku": "CCL-40",
+                 *       "name": "Cold-chain liner 40 cm",
+                 *       "unit": "liner",
+                 *       "unitPrice": "6.40"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateProductInput"];
+            };
+        };
+        responses: {
+            /** @description The new product, version 1. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                productId: components["parameters"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The product with its version. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archiveProduct: {
+        parameters: {
+            query: {
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                productId: components["parameters"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                productId: components["parameters"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "unitPrice": "6.75"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateProductInput"];
+            };
+        };
+        responses: {
+            /** @description The product after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    restoreProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                productId: components["parameters"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["RestoreProductInput"];
+            };
+        };
+        responses: {
+            /** @description The restored product. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];

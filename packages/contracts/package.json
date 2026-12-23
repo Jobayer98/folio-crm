@@ -12,6 +12,7 @@
     "./customers": "./dist/customers.js",
     "./leads": "./dist/leads.js",
     "./sales": "./dist/sales.js",
+    "./sales-operations": "./dist/sales-operations.js",
     "./engagement": "./dist/engagement.js",
     "./integrations": "./dist/integrations.js",
     "./acquisition": "./dist/acquisition.js",
