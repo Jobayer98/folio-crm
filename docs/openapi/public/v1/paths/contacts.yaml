@@ -85,6 +85,7 @@ contacts:
             schema: {$ref: "../schemas.yaml#/ContactResponse"}
       "400": {$ref: "../responses.yaml#/BadRequest"}
       "401": {$ref: "../responses.yaml#/Unauthorized"}
+      "402": {$ref: "../responses.yaml#/PaymentRequired"}
       "403": {$ref: "../responses.yaml#/Forbidden"}
       "404": {$ref: "../responses.yaml#/NotFound"}
       "409": {$ref: "../responses.yaml#/Conflict"}
@@ -141,6 +142,7 @@ contact:
             schema: {$ref: "../schemas.yaml#/ContactResponse"}
       "400": {$ref: "../responses.yaml#/BadRequest"}
       "401": {$ref: "../responses.yaml#/Unauthorized"}
+      "402": {$ref: "../responses.yaml#/PaymentRequired"}
       "403": {$ref: "../responses.yaml#/Forbidden"}
       "404": {$ref: "../responses.yaml#/NotFound"}
       "409": {$ref: "../responses.yaml#/Conflict"}

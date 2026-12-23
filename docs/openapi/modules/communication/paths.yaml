@@ -108,6 +108,8 @@ connect:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -193,6 +195,8 @@ pause:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -240,6 +244,8 @@ resume:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -290,6 +296,8 @@ disconnect:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -372,6 +380,8 @@ inboxes:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -421,6 +431,8 @@ inbox:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -459,6 +471,8 @@ inbox:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -506,6 +520,8 @@ inboxMembers:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -556,6 +572,8 @@ inboxChannels:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -616,6 +634,8 @@ conversationLinks:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -655,6 +675,8 @@ conversationLink:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -771,6 +793,8 @@ conversations:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -934,6 +958,8 @@ conversationMessages:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -981,6 +1007,8 @@ conversationAssign:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -1028,6 +1056,8 @@ conversationStatus:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -1075,6 +1105,8 @@ conversationNotes:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -1120,6 +1152,8 @@ conversationCreateLead:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -1194,6 +1228,8 @@ messageRetry:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -1271,6 +1307,8 @@ messageTemplates:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -1316,6 +1354,8 @@ messageTemplate:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -1352,6 +1392,8 @@ messageTemplate:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":

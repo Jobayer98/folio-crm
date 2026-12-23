@@ -134,6 +134,8 @@ companies:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -220,6 +222,8 @@ company:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -263,6 +267,8 @@ company:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -311,6 +317,8 @@ companyRestore:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -470,6 +478,8 @@ contacts:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -560,6 +570,8 @@ contact:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -604,6 +616,8 @@ contact:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -654,6 +668,8 @@ contactRestore:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -876,6 +892,8 @@ contactMerge:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -971,6 +989,8 @@ companyMerge:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":
@@ -1054,6 +1074,8 @@ mergeUndo:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":

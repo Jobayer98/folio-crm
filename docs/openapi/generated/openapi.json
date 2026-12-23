@@ -1069,6 +1069,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -1490,6 +1493,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -1676,6 +1682,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -1739,6 +1748,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -1815,6 +1827,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -1978,6 +1993,9 @@
           "400": {
             "$ref": "#/components/responses/ApiBadRequest"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -2063,6 +2081,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -2226,6 +2247,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -2315,6 +2339,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -2376,6 +2403,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -2466,6 +2496,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -2527,6 +2560,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -2691,6 +2727,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -2784,6 +2823,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -2845,6 +2887,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -3040,6 +3085,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -3202,6 +3250,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -3263,6 +3314,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -3438,6 +3492,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -3507,6 +3564,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -3743,6 +3803,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -4001,6 +4064,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -4098,6 +4164,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -4377,6 +4446,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -4579,6 +4651,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -4827,6 +4902,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -4898,6 +4976,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -4987,6 +5068,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -5280,6 +5364,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -5494,6 +5581,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -5742,6 +5832,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -5899,6 +5992,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -5970,6 +6066,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -6059,6 +6158,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -6333,6 +6435,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -6602,6 +6707,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -6673,6 +6781,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -6763,6 +6874,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -6858,6 +6972,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -6949,6 +7066,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -7063,6 +7183,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -7244,6 +7367,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -7337,6 +7463,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -7409,6 +7538,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -7498,6 +7630,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -7595,6 +7730,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -7691,6 +7829,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -7766,6 +7907,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -7858,6 +8002,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -8274,6 +8421,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -8431,6 +8581,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -8502,6 +8655,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -8591,6 +8747,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -8697,6 +8856,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -8790,6 +8952,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -8882,6 +9047,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -8980,6 +9148,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -9054,6 +9225,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -9339,6 +9513,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -9429,6 +9606,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -9500,6 +9680,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -9766,6 +9949,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -9920,6 +10106,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -10011,6 +10200,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -10104,6 +10296,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -10195,6 +10390,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -10288,6 +10486,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -10385,6 +10586,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -10475,6 +10679,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -10740,6 +10947,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -11054,6 +11264,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -11152,6 +11365,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -11252,6 +11468,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -11350,6 +11569,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -11629,6 +11851,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -11801,6 +12026,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -12211,6 +12439,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -12296,6 +12527,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -13582,6 +13816,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -13660,6 +13897,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -13979,6 +14219,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -14071,6 +14314,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -14157,6 +14403,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -14242,6 +14491,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -14331,6 +14583,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -14597,6 +14852,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -14682,6 +14940,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -14859,6 +15120,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -14948,6 +15212,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -15036,6 +15303,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -15129,6 +15399,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -15220,6 +15493,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -15397,6 +15673,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -15483,6 +15762,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -15568,6 +15850,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -15658,6 +15943,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -15746,6 +16034,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -15916,6 +16207,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -16005,6 +16299,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -16093,6 +16390,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -16255,6 +16555,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -16344,6 +16647,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -16415,6 +16721,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -16512,6 +16821,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -16703,6 +17015,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -16856,6 +17171,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -16944,6 +17262,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -17120,6 +17441,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -17209,6 +17533,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -17297,6 +17624,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -17566,6 +17896,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -17721,6 +18054,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -17809,6 +18145,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -18098,6 +18437,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -18334,6 +18676,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -18422,6 +18767,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -18512,6 +18860,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -18600,6 +18951,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -19240,6 +19594,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -19383,6 +19740,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -19592,6 +19952,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -19811,6 +20174,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -19900,6 +20266,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -19988,6 +20357,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -20136,6 +20508,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -20225,6 +20600,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -20286,6 +20664,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -20372,6 +20753,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -20461,6 +20845,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -20712,6 +21099,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -21026,6 +21416,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -21114,6 +21507,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -21204,6 +21600,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -21293,6 +21692,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -21378,6 +21780,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -21488,6 +21893,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -21551,6 +21959,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -21708,6 +22119,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -21852,6 +22266,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -21938,6 +22355,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -21999,6 +22419,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -36754,6 +37177,23 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/AuthError"
+            }
+          }
+        }
+      },
+      "ApiPaymentRequired": {
+        "description": "The plan does not allow it. WORKSPACE_LOCKED: the workspace is read-only until its subscription is paid. SEAT_LIMIT or PLAN_LIMIT: the plan has no room for more; details holds key, limit and used.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "error": {
+                "code": "WORKSPACE_LOCKED",
+                "message": "This workspace is read-only until its subscription is paid. An owner can do that in Billing.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
             }
           }
         }

@@ -126,6 +126,17 @@ ApiUnauthorized:
   headers:
     X-Request-Id:
       $ref: "./headers.yaml#/RequestId"
+ApiPaymentRequired:
+  description: "The plan does not allow it. WORKSPACE_LOCKED: the workspace is read-only until its subscription is paid. SEAT_LIMIT or PLAN_LIMIT: the plan has no room for more; details holds key, limit and used."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/ApiError"
+      example:
+        error:
+          code: "WORKSPACE_LOCKED"
+          message: "This workspace is read-only until its subscription is paid. An owner can do that in Billing."
+          requestId: "00000000-0000-4000-8000-000000000001"
 ApiForbidden:
   description: "CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), the owned-workspace cap is reached (WORKSPACE_LIMIT), or the invitation is for another email address (INVITATION_EMAIL_MISMATCH, with details.email partly hidden)."
   content:
