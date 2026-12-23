@@ -183,7 +183,11 @@ test("TC-SAL-008 move, close and reopen a deal in Chromium", async (t) => {
   assert.equal(await close.getByLabel("Loss reason").count(), 0, "a Won close asks for no reason");
   await close.getByRole("button", { name: "Close deal" }).click();
   await page.getByRole("status").filter({ hasText: "Deal closed as won." }).waitFor();
-  assert.equal(Number((await admin.query("select count(*) from outbox_events where type <> 'sales.deal-assigned' and payload->>'dealId' = $1", [deal.id])).rows[0].count), 1);
+  assert.deepEqual(
+    (await admin.query("select type from outbox_events where type <> 'sales.deal-assigned' and payload->>'dealId' = $1 order by type", [deal.id])).rows.map((row) => row.type),
+    ["created", "lost", "stage-changed", "stage-changed", "stage-changed", "won"].map((name) => `sales.deal-${name}`),
+    "one event for each thing that happened, and a won deal once",
+  );
   await page.getByRole("button", { name: "Reopen…" }).click();
   await reopen.getByRole("radio", { name: /New/ }).check();
   await noOverflow(page, "reopen dialog", "deal-reopen-dialog");
