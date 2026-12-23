@@ -193,3 +193,95 @@ export const automationRunSteps = pgTable(
     check("automation_run_steps_code", sql`(${t.status} = 'FAILED') = (${t.code} is not null) and char_length(${t.code}) between 1 and 64`),
   ],
 );
+
+export const routingStrategies = ["FIXED", "ROUND_ROBIN", "FEWEST_OPEN"] as const;
+export type RoutingStrategy = (typeof routingStrategies)[number];
+
+/**
+ * The workspace's lead routing as one list: its version, and who gets a lead that no rule can place (null: nobody). The
+ * row is locked while the list is replaced, and shared while a lead is routed by it.
+ */
+export const routingSettings = pgTable(
+  "routing_settings",
+  {
+    workspaceId: uuid("workspace_id")
+      .primaryKey()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    fallbackMembershipId: uuid("fallback_membership_id"),
+    version: integer("version").notNull().default(1),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "routing_settings_fallback_fk",
+      columns: [t.workspaceId, t.fallbackMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("routing_settings_version", sql`${t.version} >= 1`),
+  ],
+);
+
+/** A lead routing rule (BR-AUT-012). `position` orders the list; the first rule that can place a lead decides. */
+export const routingRules = pgTable(
+  "routing_rules",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    position: smallint("position").notNull(),
+    name: text("name").notNull(),
+    /** A filter tree over the lead's fields; null means every lead. */
+    condition: jsonb("condition").$type<Record<string, unknown>>(),
+    strategy: text("strategy").$type<RoutingStrategy>().notNull(),
+    // Members in turn order, or a team. No foreign keys: a member may leave and a team may be deleted, and the rule
+    // then has fewer people, or none.
+    memberIds: uuid("member_ids").array().notNull().default(sql`'{}'::uuid[]`),
+    teamId: uuid("team_id"),
+    fallbackMembershipId: uuid("fallback_membership_id"),
+    active: boolean("active").notNull().default(true),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("routing_rules_tenant_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "routing_rules_fallback_fk",
+      columns: [t.workspaceId, t.fallbackMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "routing_rules_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("routing_rules_position", sql`${t.position} between 1 and 50`),
+    check("routing_rules_name", sql`char_length(${t.name}) between 1 and 80 and ${t.name} !~ '[[:cntrl:]]'`),
+    check("routing_rules_condition", sql`jsonb_typeof(${t.condition}) = 'object' and octet_length(${t.condition}::text) <= 24576`),
+    check("routing_rules_strategy", sql`${t.strategy} in ('FIXED', 'ROUND_ROBIN', 'FEWEST_OPEN')`),
+    check(
+      "routing_rules_people",
+      sql`cardinality(${t.memberIds}) <= 100 and case when ${t.strategy} = 'FIXED' then cardinality(${t.memberIds}) = 1 and ${t.teamId} is null else (cardinality(${t.memberIds}) > 0) <> (${t.teamId} is not null) end`,
+    ),
+    index("routing_rules_order").on(t.workspaceId, t.position),
+  ],
+);
+
+/** Who a rule chose last. The row is locked during a choice, so that leads arriving together take turns. */
+export const routingStates = pgTable(
+  "routing_states",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    routingRuleId: uuid("routing_rule_id").notNull(),
+    lastMembershipId: uuid("last_membership_id"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.routingRuleId] }),
+    foreignKey({
+      name: "routing_states_rule_fk",
+      columns: [t.workspaceId, t.routingRuleId],
+      foreignColumns: [routingRules.workspaceId, routingRules.id],
+    }).onDelete("cascade"),
+  ],
+);

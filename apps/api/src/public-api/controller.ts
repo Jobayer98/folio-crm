@@ -1,7 +1,7 @@
 import { Controller, Get, HttpCode, Inject, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
 import { createCompanyInput, createContactInput, listCompaniesQuery, listContactsQuery, updateCompanyInput, updateContactInput } from "@folio/contracts/customers";
-import { createLeadInput, listLeadsQuery, updateLeadInput } from "@folio/contracts/leads";
+import { listLeadsQuery, publicCreateLeadInput, updateLeadInput } from "@folio/contracts/leads";
 import { idempotencyKey } from "@folio/contracts/tenancy";
 import type { Request } from "express";
 import { Companies, Contacts } from "../customers/public.js";
@@ -64,9 +64,10 @@ export class PublicLeadsController {
   async create(@Req() req: Request) {
     noQuery(req);
     const key = requestKey(req);
-    const input = valid(createLeadInput.safeParse(req.body));
+    const input = valid(publicCreateLeadInput.safeParse(req.body));
+    const { owner, ...lead } = input;
     return this.commands.write(principalOf(req), ["leads.create"], { operation: "publicCreateLead", key, input, status: 201 }, async (as) =>
-      one(await this.leads.create(as, input), publicLead));
+      one(await this.leads.create(as, lead, { route: owner === "route" }), publicLead));
   }
 
   @Patch(":id")

@@ -15,6 +15,7 @@ const textBounds = (column: unknown, max: number) =>
 const bytes = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 export const captureSourceKinds = ["CONNECTION", "FORM"] as const;
+export const captureOwnerSettings = ["MEMBER", "ROUTING"] as const;
 export const captureSourceStatuses = ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] as const;
 export const captureAttentionCodes = ["ASSIGNEE_INACTIVE", "MAPPING_REJECTS"] as const;
 
@@ -33,6 +34,8 @@ export const captureSources = pgTable(
     displayName: text("display_name").notNull(),
     status: text("status", { enum: captureSourceStatuses }).notNull().default("DRAFT"),
     leadSource: text("lead_source").notNull(),
+    // Who gets the leads: the default owner (or nobody), or whoever the workspace's routing rules choose.
+    ownerSetting: text("owner_setting", { enum: captureOwnerSettings }).notNull().default("MEMBER"),
     defaultOwnerMembershipId: uuid("default_owner_membership_id"),
     currentMappingVersion: integer("current_mapping_version"),
     attentionCode: text("attention_code", { enum: captureAttentionCodes }),
@@ -65,6 +68,7 @@ export const captureSources = pgTable(
     check("capture_sources_external_form_id", sql`char_length(${t.externalFormId}) between 1 and 200`),
     check("capture_sources_external_form_name", sql`char_length(${t.externalFormName}) <= 200`),
     check("capture_sources_status", sql`${t.status} in (${list(captureSourceStatuses)})`),
+    check("capture_sources_owner_setting", sql`${t.ownerSetting} in (${list(captureOwnerSettings)}) and (${t.ownerSetting} = 'MEMBER' or ${t.defaultOwnerMembershipId} is null)`),
     check("capture_sources_lead_source_key", sql`${t.leadSource} ~ '^[A-Z0-9_]{1,40}$'`),
     check("capture_sources_attention", sql`${t.attentionCode} in (${list(captureAttentionCodes)})`),
     check("capture_sources_mapping_version", sql`${t.currentMappingVersion} >= 1`),
@@ -177,7 +181,7 @@ export const captureFormVersions = pgTable(
 );
 
 export const submissionOutcomes = ["CREATED", "REJECTED"] as const;
-export const ownerApplied = ["DEFAULT_OWNER", "UNASSIGNED", "UNASSIGNED_INACTIVE_OWNER"] as const;
+export const ownerApplied = ["DEFAULT_OWNER", "UNASSIGNED", "UNASSIGNED_INACTIVE_OWNER", "ROUTED"] as const;
 /** Acquisition §11's closed list; `@folio/contracts/acquisition` holds the same codes for the API. */
 export const submissionRejectionCodes = [
   "PATH_NOT_SCALAR",
@@ -214,6 +218,8 @@ export const leadSubmissions = pgTable(
     rejectionCode: text("rejection_code", { enum: submissionRejectionCodes }),
     rejectionField: text("rejection_field"),
     ownerApplied: text("owner_applied", { enum: ownerApplied }).notNull(),
+    // The routing rule that chose the owner. No foreign key: the rule belongs to another context and may be deleted.
+    routingRuleId: uuid("routing_rule_id"),
     duplicateLeadIds: uuid("duplicate_lead_ids").array().notNull().default(sql`'{}'::uuid[]`),
     duplicateContactIds: uuid("duplicate_contact_ids").array().notNull().default(sql`'{}'::uuid[]`),
     attribution: jsonb("attribution").notNull().default(sql`'{}'::jsonb`),
@@ -241,6 +247,7 @@ export const leadSubmissions = pgTable(
     check("lead_submissions_external_id", sql`char_length(${t.externalSubmissionId}) between 1 and 200`),
     check("lead_submissions_outcome", sql`${t.outcome} in (${list(submissionOutcomes)})`),
     check("lead_submissions_owner_applied", sql`${t.ownerApplied} in (${list(ownerApplied)})`),
+    check("lead_submissions_routing_rule", sql`${t.ownerApplied} = 'ROUTED' or ${t.routingRuleId} is null`),
     check("lead_submissions_rejection_code", sql`${t.rejectionCode} in (${list(submissionRejectionCodes)})`),
     check("lead_submissions_rejection_field", sql`${t.rejectionField} ~ '^[A-Za-z][A-Za-z.]{0,63}$'`),
     check(

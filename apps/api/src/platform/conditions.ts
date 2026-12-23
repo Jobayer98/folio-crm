@@ -70,6 +70,28 @@ export async function conditionMatches(tx: Transaction, target: ConditionTarget,
 }
 
 /**
+ * Which of several conditions one record meets, in one query: `true` or `false` each, or `null` for a condition that no
+ * longer validates. A record outside the owner's mandatory rules meets none.
+ */
+export async function conditionOutcomes(tx: Transaction, target: ConditionTarget, recordId: string, filters: readonly unknown[]): Promise<Array<boolean | null>> {
+  const checks = filters.map((filter) => {
+    try {
+      return sql`coalesce((${compile(target, filter, 1).where ?? sql`true`}), false)`;
+    } catch (error) {
+      if (error instanceof ConditionInvalid) return sql`null::boolean`;
+      throw error;
+    }
+  });
+  if (checks.length === 0) return [];
+  const rows = await tx
+    .select({ met: sql<Array<boolean | null>>`array[${sql.join(checks, sql`, `)}]` })
+    .from(target.table)
+    .where(and(target.mandatory, sql`${target.id} = ${recordId}::uuid`))
+    .limit(1);
+  return rows[0]?.met ?? filters.map(() => false);
+}
+
+/**
  * Which of these records (at most 500) meet the condition and the owner's mandatory rules: one query in the caller's
  * unit of work, so that a rule over a batch costs one round trip.
  */

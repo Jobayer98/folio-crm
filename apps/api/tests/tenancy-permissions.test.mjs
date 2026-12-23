@@ -75,6 +75,7 @@ const expected = {
   "mailbox.connect": all,
   "automation.read": notRep,
   "automation.manage": ownerAdmin,
+  "routing.manage": ownerAdmin,
   "inboxes.manage": ownerAdmin,
   "templates.manage": notRep,
 };
@@ -327,6 +328,7 @@ test("TC-AUT-002 every Automation route declares permissions that exist in the t
   }
   assert.deepEqual(declared.sort(), [
     "activate:automation.manage", "create:automation.manage", "disable:automation.manage", "dryRun:automation.manage", "get:automation.read", "get:automation.read",
-    "list:automation.read", "list:automation.read", "list:automation.read", "pause:automation.manage", "retry:automation.manage", "save:automation.manage",
+    "list:automation.read", "list:automation.read", "list:automation.read", "pause:automation.manage", "read:automation.read", "replace:routing.manage", "retry:automation.manage", "save:automation.manage",
+    "test:routing.manage",
   ]);
 });

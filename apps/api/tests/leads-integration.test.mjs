@@ -41,7 +41,7 @@ test("Leads createFromIntegration and the duplicate lookups", async (t) => {
     label: "Website enquiry form",
   });
   const create = (input, ownerMembershipId = null, who = principal()) =>
-    database.run({ workspaceId: who.workspaceId }, (tx) => createFromIntegration(tx, who, input, ownerMembershipId));
+    database.run({ workspaceId: who.workspaceId }, (tx) => createFromIntegration(tx, who, input, ownerMembershipId).then(({ leadId }) => leadId));
   const refused = (kind, field) => (error) => {
     assert.ok(error instanceof WorkRefused, "refusals leave the unit of work to the caller");
     assert.ok(error instanceof kind);

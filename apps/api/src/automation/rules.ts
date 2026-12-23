@@ -1,5 +1,6 @@
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import {
+  BY_ROUTING,
   automationLimits,
   checkRuleCondition,
   checkSteps,
@@ -292,7 +293,7 @@ export async function checked(tx: Transaction, caller: ActorContext, draft: Rule
 async function missing(tx: Transaction, workspaceId: string, entity: RuleEntity, steps: readonly RuleStep[]): Promise<Problems> {
   const problems: Problems = {};
   const named = steps.flatMap((step, index): Array<[string, string]> => {
-    if (step.action === "assign-owner") return [[`steps[${index}].membershipId`, step.membershipId]];
+    if (step.action === "assign-owner") return step.membershipId === BY_ROUTING ? [] : [[`steps[${index}].membershipId`, step.membershipId]];
     if (step.action === "create-task" && step.assignee.type === "member") return [[`steps[${index}].assignee`, step.assignee.membershipId]];
     if (step.action === "notify" && step.recipients.type === "members") return step.recipients.members.map((id) => [`steps[${index}].recipients`, id]);
     return [];

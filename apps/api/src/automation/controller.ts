@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
+import { Controller, Get, HttpCode, Inject, Post, Put, Req, Res } from "@nestjs/common";
 import { ApiAcceptedResponse, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import {
   automationRuleStatuses,
@@ -13,11 +13,13 @@ import {
   ruleTriggers,
   saveAutomationRuleInput,
 } from "@folio/contracts/automation";
+import { routingProblems, saveRoutingRulesInput, testRoutingInput } from "@folio/contracts/routing";
 import type { Request, Response } from "express";
 import { RateLimiter, commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { RequirePermission, actorOf, can, delegablePermissions } from "../tenancy/public.js";
 import { RuleDryRun } from "./dry-run.js";
 import { RunHistory } from "./history.js";
+import { RoutingRules, routingInvalid } from "./routing.js";
 import { AutomationRules } from "./rules.js";
 import {
   AutomationCatalogueResponse,
@@ -29,7 +31,11 @@ import {
   AutomationRunResponse,
   CreateAutomationRuleInput,
   DryRunAutomationRuleInput,
+  RoutingRulesResponse,
+  RoutingTestResponse,
   SaveAutomationRuleInput,
+  SaveRoutingRulesInput,
+  TestRoutingInput,
 } from "./types.js";
 
 const ruleIdOf = (req: Request) => pathId(req, "ruleId", "rule");
@@ -243,5 +249,60 @@ export class AutomationCatalogueController {
     const actor = actorOf(req);
     const permissions = [...delegablePermissions].filter((permission) => can(actor, permission));
     return { data: { triggers: ruleTriggers, actions: ruleActions, permissions, mergeFields: noteMergeFields } } as unknown as AutomationCatalogueResponse;
+  }
+}
+
+/** Lead routing. Managers read the rules; only Owners and Admins change and test them (BR-AUT-014). */
+@ApiTags("automation")
+@Controller("api/v1/workspaces/:workspaceId/routing-rules")
+export class RoutingRulesController {
+  constructor(
+    @Inject(RoutingRules) private readonly routing: RoutingRules,
+    @Inject(RateLimiter) private readonly limiter: RateLimiter,
+  ) {}
+
+  @Get()
+  @RequirePermission("automation.read")
+  @readOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "listRoutingRules", summary: "List the lead routing rules in their order" })
+  @ApiOkResponse({ type: RoutingRulesResponse })
+  @errors(400, 401, 403, 404, 429, 503)
+  async read(@Req() req: Request): Promise<RoutingRulesResponse> {
+    noQuery(req);
+    return { data: await this.routing.get(actorOf(req)) };
+  }
+
+  @Put()
+  @RequirePermission("routing.manage")
+  @commandOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "saveRoutingRules", summary: "Replace the lead routing rules" })
+  @ApiBody({ type: SaveRoutingRulesInput })
+  @ApiOkResponse({ type: RoutingRulesResponse })
+  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  async replace(@Req() req: Request): Promise<RoutingRulesResponse> {
+    noQuery(req);
+    const input = saveRoutingRulesInput.safeParse(req.body);
+    if (!input.success) throw routingInvalid(routingProblems(input.error));
+    return { data: await this.routing.save(actorOf(req), input.data) };
+  }
+
+  @Post("test")
+  @HttpCode(200)
+  @RequirePermission("routing.manage")
+  @commandOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "testRouting", summary: "See who the saved routing rules would give a lead to" })
+  @ApiBody({ type: TestRoutingInput })
+  @ApiOkResponse({ type: RoutingTestResponse })
+  @errors(400, 401, 403, 404, 413, 429, 503)
+  async test(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<RoutingTestResponse> {
+    noQuery(req);
+    const actor = actorOf(req);
+    await this.limiter.limit(res, { name: "routing-test", key: `routing-test:${actor.workspaceId}:${actor.membershipId}`, max: 20, windowSeconds: 60, failClosed: false });
+    const input = testRoutingInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return { data: await this.routing.test(actor, input.data.leadId) };
   }
 }

@@ -9,7 +9,7 @@ import {
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { duplicateContactIds } from "../customers/public.js";
 import { ConnectionPrincipals, Deliveries, deliveryReceived, type NormalizedNotice } from "../integrations/public.js";
-import { LeadInputInvalid, LeadPermissionMissing, createFromIntegration, duplicateLeadIds } from "../leads/public.js";
+import { LeadInputInvalid, LeadRouting, LeadPermissionMissing, createFromIntegration, duplicateLeadIds } from "../leads/public.js";
 import { EventHandlers, type StoredEvent, type Transaction } from "../platform/public.js";
 import { eventActorOf, isActiveMember, workspaceSettings, type DelegatedPrincipal } from "../tenancy/public.js";
 import { leadCaptured } from "./events.js";
@@ -67,6 +67,7 @@ export class LeadCapture implements OnModuleInit {
     @Inject(Deliveries) private readonly deliveries: Deliveries,
     @Inject(EventHandlers) private readonly handlers: EventHandlers,
     @Inject(ConnectionPrincipals) private readonly principals: ConnectionPrincipals,
+    @Inject(LeadRouting) private readonly routing: LeadRouting,
   ) {}
 
   onModuleInit() {
@@ -189,8 +190,14 @@ export class LeadCapture implements OnModuleInit {
     const duplicateLeads = await duplicateLeadIds(tx, workspaceId, match);
     const duplicateContacts = await duplicateContactIds(tx, workspaceId, match);
     let leadId: string;
+    let routingRuleId: string | null = null;
     try {
-      leadId = await createFromIntegration(tx, principal, input, owner);
+      const created = await createFromIntegration(tx, principal, input, source.ownerSetting === "ROUTING" ? this.routing : owner);
+      leadId = created.leadId;
+      if (created.routed?.ownerMembershipId) {
+        ownerApplied = "ROUTED";
+        routingRuleId = created.routed.ruleId;
+      }
     } catch (error) {
       if (error instanceof LeadInputInvalid) {
         const { code, field } = rejectionFor(error, input);
@@ -209,6 +216,7 @@ export class LeadCapture implements OnModuleInit {
         outcome: "CREATED",
         leadId,
         ownerApplied,
+        routingRuleId,
         duplicateLeadIds: duplicateLeads,
         duplicateContactIds: duplicateContacts,
       })

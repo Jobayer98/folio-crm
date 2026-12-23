@@ -11650,6 +11650,265 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/routing-rules": {
+      "get": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "listRoutingRules",
+        "summary": "List the lead routing rules in their order",
+        "description": "Workspace-scoped read for automation.read. The first active rule that a new lead meets and that has someone available decides; then the workspace's fallback. It applies to leads of capture sources and forms set to routing rules, and to leads the public API creates with owner \"route\".",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rules, and the version to save them with.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingRulesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "saveRoutingRules",
+        "summary": "Replace the lead routing rules",
+        "description": "Workspace-scoped command for routing.manage. Takes the whole list in its order. A rule sent with its id keeps whose turn is next; one that is left out is deleted. FIXED takes exactly one member; the others take members or a team. 400 ROUTING_INVALID names every wrong setting in fields, for example rules[1].memberIds. 409 VERSION_CONFLICT when the list changed since expectedVersion. Audited as routing-rule.created, updated, deleted, reordered and fallback-changed.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRoutingRulesInput"
+              },
+              "example": {
+                "expectedVersion": 1,
+                "fallbackMembershipId": null,
+                "rules": [
+                  {
+                    "name": "Website leads",
+                    "condition": {
+                      "op": "and",
+                      "children": [
+                        {
+                          "field": "source",
+                          "operator": "eq",
+                          "value": "WEBSITE"
+                        }
+                      ]
+                    },
+                    "strategy": "ROUND_ROBIN",
+                    "memberIds": [
+                      "5f0c8a5e-2f0b-4d7c-9a51-0f6f6f1d2b10"
+                    ],
+                    "teamId": null,
+                    "fallbackMembershipId": null,
+                    "active": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rules as saved.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingRulesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/routing-rules/test": {
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "testRouting",
+        "summary": "See who the saved routing rules would give a lead to",
+        "description": "Workspace-scoped command for routing.manage, at most 20 a minute for a member. Reads the lead as it is now. Nothing is written, and nobody loses a turn. 404 for a lead the caller cannot see.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestRoutingInput"
+              },
+              "example": {
+                "leadId": "5f0c8a5e-2f0b-4d7c-9a51-0f6f6f1d2b10"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Who would get the lead.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingTestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/automation-catalogue": {
       "get": {
         "tags": [
@@ -28094,6 +28353,324 @@
           }
         }
       },
+      "RoutingMember": {
+        "type": "object",
+        "required": [
+          "membershipId",
+          "name",
+          "available"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Active, with a role that can work on leads. Others are passed over."
+          }
+        }
+      },
+      "RoutingRule": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "condition",
+          "conditionProblem",
+          "strategy",
+          "members",
+          "team",
+          "fallback",
+          "active"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "condition": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "conditionProblem": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the condition no longer works; the rule then matches no lead."
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "ROUND_ROBIN",
+              "FEWEST_OPEN"
+            ]
+          },
+          "members": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/RoutingMember"
+            }
+          },
+          "team": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "teamId",
+              "name"
+            ],
+            "properties": {
+              "teamId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "nullable": true,
+                "description": "Null when the team was deleted."
+              }
+            }
+          },
+          "fallback": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "membershipId",
+              "name",
+              "available"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "available": {
+                "type": "boolean",
+                "description": "Active, with a role that can work on leads. Others are passed over."
+              }
+            }
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RoutingRules": {
+        "type": "object",
+        "required": [
+          "version",
+          "fallback",
+          "rules"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "fallback": {
+            "type": "object",
+            "nullable": true,
+            "description": "Who gets a lead that no rule places; null for nobody.",
+            "required": [
+              "membershipId",
+              "name",
+              "available"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "available": {
+                "type": "boolean",
+                "description": "Active, with a role that can work on leads. Others are passed over."
+              }
+            }
+          },
+          "rules": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/RoutingRule"
+            }
+          }
+        }
+      },
+      "RoutingRulesResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RoutingRules"
+          }
+        }
+      },
+      "RoutingRuleInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "strategy",
+          "memberIds",
+          "teamId",
+          "fallbackMembershipId",
+          "active"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "condition": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "ROUND_ROBIN",
+              "FEWEST_OPEN"
+            ]
+          },
+          "memberIds": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "fallbackMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SaveRoutingRulesInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "fallbackMembershipId",
+          "rules"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "fallbackMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "rules": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/RoutingRuleInput"
+            }
+          }
+        }
+      },
+      "TestRoutingInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "leadId"
+        ],
+        "properties": {
+          "leadId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RoutingTest": {
+        "type": "object",
+        "required": [
+          "leadName",
+          "outcome",
+          "ruleId",
+          "membershipId",
+          "memberName"
+        ],
+        "properties": {
+          "leadName": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "RULE",
+              "RULE_FALLBACK",
+              "WORKSPACE_FALLBACK",
+              "NOBODY"
+            ]
+          },
+          "ruleId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "membershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "memberName": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "RoutingTestResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RoutingTest"
+          }
+        }
+      },
       "AutomationChoice": {
         "type": "object",
         "required": [
@@ -28131,6 +28708,7 @@
               "integer",
               "choice",
               "reference",
+              "newOwner",
               "person",
               "people",
               "field",
@@ -31161,6 +31739,7 @@
           "displayName",
           "status",
           "leadSource",
+          "ownerSetting",
           "defaultOwner",
           "currentMappingVersion",
           "attentionCode",
@@ -31211,9 +31790,17 @@
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
+          },
           "defaultOwner": {
             "nullable": true,
-            "description": "Null: captured leads are unassigned.",
+            "description": "Null: with ownerSetting MEMBER, captured leads are unassigned.",
             "type": "object",
             "required": [
               "membershipId",
@@ -31302,6 +31889,14 @@
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
+          },
           "defaultOwnerMembershipId": {
             "type": "string",
             "format": "uuid",
@@ -31320,6 +31915,7 @@
           "displayName",
           "status",
           "leadSource",
+          "ownerSetting",
           "defaultOwner",
           "currentMappingVersion",
           "attentionCode",
@@ -31372,9 +31968,17 @@
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
+          },
           "defaultOwner": {
             "nullable": true,
-            "description": "Null: captured leads are unassigned.",
+            "description": "Null: with ownerSetting MEMBER, captured leads are unassigned.",
             "type": "object",
             "required": [
               "membershipId",
@@ -31484,6 +32088,14 @@
           "leadSource": {
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
           },
           "defaultOwnerMembershipId": {
             "type": "string",
@@ -31642,6 +32254,7 @@
           "rejectionCode",
           "rejectionField",
           "ownerApplied",
+          "routingRuleId",
           "mappingVersion",
           "formVersion",
           "consentGiven",
@@ -31693,8 +32306,15 @@
             "enum": [
               "DEFAULT_OWNER",
               "UNASSIGNED",
-              "UNASSIGNED_INACTIVE_OWNER"
+              "UNASSIGNED_INACTIVE_OWNER",
+              "ROUTED"
             ]
+          },
+          "routingRuleId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The routing rule that chose the owner; null when the workspace's fallback was used."
           },
           "mappingVersion": {
             "type": "integer",
@@ -31778,6 +32398,7 @@
           "displayName",
           "status",
           "leadSource",
+          "ownerSetting",
           "defaultOwner",
           "attentionCode",
           "formVersion",
@@ -31810,9 +32431,17 @@
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
+          },
           "defaultOwner": {
             "nullable": true,
-            "description": "Null: captured leads are unassigned.",
+            "description": "Null: with ownerSetting MEMBER, captured leads are unassigned.",
             "type": "object",
             "required": [
               "membershipId",
@@ -31903,6 +32532,14 @@
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
+          },
           "defaultOwnerMembershipId": {
             "type": "string",
             "format": "uuid",
@@ -31953,6 +32590,7 @@
           "displayName",
           "status",
           "leadSource",
+          "ownerSetting",
           "defaultOwner",
           "attentionCode",
           "formVersion",
@@ -31994,9 +32632,17 @@
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
+          },
           "defaultOwner": {
             "nullable": true,
-            "description": "Null: captured leads are unassigned.",
+            "description": "Null: with ownerSetting MEMBER, captured leads are unassigned.",
             "type": "object",
             "required": [
               "membershipId",

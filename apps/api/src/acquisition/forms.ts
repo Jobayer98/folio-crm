@@ -118,6 +118,7 @@ export class CaptureForms {
           kind: "FORM",
           displayName: input.displayName,
           leadSource: input.leadSource,
+          ownerSetting: input.ownerSetting ?? "MEMBER",
           defaultOwnerMembershipId: owner,
           createdByMembershipId: caller.membershipId,
         });
@@ -128,7 +129,7 @@ export class CaptureForms {
           action: "capture-source.created",
           entityType: "capture-source",
           entityId: id,
-          changes: { kind: "FORM", displayName: input.displayName, leadSource: input.leadSource, defaultOwnerMembershipId: owner, status: "DRAFT" },
+          changes: { kind: "FORM", displayName: input.displayName, leadSource: input.leadSource, ownerSetting: input.ownerSetting ?? "MEMBER", defaultOwnerMembershipId: owner, status: "DRAFT" },
         });
         return { status: 201, body: { sourceId: id } };
       });
@@ -245,6 +246,7 @@ export class CaptureForms {
         displayName: source.displayName,
         status: source.status,
         leadSource: source.leadSource,
+        ownerSetting: source.ownerSetting,
         defaultOwner: owner ? { membershipId: owner.membershipId, name: owner.name } : null,
         attentionCode: source.attentionCode,
         formVersion: form.currentVersion,

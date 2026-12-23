@@ -15,13 +15,14 @@ import { LeadShares } from "./shares.js";
 import { LeadImport } from "./import.js";
 import { LeadTagUsage } from "./tag-usage.js";
 import { LeadMerge } from "./merge.js";
+import { LeadRouting } from "./routing.js";
 import { LeadSubjects } from "./subjects.js";
 
 /** Leads: capture, assignment, status changes, archive and conversion. */
 @Module({
   imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [LeadsController, ScoringController],
-  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews, LeadImport, LeadExport, LeadReassign, LeadShares, LeadSubjects, LeadMerge, LeadScoring],
-  exports: [LeadQueries, LeadReports, Leads],
+  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews, LeadImport, LeadExport, LeadReassign, LeadShares, LeadSubjects, LeadMerge, LeadScoring, LeadRouting],
+  exports: [LeadQueries, LeadReports, LeadRouting, Leads],
 })
 export class LeadsModule {}

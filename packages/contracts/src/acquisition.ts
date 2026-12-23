@@ -257,18 +257,31 @@ const leadSource = z.string().regex(/^[A-Z0-9_]{1,40}$/, "Choose a lead source f
 
 export const captureSourceStatuses = ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] as const;
 
-/** `createCaptureSource`. */
-export const createCaptureSourceInput = z.strictObject({
+/** Who gets a source's leads: its default owner (or nobody), or whoever the workspace's routing rules choose. */
+export const captureOwnerSettings = ["MEMBER", "ROUTING"] as const;
+export type CaptureOwnerSetting = (typeof captureOwnerSettings)[number];
+const ownerSetting = z.enum(captureOwnerSettings, "Choose who gets the leads.");
+/** With routing rules, a default owner has no meaning. */
+export const oneOwnerRule = {
+  check: (input: { ownerSetting?: CaptureOwnerSetting | undefined; defaultOwnerMembershipId?: string | null | undefined }) => input.ownerSetting !== "ROUTING" || !input.defaultOwnerMembershipId,
+  problem: { message: "Name an owner or use the routing rules, not both.", path: ["defaultOwnerMembershipId"] as PropertyKey[] },
+};
+export const newCaptureSource = z.strictObject({
   connectionId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Choose a connection."),
   displayName,
   leadSource,
+  ownerSetting: ownerSetting.optional(),
   defaultOwnerMembershipId: uuid.nullable().optional(),
 });
+
+/** `createCaptureSource`. */
+export const createCaptureSourceInput = newCaptureSource.refine(oneOwnerRule.check, oneOwnerRule.problem);
 export type CreateCaptureSourceInput = z.infer<typeof createCaptureSourceInput>;
 
-/** `updateCaptureSource`: at least one change. */
+/** `updateCaptureSource`: at least one change. Naming a default owner ends the use of routing rules. */
 export const updateCaptureSourceInput = z
-  .strictObject({ expectedVersion: version, displayName: displayName.optional(), leadSource: leadSource.optional(), defaultOwnerMembershipId: uuid.nullable().optional() })
+  .strictObject({ expectedVersion: version, displayName: displayName.optional(), leadSource: leadSource.optional(), ownerSetting: ownerSetting.optional(), defaultOwnerMembershipId: uuid.nullable().optional() })
+  .refine(oneOwnerRule.check, oneOwnerRule.problem)
   .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion"), { message: "Change at least one field.", path: ["body"] });
 export type UpdateCaptureSourceInput = z.infer<typeof updateCaptureSourceInput>;
 

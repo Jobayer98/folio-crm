@@ -7,6 +7,7 @@ import { append } from "../audit/public.js";
 import { leadAssigned, leadCreated } from "./events.js";
 import { customFieldSet, isActiveOption, writeCustomValues } from "../customization/public.js";
 import { WorkRefused, type ApiError, type Transaction } from "../platform/public.js";
+import type { LeadRouting, RoutedOwner } from "./routing.js";
 import { eventActorOf, isActiveMember, principalCan, workspaceSettings, type DelegatedPrincipal } from "../tenancy/public.js";
 
 /** A field the lead cannot be created with, named as the Leads form names it. */
@@ -42,19 +43,20 @@ const DUPLICATE_LIMIT = 5;
 
 /**
  * `createFromIntegration`: a lead created for a delivering integration, in the caller's unit of work, under every
- * rule `createLead` applies (BR-LEA-010 to 012). The owner is the one the capture source names, an active member, or
- * none; the integration never owns the lead and the self-claim rule does not apply (BR-LEA-016). Audited as the
- * integration. Returns the new lead's ID; throws `LeadInputInvalid` or `LeadPermissionMissing`, which leave the unit
+ * rule `createLead` applies (BR-LEA-010 to 012). The owner is the one the capture source names, an active member, whoever
+ * the workspace's routing rules choose, or none; the integration never owns the lead and the self-claim rule does not
+ * apply (BR-LEA-016). Audited as the integration. Returns the new lead's ID and, when routed, the choice; throws `LeadInputInvalid` or `LeadPermissionMissing`, which leave the unit
  * of work usable for recording the outcome.
  */
 export async function createFromIntegration(
   tx: Transaction,
   principal: DelegatedPrincipal,
   input: IntegrationLeadInput,
-  ownerMembershipId: string | null,
-): Promise<string> {
+  owner: string | null | LeadRouting,
+): Promise<{ leadId: string; routed: RoutedOwner | null }> {
   if (!principalCan(principal, "leads.create")) throw new LeadPermissionMissing("leads.create");
-  if (ownerMembershipId !== null && !principalCan(principal, "leads.assign")) throw new LeadPermissionMissing("leads.assign");
+  // Routing chooses as well, so it needs the same permission whether or not it then finds someone.
+  if (owner !== null && !principalCan(principal, "leads.assign")) throw new LeadPermissionMissing("leads.assign");
   const parsed = createLeadInput.safeParse(withoutEmpty(input));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -72,7 +74,8 @@ export async function createFromIntegration(
     if (!result.ok) throw new LeadInputInvalid("phone", result.message);
     phone = result.e164;
   }
-  if (ownerMembershipId !== null && !(await isActiveMember(tx, principal, ownerMembershipId))) {
+  const named = typeof owner === "string" ? owner : null;
+  if (named !== null && !(await isActiveMember(tx, principal, named))) {
     throw new LeadInputInvalid("ownerMembershipId", "The capture source's owner is no longer an active member.");
   }
   const custom = await customValuesFor(tx, principal.workspaceId, fields.customFields);
@@ -86,7 +89,7 @@ export async function createFromIntegration(
       email: fields.email ?? null,
       phone,
       source: fields.source ?? null,
-      ownerMembershipId,
+      ownerMembershipId: named,
       ...(custom ? { customValues: custom.stored } : {}),
     })
     .returning({
@@ -100,7 +103,10 @@ export async function createFromIntegration(
       source: leads.source,
     });
   if (!created) throw new Error("Insert returned no row.");
+  const routed = owner !== null && typeof owner !== "string" ? await owner.assignNew(tx, principal.workspaceId, created.id) : null;
+  const ownerMembershipId = routed ? routed.ownerMembershipId : named;
   const changes: Record<string, unknown> = { status: created.status, ownerMembershipId };
+  if (routed?.ruleId) changes.routingRuleId = routed.ruleId;
   for (const field of ["firstName", "lastName", "companyName", "email", "phone", "source"] as const) {
     if (created[field] !== null) changes[field] = created[field];
   }
@@ -113,7 +119,7 @@ export async function createFromIntegration(
   });
   await leadCreated(tx, { leadId: created.id, ownerMembershipId, source: created.source }, eventActorOf(principal));
   await leadAssigned(tx, { leadId: created.id, from: null, to: ownerMembershipId, ...eventActorOf(principal) });
-  return created.id;
+  return { leadId: created.id, routed };
 }
 
 /**

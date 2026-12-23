@@ -247,6 +247,10 @@ paths:
     $ref: "./modules/automation/paths.yaml#/automationRun"
   "/api/v1/workspaces/{workspaceId}/automation-runs/{runId}/retry":
     $ref: "./modules/automation/paths.yaml#/automationRunRetry"
+  "/api/v1/workspaces/{workspaceId}/routing-rules":
+    $ref: "./modules/automation/paths.yaml#/routingRules"
+  "/api/v1/workspaces/{workspaceId}/routing-rules/test":
+    $ref: "./modules/automation/paths.yaml#/routingTest"
   "/api/v1/workspaces/{workspaceId}/automation-catalogue":
     $ref: "./modules/automation/paths.yaml#/automationCatalogue"
   "/api/v1/workspaces/{workspaceId}/scoring-model":

@@ -257,6 +257,22 @@ export async function teamsOf(tx: Transaction, actor: Pick<ActorContext, "worksp
     .orderBy(asc(sql`lower(${teams.name})`), asc(teams.id));
 }
 
+/**
+ * Records owned by any of these members, whoever asks: for the system's own count of how much work each of them has,
+ * as in lead routing. What a member may see is `recordScope`'s to say, never this.
+ */
+export const workloadOf = (members: readonly string[], ownerColumn: SQLWrapper): SQL => RecordScope.of(members).condition(ownerColumn) ?? sql`false`;
+
+/** The members of a team, any status, always in the same order. None for a team that was deleted. */
+export async function membersOfTeam(tx: Transaction, workspaceId: string, teamId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ membershipId: teamMembers.membershipId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.teamId, teamId)))
+    .orderBy(asc(teamMembers.membershipId));
+  return rows.map((row) => row.membershipId);
+}
+
 /** Team names by ID within the workspace, for showing who a team view is for. Unknown IDs are left out. */
 export async function teamNames(tx: Transaction, workspaceId: string, ids: readonly string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();

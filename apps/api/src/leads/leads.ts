@@ -63,6 +63,7 @@ import {
   type RecordScope,
 } from "../tenancy/public.js";
 import { leadQueryFields } from "./fields.js";
+import { LeadRouting } from "./routing.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 
 const DEFAULT_PAGE = 25;
@@ -205,6 +206,7 @@ export class Leads {
     @Inject(Database) private readonly database: Database,
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
     @Inject(SavedViews) private readonly savedViews: SavedViews,
+    @Inject(LeadRouting) private readonly routing: LeadRouting,
   ) {}
 
   async list(actor: Caller, query: ListLeadsQuery) {
@@ -380,8 +382,9 @@ export class Leads {
     return { data: (await this.views(actor, [row]))[0] };
   }
 
-  async create(actor: Caller, input: CreateLeadInput) {
-    const row = await this.database.run({ workspaceId: actor.workspaceId }, (tx) => this.createIn(tx, actor, input));
+  /** `route`: the workspace's routing rules choose the owner, and `input` names none. */
+  async create(actor: Caller, input: CreateLeadInput, options: { route?: boolean } = {}) {
+    const row = await this.database.run({ workspaceId: actor.workspaceId }, (tx) => this.createIn(tx, actor, input, options));
     return { data: (await this.views(actor, [row]))[0] };
   }
 
@@ -389,8 +392,9 @@ export class Leads {
    * `createLead`'s rules and audit in the caller's transaction, which must carry the workspace's context. An import
    * passes its job ID, kept on the lead and in the audit entry (Data transfer BR-DAT-009).
    */
-  async createIn(tx: Transaction, actor: Caller, input: CreateLeadInput, importJobId?: string): Promise<LeadRow> {
+  async createIn(tx: Transaction, actor: Caller, input: CreateLeadInput, { importJobId, route = false }: { importJobId?: string; route?: boolean } = {}): Promise<LeadRow> {
     const caller = await this.caller(tx, actor);
+    if (route && !principalCan(caller, "leads.assign")) throw forbidden("You do not have permission to assign leads, so you can't use the routing rules.");
     // BR-CFG-014: a source from the workspace's list, active for a new value.
     await assertOption(tx, actor.workspaceId, "LEAD_SOURCE", input.source, "source");
     const fieldSet = await customFieldSet(tx, actor.workspaceId, "LEAD");
@@ -398,13 +402,15 @@ export class Leads {
     const newTags = (input.tagIds ?? []).map((id) => id.toLowerCase());
     await assertTags(tx, actor.workspaceId, newTags);
     const phone = await this.phone(tx, actor.workspaceId, input.phone, input.phoneRegion);
-    const owner = await this.chooseOwner(
-      tx,
-      caller,
-      input.ownerMembershipId === undefined ? (isDelegated(caller) ? null : caller.membershipId) : input.ownerMembershipId,
-      false,
-    );
-    const [created] = (await tx
+    const owner = route
+      ? null
+      : await this.chooseOwner(
+          tx,
+          caller,
+          input.ownerMembershipId === undefined ? (isDelegated(caller) ? null : caller.membershipId) : input.ownerMembershipId,
+          false,
+        );
+    const [inserted] = (await tx
       .insert(leads)
       .values({
         workspaceId: actor.workspaceId,
@@ -420,8 +426,11 @@ export class Leads {
         importJobId: importJobId ?? null,
       })
       .returning(columns)) as LeadRow[];
-    if (!created) throw new Error("Insert returned no row.");
+    if (!inserted) throw new Error("Insert returned no row.");
+    const routed = route ? await this.routing.assignNew(tx, actor.workspaceId, inserted.id) : null;
+    const created: LeadRow = routed ? { ...inserted, ownerMembershipId: routed.ownerMembershipId } : inserted;
     const changes: Record<string, unknown> = { status: created.status, ownerMembershipId: created.ownerMembershipId };
+    if (routed?.ruleId) changes.routingRuleId = routed.ruleId;
     for (const field of EDITABLE) {
       if (created[field] !== null) changes[field] = created[field];
     }

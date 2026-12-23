@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type AttributionKey, type MappingRule, createCaptureSourceInput } from "./acquisition.js";
+import { type AttributionKey, type MappingRule, newCaptureSource, oneOwnerRule } from "./acquisition.js";
 import { type CustomFieldRule, type CustomValue, parseCustomValue } from "./custom-values.js";
 import type { CustomFieldType } from "./customization.js";
 import { normalizePhone } from "./customers.js";
@@ -142,7 +142,7 @@ export function formMapping(fields: readonly FormField[]): MappingRule[] {
 }
 
 /** `createCaptureForm`. */
-export const createCaptureFormInput = createCaptureSourceInput.omit({ connectionId: true });
+export const createCaptureFormInput = newCaptureSource.omit({ connectionId: true }).refine(oneOwnerRule.check, oneOwnerRule.problem);
 export type CreateCaptureFormInput = z.infer<typeof createCaptureFormInput>;
 
 const version = z.number().int().min(1).max(2147483647);

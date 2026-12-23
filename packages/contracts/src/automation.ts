@@ -32,6 +32,8 @@ export type ParameterType =
   | "choice"
   /** The ID of a pipeline, stage, inbox, capture source, tag or member, as `reference` says. */
   | "reference"
+  /** A member, or `ROUTING` for whoever the workspace's lead routing rules choose. */
+  | "newOwner"
   /** One person: the record's owner, the rule's author, or a named member. */
   | "person"
   /** The record's owner, the rule's author, or up to 20 named members. */
@@ -93,6 +95,8 @@ const recordParameter = (entities: readonly RuleEntity[]): RuleParameter => ({
   required: true,
   options: entities.map((value) => ({ value, label: entityLabels[value] })),
 });
+/** An owner chosen by the lead routing rules when the step runs. */
+export const BY_ROUTING = "ROUTING";
 const optional = (key: string, label: string, reference: ParameterReference): RuleParameter => ({ key, label, type: "reference", reference, required: false });
 const stages = [optional("pipelineId", "Pipeline", "pipeline"), optional("fromStageId", "From stage", "stage"), optional("toStageId", "To stage", "stage")];
 
@@ -178,7 +182,7 @@ export const ruleActions = [
     kind: "assign-owner",
     label: "Assign the lead",
     entities: ["LEAD"],
-    parameters: [{ key: "membershipId", label: "New owner", type: "reference", reference: "member", required: true }],
+    parameters: [{ key: "membershipId", label: "New owner", type: "newOwner", required: true }],
   },
   { kind: "add-tag", label: "Add a tag", entities: ruleEntities, parameters: [tag] },
   { kind: "remove-tag", label: "Remove a tag", entities: ruleEntities, parameters: [tag] },
@@ -242,6 +246,7 @@ export type FieldValue = string | number | boolean | string[] | null;
 export type RuleTrigger = { kind: TriggerKind } & Record<string, unknown>;
 export type RuleStep =
   | { action: "create-task"; title: string; dueInDays: number; assignee: Person; priority?: "LOW" | "NORMAL" | "HIGH" }
+  /** A member's ID, or `BY_ROUTING`. */
   | { action: "assign-owner"; membershipId: string }
   | { action: "add-tag" | "remove-tag"; tagId: string }
   | { action: "set-field"; field: string; value: FieldValue }
@@ -311,6 +316,8 @@ function checkParameter(parameter: RuleParameter, value: unknown): { value: unkn
       return parameter.options?.some((option) => option.value === value) ? { value } : { problem: "Choose one from the list." };
     case "reference":
       return isId(value) ? { value: value.toLowerCase() } : { problem: "Choose one from the list." };
+    case "newOwner":
+      return value === BY_ROUTING || isId(value) ? { value: value === BY_ROUTING ? value : value.toLowerCase() } : { problem: "Choose one from the list." };
     case "person":
       return person(value, false);
     case "people":

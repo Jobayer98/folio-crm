@@ -168,7 +168,7 @@ AutomationParameter:
   properties:
     key: {type: string}
     label: {type: string}
-    type: {type: string, enum: [text, integer, choice, reference, person, people, field, value, time, dateField]}
+    type: {type: string, enum: [text, integer, choice, reference, newOwner, person, people, field, value, time, dateField]}
     required: {type: boolean}
     reference: {type: string, enum: [pipeline, stage, inbox, captureSource, tag, member]}
     options: {type: array, items: {$ref: "#/AutomationChoice"}}
@@ -206,3 +206,97 @@ AutomationCatalogueResponse:
   required: [data]
   properties:
     data: {$ref: "#/AutomationCatalogue"}
+RoutingMember:
+  type: object
+  required: [membershipId, name, available]
+  properties:
+    membershipId: {type: string, format: uuid}
+    name: {type: string}
+    available: {type: boolean, description: "Active, with a role that can work on leads. Others are passed over."}
+RoutingRule:
+  type: object
+  required: [id, name, condition, conditionProblem, strategy, members, team, fallback, active]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, minLength: 1, maxLength: 80}
+    condition: {type: object, additionalProperties: true, nullable: true}
+    conditionProblem: {type: string, nullable: true, description: Why the condition no longer works; the rule then matches no lead.}
+    strategy: {type: string, enum: [FIXED, ROUND_ROBIN, FEWEST_OPEN]}
+    members: {type: array, maxItems: 100, items: {$ref: "#/RoutingMember"}}
+    team:
+      type: object
+      nullable: true
+      required: [teamId, name]
+      properties:
+        teamId: {type: string, format: uuid}
+        name: {type: string, nullable: true, description: Null when the team was deleted.}
+    fallback:
+      type: object
+      nullable: true
+      required: [membershipId, name, available]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string}
+        available: {type: boolean, description: "Active, with a role that can work on leads. Others are passed over."}
+    active: {type: boolean}
+RoutingRules:
+  type: object
+  required: [version, fallback, rules]
+  properties:
+    version: {type: integer, minimum: 1, maximum: 2147483647}
+    fallback:
+      type: object
+      nullable: true
+      description: Who gets a lead that no rule places; null for nobody.
+      required: [membershipId, name, available]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string}
+        available: {type: boolean, description: "Active, with a role that can work on leads. Others are passed over."}
+    rules: {type: array, maxItems: 50, items: {$ref: "#/RoutingRule"}}
+RoutingRulesResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/RoutingRules"}
+RoutingRuleInput:
+  type: object
+  additionalProperties: false
+  required: [name, strategy, memberIds, teamId, fallbackMembershipId, active]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, minLength: 1, maxLength: 80}
+    condition: {type: object, additionalProperties: true, nullable: true}
+    strategy: {type: string, enum: [FIXED, ROUND_ROBIN, FEWEST_OPEN]}
+    memberIds: {type: array, maxItems: 100, items: {type: string, format: uuid}}
+    teamId: {type: string, format: uuid, nullable: true}
+    fallbackMembershipId: {type: string, format: uuid, nullable: true}
+    active: {type: boolean}
+SaveRoutingRulesInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, fallbackMembershipId, rules]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    fallbackMembershipId: {type: string, format: uuid, nullable: true}
+    rules: {type: array, maxItems: 50, items: {$ref: "#/RoutingRuleInput"}}
+TestRoutingInput:
+  type: object
+  additionalProperties: false
+  required: [leadId]
+  properties:
+    leadId: {type: string, format: uuid}
+RoutingTest:
+  type: object
+  required: [leadName, outcome, ruleId, membershipId, memberName]
+  properties:
+    leadName: {type: string}
+    outcome: {type: string, enum: [RULE, RULE_FALLBACK, WORKSPACE_FALLBACK, NOBODY]}
+    ruleId: {type: string, format: uuid, nullable: true}
+    membershipId: {type: string, format: uuid, nullable: true}
+    memberName: {type: string, nullable: true}
+RoutingTestResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/RoutingTest"}

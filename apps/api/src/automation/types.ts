@@ -1,5 +1,6 @@
 import { dryRunOutcomes, automationLimits, automationPauseReasons, automationRuleStatuses, automationRunStatuses, ruleActions, ruleEntities, ruleTriggers } from "@folio/contracts/automation";
-import { ApiProperty } from "@nestjs/swagger";
+import { routingLimits, routingOutcomes, routingStrategies } from "@folio/contracts/routing";
+import { ApiProperty, type ApiPropertyOptions } from "@nestjs/swagger";
 
 // Swagger mirrors of docs/openapi/modules/automation/schemas.yaml. Runtime validation is in @folio/contracts/automation.
 const uuid = { type: String, format: "uuid" } as const;
@@ -124,7 +125,7 @@ export class AutomationChoice {
 export class AutomationParameter {
   @ApiProperty({ type: String }) key!: string;
   @ApiProperty({ type: String }) label!: string;
-  @ApiProperty({ type: String, enum: ["text", "integer", "choice", "reference", "person", "people", "field", "value", "time", "dateField"] }) type!: string;
+  @ApiProperty({ type: String, enum: ["text", "integer", "choice", "reference", "newOwner", "person", "people", "field", "value", "time", "dateField"] }) type!: string;
   @ApiProperty({ type: Boolean }) required!: boolean;
   @ApiProperty({ type: String, enum: ["pipeline", "stage", "inbox", "captureSource", "tag", "member"], required: false }) reference?: string;
   @ApiProperty({ type: [AutomationChoice], required: false }) options?: AutomationChoice[];
@@ -154,4 +155,81 @@ export class AutomationCatalogue {
 }
 export class AutomationCatalogueResponse {
   @ApiProperty({ type: AutomationCatalogue }) data!: AutomationCatalogue;
+}
+
+const available = "Active, with a role that can work on leads. Others are passed over.";
+export class RoutingMember {
+  @ApiProperty(uuid) membershipId!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: Boolean, description: available }) available!: boolean;
+}
+export interface RoutingTeam {
+  teamId: string;
+  name: string | null;
+}
+// Objects that may be null are written out: the inner list names their own fields, and the property is always present.
+const nullableMember = {
+  type: "object",
+  nullable: true,
+  selfRequired: true,
+  required: ["membershipId", "name", "available"],
+  properties: {
+    membershipId: { type: "string", format: "uuid" },
+    name: { type: "string" },
+    available: { type: "boolean", description: available },
+  },
+} as const satisfies ApiPropertyOptions;
+const nullableTeam = {
+  type: "object",
+  nullable: true,
+  selfRequired: true,
+  required: ["teamId", "name"],
+  properties: { teamId: { type: "string", format: "uuid" }, name: { type: "string", nullable: true, description: "Null when the team was deleted." } },
+} as const satisfies ApiPropertyOptions;
+export class RoutingRule {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(name) name!: string;
+  @ApiProperty({ ...object, nullable: true }) condition!: Record<string, unknown> | null;
+  @ApiProperty({ type: String, nullable: true, description: "Why the condition no longer works; the rule then matches no lead." }) conditionProblem!: string | null;
+  @ApiProperty({ type: String, enum: [...routingStrategies] }) strategy!: string;
+  @ApiProperty({ type: [RoutingMember], maxItems: routingLimits.members }) members!: RoutingMember[];
+  @ApiProperty(nullableTeam) team!: RoutingTeam | null;
+  @ApiProperty(nullableMember) fallback!: RoutingMember | null;
+  @ApiProperty({ type: Boolean }) active!: boolean;
+}
+export class RoutingRules {
+  @ApiProperty(version) version!: number;
+  @ApiProperty({ ...nullableMember, description: "Who gets a lead that no rule places; null for nobody." }) fallback!: RoutingMember | null;
+  @ApiProperty({ type: [RoutingRule], maxItems: routingLimits.rules }) rules!: RoutingRule[];
+}
+export class RoutingRulesResponse {
+  @ApiProperty({ type: RoutingRules }) data!: RoutingRules;
+}
+export class RoutingRuleInput {
+  @ApiProperty({ ...uuid, required: false }) id?: string;
+  @ApiProperty(name) name!: string;
+  @ApiProperty({ ...object, nullable: true, selfRequired: false }) condition?: Record<string, unknown> | null;
+  @ApiProperty({ type: String, enum: [...routingStrategies] }) strategy!: string;
+  @ApiProperty({ type: "array", items: { type: "string", format: "uuid" }, maxItems: routingLimits.members }) memberIds!: string[];
+  @ApiProperty({ ...uuid, nullable: true }) teamId!: string | null;
+  @ApiProperty({ ...uuid, nullable: true }) fallbackMembershipId!: string | null;
+  @ApiProperty({ type: Boolean }) active!: boolean;
+}
+export class SaveRoutingRulesInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty({ ...uuid, nullable: true }) fallbackMembershipId!: string | null;
+  @ApiProperty({ type: [RoutingRuleInput], maxItems: routingLimits.rules }) rules!: RoutingRuleInput[];
+}
+export class TestRoutingInput {
+  @ApiProperty(uuid) leadId!: string;
+}
+export class RoutingTest {
+  @ApiProperty({ type: String }) leadName!: string;
+  @ApiProperty({ type: String, enum: [...routingOutcomes] }) outcome!: string;
+  @ApiProperty({ ...uuid, nullable: true }) ruleId!: string | null;
+  @ApiProperty({ ...uuid, nullable: true }) membershipId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) memberName!: string | null;
+}
+export class RoutingTestResponse {
+  @ApiProperty({ type: RoutingTest }) data!: RoutingTest;
 }

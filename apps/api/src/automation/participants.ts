@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { automationRules, automationRuleVersions, automationRuns, automationRunSteps, automationScheduleMarks } from "@folio/database/schema/automation";
+import { automationRules, automationRuleVersions, automationRuns, automationRunSteps, automationScheduleMarks, routingRules, routingSettings, routingStates } from "@folio/database/schema/automation";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { ErasurePurgers, NotificationSubjects, Participants, type DescribedSubject, type Transaction } from "../platform/public.js";
 import { can, type ActorContext } from "../tenancy/public.js";
@@ -70,7 +70,7 @@ export class AutomationParticipants implements OnModuleInit {
   /** A child table is emptied before the one it refers to. */
   private async erase(tx: Transaction, workspaceId: string, limit: number) {
     let removed = 0;
-    for (const table of [automationRunSteps, automationRuns, automationScheduleMarks, automationRuleVersions, automationRules]) {
+    for (const table of [automationRunSteps, automationRuns, automationScheduleMarks, automationRuleVersions, automationRules, routingStates, routingRules, routingSettings]) {
       if (removed >= limit) break;
       const deleted = await tx.execute(
         sql`delete from ${table} where ctid = any(array(select ctid from ${table} where workspace_id = ${workspaceId} limit ${limit - removed}))`,

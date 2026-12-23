@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { fillNote, stepPermission, type FieldValue, type Person, type RuleEntity, type RuleStep } from "@folio/contracts/automation";
+import { BY_ROUTING, fillNote, stepPermission, type FieldValue, type Person, type RuleEntity, type RuleStep } from "@folio/contracts/automation";
 import { sql } from "drizzle-orm";
 import { Companies, Contacts } from "../customers/public.js";
 import { Activities, Tasks } from "../engagement/public.js";
@@ -10,6 +10,7 @@ import { WorkRefused, type Transaction } from "../platform/public.js";
 import { Deals } from "../sales/public.js";
 import { workspaceSettings, type DelegatedPrincipal, type Permission } from "../tenancy/public.js";
 import { entities, type RecordFacts } from "./entities.js";
+import { RoutingPolicy } from "./routing-policy.js";
 
 export const STEP_SUBJECT = "automation-step";
 
@@ -56,13 +57,14 @@ export class RuleActions {
     @Inject(Tasks) private readonly tasks: Tasks,
     @Inject(Activities) private readonly activities: Activities,
     @Inject(NotificationFanout) private readonly notifications: NotificationFanout,
+    @Inject(RoutingPolicy) private readonly routing: RoutingPolicy,
   ) {}
 
   async perform(tx: Transaction, step: RuleStep, context: StepContext): Promise<StepResult> {
     const id = randomUUID();
     const record = await this.facts(tx, context);
     const target = { type: entities[context.entity].type, id: context.recordId };
-    const plan = await this.plan(tx, step, context, record);
+    const plan = await this.plan(tx, step, context, { record });
     switch (step.action) {
       case "create-task": {
         const targetId = await this.tasks.createFor(tx, context.principal, {
@@ -76,9 +78,12 @@ export class RuleActions {
       }
       case "assign-owner": {
         if (context.entity !== "LEAD") throw new StepRefused("NOT_FOR_RECORD");
-        if (record.ownerMembershipId === step.membershipId) return { id, changed: false, targetId: step.membershipId };
-        await this.leads.assign(context.principal, context.recordId, { expectedVersion: record.version, ownerMembershipId: step.membershipId });
-        return { id, changed: true, targetId: step.membershipId };
+        const [owner] = plan.members;
+        // Routing found nobody: the lead stays with whoever has it.
+        if (!owner) return { id, changed: false };
+        if (record.ownerMembershipId === owner) return { id, changed: false, targetId: owner };
+        await this.leads.assign(context.principal, context.recordId, { expectedVersion: record.version, ownerMembershipId: owner });
+        return { id, changed: true, targetId: owner };
       }
       case "add-tag":
         if (record.tagIds.includes(step.tagId)) return { id, changed: false };
@@ -107,13 +112,19 @@ export class RuleActions {
     }
   }
 
-  /** The step's people, day and words, filled in from the record. Refuses a step for the owner of a record without one. */
-  async plan(tx: Transaction, step: RuleStep, context: StepContext, known?: RecordFacts): Promise<StepPlan> {
+  /**
+   * The step's people, day and words, filled in from the record. Refuses a step for the owner of a record without one.
+   * `preview`: only to show it; lead routing then keeps its turn for the step itself.
+   */
+  async plan(tx: Transaction, step: RuleStep, context: StepContext, { record: known, preview = false }: { record?: RecordFacts; preview?: boolean } = {}): Promise<StepPlan> {
     const record = known ?? (await this.facts(tx, context));
     const { workspaceId, label } = context.principal;
     const plan: StepPlan = { members: [], dueAt: null, subject: null, text: null };
     if (step.action === "create-task") return { ...plan, members: [person(step.assignee, record, context)], dueAt: await dueAt(tx, workspaceId, step.dueInDays) };
-    if (step.action === "assign-owner") return { ...plan, members: [step.membershipId] };
+    if (step.action === "assign-owner") {
+      const owner = step.membershipId === BY_ROUTING ? (await this.routing.choose(tx, { workspaceId, leadId: context.recordId }, preview)).ownerMembershipId : step.membershipId;
+      return { ...plan, members: owner ? [owner] : [] };
+    }
     if (step.action === "notify") return { ...plan, members: step.recipients.type === "members" ? step.recipients.members : [person(step.recipients, record, context)] };
     if (step.action !== "add-note") return plan;
     const values = { "record.name": record.name, "rule.name": label, date: await today(tx, workspaceId) };

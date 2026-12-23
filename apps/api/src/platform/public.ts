@@ -78,6 +78,7 @@ export {
   checkCondition,
   conditionMatching,
   conditionMatches,
+  conditionOutcomes,
   conditionSelect,
   type ConditionTarget,
 } from "./conditions.js";

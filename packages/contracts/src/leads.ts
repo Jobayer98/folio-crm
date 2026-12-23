@@ -81,21 +81,26 @@ export const leadFieldRules = {
  * `createLead` (BR-LEA-010 to BR-LEA-012, BR-LEA-016): a last name and an email or phone are required; the company name
  * is optional (B2C leads have none); every other field may be omitted.
  */
-export const createLeadInput = z
-  .strictObject({
-    firstName: leadFields.firstName.optional(),
-    lastName: leadFields.lastName,
-    companyName: leadFields.companyName.optional(),
-    email: leadFields.email.optional(),
-    phone: leadFields.phone.optional(),
-    phoneRegion: leadFields.phoneRegion.optional(),
-    source: leadFields.source.optional(),
-    ownerMembershipId: ownerMembershipId.optional(),
-    customFields: customFieldsInput.optional(),
-    tagIds: tagIdsInput.optional(),
-  })
-  .refine(hasContactMethod, { message: contactMethodMessage, path: [contactMethodField] });
+const newLead = z.strictObject({
+  firstName: leadFields.firstName.optional(),
+  lastName: leadFields.lastName,
+  companyName: leadFields.companyName.optional(),
+  email: leadFields.email.optional(),
+  phone: leadFields.phone.optional(),
+  phoneRegion: leadFields.phoneRegion.optional(),
+  source: leadFields.source.optional(),
+  ownerMembershipId: ownerMembershipId.optional(),
+  customFields: customFieldsInput.optional(),
+  tagIds: tagIdsInput.optional(),
+});
+export const createLeadInput = newLead.refine(hasContactMethod, { message: contactMethodMessage, path: [contactMethodField] });
 export type CreateLeadInput = z.infer<typeof createLeadInput>;
+
+/** `publicCreateLead`: the same, or `owner: "route"` to let the workspace's routing rules choose (BR-AUT-013). */
+export const publicCreateLeadInput = newLead
+  .extend({ owner: z.literal("route", "Use \"route\", or leave it out.").optional() })
+  .refine(hasContactMethod, { message: contactMethodMessage, path: [contactMethodField] })
+  .refine((input) => input.owner === undefined || input.ownerMembershipId === undefined, { message: "Name an owner or ask for routing, not both.", path: ["owner"] });
 
 /**
  * `updateLead`: expectedVersion plus at least one change. The last name can change but never be cleared; the

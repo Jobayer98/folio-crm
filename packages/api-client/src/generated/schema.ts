@@ -2044,6 +2044,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/routing-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the lead routing rules in their order
+         * @description Workspace-scoped read for automation.read. The first active rule that a new lead meets and that has someone available decides; then the workspace's fallback. It applies to leads of capture sources and forms set to routing rules, and to leads the public API creates with owner "route".
+         */
+        get: operations["listRoutingRules"];
+        /**
+         * Replace the lead routing rules
+         * @description Workspace-scoped command for routing.manage. Takes the whole list in its order. A rule sent with its id keeps whose turn is next; one that is left out is deleted. FIXED takes exactly one member; the others take members or a team. 400 ROUTING_INVALID names every wrong setting in fields, for example rules[1].memberIds. 409 VERSION_CONFLICT when the list changed since expectedVersion. Audited as routing-rule.created, updated, deleted, reordered and fallback-changed.
+         */
+        put: operations["saveRoutingRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/routing-rules/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See who the saved routing rules would give a lead to
+         * @description Workspace-scoped command for routing.manage, at most 20 a minute for a member. Reads the lead as it is now. Nothing is written, and nobody loses a turn. 404 for a lead the caller cannot see.
+         */
+        post: operations["testRouting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/automation-catalogue": {
         parameters: {
             query?: never;
@@ -5876,6 +5920,94 @@ export interface components {
         AutomationRunResponse: {
             data: components["schemas"]["AutomationRunDetail"];
         };
+        RoutingMember: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+            /** @description Active, with a role that can work on leads. Others are passed over. */
+            available: boolean;
+        };
+        RoutingRule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            condition: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Why the condition no longer works; the rule then matches no lead. */
+            conditionProblem: string | null;
+            /** @enum {string} */
+            strategy: "FIXED" | "ROUND_ROBIN" | "FEWEST_OPEN";
+            members: components["schemas"]["RoutingMember"][];
+            team: {
+                /** Format: uuid */
+                teamId: string;
+                /** @description Null when the team was deleted. */
+                name: string | null;
+            } | null;
+            fallback: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+                /** @description Active, with a role that can work on leads. Others are passed over. */
+                available: boolean;
+            } | null;
+            active: boolean;
+        };
+        RoutingRules: {
+            version: number;
+            /** @description Who gets a lead that no rule places; null for nobody. */
+            fallback: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+                /** @description Active, with a role that can work on leads. Others are passed over. */
+                available: boolean;
+            } | null;
+            rules: components["schemas"]["RoutingRule"][];
+        };
+        RoutingRulesResponse: {
+            data: components["schemas"]["RoutingRules"];
+        };
+        RoutingRuleInput: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            condition?: {
+                [key: string]: unknown;
+            } | null;
+            /** @enum {string} */
+            strategy: "FIXED" | "ROUND_ROBIN" | "FEWEST_OPEN";
+            memberIds: string[];
+            /** Format: uuid */
+            teamId: string | null;
+            /** Format: uuid */
+            fallbackMembershipId: string | null;
+            active: boolean;
+        };
+        SaveRoutingRulesInput: {
+            expectedVersion: number;
+            /** Format: uuid */
+            fallbackMembershipId: string | null;
+            rules: components["schemas"]["RoutingRuleInput"][];
+        };
+        TestRoutingInput: {
+            /** Format: uuid */
+            leadId: string;
+        };
+        RoutingTest: {
+            leadName: string;
+            /** @enum {string} */
+            outcome: "RULE" | "RULE_FALLBACK" | "WORKSPACE_FALLBACK" | "NOBODY";
+            /** Format: uuid */
+            ruleId: string | null;
+            /** Format: uuid */
+            membershipId: string | null;
+            memberName: string | null;
+        };
+        RoutingTestResponse: {
+            data: components["schemas"]["RoutingTest"];
+        };
         AutomationChoice: {
             value: string;
             label: string;
@@ -5884,7 +6016,7 @@ export interface components {
             key: string;
             label: string;
             /** @enum {string} */
-            type: "text" | "integer" | "choice" | "reference" | "person" | "people" | "field" | "value" | "time" | "dateField";
+            type: "text" | "integer" | "choice" | "reference" | "newOwner" | "person" | "people" | "field" | "value" | "time" | "dateField";
             required: boolean;
             /** @enum {string} */
             reference?: "pipeline" | "stage" | "inbox" | "captureSource" | "tag" | "member";
@@ -6648,7 +6780,12 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
             leadSource: string;
-            /** @description Null: captured leads are unassigned. */
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting: "MEMBER" | "ROUTING";
+            /** @description Null: with ownerSetting MEMBER, captured leads are unassigned. */
             defaultOwner: {
                 /** Format: uuid */
                 membershipId: string;
@@ -6674,6 +6811,11 @@ export interface components {
             connectionId: string;
             displayName: string;
             leadSource: string;
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting?: "MEMBER" | "ROUTING";
             /** Format: uuid */
             defaultOwnerMembershipId?: string | null;
         };
@@ -6693,7 +6835,12 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
             leadSource: string;
-            /** @description Null: captured leads are unassigned. */
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting: "MEMBER" | "ROUTING";
+            /** @description Null: with ownerSetting MEMBER, captured leads are unassigned. */
             defaultOwner: {
                 /** Format: uuid */
                 membershipId: string;
@@ -6728,6 +6875,11 @@ export interface components {
             expectedVersion: number;
             displayName?: string;
             leadSource?: string;
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting?: "MEMBER" | "ROUTING";
             /** Format: uuid */
             defaultOwnerMembershipId?: string | null;
         };
@@ -6786,7 +6938,12 @@ export interface components {
             rejectionCode: string | null;
             rejectionField: string | null;
             /** @enum {string} */
-            ownerApplied: "DEFAULT_OWNER" | "UNASSIGNED" | "UNASSIGNED_INACTIVE_OWNER";
+            ownerApplied: "DEFAULT_OWNER" | "UNASSIGNED" | "UNASSIGNED_INACTIVE_OWNER" | "ROUTED";
+            /**
+             * Format: uuid
+             * @description The routing rule that chose the owner; null when the workspace's fallback was used.
+             */
+            routingRuleId: string | null;
             mappingVersion: number | null;
             /** @description For a form: the version the visitor saw. */
             formVersion: number | null;
@@ -6819,7 +6976,12 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
             leadSource: string;
-            /** @description Null: captured leads are unassigned. */
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting: "MEMBER" | "ROUTING";
+            /** @description Null: with ownerSetting MEMBER, captured leads are unassigned. */
             defaultOwner: {
                 /** Format: uuid */
                 membershipId: string;
@@ -6847,6 +7009,11 @@ export interface components {
         CreateCaptureFormInput: {
             displayName: string;
             leadSource: string;
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting?: "MEMBER" | "ROUTING";
             /** Format: uuid */
             defaultOwnerMembershipId?: string | null;
         };
@@ -6871,7 +7038,12 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
             leadSource: string;
-            /** @description Null: captured leads are unassigned. */
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting: "MEMBER" | "ROUTING";
+            /** @description Null: with ownerSetting MEMBER, captured leads are unassigned. */
             defaultOwner: {
                 /** Format: uuid */
                 membershipId: string;
@@ -13952,6 +14124,150 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listRoutingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules, and the version to save them with. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingRulesResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveRoutingRules: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "fallbackMembershipId": null,
+                 *       "rules": [
+                 *         {
+                 *           "name": "Website leads",
+                 *           "condition": {
+                 *             "op": "and",
+                 *             "children": [
+                 *               {
+                 *                 "field": "source",
+                 *                 "operator": "eq",
+                 *                 "value": "WEBSITE"
+                 *               }
+                 *             ]
+                 *           },
+                 *           "strategy": "ROUND_ROBIN",
+                 *           "memberIds": [
+                 *             "5f0c8a5e-2f0b-4d7c-9a51-0f6f6f1d2b10"
+                 *           ],
+                 *           "teamId": null,
+                 *           "fallbackMembershipId": null,
+                 *           "active": true
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SaveRoutingRulesInput"];
+            };
+        };
+        responses: {
+            /** @description The rules as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingRulesResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    testRouting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "leadId": "5f0c8a5e-2f0b-4d7c-9a51-0f6f6f1d2b10"
+                 *     }
+                 */
+                "application/json": components["schemas"]["TestRoutingInput"];
+            };
+        };
+        responses: {
+            /** @description Who would get the lead. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingTestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];

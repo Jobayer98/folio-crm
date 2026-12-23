@@ -130,6 +130,7 @@ export class CaptureSources {
               connectionId: input.connectionId,
               displayName: input.displayName,
               leadSource: input.leadSource,
+              ownerSetting: input.ownerSetting ?? "MEMBER",
               defaultOwnerMembershipId: owner,
               createdByMembershipId: caller.membershipId,
             }),
@@ -144,7 +145,7 @@ export class CaptureSources {
           action: "capture-source.created",
           entityType: "capture-source",
           entityId: id,
-          changes: { connectionId: input.connectionId, displayName: input.displayName, leadSource: input.leadSource, defaultOwnerMembershipId: owner, status: "DRAFT" },
+          changes: { connectionId: input.connectionId, displayName: input.displayName, leadSource: input.leadSource, ownerSetting: input.ownerSetting ?? "MEMBER", defaultOwnerMembershipId: owner, status: "DRAFT" },
         });
         return { status: 201, body: { sourceId: id } };
       });
@@ -168,12 +169,18 @@ export class CaptureSources {
         set.leadSource = input.leadSource;
         changes.leadSource = { old: row.leadSource, new: input.leadSource };
       }
-      if (input.defaultOwnerMembershipId !== undefined && input.defaultOwnerMembershipId !== row.defaultOwnerMembershipId) {
-        if (input.defaultOwnerMembershipId && !(await isActiveMember(tx, caller, input.defaultOwnerMembershipId))) throw ownerInactive();
-        set.defaultOwnerMembershipId = input.defaultOwnerMembershipId;
+      const ownerSetting = input.ownerSetting ?? (input.defaultOwnerMembershipId ? "MEMBER" : row.ownerSetting);
+      const owner = ownerSetting === "ROUTING" ? null : input.defaultOwnerMembershipId === undefined ? row.defaultOwnerMembershipId : input.defaultOwnerMembershipId;
+      if (owner !== row.defaultOwnerMembershipId) {
+        if (owner && !(await isActiveMember(tx, caller, owner))) throw ownerInactive();
+        set.defaultOwnerMembershipId = owner;
         // A new choice settles an inactive owner (BR-ACQ-006).
         if (row.attentionCode === "ASSIGNEE_INACTIVE") set.attentionCode = null;
-        changes.defaultOwnerMembershipId = { old: row.defaultOwnerMembershipId, new: input.defaultOwnerMembershipId };
+        changes.defaultOwnerMembershipId = { old: row.defaultOwnerMembershipId, new: owner };
+      }
+      if (ownerSetting !== row.ownerSetting) {
+        set.ownerSetting = ownerSetting;
+        changes.ownerSetting = { old: row.ownerSetting, new: ownerSetting };
       }
       if (Object.keys(changes).length === 0) return;
       await tx
@@ -294,6 +301,7 @@ export class CaptureSources {
         displayName: row.displayName,
         status: row.status,
         leadSource: row.leadSource,
+        ownerSetting: row.ownerSetting,
         defaultOwner: owner ? { membershipId: owner.membershipId, name: owner.name } : null,
         currentMappingVersion: row.currentMappingVersion,
         attentionCode: row.attentionCode,

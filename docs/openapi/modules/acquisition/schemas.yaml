@@ -1,6 +1,6 @@
 CaptureSource:
   type: object
-  required: [id, kind, connectionId, externalFormId, externalFormName, displayName, status, leadSource, defaultOwner, currentMappingVersion, attentionCode, version, createdAt, updatedAt, archivedAt]
+  required: [id, kind, connectionId, externalFormId, externalFormName, displayName, status, leadSource, ownerSetting, defaultOwner, currentMappingVersion, attentionCode, version, createdAt, updatedAt, archivedAt]
   properties:
     id: {type: string, format: uuid}
     kind: {type: string, enum: [CONNECTION, FORM]}
@@ -10,9 +10,10 @@ CaptureSource:
     displayName: {type: string}
     status: {type: string, enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]}
     leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    ownerSetting: {type: string, enum: [MEMBER, ROUTING], description: "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."}
     defaultOwner:
       nullable: true
-      description: "Null: captured leads are unassigned."
+      description: "Null: with ownerSetting MEMBER, captured leads are unassigned."
       type: object
       required: [membershipId, name]
       properties:
@@ -34,7 +35,7 @@ CaptureSourceListResponse:
     nextCursor: {type: string, nullable: true}
 CaptureSourceDetail:
   type: object
-  required: [id, kind, connectionId, externalFormId, externalFormName, displayName, status, leadSource, defaultOwner, currentMappingVersion, attentionCode, version, createdAt, updatedAt, archivedAt, mapping, mappingComplete]
+  required: [id, kind, connectionId, externalFormId, externalFormName, displayName, status, leadSource, ownerSetting, defaultOwner, currentMappingVersion, attentionCode, version, createdAt, updatedAt, archivedAt, mapping, mappingComplete]
   properties:
     id: {type: string, format: uuid}
     kind: {type: string, enum: [CONNECTION, FORM]}
@@ -44,9 +45,10 @@ CaptureSourceDetail:
     displayName: {type: string}
     status: {type: string, enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]}
     leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    ownerSetting: {type: string, enum: [MEMBER, ROUTING], description: "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."}
     defaultOwner:
       nullable: true
-      description: "Null: captured leads are unassigned."
+      description: "Null: with ownerSetting MEMBER, captured leads are unassigned."
       type: object
       required: [membershipId, name]
       properties:
@@ -83,6 +85,7 @@ CreateCaptureSourceInput:
     connectionId: {type: string, format: uuid}
     displayName: {type: string, minLength: 1, maxLength: 100}
     leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    ownerSetting: {type: string, enum: [MEMBER, ROUTING], description: "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."}
     defaultOwnerMembershipId: {type: string, format: uuid, nullable: true}
 UpdateCaptureSourceInput:
   type: object
@@ -92,6 +95,7 @@ UpdateCaptureSourceInput:
     expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
     displayName: {type: string, minLength: 1, maxLength: 100}
     leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    ownerSetting: {type: string, enum: [MEMBER, ROUTING], description: "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."}
     defaultOwnerMembershipId: {type: string, format: uuid, nullable: true}
 CaptureSourceVersionInput:
   type: object
@@ -155,7 +159,7 @@ MappingTestResponse:
     data: {$ref: "#/MappingTestResult"}
 LeadSubmission:
   type: object
-  required: [id, receivedAt, submittedAt, outcome, leadId, leadName, rejectionCode, rejectionField, ownerApplied, mappingVersion, formVersion, consentGiven, attribution, isTest, duplicateCount]
+  required: [id, receivedAt, submittedAt, outcome, leadId, leadName, rejectionCode, rejectionField, ownerApplied, routingRuleId, mappingVersion, formVersion, consentGiven, attribution, isTest, duplicateCount]
   properties:
     id: {type: string, format: uuid}
     receivedAt: {type: string, format: date-time}
@@ -165,7 +169,8 @@ LeadSubmission:
     leadName: {type: string, nullable: true, description: "The lead's name; null when rejected or not visible to the caller."}
     rejectionCode: {type: string, nullable: true}
     rejectionField: {type: string, nullable: true}
-    ownerApplied: {type: string, enum: [DEFAULT_OWNER, UNASSIGNED, UNASSIGNED_INACTIVE_OWNER]}
+    ownerApplied: {type: string, enum: [DEFAULT_OWNER, UNASSIGNED, UNASSIGNED_INACTIVE_OWNER, ROUTED]}
+    routingRuleId: {type: string, format: uuid, nullable: true, description: "The routing rule that chose the owner; null when the workspace's fallback was used."}
     mappingVersion: {type: integer, minimum: 1, nullable: true}
     formVersion: {type: integer, minimum: 1, nullable: true, description: "For a form: the version the visitor saw."}
     consentGiven: {type: boolean, nullable: true, description: The visitor's answer to the form's consent question; null when it asked none.}
@@ -237,15 +242,16 @@ CaptureFormCounts:
     otherRejected: {type: integer, minimum: 0}
 CaptureForm:
   type: object
-  required: [id, displayName, status, leadSource, defaultOwner, attentionCode, formVersion, publicUrl, lastSevenDays, version, createdAt, updatedAt, archivedAt]
+  required: [id, displayName, status, leadSource, ownerSetting, defaultOwner, attentionCode, formVersion, publicUrl, lastSevenDays, version, createdAt, updatedAt, archivedAt]
   properties:
     id: {type: string, format: uuid, description: The form's capture source.}
     displayName: {type: string}
     status: {type: string, enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]}
     leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    ownerSetting: {type: string, enum: [MEMBER, ROUTING], description: "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."}
     defaultOwner:
       nullable: true
-      description: "Null: captured leads are unassigned."
+      description: "Null: with ownerSetting MEMBER, captured leads are unassigned."
       type: object
       required: [membershipId, name]
       properties:
@@ -269,15 +275,16 @@ CaptureFormListResponse:
     nextCursor: {type: string, nullable: true}
 CaptureFormDetail:
   type: object
-  required: [id, displayName, status, leadSource, defaultOwner, attentionCode, formVersion, publicUrl, lastSevenDays, version, createdAt, updatedAt, archivedAt, title, fields, consent, successMessage, redirectUrl, allowedOrigins, savedAt, savedByName, embedCode]
+  required: [id, displayName, status, leadSource, ownerSetting, defaultOwner, attentionCode, formVersion, publicUrl, lastSevenDays, version, createdAt, updatedAt, archivedAt, title, fields, consent, successMessage, redirectUrl, allowedOrigins, savedAt, savedByName, embedCode]
   properties:
     id: {type: string, format: uuid, description: The form's capture source.}
     displayName: {type: string}
     status: {type: string, enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]}
     leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    ownerSetting: {type: string, enum: [MEMBER, ROUTING], description: "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."}
     defaultOwner:
       nullable: true
-      description: "Null: captured leads are unassigned."
+      description: "Null: with ownerSetting MEMBER, captured leads are unassigned."
       type: object
       required: [membershipId, name]
       properties:
@@ -323,6 +330,7 @@ CreateCaptureFormInput:
   properties:
     displayName: {type: string, minLength: 1, maxLength: 100}
     leadSource: {type: string, pattern: "^[A-Z0-9_]{1,40}$"}
+    ownerSetting: {type: string, enum: [MEMBER, ROUTING], description: "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."}
     defaultOwnerMembershipId: {type: string, format: uuid, nullable: true}
 CaptureFormFieldInput:
   type: object

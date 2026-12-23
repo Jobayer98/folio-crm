@@ -563,3 +563,134 @@ automationCatalogue:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+routingRules:
+  get:
+    tags: [automation]
+    operationId: listRoutingRules
+    summary: List the lead routing rules in their order
+    description: >-
+      Workspace-scoped read for automation.read. The first active rule that a new lead meets and that has someone available
+      decides; then the workspace's fallback. It applies to leads of capture sources and forms set to routing rules, and to
+      leads the public API creates with owner "route".
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: The rules, and the version to save them with.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/RoutingRulesResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  put:
+    tags: [automation]
+    operationId: saveRoutingRules
+    summary: Replace the lead routing rules
+    description: >-
+      Workspace-scoped command for routing.manage. Takes the whole list in its order. A rule sent with its id keeps whose turn
+      is next; one that is left out is deleted. FIXED takes exactly one member; the others take members or a team. 400
+      ROUTING_INVALID names every wrong setting in fields, for example rules[1].memberIds. 409 VERSION_CONFLICT when the list
+      changed since expectedVersion. Audited as routing-rule.created, updated, deleted, reordered and fallback-changed.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SaveRoutingRulesInput"}
+          example: {expectedVersion: 1, fallbackMembershipId: null, rules: [{name: Website leads, condition: {op: and, children: [{field: source, operator: eq, value: WEBSITE}]}, strategy: ROUND_ROBIN, memberIds: [5f0c8a5e-2f0b-4d7c-9a51-0f6f6f1d2b10], teamId: null, fallbackMembershipId: null, active: true}]}
+    responses:
+      "200":
+        description: The rules as saved.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/RoutingRulesResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+routingTest:
+  post:
+    tags: [automation]
+    operationId: testRouting
+    summary: See who the saved routing rules would give a lead to
+    description: >-
+      Workspace-scoped command for routing.manage, at most 20 a minute for a member. Reads the lead as it is now. Nothing is
+      written, and nobody loses a turn. 404 for a lead the caller cannot see.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/TestRoutingInput"}
+          example: {leadId: 5f0c8a5e-2f0b-4d7c-9a51-0f6f6f1d2b10}
+    responses:
+      "200":
+        description: Who would get the lead.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/RoutingTestResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

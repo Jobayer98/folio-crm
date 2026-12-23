@@ -3376,6 +3376,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/routing-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the lead routing rules in their order */
+        get: operations["listRoutingRules"];
+        /** Replace the lead routing rules */
+        put: operations["saveRoutingRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/routing-rules/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** See who the saved routing rules would give a lead to */
+        post: operations["testRouting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5930,7 +5965,12 @@ export interface components {
             rejectionCode: string | null;
             rejectionField: string | null;
             /** @enum {string} */
-            ownerApplied: "DEFAULT_OWNER" | "UNASSIGNED" | "UNASSIGNED_INACTIVE_OWNER";
+            ownerApplied: "DEFAULT_OWNER" | "UNASSIGNED" | "UNASSIGNED_INACTIVE_OWNER" | "ROUTED";
+            /**
+             * Format: uuid
+             * @description The routing rule that chose the owner; null when the workspace's fallback was used.
+             */
+            routingRuleId: string | null;
             mappingVersion: number | null;
             /** @description For a form: the version the visitor saw. */
             formVersion: number | null;
@@ -5964,7 +6004,12 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
             leadSource: string;
-            /** @description Null: captured leads are unassigned. */
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting: "MEMBER" | "ROUTING";
+            /** @description Null: with ownerSetting MEMBER, captured leads are unassigned. */
             defaultOwner: {
                 /** Format: uuid */
                 membershipId: string;
@@ -5990,6 +6035,11 @@ export interface components {
             connectionId: string;
             displayName: string;
             leadSource: string;
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting?: "MEMBER" | "ROUTING";
             /** Format: uuid */
             defaultOwnerMembershipId?: string | null;
         };
@@ -6009,7 +6059,12 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
             leadSource: string;
-            /** @description Null: captured leads are unassigned. */
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting: "MEMBER" | "ROUTING";
+            /** @description Null: with ownerSetting MEMBER, captured leads are unassigned. */
             defaultOwner: {
                 /** Format: uuid */
                 membershipId: string;
@@ -6044,6 +6099,11 @@ export interface components {
             expectedVersion: number;
             displayName?: string;
             leadSource?: string;
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting?: "MEMBER" | "ROUTING";
             /** Format: uuid */
             defaultOwnerMembershipId?: string | null;
         };
@@ -6128,7 +6188,12 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
             leadSource: string;
-            /** @description Null: captured leads are unassigned. */
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting: "MEMBER" | "ROUTING";
+            /** @description Null: with ownerSetting MEMBER, captured leads are unassigned. */
             defaultOwner: {
                 /** Format: uuid */
                 membershipId: string;
@@ -6156,6 +6221,11 @@ export interface components {
         CreateCaptureFormInput: {
             displayName: string;
             leadSource: string;
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting?: "MEMBER" | "ROUTING";
             /** Format: uuid */
             defaultOwnerMembershipId?: string | null;
         };
@@ -6180,7 +6250,12 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
             leadSource: string;
-            /** @description Null: captured leads are unassigned. */
+            /**
+             * @description MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.
+             * @enum {string}
+             */
+            ownerSetting: "MEMBER" | "ROUTING";
+            /** @description Null: with ownerSetting MEMBER, captured leads are unassigned. */
             defaultOwner: {
                 /** Format: uuid */
                 membershipId: string;
@@ -6733,7 +6808,7 @@ export interface components {
             key: string;
             label: string;
             /** @enum {string} */
-            type: "text" | "integer" | "choice" | "reference" | "person" | "people" | "field" | "value" | "time" | "dateField";
+            type: "text" | "integer" | "choice" | "reference" | "newOwner" | "person" | "people" | "field" | "value" | "time" | "dateField";
             required: boolean;
             /** @enum {string} */
             reference?: "pipeline" | "stage" | "inbox" | "captureSource" | "tag" | "member";
@@ -6766,6 +6841,94 @@ export interface components {
         };
         AutomationCatalogueResponse: {
             data: components["schemas"]["AutomationCatalogue"];
+        };
+        RoutingMember: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+            /** @description Active, with a role that can work on leads. Others are passed over. */
+            available: boolean;
+        };
+        RoutingRule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            condition: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Why the condition no longer works; the rule then matches no lead. */
+            conditionProblem: string | null;
+            /** @enum {string} */
+            strategy: "FIXED" | "ROUND_ROBIN" | "FEWEST_OPEN";
+            members: components["schemas"]["RoutingMember"][];
+            team: {
+                /** Format: uuid */
+                teamId: string;
+                /** @description Null when the team was deleted. */
+                name: string | null;
+            } | null;
+            fallback: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+                /** @description Active, with a role that can work on leads. Others are passed over. */
+                available: boolean;
+            } | null;
+            active: boolean;
+        };
+        RoutingRules: {
+            version: number;
+            /** @description Who gets a lead that no rule places; null for nobody. */
+            fallback: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+                /** @description Active, with a role that can work on leads. Others are passed over. */
+                available: boolean;
+            } | null;
+            rules: components["schemas"]["RoutingRule"][];
+        };
+        RoutingRulesResponse: {
+            data: components["schemas"]["RoutingRules"];
+        };
+        RoutingRuleInput: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            condition?: {
+                [key: string]: unknown;
+            } | null;
+            /** @enum {string} */
+            strategy: "FIXED" | "ROUND_ROBIN" | "FEWEST_OPEN";
+            memberIds: string[];
+            /** Format: uuid */
+            teamId: string | null;
+            /** Format: uuid */
+            fallbackMembershipId: string | null;
+            active: boolean;
+        };
+        SaveRoutingRulesInput: {
+            expectedVersion: number;
+            /** Format: uuid */
+            fallbackMembershipId: string | null;
+            rules: components["schemas"]["RoutingRuleInput"][];
+        };
+        TestRoutingInput: {
+            /** Format: uuid */
+            leadId: string;
+        };
+        RoutingTest: {
+            leadName: string;
+            /** @enum {string} */
+            outcome: "RULE" | "RULE_FALLBACK" | "WORKSPACE_FALLBACK" | "NOBODY";
+            /** Format: uuid */
+            ruleId: string | null;
+            /** Format: uuid */
+            membershipId: string | null;
+            memberName: string | null;
+        };
+        RoutingTestResponse: {
+            data: components["schemas"]["RoutingTest"];
         };
     };
     responses: never;
@@ -27470,6 +27633,255 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listRoutingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingRulesResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    saveRoutingRules: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRoutingRulesInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingRulesResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    testRouting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestRoutingInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingTestResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -33794,6 +33794,383 @@
           "automation"
         ]
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/routing-rules": {
+      "get": {
+        "operationId": "listRoutingRules",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingRulesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "summary": "List the lead routing rules in their order",
+        "tags": [
+          "automation"
+        ]
+      },
+      "put": {
+        "operationId": "saveRoutingRules",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRoutingRulesInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingRulesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Replace the lead routing rules",
+        "tags": [
+          "automation"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/routing-rules/test": {
+      "post": {
+        "operationId": "testRouting",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestRoutingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingTestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "See who the saved routing rules would give a lead to",
+        "tags": [
+          "automation"
+        ]
+      }
     }
   },
   "info": {
@@ -44048,8 +44425,15 @@
             "enum": [
               "DEFAULT_OWNER",
               "UNASSIGNED",
-              "UNASSIGNED_INACTIVE_OWNER"
+              "UNASSIGNED_INACTIVE_OWNER",
+              "ROUTED"
             ]
+          },
+          "routingRuleId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The routing rule that chose the owner; null when the workspace's fallback was used."
           },
           "mappingVersion": {
             "type": "integer",
@@ -44094,6 +44478,7 @@
           "rejectionCode",
           "rejectionField",
           "ownerApplied",
+          "routingRuleId",
           "mappingVersion",
           "formVersion",
           "consentGiven",
@@ -44165,10 +44550,18 @@
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
+          },
           "defaultOwner": {
             "type": "object",
             "nullable": true,
-            "description": "Null: captured leads are unassigned.",
+            "description": "Null: with ownerSetting MEMBER, captured leads are unassigned.",
             "required": [
               "membershipId",
               "name"
@@ -44223,6 +44616,7 @@
           "displayName",
           "status",
           "leadSource",
+          "ownerSetting",
           "defaultOwner",
           "currentMappingVersion",
           "attentionCode",
@@ -44266,6 +44660,14 @@
           "leadSource": {
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
           },
           "defaultOwnerMembershipId": {
             "type": "string",
@@ -44324,10 +44726,18 @@
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
+          },
           "defaultOwner": {
             "type": "object",
             "nullable": true,
-            "description": "Null: captured leads are unassigned.",
+            "description": "Null: with ownerSetting MEMBER, captured leads are unassigned.",
             "required": [
               "membershipId",
               "name"
@@ -44413,6 +44823,7 @@
           "displayName",
           "status",
           "leadSource",
+          "ownerSetting",
           "defaultOwner",
           "currentMappingVersion",
           "attentionCode",
@@ -44451,6 +44862,14 @@
           "leadSource": {
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
           },
           "defaultOwnerMembershipId": {
             "type": "string",
@@ -44737,10 +45156,18 @@
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
+          },
           "defaultOwner": {
             "type": "object",
             "nullable": true,
-            "description": "Null: captured leads are unassigned.",
+            "description": "Null: with ownerSetting MEMBER, captured leads are unassigned.",
             "required": [
               "membershipId",
               "name"
@@ -44798,6 +45225,7 @@
           "displayName",
           "status",
           "leadSource",
+          "ownerSetting",
           "defaultOwner",
           "attentionCode",
           "formVersion",
@@ -44839,6 +45267,14 @@
           "leadSource": {
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
+          },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
           },
           "defaultOwnerMembershipId": {
             "type": "string",
@@ -44912,10 +45348,18 @@
             "type": "string",
             "pattern": "^[A-Z0-9_]{1,40}$"
           },
+          "ownerSetting": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "ROUTING"
+            ],
+            "description": "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose."
+          },
           "defaultOwner": {
             "type": "object",
             "nullable": true,
-            "description": "Null: captured leads are unassigned.",
+            "description": "Null: with ownerSetting MEMBER, captured leads are unassigned.",
             "required": [
               "membershipId",
               "name"
@@ -45026,6 +45470,7 @@
           "displayName",
           "status",
           "leadSource",
+          "ownerSetting",
           "defaultOwner",
           "attentionCode",
           "formVersion",
@@ -47182,6 +47627,7 @@
               "integer",
               "choice",
               "reference",
+              "newOwner",
               "person",
               "people",
               "field",
@@ -47370,6 +47816,324 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/AutomationCatalogue"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RoutingMember": {
+        "type": "object",
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Active, with a role that can work on leads. Others are passed over."
+          }
+        },
+        "required": [
+          "membershipId",
+          "name",
+          "available"
+        ]
+      },
+      "RoutingRule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "condition": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "conditionProblem": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the condition no longer works; the rule then matches no lead."
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "ROUND_ROBIN",
+              "FEWEST_OPEN"
+            ]
+          },
+          "members": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoutingMember"
+            }
+          },
+          "team": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "teamId",
+              "name"
+            ],
+            "properties": {
+              "teamId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "nullable": true,
+                "description": "Null when the team was deleted."
+              }
+            }
+          },
+          "fallback": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "membershipId",
+              "name",
+              "available"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "available": {
+                "type": "boolean",
+                "description": "Active, with a role that can work on leads. Others are passed over."
+              }
+            }
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "condition",
+          "conditionProblem",
+          "strategy",
+          "members",
+          "team",
+          "fallback",
+          "active"
+        ]
+      },
+      "RoutingRules": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "fallback": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "membershipId",
+              "name",
+              "available"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "available": {
+                "type": "boolean",
+                "description": "Active, with a role that can work on leads. Others are passed over."
+              }
+            },
+            "description": "Who gets a lead that no rule places; null for nobody."
+          },
+          "rules": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoutingRule"
+            }
+          }
+        },
+        "required": [
+          "version",
+          "fallback",
+          "rules"
+        ]
+      },
+      "RoutingRulesResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RoutingRules"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RoutingRuleInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "condition": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "ROUND_ROBIN",
+              "FEWEST_OPEN"
+            ]
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 100
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "fallbackMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "strategy",
+          "memberIds",
+          "teamId",
+          "fallbackMembershipId",
+          "active"
+        ],
+        "additionalProperties": false
+      },
+      "SaveRoutingRulesInput": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "fallbackMembershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "rules": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoutingRuleInput"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "fallbackMembershipId",
+          "rules"
+        ],
+        "additionalProperties": false
+      },
+      "TestRoutingInput": {
+        "type": "object",
+        "properties": {
+          "leadId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "leadId"
+        ],
+        "additionalProperties": false
+      },
+      "RoutingTest": {
+        "type": "object",
+        "properties": {
+          "leadName": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "RULE",
+              "RULE_FALLBACK",
+              "WORKSPACE_FALLBACK",
+              "NOBODY"
+            ]
+          },
+          "ruleId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "membershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "memberName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "leadName",
+          "outcome",
+          "ruleId",
+          "membershipId",
+          "memberName"
+        ]
+      },
+      "RoutingTestResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RoutingTest"
           }
         },
         "required": [

@@ -115,7 +115,7 @@ export class RuleDryRun {
       try {
         const principal = await this.principals.actFor(tx, run, permissionFor(step, entity));
         const context = { principal, authorMembershipId: membershipId, entity, recordId };
-        plan = await this.actions.plan(tx, step, context);
+        plan = await this.actions.plan(tx, step, context, { preview: true });
         const { changed } = await this.actions.perform(tx, step, context);
         steps.push({ index, action: step.action, outcome: changed ? "WOULD_DO" : "NO_CHANGE", code: null, ...plan });
       } catch (error) {

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/module.js";
 import { IntegrationsModule } from "../integrations/module.js";
+import { LeadsModule } from "../leads/module.js";
 import { TenancyModule } from "../tenancy/module.js";
 import { CaptureSourcesController, LeadCaptureHistoryController } from "./controller.js";
 import { AttributionReports } from "./attribution.js";
@@ -16,7 +17,7 @@ import { Submissions } from "./submissions.js";
 
 /** Acquisition: lead capture sources, their mappings, web forms, and the submissions that turn deliveries into leads. */
 @Module({
-  imports: [AuthModule, TenancyModule, IntegrationsModule],
+  imports: [AuthModule, TenancyModule, IntegrationsModule, LeadsModule],
   controllers: [CaptureSourcesController, LeadCaptureHistoryController, CaptureFormsController, PublicFormsController],
   providers: [CaptureSources, Submissions, LeadCapture, CaptureForms, FormTokens, FormIntake, AcquisitionErasure, CaptureSourceDefaults, AttributionReports],
   exports: [AttributionReports],

@@ -70,7 +70,7 @@ export class LeadImport implements OnModuleInit {
     if (!input.success) throw invalid(input.error);
     return createUnlessDuplicate(
       tx,
-      async (sp) => ({ id: (await this.leads.createIn(sp, actor, input.data, row.importJobId)).id, warnings: [] }),
+      async (sp) => ({ id: (await this.leads.createIn(sp, actor, input.data, { importJobId: row.importJobId })).id, warnings: [] }),
       (sp, id) => match(sp, actor, id),
     );
   }

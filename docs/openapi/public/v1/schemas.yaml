@@ -43,6 +43,7 @@ CreateLeadInput:
     phoneRegion: {type: string, pattern: "^[A-Z]{2}$", description: "The country of `phone`, such as GB. Not stored."}
     source: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
     ownerMembershipId: {type: string, format: uuid, nullable: true, description: An active member; needs the permission to assign leads.}
+    owner: {type: string, enum: [route], description: "Let the workspace's lead routing rules choose the owner, instead of naming one. Needs the permission to assign leads. The lead has no owner when no rule finds one."}
     customFields: {$ref: "./schemas.yaml#/CustomFieldsInput"}
     tagIds: {$ref: "./schemas.yaml#/TagIdsInput"}
 UpdateLeadInput:

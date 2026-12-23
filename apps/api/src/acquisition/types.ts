@@ -4,6 +4,11 @@ const uuid = { type: String, format: "uuid" } as const;
 const instant = { type: String, format: "date-time", nullable: true } as const;
 // A key of the workspace's lead source set (BR-CFG-014).
 const leadSourceKey = { type: String, pattern: "^[A-Z0-9_]{1,40}$" } as const;
+const ownerSetting = {
+  type: String,
+  enum: ["MEMBER", "ROUTING"],
+  description: "MEMBER: the default owner, or nobody. ROUTING: whoever the workspace's lead routing rules choose.",
+} as const;
 const statuses = ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"];
 const version = { type: "integer", minimum: 1, maximum: 2147483647 } as const;
 
@@ -20,10 +25,11 @@ export class CaptureSource {
   @ApiProperty({ type: String }) displayName!: string;
   @ApiProperty({ type: String, enum: statuses }) status!: string;
   @ApiProperty(leadSourceKey) leadSource!: string;
+  @ApiProperty(ownerSetting) ownerSetting!: string;
   @ApiProperty({
     type: "object",
     nullable: true,
-    description: "Null: captured leads are unassigned.",
+    description: "Null: with ownerSetting MEMBER, captured leads are unassigned.",
     // The inner list names the object's own fields; the property itself is still always present.
     selfRequired: true,
     required: ["membershipId", "name"],
@@ -71,12 +77,14 @@ export class CreateCaptureSourceInput {
   @ApiProperty(uuid) connectionId!: string;
   @ApiProperty({ type: String, minLength: 1, maxLength: 100 }) displayName!: string;
   @ApiProperty(leadSourceKey) leadSource!: string;
+  @ApiProperty({ ...ownerSetting, required: false }) ownerSetting?: string;
   @ApiProperty({ ...uuid, nullable: true, required: false }) defaultOwnerMembershipId?: string | null;
 }
 export class UpdateCaptureSourceInput {
   @ApiProperty(version) expectedVersion!: number;
   @ApiProperty({ type: String, minLength: 1, maxLength: 100, required: false }) displayName?: string;
   @ApiProperty({ ...leadSourceKey, required: false }) leadSource?: string;
+  @ApiProperty({ ...ownerSetting, required: false }) ownerSetting?: string;
   @ApiProperty({ ...uuid, nullable: true, required: false }) defaultOwnerMembershipId?: string | null;
 }
 export class CaptureSourceVersionInput {
@@ -127,7 +135,8 @@ export class LeadSubmission {
   leadName!: string | null;
   @ApiProperty({ type: String, nullable: true }) rejectionCode!: string | null;
   @ApiProperty({ type: String, nullable: true }) rejectionField!: string | null;
-  @ApiProperty({ type: String, enum: ["DEFAULT_OWNER", "UNASSIGNED", "UNASSIGNED_INACTIVE_OWNER"] }) ownerApplied!: string;
+  @ApiProperty({ type: String, enum: ["DEFAULT_OWNER", "UNASSIGNED", "UNASSIGNED_INACTIVE_OWNER", "ROUTED"] }) ownerApplied!: string;
+  @ApiProperty({ ...uuid, nullable: true, description: "The routing rule that chose the owner; null when the workspace's fallback was used." }) routingRuleId!: string | null;
   @ApiProperty({ type: "integer", minimum: 1, nullable: true }) mappingVersion!: number | null;
   @ApiProperty({ type: "integer", minimum: 1, nullable: true, description: "For a form: the version the visitor saw." }) formVersion!: number | null;
   @ApiProperty({ type: Boolean, nullable: true, description: "The visitor's answer to the form's consent question; null when it asked none." })
@@ -190,10 +199,11 @@ export class CaptureForm {
   @ApiProperty({ type: String }) displayName!: string;
   @ApiProperty({ type: String, enum: statuses }) status!: string;
   @ApiProperty(leadSourceKey) leadSource!: string;
+  @ApiProperty(ownerSetting) ownerSetting!: string;
   @ApiProperty({
     type: "object",
     nullable: true,
-    description: "Null: captured leads are unassigned.",
+    description: "Null: with ownerSetting MEMBER, captured leads are unassigned.",
     selfRequired: true,
     required: ["membershipId", "name"],
     properties: { membershipId: { type: "string", format: "uuid" }, name: { type: "string" } },
@@ -229,6 +239,7 @@ export class CaptureFormResponse {
 export class CreateCaptureFormInput {
   @ApiProperty({ type: String, minLength: 1, maxLength: 100 }) displayName!: string;
   @ApiProperty(leadSourceKey) leadSource!: string;
+  @ApiProperty({ ...ownerSetting, required: false }) ownerSetting?: string;
   @ApiProperty({ ...uuid, nullable: true, required: false }) defaultOwnerMembershipId?: string | null;
 }
 export class CaptureFormFieldInput {

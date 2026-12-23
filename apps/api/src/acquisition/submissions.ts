@@ -62,6 +62,7 @@ export class Submissions {
             rejectionCode: row.rejectionCode,
             rejectionField: row.rejectionField,
             ownerApplied: row.ownerApplied,
+            routingRuleId: row.routingRuleId,
             mappingVersion: row.mappingVersion,
             formVersion: row.formVersion,
             consentGiven: row.consentGiven,
