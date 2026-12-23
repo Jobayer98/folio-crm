@@ -14,6 +14,12 @@ import { ConversationRow, ListSkeleton } from "./inbox";
 import { useConversationList, useConversationSignal, useSendingAccounts } from "./queries";
 
 const kinds = { contactId: "CONTACT", companyId: "COMPANY", leadId: "LEAD", dealId: "DEAL" } as const;
+const files = {
+  CONTACT: { type: "contacts", label: "This contact" },
+  COMPANY: { type: "companies", label: "This company" },
+  LEAD: { type: "leads", label: "This lead" },
+  DEAL: { type: "deals", label: "This deal" },
+} as const;
 
 /**
  * The conversations of the record whose page this is, among those the member may see, and "New email", which links the
@@ -95,6 +101,7 @@ export function RecordEmails() {
           to={email}
           // Emails link to people and companies. On a deal, the address written to finds the contact.
           {...(recordType === "DEAL" ? {} : { record: { recordType: recordType satisfies LinkedRecordType, recordId } })}
+          sources={[{ ...files[recordType], id: recordId }]}
           onClose={() => setWriting(false)}
           onSent={() => {
             setWriting(false);

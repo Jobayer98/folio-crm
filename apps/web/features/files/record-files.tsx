@@ -1,6 +1,6 @@
 "use client";
 import type { FileParentPath } from "@folio/contracts/files";
-import { Download, Ellipsis, FileText, Image as ImageIcon, Paperclip, X } from "lucide-react";
+import { Download, Ellipsis, FileText, Image as ImageIcon, Paperclip } from "lucide-react";
 import { useParams } from "next/navigation";
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -14,10 +14,11 @@ import { cn } from "../../lib/cn";
 import { formatInZone } from "../engagement/public";
 import { failureMessage, failureReference, failureScope, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { filesApi, type FilePage, type RecordRef, type StoredFile } from "./api";
+import { FileInput, UploadRow, useSafeDrops } from "./choose-files";
 import { DeleteFileDialog, RenameFileDialog } from "./dialogs";
-import { accepted, fileFailure, fileKind, fileSize, fileStatus } from "./labels";
+import { fileFailure, fileKind, fileSize, fileStatus } from "./labels";
 import { useFileCommand, useRecordFiles, useRefreshFiles } from "./queries";
-import { type Upload, useUploads } from "./uploads";
+import { type SendFile, useUploads } from "./uploads";
 
 const records: Record<string, { type: FileParentPath; name: string }> = {
   leadId: { type: "leads", name: "lead" },
@@ -81,7 +82,8 @@ function FileList({ workspaceId, record, recordName, rule, files, zone, heading 
   const [target, setTarget] = useState<{ file: StoredFile; action: "rename" | "delete" } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const refresh = useRefreshFiles(workspaceId);
-  const { uploads, add, retry, cancel, dismiss } = useUploads({ workspaceId, record, maxBytes: rule.maxBytes, onAttached: refresh });
+  const send = useCallback<SendFile<StoredFile>>((file, key, signal, onProgress) => filesApi.upload(workspaceId, record, file, key, signal, onProgress), [workspaceId, record]);
+  const { uploads, add, retry, cancel, dismiss } = useUploads({ send, maxBytes: rule.maxBytes, onAttached: refresh });
   const close = useCallback(() => setTarget(null), []);
   const news = useCheckNews(files);
   const dialog = target && { workspaceId, file: target.file, onClose: close, onDone: setToast, returnFocusTo: opener };
@@ -156,16 +158,7 @@ function useCheckNews(files: StoredFile[]) {
 function DropZone({ maxBytes, onFiles }: { maxBytes: number; onFiles: (files: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  // A file dropped beside the zone would otherwise replace this page with the file.
-  useEffect(() => {
-    const keep = (event: DragEvent) => event.dataTransfer?.types.includes("Files") && event.preventDefault();
-    window.addEventListener("dragover", keep);
-    window.addEventListener("drop", keep);
-    return () => {
-      window.removeEventListener("dragover", keep);
-      window.removeEventListener("drop", keep);
-    };
-  }, []);
+  useSafeDrops();
   return (
     <fieldset
       onDragOver={(event) => {
@@ -191,58 +184,11 @@ function DropZone({ maxBytes, onFiles }: { maxBytes: number; onFiles: (files: Fi
           Attach file
         </Button>
       </span>
-      <input
-        ref={input}
-        type="file"
-        multiple
-        accept={accepted}
-        className="sr-only"
-        // The visible button opens it; one tab stop, one name.
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(event) => {
-          onFiles([...(event.target.files ?? [])]);
-          // The same file can be chosen again.
-          event.target.value = "";
-        }}
-      />
+      <FileInput input={input} onFiles={onFiles} />
       <p id="record-files-rule" className="m-0 max-w-prose text-meta text-ink-muted">
         PDF, images, text, CSV and Office files up to {fileSize(maxBytes)}. Each is checked for malware before anyone can download it.
       </p>
     </fieldset>
-  );
-}
-
-function UploadRow({ upload, onRetry, onRemove }: { upload: Upload; onRetry: () => void; onRemove: () => void }) {
-  const { file, state, sent, problem } = upload;
-  const percent = Math.floor(sent * 100);
-  const failed = state === "failed";
-  const progress = state === "waiting" ? "Waiting…" : percent < 100 ? `Uploading, ${percent}%` : "Finishing…";
-  return (
-    <li className={cn("grid gap-2 rounded-control px-4 py-3 text-sm", failed ? "bg-danger-tint" : "bg-surface-subtle")}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="grid min-w-0 gap-1" role={failed ? "alert" : undefined}>
-          <span className="font-medium text-ink [overflow-wrap:anywhere]">{failed ? `${file.name} was not attached` : file.name}</span>
-          <span className={failed ? "text-ink" : "text-ink-muted tabular-nums"}>{failed ? problem?.message : progress}</span>
-          {problem?.requestId && <span className="text-xs text-ink-muted tabular-nums [overflow-wrap:anywhere]">Reference: {problem.requestId}</span>}
-        </div>
-        <Button variant="ghost" size="icon" className="size-8 shrink-0" onClick={onRemove} aria-label={failed ? `Dismiss ${file.name}` : `Cancel ${file.name}`}>
-          <X aria-hidden="true" />
-        </Button>
-      </div>
-      {failed && problem?.retryable && (
-        <div>
-          <Button size="sm" onClick={onRetry} aria-label={`Try again: ${file.name}`}>
-            Try again
-          </Button>
-        </div>
-      )}
-      {!failed && (
-        <div role="progressbar" aria-label={`Upload of ${file.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={progress} className="h-1.5 overflow-hidden rounded-full bg-surface-muted">
-          <div className="h-full rounded-full bg-action" style={{ width: `${percent}%` }} />
-        </div>
-      )}
-    </li>
   );
 }
 

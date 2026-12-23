@@ -23,6 +23,7 @@ import { ApiFailure, failureMessage, failureReference, failureScope, useSession 
 import { type ConversationDetail, type ConversationMessage, type ConversationStatus, communicationApi, type LinkedRecordType } from "./api";
 import { Composer } from "./email-composer";
 import { EmailBody } from "./email-body";
+import { MessageFiles } from "./email-files";
 import { conversationStatusLabel, conversationStatusTone, messageStatusLabel, recordPath, recordTypeLabel, sendFailure } from "./labels";
 import { useConversation, useConversationCommand } from "./queries";
 
@@ -252,6 +253,7 @@ function MessageCard({ workspaceId, message, zone, onDone }: { workspaceId: stri
       ) : (
         <div className="text-sm whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{message.text || <span className="text-ink-muted">(no text)</span>}</div>
       )}
+      <MessageFiles workspaceId={workspaceId} files={message.attachments} onDone={onDone} />
       {message.status === "FAILED" && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-danger-tint px-3 py-2 text-sm text-ink">
           <span>Not sent. {sendFailure(message.failureCode)}</span>

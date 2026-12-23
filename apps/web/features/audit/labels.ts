@@ -198,6 +198,7 @@ export const entityLabel: Record<string, string> = {
   invitation: "Invitation",
   lead: "Lead",
   membership: "Member",
+  message: "Email",
   "option-set": "Pick list",
   pipeline: "Pipeline",
   product: "Product",

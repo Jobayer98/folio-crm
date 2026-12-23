@@ -1,4 +1,6 @@
-import type { ChannelAccount, ConversationCounts, ConversationFilter, ConversationMessage, ConversationStatus, Inbox, LinkedRecordType } from "./api";
+import { fileFailure } from "../files/public";
+import { ApiFailure } from "../tenancy/public";
+import type { ChannelAccount, ConversationCounts, ConversationFilter, ConversationMessage, ConversationStatus, EmailAttachment, Inbox, LinkedRecordType } from "./api";
 
 type Tone = "success" | "warning" | "danger" | "neutral" | "outline";
 
@@ -101,5 +103,34 @@ const sendFailures: Record<string, string> = {
   REFUSED: "The mail provider refused this email. Check its recipients.",
   NO_ADAPTER: "Sending is not supported for this mailbox yet.",
   BOUNCED: "It came back: the recipient's mail server refused it.",
+  ATTACHMENT_MISSING: "One of its files was deleted or blocked. Write it again and attach the file once more.",
 };
+/** Where an email's file is; nothing is said of one that is ready. */
+export const attachmentStatus: Record<EmailAttachment["status"], { label: string; tone: Tone | "info" } | null> = {
+  READY: null,
+  WAITING: { label: "Fetching…", tone: "info" },
+  CHECKING: { label: "Checking…", tone: "info" },
+  BLOCKED: { label: "Blocked: malware found", tone: "danger" },
+  REFUSED: { label: "Not kept", tone: "neutral" },
+  TOO_LARGE: { label: "Too large", tone: "neutral" },
+  NO_ROOM: { label: "Storage full", tone: "warning" },
+  FAILED: { label: "Not available", tone: "warning" },
+  UNAVAILABLE: { label: "Not available", tone: "neutral" },
+  DELETED: { label: "Deleted", tone: "neutral" },
+};
+
+/** Why a file of an email can't be downloaded, and what the reader can do. */
+export const attachmentNote: Partial<Record<EmailAttachment["status"], string>> = {
+  BLOCKED: "Its content was deleted. Tell whoever sent it.",
+  REFUSED: "Folio doesn't keep this type of file. Open the email in the mailbox to get it.",
+  TOO_LARGE: "Open the email in the mailbox to get it.",
+  NO_ROOM: "Free some of the workspace's file storage, then fetch it again.",
+  FAILED: "It could not be fetched from the mailbox or checked for malware.",
+  UNAVAILABLE: "This server keeps no files. Open the email in the mailbox to get it.",
+};
+export const attachmentFailure = (error: unknown) => ({
+  ...fileFailure(error),
+  ...(error instanceof ApiFailure && error.code === "ATTACHMENT_NOT_FAILED" ? { message: "This file is already being fetched. Its latest state is shown." } : {}),
+});
+
 export const sendFailure = (code: string | null) => (code && sendFailures[code]) || "Something went wrong while sending.";

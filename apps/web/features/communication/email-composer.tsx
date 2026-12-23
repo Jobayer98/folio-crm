@@ -9,8 +9,10 @@ import { LoadingStatus } from "../../components/shared/loading-status";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "../../components/ui/dialog";
 import { Textarea } from "../../components/ui/textarea";
+import type { FileSource } from "../files/public";
 import { ApiFailure, failureMessage, failureReference, failureScope } from "../tenancy/public";
 import { type ConversationDetail, communicationApi, type LinkedRecordType, type QueuedEmail, type SendingAccount } from "./api";
+import { AttachFiles, useEmailFiles } from "./email-files";
 import { useConversationCommand, useSendingAccounts, useTemplates } from "./queries";
 
 type LinkedRecord = { recordType: LinkedRecordType; recordId: string };
@@ -21,7 +23,7 @@ type MergeRecords = { contactId?: string; leadId?: string; companyId?: string };
 const addressesIn = (text: string) => text.split(/[\s,;]+/u).filter(Boolean);
 const accountLabel = (account: SendingAccount) => `${account.address} (${account.kind === "PERSONAL" ? "my mailbox" : account.displayName || "shared"})`;
 
-type Errors = Partial<Record<"fromAccountId" | "to" | "cc" | "subject" | "body", string>>;
+type Errors = Partial<Record<"fromAccountId" | "to" | "cc" | "subject" | "body" | "attachmentIds", string>>;
 /** The first message of each field; a list's error, such as `to.1`, belongs to the whole field. */
 const errorsOf = (issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>) => {
   const errors: Errors = {};
@@ -50,6 +52,7 @@ function EmailForm({
   to: firstTo,
   records,
   record,
+  sources,
   onSent,
   cancel,
   onDirty,
@@ -63,6 +66,8 @@ function EmailForm({
   records: MergeRecords;
   /** What a new conversation is about: it is linked to this record. */
   record?: LinkedRecord | undefined;
+  /** Records whose files can be attached. */
+  sources: readonly FileSource[];
   onSent: (sent: QueuedEmail) => void;
   cancel?: ReactNode;
   onDirty?: (dirty: boolean) => void;
@@ -78,7 +83,9 @@ function EmailForm({
   const [missing, setMissing] = useState<string[]>([]);
   const text = useRef<HTMLTextAreaElement>(null);
   const keyFor = useEmailKey();
+  const [tried, setTried] = useState(false);
   const templates = useTemplates(workspaceId, true);
+  const files = useEmailFiles(workspaceId, accounts.find((account) => account.id === fromAccountId)?.maxAttachmentBytes ?? 0);
   const send = useConversationCommand(workspaceId, ({ input, key }: { input: Parameters<typeof communicationApi.startEmail>[1]; key: string }) => {
     if (!conversationId) return communicationApi.startEmail(workspaceId, input, key);
     const { subject: _continued, recordType: _type, recordId: _id, ...reply } = input;
@@ -94,13 +101,15 @@ function EmailForm({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const people = addressesIn(cc);
-    const input = { fromAccountId, to: addressesIn(to), ...(people.length ? { cc: people } : {}), body, ...(conversationId ? {} : { subject, ...record }) };
+    const attachmentIds = files.drafts.map((draft) => draft.id);
+    const input = { fromAccountId, to: addressesIn(to), ...(people.length ? { cc: people } : {}), body, ...(attachmentIds.length ? { attachmentIds } : {}), ...(conversationId ? {} : { subject, ...record }) };
     const parsed = conversationId ? sendReplyInput.safeParse(input) : sendNewEmailInput.safeParse(input);
-    if (!parsed.success) {
-      const found = errorsOf(parsed.error.issues);
+    if (!parsed.success || files.problem) {
+      const found = errorsOf(parsed.error?.issues ?? []);
+      setTried(true);
       setErrors(found);
       if (found.cc) setShowCc(true);
-      const first = (["to", "cc", "subject", "body"] as const).find((field) => found[field]);
+      const first = (["to", "cc", "subject", "body", "attachmentIds"] as const).find((field) => found[field] || (field === "attachmentIds" && files.problem));
       if (first) window.setTimeout(() => document.getElementById(`${id}-${first}`)?.focus());
       return;
     }
@@ -114,6 +123,8 @@ function EmailForm({
           setShowCc(false);
           setSubject("");
           setMissing([]);
+          setTried(false);
+          files.clear();
           onDirty?.(false);
           onSent(sent);
         },
@@ -213,6 +224,20 @@ function EmailForm({
           The template left these fields empty: {missing.join(", ")}. Check the text before you send it.
         </p>
       )}
+      <AttachFiles
+        id={id}
+        workspaceId={workspaceId}
+        files={files}
+        sources={sources}
+        disabled={busy}
+        // It says what still holds the email back, and goes by itself once nothing does.
+        error={(tried && files.problem) || errors.attachmentIds}
+        onChange={() => {
+          setTried(false);
+          setErrors(({ attachmentIds: _stale, ...rest }) => rest);
+          onDirty?.(true);
+        }}
+      />
       <div className="flex flex-wrap justify-end gap-2">
         {cancel}
         <Button type="submit" variant="primary" pending={send.isPending} pendingLabel="Sending…" disabled={fill.isPending}>
@@ -229,6 +254,10 @@ function replyTo(conversation: ConversationDetail) {
   const inbound = emails.findLast((message) => message.direction === "INBOUND");
   return inbound?.from?.address ?? emails.findLast((message) => message.to.length > 0)?.to.join(", ") ?? "";
 }
+
+const filesOf = { CONTACT: "contacts", LEAD: "leads", COMPANY: "companies" } as const;
+/** The records of a conversation that the reader can see, whose files a reply can carry. */
+const sourcesOf = (conversation: ConversationDetail): FileSource[] => conversation.links.flatMap((link) => (link.name === null ? [] : { type: filesOf[link.recordType], id: link.recordId, label: link.name }));
 
 /** The records a template takes its fields from: the first of each kind the reader can see. */
 const recordsOf = (conversation: ConversationDetail): MergeRecords => {
@@ -287,6 +316,7 @@ export function Composer({
             from={from.id}
             to={replyTo(conversation)}
             records={recordsOf(conversation)}
+            sources={sourcesOf(conversation)}
             onSent={() => onDone("Reply queued")}
           />
         ) : (
@@ -306,6 +336,7 @@ export function NewEmailDialog({
   accounts,
   to = "",
   record,
+  sources = [],
   onClose,
   onSent,
 }: {
@@ -313,6 +344,7 @@ export function NewEmailDialog({
   accounts: readonly SendingAccount[];
   to?: string;
   record?: LinkedRecord;
+  sources?: readonly FileSource[];
   onClose: () => void;
   onSent: (sent: QueuedEmail) => void;
 }) {
@@ -326,6 +358,7 @@ export function NewEmailDialog({
           from={accounts[0]?.id ?? ""}
           to={to}
           record={record}
+          sources={sources}
           records={record ? { [mergeKey[record.recordType]]: record.recordId } : {}}
           onDirty={setDirty}
           onSent={onSent}

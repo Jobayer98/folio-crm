@@ -1,7 +1,10 @@
 "use client";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiFailure, useSession, useSignal } from "../tenancy/public";
-import { type ConversationDetail, type ConversationFilter, communicationApi } from "./api";
+import { type ConversationDetail, type ConversationFilter, communicationApi, type EmailAttachment } from "./api";
+
+/** How often what is being checked for malware is read again: the end of a check sends no signal. */
+const CHECKING_MS = 3000;
 
 const key = (identity: string, workspaceId: string) => ["identity", identity, "workspace", workspaceId, "communication"] as const;
 
@@ -90,8 +93,30 @@ export function useConversation(workspaceId: string, conversationId: string | nu
     queryKey: [...conversationsKey(identity.id, workspaceId), "one", conversationId],
     queryFn: ({ signal }) => communicationApi.conversation(workspaceId, conversationId ?? "", signal),
     enabled: conversationId !== null,
+    refetchInterval: ({ state }) => (state.data?.messages.some((message) => message.attachments.some((file) => file.status === "CHECKING")) ? CHECKING_MS : false),
   });
 }
+
+/** The files added to an email that is being written, each as the server last said, until its check has ended. */
+export function useDrafts(workspaceId: string, added: readonly EmailAttachment[]): EmailAttachment[] {
+  const { identity } = useSession();
+  return useQueries({
+    queries: added.map((draft) => ({
+      queryKey: [...key(identity.id, workspaceId), "draft", draft.id],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        communicationApi.attachment(workspaceId, draft.id, signal).catch((error: unknown) => {
+          // Removed by the server's own clean-up, a day after it was added.
+          if (error instanceof ApiFailure && error.status === 404) return { ...draft, status: "DELETED" as const, fileId: null };
+          throw error;
+        }),
+      initialData: draft,
+      refetchInterval: ({ state }: { state: { data: EmailAttachment | undefined } }) => (state.data?.status === "CHECKING" ? CHECKING_MS : false as const),
+    })),
+    combine: latestDrafts,
+  });
+}
+// Named, so that the list keeps its identity while no answer changes.
+const latestDrafts = (results: Array<{ data: EmailAttachment | undefined }>) => results.flatMap((result) => result.data ?? []);
 
 /**
  * A change to one conversation. A command that answers with the conversation puts it in place at once; every list and

@@ -1,7 +1,6 @@
 "use client";
 import { cleanFileName, fileExtension } from "@folio/contracts/files";
 import { useCallback, useRef, useState } from "react";
-import { filesApi, type RecordRef, type StoredFile } from "./api";
 import { fileFailure, fileSize, typeProblem } from "./labels";
 
 /** A file on its way, or one that was not attached and why. */
@@ -22,11 +21,14 @@ function refusal(file: File, maxBytes: number) {
   return null;
 }
 
+/** Sends one file. `key` is the same when that file is tried again. */
+export type SendFile<T> = (file: File, key: string, signal: AbortSignal, onProgress: (sent: number, total: number) => void) => Promise<T>;
+
 /**
  * Sends files one after another, in the order they were chosen. Leaving the page does not stop a file that is on its
- * way; only `cancel` does.
+ * way; only `cancel` does. `send` and `onAttached` must keep their identity between renders.
  */
-export function useUploads({ workspaceId, record, maxBytes, onAttached }: { workspaceId: string; record: RecordRef; maxBytes: number; onAttached: (file: StoredFile) => Promise<unknown> }) {
+export function useUploads<T>({ send: deliver, maxBytes, onAttached }: { send: SendFile<T>; maxBytes: number; onAttached: (attached: T) => Promise<unknown> }) {
   const [uploads, setUploads] = useState<Upload[]>([]);
   const last = useRef<Promise<void>>(Promise.resolve());
   const running = useRef(new Map<string, AbortController>());
@@ -41,7 +43,7 @@ export function useUploads({ workspaceId, record, maxBytes, onAttached }: { work
         if (stop.signal.aborted) return;
         change(id, { state: "sending" });
         try {
-          const attached = await filesApi.upload(workspaceId, record, file, id, stop.signal, (sent, total) => change(id, { sent: total > 0 ? sent / total : 0 }));
+          const attached = await deliver(file, id, stop.signal, (sent, total) => change(id, { sent: total > 0 ? sent / total : 0 }));
           // The list shows it before its progress goes, so that nothing jumps.
           await onAttached(attached).catch(() => undefined);
           drop(id);
@@ -52,7 +54,7 @@ export function useUploads({ workspaceId, record, maxBytes, onAttached }: { work
         }
       });
     },
-    [workspaceId, record, onAttached, change, drop],
+    [deliver, onAttached, change, drop],
   );
 
   const add = useCallback(

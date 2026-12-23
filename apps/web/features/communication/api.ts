@@ -7,6 +7,7 @@ export type ConversationListItem = Schema["ConversationListItem"];
 export type ConversationDetail = Schema["ConversationDetail"];
 export type ConversationMessage = Schema["ConversationMessage"];
 export type ConversationCounts = Schema["ConversationCounts"];
+export type EmailAttachment = Schema["EmailAttachment"];
 export type SendingAccount = Schema["SendingAccount"];
 export type QueuedEmail = Schema["QueuedEmail"];
 export type MessageTemplate = Schema["MessageTemplate"];
@@ -86,6 +87,21 @@ export const communicationApi = {
     request<Schema["QueuedEmailResponse"]>(at(workspaceId, "/conversations"), { method: "POST", body, idempotencyKey }).then((r) => r.data),
   retry: (workspaceId: string, messageId: string) =>
     request<Schema["QueuedEmailResponse"]>(at(workspaceId, `/messages/${messageId}/retry`), { method: "POST" }).then((r) => r.data),
+  /** Adds a file to the email being written. There is no key: a file whose answer was lost is removed by the server. */
+  uploadAttachment: (workspaceId: string, file: File, signal: AbortSignal, onProgress: (sent: number, total: number) => void) => {
+    const body = new FormData();
+    body.append("file", file, file.name);
+    return request<Schema["EmailAttachmentResponse"]>(at(workspaceId, "/email-attachments"), { method: "POST", body, signal, onProgress }).then((r) => r.data);
+  },
+  copyToAttachment: (workspaceId: string, fileId: string) =>
+    request<Schema["EmailAttachmentResponse"]>(at(workspaceId, "/email-attachments/from-file"), { method: "POST", body: { fileId } }).then((r) => r.data),
+  attachment: (workspaceId: string, attachmentId: string, signal?: AbortSignal) =>
+    request<Schema["EmailAttachmentResponse"]>(at(workspaceId, `/email-attachments/${attachmentId}`), { signal }).then((r) => r.data),
+  deleteAttachment: (workspaceId: string, attachmentId: string) => request<void>(at(workspaceId, `/email-attachments/${attachmentId}`), { method: "DELETE" }),
+  retryAttachment: (workspaceId: string, attachmentId: string) =>
+    request<Schema["EmailAttachmentResponse"]>(at(workspaceId, `/email-attachments/${attachmentId}/retry`), { method: "POST" }).then((r) => r.data),
+  /** Where the browser fetches a file from; the server always sends it as a download. */
+  fileHref: (workspaceId: string, fileId: string) => at(workspaceId, `/files/${fileId}/content`),
   templates: (workspaceId: string, signal?: AbortSignal) =>
     request<Schema["MessageTemplateListResponse"]>(at(workspaceId, "/message-templates"), { signal }).then((r) => r.data),
   createTemplate: (workspaceId: string, body: Schema["CreateTemplateInput"]) =>
