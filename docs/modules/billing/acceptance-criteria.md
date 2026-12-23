@@ -19,3 +19,7 @@ Authoritative for: `AC-BIL-*`. Tests are in specification §L. Categories as in 
 | AC-BIL-012 | Given an Admin, then they see billing but get 403 on checkout, portal and cancel; a Manager or Rep gets 403 on everything | 007 | TC-BIL-004 | A |
 | AC-BIL-013 | Given each state, then the billing page and the matching banner render at 390 and 1440 px, keyboard only | 007 | TC-BIL-005 | S |
 | AC-BIL-014 | Given trial end in 7 days, a payment failure, or lock in 3 days, then the Owner gets one email each, and the app shows the matching banner | 007 | TC-BIL-004 | S |
+| AC-BIL-015 | Given one free seat and two open invitations accepted at the same time, then one succeeds and the other gets 402 `SEAT_LIMIT`; reactivating a member at the limit is refused too | 005 | TC-BIL-003 | C, B |
+| AC-BIL-016 | Given a change to a plan below current usage, then members, active rules and keys keep working, adding or activating more returns 402, and no run history is deleted for 30 days | 005 | TC-BIL-003 | X |
+| AC-BIL-017 | Given a `LOCKED` workspace, then its automation, email sync and imports do nothing, and continue after payment without a row done twice | 006 | TC-BIL-003 | X, R |
+| AC-BIL-018 | Given a workspace from before billing, when billing is switched on, then it is `TRIALING` with a full trial, and running the step again changes nothing | 002 | TC-BIL-001 | S, D |

@@ -1,6 +1,6 @@
 # MOD-BIL Billing: specification
 
-Status: Proposed 2026-12-21 (D140, expansion batch D138). Accepted 2026-12-21 (D150).
+Status: Proposed 2026-12-21 (D140, expansion batch D138). Accepted 2026-12-21 (D150). Gaps closed 2026-12-23 (D190).
 Purpose: charge each workspace for Folio and enforce what its plan includes.
 Depends on: [Tenancy](../tenancy/specification.md), [Integrations](../integrations/specification.md), [Platform](../platform/specification.md) (B2, B5, B7), decisions D138, D140.
 Authoritative for (once accepted): `REQ-BIL-*`, `BR-BIL-*`, plans, entitlements, subscription states.
@@ -37,16 +37,30 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 
 | ID | Rule |
 |---|---|
-| BR-BIL-001 | **Plans** are rows seeded by Folio, not edited in the app. Names, prices and entitlement values are `[OPEN]` (owner's pricing decision) |
-| BR-BIL-002 | **Entitlement keys** (closed list): `seats`, `storage_bytes`, `campaign_emails_month`, `whatsapp_conversations_month`, `ai_credits_month`, `sites`, `automation_rules`, `api_keys`. A missing key means "not included" |
-| BR-BIL-003 | **States**: `TRIALING → ACTIVE`, `ACTIVE → PAST_DUE → ACTIVE`, `PAST_DUE → LOCKED` (grace over), `ACTIVE → CANCELING → LOCKED` (period end), `LOCKED → ACTIVE` (payment). Trial length and grace length `[OPEN]` (proposed 14 days each) |
-| BR-BIL-004 | **Locked** means read-only: reads and exports work; every write returns 402 `WORKSPACE_LOCKED`, except billing actions, sign-out and erasure. Public endpoints (forms, booking, sites) stop accepting submissions |
-| BR-BIL-005 | **Seats** = active memberships. Inviting past `seats` returns 402 `SEAT_LIMIT`; adding seats goes through the portal. Removing a member frees a seat at once |
+| BR-BIL-001 | **Plans** are rows seeded by Folio from an editable file, not edited in the app. Until the owner sets them, the file holds the samples below, marked as samples; no real charging with them |
+| BR-BIL-002 | **Entitlement keys** (closed list): `seats`, `storage_bytes`, `campaign_emails_month`, `whatsapp_conversations_month`, `ai_credits_month`, `sites`, `automation_rules`, `automation_runs_hour`, `automation_history_days`, `api_keys`. A missing key means "not included". Contacts, companies, leads and deals have no limit (`[OPEN]`, owner). Technical safety limits (email size, members per routing rule, runs per rule) are the same for every plan and are not entitlements |
+| BR-BIL-003 | **States**: `TRIALING → ACTIVE`, `TRIALING → LOCKED` (trial over, not paid), `ACTIVE → PAST_DUE → ACTIVE`, `PAST_DUE → LOCKED` (grace over), `ACTIVE → CANCELING → LOCKED` (period end), `CANCELING → ACTIVE` (cancellation undone), `LOCKED → ACTIVE` (payment). Trial and grace length are settings, 14 days each by default (`[OPEN]` until the owner confirms) |
+| BR-BIL-004 | **Locked** means read-only: reads and exports work; every write returns 402 `WORKSPACE_LOCKED`, except billing actions, sign-out and erasure. Public endpoints (forms, booking, sites) stop accepting submissions. Background work of the workspace (automation, email sync and sending, imports) pauses at its next safe point and continues after payment; missed schedule days follow BR-AUT-003 |
+| BR-BIL-005 | **Seats** = active memberships. Inviting, accepting an invitation and reactivating a member past `seats` return 402 `SEAT_LIMIT`; the check locks the subscription row, so two people cannot take the last seat; adding seats goes through the portal. Removing a member frees a seat at once |
 | BR-BIL-006 | **Meters** count per calendar month in UTC. A metered action reserves its quantity in the same unit of work and fails with 402 `LIMIT_REACHED` when the meter would pass the limit |
 | BR-BIL-007 | **Webhooks** arrive through the inbound ledger (B7), are verified with the provider's signature, and are applied idempotently by provider event ID; out-of-order events are resolved by re-reading the subscription from the provider |
 | BR-BIL-008 | **Provider** is `[OPEN]` (recommended: Stripe Billing, hosted Checkout and Customer Portal). The secret key lives in the vault (B5). Folio stores only the provider's customer and subscription IDs |
 | BR-BIL-009 | **Permissions**: `billing.read` (Owner, Admin), `billing.manage` (Owner only, not delegable) |
 | BR-BIL-010 | **Notices**: Owners get an email and see a banner in the app (from the billing state) 7 days before trial end, on payment failure and 3 days before lock |
+| BR-BIL-011 | **Smaller plan.** Usage above the new limits is kept and keeps working: members, rules and keys stay. Adding or activating more returns 402 until usage is below the limit. A shorter run history applies 30 days after the change, so nothing is deleted at once |
+| BR-BIL-012 | **Workspaces from before billing** get a trial of full length on the default plan, starting when billing is switched on |
+
+**Sample plans** (not real offers; every value is `[OPEN]`):
+
+| Entitlement | Starter | Growth (default) | Business |
+|---|---|---|---|
+| `seats` | 3 | 10 | 50 |
+| `automation_rules` (active) | 5 | 25 | 100 |
+| `automation_runs_hour` | 200 | 1,000 | 5,000 |
+| `automation_history_days` | 30 | 90 | 365 |
+| `api_keys` | 2 | 10 | 20 |
+
+Keys of modules that are not built yet get their values with those modules.
 
 Audited: `billing.plan-changed`, `billing.seats-changed`, `billing.state-changed`, `billing.canceled`.
 
@@ -113,16 +127,16 @@ Mockup: [settings-billing.html](../../../design/mockups/settings-billing.html). 
 
 ## D. Acceptance criteria
 
-[acceptance-criteria.md](acceptance-criteria.md): AC-BIL-001 to AC-BIL-014.
+[acceptance-criteria.md](acceptance-criteria.md): AC-BIL-001 to AC-BIL-018.
 
 ## M. Plan
 
 | Chore | Scope | Criteria | Needs |
 |---|---|---|---|
-| M24-C01 | Plans, subscriptions, trial, entitlement port, meters, lock | AC-BIL-001–002, 007–010 | M12 done; plans and prices set |
+| M24-C01 | Plans, subscriptions, trial, entitlement port, meters, lock | AC-BIL-001–002, 007–010, 015–018 | M12 done; sample plans until prices are set |
 | M24-C02 | Provider adapter: checkout, portal, webhooks, invoices | AC-BIL-003–006, 011 | M24-C01; provider chosen |
 | M24-C03 | Billing settings page, banners, notices, permissions | AC-BIL-012–014 | M24-C02 |
 
 ## N. Readiness
 
-**Proposed.** `[OPEN]`: plans, prices and limits; trial and grace length; payment provider; tax handling. All block M24.
+**Ready for M24-C01** with sample plans (D190). `[OPEN]`: plans, prices and limits; trial and grace length; tax handling (all before real charging); payment provider and the country the business is registered in (before M24-C02); whether to limit the number of records.

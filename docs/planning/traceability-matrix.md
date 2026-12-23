@@ -347,11 +347,11 @@ Proposed rows (D128 to D137): every row below belongs to a specification that is
 | Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
 |---|---|---|---|---|---|
 | REQ-BIL-001 | CAP-080 | Expansion (D138) | AC-BIL-001–002 | M24-C01 | TC-BIL-001 |
-| REQ-BIL-002 | CAP-080 | Expansion (D138) | AC-BIL-001 | M24-C01 | TC-BIL-001 |
+| REQ-BIL-002 | CAP-080 | Expansion (D138) | AC-BIL-001, 018 | M24-C01 | TC-BIL-001 |
 | REQ-BIL-003 | CAP-080 | Expansion (D138) | AC-BIL-003 | M24-C02 | TC-BIL-004 |
 | REQ-BIL-004 | CAP-080 | Expansion (D138) | AC-BIL-004–006 | M24-C02 | TC-BIL-002 |
-| REQ-BIL-005 | CAP-080 | Expansion (D138) | AC-BIL-007–008 | M24-C01 | TC-BIL-003 |
-| REQ-BIL-006 | CAP-080 | Expansion (D138) | AC-BIL-009–010 | M24-C01 | TC-BIL-001, 003 |
+| REQ-BIL-005 | CAP-080 | Expansion (D138) | AC-BIL-007–008, 015–016 | M24-C01 | TC-BIL-003 |
+| REQ-BIL-006 | CAP-080 | Expansion (D138) | AC-BIL-009–010, 017 | M24-C01 | TC-BIL-001, 003 |
 | REQ-BIL-007 | CAP-080 | Expansion (D138) | AC-BIL-012–014 | M24-C03 | TC-BIL-004–005 |
 | REQ-BIL-008 | CAP-080 | Expansion (D138) | AC-BIL-010–011 | M24-C01, M24-C02 | TC-BIL-002–003 |
 
@@ -539,7 +539,7 @@ The reverse view, one row per chore that owns criteria. Identity criteria (AC-ID
 | M21-C04 | REQ-SOP-007–009 | AC-SOP-011–013, 016 (4) | TC-SOP-005–006 |
 | M23-C01 | REQ-IDN-014–016 | AC-IDN-011–016 (6) | TC-IDN-011–012 |
 | M23-C02 | REQ-IDN-014, 017 | AC-IDN-017–018 (2) | TC-IDN-012–013 |
-| M24-C01 | REQ-BIL-001–002, 005–006, 008 | AC-BIL-001–002, 007–010 (6) | TC-BIL-001, 003 |
+| M24-C01 | REQ-BIL-001–002, 005–006, 008 | AC-BIL-001–002, 007–010, 015–018 (10) | TC-BIL-001, 003 |
 | M24-C02 | REQ-BIL-003–004, 008 | AC-BIL-003–006, 011 (5) | TC-BIL-002, 004 |
 | M24-C03 | REQ-BIL-007 | AC-BIL-012–014 (3) | TC-BIL-004–005 |
 | M25-C01 | REQ-COM-021 | AC-COM-029 (1) | TC-COM-011 |

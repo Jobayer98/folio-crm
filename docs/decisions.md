@@ -3180,3 +3180,25 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 11. **Buttons, not dragging, change the order**, so that one way works with keyboard, touch and pointer. The mockup had a drag handle.
 
 **Status.** Accepted.
+
+## D190 · Limits belong to the plan; gaps in the billing design closed · 2026-12-23
+
+**Context.** The owner asked that limits follow the subscription and package, then asked for a check of the design and left the open points to the agent. The check found six gaps in D140.
+
+**Choice** (owner's direction for item 1; the rest by the agent, under D84).
+1. **Product limits are entitlements of the plan.** `automation_runs_hour` and `automation_history_days` join the closed key list. This replaces the fixed values of D186 and D188 for customers; the worker settings stay as an upper bound.
+2. **Technical safety limits stay the same for every plan**: email size, 100 members per routing rule, runs per rule.
+3. **A smaller plan never removes anything.** Existing members, rules and keys keep working; adding more is refused. A shorter run history starts 30 days later.
+4. **Seats are checked again** on accepting an invitation and on reactivation, under a lock.
+5. **Background work pauses in a read-only workspace** and continues after payment.
+6. **Workspaces from before billing** get a full trial when billing is switched on.
+7. **Two state changes added**: trial over without payment, and an undone cancellation.
+8. **Samples until the owner sets prices**: Starter, Growth and Business; trial and grace of 14 days.
+
+**Alternatives.** Fixed limits for everyone (simpler, nothing to sell); suspending members above the limit after a downgrade (stricter, but takes access away without a choice).
+
+**Not decided, for the owner.** Real names, prices and values; a limit on the number of records (none now); the payment provider, which depends on the country the business is registered in; tax.
+
+**Order.** M24-C01 moves before M11-C02 (changes D151 item 2 for the order only).
+
+**Status.** Accepted.

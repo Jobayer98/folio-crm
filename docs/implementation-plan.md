@@ -222,7 +222,7 @@ Milestone gate: each chore approved; `pnpm architecture:check` covers the new ou
 
 | Chore | Build | Specification | Criteria | Prerequisites |
 |---|---|---|---|---|
-| M24-C01 | Plans, subscriptions, trial, entitlements port, meters, lock | Billing BR-BIL-001–006 | AC-BIL-001–002, 007–010 | M12 done; prices set |
+| M24-C01 | Plans, subscriptions, trial, entitlements port, meters, lock | Billing BR-BIL-001–006, 011–012 | AC-BIL-001–002, 007–010, 015–018 | M12 done; sample plans (D190) |
 | M24-C02 | Provider adapter: checkout, portal, webhooks, invoices | Billing BR-BIL-007–008 | AC-BIL-003–006, 011 | M24-C01; provider chosen |
 | M24-C03 | Billing page, banners, notices, permissions | Billing BR-BIL-009–010 | AC-BIL-012–014 | M24-C02 |
 
