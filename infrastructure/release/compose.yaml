@@ -173,8 +173,9 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:?set WEB_ORIGIN}
       # Sign-up and recovery are refused unless email is really sent; the worker holds the provider login.
       MAIL_TRANSPORT: smtp
-      # Only Caddy's fixed address on the internal network is trusted for X-Forwarded-For.
-      TRUSTED_PROXIES: 172.29.10.10
+      # The fixed addresses on the internal network of Caddy, and of the web server, which reads public pages for
+      # visitors: only these are trusted for X-Forwarded-For.
+      TRUSTED_PROXIES: 172.29.10.10,172.29.10.11
       SECRET_KEYS: ${SECRET_KEYS:?run node init-env.mjs again or add SECRET_KEYS}
       SECRET_KEY_CURRENT: ${SECRET_KEY_CURRENT:?set SECRET_KEY_CURRENT}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -280,6 +281,8 @@ services:
     environment:
       # New signatures replace the old ones instead of standing beside them, which would take twice the memory.
       CLAMD_CONF_ConcurrentDatabaseReload: "no"
+      # A file larger or deeper than it reads is reported instead of passed as clean.
+      CLAMD_CONF_AlertExceedsMax: "yes"
     volumes:
       - clamav-data:/var/lib/clamav
     # Its start script prepares folders and settings as root; the scanner and the updater then run as `clamav`.
@@ -298,6 +301,9 @@ services:
 
   web:
     <<: *app
+    networks:
+      internal:
+        ipv4_address: 172.29.10.11
     image: folio-web:${FOLIO_TAG:-local}
     build:
       context: ../..

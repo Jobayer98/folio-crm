@@ -130,8 +130,9 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-https://${FOLIO_DOMAIN}}
       # Tells the API that sign-up and recovery emails are really sent.
       MAIL_TRANSPORT: smtp
-      # Only Caddy's fixed address on the internal network is trusted for X-Forwarded-For.
-      TRUSTED_PROXIES: 172.30.0.10
+      # The fixed addresses on the internal network of Caddy, and of the web server, which reads public pages for
+      # visitors: only these are trusted for X-Forwarded-For.
+      TRUSTED_PROXIES: 172.30.0.10,172.30.0.11
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -183,6 +184,9 @@ services:
 
   web:
     <<: *app
+    networks:
+      internal:
+        ipv4_address: 172.30.0.11
     image: folio-web:${FOLIO_TAG:?set FOLIO_TAG}
     environment:
       # The web server reads public forms from the API itself, for their pages.

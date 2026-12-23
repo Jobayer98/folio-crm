@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,7 +23,7 @@ const day = (offset = 0) => new Date(Date.now() + offset * 86_400_000).toISOStri
 test("TC-SOP-006 quote PDFs, links and the shared page in Chromium", async (t) => {
   const blobDir = mkdtempSync(join(tmpdir(), "folio-quote-pdfs-ui-"));
   const scanner = await fakeScanner();
-  const settings = { BLOB_DIR: blobDir, CLAMAV_HOST: "127.0.0.1", CLAMAV_PORT: String(scanner.port), FILE_MAX_MIB: "2", FILE_WORKSPACE_MIB: "20" };
+  const settings = { BLOB_DIR: blobDir, CLAMAV_HOST: "127.0.0.1", CLAMAV_PORT: String(scanner.port), FILE_MAX_MIB: "2", FILE_WORKSPACE_MIB: "20", TRUSTED_PROXIES: "127.0.0.1" };
   Object.assign(process.env, settings, { SECRET_KEYS: `1:${randomBytes(32).toString("base64")}`, SECRET_KEY_CURRENT: "1", FAKEMAIL_APP_ID: "fake-app", FAKEMAIL_WEBHOOK_SECRET: FAKEMAIL_SECRET });
   const { admin, user, workspace, redisCommand, cleanup } = await startStack(t, "folio_quote_documents_ui_test");
   cleanup.push(
@@ -186,6 +186,18 @@ test("TC-SOP-006 quote PDFs, links and the shared page in Chromium", async (t) =
     await admin.query("update quotes set valid_until = $2 where id = $1", [quote.id, day(30)]);
     await admin.query("alter table quotes enable trigger quotes_guard");
     await phone.context().close();
+  });
+
+  await t.test("one visitor at their limit does not close the page to the others", async () => {
+    const shown = async (visitor) => {
+      const html = await (await fetch(address, { headers: { "X-Forwarded-For": visitor } })).text();
+      return html.includes("can&#x27;t be shown right now") ? "limited" : html.includes(quote.number) ? "shown" : "neither";
+    };
+    await redisCommand("SET", `public:sales-operations.shared-quote:address:${createHash("sha256").update("203.0.113.5").digest("hex")}`, "600", "EX", "60");
+    assert.equal(await shown("203.0.113.5"), "limited");
+    assert.equal(await shown("203.0.113.6"), "shown");
+    // A visitor cannot name another address: the proxy in front adds the real one last.
+    assert.equal(await shown("203.0.113.6, 203.0.113.5"), "limited");
   });
 
   await t.test("an email carries the PDF to the quote's contact", async () => {

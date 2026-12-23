@@ -3,6 +3,18 @@
 # API trusts that header from this container's fixed address only.
 {
 	admin off
+	# Caddy's own messages, such as a failed request's, name its address too; see the access log below.
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "(/q/|/public/quotes/)[^/?]+|\?.*" "$1"
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
 }
 
 {$FOLIO_DOMAIN} {
@@ -40,8 +52,16 @@
 		}
 		reverse_proxy api:3001
 	}
+	# The web server only shows pages. It keeps a request's body in memory before looking at it, so none gets there.
 	handle {
-		reverse_proxy web:3000
+		@page method GET HEAD
+		handle @page {
+			request_body {
+				max_size 1KB
+			}
+			reverse_proxy web:3000
+		}
+		respond 405
 	}
 
 	# Access log without customer data: a list's search words are in the query string, and the Referer header repeats it.

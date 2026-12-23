@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { FormFrame } from "./frame";
 import { type PublicForm, PublicFormView } from "../../../features/public-form/public";
-import { apiOrigin } from "../../../lib/api-origin";
+import { apiOrigin, onBehalfOf } from "../../../lib/api-origin";
 
 type Props = { params: Promise<{ publicId: string }> };
 
@@ -12,7 +12,7 @@ type Props = { params: Promise<{ publicId: string }> };
 const load = cache(async (publicId: string): Promise<PublicForm | null | "unavailable"> => {
   if (!/^[A-Za-z0-9_-]{22}$/.test(publicId)) return null;
   try {
-    const answer = await fetch(`${apiOrigin()}/public/forms/${publicId}`, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    const answer = await fetch(`${apiOrigin()}/public/forms/${publicId}`, { cache: "no-store", headers: onBehalfOf(await headers()), signal: AbortSignal.timeout(5000) });
     if (answer.status === 404) return null;
     return answer.ok ? ((await answer.json()) as { data: PublicForm }).data : "unavailable";
   } catch {

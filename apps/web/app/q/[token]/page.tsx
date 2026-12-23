@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { QuoteFrame } from "./frame";
 import { type SharedQuote, SharedQuoteView } from "../../../features/shared-quote/public";
-import { apiOrigin } from "../../../lib/api-origin";
+import { apiOrigin, onBehalfOf } from "../../../lib/api-origin";
 
 type Props = { params: Promise<{ token: string }> };
 
@@ -11,7 +12,7 @@ type Props = { params: Promise<{ token: string }> };
 const load = cache(async (token: string): Promise<SharedQuote | null | "unavailable"> => {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   try {
-    const answer = await fetch(`${apiOrigin()}/public/quotes/${token}`, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    const answer = await fetch(`${apiOrigin()}/public/quotes/${token}`, { cache: "no-store", headers: onBehalfOf(await headers()), signal: AbortSignal.timeout(5000) });
     if (answer.status === 404) return null;
     return answer.ok ? ((await answer.json()) as { data: SharedQuote }).data : "unavailable";
   } catch {

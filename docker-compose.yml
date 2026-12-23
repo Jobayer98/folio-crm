@@ -46,6 +46,8 @@ services:
     environment:
       # New signatures replace the old ones instead of standing beside them, which would take twice the memory.
       CLAMD_CONF_ConcurrentDatabaseReload: "no"
+      # A file larger or deeper than it reads is reported instead of passed as clean.
+      CLAMD_CONF_AlertExceedsMax: "yes"
     ports:
       - "127.0.0.1:${CLAMAV_PORT:-53310}:3310"
     volumes:
