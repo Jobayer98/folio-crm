@@ -127,11 +127,11 @@ export function SegmentsSkeleton({ labels }: { labels: readonly string[] }) {
 const card = "rounded-surface border border-border-subtle bg-surface";
 
 /** A record's facts card: its title and field names, with a placeholder for each value. */
-export function FactsSkeleton({ title, labels, stacked }: { title: string; labels: readonly string[]; stacked?: boolean }) {
+export function FactsSkeleton({ title, labels, stacked, wide }: { title: string; labels: readonly string[]; stacked?: boolean; wide?: boolean }) {
   return (
     <div className={cn(card, "p-5")}>
       <p className="m-0 mb-4 text-sm font-semibold text-ink">{title}</p>
-      <div className={cn("grid gap-x-6 gap-y-4", !stacked && "md:grid-cols-2 xl:grid-cols-1")}>
+      <div className={cn("grid gap-x-6 gap-y-4", !stacked && "md:grid-cols-2", !stacked && !wide && "xl:grid-cols-1")}>
         {labels.map((label, place) => (
           <div key={label} className="min-w-0">
             <span className="block text-xs text-ink-subtle">{label}</span>

@@ -4,6 +4,6 @@ export { DealDetail, DealSkeleton } from "./deal-detail";
 export { DealsBoard } from "./deals-board";
 export { DealsPageSkeleton } from "./board-skeleton";
 export { PipelineSettings, PipelinesSkeleton } from "./pipeline-settings";
-export { usePipelines } from "./queries";
+export { useDeal, usePipelines, useRefreshDeals } from "./queries";
 export { formatMoney } from "./labels";
 export { dealList } from "./columns";

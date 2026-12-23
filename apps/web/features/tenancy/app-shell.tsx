@@ -64,6 +64,8 @@ interface NavItem {
   permission?: string | readonly string[];
   /** What one record of the section is called, for the breadcrumb on its detail page ("Contact"). */
   record?: string;
+  /** A second kind of record that belongs to the section, at its own address. */
+  also?: { href: string; record: string };
 }
 
 interface NavGroup {
@@ -97,7 +99,7 @@ const navigation: readonly NavGroup[] = [
     label: "Sales",
     items: [
       { href: "/leads", label: "Leads", icon: Inbox, permission: "leads.read", record: "Lead" },
-      { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", record: "Deal" },
+      { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", record: "Deal", also: { href: "/quotes", record: "Quote" } },
       { href: "/products", label: "Products", icon: Package, permission: "workspace.settings.read" },
       { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read"] },
     ],
@@ -117,6 +119,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/roles", label: "Roles & permissions", permission: "members.read" },
           { href: "/teams", label: "Teams" },
           { href: "/pipelines", label: "Pipelines" },
+          { href: "/quotes", label: "Quotes" },
           { href: "/customization", label: "Customization", permission: ["customization.manage", "tags.manage"] },
           { href: "/scoring", label: "Lead scoring", permission: "scoring.manage" },
           { href: "/automation", label: "Automation", permission: "automation.read", record: "Rule" },
@@ -139,7 +142,9 @@ const pagesOutsideNavigation: Record<string, string> = { "/notifications": "Noti
 
 /** The group and section that own a path below the workspace (`""` for Home), and the sub-page within it. */
 function locate(rest: string) {
-  const item = items.find((entry) => (entry.href === "" ? rest === "" : rest === entry.href || rest.startsWith(`${entry.href}/`)));
+  const item = items.find((entry) =>
+    entry.href === "" ? rest === "" : rest === entry.href || rest.startsWith(`${entry.href}/`) || (entry.also && rest.startsWith(`${entry.also.href}/`)),
+  );
   const group = navigation.find((g) => item && g.items.includes(item));
   const page = item?.pages?.find((p) => `${item.href}${p.href}` === rest);
   // A record under a sub-page, such as one connection under Integrations.
@@ -331,7 +336,7 @@ function Breadcrumb({ pathname, workspaceId }: { pathname: string; workspaceId: 
     else if (parent?.record) {
       trail.push({ label: parent.label, href: `/w/${workspaceId}${item.href}${parent.href}` });
       trail.push({ label: parent.record });
-    } else if (rest !== item.href && item.record) trail.push({ label: item.record });
+    } else if (rest !== item.href && item.record) trail.push({ label: item.also && rest.startsWith(`${item.also.href}/`) ? item.also.record : item.record });
   }
   return (
     <nav aria-label="Breadcrumb" className="min-w-0 flex-1">

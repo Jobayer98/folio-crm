@@ -1,10 +1,11 @@
 "use client";
 import { createProductInput, productDescriptionLimit, productFieldRules, updateProductInput } from "@folio/contracts/sales-operations";
-import type { RefObject } from "react";
+import { type RefObject, useState } from "react";
 import { useForm } from "react-hook-form";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { Textarea } from "../../components/ui/textarea";
 import { afterGesture } from "../../lib/after-gesture";
@@ -56,6 +57,8 @@ export function ProductFormDialog({
       description: product?.description ?? "",
     },
   });
+  const [offered, setOffered] = useState(product?.active ?? true);
+  const offerChanged = offered !== (product?.active ?? true);
   const save = useProductCommand(workspaceId, (command: { create: CreateProductBody } | { id: string; update: UpdateProductBody }) =>
     "create" in command ? productsApi.create(workspaceId, command.create) : productsApi.update(workspaceId, command.id, command.update),
   );
@@ -72,11 +75,11 @@ export function ProductFormDialog({
     });
   const submit = handleSubmit((values) => {
     const changed = fields.filter((field) => dirtyFields[field]);
-    if (product && changed.length === 0) return onClose();
+    if (product && changed.length === 0 && !offerChanged) return onClose();
     // The same schemas the server applies, so what is sent is what will be stored. Every field passed its rule already.
     const command = product
-      ? { id: product.id, update: updateProductInput.parse({ expectedVersion: product.version, ...Object.fromEntries(changed.map((field) => [field, values[field]])) }) as UpdateProductBody }
-      : { create: createProductInput.parse(values) as CreateProductBody };
+      ? { id: product.id, update: updateProductInput.parse({ expectedVersion: product.version, ...Object.fromEntries(changed.map((field) => [field, values[field]])), ...(offerChanged ? { active: offered } : {}) }) as UpdateProductBody }
+      : { create: createProductInput.parse({ ...values, active: offered }) as CreateProductBody };
     save.mutate(command, {
       onSuccess: (saved) => {
         onClose();
@@ -100,7 +103,7 @@ export function ProductFormDialog({
       <DialogContent
         title={product ? "Edit product" : "New product"}
         description="Fields marked * are required."
-        unsaved={Object.keys(dirtyFields).length > 0 && !pending}
+        unsaved={(Object.keys(dirtyFields).length > 0 || offerChanged) && !pending}
         className="w-[min(36rem,calc(100vw-2rem))] max-md:inset-0 max-md:h-svh max-md:max-h-none max-md:w-full max-md:translate-x-0 max-md:translate-y-0 max-md:content-start max-md:rounded-none"
         onCloseAutoFocus={(event) => {
           if (!returnFocusTo?.current) return;
@@ -159,6 +162,15 @@ export function ProductFormDialog({
                     : "What the customer gets. Line breaks are kept."}
                 </span>
               )}
+            </div>
+            <div className="flex items-start gap-2 text-sm">
+              <Checkbox id="product-active" className="mt-0.5" checked={offered} onCheckedChange={(next) => setOffered(next === true)} aria-describedby="product-active-hint" />
+              <span className="grid gap-0.5">
+                <label htmlFor="product-active">Offer in new quotes</label>
+                <span id="product-active-hint" className="text-ink-muted">
+                  Quotes that already have it are not changed.
+                </span>
+              </span>
             </div>
           </fieldset>
           <DialogFooter>

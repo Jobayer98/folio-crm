@@ -1,7 +1,8 @@
 "use client";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRefreshDeals } from "../sales/public";
 import { useSession } from "../tenancy/public";
-import { productsApi, type ProductFilters } from "./api";
+import { offeredProducts, productsApi, quoteSettingsApi, quotesApi, type ProductFilters, type Quote } from "./api";
 
 // Keys start with the identity and the workspace, like Tenancy's, so a workspace or identity change drops them.
 const productsKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "products"] as const;
@@ -23,5 +24,68 @@ export function useProductCommand<I, O>(workspaceId: string, run: (input: I) => 
   return useMutation({
     mutationFn: run,
     onSettled: () => client.invalidateQueries({ queryKey: productsKey(identity.id, workspaceId) }),
+  });
+}
+
+/** Products for the picker of a quote line. The previous matches stay while the next ones load. */
+export function useOfferedProducts(workspaceId: string, query: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...productsKey(identity.id, workspaceId), "offered", query.trim()],
+    queryFn: ({ signal }) => offeredProducts(workspaceId, query, signal),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+const quotesKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "quotes"] as const;
+
+/** A deal's quotes, newest first, without replaced versions. */
+export function useDealQuotes(workspaceId: string, dealId: string) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: [...quotesKey(identity.id, workspaceId), "deal", dealId],
+    queryFn: ({ pageParam, signal }) => quotesApi.ofDeal(workspaceId, dealId, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
+}
+
+export function useQuote(workspaceId: string, quoteId: string) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...quotesKey(identity.id, workspaceId), "one", quoteId],
+    queryFn: ({ signal }) => quotesApi.get(workspaceId, quoteId, signal),
+  });
+}
+
+/**
+ * Every quote command. Never optimistic: the returned quote is shown at once, so the next command sends its new version.
+ * Then, also after a refusal, quotes are read again, and deals too, as an accepted quote may have set the deal's amount.
+ */
+export function useQuoteCommand<I>(workspaceId: string, run: (input: I) => Promise<Quote>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  const refreshDeals = useRefreshDeals(workspaceId);
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (saved) => client.setQueryData([...quotesKey(identity.id, workspaceId), "one", saved.id], saved),
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: quotesKey(identity.id, workspaceId) }), refreshDeals()]),
+  });
+}
+
+const quoteSettingsKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "quote-settings"] as const;
+
+export function useQuoteSettings(workspaceId: string) {
+  const { identity } = useSession();
+  return useQuery({ queryKey: quoteSettingsKey(identity.id, workspaceId), queryFn: ({ signal }) => quoteSettingsApi.get(workspaceId, signal) });
+}
+
+export function useUpdateQuoteSettings(workspaceId: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (prefix: string) => quoteSettingsApi.update(workspaceId, prefix),
+    onSuccess: (saved) => client.setQueryData(quoteSettingsKey(identity.id, workspaceId), saved),
   });
 }

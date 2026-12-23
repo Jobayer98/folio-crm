@@ -109,6 +109,13 @@ export function useDealCommand<I>(workspaceId: string, run: (input: I) => Promis
   });
 }
 
+/** Reads the deals again after another feature changed one, such as an accepted quote that set its amount. */
+export function useRefreshDeals(workspaceId: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: keys.deals(identity.id, workspaceId) });
+}
+
 /** One column's page after `column.nextCursor`. */
 function columnPage(workspaceId: string, pipelineId: string, owner: string, column: BoardColumn, signal?: AbortSignal) {
   return boardApi

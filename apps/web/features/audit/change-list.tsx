@@ -19,7 +19,7 @@ export interface Names {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const pages: Record<string, string> = { lead: "leads", contact: "contacts", company: "companies", deal: "deals" };
+const pages: Record<string, string> = { lead: "leads", contact: "contacts", company: "companies", deal: "deals", quote: "quotes" };
 const settings: Record<string, string> = { membership: "/members", invitation: "/members", team: "/teams", pipeline: "/pipelines", stage: "/pipelines", workspace: "" };
 
 /** Where a record can be opened, if it has a page. */
@@ -39,7 +39,7 @@ export function recordName({ entity, changes }: AuditEntry, names: Names): strin
   };
   // A first name alone, from an entry that changed only that, would pass for the whole name.
   const person = latest("lastName") && [latest("firstName"), latest("lastName")].filter(Boolean).join(" ");
-  return latest("title") ?? latest("name") ?? latest("subject") ?? person ?? latest("email");
+  return latest("title") ?? latest("name") ?? latest("subject") ?? (entity.type === "quote" ? latest("number") : null) ?? person ?? latest("email");
 }
 
 /** Every recorded field: its value, or the old one and the new one. Values are text, never markup. */
@@ -97,7 +97,7 @@ function Value({ field, value, names }: { field: string; value: unknown; names: 
     return JSON.stringify(value);
   }
   const text = String(value);
-  if (field.toLowerCase().endsWith("amount") || field === "unitPrice") return formatMoney(text, names.currency);
+  if (field.toLowerCase().endsWith("amount") || field === "unitPrice" || field === "subtotal") return formatMoney(text, names.currency);
   if (field === "probability") return `${text}%`;
   if (isRecordId(text)) {
     const kind = kinds[field];
@@ -105,7 +105,7 @@ function Value({ field, value, names }: { field: string; value: unknown; names: 
     if (kind) return <RecordLink type={kind} id={text} names={names} />;
     return names.others.get(text) ?? (field.endsWith("Id") ? `A ${fieldName(field).toLowerCase()}` : "A record that no longer exists");
   }
-  if (/(At|Date)$/.test(field)) {
+  if (/(At|Date|Until)$/.test(field)) {
     if (/^\d{4}-\d{2}-\d{2}T/.test(text)) return formatInZone(text, names.zone);
     if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return formatDay(`${text}T00:00:00Z`, "UTC");
   }

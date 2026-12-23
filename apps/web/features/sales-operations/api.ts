@@ -4,6 +4,11 @@ export type Product = Schema["Product"];
 export type ProductPage = Schema["ProductListResponse"];
 export type CreateProductBody = Schema["CreateProductInput"];
 export type UpdateProductBody = Schema["UpdateProductInput"];
+export type Quote = Schema["Quote"];
+export type QuoteSummary = Schema["QuoteSummary"];
+export type QuoteLine = Schema["QuoteLine"];
+export type QuoteLineBody = Schema["QuoteLineInput"];
+export type QuoteSettings = Schema["QuoteSettings"];
 
 export const pageSizes = [20, 30, 50] as const;
 export type PageSize = (typeof pageSizes)[number];
@@ -37,4 +42,40 @@ export const productsApi = {
     request<void>(`${base(workspaceId)}/${productId}?expectedVersion=${expectedVersion}`, { method: "DELETE" }),
   restore: (workspaceId: string, productId: string, expectedVersion: number) =>
     request<Schema["ProductResponse"]>(`${base(workspaceId)}/${productId}/restore`, { method: "POST", body: { expectedVersion } }).then((r) => r.data),
+};
+
+/** The first products offered in new quotes that match, for the picker of a quote line. */
+export const offeredProducts = (workspaceId: string, query: string, signal?: AbortSignal) => {
+  const params = new URLSearchParams({ limit: "20", active: "true" });
+  if (query.trim()) params.set("q", query.trim());
+  return request<ProductPage>(`${base(workspaceId)}?${params}`, { signal }).then((page) => page.data);
+};
+
+const quote = (workspaceId: string, quoteId: string) => `/api/v1/workspaces/${workspaceId}/quotes/${quoteId}`;
+const one = (path: string, method: "POST" | "PATCH" | "PUT", body: unknown, idempotencyKey?: string) =>
+  request<Schema["QuoteResponse"]>(path, { method, body, ...(idempotencyKey ? { idempotencyKey } : {}) }).then((r) => r.data);
+
+/** Quotes. Every command answers the whole quote; its `rowVersion` goes back as `expectedVersion`. */
+export const quotesApi = {
+  ofDeal: (workspaceId: string, dealId: string, cursor: string | null, signal?: AbortSignal) =>
+    request<Schema["QuoteListResponse"]>(`/api/v1/workspaces/${workspaceId}/deals/${dealId}/quotes${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, { signal }),
+  get: (workspaceId: string, quoteId: string, signal?: AbortSignal) => request<Schema["QuoteResponse"]>(quote(workspaceId, quoteId), { signal }).then((r) => r.data),
+  create: (workspaceId: string, dealId: string, body: Schema["CreateQuoteInput"], key: string) =>
+    one(`/api/v1/workspaces/${workspaceId}/deals/${dealId}/quotes`, "POST", body, key),
+  update: (workspaceId: string, { id, rowVersion }: Quote, changes: Omit<Schema["UpdateQuoteInput"], "expectedVersion">) =>
+    one(quote(workspaceId, id), "PATCH", { expectedVersion: rowVersion, ...changes }),
+  setLines: (workspaceId: string, { id, rowVersion }: Quote, lines: QuoteLineBody[]) => one(`${quote(workspaceId, id)}/lines`, "PUT", { expectedVersion: rowVersion, lines }),
+  send: (workspaceId: string, { id, rowVersion }: Quote) => one(`${quote(workspaceId, id)}/send`, "POST", { expectedVersion: rowVersion }),
+  revise: (workspaceId: string, { id, rowVersion }: Quote) => one(`${quote(workspaceId, id)}/revise`, "POST", { expectedVersion: rowVersion }),
+  accept: (workspaceId: string, { id, rowVersion }: Quote, answer: Omit<Schema["AcceptQuoteInput"], "expectedVersion">) =>
+    one(`${quote(workspaceId, id)}/accept`, "POST", { expectedVersion: rowVersion, ...answer }),
+  decline: (workspaceId: string, { id, rowVersion }: Quote, answer: Omit<Schema["DeclineQuoteInput"], "expectedVersion">) =>
+    one(`${quote(workspaceId, id)}/decline`, "POST", { expectedVersion: rowVersion, ...answer }),
+};
+
+const settingsPath = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/settings/quotes`;
+export const quoteSettingsApi = {
+  get: (workspaceId: string, signal?: AbortSignal) => request<Schema["QuoteSettingsResponse"]>(settingsPath(workspaceId), { signal }).then((r) => r.data),
+  update: (workspaceId: string, prefix: string) =>
+    request<Schema["QuoteSettingsResponse"]>(settingsPath(workspaceId), { method: "PATCH", body: { prefix } }).then((r) => r.data),
 };

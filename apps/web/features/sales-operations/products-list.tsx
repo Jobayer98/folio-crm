@@ -135,7 +135,7 @@ export function ProductsList() {
     );
   };
 
-  const archivedBadge = (product: Product) => product.archivedAt && <Badge tone="warning">Archived</Badge>;
+  const stateBadge = (product: Product) => (product.archivedAt ? <Badge tone="warning">Archived</Badge> : !product.active && <Badge>Not offered</Badge>);
 
   return (
     <div className="grid min-w-0 gap-6">
@@ -219,7 +219,7 @@ export function ProductsList() {
                     <td className="max-w-md px-4 py-3 [overflow-wrap:anywhere]">
                       <span className="flex flex-wrap items-center gap-2">
                         {nameButton(product)}
-                        {archivedBadge(product)}
+                        {stateBadge(product)}
                       </span>
                       {product.description && <span className="line-clamp-1 text-sm text-ink-muted">{product.description}</span>}
                     </td>
@@ -246,7 +246,7 @@ export function ProductsList() {
                     <span className="text-ink-muted"> per {product.unit}</span>
                   </span>
                   <span className="text-sm text-ink-muted">{product.sku}</span>
-                  {archivedBadge(product)}
+                  {stateBadge(product)}
                 </div>
                 {canManage && rowMenu(product)}
               </li>

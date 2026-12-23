@@ -12,6 +12,7 @@ export const preferenceLabels: Record<NotificationKind, string> = {
   CONVERSATION_REPLY: "A conversation assigned to me gets a reply",
   AUTOMATION_NOTICE: "An automation rule has a message for me",
   AUTOMATION_PAUSED: "An automation rule has paused itself",
+  QUOTE_STATUS_CHANGED: "A quote for my deal is accepted, declined or expires",
 };
 
 /** Who caused it, as a sentence starts: a member's name, or what acted for them. */
@@ -76,6 +77,8 @@ export function sentence(item: NotificationItem): {
       return { actor: null, before: "", after: "" };
     case "AUTOMATION_PAUSED":
       return { actor: null, before: "The automation rule ", after: " has paused itself" };
+    case "QUOTE_STATUS_CHANGED":
+      return { actor: null, before: "Quote ", after: "" };
   }
 }
 

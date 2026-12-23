@@ -116,6 +116,14 @@ export const actionLabel: Record<string, string> = {
   "product.created": "Added a product",
   "product.restored": "Restored a product",
   "product.updated": "Changed a product",
+  "quote.accepted": "Recorded that a customer accepted a quote",
+  "quote.created": "Created a quote",
+  "quote.declined": "Recorded that a customer declined a quote",
+  "quote.expired": "A quote expired",
+  "quote.line-changed": "Changed the lines of a quote",
+  "quote.revised": "Started a new version of a quote",
+  "quote.sent": "Marked a quote as sent",
+  "quote.updated": "Changed a quote",
   "reassignment.cancelled": "Cancelled a bulk reassignment",
   "reassignment.completed": "Finished a bulk reassignment",
   "reassignment.failed": "A bulk reassignment stopped",
@@ -155,6 +163,7 @@ export const actionLabel: Record<string, string> = {
   "workspace.created": "Created the workspace",
   "workspace.erasure-cancelled": "Cancelled erasure of the workspace",
   "workspace.erasure-requested": "Requested erasure of the workspace",
+  "workspace.quote-numbers-changed": "Changed how quotes are numbered",
   "workspace.updated": "Changed the workspace settings",
 };
 
@@ -186,6 +195,7 @@ export const entityLabel: Record<string, string> = {
   "option-set": "Pick list",
   pipeline: "Pipeline",
   product: "Product",
+  quote: "Quote",
   reassignment: "Bulk reassignment",
   "record-share": "Share",
   reminder: "Reminder",
@@ -226,6 +236,10 @@ const fieldLabel: Record<string, string> = {
   teamId: "Team",
   sku: "SKU",
   unitPrice: "Price",
+  subtotal: "Total",
+  lineCount: "Number of lines",
+  quotePrefix: "Number prefix",
+  dealAmountSet: "Deal amount set to the total",
   channels: "Mailboxes",
 };
 

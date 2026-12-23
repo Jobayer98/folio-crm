@@ -56,7 +56,7 @@ const sections: ReadonlyArray<TabItem<Tab>> = [
  * control (move, close, reopen) and the history tab. Every value is plain text. An archived deal is restored before its
  * stage changes.
  */
-export function DealDetail({ emails }: { emails?: ReactNode }) {
+export function DealDetail({ emails, quotes }: { emails?: ReactNode; quotes?: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const { dealId } = useParams<{ dealId: string }>();
   const deal = useDeal(workspaceId, dealId);
@@ -265,6 +265,7 @@ export function DealDetail({ emails }: { emails?: ReactNode }) {
                   <ArchivedCustomFieldFacts workspaceId={workspaceId} entity="DEAL" values={data.customFields} />
                 </section>
                 {can("tasks.read") && <TasksPanel target={{ type: "deal", id: data.id }} targetName={data.title} wonAt={data.stage.category === "WON" ? data.closedAt : null} />}
+                {quotes}
                 <DealContacts workspaceId={workspaceId} deal={data} canEdit={can("deals.update")} onToast={setToast} />
               </>
             }

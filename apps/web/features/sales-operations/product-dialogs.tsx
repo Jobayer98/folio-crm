@@ -90,7 +90,7 @@ export function ProductDetailsDialog({ product, currency, onClose }: { product: 
           </Fact>
           <Fact term="Unit">{product.unit}</Fact>
           <Fact term="SKU">{product.sku}</Fact>
-          {product.archivedAt && <Fact term="Status">Archived</Fact>}
+          {(product.archivedAt || !product.active) && <Fact term="Status">{product.archivedAt ? "Archived" : "Not offered in new quotes"}</Fact>}
           <Fact term="Description" wide>
             {product.description ? <span className="whitespace-pre-line">{product.description}</span> : "No description"}
           </Fact>
