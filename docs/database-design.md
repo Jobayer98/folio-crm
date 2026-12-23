@@ -50,6 +50,7 @@ There are no custom-field tables or free-form JSON value columns in the MVP.
 | Reliability infrastructure | `idempotency_keys`, `outbox_events`, `processed_events`, `event_handler_failures`, `erasure_ledger`, `inbound_deliveries` (M12, [Platform §18](modules/platform/specification.md#18-inbound-ledger-b7-req-plt-026)). The command owner defines key scope and result semantics. The producer owns the event contract; the consumer owns the effect |
 | Integrations (MOD-INT, from M13) | `integration_connections`, `integration_credentials`, `integration_account_routes`, `integration_oauth_states`, `integration_sync_runs`, `api_keys` ([specification](modules/integrations/specification.md#f-database-design)) |
 | Acquisition (MOD-ACQ, from M13) | `capture_sources`, `capture_field_mappings`, `lead_submissions`, `capture_forms`, `capture_form_versions` ([specification](modules/acquisition/specification.md#f-database-design)) |
+| Automation (MOD-AUT, from M20) | `automation_rules`, `automation_rule_versions`, `automation_runs`, `automation_run_steps`, `automation_schedule_marks`, `routing_settings`, `routing_rules`, `routing_states` ([specification](modules/automation/specification.md)) |
 
 Analytics and Health own no tables. Aggregates, relationships, lifecycles and invariants (`BR-*`) are in the [domain model](architecture/domain-model.md).
 

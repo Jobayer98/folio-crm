@@ -3161,3 +3161,22 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 8. **The run list shows the reason, not the steps.** Steps and "try again" are in the run's own dialog. The mockup had both in the row.
 
 **Status.** Accepted.
+
+## D189 · Lead routing · 2026-12-23
+
+**Context.** M20-C04 builds BR-AUT-012 and BR-AUT-013.
+
+**Choice** (agent, under D84 and D151).
+1. **Leads asks, Automation answers.** Leads inserts the lead unassigned, asks the `assignment-policy` participant and sets the owner itself, before the audit entry and the events, in the same transaction. The API does not start without that participant.
+2. **Order of choice.** The first matching rule with someone available decides; else that rule's own fallback; else the next rule; else the workspace fallback; else nobody.
+3. **Available** means active and allowed to change leads. A save refuses to add anyone else. Someone who leaves later is passed over and shown, and stays in the rule until it is edited, so one former member never blocks changes to other rules. The same holds for a deleted team and a condition that stopped working.
+4. **`FEWEST_OPEN` takes turns between equals**, and locks its turn row like `ROUND_ROBIN`, so simultaneous leads are spread.
+5. **A condition that stops working matches no lead**, and the page says so. A lead is never refused because of routing.
+6. **One list, one version.** Every change saves the whole list with `expectedVersion`. The version is on `routing_settings`, not on each rule. At most 50 rules and 100 members per rule (`[OPEN]`).
+7. **An integration or API key needs `leads.assign`** to ask for routing, whatever routing finds.
+8. **The step `assign-owner` accepts `ROUTING`.** If routing finds nobody, the lead keeps its owner.
+9. **A source has `ownerSetting`** `MEMBER` or `ROUTING`. Naming a default owner returns it to `MEMBER`; sending both is a 400.
+10. **The test uses the saved rules** and takes no turn; 20 a minute per member.
+11. **Buttons, not dragging, change the order**, so that one way works with keyboard, touch and pointer. The mockup had a drag handle.
+
+**Status.** Accepted.

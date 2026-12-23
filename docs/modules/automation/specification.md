@@ -1,6 +1,6 @@
 # MOD-AUT Automation and routing: specification
 
-Status: Proposed 2026-12-21 (D135, session S9, written under D128). Accepted 2026-12-21 (D150). Accepting it also accepts D111 (automation authority and runaway control). Rules, runs and schedules are built, with their screens (M20-C01 to C03; D186 to D188).
+Status: Proposed 2026-12-21 (D135, session S9, written under D128). Accepted 2026-12-21 (D150). Accepting it also accepts D111 (automation authority and runaway control). Built in M20 (D186 to D189).
 Purpose: take repetitive follow-up work off people (create the task, tag the record, tell the right person, give the lead to the right rep) with rules a non-technical Owner can read, that can never run code, act beyond what their author allowed, or run away.
 Depends on: [post-MVP architecture §9.1](../../architecture/post-mvp-architecture.md#91-mod-aut-automation-and-routing-cap-070-071), [Platform §12, §13, §19](../platform/specification.md#12-principal-kinds-b1-req-plt-020), [event catalog](../../architecture/event-catalog.md), [Customization](../customization/specification.md), [Notifications](../notifications/specification.md), [Leads](../leads/specification.md), [Acquisition](../acquisition/specification.md), decisions D105, D108, D111, D117, D128.
 Authoritative for (once accepted): `REQ-AUT-*`, `BR-AUT-*`, the trigger and action catalogues, runaway limits, MOD-AUT tables and operations, lead routing. Not for: the commands actions call (their owners), the condition grammar (Platform §11).
@@ -22,7 +22,7 @@ A rule acts with the permissions its author gave it, never more, and pauses if i
 | Release | Milestone M20 (W4) |
 | In scope | Rules with immutable versions; the closed trigger catalogue (domain events and schedules); conditions as filter trees through B8; the closed action catalogue; runs as process managers with step history; authority ceilings; runaway control; dry run; lead routing through Leads' `assignment-policy` port; erasure |
 | Out of scope | Moving deal stages and sending customer email by rule (BR-AUT-009); webhooks to outside URLs; branching, waits and loops inside a rule; conversation routing rules (the COM port exists, its strategies are later); AI suggestions |
-| Owned data | `automation_rules`, `automation_rule_versions`, `automation_runs`, `automation_run_steps`, `automation_schedule_marks`, `routing_rules`, `routing_states` |
+| Owned data | `automation_rules`, `automation_rule_versions`, `automation_runs`, `automation_run_steps`, `automation_schedule_marks`, `routing_settings`, `routing_rules`, `routing_states` |
 
 ## B. Requirements
 
@@ -64,8 +64,8 @@ A rule acts with the permissions its author gave it, never more, and pauses if i
 | BR-AUT-009 | **Not in the first release** (D135, architecture §13 question 11): actions that move deal stages, win or lose deals, convert or disqualify leads, send customer email or messages, call outside URLs, delete or archive records |
 | BR-AUT-010 | **Dry run** on a record the caller can see: takes the rule's content, saved or not, does its steps in a transaction that is always undone, and returns `{matches, recordName, steps: [{index, action, outcome, code, people, dueAt, subject, text}]}` with outcome `WOULD_DO`, `NO_CHANGE`, `WOULD_FAIL` or `NOT_REACHED`. The steps are tried also when the record does not match; the day of a schedule is not checked. Nothing is written; 20 per member per minute (D188) |
 | BR-AUT-011 | **Run history** is kept 90 days after a run finishes (`AUTOMATION_RUN_DAYS`, 30 to 3,650, D188; `[OPEN]` until the owner confirms it), then purged daily with its steps; audit entries of effects stay with the audit log's own retention |
-| BR-AUT-012 | **Routing rules.** Ordered list (at most 50) per workspace; each: name, condition on lead descriptors, strategy `FIXED` (one member), `ROUND_ROBIN` or `FEWEST_OPEN` (open = `NEW`, `CONTACTED`, `QUALIFIED`), eligible members (explicit list or a team's active members), and an optional per-rule fallback member. The first matching rule with an eligible active member assigns; otherwise the workspace fallback (a member or unassigned). Authored by Owners and Admins; eligible members must be active and able to own leads |
-| BR-AUT-013 | **Routing at creation.** Leads defines the B2 `assignment-policy` port; AUT registers it. When a lead is created by a capture source or form whose owner setting is "Routing rules", or by the public API with `owner: "route"`, Leads calls the policy inside its own unit of work and assigns the result itself. Round-robin state is a row locked `FOR UPDATE` during the choice, so two concurrent leads never get the same turn. The submission records `owner_applied = ROUTED` with the routing rule ID |
+| BR-AUT-012 | **Routing rules.** Ordered list (at most 50) per workspace; each: name, condition on lead descriptors, strategy `FIXED` (one member), `ROUND_ROBIN` or `FEWEST_OPEN` (open = `NEW`, `CONTACTED`, `QUALIFIED`), eligible members (explicit list of at most 100, or a team's active members), and an optional per-rule fallback member. The first matching rule with an available member assigns; else that rule's fallback, else the next rule, else the workspace fallback (a member or unassigned). Available = active and allowed to change leads. Equal counts in `FEWEST_OPEN` take turns. A condition that no longer works matches no lead and is shown. Authored by Owners and Admins; a save refuses to add members who are not available (D189) |
+| BR-AUT-013 | **Routing at creation.** Leads defines the B2 `assignment-policy` port; AUT registers it. When a lead is created by a capture source or form whose owner setting is "Routing rules", or by the public API with `owner: "route"`, Leads calls the policy inside its own unit of work and assigns the result itself. Round-robin state is a row locked `FOR UPDATE` during the choice, so two concurrent leads never get the same turn. An integration or API key needs `leads.assign`. The submission records `owner_applied = ROUTED` with the routing rule ID (null when the workspace fallback was used), or `UNASSIGNED` when routing finds nobody |
 | BR-AUT-014 | **Permissions** (Tenancy catalogue, not delegable): `automation.manage` (Owner, Admin), `automation.read` (Owner, Admin, Manager), `routing.manage` (Owner, Admin) |
 
 Audited actions: `automation-rule.created`, `.saved` (version), `.activated`, `.paused` (with reason), `.disabled`, `.author-changed`, `routing-rule.*`. Effects are audited by their owner modules with actor kind `AUTOMATION`, actor ID the rule, and the run ID in the entry's metadata (D111).
@@ -81,7 +81,8 @@ All tables: `workspace_id`, composite tenant keys, RLS, migrations that only add
 | `automation_runs` | `id`, `rule_id`, `rule_version`, `trigger_kind`, `event_id` (nullable), `schedule_period` (nullable), `entity`, `record_id`, `status`, `refusal_code`, `depth`, `origin_run_id`, `created_at`, `finished_at`. Unique `(workspace_id, rule_id, rule_version, event_id)` where `event_id` is set; unique `(workspace_id, rule_id, rule_version, record_id, schedule_period)` where it is set. Index `(workspace_id, rule_id, created_at desc)` |
 | `automation_run_steps` | PK `(workspace_id, run_id, step_index)`, `action`, `status`, `code`, `target_id`, `at` |
 | `automation_schedule_marks` | PK `(workspace_id, rule_id)`, `rule_version`, `next_at`, `period` and `cursor` while a day is being read. Only for active rules on a schedule |
-| `routing_rules` | `id`, `position`, `name`, `condition`, `strategy`, `member_ids` (uuid[]) or `team_id`, `fallback_membership_id`, `active`, `created_by_membership_id`, `version`; workspace fallback in `routing_settings` (one row) |
+| `routing_rules` | `id`, `position`, `name`, `condition`, `strategy`, `member_ids` (uuid[]) or `team_id`, `fallback_membership_id`, `active`, `created_by_membership_id` |
+| `routing_settings` | PK `workspace_id`, `fallback_membership_id`, `version` of the whole list |
 | `routing_states` | PK `(workspace_id, routing_rule_id)`, `last_membership_id`; locked during a choice |
 
 Purger (B2 `purge`): all AUT tables. Rule counters for the budget are read from `automation_runs` per hour (indexed), not cached, until measured.
@@ -99,7 +100,7 @@ YAML in `docs/openapi/modules/automation/`.
 | `listAutomationRuns`, `getAutomationRun` | GET `/{workspaceId}/automation-runs…` | `automation.read` | `ruleId?`, `status?`, `recordId?`, `cursor?` |
 | `retryAutomationRun` | POST `…/{runId}/retry` | `automation.manage` | Only `FAILED`; skips recorded steps |
 | `listAutomationCatalogue` | GET `/{workspaceId}/automation-catalogue` | `automation.read` | Triggers, actions and their parameter schemas |
-| `listRoutingRules`, `saveRoutingRules`, `testRouting` | `/{workspaceId}/routing-rules…` | read: `automation.read`; write and test: `routing.manage` | Save replaces the ordered list with `expectedVersion`; test returns the member a lead would get |
+| `listRoutingRules`, `saveRoutingRules`, `testRouting` | `/{workspaceId}/routing-rules…` | read: `automation.read`; write and test: `routing.manage` | Save (PUT) replaces the ordered list and the fallback with `expectedVersion`; 400 `ROUTING_INVALID` names the path (`rules[0].memberIds`), 409 on another version. Test (POST `…/test`, `{leadId}`, 20 a minute) returns `{leadName, outcome, ruleId, memberName}` and takes no turn |
 
 ## H. Cross-module contracts
 
@@ -138,7 +139,7 @@ Mockups: [settings-automation.html](../../../design/mockups/settings-automation.
 | Automation | Settings → Automation (Owners, Admins; Managers read-only) | Rules table: name, trigger in words, status (with pause reason), runs in 24 hours, failures; New rule; Run history tab with filters |
 | Rule builder | `/settings/automation/{ruleId}` | Three blocks reading as a sentence: **When** (trigger picker with options), **If** (the same filter builder as lists), **Then** (ordered steps, each a card with its parameters); "What this rule may do" (ceiling) chosen by the author; Try on a record (dry run result inline); Save, Activate |
 | Run | Run history row → panel | Trigger, record (link if visible), each step with its result |
-| Lead routing | Settings → Automation, "Lead routing" tab | Ordered rules (drag to reorder), each with condition summary, strategy, members; workspace fallback; "Test with a lead" |
+| Lead routing | Settings → Automation, "Lead routing" tab | Ordered rules (up and down buttons), each with switch, condition summary, strategy, members; workspace fallback; "Test with a lead". Every change is saved at once |
 | Record history | Existing audit and history panels | "By rule *New web lead follow-up*" as the actor |
 
 States per ui-ux §10. A paused rule shows a banner with the reason and the fix.
@@ -180,6 +181,6 @@ States per ui-ux §10. A paused rule shows a banner with the reason and the fix.
 
 ## N. Readiness
 
-**Proposed.** Ready for M20 once accepted (with D111) and M19 is done.
+**Built** (M20, D186 to D189).
 
-`[OPEN]`: run history retention (90 days now, D188); the runaway numbers (depth 3, 60-second cooldown, 1,000 runs per hour, 300 per rule) to confirm; whether a rule on a schedule needs a limit on how many records it may take in a day (none now, D187). Stage moves and customer email by rule stay out until the owner decides otherwise.
+`[OPEN]`: run history retention (90 days now, D188); the runaway numbers (depth 3, 60-second cooldown, 1,000 runs per hour, 300 per rule) to confirm; whether a rule on a schedule needs a limit on how many records it may take in a day (none now, D187); 100 members per routing rule (D189). Stage moves and customer email by rule stay out until the owner decides otherwise.

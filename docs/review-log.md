@@ -5137,3 +5137,35 @@ Differences from the mockup: see D188 item 8; lead routing gets its tab with M20
 Manual test: as an Owner open Settings → Automation → New rule. Name it, choose "A lead is created", add "Create a task", choose a lead under "Try on a lead" and press Try it. Expected: the task it would create, and no task on the lead. Press Save and activate, then add a lead with the worker running. Expected: the task on the lead and a succeeded run under Run history.
 
 Not verified: runs in a deployed worker; Firefox and Safari; a screen reader; workspaces with more than 100 members, whose member choices show the first 100; Swagger UI by hand.
+
+### 2026-12-23 · M20-C04, lead routing (D189)
+
+Baseline: f2c0bdc. Criteria: AC-AUT-013 to 015 and 018 (TC-AUT-006, TC-AUT-008). Migration 0069 only adds.
+
+What changed:
+- API: `listRoutingRules`, `saveRoutingRules`, `testRouting`; sources and forms have `ownerSetting`; the public API takes `owner: "route"`; the step `assign-owner` can leave the choice to routing.
+- Leads defines the participant kind `assignment-policy`; Automation registers it. A routed lead is created already assigned.
+- Web: Settings → Automation → Lead routing; "Routing rules" under "New leads go to"; labels in audit and submissions.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `automation-routing` test (new) | 17/17 |
+| `automation-routing-browser` test (new) | 13/13 |
+| Automation, acquisition, public API, leads, import and export, API keys, tenancy, audit, customization suites, all at once | 545 of 570. 10 failures were the routing test, edited while the older build was in use. The other 11 failing cases were in `customization-values-browser` (3), `data-transfer-commit` (7) and `data-transfer-import-browser` (1); the remaining 4 are the tests around them |
+| Those suites again, one at a time, on the final build | `customization-values-browser` 6/6, `data-transfer-commit` 13/13, `data-transfer-import-browser` 11/11 |
+| `foundation` and workspace tests | 19/19 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check`, web build | pass |
+| `pnpm api:diff f2c0bdc` | two expected findings: the new values `newOwner` (catalogue) and `ROUTED` (submissions) (exit 1). The public API only adds |
+
+Found and fixed during review: the table was cut off at 768 px, so it stacks below 1,024 px; a member who had left and was named in two rules blocked every change to the list, so a save now checks only what is newly named.
+
+Tested edges: 20 leads at once; a member who left, a custom role without the right, an empty and a deleted team, a condition that stopped working; another workspace; a stale version; an erasure.
+
+Security: only Owners and Admins save or test; Managers read; other workspaces are 404; an API key needs `leads.assign`; row-level security on the three new tables; a test leaves no trace.
+
+Differences from the mockup: buttons instead of dragging (D189 item 11).
+
+Manual test: as an Owner open Settings → Automation → Lead routing, add a rule "In turn" with two members, press "Test with a lead". Expected: the first member is named and no lead changes. Set a web form's "New leads go to" to "Routing rules" and send the form twice with the worker running. Expected: one lead for each member, "assigned by routing" in the submissions.
+
+Not verified: a routing choice under 20 ms at volume (section K); why the import and custom-field suites fail under full parallel load; a deployed worker; Firefox and Safari; a screen reader; Swagger UI by hand.

@@ -320,7 +320,7 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 
 ## 3o. Threats to automation and routing
 
-**Accepted (D150). TM-149 to TM-152 built in M20-C01 (D186), TM-153 in M20-C03 (D188); TM-154 comes with M20-C04.** [Automation specification](../modules/automation/specification.md) (D135, with D111). No new external boundary; a new internal actor (the `AUTOMATION` principal) that acts without a person present.
+**Accepted (D150). TM-149 to TM-152 built in M20-C01 (D186), TM-153 in M20-C03 (D188), TM-154 in M20-C04 (D189).** [Automation specification](../modules/automation/specification.md) (D135, with D111). No new external boundary; a new internal actor (the `AUTOMATION` principal) that acts without a person present.
 
 | ID | STRIDE | Threat | Mitigation | Verified by | Residual |
 |---|---|---|---|---|---|

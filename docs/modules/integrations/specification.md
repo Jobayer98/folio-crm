@@ -399,7 +399,7 @@ An Owner or Admin creates an **API key** for a tool the business uses (a booking
 | Operation ID | Method and path | Permission | Notes |
 |---|---|---|---|
 | `listApiKeys`, `createApiKey`, `revokeApiKey` | `/{workspaceId}/api-keys…` | `integrations.manage` | As designed above; 400 `CEILING_NOT_ALLOWED`, `EXPIRY_TOO_LONG`; 409 `KEY_LIMIT` |
-| Public v1 | `/public/api/v1/{leads \| contacts \| companies}[/{id}]` | API key ceiling | Separate bundle `docs/openapi/public/v1/` with its own operation IDs (`publicListLeads`, `publicGetLead`, `publicCreateLead`, `publicUpdateLead`, and the same for contacts and companies). An update also needs the matching `*.read`, because it answers with the record. The published contract is `published.json`; `pnpm api:check` fails when the current one removes or changes anything (D182) |
+| Public v1 | `/public/api/v1/{leads \| contacts \| companies}[/{id}]` | API key ceiling | Separate bundle `docs/openapi/public/v1/` with its own operation IDs (`publicListLeads`, `publicGetLead`, `publicCreateLead`, `publicUpdateLead`, and the same for contacts and companies). An update also needs the matching `*.read`, because it answers with the record. `publicCreateLead` takes `owner: "route"`, which needs `leads.assign` (D189). The published contract is `published.json`; `pnpm api:check` fails when the current one removes or changes anything (D182) |
 
 ### Security
 

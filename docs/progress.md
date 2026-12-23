@@ -8,7 +8,7 @@ Status: Living document. Last updated 2026-12-23.
 |---|---|
 | **Current milestone** | M10 Release preparation: the Docker release stack, backups, restore and demo data are done (D102, D103). M06 to M09 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M20-C04 (lead routing), toward M14 to M20 (D151). M17-C02 (files) waits for the owner's scanner decision (readiness item 24, D172). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
+| **Next chore** | The owner's test of M14 to M20 (D151), then M11-C02 and M24. M17-C02 (files) waits for the owner's scanner decision (readiness item 24, D172). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
 | **Overall** | 9 of 11 milestones complete. 41 of 45 chores DONE, 1 in REVIEW |
 | **Deployed anywhere?** | No. The production stack runs locally in Docker at https://localhost ([release runbook](../infrastructure/release/README.md)); the owner deploys it to a host of their choice (D102) |
 
@@ -20,7 +20,7 @@ Updated at every large step so that a new session can continue without guessing.
 
 | | |
 |---|---|
-| **Active chore** | M20-C04 next (lead routing, BR-AUT-012, 013). M20-C03 done (D188): rule builder, try on a record, run history. M20-C02 done (D187): schedule triggers. M20-C01 done (D186): rules and runs. M19 is done. M19-C05 done (D185): lead scoring. M19-C04 done (D184): lead sources report. M19-C03 done (D183): web forms. M19-C02 done (D182): public API v1. M19-C01 done (D181): API keys. M18-C07 is done except attachments (AC-COM-022, first part), which wait for M17-C02 (scanner, readiness item 24): D179 email HTML and merge, D180 record tab, timeline and search. M18-C06 done (D178): Microsoft 365. M18-C05 done (D177): Gmail. M18-C04 done (D176): sending, retry, templates and the composer. M18-C03 done (D175): conversation scope, the inbox page, assignment, status, notes and leads from conversations. M18-C02 done (D174): the inbound pipeline with a fake adapter, links and sync state. M18-C01 done (D173): mailbox accounts, personal connections, inboxes, Settings → Inboxes and My mailbox; worker fix (D173 item 8). M17-C03 done (D172): notifications, preferences, bell and page. M17-C02 waits for the owner's scanner choice (spike S-E measured, D172). M17-C01 done (D171): the signal stream, with imports and exports as first publishers. M16 done. M16-C05 done (D170): record shares for leads, contacts, companies and deals. M16-C04 done (D169): custom roles with team and department scopes. M16-C03 done (D168): departments, `recordScope`/`memberScope` in every module, role-name branches removed. M16-C01 and C02 done (D165, D166). M15 done (D162 to D164). M12, M13 and M14 done; spike S-A missed the budget (D159, readiness item 22). Target M14 to M20 (D151) |
+| **Active chore** | None: M20 is built, and the owner tests M14 to M20 next. M20-C04 done (D189): lead routing. M20-C03 done (D188): rule builder, try on a record, run history. M20-C02 done (D187): schedule triggers. M20-C01 done (D186): rules and runs. M19 is done. M19-C05 done (D185): lead scoring. M19-C04 done (D184): lead sources report. M19-C03 done (D183): web forms. M19-C02 done (D182): public API v1. M19-C01 done (D181): API keys. M18-C07 is done except attachments (AC-COM-022, first part), which wait for M17-C02 (scanner, readiness item 24): D179 email HTML and merge, D180 record tab, timeline and search. M18-C06 done (D178): Microsoft 365. M18-C05 done (D177): Gmail. M18-C04 done (D176): sending, retry, templates and the composer. M18-C03 done (D175): conversation scope, the inbox page, assignment, status, notes and leads from conversations. M18-C02 done (D174): the inbound pipeline with a fake adapter, links and sync state. M18-C01 done (D173): mailbox accounts, personal connections, inboxes, Settings → Inboxes and My mailbox; worker fix (D173 item 8). M17-C03 done (D172): notifications, preferences, bell and page. M17-C02 waits for the owner's scanner choice (spike S-E measured, D172). M17-C01 done (D171): the signal stream, with imports and exports as first publishers. M16 done. M16-C05 done (D170): record shares for leads, contacts, companies and deals. M16-C04 done (D169): custom roles with team and department scopes. M16-C03 done (D168): departments, `recordScope`/`memberScope` in every module, role-name branches removed. M16-C01 and C02 done (D165, D166). M15 done (D162 to D164). M12, M13 and M14 done; spike S-A missed the budget (D159, readiness item 22). Target M14 to M20 (D151) |
 | **Done so far** | M09 complete: D95 to D97 and D100, full suite 589 of 589 and a browser walk-through on 2026-12-12. M06 to M08 complete the same day. The single M06 failure of `reminders-browser` did not return and is unexplained |
 | **Left** | M10-C04 is the owner's own deployment |
 | **Then** | M12-C01 to C07, M13-C01 to C07, M14 to M20. Then M11-C02 and M24 (D151). The owner tests once M20 is done |
@@ -45,10 +45,10 @@ Updated at every large step so that a new session can continue without guessing.
 | M14 | Customization: option sets, custom fields, tags, saved views | Done (D151); spike S-A missed the list budget (D159, readiness item 22) |
 | M15 | Import and export | Done: C01 to C03 (D162 to D164) |
 | M16 | Merge, bulk reassignment, departments, custom roles, sharing | Done: C01 to C05 (D165, D166, D168 to D170) |
-| M17 | Files, live signals and notifications | In progress: C01 done (D171) |
-| M18 | Email conversations | Not started (D151 target) |
+| M17 | Files, live signals and notifications | Built except C02 (files), which waits for the scanner choice (readiness item 24) |
+| M18 | Email conversations | Built (D173 to D180) except attachments, which wait for M17-C02 |
 | M19 | API keys, public API, web forms, lead scoring | Built (D181 to D185), in review |
-| M20 | Automation and lead routing | In progress (D151 target) |
+| M20 | Automation and lead routing | Built (D186 to D189), in review |
 
 ## Status rules
 
@@ -148,8 +148,8 @@ Updated at every large step so that a new session can continue without guessing.
 | M19-C05 | Lead scoring | REVIEW | D185 |
 | M20-C01 | Events promoted; rules, versions, catalogue, dispatcher, conditions, runs, authority, runaway control; erasure | REVIEW | D186 |
 | M20-C02 | Schedule triggers | REVIEW | D187 |
-| M20-C03 | Rule builder, dry run, run history | NOT_STARTED | — |
-| M20-C04 | Lead routing; Leads `assignment-policy`; "Routing rules" owner setting; public API `route` | NOT_STARTED | — |
+| M20-C03 | Rule builder, dry run, run history | REVIEW | D188 |
+| M20-C04 | Lead routing; Leads `assignment-policy`; "Routing rules" owner setting; public API `route` | REVIEW | D189 |
 
 Non-chore work also under review: D13 (contract-first OpenAPI), D14 (module boundaries), D69 (code comment standard and cleanup, REVIEW) D70 (loading-state architecture across the web app, REVIEW) D71 (motion scale and overlay motion, step 1 of the shell refinement, REVIEW) D72 (grouped sidebar and workspace switcher, step 2, REVIEW) D73 (header breadcrumb and user menu, step 3, REVIEW) D74 (workspace home getting-started steps, step 4, REVIEW) D78 (visual refresh of the built UI through M06 to the approved `design/mockups`, REVIEW) and D79 (sign-in opens a workspace; fixes from a manual QA pass and a slow-network audit, REVIEW). D80 (activity times and expected close dates start on 1 January 2000) is implemented, REVIEW. D81 (shadcn controls, mockup loading skeletons, drag and drop by `@dnd-kit/core`) is implemented, REVIEW. See [decisions](decisions.md) and their [review log entries](review-log.md).
 

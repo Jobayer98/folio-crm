@@ -57,7 +57,7 @@ If the person looks like someone already in Folio, the lead is still created and
 | BR-ACQ-003 | A mapping is immutable once saved; changes create a new version, which becomes current at once. A submission records the version it used |
 | BR-ACQ-004 | Activation and every save of an active source's mapping require that the mapping can produce `lastName` and at least one of `email` and `phone` (BR-LEA-010). Each submission is still validated by Leads |
 | BR-ACQ-005 | One lead at most per `(source, external submission ID)`: a repeat, a replay or a backfill of the same submission changes nothing |
-| BR-ACQ-006 | The default owner is either none or an active member chosen by an Owner or Admin. If that member is inactive when a lead arrives, the lead is created unassigned and the source shows `ASSIGNEE_INACTIVE` until someone changes it. |
+| BR-ACQ-006 | The default owner is either none or an active member chosen by an Owner or Admin. If that member is inactive when a lead arrives, the lead is created unassigned and the source shows `ASSIGNEE_INACTIVE` until someone changes it. Instead of a member, the source can leave the choice to the routing rules (Automation BR-AUT-012, D189). |
 | BR-ACQ-007 | A submission that matches an active lead or contact by normalized email or E.164 phone still creates a new lead; up to 5 matching IDs of each kind are recorded. Matching ignores visibility; showing the matches applies it. |
 | BR-ACQ-008 | A captured lead starts as `NEW`, like a manual one. Capture creates no deal and sets no pipeline or stage. |
 | BR-ACQ-009 | The lead's `source` is the source's configured value from the fixed list (BR-LEA-012) until option sets exist (S2). Platform, form and campaign live on the submission |
@@ -82,6 +82,7 @@ All tables: `workspace_id`, composite tenant keys, RLS on `app.workspace_id`, mi
 | `display_name` | text | no | 1–100 |
 | `status` | text | no | BR-ACQ-001 |
 | `lead_source` | text | no | One of BR-LEA-012; default `WEBSITE` for webhooks |
+| `owner_setting` | text | no | `MEMBER` (default) or `ROUTING`: the workspace's routing rules choose (Automation BR-AUT-013, D189); then no default owner |
 | `default_owner_membership_id` | uuid | yes | Composite FK to memberships; null means unassigned |
 | `current_mapping_version` | integer | yes | Null until the first save |
 | `attention_code` | text | yes | `ASSIGNEE_INACTIVE`, `MAPPING_REJECTS` (more than half of the last 20 submissions rejected) |
@@ -115,7 +116,8 @@ Rows are never updated or deleted except by erasure (BR-ACQ-003).
 | `outcome` | text | no | `CREATED`, `REJECTED` |
 | `lead_id` | uuid | yes | Set exactly when `CREATED`; composite FK to `leads` |
 | `rejection_code`, `rejection_field` | text | yes | Set exactly when `REJECTED`; closed lists |
-| `owner_applied` | text | no | `DEFAULT_OWNER`, `UNASSIGNED`, `UNASSIGNED_INACTIVE_OWNER` |
+| `owner_applied` | text | no | `DEFAULT_OWNER`, `UNASSIGNED`, `UNASSIGNED_INACTIVE_OWNER`, `ROUTED` |
+| `routing_rule_id` | uuid | yes | The rule that chose, when `ROUTED` by a rule. No foreign key: rules can be deleted |
 | `duplicate_lead_ids`, `duplicate_contact_ids` | uuid[] | no | At most 5 each; default empty |
 | `attribution` | jsonb | no | Keys from a closed list (`campaign`, `adSet`, `ad`, `clickId` (D123), `landingUrl`, `referrer`, `utmSource`, `utmMedium`, `utmCampaign`, `utmTerm`, `utmContent`), string values of at most 500 characters, at most 4 KiB |
 | `is_test` | boolean | no | Default false; the provider's test flag (D123) |
@@ -205,7 +207,7 @@ Mockup: the **Lead capture** section and dialogs on [settings-integration-detail
 
 | View | Where | Content |
 |---|---|---|
-| Lead capture | Section on the connection page (Integrations §J) | Status with Activate, Pause or Archive; name; lead source; default owner ("Nobody" or a member); the attention banner when needed; the mapping as a table (incoming field → Folio field, transforms in words); Edit mapping and Test mapping |
+| Lead capture | Section on the connection page (Integrations §J) | Status with Activate, Pause or Archive; name; lead source; default owner ("Nobody", "Routing rules" or a member); the attention banner when needed; the mapping as a table (incoming field → Folio field, transforms in words); Edit mapping and Test mapping |
 | Edit mapping | Dialog | One row per Folio field with the incoming path and its transforms; required fields marked as in the lead form (D62: last name `*`, one fieldset for "email or phone"); errors on the failing row |
 | Test mapping | Dialog | Paste a sample JSON body; the result shows the lead that would be created, field by field, and any errors and warnings; a clear note that nothing is saved |
 | Recent deliveries | The connection page's table (Integrations §J) | Each row shows the lead it created (a link when visible, with "possible duplicate" when matched) or the rejection reason in plain words |

@@ -147,7 +147,8 @@ What a caller must send, may send and must not leave empty, per write operation 
 | `assertVisible(uow, actor, leadIds)` | ENG (activity and task targets) | Not found unless every lead exists and is visible (V-01, D40) |
 | `summaries(uow, actor, ids)` | ENG, ANL | Display name, status, archived flag, or restricted marker |
 | `query(uow, actor, request)`, `search(uow, actor, q, limit)`, `conversionCohort(uow, actor, {from, to, ownerScope})` | ANL (M08) | As Customers, plus the lead-conversion counts ([Analytics §H](../analytics/specification.md#h-cross-module-contracts), D36) |
-| `createFromIntegration(uow, principal, input, ownerMembershipId \| null)` (from M13) | ACQ | Same validation as `createLead` (BR-LEA-010, 011, 012, §G); BR-LEA-016 for integrations; audits `lead.created` with actor kind `INTEGRATION`; returns the lead ID or a validation error naming the field |
+| `createFromIntegration(uow, principal, input, ownerMembershipId \| null \| routing)` (from M13; routing from M20) | ACQ | Same validation as `createLead` (BR-LEA-010, 011, 012, §G); BR-LEA-016 for integrations; audits `lead.created` with actor kind `INTEGRATION`; returns the lead ID, and with routing what it chose, or a validation error naming the field |
+| Participant kind `assignment-policy` (from M20, D189) | AUT registers `automation.routing` | Called with the new lead's ID inside the creating transaction; returns the owner or nobody. Leads checks `leads.assign`, sets the owner and writes the audit entry |
 | `duplicateLeadIds(uow, {normalizedEmail?, e164Phone?}, limit ≤ 5)` (from M13) | ACQ | Active leads with an equal normalized email or E.164 phone; IDs only; ignores visibility, so callers must filter before showing (BR-ACQ-007) |
 | Purger | PLT | Deletes the workspace's leads |
 
