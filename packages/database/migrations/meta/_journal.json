@@ -561,6 +561,13 @@
       "when": 1798032851685,
       "tag": "0079_message_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798039346644,
+      "tag": "0080_quote_documents",
+      "breakpoints": true
     }
   ]
 }

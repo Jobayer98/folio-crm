@@ -1,11 +1,14 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, customType, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { contacts } from "./customers.js";
+import { files } from "./files.js";
 import { deals } from "./sales.js";
 import { teams, workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Sales operations-owned tables (MOD-SOP). Row-level security and the role grants live in the migration.
 const instant = (name: string) => timestamp(name, { withTimezone: true });
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 /** Trimmed, 1–max code points, no control characters. */
 const lineBounds = (column: unknown, max: number) =>
@@ -76,6 +79,11 @@ export const quotes = pgTable(
     decidedAt: instant("decided_at"),
     decidedByMembershipId: uuid("decided_by_membership_id"),
     decisionNote: text("decision_note"),
+    /** The PDF of a sent version (BR-SOP-007). Set once. */
+    pdfFileId: uuid("pdf_file_id"),
+    /** When the PDF is to be made next; null for a draft and once it is there. */
+    pdfDueAt: instant("pdf_due_at"),
+    pdfAttempts: integer("pdf_attempts").notNull().default(0),
     createdByMembershipId: uuid("created_by_membership_id").notNull(),
     createdAt: instant("created_at").defaultNow().notNull(),
     updatedAt: instant("updated_at").defaultNow().notNull(),
@@ -91,6 +99,10 @@ export const quotes = pgTable(
     index("quotes_deal").on(t.workspaceId, t.dealId, t.createdAt.desc(), t.id.desc()),
     index("quotes_contact").on(t.workspaceId, t.contactId).where(sql`${t.contactId} is not null`),
     index("quotes_expiry").on(t.validUntil, t.workspaceId).where(sql`${t.status} = 'SENT'`),
+    index("quotes_pdf_due").on(t.pdfDueAt).where(sql`${t.pdfDueAt} is not null`),
+    index("quotes_pdf_file").on(t.workspaceId, t.pdfFileId).where(sql`${t.pdfFileId} is not null`),
+    // The migration narrows ON DELETE SET NULL to the file's column: a workspace's erasure may remove files first.
+    foreignKey({ name: "quotes_pdf_fk", columns: [t.workspaceId, t.pdfFileId], foreignColumns: [files.workspaceId, files.id] }).onDelete("set null"),
     foreignKey({ name: "quotes_deal_fk", columns: [t.workspaceId, t.dealId], foreignColumns: [deals.workspaceId, deals.id] }).onDelete("restrict"),
     foreignKey({ name: "quotes_contact_fk", columns: [t.workspaceId, t.contactId], foreignColumns: [contacts.workspaceId, contacts.id] }).onDelete("restrict"),
     foreignKey({
@@ -111,6 +123,7 @@ export const quotes = pgTable(
     check("quotes_sent", sql`(${t.status} = 'DRAFT') = (${t.sentAt} is null)`),
     // Expiry is decided by the calendar, an answer by a member.
     check("quotes_decided", sql`(${t.status} in ('ACCEPTED', 'DECLINED', 'EXPIRED')) = (${t.decidedAt} is not null) and (${t.status} in ('ACCEPTED', 'DECLINED')) = (${t.decidedByMembershipId} is not null)`),
+    check("quotes_pdf", sql`(${t.status} <> 'DRAFT' or (${t.pdfFileId} is null and ${t.pdfDueAt} is null)) and (${t.pdfFileId} is null or ${t.pdfDueAt} is null) and ${t.pdfAttempts} >= 0`),
     check("quotes_decision_note", sql`${t.decisionNote} is null or ${t.status} in ('ACCEPTED', 'DECLINED')`),
   ],
 );
@@ -150,6 +163,38 @@ export const quoteLines = pgTable(
     check("quote_lines_price", money(t.unitPrice)),
     check("quote_lines_discount", sql`${t.discountPercent} between 0 and 100`),
     check("quote_lines_total", money(t.lineTotal)),
+  ],
+);
+
+/** A view-only link to a quote (BR-SOP-008). The address has the token; only its hash is kept. */
+export const quoteShareLinks = pgTable(
+  "quote_share_links",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    quoteId: uuid("quote_id").notNull(),
+    tokenHash: bytea("token_hash").notNull(),
+    expiresAt: instant("expires_at").notNull(),
+    revokedAt: instant("revoked_at"),
+    viewCount: integer("view_count").notNull().default(0),
+    lastViewedAt: instant("last_viewed_at"),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("quote_share_links_token").on(t.tokenHash),
+    index("quote_share_links_quote").on(t.workspaceId, t.quoteId, t.createdAt.desc()),
+    foreignKey({ name: "quote_share_links_quote_fk", columns: [t.workspaceId, t.quoteId], foreignColumns: [quotes.workspaceId, quotes.id] }).onDelete("restrict"),
+    foreignKey({
+      name: "quote_share_links_creator_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("quote_share_links_token_size", sql`octet_length(${t.tokenHash}) = 32`),
+    check("quote_share_links_period", sql`${t.expiresAt} > ${t.createdAt}`),
+    check("quote_share_links_views", sql`${t.viewCount} >= 0 and (${t.viewCount} = 0) = (${t.lastViewedAt} is null)`),
   ],
 );
 
