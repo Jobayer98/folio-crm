@@ -498,6 +498,20 @@
       "when": 1797990690497,
       "tag": "0070_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797995934589,
+      "tag": "0071_erasure_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797997210325,
+      "tag": "0072_merged_and_converted_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -150,3 +150,29 @@ export const inboundDeliveries = pgTable(
     check("inbound_deliveries_attempts", sql`${t.attempts} >= 0`),
   ],
 );
+
+/**
+ * Every workspace erasure that started. It is not tenant data: no foreign key, no names, only identifiers and times, so
+ * it outlives the workspace. Only the erasure role reads and writes it (migration 0071_erasure_ledger.sql).
+ */
+export const erasureLedger = pgTable(
+  "erasure_ledger",
+  {
+    workspaceId: uuid("workspace_id").primaryKey(),
+    /** Who is told when it is done; null when an erasure is applied again after a restore. */
+    requestedByUserId: uuid("requested_by_user_id"),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    /** The step being done, so that a run that stopped goes on there. */
+    currentStep: text("current_step"),
+    /** Runs that began, in all. */
+    attempts: integer("attempts").notNull().default(0),
+    lastErrorCode: text("last_error_code"),
+  },
+  (t) => [
+    check("erasure_ledger_step", sql`char_length(${t.currentStep}) between 1 and 100`),
+    check("erasure_ledger_attempts", sql`${t.attempts} >= 0`),
+    check("erasure_ledger_code", sql`${t.lastErrorCode} ~ '^[A-Za-z0-9_]{1,64}$'`),
+  ],
+);

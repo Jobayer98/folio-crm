@@ -1,0 +1,3 @@
+CREATE INDEX "companies_merged_into" ON "companies" USING btree ("workspace_id","merged_into_id") WHERE "companies"."merged_into_id" is not null;--> statement-breakpoint
+CREATE INDEX "contacts_merged_into" ON "contacts" USING btree ("workspace_id","merged_into_id") WHERE "contacts"."merged_into_id" is not null;--> statement-breakpoint
+CREATE INDEX "leads_converted_deal" ON "leads" USING btree ("workspace_id","converted_deal_id") WHERE "leads"."converted_deal_id" is not null;

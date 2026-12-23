@@ -53,6 +53,8 @@ export const companies = pgTable(
       foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
     }).onDelete("restrict"),
     index("companies_owner").on(t.workspaceId, t.ownerMembershipId, t.createdAt, t.id),
+    // Without it, removing a record looks through all others for ones merged into it.
+    index("companies_merged_into").on(t.workspaceId, t.mergedIntoId).where(sql`${t.mergedIntoId} is not null`),
     index("companies_domain").on(t.workspaceId, t.domain).where(sql`${t.domain} is not null`),
     check("companies_name_bounds", textBounds(t.name, 200)),
     // BR-CUS-012: lowercase LDH hostname with at least one dot, at most 253 characters; never a scheme or path.
@@ -136,6 +138,7 @@ export const contacts = pgTable(
       .on(t.workspaceId, t.normalizedEmail)
       .where(sql`${t.archivedAt} is null and ${t.normalizedEmail} is not null`),
     index("contacts_owner").on(t.workspaceId, t.ownerMembershipId, t.createdAt, t.id),
+    index("contacts_merged_into").on(t.workspaceId, t.mergedIntoId).where(sql`${t.mergedIntoId} is not null`),
     index("contacts_company").on(t.workspaceId, t.companyId),
     index("contacts_phone").on(t.workspaceId, t.phone).where(sql`${t.phone} is not null`),
     check("contacts_first_name_bounds", textBounds(t.firstName, 200)),

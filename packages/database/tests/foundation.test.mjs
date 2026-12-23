@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { test } from "node:test";
-import { readApiHost, readDatabaseEnv, readRuntimeEnv, readTrustedProxies, readWorkerEnv, readWorkerHealth } from "@folio/config/env";
+import { readApiHost, readDatabaseEnv, readErasureLedgerFile, readRuntimeEnv, readTrustedProxies, readWorkerEnv, readWorkerHealth } from "@folio/config/env";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
@@ -15,12 +15,12 @@ const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const env = {
   PGHOST: "127.0.0.1", PGDATABASE: "folio_test", PGPORT: "5432",
-  POSTGRES_PASSWORD: randomUUID(), APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(), MIGRATION_PASSWORD: randomUUID(),
+  POSTGRES_PASSWORD: randomUUID(), APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(), ERASURE_DB_PASSWORD: randomUUID(), MIGRATION_PASSWORD: randomUUID(),
   REDIS_HOST: "127.0.0.1", REDIS_PORT: "6379", REDIS_PASSWORD: randomUUID(),
 };
 
 test("runtime validates required settings, role and pool bounds", () => {
-  const { MIGRATION_PASSWORD, POSTGRES_PASSWORD, RELAY_DB_PASSWORD, ...runtime } = env;
+  const { MIGRATION_PASSWORD, POSTGRES_PASSWORD, RELAY_DB_PASSWORD, ERASURE_DB_PASSWORD, ...runtime } = env;
   assert.equal(readRuntimeEnv(runtime).postgres.user, "folio_app");
   assert.equal(readRuntimeEnv(runtime).postgres.max, 5);
   for (const key of Object.keys(runtime)) {
@@ -30,9 +30,13 @@ test("runtime validates required settings, role and pool bounds", () => {
     assert.throws(() => readRuntimeEnv({ ...runtime, [key]: value }), new RegExp(key));
   }
   assert.throws(() => readDatabaseEnv(runtime, "migration"), /MIGRATION_PASSWORD/);
-  // The worker needs the relay's credentials as well; the API starts without them.
+  // The worker needs the relay's and the erasure runner's credentials as well; the API starts without them.
   assert.throws(() => readWorkerEnv(runtime), /RELAY_DB_PASSWORD/);
-  const worker = readWorkerEnv({ ...runtime, RELAY_DB_PASSWORD });
+  assert.throws(() => readWorkerEnv({ ...runtime, RELAY_DB_PASSWORD }), /ERASURE_DB_PASSWORD/);
+  const worker = readWorkerEnv({ ...runtime, RELAY_DB_PASSWORD, ERASURE_DB_PASSWORD });
+  assert.deepEqual([worker.erasure.user, worker.erasure.max, worker.erasureLedgerFile], ["folio_erasure", 2, null]);
+  assert.throws(() => readErasureLedgerFile({ NODE_ENV: "production" }), /ERASURE_LEDGER_FILE is required/);
+  assert.throws(() => readErasureLedgerFile({ ERASURE_LEDGER_FILE: "erasures.jsonl" }), /absolute path/);
   assert.deepEqual([worker.relay.user, worker.relay.max, worker.postgres.user], ["folio_relay", 2, "folio_app"]);
   assert.deepEqual(readWorkerHealth({}), { host: "127.0.0.1", port: 3002 });
   for (const [key, value] of [["WORKER_HEALTH_HOST", "10.0.0.5"], ["WORKER_HEALTH_PORT", "65536"], ["WORKER_HEALTH_PORT", "x"]]) {
@@ -75,15 +79,25 @@ test("Compose roles, migration journal, seed and Redis configuration", async (t)
   const owner = new pg.Client(readDatabaseEnv(settings, "migration"));
   await owner.connect();
   try {
-    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 71);
+    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 73);
     const tables = await owner.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
     assert.deepEqual(tables.rows.map((row) => row.tablename), [
-      "activities", "api_keys", "audit_logs", "auth_sessions", "automation_rule_versions", "automation_rules", "automation_run_steps", "automation_runs", "automation_schedule_marks", "billing_plans", "capture_field_mappings", "capture_form_versions", "capture_forms", "capture_sources", "channel_accounts", "channel_sync_states", "companies", "contacts", "conversation_assignments", "conversation_links", "conversation_participants", "conversations", "custom_field_definitions", "custom_role_grants", "custom_roles", "deal_contacts", "deal_history", "deals", "departments", "email_verification_tokens",
+      "activities", "api_keys", "audit_logs", "auth_sessions", "automation_rule_versions", "automation_rules", "automation_run_steps", "automation_runs", "automation_schedule_marks", "billing_plans", "capture_field_mappings", "capture_form_versions", "capture_forms", "capture_sources", "channel_accounts", "channel_sync_states", "companies", "contacts", "conversation_assignments", "conversation_links", "conversation_participants", "conversations", "custom_field_definitions", "custom_role_grants", "custom_roles", "deal_contacts", "deal_history", "deals", "departments", "email_verification_tokens", "erasure_ledger",
       "event_handler_failures", "export_jobs", "idempotency_keys", "import_jobs", "import_rows", "inbound_deliveries", "inbox_channels", "inbox_members", "inboxes", "integration_account_routes", "integration_connections",
       "integration_credentials", "integration_oauth_states", "integration_sync_runs", "invitations", "lead_submissions", "leads", "member_view_defaults", "merge_jobs", "merge_moves", "message_delivery_events", "message_templates", "messages", "notification_preferences", "notifications", "option_set_options", "option_sets", "outbox_events", "password_reset_tokens", "pipeline_stages", "pipelines",
       "processed_events", "reassignment_jobs", "record_shares", "reminders", "routing_rules", "routing_settings", "routing_states", "saved_views", "scoring_models", "subscriptions", "tags", "tasks", "team_members", "teams", "usage_meters", "users", "workspace_memberships",
       "workspaces",
     ]);
+    // A table with a workspace that the erasure role cannot read and delete would stop every erasure.
+    const missing = await owner.query(`select c.relname from pg_class c join pg_attribute a on a.attrelid = c.oid
+      where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and a.attname = 'workspace_id' and not a.attisdropped
+        and c.relname <> 'erasure_ledger' and not (
+          has_table_privilege('folio_erasure', c.oid, 'SELECT') and has_table_privilege('folio_erasure', c.oid, 'DELETE')
+          and not has_table_privilege('folio_erasure', c.oid, 'UPDATE')
+          and exists (select from pg_policy p where p.polrelid = c.oid and p.polcmd = '*' and p.polroles = array['folio_erasure'::regrole::oid]
+            and pg_get_expr(p.polqual, p.polrelid) like '%app.workspace_id%erasure_ledger%completed_at IS NULL%'
+            and pg_get_expr(p.polwithcheck, p.polrelid) = 'false'))`);
+    assert.deepEqual(missing.rows, [], "every table with a workspace has the erasure policy and rights");
     await owner.query("CREATE TABLE public.fixture (id integer PRIMARY KEY)");
   } finally {
     await owner.end();

@@ -134,6 +134,7 @@ export const leads = pgTable(
       sql`${t.status} = 'CONVERTED' or (${t.convertedCompanyId} is null and ${t.convertedDealId} is null)`,
     ),
     check("leads_version", sql`${t.version} >= 1`),
+    index("leads_converted_deal").on(t.workspaceId, t.convertedDealId).where(sql`${t.convertedDealId} is not null`),
     index("leads_score").on(t.workspaceId, t.score.desc().nullsFirst(), t.id),
     // The leads that changed since they were scored; the scoring job empties it, so it stays small.
     index("leads_unscored").on(t.workspaceId, t.updatedAt).where(sql`${t.archivedAt} is null and ${t.scoredLeadVersion} is distinct from ${t.version}`),

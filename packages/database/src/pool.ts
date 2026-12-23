@@ -1,4 +1,4 @@
-import { readPoolEnv, readRelayEnv } from "@folio/config/env";
+import { readErasureEnv, readPoolEnv, readRelayEnv } from "@folio/config/env";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 
@@ -34,10 +34,12 @@ function observedClient(observe: QueryObserver) {
   };
 }
 
-/** A pool for the application's role, or for the outbox relay's own narrow role. */
-export function createDatabase(env: NodeJS.ProcessEnv, role: "runtime" | "relay" = "runtime", observers: DatabaseObservers = {}) {
+const settings = { runtime: readPoolEnv, relay: readRelayEnv, erasure: readErasureEnv };
+
+/** A pool for the application's role, or for the narrow role of the outbox relay or the erasure runner. */
+export function createDatabase(env: NodeJS.ProcessEnv, role: keyof typeof settings = "runtime", observers: DatabaseObservers = {}) {
   const pool = new pg.Pool({
-    ...(role === "relay" ? readRelayEnv(env) : readPoolEnv(env)),
+    ...settings[role](env),
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30000,
     statement_timeout: 15000,

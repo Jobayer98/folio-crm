@@ -20,6 +20,7 @@ const databaseRoles = {
   runtime: { user: "folio_app", password: "APP_DB_PASSWORD" },
   migration: { user: "folio_migrator", password: "MIGRATION_PASSWORD" },
   relay: { user: "folio_relay", password: "RELAY_DB_PASSWORD" },
+  erasure: { user: "folio_erasure", password: "ERASURE_DB_PASSWORD" },
 } as const;
 
 export function readDatabaseEnv(env: Environment, role: keyof typeof databaseRoles) {
@@ -39,6 +40,25 @@ export function readPoolEnv(env: Environment) {
 /** The outbox relay's pool: one connection for its loop and one for reconciliation and replays. */
 export function readRelayEnv(env: Environment) {
   return { ...readDatabaseEnv(env, "relay"), max: 2 };
+}
+
+/** The erasure runner's connection. It works on one batch at a time and is idle nearly always. */
+export function readErasureEnv(env: Environment) {
+  return { ...readDatabaseEnv(env, "erasure"), max: 2 };
+}
+
+/**
+ * The file that lists every completed erasure outside the database, so that a restored backup cannot bring an erased
+ * workspace back. An absolute path; required in production. Null elsewhere: erasures then leave no copy.
+ */
+export function readErasureLedgerFile(env: Environment): string | null {
+  const file = env.ERASURE_LEDGER_FILE?.trim();
+  if (!file) {
+    if (env.NODE_ENV === "production") throw new Error("ERASURE_LEDGER_FILE is required in production");
+    return null;
+  }
+  if (!/^(?:\/|[A-Za-z]:[\\/])/.test(file)) throw new Error("ERASURE_LEDGER_FILE must be an absolute path");
+  return file;
 }
 
 export function readApiPort(env: Environment) {
@@ -97,7 +117,7 @@ export function mailReady(env: Environment) {
 
 /** Everything the worker needs before it starts. */
 export function readWorkerEnv(env: Environment) {
-  return { ...readRuntimeEnv(env), mail: readMailEnv(env), relay: readRelayEnv(env), health: readWorkerHealth(env), secrets: readSecretKeys(env) };
+  return { ...readRuntimeEnv(env), mail: readMailEnv(env), relay: readRelayEnv(env), erasure: readErasureEnv(env), erasureLedgerFile: readErasureLedgerFile(env), health: readWorkerHealth(env), secrets: readSecretKeys(env) };
 }
 
 /**
