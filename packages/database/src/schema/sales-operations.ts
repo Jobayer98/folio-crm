@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { boolean, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { contacts } from "./customers.js";
 import { deals } from "./sales.js";
-import { workspaceMemberships, workspaces } from "./tenancy.js";
+import { teams, workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Sales operations-owned tables (MOD-SOP). Row-level security and the role grants live in the migration.
 const instant = (name: string) => timestamp(name, { withTimezone: true });
@@ -168,5 +168,56 @@ export const quoteNumberSequences = pgTable(
     primaryKey({ columns: [t.workspaceId, t.year] }),
     check("quote_number_sequences_next", sql`${t.nextValue} >= 1`),
     check("quote_number_sequences_prefix", sql`${t.prefix} ~ '^[A-Za-z0-9./_-]{1,10}$'`),
+  ],
+);
+
+/** What a member or a team should win in a calendar month or quarter (BR-SOP-011). What they have won is never stored. */
+export const salesTargets = pgTable(
+  "sales_targets",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    subjectMembershipId: uuid("subject_membership_id"),
+    subjectTeamId: uuid("subject_team_id"),
+    periodKind: text("period_kind").$type<"MONTH" | "QUARTER">().notNull(),
+    /** The first day of the month or quarter. */
+    periodStart: date("period_start", { mode: "string" }).notNull(),
+    metric: text("metric").$type<"WON_VALUE" | "WON_COUNT">().notNull(),
+    /** Money in the workspace currency, or a whole number of deals. */
+    amount: numeric("amount", { precision: 15, scale: 2 }).notNull(),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [
+    uniqueIndex("sales_targets_member")
+      .on(t.workspaceId, t.periodKind, t.periodStart, t.metric, t.subjectMembershipId)
+      .where(sql`${t.subjectMembershipId} is not null`),
+    uniqueIndex("sales_targets_team")
+      .on(t.workspaceId, t.periodKind, t.periodStart, t.metric, t.subjectTeamId)
+      .where(sql`${t.subjectTeamId} is not null`),
+    foreignKey({
+      name: "sales_targets_member_fk",
+      columns: [t.workspaceId, t.subjectMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    // A team's targets go with it.
+    foreignKey({ name: "sales_targets_team_fk", columns: [t.workspaceId, t.subjectTeamId], foreignColumns: [teams.workspaceId, teams.id] }).onDelete("cascade"),
+    foreignKey({
+      name: "sales_targets_creator_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("sales_targets_subject", sql`num_nonnulls(${t.subjectMembershipId}, ${t.subjectTeamId}) = 1`),
+    check(
+      "sales_targets_period",
+      sql`extract(day from ${t.periodStart}) = 1 and (${t.periodKind} = 'MONTH' or (${t.periodKind} = 'QUARTER' and extract(month from ${t.periodStart}) in (1, 4, 7, 10)))`,
+    ),
+    check("sales_targets_metric", sql`${t.metric} in ('WON_VALUE', 'WON_COUNT')`),
+    check("sales_targets_amount", sql`${t.amount} > 0 and ${t.amount} < 10000000000000 and (${t.metric} = 'WON_VALUE' or ${t.amount} = trunc(${t.amount}))`),
+    check("sales_targets_version", sql`${t.version} >= 1`),
   ],
 );
