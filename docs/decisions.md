@@ -3328,3 +3328,20 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **Still open.** A draft quote cannot be deleted, because no rule says so. The 30 days of validity and the prefix `Q-` are proposals (readiness 17). Moving a quote's contact when contacts are merged comes with M21-C04.
 
 **Status.** Accepted.
+
+## D198 · Sales targets as built · 2026-12-23
+
+**Context.** M21-C04 builds BR-SOP-011 to 013 (AC-SOP-011 to 013, 016).
+
+**Choice** (agent, under D84).
+1. **One read gives targets and attainment.** `listTargets` replaces the planned `getTargetAttainment`. `updateTarget` is new and changes only the amount.
+2. **A period is one value**, `2026-Q4` or `2026-12`. Without it, the current quarter of the workspace is shown.
+3. **What was won comes from Sales** (`wonByOwner`), not from Analytics as the specification said. It counts as the dashboard does: closing amounts, present owner, no archived deals.
+4. **A Manager needs a team they manage.** Without one they set no target, not even their own, but see their own.
+5. **A custom role sees its own targets** if it can read deals, even with a grant on all deals. `targets.manage` cannot be granted.
+6. **New targets are for active members.** A member who leaves keeps theirs, and their won deals still count for them. Deleting a team removes its targets.
+7. **Merging contacts moves sent quotes too.** Only the contact changes; lines, total and dates stay.
+
+**Still open.** Nothing new.
+
+**Status.** Accepted.

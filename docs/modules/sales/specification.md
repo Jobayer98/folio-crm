@@ -184,6 +184,7 @@ Moving a closed deal to another stage returns 409 `DEAL_CLOSED`; reopen first (B
 | `summaries(uow, actor, ids)` | ENG, ANL | Title, stage, state, archived flag, or restricted marker |
 | `query`, `search`, `reportAggregates`, `funnel`, `stageDurations` | ANL (M08) | Signatures and rules in [Analytics §H](../analytics/specification.md#h-cross-module-contracts) (D36). Analytics reads Sales only through these calls; Sales never depends on Analytics (D64). Historical reporting would add a read here, not table access |
 | `assertEditable(uow, actor, dealId)`, `dealOwners`, `contactIdsOfDeal`, `setAmount(uow, actor, dealId, amount)` | SOP (M21, D197) | Deal edit rights for quotes; the amount of an open deal, with the history and audit of `updateDeal` |
+| `wonByOwner(uow, workspaceId, owners, {from, to})` | SOP (M21, D198) | Number and closing value of the deals won in a period, per present owner, without archived deals. The caller checks whose figures may be seen |
 | `EVT-sales.deal-won.v1` | ENG (M07) | Written with the Platform outbox in the closing transaction |
 | Purger | PLT | History, deal contacts, deals, stages, pipelines, in that order |
 

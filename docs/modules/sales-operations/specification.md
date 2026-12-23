@@ -1,6 +1,6 @@
 # MOD-SOP Sales operations: specification
 
-Status: Proposed 2026-12-21 (D136, session S10, written under D128). Accepted 2026-12-21 (D150). Built 2026-12-23: M21-C01 (D196), M21-C02 (D197).
+Status: Proposed 2026-12-21 (D136, session S10, written under D128). Accepted 2026-12-21 (D150). Built 2026-12-23: M21-C01 (D196), M21-C02 (D197), M21-C04 (D198).
 Purpose: let a small business quote from its own price list against a deal, send a clean PDF or a view-only link, record the customer's answer, and track sales targets, with money that never drifts and quotes that never change after they are sent.
 Depends on: [post-MVP architecture §9.2](../../architecture/post-mvp-architecture.md#92-mod-sop-sales-operations-cap-090-091-094-in-w4), [Sales](../sales/specification.md), [Customers](../customers/specification.md), [Files](../files/specification.md), [Analytics](../analytics/specification.md), [Platform §14, §17](../platform/specification.md#17-public-endpoint-guard-b6-req-plt-025), decisions D03, D128.
 Authoritative for (once accepted): `REQ-SOP-*`, `BR-SOP-*`, the money and rounding rule for quotes, quote states, MOD-SOP tables and operations. Not for: deals and their amounts (Sales), files (Files), tax and legal numbering (`[OPEN]`, jurisdiction).
@@ -18,7 +18,7 @@ Quotes do not calculate tax in this release, because tax depends on the country 
 | | |
 |---|---|
 | Module | MOD-SOP, `apps/api/src/sales-operations/`, schema `packages/database/src/schema/sales-operations.ts` |
-| Layer | Above Sales and Files (architecture §5). Depends on SAL, CUS, FIL, ANL (attainment reads), TEN, AUD, PLT |
+| Layer | Above Sales and Files (architecture §5). Depends on SAL, CUS, FIL, TEN, AUD, PLT |
 | Release | Milestone M21 (W4) |
 | In scope | Product catalog; quotes with lines, discounts and exact totals; versions and states; numbering; PDF rendering in the worker; view-only share links; recorded acceptance; expiry; sales targets and attainment; merge and erasure participants |
 | Out of scope | Tax calculation and tax classes, price lists, multiple currencies (D03), customer acceptance or e-signature through the link (BR-SOP-010), invoices and payments (CAP-092, 093, after W4), product images and inventory |
@@ -61,9 +61,9 @@ Quotes do not calculate tax in this release, because tax depends on the country 
 | BR-SOP-008 | **Share links.** Only for `SENT`, `ACCEPTED` or `DECLINED` quotes. A 256-bit random token stored as a hash, shown once in the URL `/q/{token}`; expiry at most the valid-until date plus 30 days (proposed); revocable; at most 5 active per quote; view count and last viewed time recorded; served through B6 with no cookies, `noindex`, `no-store`, and only the quote, its company and contact names and its PDF |
 | BR-SOP-009 | **Acceptance** is recorded by a member who can edit the deal (D136, architecture §13 question 12). Option "Set the deal amount to this total" updates the deal through Sales' command in the same unit of work, with the option refused on a closed deal. The note is at most 500 characters. The deal's stage, won or lost status is never changed by a quote |
 | BR-SOP-010 | Customer acceptance, signatures or comments through the link are not offered (a new trust boundary, D136) |
-| BR-SOP-011 | **Targets.** Subject: a member or a team; period: a calendar month or quarter in the workspace time zone; metric: `WON_VALUE` or `WON_COUNT`; amount > 0. One target per subject, period and metric. Attainment = deals won in the period (by won date) owned by the member or by the team's members at view time, through Analytics' report reads (D05: current state). Set by Owners and Admins for anyone, Managers for their teams and their members |
-| BR-SOP-012 | **Visibility.** A quote is visible with its deal (`assertVisible` of Sales); editing needs deal edit rights. Targets: own; Managers their teams' members and teams; Owners and Admins all |
-| BR-SOP-013 | **Permissions** (Tenancy catalogue): `products.manage` (Owner, Admin), `quotes.manage` follows deal edit rights (no new role permission), `targets.manage` (Owner, Admin, Manager within teams). `quotes.*` is not delegable to automation in W4 |
+| BR-SOP-011 | **Targets.** Subject: a member or a team; period: a calendar month or quarter in the workspace time zone; metric: `WON_VALUE` (closing amounts) or `WON_COUNT`; amount > 0, below 10^13, a whole number for `WON_COUNT`. One target per subject, period and metric; only the amount can change. Attainment = deals won in the period (by won date) owned by the member or by the team's members at view time, without archived deals, as on the dashboard (D05: current state). Set by Owners and Admins for anyone, Managers for the teams they manage and those teams' members; a Manager who manages no team sets none. A new target needs an active member. Deleting a team removes its targets (D198) |
+| BR-SOP-012 | **Visibility.** A quote is visible with its deal (`assertVisible` of Sales); editing needs deal edit rights. Targets: own; Managers also the teams they manage and their members; Owners and Admins all. A custom role needs `deals.read` and sees its own |
+| BR-SOP-013 | **Permissions** (Tenancy catalogue): `products.manage` (Owner, Admin), `quotes.manage` follows deal edit rights (no new role permission), `targets.manage` (Owner, Admin, Manager within teams; not grantable to a custom role). `quotes.*` is not delegable to automation in W4 |
 
 Audited actions: `product.created`, `.updated`, `.archived`, `.restored`; `quote.created`, `.updated`, `.line-changed` (counts and total only), `.sent`, `.revised`, `.accepted`, `.declined`, `.expired`, `quote-link.created`, `.revoked`; `target.set`, `.removed`. Link views are counted, not audited.
 
@@ -78,9 +78,9 @@ All tables: `workspace_id`, composite tenant keys, RLS, migrations that only add
 | `quote_lines` | `id`, `quote_id`, `position`, `product_id` (nullable), `sku`, `name`, `description`, `unit`, `quantity`, `unit_price`, `discount_percent`, `line_total`; a trigger refuses changes unless the quote is a `DRAFT` |
 | `quote_share_links` | `id`, `quote_id`, `token_hash`, `expires_at`, `revoked_at`, `view_count`, `last_viewed_at`, `created_by_membership_id`, `created_at`; lookup by hash through a context-keyed policy (B6) |
 | `quote_number_sequences` | PK `(workspace_id, year)`, `next_value`, `prefix` |
-| `sales_targets` | `id`, `subject_membership_id` or `subject_team_id` (exactly one), `period_kind` (`MONTH`, `QUARTER`), `period_start` (date), `metric`, `amount`, `created_by_membership_id`, `created_at`, `version`; unique per subject, period and metric |
+| `sales_targets` | `id`, `subject_membership_id` or `subject_team_id` (exactly one), `period_kind` (`MONTH`, `QUARTER`), `period_start` (date), `metric`, `amount`, `created_by_membership_id`, `created_at`, `updated_at`, `version`; unique per subject, period and metric; deleted with their team |
 
-Purger (B2 `purge`): links, lines, quotes (PDFs through Files' purge), sequences, products, targets. B2 `merge` participant re-points `quotes.contact_id`; B2 `file-parent` for `QUOTE` (visibility through the deal).
+Purger (B2 `purge`): links, lines, quotes (PDFs through Files' purge), sequences, products, targets. B2 `merge` participant `sales-operations.quotes` re-points `quotes.contact_id`, on sent quotes too; B2 `file-parent` for `QUOTE` (visibility through the deal).
 
 ## G. API
 
@@ -99,7 +99,8 @@ YAML in `docs/openapi/modules/sales-operations/`, added chore by chore.
 | `acceptQuote`, `declineQuote` | POST `…/accept`, `/decline` | Deal edit | `{note?}`; `updateDealAmount?` when accepting; 409 `QUOTE_NOT_SENT`, `QUOTE_EXPIRED` |
 | `createQuoteLink`, `revokeQuoteLink` | POST, DELETE `…/{quoteId}/links…` | Deal edit | URL with the token shown once |
 | `viewSharedQuote`, `downloadSharedQuotePdf` | GET `/public/quotes/{token}`, `/pdf` | None (B6) | Same 404 for unknown, expired, revoked |
-| `listTargets`, `setTarget`, `removeTarget`, `getTargetAttainment` | `/{workspaceId}/targets…` | Read per BR-SOP-012; write `targets.manage` | Attainment per subject and period |
+| `listTargets` | GET `/{workspaceId}/targets` | `deals.read`; rows per BR-SOP-012 | `period?` (`2026-Q4` or `2026-12`; default: the current quarter); target, attainment and `manageable` per row |
+| `setTarget`, `updateTarget`, `removeTarget` | POST, PATCH, DELETE `/{workspaceId}/targets…` | `targets.manage` | 403 outside the caller's teams; 409 `TARGET_EXISTS`, `VERSION_CONFLICT`; 400 `INACTIVE_MEMBER` |
 | `getQuoteSettings`, `updateQuoteSettings` | `/{workspaceId}/settings/quotes` | Read: any member; write: Owner, Admin | Prefix |
 
 ## H. Cross-module contracts
@@ -108,7 +109,7 @@ YAML in `docs/openapi/modules/sales-operations/`, added chore by chore.
 |---|---|
 | SAL `assertVisible`, `assertEditable`, `dealOwners`, `contactIdsOfDeal`, `setAmount(uow, actor, dealId, amount)` | Quote visibility, contacts, BR-SOP-009 |
 | FIL `register`, `statusOf`; B3 | PDFs |
-| ANL report reads of won deals by owner and period | Attainment (BR-SOP-011) |
+| SAL `wonByOwner(uow, workspaceId, owners, period)` | Attainment (BR-SOP-011) |
 | TEN teams, scope, permissions; PLT B6, jobs, B2; AUD | |
 
 | Offered | Purpose |
@@ -139,7 +140,7 @@ Mockups: [products.html](../../../design/mockups/products.html) (catalog), [quot
 | Quote | `/w/{workspaceId}/quotes/{id}` | Header with number, status, deal and contact; lines table (add from catalog with search, or a typed line; quantity, price, discount, total); subtotal; valid until; note; actions by state: Send, Download PDF, Email, Share link, Revise, Record accepted or declined; version history |
 | Quote numbers | `/w/{workspaceId}/settings/quotes` | Prefix and the next number; read-only for Managers and Reps |
 | Shared quote | `/q/{token}` | The quote as a clean document with Download PDF; no Folio navigation |
-| Targets | `/w/{workspaceId}/targets`, sidebar under Sales | Period picker; members and teams with target, attainment and a progress bar (text outside the bar); Set target dialog |
+| Targets | `/w/{workspaceId}/targets`, sidebar under Sales | Quarter or month, with steps to the ones before and after; members and teams with target, amount won and a progress bar (percent and what is missing as text outside the bar); set, change and remove a target |
 
 States per ui-ux §10. A sent quote says that it can't be changed and offers Revise. Expired, replaced and answered quotes say so above the lines. Download PDF, Email and Share link come with M21-C03.
 
@@ -178,7 +179,7 @@ States per ui-ux §10. A sent quote says that it can't be changed and offers Rev
 
 ## N. Readiness
 
-**M21-C01 and C02 are built** (D196, D197). M21-C04 is ready to start. M21-C03 needs M17-C02 and spike S-B.
+**M21-C01, C02 and C04 are built** (D196, D197, D198). M21-C03 needs M17-C02 and spike S-B.
 
 `[OPEN]`: tax and legal numbering (jurisdiction, W10); default validity (proposed 30 days) and link expiry margin (proposed 30 days) to confirm; whether a draft quote can be deleted (today it stays, D197).
 

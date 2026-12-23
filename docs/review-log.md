@@ -5376,3 +5376,40 @@ Security: a quote is read and changed only with the rights to its deal, read aga
 Not verified: Swagger UI by hand; a screen reader; the full suite in one run. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
 
 Manual test: run `pnpm db:migrate`, build and start. As a Rep open one of your deals, press New quote and add 2000 of a product at 6.40 with 5 % discount. Expected: total 12,160.00. Mark it as sent. Expected: no more edit buttons. Press Revise, change the discount to 10, mark as sent. Expected: version 1 says it was replaced. Record the answer as accepted with the amount ticked. Expected: the deal's amount is 11,520.00 and its stage is the same.
+
+### 2026-12-23 · M21-C04, sales targets (D198)
+
+Baseline: 94190d6. Criteria: AC-SOP-011, 012, and 013 and 016 without the parts about links, PDFs and the shared quote page, which come with M21-C03 (TC-SOP-005, 006). Migration: 0077 adds `sales_targets` with row-level security. No table or column is dropped.
+
+What changed:
+- API: list, set, change and remove targets with what was won; audit entries; permission `targets.manage`; workspace erasure.
+- Sales: `wonByOwner` in its public interface. Tenancy: `ledTeams`, `teamExists`.
+- Contact merge: quotes move to the surviving contact, and back on undo. The merge dialog counts them.
+- Web: Targets page in the sidebar under Sales; dialogs to set, change and remove; audit labels.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `targets` (new) | 12/12 |
+| `targets-browser` (new, Chromium), final build | 11/11 |
+| `tenancy-permissions`, `tenancy-roles`, `worker-handlers`, `erasure-runner`, `quotes`, `audit`, `billing-lock` | pass, in one run with `targets` |
+| `customers-merge`, `reports`, `deals`, `teams-invitations` | 59/59 |
+| In Chromium: `audit`, `customers-merge`, `quotes`, `products` | pass |
+| In Chromium: `shell`, `loading-states` | 18/18, 11/11 |
+| Database tests, workspace tests | 6/6, 15/15 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check`, web and API builds | pass |
+| `pnpm api:diff 94190d6` | Reports only the new response value `QUOTES` in the merge counts. Folio's web app is the only client and is updated with it |
+
+Expectations extended, not loosened: the merge counts in `customers-merge` list quotes, and the sidebar in `shell-browser` lists Targets. `loading-states` failed once on a 1-second limit while six browser files ran, and passed alone.
+
+Seen in Chromium: list, loading, empty and set dialog at 390 px; at 1440 px also error, form errors, duplicate, menu, change, remove, a past period, a Rep's view and the audit log.
+
+Found and fixed: after a refused save the focus did not return to the field, because the field was still disabled.
+
+Tested edges: the first and last millisecond of a quarter and a month in New York, in winter and summer time; lost, open, archived and ownerless deals; a deal that changes owner; a member who joins, leaves or is in two teams; six equal targets at once; two changes at once; a Manager who loses the team; a deactivated member; another workspace; amounts and periods at and past the limits.
+
+Security: rights are read again inside each change. A target out of sight answers 404, one that is visible but not the caller's to set 403. Row-level security confines the table.
+
+Not verified: Swagger UI by hand; a screen reader; the full suite in one run; speed with many targets. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
+
+Manual test: run `pnpm db:migrate`, build and start. As an Owner open Targets, press Set target, choose a Rep, this quarter, won value and 1000. Win a deal of 600 owned by that Rep and open Targets again. Expected: 60%, 400.00 to go. Sign in as the Rep. Expected: only their own target, without Set target.
