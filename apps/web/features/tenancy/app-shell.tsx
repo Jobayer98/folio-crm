@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  Target,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -101,6 +102,7 @@ const navigation: readonly NavGroup[] = [
       { href: "/leads", label: "Leads", icon: Inbox, permission: "leads.read", record: "Lead" },
       { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", record: "Deal", also: { href: "/quotes", record: "Quote" } },
       { href: "/products", label: "Products", icon: Package, permission: "workspace.settings.read" },
+      { href: "/targets", label: "Targets", icon: Target, permission: "deals.read" },
       { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read"] },
     ],
   },

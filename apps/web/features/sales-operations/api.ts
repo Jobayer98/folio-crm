@@ -79,3 +79,18 @@ export const quoteSettingsApi = {
   update: (workspaceId: string, prefix: string) =>
     request<Schema["QuoteSettingsResponse"]>(settingsPath(workspaceId), { method: "PATCH", body: { prefix } }).then((r) => r.data),
 };
+
+export type SalesTarget = Schema["SalesTarget"];
+export type SetTargetBody = Schema["SetTargetInput"];
+const targetsPath = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/targets`;
+/** Sales targets of one month or quarter, with what was won. */
+export const targetsApi = {
+  list: (workspaceId: string, period: string, signal?: AbortSignal) =>
+    request<Schema["SalesTargetPeriodResponse"]>(`${targetsPath(workspaceId)}?period=${period}`, { signal }).then((r) => r.data),
+  set: (workspaceId: string, body: SetTargetBody) =>
+    request<Schema["SalesTargetResponse"]>(targetsPath(workspaceId), { method: "POST", body }).then((r) => r.data),
+  update: (workspaceId: string, { id, version }: SalesTarget, amount: string) =>
+    request<Schema["SalesTargetResponse"]>(`${targetsPath(workspaceId)}/${id}`, { method: "PATCH", body: { expectedVersion: version, amount } }).then((r) => r.data),
+  remove: (workspaceId: string, { id, version }: SalesTarget) =>
+    request<void>(`${targetsPath(workspaceId)}/${id}?expectedVersion=${version}`, { method: "DELETE" }),
+};

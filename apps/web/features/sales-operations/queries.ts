@@ -2,7 +2,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRefreshDeals } from "../sales/public";
 import { useSession } from "../tenancy/public";
-import { offeredProducts, productsApi, quoteSettingsApi, quotesApi, type ProductFilters, type Quote } from "./api";
+import { offeredProducts, productsApi, quoteSettingsApi, quotesApi, targetsApi, type ProductFilters, type Quote } from "./api";
 
 // Keys start with the identity and the workspace, like Tenancy's, so a workspace or identity change drops them.
 const productsKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "products"] as const;
@@ -87,5 +87,28 @@ export function useUpdateQuoteSettings(workspaceId: string) {
   return useMutation({
     mutationFn: (prefix: string) => quoteSettingsApi.update(workspaceId, prefix),
     onSuccess: (saved) => client.setQueryData(quoteSettingsKey(identity.id, workspaceId), saved),
+  });
+}
+
+const targetsKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "targets"] as const;
+
+/** One period's targets. Read again on every visit: what was won changes with any deal, whoever closes it. */
+export function useTargets(workspaceId: string, period: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...targetsKey(identity.id, workspaceId), period],
+    queryFn: ({ signal }) => targetsApi.list(workspaceId, period, signal),
+    staleTime: 0,
+    enabled,
+  });
+}
+
+/** Every target command. Once the server answers, also with a refusal, the targets are read again. */
+export function useTargetCommand<I, O>(workspaceId: string, run: (input: I) => Promise<O>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSettled: () => client.invalidateQueries({ queryKey: targetsKey(identity.id, workspaceId) }),
   });
 }

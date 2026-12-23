@@ -4,3 +4,5 @@ export { productList } from "./labels";
 export { DealQuotes } from "./deal-quotes";
 export { QuoteDetail, QuoteSkeleton } from "./quote-detail";
 export { QuoteSettings, QuoteSettingsSkeleton, quoteSettingsHeader } from "./quote-settings";
+export { Targets } from "./targets";
+export { TargetsPageSkeleton } from "./targets-skeleton";

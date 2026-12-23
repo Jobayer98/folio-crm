@@ -56,7 +56,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     for (const [group, links] of [
       ["Workspace", ["Home", "Inbox", "Dashboard", "My tasks"]],
       ["Customers", ["Companies", "Contacts"]],
-      ["Sales", ["Leads", "Deals", "Products", "Reports"]],
+      ["Sales", ["Leads", "Deals", "Products", "Targets", "Reports"]],
       ["Administration", ["Settings"]],
     ]) {
       const list = nav.getByRole("list", { name: group });
@@ -123,7 +123,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await nav.getByRole("link", { name: "Leads" }).waitFor();
     assert.equal(await nav.getByRole("list", { name: "Customers" }).count(), 0);
     assert.equal(await nav.getByRole("list", { name: "Administration" }).count(), 0);
-    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Home", "Inbox", "Dashboard", "My tasks", "Leads", "Deals", "Reports"]);
+    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Home", "Inbox", "Dashboard", "My tasks", "Leads", "Deals", "Targets", "Reports"]);
     await page.unroute(`**/api/v1/workspaces/${home.id}/me`);
   });
 
