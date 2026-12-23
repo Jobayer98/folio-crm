@@ -12,6 +12,7 @@ export const notificationKinds = [
   "CONVERSATION_REPLY",
   "AUTOMATION_NOTICE",
   "AUTOMATION_PAUSED",
+  "QUOTE_STATUS_CHANGED",
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 /** Kinds a member cannot turn off (BR-NTF-004). */

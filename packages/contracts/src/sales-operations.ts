@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Browser-safe wire validation for Sales operations (BR-SOP-001). The API re-validates with these same schemas;
+// Browser-safe wire validation for Sales operations (BR-SOP-001 to BR-SOP-009). The API re-validates with these same schemas;
 // database constraints back the durable invariants.
 
 const CONTROL = /[\p{Cc}\p{Cs}]/u;
@@ -104,3 +104,142 @@ export const listProductsQuery = z
   })
   .refine((query) => query.page === undefined || query.cursor === undefined, { message: "Use either page or cursor, not both.", path: ["page"] });
 export type ListProductsQuery = z.infer<typeof listProductsQuery>;
+
+// Quotes (BR-SOP-002 to BR-SOP-006, BR-SOP-009). Rules that need the stored quote, the deal or the calendar of the
+// workspace are the service's.
+
+export const quoteStatuses = ["DRAFT", "SENT", "ACCEPTED", "DECLINED", "EXPIRED", "SUPERSEDED"] as const;
+export type QuoteStatus = (typeof quoteStatuses)[number];
+export const quoteLineLimit = 200;
+export const quoteNoteLimit = 500;
+
+const id = (message: string) => z.uuid({ error: message }).transform((value) => value.toLowerCase());
+
+const quoteNote = z
+  .string()
+  .transform((value) => value.replace(/\r\n?/g, "\n").trim())
+  .refine((value) => codePoints(value) <= quoteNoteLimit && !CONTROL.test(value.replaceAll("\n", "")), `Use up to ${quoteNoteLimit} characters.`)
+  .transform((value) => (value === "" ? null : value))
+  .nullable();
+
+const isDay = (value: string) => {
+  const at = new Date(`${value}T00:00:00Z`);
+  return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) && !Number.isNaN(at.getTime()) && at.toISOString().startsWith(value);
+};
+const dayMessage = "Enter a date as YYYY-MM-DD.";
+const validUntil = z
+  .string({ error: dayMessage })
+  .trim()
+  .min(1, "Choose the last day this quote holds.")
+  .refine(isDay, dayMessage)
+  .refine((value) => !isDay(value) || value <= "2100-12-31", "Choose a date up to 31 December 2100.");
+
+export const quantityMessage = "Enter a quantity above 0 and up to 999999999.999 with at most 3 decimals, such as 40 or 1.5.";
+/** Decimal strings, never JSON numbers, so no precision is lost. */
+export const quantityPattern = /^(0|[1-9][0-9]{0,8})(\.[0-9]{1,3})?$/;
+const quantity = z
+  .string({ error: quantityMessage })
+  .trim()
+  .min(1, "Enter a quantity.")
+  .regex(quantityPattern, quantityMessage)
+  .refine((value) => !/^[0.]*$/.test(value), quantityMessage);
+
+export const discountMessage = "Enter a discount from 0 to 100 percent with at most 2 decimals, such as 5 or 12.5.";
+export const discountPattern = /^(100(\.0{1,2})?|[1-9]?[0-9](\.[0-9]{1,2})?)$/;
+const discountPercent = z.string({ error: discountMessage }).trim().regex(discountPattern, discountMessage);
+
+const optionalUnit = z
+  .string()
+  .trim()
+  .refine((value) => codePoints(value) <= 20 && !CONTROL.test(value), "Use up to 20 characters without control characters.")
+  .transform((value) => (value === "" ? null : value))
+  .nullable();
+
+/** Single-field rules for inline validation in forms. */
+export const quoteFieldRules = { validUntil, note: quoteNote, quantity, discountPercent, lineName: line(200, "a name"), lineUnit: optionalUnit, unitPrice, lineDescription: description };
+
+/**
+ * One line of a quote. With `id` it is a line the quote has already: what is left out stays as it is. With `productId` it is a
+ * new line copied from the catalog, where what is given replaces the copy. With neither it is typed by hand and needs a
+ * name and a price.
+ */
+export const quoteLineInput = z
+  .strictObject({
+    id: id("Choose a line of this quote.").optional(),
+    productId: id("Choose a product.").optional(),
+    name: line(200, "a name").optional(),
+    description: description.optional(),
+    unit: optionalUnit.optional(),
+    quantity: quantity.optional(),
+    unitPrice: unitPrice.optional(),
+    discountPercent: discountPercent.optional(),
+  })
+  .superRefine((input, ctx) => {
+    const need = (field: "name" | "quantity" | "unitPrice", message: string) => {
+      if (input[field] === undefined) ctx.addIssue({ code: "custom", path: [field], message });
+    };
+    if (input.id !== undefined) {
+      if (input.productId !== undefined) ctx.addIssue({ code: "custom", path: ["productId"], message: "A line keeps the product it was added from." });
+      return;
+    }
+    need("quantity", "Enter a quantity.");
+    if (input.productId !== undefined) return;
+    need("name", "Enter a name.");
+    need("unitPrice", "Enter a price.");
+  });
+export type QuoteLineInput = z.infer<typeof quoteLineInput>;
+
+const lines = z
+  .array(quoteLineInput, { error: "Send the lines as a list." })
+  .max(quoteLineLimit, `A quote has at most ${quoteLineLimit} lines.`)
+  .refine((all) => {
+    const ids = all.flatMap((entry) => (entry.id ? [entry.id] : []));
+    return new Set(ids).size === ids.length;
+  }, "Send each line once.");
+
+const quoteContact = id("Choose a contact of the deal.").nullable();
+
+/** `createQuote`: everything is optional; a quote starts as a draft and may be empty until it is sent. */
+export const createQuoteInput = z.strictObject({
+  contactId: quoteContact.optional(),
+  validUntil: validUntil.optional(),
+  note: quoteNote.optional(),
+  lines: lines
+    .refine((all) => all.every((entry) => entry.id === undefined), "A new quote has no lines to keep.")
+    .optional(),
+});
+export type CreateQuoteInput = z.infer<typeof createQuoteInput>;
+
+/** `updateQuote`: expectedVersion (the `rowVersion` that was loaded) plus at least one change. */
+export const updateQuoteInput = z
+  .strictObject({ expectedVersion: version, contactId: quoteContact.optional(), validUntil: validUntil.optional(), note: quoteNote.optional() })
+  .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion"), { message: "Change at least one field.", path: ["body"] });
+export type UpdateQuoteInput = z.infer<typeof updateQuoteInput>;
+
+/** `setQuoteLines`: the whole list in order; a line that is left out is removed. */
+export const setQuoteLinesInput = z.strictObject({ expectedVersion: version, lines });
+export type SetQuoteLinesInput = z.infer<typeof setQuoteLinesInput>;
+
+/** `sendQuote`, `reviseQuote`. */
+export const quoteVersionInput = z.strictObject({ expectedVersion: version });
+
+export const declineQuoteInput = z.strictObject({ expectedVersion: version, note: quoteNote.optional() });
+export type DeclineQuoteInput = z.infer<typeof declineQuoteInput>;
+export const acceptQuoteInput = declineQuoteInput.extend({ updateDealAmount: z.boolean({ error: "Say whether to change the deal's amount." }).optional() });
+export type AcceptQuoteInput = z.infer<typeof acceptQuoteInput>;
+
+/** `listDealQuotes` query string. */
+export const listDealQuotesQuery = z.strictObject({
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9][0-9]{0,2}$/, "Use a whole number from 1 to 100.")
+    .transform(Number)
+    .refine((value) => value <= 100, "Use a whole number from 1 to 100.")
+    .optional(),
+});
+export type ListDealQuotesQuery = z.infer<typeof listDealQuotesQuery>;
+
+export const quotePrefixMessage = "Use 1 to 10 letters, digits, dots, slashes, dashes or underscores, without spaces.";
+export const quotePrefix = z.string({ error: quotePrefixMessage }).trim().min(1, "Enter a prefix.").regex(/^[A-Za-z0-9./_-]{1,10}$/, quotePrefixMessage);
+export const updateQuoteSettingsInput = z.strictObject({ prefix: quotePrefix });

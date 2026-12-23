@@ -533,6 +533,13 @@
       "when": 1798016384602,
       "tag": "0075_products",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798019352836,
+      "tag": "0076_quotes",
+      "breakpoints": true
     }
   ]
 }
