@@ -30,7 +30,7 @@ import {
 } from "@folio/contracts/tenancy";
 import type { Request, Response } from "express";
 import { RequestAuthentication } from "../auth/public.js";
-import { ApiError, apiError, idempotencyKeyRequired } from "../platform/public.js";
+import { ApiError, Entitlements, apiError, idempotencyKeyRequired } from "../platform/public.js";
 import {
   CreateWorkspaceInput,
   ErasureRequestedResponse,
@@ -83,6 +83,7 @@ export class TenancyController {
     @Inject(Workspaces) private readonly workspaces: Workspaces,
     @Inject(Memberships) private readonly memberships: Memberships,
     @Inject(Erasure) private readonly erasure: Erasure,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   @Get()
@@ -180,6 +181,7 @@ export class TenancyController {
   }
 
   @Patch(":workspaceId/memberships/:membershipId")
+  @WorksWhenLocked()
   @RequirePermission("members.role.update", "members.deactivate")
   @HttpCode(200)
   @command()
@@ -197,7 +199,10 @@ export class TenancyController {
     }
     const input = updateMembershipInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
-    return this.memberships.update(actorOf(req), membershipId.toLowerCase(), input.data);
+    const actor = actorOf(req);
+    // Deactivating takes access away and always works; a new role may give access, so it waits for the payment.
+    if (input.data.role) await this.entitlements.assertUnlocked(actor.workspaceId);
+    return this.memberships.update(actor, membershipId.toLowerCase(), input.data);
   }
 
   @Post(":workspaceId/erasure")

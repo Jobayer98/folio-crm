@@ -3,7 +3,7 @@ import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOp
 import { shareEntityPaths, shareRecordInput } from "@folio/contracts/tenancy";
 import type { Request } from "express";
 import { commandOperation, errors, invalid, noBody, noQuery, notFound, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { RequirePermission, actorOf } from "./pipeline.js";
+import { RequirePermission, WorksWhenLocked, actorOf } from "./pipeline.js";
 import { Shares } from "./shares.js";
 import { RecordShareListResponse, RecordShareResponse, ShareRecordInput } from "./types.js";
 
@@ -57,6 +57,7 @@ export class SharesController {
   }
 
   @Delete(":shareId")
+  @WorksWhenLocked()
   @RequirePermission("records.share")
   @HttpCode(204)
   @commandOperation()

@@ -41,7 +41,7 @@ import {
   type PublicRequest,
 } from "../platform/public.js";
 import { RequestAuthentication } from "../auth/public.js";
-import { RequirePermission, actorOf } from "../tenancy/public.js";
+import { RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
 import { ApiKeys } from "./api-keys.js";
 import { Connections } from "./connections.js";
 import { CUSTOM_WEBHOOK_ENDPOINT, Deliveries, PROVIDER_WEBHOOK_ENDPOINT } from "./deliveries.js";
@@ -125,6 +125,7 @@ export class IntegrationsController {
   }
 
   @Post("connections/:connectionId/disconnect")
+  @WorksWhenLocked()
   @RequirePermission("integrations.manage")
   @HttpCode(200)
   @commandOperation()
@@ -317,6 +318,7 @@ export class ApiKeysController {
   }
 
   @Post(":apiKeyId/revoke")
+  @WorksWhenLocked()
   @RequirePermission("integrations.manage")
   @HttpCode(200)
   @commandOperation()

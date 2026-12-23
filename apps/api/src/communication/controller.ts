@@ -20,7 +20,7 @@ import { createLeadInput } from "@folio/contracts/leads";
 import type { Request, Response } from "express";
 import { RequestAuthentication } from "../auth/public.js";
 import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { RequirePermission, actorOf } from "../tenancy/public.js";
+import { RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
 import { ChannelAccounts } from "./accounts.js";
 import { ConversationLinks } from "./conversations.js";
 import { Conversations } from "./inbox.js";
@@ -149,6 +149,7 @@ export class ChannelAccountsController {
   }
 
   @Post(":accountId/disconnect")
+  @WorksWhenLocked()
   @RequirePermission("mailbox.connect")
   @HttpCode(200)
   @commandOperation()

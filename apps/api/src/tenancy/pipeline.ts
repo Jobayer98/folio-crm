@@ -157,7 +157,7 @@ export function AcceptsMultipart() {
 
 /**
  * Lets an unsafe workspace route run while the workspace is locked for payment (BR-BIL-004): one that only reads, makes
- * an export, pays, or erases the workspace. Every other command is refused.
+ * an export, pays, takes access away, or erases the workspace. Every other command is refused.
  */
 export function WorksWhenLocked() {
   return SetMetadata(WORKS_WHEN_LOCKED, true);

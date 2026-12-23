@@ -21,7 +21,8 @@ const LEAD = ["leads.read", "leads.update", "tasks.create", "activities.log"];
 test("TC-BIL-003 a locked workspace reads, exports and waits", async (t) => {
   const { app, base, admin, user, workspace, count, fake, lock, pay, call } = await startBilling(t, "folio_billing_lock_test");
   const owner = await user("Olga Owner");
-  const { id } = await workspace("Paused Co", [{ user: owner, role: "OWNER" }]);
+  const leaver = await user("Lee Leaver");
+  const { id } = await workspace("Paused Co", [{ user: owner, role: "OWNER" }, { user: leaver, role: "REP" }]);
   const as = owner;
   const post = (template, body, options = {}) => call("POST", template, { id, as, body, ...options });
   const lockNow = () => admin.query("update subscriptions set state = 'LOCKED' where workspace_id = $1", [id]);
@@ -70,10 +71,11 @@ test("TC-BIL-003 a locked workspace reads, exports and waits", async (t) => {
     ok(await call("GET", `${W}/option-sets`, { id, as }));
     await lock(id);
     const before = await contents();
-    // The commands that only read, export or erase. Any other must be refused, also one that is added later.
+    // The commands that only read, export, take access away or erase. Any other must be refused, also one that is added later.
     const open = [
-      "createExport", "dryRunAutomationRule", "previewCompanyMerge", "previewContactMerge", "previewReassignment", "queryCompanies", "queryContacts", "queryDeals",
-      "queryLeads", "renderTemplate", "requestErasure", "searchRecords", "testCaptureMapping", "testRouting", "testScoringModel",
+      "createExport", "disconnectChannelAccount", "disconnectConnection", "dryRunAutomationRule", "previewCompanyMerge", "previewContactMerge", "previewReassignment", "queryCompanies", "queryContacts", "queryDeals",
+      "queryLeads", "renderTemplate", "requestErasure", "revokeApiKey", "revokeInvitation", "revokeRecordShare", "searchRecords", "testCaptureMapping",
+      "testRouting", "testScoringModel", "updateMembership",
     ];
     const allowed = [];
     let checked = 0;
@@ -116,6 +118,25 @@ test("TC-BIL-003 a locked workspace reads, exports and waits", async (t) => {
     // Another workspace is not affected.
     const free = await workspace("Free Co", [{ user: owner, role: "OWNER" }]);
     ok(await call("POST", `${W}/teams`, { id: free.id, as, body: { name: "North" } }), 201);
+  });
+
+  await t.test("a locked workspace can still take access away, but not give it", async () => {
+    await pay(id);
+    const extra = ok(await post(`${W}/api-keys`, { name: "Leaked", ceiling: ["leads.read"], visibility: "WORKSPACE", expiresInDays: 30 }, { key: true }), 201);
+    const invited = ok(await post(`${W}/invitations`, { email: "maybe@example.test", role: "REP" }), 201);
+    const spare = ok(await post(`${W}/integrations/connections/webhook`, { displayName: "Spare" }, { key: true }), 201);
+    await lockNow();
+    const listed = async () => ok(await call("GET", `${W}/memberships`, { id, as })).find((one) => one.name === "Lee Leaver");
+    const member = await listed();
+    const change = (body) => call("PATCH", `${W}/memberships/{membershipId}`, { id, as, ids: { membershipId: member.membershipId }, body: { expectedVersion: member.version, ...body } });
+    const promoted = await change({ role: "ADMIN" });
+    assert.deepEqual([promoted.status, promoted.body.error.code], [402, "WORKSPACE_LOCKED"]);
+    assert.equal(ok(await change({ status: "DEACTIVATED" })).status, "DEACTIVATED");
+    assert.equal((await call("GET", `${W}/leads`, { id, as: leaver, contract: false })).status, 404, "the member is out at once");
+    assert.ok(ok(await post(`${W}/api-keys/{apiKeyId}/revoke`, undefined, { ids: { apiKeyId: extra.key.id } })).revokedAt);
+    assert.equal((await fetch(`${base}/public/api/v1/leads`, { headers: { Authorization: `Bearer ${extra.secret}` } })).status, 401);
+    ok(await post(`${W}/integrations/connections/{connectionId}/disconnect`, { expectedVersion: spare.connection.version }, { ids: { connectionId: spare.connection.id } }));
+    assert.equal((await call("DELETE", `${W}/invitations/{invitationId}`, { id, as, ids: { invitationId: invited.invitationId } })).status, 204);
   });
 
   await t.test("an Owner can take back the erasure of a locked workspace", async () => {

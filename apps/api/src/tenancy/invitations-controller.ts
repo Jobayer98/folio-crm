@@ -25,7 +25,7 @@ import {
   uuidParam,
 } from "../platform/public.js";
 import { Invitations } from "./invitations.js";
-import { RequirePermission, actorOf } from "./pipeline.js";
+import { RequirePermission, WorksWhenLocked, actorOf } from "./pipeline.js";
 import {
   CreateInvitationInput,
   InvitationAcceptanceResponse,
@@ -89,6 +89,7 @@ export class InvitationsController {
   }
 
   @Delete(":invitationId")
+  @WorksWhenLocked()
   @RequirePermission("invitations.manage")
   @HttpCode(204)
   @commandOperation()
