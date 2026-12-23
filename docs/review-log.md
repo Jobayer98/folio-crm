@@ -5345,3 +5345,34 @@ Security: every query names the workspace and row-level security confines it. Th
 Not verified: archived products on quote lines and in the picker (M21-C02); Swagger UI by hand; a screen reader; the full suite in one run. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
 
 Manual test: run `pnpm db:migrate`, build and start. As Owner open Sales → Products and add one with SKU `CCL-40`, price 6.4. Expected: the list shows 6.40 in the workspace currency. Add another with SKU `ccl-40`. Expected: the SKU field says it is taken. Archive the first. Expected: it moves to Archived and can be restored. As a Rep. Expected: the list and details, no New product and no row menu.
+
+### 2026-12-23 · M21-C02, quotes (D197)
+
+Baseline: d0a654c. Criteria: AC-SOP-003 to 007, 015, and the part of AC-SOP-002 about quote lines and the picker (TC-SOP-001, 003, 006). The PDF part of AC-SOP-003 comes with M21-C03. Migration: 0076 adds `quotes`, `quote_lines` and `quote_number_sequences` with row-level security and two triggers, and allows the new notification kind. No table or column is dropped.
+
+What changed:
+- API: create, read, list, change, send, revise, accept and decline quotes; the number prefix; expiry every 5 minutes; audit entries; one event; workspace erasure.
+- Sales: `assertEditable`, `dealOwners` and `setAmount` in its public interface.
+- Notifications: the deal's owner hears when a quote is accepted, declined or expires.
+- Web: Quotes panel on the deal, the quote page, Settings → Quotes, "Offer in new quotes" on products.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `quotes` and `quotes-browser` (new, Chromium), final build | 29/29 |
+| `quote-money` (new), `quotes`, `products`, `notifications`, `deals`, `deal-moves`, `audit`, `erasure`, `erasure-runner`, `billing-lock`, `tenancy-permissions`, `worker-handlers`; in Chromium `shell`, `products`, `deals`, `audit`, `notifications`, `loading-states` | 184/184 in one run, before two small wording and skeleton changes |
+| Database tests, workspace tests | 6/6, 15/15 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check`, web and API builds | pass |
+| `pnpm api:diff d0a654c` | 4 reports, all new response values: the kind `QUOTE_STATUS_CHANGED` and the subject type `quote`. Folio's web app is the only client and is updated with them |
+
+Seen in Chromium: draft, line form and accepted at 390 px; at 1440 px also the deal's panel, empty, loading, form errors, conflict, sent, replaced, declined, expired, not found, the dialogs and the settings page.
+
+Found and fixed: the quote page kept its loading skeleton for ever when the workspace's settings could not be read. The deal page has had the same fault since before this chore; about ten more pages look the same in the code. It was offered to the owner as a separate task and is not fixed here.
+
+Tested edges: totals and bounds; two quotes at once; one key twice; a sent quote changed through the API and directly in the database; the last day in time zones on both sides of UTC; an answer after the last day; a revision while the first version is answered; closed and archived deals; a Rep without the deal (404) and with a read-only share (403); another workspace; a contact out of sight.
+
+Security: a quote is read and changed only with the rights to its deal, read again inside each change. Row-level security confines all three tables. Notes and lines are not copied into the audit log or the event.
+
+Not verified: Swagger UI by hand; a screen reader; the full suite in one run. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
+
+Manual test: run `pnpm db:migrate`, build and start. As a Rep open one of your deals, press New quote and add 2000 of a product at 6.40 with 5 % discount. Expected: total 12,160.00. Mark it as sent. Expected: no more edit buttons. Press Revise, change the discount to 10, mark as sent. Expected: version 1 says it was replaced. Record the answer as accepted with the amount ticked. Expected: the deal's amount is 11,520.00 and its stage is the same.

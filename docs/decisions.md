@@ -3308,3 +3308,23 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **Still open.** The workspace currency can change until the first deal; prices then keep their numbers. The part of AC-SOP-002 about quote lines and the picker is tested with quotes (M21-C02).
 
 **Status.** Accepted.
+
+## D197 · Quotes as built · 2026-12-23
+
+**Context.** M21-C02 builds BR-SOP-002 to 006 and 009 (AC-SOP-003 to 007, 015).
+
+**Choice** (agent, under D84).
+1. **The number is given when the quote is created**, as BR-SOP-006 says. The API table said "at sending" and is corrected.
+2. **One draft and one sent version per number.** The sent version can still be answered while its successor is written. An acceptance blocks sending the draft; a decline or expiry does not.
+3. **An empty quote cannot be sent.** Quotes of an archived deal cannot be changed or answered.
+4. **The database also refuses changes to a sent quote**, by triggers on quotes and lines.
+5. **No `superseded_by_id`.** The versions of a number already show what replaced what. `pdf_file_id` comes with the PDF (M21-C03).
+6. **Numbers**: prefix of 1 to 10 characters, at least 4 digits, a new count each year. The prefix is carried into the new year. It is set under Settings → Quotes by Owners and Admins.
+7. **Expiry runs every 5 minutes** by the workspace's time zone. An answer after the last day is refused even before that run.
+8. **Sales gains `setAmount` and `assertEditable`** in its public interface. Quotes never write to deal tables.
+9. **The event names the deal's owner at that moment**, so Notifications needs no call back into Sales.
+10. **Products** get the "Offer in new quotes" control announced in D196.
+
+**Still open.** A draft quote cannot be deleted, because no rule says so. The 30 days of validity and the prefix `Q-` are proposals (readiness 17). Moving a quote's contact when contacts are merged comes with M21-C04.
+
+**Status.** Accepted.

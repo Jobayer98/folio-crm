@@ -115,7 +115,7 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | EVT-acquisition.lead-captured.v1 | ACQ | AUT | `submissionId`, `leadId`, `sourceId` | Emitted and consumed from M20 (D186) |
 | EVT-communication.message-received.v1 | COM | NTF, AUT (M20) | `conversationId`, `messageId`, `inboxId`, `matched`, `assigneeMembershipId`, `newConversation` | Emitted, and consumed by NTF, from M18 (D175); by AUT from M20 (D186) |
 | EVT-communication.conversation-assigned.v1 | COM | NTF | `conversationId`, `fromMembershipId`, `toMembershipId` | Emitted, and consumed by NTF, from M18 (D175) |
-| EVT-sales-operations.quote-status-changed.v1 | SOP | NTF | `quoteId`, `dealId`, from, to | M21 (D136) |
+| EVT-sales-operations.quote-status-changed.v1 | SOP | NTF | `quoteId`, `dealId`, `dealOwnerMembershipId`, `from`, `to` | Emitted, and consumed by NTF, from M21 (D197) |
 
 ## 2c. Proposed expansion events (D138)
 
