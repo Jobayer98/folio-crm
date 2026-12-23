@@ -3293,3 +3293,18 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **Still open.** Prices, trial and grace length, tax and country (readiness 21); a run against a real Stripe test account.
 
 **Status.** Accepted.
+
+## D196 · Product catalog as built · 2026-12-23
+
+**Context.** M21-C01 builds BR-SOP-001 (AC-SOP-001, 002, 014).
+
+**Choice** (agent, under D84).
+1. **Reading needs `workspace.settings.read`.** Every built-in role has it. A custom role needs it for the catalog, as it already does for the currency. `products.manage` (Owner, Admin) cannot be granted to a custom role.
+2. **`active` means "offered in new quotes"** and is separate from archiving. The API has it; the page gets the control with quotes (M21-C02), because until then it would do nothing.
+3. **An archived product keeps its SKU.** Using it again gives 409 `SKU_EXISTS` with a message on the SKU field.
+4. **No page for one product.** Its name opens the edit form for Owners and Admins, and read-only details for others.
+5. **Differences from the mockup:** SKU has its own column; Active, Archived and All are one switch; row actions sit in a menu, as in the other lists.
+
+**Still open.** The workspace currency can change until the first deal; prices then keep their numbers. The part of AC-SOP-002 about quote lines and the picker is tested with quotes (M21-C02).
+
+**Status.** Accepted.

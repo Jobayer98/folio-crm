@@ -62,7 +62,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | Notifications | Proposed (D132) | Not ready: needs the owner to accept D132; then M17 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | Conversations | Proposed (D133) | Not ready: needs the owner to accept D133; then M18 (Gmail and Microsoft adapters also need verification notes) | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | Automation | Accepted (D135, D150) | Built in M20 (D186 to D189); the runaway numbers, a daily limit for scheduled rules (D187), run history retention (90 days now, D188) and 100 members per routing rule (D189) are `[OPEN]` | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
-| Sales operations | Proposed (D136) | Not ready: needs the owner to accept D136; then M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| Sales operations | Accepted (D136, D150) | M21-C01 built (D196); M21-C02 is next; M21-C03 needs M17-C02 and spike S-B | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | Extensions to approved modules (Tenancy, Customers, Platform, Acquisition, Integrations, Leads) | Proposed sections (D131, D132, D134) | Not ready until accepted | As above |
 | Billing | Accepted (D140, D150, D190) | M24 built with sample plans and Stripe in test mode (D191, D194, D195) | plans, prices, country of registration; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | Calendar | Proposed (D142) | Not ready: needs D142 accepted; then M26 | calendar verification notes; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
@@ -96,7 +96,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | M18 conversations | D133 accepted; M17; provider verification notes for M18-C04 and C05 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M19 capture and API | D134 accepted; M13, M18 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M20 automation | D135 accepted; M19 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
-| M21 sales operations | D136 accepted; M17, M20; spike S-B (PDF engine) | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M21 sales operations | C01 built (D196); C03 needs M17-C02 and spike S-B (PDF engine) | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M22 release readiness | D137 accepted; M14 to M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M23 MFA | D139 accepted; M22 (or M12, by the owner's choice) | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | M24 billing (built right after M12, D149) | Built (D191, D194, D195); a trial run: Stripe test keys; real charging: prices, tax, country | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |

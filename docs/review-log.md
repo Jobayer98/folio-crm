@@ -5316,3 +5316,32 @@ Security: the page hides what a role may not do and the API refuses it (AC-BIL-0
 Not verified: a real Stripe account; the message after waiting 2 minutes for a payment; Swagger UI by hand; a screen reader; the full suite in one run. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
 
 Manual test: follow [Try it in test mode](integrations/providers/stripe.md#try-it-in-test-mode). For a banner without Stripe, set `BILLING_ENABLED=true` and run `update subscriptions set trial_ends_at = now() + interval '6 days' where workspace_id = '<id>'`. Expected: every page says when the trial ends, and within 15 minutes each Owner gets one email.
+
+### 2026-12-23 · M21-C01, product catalog and page (D196)
+
+Baseline: dce68d5. Criteria: AC-SOP-001, 002 (catalog part), 014 (TC-SOP-002, TC-SOP-006). Migration: 0075 adds the table `products` with row-level security. Nothing is dropped.
+
+What changed:
+- API: list, get, create, update, archive and restore products; permission `products.manage`; audit entries; workspace erasure removes the catalog.
+- Web: Sales → Products with search, sorting, paging, the form, read-only details, archive and restore. The audit page names the new actions.
+- Shared: the list skeleton can show a description and leave out the filter button.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `products` (new, 10 results) and `products-browser` (new, 11 results, Chromium) | pass |
+| `shell-browser` | 18/18 |
+| `loading-states-browser`, `audit-browser`, `billing-lock`, `worker-handlers`, `erasure-runner`, `tenancy-permissions`, `audit` | pass |
+| Database tests, workspace tests | 6/6, 15/15 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check`, web and API builds | pass |
+| `pnpm api:diff dce68d5` | additions only, nothing breaking |
+
+Seen in Chromium: list, form and no match at 390 and 1440 px; loading, empty, failed, archived, form errors, SKU taken, archive dialog and details at 1440 px.
+
+Found and fixed: a taken SKU was answered with 503 instead of 409; the loading skeleton showed an "Add filter" button the page does not have; sorting by price moved the column header by 2 px. The amount column of the deals list uses the same markup and was not changed.
+
+Security: every query names the workspace and row-level security confines it. The role is read again inside each change. The description is audited as "changed", never its text. A list position (cursor) from another workspace or filter is refused.
+
+Not verified: archived products on quote lines and in the picker (M21-C02); Swagger UI by hand; a screen reader; the full suite in one run. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
+
+Manual test: run `pnpm db:migrate`, build and start. As Owner open Sales → Products and add one with SKU `CCL-40`, price 6.4. Expected: the list shows 6.40 in the workspace currency. Add another with SKU `ccl-40`. Expected: the SKU field says it is taken. Archive the first. Expected: it moves to Archived and can be restored. As a Rep. Expected: the list and details, no New product and no row menu.
