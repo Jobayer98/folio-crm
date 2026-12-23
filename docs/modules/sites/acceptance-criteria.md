@@ -15,5 +15,5 @@ Authoritative for: `AC-SIT-*`. Tests are in specification §L. Categories as in 
 | AC-SIT-008 | Given a custom domain without the TXT record, then it stays `PENDING` and is not served; with both records it becomes `VERIFIED` and serves over TLS | 004 | TC-SIT-004 | A, S |
 | AC-SIT-009 | Given a funnel of 3 pages and visits, then daily unique visitors and step conversion match the counted rows | 005 | TC-SIT-004 | S |
 | AC-SIT-010 | Given visits, then no cookie is set and no address or user agent is stored | 005 | TC-SIT-004 | A |
-| AC-SIT-011 | Given a plan's site limit reached, then creating a site returns 402 `LIMIT_REACHED` | 007 | TC-SIT-002 | B |
+| AC-SIT-011 | Given a plan's site limit reached, then creating a site returns 402 `PLAN_LIMIT` | 007 | TC-SIT-002 | B |
 | AC-SIT-012 | Given a locked workspace, then its pages show the neutral unavailable page and forms refuse posts; given the editor, then its states render at 390 and 1440 px, keyboard only | 007 | TC-SIT-005 | X, S |

@@ -3202,3 +3202,23 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **Order.** M24-C01 moves before M11-C02 (changes D151 item 2 for the order only).
 
 **Status.** Accepted.
+
+## D191 · Plans, trial, limits and the read-only lock · 2026-12-23
+
+**Context.** M24-C01 builds BR-BIL-001 to 006, 011 and 012 with the sample plans. The owner approved the start.
+
+**Choice** (agent, under D84 and D190).
+1. **Billing is off by default** (`BILLING_ENABLED`). Nobody can pay before M24-C02, so switching it on for customers now would lock them out when the trial ends. The process does not start when it is on without a default plan.
+2. **Plans come from a file** with `pnpm billing:plans`, run as the migration role; the application can only read them. A plan that leaves the file is kept for the workspaces that have it.
+3. **New error code `PLAN_LIMIT`** in place of the 402 `LIMIT_REACHED` of the design. That code already exists as a 409 for fixed limits.
+4. **Seats** are the smaller of the plan's and the subscription's number.
+5. **The lock holds as soon as the date has passed.** The worker writes the state up to five minutes later; the refusal does not wait for it.
+6. **A 403 comes before the 402**: someone without the permission does not learn about the lock.
+7. **What works while locked**: all reads, exports, the erasure request, and requests that change nothing (searches, reports, previews, tests; 15 operations marked `@WorksWhenLocked()`).
+8. **Public addresses of a locked workspace answer 404**, as for an unknown address. The public API reads, and refuses writes with 402.
+9. **With billing on, the plan's numbers replace** the 20-key limit, `AUTOMATION_RUNS_PER_HOUR` and `AUTOMATION_RUN_DAYS`. This changes D190 item 1, where the settings stayed an upper bound: a plan with 5,000 runs could never get them.
+10. **Left to M24-C02**: provider IDs, `billing_events`, and the settings in the release stack.
+
+**For the owner to confirm.** While locked, protective actions (revoking an API key, disconnecting a mailbox, deactivating a member) are refused too, as BR-BIL-004 says. Recommended: allow these.
+
+**Status.** Accepted.

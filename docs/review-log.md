@@ -5169,3 +5169,44 @@ Differences from the mockup: buttons instead of dragging (D189 item 11).
 Manual test: as an Owner open Settings → Automation → Lead routing, add a rule "In turn" with two members, press "Test with a lead". Expected: the first member is named and no lead changes. Set a web form's "New leads go to" to "Routing rules" and send the form twice with the worker running. Expected: one lead for each member, "assigned by routing" in the submissions.
 
 Not verified: a routing choice under 20 ms at volume (section K); why the import and custom-field suites fail under full parallel load; a deployed worker; Firefox and Safari; a screen reader; Swagger UI by hand.
+
+### 2026-12-23 · M24-C01, plans, trial, limits and the read-only lock (D191)
+
+Baseline: 485fc6d. Criteria: AC-BIL-001, 002, 007 to 010, 015 to 018 (TC-BIL-001, TC-BIL-003). Migration 0070 only adds: `billing_plans`, `subscriptions`, `usage_meters`.
+
+What changed:
+- Database: the three tables with row-level security; `pnpm billing:plans` writes the plan file (samples: Starter, Growth, Business).
+- API and worker: the Billing module; the `entitlements` port in Platform; the lock in the workspace pipeline; limits on seats, active rules, runs per hour, run history and API keys; background work and public addresses stop while locked.
+- Contract: 402 on 141 operations and on the 6 writes of the public API.
+- Web: messages for the three refusals; audit labels.
+- Settings: `BILLING_ENABLED` (off), `BILLING_TRIAL_DAYS`, `BILLING_GRACE_DAYS`, `BILLING_PLANS_FILE`.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `billing`, `billing-lock`, `billing-rules` tests (new) | 24/24 |
+| `billing-browser` test (new) | 5/5 |
+| `tenancy-permissions`, `worker-handlers`, `erasure`, `audit` | 31/31 |
+| 32 more API suites with billing off (tenancy, automation, API keys, public API, capture, email, import and export, merge, security, events) | all pass |
+| `audit-browser`, `automation-browser`, `api-keys-browser`, `tenancy-members-browser`, `shell-browser` | pass on the last run |
+| `foundation.test.mjs` | 4/4 |
+| `pnpm build`, `typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check` | pass |
+| `pnpm api:diff 485fc6d` | no breaking changes |
+
+One browser failure did not repeat: `automation-browser` failed once (an option list did not open within 30 s, and later steps followed) while run beside `api-keys-browser`. It then passed alone (19/19) and beside it again (27/27). Cause unknown.
+
+The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
+
+Implementation: Billing depends on Tenancy and Platform; no module imports Billing. No new package.
+
+Security: every write of a locked workspace was tried from the contract, so a new one is refused by default; a 403 comes before the 402; plans are read-only to the application; no workspace sees another's subscription; seats and meters are reserved under a row lock.
+
+Tested edges: two people and one last seat; two uses and one last unit; a smaller plan below current usage; month change in UTC; a cancellation undone after the period; switching on twice; a rule, an import and a mailbox that wait and continue after payment; a start without plans; an unknown key in the plan file.
+
+Seen in Chromium: refusals in a locked workspace at 390 and 1440 px, at the plan's limit and at the last seat, and the audit entries at 1440 px. Typed values stay.
+
+Manual test: run `pnpm db:migrate`, then `pnpm billing:plans`, set `BILLING_ENABLED=true` for the API and the worker, and restart both. Within 15 minutes existing workspaces have a trial; a new one has it at once. In the database run `update subscriptions set trial_ends_at = now() where workspace_id = '<id>'`. Expected: records open, exports work, and adding a lead says the workspace is read-only. Then run `update subscriptions set trial_ends_at = now() + interval '14 days', state = 'TRIALING' where workspace_id = '<id>'`. Expected: adding works again. Set `BILLING_ENABLED=false` afterwards.
+
+Known gaps: no billing page, banner or email yet (M24-C03); nobody can pay yet (M24-C02); in tall dialogs on a phone, any server refusal can appear below the visible part (older, all dialogs).
+
+Not verified: the switch in the release stack, which does not pass these settings yet; Firefox and Safari; a screen reader; the full suite in one run; Swagger UI by hand.

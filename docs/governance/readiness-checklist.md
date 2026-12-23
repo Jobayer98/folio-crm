@@ -64,7 +64,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | Automation | Accepted (D135, D150) | Built in M20 (D186 to D189); the runaway numbers, a daily limit for scheduled rules (D187), run history retention (90 days now, D188) and 100 members per routing rule (D189) are `[OPEN]` | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | Sales operations | Proposed (D136) | Not ready: needs the owner to accept D136; then M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | Extensions to approved modules (Tenancy, Customers, Platform, Acquisition, Integrations, Leads) | Proposed sections (D131, D132, D134) | Not ready until accepted | As above |
-| Billing | Accepted (D140, D150, D190) | M24-C01 ready with sample plans; M24-C02 needs the provider | plans, prices, provider; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| Billing | Accepted (D140, D150, D190) | M24-C01 built with sample plans (D191); M24-C02 needs the provider | plans, prices, provider; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | Calendar | Proposed (D142) | Not ready: needs D142 accepted; then M26 | calendar verification notes; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | Marketing | Proposed (D143) | Not ready: needs D143 accepted; then M27 | consent law (W10), email provider; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | Support | Proposed (D144) | Not ready: needs D144 accepted; then M28 | none blocking; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
@@ -99,7 +99,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | M21 sales operations | D136 accepted; M17, M20; spike S-B (PDF engine) | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M22 release readiness | D137 accepted; M14 to M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M23 MFA | D139 accepted; M22 (or M12, by the owner's choice) | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
-| M24 billing (built right after M12, D149) | C01: none left (D190); C02: provider; real charging: prices | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M24 billing (built right after M12, D149) | C01: built (D191); C02: provider; real charging: prices | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | M25 WhatsApp | D141 accepted; M23; verification note | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | M26 calendar | D142 accepted; M25; verification notes | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | M27 marketing | D143 accepted; M26; consent law, email provider | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |

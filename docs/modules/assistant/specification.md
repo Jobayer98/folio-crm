@@ -66,7 +66,7 @@ Audited: `assistant.enabled`, `assistant.disabled`; each confirmed action is aud
 | `confirmAssistantAction` | POST `/{workspaceId}/assistant/actions` `{action, Idempotency-Key}` | `assistant.use` and the action's own permission |
 | `getAssistantUsage` | GET `/{workspaceId}/assistant/usage` | `assistant.manage`, Admin read |
 
-Errors: 403 `ASSISTANT_OFF`, 402 `LIMIT_REACHED`, 429, 503 `ASSISTANT_UNAVAILABLE`.
+Errors: 403 `ASSISTANT_OFF`, 402 `PLAN_LIMIT`, 429, 503 `ASSISTANT_UNAVAILABLE`.
 
 ## H. Cross-module contracts
 

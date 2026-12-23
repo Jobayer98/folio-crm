@@ -12,7 +12,7 @@ A CRM for small businesses such as agencies, retailers and small B2B teams. A sa
 |---|---|
 | **Built** | The MVP, M01 to M09: sign-in, workspaces and roles, leads, contacts, companies, pipelines and deals, activities and tasks, reminders and email, search, dashboard and reports, hardening. Then M12 platform pieces, M13 integrations and lead capture, M14 customization (fields, pick lists, tags, saved views), M15 CSV import and export, M16 bulk reassignment, merge of contacts and companies, departments with one scope API in every module, custom roles and record sharing, and M17 live signals and in-app notifications. It runs locally in Docker |
 | **In progress** | M10 release: the release stack, backups and demo data are done. You deploy it to a host of your choice (D102) |
-| **Next to build** | M18 email conversations: mailboxes, inboxes (D173), the inbound pipeline (D174), the inbox (D175), sending and templates (D176) and the Gmail and Microsoft 365 adapters (D177, D178) are built. Customers can connect them after Google's review and Microsoft's publisher verification (readiness items 25, 26). Emails also show on records, timelines and in search (D179, D180). M18 is complete except attachments, which wait for your scanner choice (readiness item 24). M19 is built: API keys, public API, web forms, lead sources report and lead scoring (D181 to D185). M20 is built: automation rules, schedules, the rule builder, run history and lead routing (D186 to D189). Next: your test of M14 to M20, then M11-C02 and M24 billing. M17 files wait for your scanner choice (readiness item 24). [Build order](implementation-plan.md#build-order) |
+| **Next to build** | M18 email conversations: mailboxes, inboxes (D173), the inbound pipeline (D174), the inbox (D175), sending and templates (D176) and the Gmail and Microsoft 365 adapters (D177, D178) are built. Customers can connect them after Google's review and Microsoft's publisher verification (readiness items 25, 26). Emails also show on records, timelines and in search (D179, D180). M18 is complete except attachments, which wait for your scanner choice (readiness item 24). M19 is built: API keys, public API, web forms, lead sources report and lead scoring (D181 to D185). M20 is built: automation rules, schedules, the rule builder, run history and lead routing (D186 to D189). M24-C01 is built: sample plans, trial, plan limits and the read-only lock, switched off until customers can pay (D191). Next: your test of M14 to M20, then M11-C02. M17 files wait for your scanner choice (readiness item 24). [Build order](implementation-plan.md#build-order) |
 | **Designed, waiting for your review** | Every post-MVP and expansion feature, with mockups: decisions D129 to D149. Summary in the [consistency review](planning/post-mvp-consistency-review.md) |
 | **Status of every chore** | [progress.md](progress.md) |
 
@@ -20,7 +20,7 @@ A CRM for small businesses such as agencies, retailers and small B2B teams. A sa
 
 1. **Hosting and email provider** (D08, D11): needed to deploy.
 2. **Legal answers** (jurisdiction, retention, erasure waiting period, W10): needed before real customers.
-3. **Pricing and payment provider**: needed for billing (M24).
+3. **Pricing and payment provider**: needed for payment (M24-C02) before billing can be switched on. The plans in use are samples.
 4. **Review the designs** D129 to D149.
 
 The full list, in the order each decision blocks work, is in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block).

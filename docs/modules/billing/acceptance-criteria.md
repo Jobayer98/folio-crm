@@ -12,7 +12,7 @@ Authoritative for: `AC-BIL-*`. Tests are in specification §L. Categories as in 
 | AC-BIL-005 | Given a webhook with a bad signature, then 400 and nothing changes | 004 | TC-BIL-002 | A |
 | AC-BIL-006 | Given webhooks arriving out of order, then the final state matches the provider's current subscription | 004 | TC-BIL-002 | C, R |
 | AC-BIL-007 | Given a workspace at its seat limit, when someone invites a member, then 402 `SEAT_LIMIT`; after a member leaves, the invite works | 005 | TC-BIL-003 | B |
-| AC-BIL-008 | Given two concurrent metered actions that together pass the limit, then exactly one succeeds and the other gets 402 `LIMIT_REACHED` | 005 | TC-BIL-003 | C, B |
+| AC-BIL-008 | Given two concurrent metered actions that together pass the limit, then exactly one succeeds and the other gets 402 `PLAN_LIMIT` | 005 | TC-BIL-003 | C, B |
 | AC-BIL-009 | Given a failed payment, then the state is `PAST_DUE` with a grace end; given payment within grace, then `ACTIVE` | 006 | TC-BIL-001 | S, R |
 | AC-BIL-010 | Given a `LOCKED` workspace, then reads and exports work, writes return 402 `WORKSPACE_LOCKED`, every public endpoint built so far refuses submissions, and no data is deleted | 006, 008 | TC-BIL-003 | X |
 | AC-BIL-011 | Given a cancellation, then the state is `CANCELING` until the period end, then `LOCKED` | 008 | TC-BIL-002 | S |

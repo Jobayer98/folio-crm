@@ -412,11 +412,11 @@ Criteria: AC-PLT-052 to AC-PLT-054 ([acceptance criteria](acceptance-criteria.md
 
 Built in M17-C01 (D171). The BR-PLT-016 limits hold as proposed: 1,000 streams on one process took about 40 MB, and one signal reached all of them in 147 ms. The stream route sits in Tenancy, behind the workspace pipeline with `members.read`; Platform holds the hub and `Signals.publish`, which must run in the publishing unit of work.
 
-## 21. Entitlements port and expansion registry kinds (proposed D140, D144)
+## 21. Entitlements port and expansion registry kinds (D140, D144)
 
-**Proposed (expansion batch D138; not accepted).** Two seams so that lower modules never depend on higher ones:
+**Accepted (D150).** Two seams so that lower modules never depend on higher ones:
 
-- **`entitlements` port**: `check(uow, workspaceId, key, quantity)`, `consume(...)`, `isLocked(workspaceId)`. Billing implements it. Until Billing exists, a default implementation allows everything and is never locked.
+- **`entitlements` port** (built in M24-C01, D191): `limit`, `check`, `consume`, `isLocked`, `assertUnlocked`. Billing registers as the provider. Without a provider, or with billing switched off, everything is allowed and nothing is locked. The workspace pipeline asks for the lock after the permission check, on every request that is not a GET; `@WorksWhenLocked()` marks the exceptions.
 - **B2 kind `conversation-observer`**: Conversations calls the registered observers on public replies and inbound messages. Support registers.
 
 Both are covered by the Billing and Support criteria (AC-BIL-007 to 010, AC-SUP-002 and 004).

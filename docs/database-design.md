@@ -51,6 +51,7 @@ There are no custom-field tables or free-form JSON value columns in the MVP.
 | Integrations (MOD-INT, from M13) | `integration_connections`, `integration_credentials`, `integration_account_routes`, `integration_oauth_states`, `integration_sync_runs`, `api_keys` ([specification](modules/integrations/specification.md#f-database-design)) |
 | Acquisition (MOD-ACQ, from M13) | `capture_sources`, `capture_field_mappings`, `lead_submissions`, `capture_forms`, `capture_form_versions` ([specification](modules/acquisition/specification.md#f-database-design)) |
 | Automation (MOD-AUT, from M20) | `automation_rules`, `automation_rule_versions`, `automation_runs`, `automation_run_steps`, `automation_schedule_marks`, `routing_settings`, `routing_rules`, `routing_states` ([specification](modules/automation/specification.md)) |
+| Billing (MOD-BIL, from M24) | `billing_plans` (no tenant, read-only to the application), `subscriptions`, `usage_meters` ([specification](modules/billing/specification.md#f-database-design)) |
 
 Analytics and Health own no tables. Aggregates, relationships, lifecycles and invariants (`BR-*`) are in the [domain model](architecture/domain-model.md).
 
