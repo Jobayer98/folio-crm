@@ -37,10 +37,11 @@ export function validateResponse(method, template, status, body, document = bund
 
 /**
  * A disposable PostgreSQL and Redis stack, migrated, with fixture helpers that use the migration role (which owns
- * the tables and so bypasses RLS). With `{ mail: true }` it also starts Mailpit and returns a `mail` helper.
+ * the tables and so bypasses RLS). With `{ mail: true }` it also starts Mailpit and returns a `mail` helper; with
+ * `{ scanner: true }` it starts ClamAV, which takes half a minute, and sets its address.
  * Register teardown with the returned `cleanup` list; it runs last-in, first-out.
  */
-export async function startStack(t, database, { mail: withMail = false, migrate = true } = {}) {
+export async function startStack(t, database, { mail: withMail = false, scanner = false, migrate = true } = {}) {
   const credentials = {
     PGDATABASE: database,
     POSTGRES_PASSWORD: randomUUID(),
@@ -49,11 +50,12 @@ export async function startStack(t, database, { mail: withMail = false, migrate 
     REDIS_PASSWORD: randomUUID(),
   };
   let environment = new DockerComposeEnvironment(root, "docker-compose.yml")
-    .withEnvironment({ ...credentials, PGPORT: "0", REDIS_PORT: "0", MAILPIT_PORT: "0" })
+    .withEnvironment({ ...credentials, PGPORT: "0", REDIS_PORT: "0", MAILPIT_PORT: "0", CLAMAV_PORT: "0" })
     .withDefaultWaitStrategy(Wait.forHealthCheck());
   if (withMail) {
     environment = environment.withProfiles("mail").withWaitStrategy("mailpit-1", Wait.forHttp("/readyz", 8025));
   }
+  if (scanner) environment = environment.withProfiles("files").withStartupTimeout(240_000);
   const stack = await environment.up();
   const cleanup = [() => stack.down({ removeVolumes: true })];
   t.after(async () => {
@@ -83,6 +85,10 @@ export async function startStack(t, database, { mail: withMail = false, migrate 
     REDIS_HOST: redis.getHost(),
     REDIS_PORT: String(redis.getMappedPort(6379)),
   });
+  if (scanner) {
+    const clamav = stack.getContainer("clamav-1");
+    Object.assign(process.env, { CLAMAV_HOST: clamav.getHost(), CLAMAV_PORT: String(clamav.getMappedPort(3310)) });
+  }
   const mailpit = withMail ? stack.getContainer("mailpit-1") : undefined;
   if (mailpit) process.env.MAILPIT_PORT = String(mailpit.getMappedPort(8025));
   // `migrate: false` leaves the database empty, for a test that applies migrations itself.

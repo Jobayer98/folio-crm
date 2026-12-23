@@ -81,6 +81,10 @@
       "description": "Billing: the workspace's plan, usage and invoices, and the way to the payment provider."
     },
     {
+      "name": "files",
+      "description": "Files: what members attach to leads, contacts, companies and deals, checked for malware."
+    },
+    {
       "name": "sales-operations",
       "description": "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets."
     }
@@ -24816,10 +24820,827 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/files/usage": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "getStorageUsage",
+        "summary": "See how much of its file storage the workspace uses",
+        "description": "Workspace-scoped read for Owners and Admins. The quota is the plan's when the workspace has one, otherwise this server's. Infected and deleted files do not count (BR-FIL-003).",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bytes used and allowed.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageUsageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/{parentType}/{parentId}/files": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "listFiles",
+        "summary": "List a record's files",
+        "description": "Workspace-scoped read for whoever can see the record; a record of another workspace or outside the caller's reach is 404. Newest first, in keyset pages; the cursor is bound to the record. upload says whether this server takes files and whether the caller may add one here.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileParentType"
+          },
+          {
+            "$ref": "#/components/parameters/FileParentId"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of files.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "uploadFile",
+        "summary": "Attach a file to a record",
+        "description": "Workspace-scoped command for whoever may edit the record (404 when they cannot see it, 403 when they can only look, 409 RECORD_ARCHIVED until it is restored). One part named file. Its type is read from its content and must match the name's ending: PDF, PNG, JPEG, GIF, WebP, text, CSV, DOCX, XLSX or PPTX without macros, otherwise 400 FILE_TYPE_NOT_ALLOWED (BR-FIL-002). 413 past the size limit, 409 QUOTA_EXCEEDED or 402 PLAN_LIMIT without room, 409 FILE_LIMIT past 100 files, 503 FILES_UNAVAILABLE on a server without a scanner. The file starts PENDING and is scanned in the background. A repeat with the same Idempotency-Key and file returns the first one. Audited as file.uploaded. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileParentType"
+          },
+          {
+            "$ref": "#/components/parameters/FileParentId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadFileForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The file, waiting for its malware check.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/files/{fileId}/content": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "downloadFile",
+        "summary": "Download a file that passed the malware check",
+        "description": "Workspace-scoped read for whoever can see the file's record now; a missing file and one of an invisible record are both 404. 409 FILE_NOT_CLEAN, with details.status, until the file is CLEAN. Always sent as an attachment with the type found in the content (BR-FIL-006). There is no public link.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, always as a download.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "private, no-store"
+                  ]
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "nosniff"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/files/{fileId}": {
+      "patch": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "renameFile",
+        "summary": "Rename a file",
+        "description": "Workspace-scoped command for whoever may edit the record and for the member who uploaded the file. The ending must keep saying what the content is. 409 VERSION_CONFLICT on a stale expectedVersion, 409 RECORD_ARCHIVED, 409 FILE_NOT_CLEAN for an infected file. Audited as file.renamed. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameFileInput"
+              },
+              "example": {
+                "expectedVersion": 1,
+                "name": "Signed proposal.pdf"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The file after the change.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "deleteFile",
+        "summary": "Delete a file",
+        "description": "Workspace-scoped command for whoever may edit the record and for the member who uploaded the file; on an archived record for Owners and Admins only. The file is gone at once and its bytes follow. 409 VERSION_CONFLICT on a stale expectedVersion. Audited as file.deleted. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileId"
+          },
+          {
+            "name": "expectedVersion",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/files/{fileId}/rescan": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "retryFileScan",
+        "summary": "Check a file again after its malware check failed",
+        "description": "Workspace-scoped command for whoever may edit the record. Only a FAILED file: 409 SCAN_NOT_FAILED otherwise, with details.status. The file is PENDING again and is scanned in the background. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The file, waiting for its check.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "FileRights": {
+        "type": "object",
+        "description": "What the caller may do with this file now.",
+        "required": [
+          "rename",
+          "delete",
+          "rescan"
+        ],
+        "properties": {
+          "rename": {
+            "type": "boolean"
+          },
+          "delete": {
+            "type": "boolean"
+          },
+          "rescan": {
+            "type": "boolean",
+            "description": "Only while the check has failed."
+          }
+        }
+      },
+      "FileUploader": {
+        "type": "object",
+        "nullable": true,
+        "description": "The member who uploaded it; null for a file that was received or that Folio wrote.",
+        "required": [
+          "membershipId",
+          "name"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "StoredFileView": {
+        "type": "object",
+        "description": "A file of a record. Its bytes come only from downloadFile, and only while scanStatus is CLEAN.",
+        "required": [
+          "id",
+          "name",
+          "size",
+          "type",
+          "origin",
+          "scanStatus",
+          "uploadedBy",
+          "createdAt",
+          "version",
+          "can"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Bytes."
+          },
+          "type": {
+            "type": "string",
+            "description": "The type found in the content, not the one the browser sent."
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "UPLOADED",
+              "RECEIVED",
+              "GENERATED"
+            ]
+          },
+          "scanStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "CLEAN",
+              "INFECTED",
+              "FAILED"
+            ],
+            "description": "PENDING: waiting for its check. INFECTED: blocked, its bytes are gone. FAILED: the check did not work 5 times and can be tried again."
+          },
+          "uploadedBy": {
+            "$ref": "#/components/schemas/FileUploader"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "can": {
+            "$ref": "#/components/schemas/FileRights"
+          }
+        }
+      },
+      "FileUploadRule": {
+        "type": "object",
+        "required": [
+          "offered",
+          "allowed",
+          "maxBytes"
+        ],
+        "properties": {
+          "offered": {
+            "type": "boolean",
+            "description": "Whether this server takes files at all: it needs a file store and a malware scanner."
+          },
+          "allowed": {
+            "type": "boolean",
+            "description": "Whether the caller may add a file to this record now."
+          },
+          "maxBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The most one file may have."
+          }
+        }
+      },
+      "FileResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/StoredFileView"
+          }
+        }
+      },
+      "FileListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor",
+          "upload"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoredFileView"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opaque; valid only for the same record. null on the last page."
+          },
+          "upload": {
+            "$ref": "#/components/schemas/FileUploadRule"
+          }
+        }
+      },
+      "UploadFileForm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "One file; its name is kept without a path, control characters or marks that reverse text."
+          }
+        }
+      },
+      "RenameFileInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "name"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "StorageUsage": {
+        "type": "object",
+        "required": [
+          "usedBytes",
+          "quotaBytes"
+        ],
+        "properties": {
+          "usedBytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "quotaBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "0 when the plan includes no storage."
+          }
+        }
+      },
+      "StorageUsageResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/StorageUsage"
+          }
+        }
+      },
       "Product": {
         "type": "object",
         "description": "A product or service the workspace sells (BR-SOP-001). Products are archived, never deleted.",
@@ -30763,7 +31584,8 @@
               "ACTIVITIES",
               "TASKS",
               "CONVERSATIONS",
-              "QUOTES"
+              "QUOTES",
+              "FILES"
             ]
           },
           "preview": {
@@ -30933,7 +31755,8 @@
               "ACTIVITIES",
               "TASKS",
               "CONVERSATIONS",
-              "QUOTES"
+              "QUOTES",
+              "FILES"
             ]
           },
           "count": {
@@ -40426,6 +41249,39 @@
       },
       "TargetId": {
         "name": "targetId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "FileParentType": {
+        "name": "parentType",
+        "in": "path",
+        "description": "The kind of record the files belong to.",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "leads",
+            "contacts",
+            "companies",
+            "deals"
+          ]
+        }
+      },
+      "FileParentId": {
+        "name": "parentId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "FileId": {
+        "name": "fileId",
         "in": "path",
         "required": true,
         "schema": {

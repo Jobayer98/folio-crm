@@ -209,6 +209,28 @@ ImportJobId:
   schema:
     type: "string"
     format: "uuid"
+FileId:
+  name: "fileId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
+FileParentType:
+  name: "parentType"
+  in: "path"
+  description: "The kind of record the files belong to."
+  required: true
+  schema:
+    type: "string"
+    enum: ["leads", "contacts", "companies", "deals"]
+FileParentId:
+  name: "parentId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
 ExportId:
   name: "exportId"
   in: "path"

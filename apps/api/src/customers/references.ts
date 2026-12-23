@@ -132,3 +132,33 @@ export async function companyFacts(tx: Transaction, caller: Caller, id: string) 
     .where(and(eq(companies.workspaceId, caller.workspaceId), eq(companies.id, id), scope.condition(companies.ownerMembershipId, companies.id)));
   return row ? { name: row.name, ownerMembershipId: row.ownerMembershipId, tagIds: row.tagIds, version: row.version } : null;
 }
+
+/**
+ * Whether the actor may change this contact and whether it is archived, for what another context keeps with it; 404 when
+ * they cannot see it. With `lock` the contact can be neither archived nor merged until the unit of work ends.
+ */
+export async function contactAccess(tx: Transaction, actor: ActorContext, id: string, lock = false): Promise<{ editable: boolean; archived: boolean }> {
+  const [readable, changeable] = [await recordScope(tx, actor, "contacts.read"), await recordScope(tx, actor, "contacts.update")];
+  const query = tx
+    .select({ ownerMembershipId: contacts.ownerMembershipId, archivedAt: contacts.archivedAt })
+    .from(contacts)
+    .where(and(eq(contacts.workspaceId, actor.workspaceId), eq(contacts.id, id), readable.condition(contacts.ownerMembershipId, contacts.id)));
+  const [row] = await (lock ? query.for("key share") : query);
+  if (!row) throw notFound();
+  return { editable: changeable.allows(row.ownerMembershipId, id), archived: row.archivedAt !== null };
+}
+
+/**
+ * Whether the actor may change this company and whether it is archived, for what another context keeps with it; 404 when
+ * they cannot see it. With `lock` the company can be neither archived nor merged until the unit of work ends.
+ */
+export async function companyAccess(tx: Transaction, actor: ActorContext, id: string, lock = false): Promise<{ editable: boolean; archived: boolean }> {
+  const [readable, changeable] = [await recordScope(tx, actor, "companies.read"), await recordScope(tx, actor, "companies.update")];
+  const query = tx
+    .select({ ownerMembershipId: companies.ownerMembershipId, archivedAt: companies.archivedAt })
+    .from(companies)
+    .where(and(eq(companies.workspaceId, actor.workspaceId), eq(companies.id, id), readable.condition(companies.ownerMembershipId, companies.id)));
+  const [row] = await (lock ? query.for("key share") : query);
+  if (!row) throw notFound();
+  return { editable: changeable.allows(row.ownerMembershipId, id), archived: row.archivedAt !== null };
+}

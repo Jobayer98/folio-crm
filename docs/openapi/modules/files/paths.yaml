@@ -1,0 +1,320 @@
+usage:
+  get:
+    tags: [files]
+    operationId: getStorageUsage
+    summary: See how much of its file storage the workspace uses
+    description: >-
+      Workspace-scoped read for Owners and Admins. The quota is the plan's when the workspace has one, otherwise this server's.
+      Infected and deleted files do not count (BR-FIL-003).
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: Bytes used and allowed.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: ["no-store"]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/StorageUsageResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+ofRecord:
+  get:
+    tags: [files]
+    operationId: listFiles
+    summary: List a record's files
+    description: >-
+      Workspace-scoped read for whoever can see the record; a record of another workspace or outside the caller's reach is 404.
+      Newest first, in keyset pages; the cursor is bound to the record. upload says whether this server takes files and
+      whether the caller may add one here.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/FileParentType"
+      - $ref: "../../shared/parameters.yaml#/FileParentId"
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, minLength: 1, maxLength: 512}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: One page of files.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: ["no-store"]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/FileListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [files]
+    operationId: uploadFile
+    summary: Attach a file to a record
+    description: >-
+      Workspace-scoped command for whoever may edit the record (404 when they cannot see it, 403 when they can only look, 409
+      RECORD_ARCHIVED until it is restored). One part named file. Its type is read from its content and must match the
+      name's ending: PDF, PNG, JPEG, GIF, WebP, text, CSV, DOCX, XLSX or PPTX without macros, otherwise 400
+      FILE_TYPE_NOT_ALLOWED (BR-FIL-002). 413 past the size limit, 409 QUOTA_EXCEEDED or 402 PLAN_LIMIT without room, 409
+      FILE_LIMIT past 100 files, 503 FILES_UNAVAILABLE on a server without a scanner. The file starts PENDING and is
+      scanned in the background. A repeat with the same Idempotency-Key and file returns the first one. Audited as
+      file.uploaded. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/FileParentType"
+      - $ref: "../../shared/parameters.yaml#/FileParentId"
+      - $ref: "../../shared/parameters.yaml#/IdempotencyKey"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema: {$ref: "./schemas.yaml#/UploadFileForm"}
+    responses:
+      "201":
+        description: The file, waiting for its malware check.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: ["no-store"]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/FileResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+content:
+  get:
+    tags: [files]
+    operationId: downloadFile
+    summary: Download a file that passed the malware check
+    description: >-
+      Workspace-scoped read for whoever can see the file's record now; a missing file and one of an invisible record are both
+      404. 409 FILE_NOT_CLEAN, with details.status, until the file is CLEAN. Always sent as an attachment with the type found
+      in the content (BR-FIL-006). There is no public link.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/FileId"
+    responses:
+      "200":
+        description: The file, always as a download.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: ["private, no-store"]}
+          Content-Disposition:
+            schema: {type: string}
+          X-Content-Type-Options:
+            schema: {type: string, enum: [nosniff]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          "*/*":
+            schema: {type: string, format: binary}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+file:
+  patch:
+    tags: [files]
+    operationId: renameFile
+    summary: Rename a file
+    description: >-
+      Workspace-scoped command for whoever may edit the record and for the member who uploaded the file. The ending must keep
+      saying what the content is. 409 VERSION_CONFLICT on a stale expectedVersion, 409 RECORD_ARCHIVED, 409 FILE_NOT_CLEAN for
+      an infected file. Audited as file.renamed. Requires the configured Origin and CSRF proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/FileId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/RenameFileInput"}
+          example: {expectedVersion: 1, name: "Signed proposal.pdf"}
+    responses:
+      "200":
+        description: The file after the change.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: ["no-store"]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/FileResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  delete:
+    tags: [files]
+    operationId: deleteFile
+    summary: Delete a file
+    description: >-
+      Workspace-scoped command for whoever may edit the record and for the member who uploaded the file; on an archived record
+      for Owners and Admins only. The file is gone at once and its bytes follow. 409 VERSION_CONFLICT on a stale
+      expectedVersion. Audited as file.deleted. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/FileId"
+      - name: expectedVersion
+        in: query
+        required: true
+        schema: {type: integer, minimum: 1, maximum: 2147483647}
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "204":
+        description: Deleted.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: ["no-store"]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+rescan:
+  post:
+    tags: [files]
+    operationId: retryFileScan
+    summary: Check a file again after its malware check failed
+    description: >-
+      Workspace-scoped command for whoever may edit the record. Only a FAILED file: 409 SCAN_NOT_FAILED otherwise, with
+      details.status. The file is PENDING again and is scanned in the background. Requires the configured Origin and CSRF
+      proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/FileId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "202":
+        description: The file, waiting for its check.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: ["no-store"]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/FileResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

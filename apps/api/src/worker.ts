@@ -12,6 +12,7 @@ import { webOrigin } from "./auth/public.js";
 import { CustomersModule } from "./customers/module.js";
 import { DataTransferModule } from "./data-transfer/module.js";
 import { EngagementModule } from "./engagement/module.js";
+import { FilesModule } from "./files/module.js";
 import { IntegrationsModule } from "./integrations/module.js";
 import { LeadsModule } from "./leads/module.js";
 import { NotificationsModule } from "./notifications/module.js";
@@ -40,6 +41,7 @@ import { TenancyModule } from "./tenancy/module.js";
     CommunicationModule,
     AutomationModule,
     BillingModule,
+    FilesModule,
     SalesOperationsModule,
   ],
 })

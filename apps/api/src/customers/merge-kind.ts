@@ -1,12 +1,12 @@
 import type { MergeEntity } from "@folio/database/schema/customers";
-import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { defineKind, type Transaction } from "../platform/public.js";
 
 export type { MergeEntity };
 
 /** What the merge dialog calls the rows a participant moves. */
-export const mergeRecordKinds = ["CONTACTS", "DEALS", "DEAL_CONTACTS", "LEADS", "ACTIVITIES", "TASKS", "CONVERSATIONS", "QUOTES"] as const;
+export const mergeRecordKinds = ["CONTACTS", "DEALS", "DEAL_CONTACTS", "LEADS", "ACTIVITIES", "TASKS", "CONVERSATIONS", "QUOTES", "FILES"] as const;
 export type MergeRecordKind = (typeof mergeRecordKinds)[number];
 
 /** The merge a participant works for: rows pointing at `loserId` move to `survivorId`. */
@@ -64,9 +64,11 @@ export function columnMerge(spec: {
   column: AnyPgColumn;
   version: AnyPgColumn;
   updatedAt: AnyPgColumn;
+  /** Which rows take part; all by default. */
+  only?: SQL;
 }): MergeParticipant {
-  const { table, id, workspaceId, column, version, updatedAt } = spec;
-  const pointing = (target: MergeTarget, to: string) => and(eq(workspaceId, target.workspaceId), eq(column, to));
+  const { table, id, workspaceId, column, version, updatedAt, only } = spec;
+  const pointing = (target: MergeTarget, to: string) => and(eq(workspaceId, target.workspaceId), eq(column, to), only);
   // A SET clause takes bare column names, so the update is written out; the row must still point at `from`.
   const move = async (tx: Transaction, target: MergeTarget, from: string, to: string, ids: string[]) => {
     const result = await tx.execute(sql`

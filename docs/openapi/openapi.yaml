@@ -59,6 +59,9 @@ tags:
     name: "billing"
     description: "Billing: the workspace's plan, usage and invoices, and the way to the payment provider."
   -
+    name: "files"
+    description: "Files: what members attach to leads, contacts, companies and deals, checked for malware."
+  -
     name: "sales-operations"
     description: "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets."
 security: []
@@ -493,8 +496,38 @@ paths:
     $ref: "./modules/sales-operations/paths.yaml#/targets"
   "/api/v1/workspaces/{workspaceId}/targets/{targetId}":
     $ref: "./modules/sales-operations/paths.yaml#/target"
+  /api/v1/workspaces/{workspaceId}/files/usage:
+    $ref: "./modules/files/paths.yaml#/usage"
+  /api/v1/workspaces/{workspaceId}/{parentType}/{parentId}/files:
+    $ref: "./modules/files/paths.yaml#/ofRecord"
+  /api/v1/workspaces/{workspaceId}/files/{fileId}/content:
+    $ref: "./modules/files/paths.yaml#/content"
+  /api/v1/workspaces/{workspaceId}/files/{fileId}:
+    $ref: "./modules/files/paths.yaml#/file"
+  /api/v1/workspaces/{workspaceId}/files/{fileId}/rescan:
+    $ref: "./modules/files/paths.yaml#/rescan"
 components:
   schemas:
+    FileRights:
+      $ref: "./modules/files/schemas.yaml#/FileRights"
+    FileUploader:
+      $ref: "./modules/files/schemas.yaml#/FileUploader"
+    StoredFileView:
+      $ref: "./modules/files/schemas.yaml#/StoredFileView"
+    FileUploadRule:
+      $ref: "./modules/files/schemas.yaml#/FileUploadRule"
+    FileResponse:
+      $ref: "./modules/files/schemas.yaml#/FileResponse"
+    FileListResponse:
+      $ref: "./modules/files/schemas.yaml#/FileListResponse"
+    UploadFileForm:
+      $ref: "./modules/files/schemas.yaml#/UploadFileForm"
+    RenameFileInput:
+      $ref: "./modules/files/schemas.yaml#/RenameFileInput"
+    StorageUsage:
+      $ref: "./modules/files/schemas.yaml#/StorageUsage"
+    StorageUsageResponse:
+      $ref: "./modules/files/schemas.yaml#/StorageUsageResponse"
     Product:
       $ref: "./modules/sales-operations/schemas.yaml#/Product"
     ProductResponse:

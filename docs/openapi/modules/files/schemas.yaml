@@ -1,0 +1,82 @@
+FileRights:
+  type: object
+  description: What the caller may do with this file now.
+  required: [rename, delete, rescan]
+  properties:
+    rename: {type: boolean}
+    delete: {type: boolean}
+    rescan: {type: boolean, description: "Only while the check has failed."}
+FileUploader:
+  type: object
+  nullable: true
+  description: The member who uploaded it; null for a file that was received or that Folio wrote.
+  required: [membershipId, name]
+  properties:
+    membershipId: {type: string, format: uuid}
+    name: {type: string, nullable: true}
+StoredFileView:
+  type: object
+  description: A file of a record. Its bytes come only from downloadFile, and only while scanStatus is CLEAN.
+  required: [id, name, size, type, origin, scanStatus, uploadedBy, createdAt, version, can]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, minLength: 1, maxLength: 200}
+    size: {type: integer, minimum: 1, description: Bytes.}
+    type: {type: string, description: "The type found in the content, not the one the browser sent."}
+    origin: {type: string, enum: [UPLOADED, RECEIVED, GENERATED]}
+    scanStatus:
+      type: string
+      enum: [PENDING, CLEAN, INFECTED, FAILED]
+      description: "PENDING: waiting for its check. INFECTED: blocked, its bytes are gone. FAILED: the check did not work 5 times and can be tried again."
+    uploadedBy: {$ref: "#/FileUploader"}
+    createdAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1, maximum: 2147483647}
+    can: {$ref: "#/FileRights"}
+FileUploadRule:
+  type: object
+  required: [offered, allowed, maxBytes]
+  properties:
+    offered: {type: boolean, description: "Whether this server takes files at all: it needs a file store and a malware scanner."}
+    allowed: {type: boolean, description: Whether the caller may add a file to this record now.}
+    maxBytes: {type: integer, minimum: 1, description: The most one file may have.}
+FileResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/StoredFileView"}
+FileListResponse:
+  type: object
+  required: [data, nextCursor, upload]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/StoredFileView"}
+    nextCursor:
+      type: string
+      nullable: true
+      description: Opaque; valid only for the same record. null on the last page.
+    upload: {$ref: "#/FileUploadRule"}
+UploadFileForm:
+  type: object
+  additionalProperties: false
+  required: [file]
+  properties:
+    file: {type: string, format: binary, description: "One file; its name is kept without a path, control characters or marks that reverse text."}
+RenameFileInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, name]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    name: {type: string, minLength: 1, maxLength: 200}
+StorageUsage:
+  type: object
+  required: [usedBytes, quotaBytes]
+  properties:
+    usedBytes: {type: integer, minimum: 0}
+    quotaBytes: {type: integer, minimum: 0, description: 0 when the plan includes no storage.}
+StorageUsageResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/StorageUsage"}

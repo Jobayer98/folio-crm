@@ -263,6 +263,8 @@ export function rawNetworkUsers(root) {
 
 test("outbound HTTP only through the safe client (BR-PLT-009)", () => {
   assert.deepEqual(rawNetworkUsers(repo), [
+    // Not HTTP: ClamAV's own protocol, to the one address the operator sets. No address comes from a user or a tenant.
+    "apps/api/src/files/scanner.ts",
     // The email adapter is the specified exception (Platform §15): SMTP, or the local mail catcher's API.
     "apps/api/src/platform/mail.ts",
     // Servers, not clients: the metrics endpoint and the worker's health checks listen; they call nothing.

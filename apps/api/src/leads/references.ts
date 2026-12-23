@@ -141,3 +141,18 @@ export async function leadFacts(tx: Transaction, caller: Caller, id: string) {
     .where(and(eq(leads.workspaceId, caller.workspaceId), eq(leads.id, id), scope.condition(leads.ownerMembershipId, leads.id)));
   return row ? { name: leadName(row), ownerMembershipId: row.ownerMembershipId, tagIds: row.tagIds, version: row.version } : null;
 }
+
+/**
+ * Whether the actor may change this lead and whether it is archived, for what another context keeps with it; 404 when
+ * they cannot see it. With `lock` the lead can be neither archived nor merged until the unit of work ends.
+ */
+export async function leadAccess(tx: Transaction, actor: ActorContext, id: string, lock = false): Promise<{ editable: boolean; archived: boolean }> {
+  const [readable, changeable] = [await recordScope(tx, actor, "leads.read"), await recordScope(tx, actor, "leads.update")];
+  const query = tx
+    .select({ ownerMembershipId: leads.ownerMembershipId, archivedAt: leads.archivedAt })
+    .from(leads)
+    .where(and(eq(leads.workspaceId, actor.workspaceId), eq(leads.id, id), readable.condition(leads.ownerMembershipId, leads.id)));
+  const [row] = await (lock ? query.for("key share") : query);
+  if (!row) throw notFound();
+  return { editable: changeable.allows(row.ownerMembershipId, id), archived: row.archivedAt !== null };
+}

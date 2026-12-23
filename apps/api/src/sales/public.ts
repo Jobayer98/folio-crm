@@ -75,3 +75,5 @@ export {
 export { dealConditionTarget } from "./conditions.js";
 export { dealFacts } from "./references.js";
 export { Deals } from "./deals.js";
+// Files lets a member attach a file to a deal as they may change it.
+export { dealAccess } from "./references.js";

@@ -33,3 +33,5 @@ export {
   type LeadStatusChangedPayloadV1,
 } from "./events.js";
 export { leadFacts } from "./references.js";
+// Files lets a member attach a file to a lead as they may change it.
+export { leadAccess } from "./references.js";

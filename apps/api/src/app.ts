@@ -16,6 +16,7 @@ import { LeadsModule } from "./leads/module.js";
 import { SalesModule } from "./sales/module.js";
 import { SalesOperationsModule } from "./sales-operations/module.js";
 import { EngagementModule } from "./engagement/module.js";
+import { FilesModule } from "./files/module.js";
 import { AnalyticsModule } from "./analytics/module.js";
 import { AutomationModule } from "./automation/module.js";
 import { IntegrationsModule } from "./integrations/module.js";
@@ -28,7 +29,7 @@ import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, observeRequests } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule, SalesOperationsModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule, FilesModule, SalesOperationsModule],
 })
 export class ApiModule {}
 
@@ -88,6 +89,7 @@ export function openapi(app: INestApplication) {
     .addTag("notifications", "Notifications: the caller's in-app notifications and which kinds they receive.")
     .addTag("automation", "Automation: rules that act on records when something happens, and what their runs did.")
     .addTag("billing", "Billing: the workspace's plan, usage and invoices, and the way to the payment provider.")
+    .addTag("files", "Files: what members attach to leads, contacts, companies and deals, checked for malware.")
     .addTag("sales-operations", "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets.")
     .addCookieAuth(
       "folio_csrf",
@@ -120,6 +122,7 @@ export function openapi(app: INestApplication) {
     "CreateAutomationRuleInput", "DryRunAutomationRuleInput", "SaveAutomationRuleInput", "AutomationRuleVersionInput",
     "SaveRoutingRulesInput", "RoutingRuleInput", "TestRoutingInput", "CreateCheckoutInput", "CreateProductInput", "UpdateProductInput", "RestoreProductInput",
     "QuoteLineInput", "CreateQuoteInput", "UpdateQuoteInput", "SetQuoteLinesInput", "QuoteVersionInput", "AcceptQuoteInput", "DeclineQuoteInput", "UpdateQuoteSettingsInput", "SetTargetInput", "UpdateTargetInput",
+    "UploadFileForm", "RenameFileInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;

@@ -13,6 +13,7 @@
     "./leads": "./dist/leads.js",
     "./sales": "./dist/sales.js",
     "./sales-operations": "./dist/sales-operations.js",
+    "./files": "./dist/files.js",
     "./engagement": "./dist/engagement.js",
     "./integrations": "./dist/integrations.js",
     "./acquisition": "./dist/acquisition.js",

@@ -24,3 +24,5 @@ export { Contacts, type ContactView } from "./contacts.js";
 export { companyCreatedEvent, contactCreatedEvent, type CompanyCreatedPayloadV1, type ContactCreatedPayloadV1 } from "./events.js";
 export { companyConditionTarget, contactConditionTarget } from "./conditions.js";
 export { companyFacts, contactFacts } from "./references.js";
+// Files lets a member attach a file to a contact or company as they may change it.
+export { companyAccess, contactAccess } from "./references.js";

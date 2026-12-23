@@ -175,3 +175,18 @@ export async function dealOwners(tx: Transaction, workspaceId: string, dealIds: 
     .where(and(eq(deals.workspaceId, workspaceId), inArray(deals.id, [...new Set(dealIds)])));
   return new Map(rows.map((row) => [row.id, row.ownerMembershipId]));
 }
+
+/**
+ * Whether the actor may change this deal and whether it is archived, for what another context keeps with it; 404 when
+ * they cannot see it. With `lock` the deal can be neither archived nor merged until the unit of work ends.
+ */
+export async function dealAccess(tx: Transaction, actor: ActorContext, id: string, lock = false): Promise<{ editable: boolean; archived: boolean }> {
+  const [readable, changeable] = [await recordScope(tx, actor, "deals.read"), await recordScope(tx, actor, "deals.update")];
+  const query = tx
+    .select({ ownerMembershipId: deals.ownerMembershipId, archivedAt: deals.archivedAt })
+    .from(deals)
+    .where(and(eq(deals.workspaceId, actor.workspaceId), eq(deals.id, id), readable.condition(deals.ownerMembershipId, deals.id)));
+  const [row] = await (lock ? query.for("key share") : query);
+  if (!row) throw notFound();
+  return { editable: changeable.allows(row.ownerMembershipId, id), archived: row.archivedAt !== null };
+}
