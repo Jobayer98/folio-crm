@@ -5517,3 +5517,21 @@ Security: whoever has the address sees that quote and its PDF, nothing else. The
 Not verified: the target host itself (S-B ran on this computer with the host's limits); a real mailbox; other browsers; a screen reader; Swagger UI by hand; the full suite in one run. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
 
 Manual test: set up files as for M17-C02, run `pnpm db:migrate`, build and start the API, web app and worker. Open a quote with a line and mark it as sent. Expected: "The PDF is being made", then Download PDF. Choose Share link, create it and open the address in a private window. Expected: the quote without Folio's navigation, with Download PDF; the quote page then counts one view. Choose "Stop link…" and reload the private window. Expected: the page says the link does not work.
+
+### 2026-12-23 · M11-C02 follow-up, row security for `erasure_ledger`
+
+`security.test.mjs` ("every table with a workspace enforces row security") had failed since migration 0071 (also at a486699): `erasure_ledger` has a `workspace_id` column but no row security. No data was exposed, because `folio_app` holds no rights on the table. The test was not changed.
+
+Fix: migration `0081_erasure_ledger_rls.sql` (made with `pnpm db:generate --custom`; the snapshot carries no schema change). It turns row security on and adds one policy, `erasure_ledger_runner`, for `folio_erasure` only, the one role with rights on the table (SELECT, INSERT, UPDATE, no DELETE). The policy covers all rows: the runner reads every open entry with no workspace set in its transaction (`run(null, …)` in `platform/erasure.ts`), and the other tables' erasure policies query the ledger as this role. The owner role does not force row security, so migrations and admin reads are unchanged. Changed expectation: the database test counts 82 migrations.
+
+| Command | Result |
+|---|---|
+| `node --test apps/api/tests/security.test.mjs` (with the erasure tests) | row security subtest passes |
+| `node --test apps/api/tests/erasure.test.mjs erasure-runner.test.mjs` | pass |
+| `node --test apps/api/tests/erasure-browser.test.mjs` | 7 of 7 run alone; one page load timed out when it ran beside the other suites |
+| `node --test packages/database/tests/*.test.mjs` | pass run alone (`foundation`: 82 migrations, erasure rights); `migrate.js` failed without output once under the same load |
+| `pnpm lint`, `pnpm typecheck` | pass |
+
+Not verified: the full suite. The API build under test held uncommitted work by the owner and by the M22-C01 session.
+
+Manual test: run `pnpm db:migrate`. Expected: `select relrowsecurity from pg_class where relname = 'erasure_ledger'` returns true, and an erasure still runs to the end (TC-PLT-012).

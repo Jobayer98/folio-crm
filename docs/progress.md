@@ -103,7 +103,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M10-C03 | Fictional demo data, README and documentation | DONE | Approved in advance by the owner (D84), with D103: `docker compose run --rm demo`, browser walkthrough as Owner and Rep 2026-12-18. See the [review log](review-log.md) |
 | M10-C04 | Owner-approved production deployment | NOT_STARTED | — |
 | M11-C01 | Erasure request and cancel; completion email | DONE | Approved in advance (D84, D150). Waiting period from `ERASURE_WAITING_DAYS`, 30 by default, `[OPEN]` W10. See the [review log](review-log.md) |
-| M11-C02 | Erasure runner, ledger, module purgers, restore re-application | REVIEW | D193. See the [review log](review-log.md) |
+| M11-C02 | Erasure runner, ledger, module purgers, restore re-application | REVIEW | D193. Row security for `erasure_ledger` added in migration 0081 (2026-12-23). See the [review log](review-log.md) |
 | M11-C03 | Workspace export, only if legal review requires it | NOT_STARTED | — |
 | M12-C01 | Principal kinds: Tenancy `Principal`, delegable permissions, resolver kind; Audit kinds and columns; outbox envelope columns | DONE | Approved in advance (D84, D150, D151). See the [review log](review-log.md) |
 | M12-C02 | Participant registry; purges and erasure purgers moved onto it | DONE | Approved in advance (D84, D150, D151). See the [review log](review-log.md) |
