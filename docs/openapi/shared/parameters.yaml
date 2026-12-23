@@ -62,6 +62,13 @@ ProductId:
   schema:
     type: "string"
     format: "uuid"
+QuoteId:
+  name: "quoteId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
 CompanyId:
   name: "companyId"
   in: "path"

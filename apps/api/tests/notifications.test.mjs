@@ -173,7 +173,7 @@ test("TC-NTF-001, TC-NTF-002 notifications", async (t) => {
     // The closed list (BR-NTF-001), with the kinds Conversations adds.
     assert.deepEqual(
       before.body.data.map((item) => item.kind),
-      ["LEAD_ASSIGNED", "DEAL_ASSIGNED", "TASK_ASSIGNED", "IMPORT_FINISHED", "EXPORT_READY", "INTEGRATION_ATTENTION", "CONVERSATION_ASSIGNED", "CONVERSATION_REPLY", "AUTOMATION_NOTICE", "AUTOMATION_PAUSED"],
+      ["LEAD_ASSIGNED", "DEAL_ASSIGNED", "TASK_ASSIGNED", "IMPORT_FINISHED", "EXPORT_READY", "INTEGRATION_ATTENTION", "CONVERSATION_ASSIGNED", "CONVERSATION_REPLY", "AUTOMATION_NOTICE", "AUTOMATION_PAUSED", "QUOTE_STATUS_CHANGED"],
     );
     assert.ok(before.body.data.every((item) => item.enabled));
     assert.deepEqual(before.body.data.filter((item) => item.mandatory).map((item) => item.kind), ["INTEGRATION_ATTENTION", "AUTOMATION_PAUSED"]);

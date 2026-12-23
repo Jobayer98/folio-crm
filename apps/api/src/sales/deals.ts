@@ -58,6 +58,7 @@ import {
   type RecordScope,
 } from "../tenancy/public.js";
 import { dealQueryFields } from "./fields.js";
+import { dealArchived } from "./references.js";
 import { decodeCursor, encodeCursor, fingerprint, isInstant } from "./cursor.js";
 
 const DEFAULT_PAGE = 25;
@@ -821,6 +822,31 @@ export class Deals {
   }
 
   /** BR-SAL-020: archive never deletes; the deal leaves the board, default lists and reports. */
+  /**
+   * Sets the amount of an open deal in the caller's unit of work, whatever its version, under the rules of `updateDeal`:
+   * 403 when the caller may not edit it, 409 DEAL_CLOSED or DEAL_ARCHIVED. Locks the deal, so call it before locking
+   * anything that belongs to the deal.
+   */
+  async setAmount(tx: Transaction, caller: ActorContext, dealId: string, amount: string): Promise<void> {
+    const seen = await this.findVisible(tx, caller, dealId);
+    await tx.select({ id: pipelines.id }).from(pipelines).where(eq(pipelines.id, seen.pipelineId)).for("share");
+    await tx.select({ id: pipelineStages.id }).from(pipelineStages).where(eq(pipelineStages.id, seen.stageId)).for("key share");
+    const current = await this.findVisible(tx, caller, dealId, true);
+    // Moved between the two reads: the lock is on another stage.
+    if (current.stageId !== seen.stageId) throw versionConflict();
+    if (current.archivedAt) throw dealArchived();
+    if (storedAmount(amount) === current.amount) return;
+    if (current.closedAt) throw apiError(409, "DEAL_CLOSED", "This deal is closed. Reopen it before changing its amount.");
+    const [updated] = (await tx
+      .update(deals)
+      .set({ amount: storedAmount(amount), version: current.version + 1, updatedAt: now })
+      .where(eq(deals.id, current.id))
+      .returning(columns)) as DealRow[];
+    if (!updated) throw notFound();
+    await record(tx, caller, updated, await this.stageOf(tx, updated.stageId), { kind: "AMOUNT_CHANGED", previousAmount: current.amount });
+    await append(tx, member(caller), { action: "deal.updated", entityType: "deal", entityId: current.id, changes: { amount: { old: current.amount, new: updated.amount } } });
+  }
+
   async archive(actor: ActorContext, dealId: string, expectedVersion: number) {
     await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await this.caller(tx, actor);

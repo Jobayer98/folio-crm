@@ -60,7 +60,7 @@ tags:
     description: "Billing: the workspace's plan, usage and invoices, and the way to the payment provider."
   -
     name: "sales-operations"
-    description: "Sales operations: the products and services a workspace sells."
+    description: "Sales operations: the products and services a workspace sells, and its quotes for deals."
 security: []
 paths:
   "/api/v1/health/live":
@@ -473,6 +473,22 @@ paths:
     $ref: "./modules/sales-operations/paths.yaml#/product"
   "/api/v1/workspaces/{workspaceId}/products/{productId}/restore":
     $ref: "./modules/sales-operations/paths.yaml#/productRestore"
+  "/api/v1/workspaces/{workspaceId}/deals/{dealId}/quotes":
+    $ref: "./modules/sales-operations/paths.yaml#/dealQuotes"
+  "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}":
+    $ref: "./modules/sales-operations/paths.yaml#/quote"
+  "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/lines":
+    $ref: "./modules/sales-operations/paths.yaml#/quoteLines"
+  "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/send":
+    $ref: "./modules/sales-operations/paths.yaml#/quoteSend"
+  "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/revise":
+    $ref: "./modules/sales-operations/paths.yaml#/quoteRevise"
+  "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/accept":
+    $ref: "./modules/sales-operations/paths.yaml#/quoteAccept"
+  "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/decline":
+    $ref: "./modules/sales-operations/paths.yaml#/quoteDecline"
+  "/api/v1/workspaces/{workspaceId}/settings/quotes":
+    $ref: "./modules/sales-operations/paths.yaml#/quoteSettings"
 components:
   schemas:
     Product:
@@ -487,6 +503,44 @@ components:
       $ref: "./modules/sales-operations/schemas.yaml#/UpdateProductInput"
     RestoreProductInput:
       $ref: "./modules/sales-operations/schemas.yaml#/RestoreProductInput"
+    QuoteSummary:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuoteSummary"
+    QuoteLine:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuoteLine"
+    QuoteVersion:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuoteVersion"
+    QuoteDeal:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuoteDeal"
+    QuoteContact:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuoteContact"
+    QuotePerson:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuotePerson"
+    Quote:
+      $ref: "./modules/sales-operations/schemas.yaml#/Quote"
+    QuoteResponse:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuoteResponse"
+    QuoteListResponse:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuoteListResponse"
+    QuoteLineInput:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuoteLineInput"
+    CreateQuoteInput:
+      $ref: "./modules/sales-operations/schemas.yaml#/CreateQuoteInput"
+    UpdateQuoteInput:
+      $ref: "./modules/sales-operations/schemas.yaml#/UpdateQuoteInput"
+    SetQuoteLinesInput:
+      $ref: "./modules/sales-operations/schemas.yaml#/SetQuoteLinesInput"
+    QuoteVersionInput:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuoteVersionInput"
+    AcceptQuoteInput:
+      $ref: "./modules/sales-operations/schemas.yaml#/AcceptQuoteInput"
+    DeclineQuoteInput:
+      $ref: "./modules/sales-operations/schemas.yaml#/DeclineQuoteInput"
+    QuoteSettings:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuoteSettings"
+    QuoteSettingsResponse:
+      $ref: "./modules/sales-operations/schemas.yaml#/QuoteSettingsResponse"
+    UpdateQuoteSettingsInput:
+      $ref: "./modules/sales-operations/schemas.yaml#/UpdateQuoteSettingsInput"
     BillingPlan:
       $ref: "./modules/billing/schemas.yaml#/BillingPlan"
     BillingPlanListResponse:

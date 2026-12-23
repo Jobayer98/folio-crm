@@ -1,6 +1,6 @@
 import { dealContacts, dealHistory, deals } from "@folio/database/schema/sales";
 import { and, asc, desc, eq, exists, inArray, or, sql } from "drizzle-orm";
-import { notFound, type Transaction } from "../platform/public.js";
+import { apiError, notFound, type Transaction } from "../platform/public.js";
 import { principalScope, recordScope, type ActorContext, type Caller } from "../tenancy/public.js";
 
 /**
@@ -143,4 +143,35 @@ export async function dealFacts(tx: Transaction, caller: Caller, id: string) {
     .from(deals)
     .where(and(eq(deals.workspaceId, caller.workspaceId), eq(deals.id, id), scope.condition(deals.ownerMembershipId, deals.id)));
   return row ? { name: row.title, ownerMembershipId: row.ownerMembershipId, tagIds: row.tagIds, version: row.version } : null;
+}
+
+/**
+ * The deal, which the actor may change now: 404 when they cannot see it, 403 when they can only look, 409 DEAL_ARCHIVED
+ * until it is restored. Shares a lock on the deal, so take it before locking anything that belongs to the deal.
+ */
+export async function assertEditable(tx: Transaction, actor: ActorContext, dealId: string): Promise<{ ownerMembershipId: string | null }> {
+  const scope = await recordScope(tx, actor, "deals.update");
+  const [row] = await tx
+    .select({ ownerMembershipId: deals.ownerMembershipId, archivedAt: deals.archivedAt })
+    .from(deals)
+    .where(and(eq(deals.workspaceId, actor.workspaceId), eq(deals.id, dealId), scope.condition(deals.ownerMembershipId, deals.id)))
+    .for("key share");
+  if (!row) {
+    await assertVisible(tx, actor, [dealId]);
+    throw apiError(403, "FORBIDDEN", "You do not have permission to do this.");
+  }
+  if (row.archivedAt) throw dealArchived();
+  return { ownerMembershipId: row.ownerMembershipId };
+}
+
+export const dealArchived = () => apiError(409, "DEAL_ARCHIVED", "This deal is archived. Restore it first.");
+
+/** Who owns each of these deals now, for the system, which acts for nobody; the caller shows it to no one. */
+export async function dealOwners(tx: Transaction, workspaceId: string, dealIds: readonly string[]): Promise<Map<string, string | null>> {
+  if (dealIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: deals.id, ownerMembershipId: deals.ownerMembershipId })
+    .from(deals)
+    .where(and(eq(deals.workspaceId, workspaceId), inArray(deals.id, [...new Set(dealIds)])));
+  return new Map(rows.map((row) => [row.id, row.ownerMembershipId]));
 }

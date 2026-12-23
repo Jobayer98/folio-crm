@@ -4336,6 +4336,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/deals/{dealId}/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a deal's quotes
+         * @description Workspace-scoped read for deals.read on a visible deal. Newest first, 25 by default and at most 100, without the versions that a later one replaced (SUPERSEDED). The cursor is valid only for the same deal. A deal that is missing or out of sight returns 404.
+         */
+        get: operations["listDealQuotes"];
+        put?: never;
+        /**
+         * Create a quote for a deal
+         * @description Workspace-scoped command for deals.update on a deal the member may edit. Everything is optional: a quote starts as a draft with the next number of the year, and holds for 30 days in the workspace time zone unless validUntil says otherwise. The contact is one of the deal's contacts. A product that is archived or not offered in new quotes returns 400 PRODUCT_UNAVAILABLE. An archived deal returns 409 DEAL_ARCHIVED. Audited as quote.created. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["createQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a quote with its lines
+         * @description Workspace-scoped read for deals.read; the quote is visible with its deal. versions lists every version of the quote's number, oldest first. A quote that is missing or whose deal is out of sight returns 404. No query parameters.
+         */
+        get: operations["getQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a draft quote
+         * @description Workspace-scoped command for deals.update on a deal the member may edit. Drafts only: any other state returns 409 QUOTE_NOT_DRAFT, also when expectedVersion is stale. A stale expectedVersion returns 409 VERSION_CONFLICT. validUntil is today or later in the workspace time zone. Values equal to the stored ones change nothing. Audited as quote.updated; the note is recorded as changed without its text. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateQuote"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the lines of a draft quote
+         * @description Workspace-scoped command for deals.update on a deal the member may edit. Sends the whole list in order, up to 200 lines; a line that is left out is removed. An entry with id keeps that line and changes only what is given. An entry with productId copies the SKU, name, description, unit and price of a product offered in new quotes (400 PRODUCT_UNAVAILABLE otherwise). An entry with neither is typed by hand and needs a name and a price. Totals are the server's. Drafts only (409 QUOTE_NOT_DRAFT). Audited as quote.line-changed with the line count and the total. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        put: operations["setQuoteLines"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a quote as sent
+         * @description Workspace-scoped command for deals.update on a deal the member may edit. From here on this version never changes, and the version that was with the customer becomes SUPERSEDED. Refused with 409 QUOTE_NOT_DRAFT, QUOTE_EMPTY (no lines) or QUOTE_ALREADY_ACCEPTED (an earlier version was accepted), and with 400 when validUntil has passed. Audited as quote.sent. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["sendQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a new version of a sent quote
+         * @description Workspace-scoped command for deals.update on a deal the member may edit. Copies the sent quote and its lines to a draft. The sent version stays with the customer until the draft is sent. Refused with 409 QUOTE_NOT_SENT, QUOTE_EXPIRED or REVISION_EXISTS. Audited as quote.revised. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["reviseQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the customer accepted a quote
+         * @description Workspace-scoped command for deals.update on a deal the member may edit. Sent quotes only (409 QUOTE_NOT_SENT); past its last day a quote returns 409 QUOTE_EXPIRED. updateDealAmount sets the deal's amount to the quote's total in the same transaction and needs an open deal; the deal's stage never changes. Audited as quote.accepted. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["acceptQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/quotes/{quoteId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the customer declined a quote
+         * @description Workspace-scoped command for deals.update on a deal the member may edit. Sent quotes only (409 QUOTE_NOT_SENT); past its last day a quote returns 409 QUOTE_EXPIRED. Audited as quote.declined. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["declineQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/settings/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get how quotes are numbered
+         * @description Workspace-scoped read for any member (workspace.settings.read). No query parameters.
+         */
+        get: operations["getQuoteSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the prefix of quote numbers
+         * @description Workspace-scoped command for workspace.settings.update. The prefix applies to numbers given from now on; existing quotes keep theirs. Audited as workspace.quote-numbers-changed. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateQuoteSettings"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4404,6 +4576,197 @@ export interface components {
         };
         RestoreProductInput: {
             expectedVersion: number;
+        };
+        QuoteSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @description Prefix, year and place in that year; the same for all versions. */
+            number: string;
+            version: number;
+            /** @enum {string} */
+            status: "DRAFT" | "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
+            /**
+             * Format: date
+             * @description The last day the quote holds, in the workspace time zone.
+             */
+            validUntil: string;
+            /** @description Sum of the lines in the workspace currency, without tax. */
+            subtotal: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description A copy of what was quoted; later changes to the product do not reach it. */
+        QuoteLine: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The product it was added from; null for a typed line.
+             */
+            productId: string | null;
+            sku: string | null;
+            name: string;
+            description: string | null;
+            unit: string | null;
+            quantity: string;
+            unitPrice: string;
+            discountPercent: string;
+            /** @description Quantity times price less the discount, rounded half up to 2 decimals. */
+            lineTotal: string;
+        };
+        QuoteVersion: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** @enum {string} */
+            status: "DRAFT" | "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
+            /** Format: date-time */
+            sentAt: string | null;
+        };
+        QuoteDeal: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            archived: boolean;
+        };
+        /** @description The contact it is made out to, or null. */
+        QuoteContact: {
+            /** Format: uuid */
+            id: string;
+            /** @description null when restricted. */
+            name: string | null;
+            /** @description The caller cannot see this contact. */
+            restricted: boolean;
+        } | null;
+        QuotePerson: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string | null;
+        };
+        /** @description One version of a quote (BR-SOP-003). Once sent, it never changes except for its status and answer. */
+        Quote: {
+            /** Format: uuid */
+            id: string;
+            /** @description Prefix, year and place in that year; the same for all versions. */
+            number: string;
+            version: number;
+            /** @enum {string} */
+            status: "DRAFT" | "SENT" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
+            /**
+             * Format: date
+             * @description The last day the quote holds, in the workspace time zone.
+             */
+            validUntil: string;
+            /** @description Sum of the lines in the workspace currency, without tax. */
+            subtotal: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            deal: components["schemas"]["QuoteDeal"];
+            contact: components["schemas"]["QuoteContact"];
+            /** @description Plain text for the customer; line breaks are kept. */
+            note: string | null;
+            lines: components["schemas"]["QuoteLine"][];
+            /**
+             * Format: date-time
+             * @description When it was accepted, declined or marked as expired.
+             */
+            decidedAt: string | null;
+            /** @description Who recorded the answer; null for an expired quote. */
+            decidedBy: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string | null;
+            } | null;
+            /** @description What the member noted with the answer. */
+            decisionNote: string | null;
+            versions: components["schemas"]["QuoteVersion"][];
+            createdBy: components["schemas"]["QuotePerson"];
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description Send it back as expectedVersion. */
+            rowVersion: number;
+        };
+        QuoteResponse: {
+            data: components["schemas"]["Quote"];
+        };
+        QuoteListResponse: {
+            data: components["schemas"]["QuoteSummary"][];
+            /** @description Opaque; valid only for the same deal. null on the last page. */
+            nextCursor: string | null;
+        };
+        /** @description With id, a line the quote has already: what is left out stays. With productId, a new line copied from the catalog: needs a quantity, and what else is given replaces the copy. With neither, a typed line: needs a name, a quantity and a price. id and productId together are refused. */
+        QuoteLineInput: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            productId?: string;
+            name?: string;
+            description?: string | null;
+            unit?: string | null;
+            /** @description Above 0. */
+            quantity?: string;
+            unitPrice?: string;
+            /** @description 0 to 100; 0 when left out of a new line. */
+            discountPercent?: string;
+        };
+        CreateQuoteInput: {
+            /**
+             * Format: uuid
+             * @description A contact of the deal.
+             */
+            contactId?: string | null;
+            /** Format: date */
+            validUntil?: string;
+            /** @description Plain text for the customer. */
+            note?: string | null;
+            lines?: components["schemas"]["QuoteLineInput"][];
+        };
+        /** @description expectedVersion (the rowVersion that was loaded) and at least one change. */
+        UpdateQuoteInput: {
+            expectedVersion: number;
+            /**
+             * Format: uuid
+             * @description A contact of the deal.
+             */
+            contactId?: string | null;
+            /** Format: date */
+            validUntil?: string;
+            /** @description Plain text for the customer. */
+            note?: string | null;
+        };
+        SetQuoteLinesInput: {
+            expectedVersion: number;
+            lines: components["schemas"]["QuoteLineInput"][];
+        };
+        QuoteVersionInput: {
+            expectedVersion: number;
+        };
+        AcceptQuoteInput: {
+            expectedVersion: number;
+            /** @description Kept with the answer. */
+            note?: string | null;
+            /** @description Set the deal's amount to the quote's total. */
+            updateDealAmount?: boolean;
+        };
+        DeclineQuoteInput: {
+            expectedVersion: number;
+            /** @description Kept with the answer. */
+            note?: string | null;
+        };
+        QuoteSettings: {
+            prefix: string;
+            /** @description The number the next quote would get today. */
+            nextNumber: string;
+        };
+        QuoteSettingsResponse: {
+            data: components["schemas"]["QuoteSettings"];
+        };
+        UpdateQuoteSettingsInput: {
+            prefix: string;
         };
         BillingPlan: {
             code: string;
@@ -7718,11 +8081,11 @@ export interface components {
             data: components["schemas"]["ExportJobView"];
         };
         /** @enum {string} */
-        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED";
+        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED";
         /** @description What the notification is about, as the caller may see it now; href is a path in the web app. */
         NotificationSubject: {
             /** @enum {string} */
-            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule";
+            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote";
             /** Format: uuid */
             id: string;
             title: string;
@@ -8412,7 +8775,7 @@ export interface components {
                 "application/json": components["schemas"]["AuthError"];
             };
         };
-        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a close as Lost without a loss reason (LOST_REASON_REQUIRED); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE); a task assignee the caller may not choose, who is not Active or who cannot see the task's record (ASSIGNEE_NOT_ALLOWED); a wrong password or workspace name when requesting erasure (CONFIRMATION_MISMATCH); a lead capture mapping outside the grammar (MAPPING_INVALID) or a source for a connection whose forms come from the provider (SOURCE_NOT_SUPPORTED). */
+        /** @description Invalid input, path parameter, query parameter or missing Idempotency-Key (INVALID_INPUT, IDEMPOTENCY_KEY_REQUIRED); an invitation link that is unknown, expired, revoked, replaced or used (INVITATION_INVALID); a team member who is not Active (INACTIVE_MEMBER) or a manager flag on a non-Manager (NOT_MANAGER_ROLE); a deal stage that is not Open (STAGE_NOT_OPEN), archived (STAGE_ARCHIVED) or of another pipeline (STAGE_NOT_IN_PIPELINE); a close as Lost without a loss reason (LOST_REASON_REQUIRED); a lead converted while unassigned or with an inactive owner (OWNER_INACTIVE); a task assignee the caller may not choose, who is not Active or who cannot see the task's record (ASSIGNEE_NOT_ALLOWED); a wrong password or workspace name when requesting erasure (CONFIRMATION_MISMATCH); a lead capture mapping outside the grammar (MAPPING_INVALID) or a source for a connection whose forms come from the provider (SOURCE_NOT_SUPPORTED); a quote line for a product that is archived or not offered (PRODUCT_UNAVAILABLE). */
         ApiBadRequest: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -8488,7 +8851,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE or NOTHING_TO_IMPORT. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED or REVISION_EXISTS. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -8679,6 +9042,7 @@ export interface components {
         MessageId: string;
         TemplateId: string;
         ProductId: string;
+        QuoteId: string;
     };
     requestBodies: never;
     headers: {
@@ -19883,6 +20247,513 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listDealQuotes: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of quotes. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                dealId: components["parameters"]["DealId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "validUntil": "2027-01-31",
+                 *       "lines": [
+                 *         {
+                 *           "productId": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                 *           "quantity": "40"
+                 *         },
+                 *         {
+                 *           "name": "Installation",
+                 *           "quantity": "1",
+                 *           "unitPrice": "250.00",
+                 *           "discountPercent": "10"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateQuoteInput"];
+            };
+        };
+        responses: {
+            /** @description The new draft, version 1. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quoteId: components["parameters"]["QuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quote. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quoteId: components["parameters"]["QuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "validUntil": "2027-02-15"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateQuoteInput"];
+            };
+        };
+        responses: {
+            /** @description The quote after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setQuoteLines: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quoteId: components["parameters"]["QuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "lines": [
+                 *         {
+                 *           "id": "3f6c1b8e-0d52-4d7b-9f10-2a7e5c4b6d81",
+                 *           "quantity": "60"
+                 *         },
+                 *         {
+                 *           "name": "Installation",
+                 *           "quantity": "1",
+                 *           "unitPrice": "250.00"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SetQuoteLinesInput"];
+            };
+        };
+        responses: {
+            /** @description The quote with its new lines and total. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    sendQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quoteId: components["parameters"]["QuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 3
+                 *     }
+                 */
+                "application/json": components["schemas"]["QuoteVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The sent quote. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    reviseQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quoteId: components["parameters"]["QuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 4
+                 *     }
+                 */
+                "application/json": components["schemas"]["QuoteVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The new draft with the same number and the next version. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    acceptQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quoteId: components["parameters"]["QuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 4,
+                 *       "note": "Confirmed by phone.",
+                 *       "updateDealAmount": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["AcceptQuoteInput"];
+            };
+        };
+        responses: {
+            /** @description The accepted quote. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    declineQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quoteId: components["parameters"]["QuoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 4,
+                 *       "note": "Too expensive."
+                 *     }
+                 */
+                "application/json": components["schemas"]["DeclineQuoteInput"];
+            };
+        };
+        responses: {
+            /** @description The declined quote. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getQuoteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prefix and the number the next quote would get. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateQuoteSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "prefix": "Q-"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateQuoteSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteSettingsResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

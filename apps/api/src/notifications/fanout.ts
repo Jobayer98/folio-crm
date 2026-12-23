@@ -9,6 +9,7 @@ import { connectionAttentionEvent } from "../integrations/public.js";
 import { leadAssignedEvent } from "../leads/public.js";
 import { Database, ErasurePurgers, EventHandlers, Participants, Purges, Signals, WorkRefused, type StoredEvent, type Transaction } from "../platform/public.js";
 import { dealAssignedEvent } from "../sales/public.js";
+import { quoteStatusChangedEvent } from "../sales-operations/public.js";
 import { isActiveMember, membersWithPermission } from "../tenancy/public.js";
 
 class InvalidEvent extends WorkRefused {
@@ -116,6 +117,12 @@ export class NotificationFanout implements OnModuleInit {
       kind: "CONVERSATION_REPLY",
       recipients: p.newConversation === true || p.assigneeMembershipId == null ? [] : [id(p.assigneeMembershipId, "assigneeMembershipId")],
       subject: { type: "conversation", id: id(p.conversationId, "conversationId") },
+    }));
+    // What the customer or the calendar decided concerns the deal's owner; sending and replacing are the team's own work.
+    on("notifications.quote-status-changed", quoteStatusChangedEvent, async (_tx, _e, p) => ({
+      kind: "QUOTE_STATUS_CHANGED",
+      recipients: ["ACCEPTED", "DECLINED", "EXPIRED"].includes(String(p.to)) && p.dealOwnerMembershipId != null ? [id(p.dealOwnerMembershipId, "dealOwnerMembershipId")] : [],
+      subject: { type: "quote", id: id(p.quoteId, "quoteId") },
     }));
 
     this.purges.register({ name: "notifications.retention", purgeExpired: (limit) => this.purgeExpired(limit) });

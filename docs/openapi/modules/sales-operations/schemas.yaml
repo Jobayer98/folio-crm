@@ -65,3 +65,208 @@ RestoreProductInput:
   required: [expectedVersion]
   properties:
     expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+QuoteSummary:
+  type: object
+  required: [id, number, version, status, validUntil, subtotal, sentAt, createdAt]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, minLength: 1, maxLength: 40, description: "Prefix, year and place in that year; the same for all versions."}
+    version: {type: integer, minimum: 1}
+    status: {type: string, enum: [DRAFT, SENT, ACCEPTED, DECLINED, EXPIRED, SUPERSEDED]}
+    validUntil: {type: string, format: date, description: "The last day the quote holds, in the workspace time zone."}
+    subtotal: {type: string, pattern: "^(0|[1-9][0-9]{0,12})\\.[0-9]{2}$", description: "Sum of the lines in the workspace currency, without tax."}
+    sentAt: {type: string, format: date-time, nullable: true}
+    createdAt: {type: string, format: date-time}
+QuoteLine:
+  type: object
+  description: A copy of what was quoted; later changes to the product do not reach it.
+  required: [id, productId, sku, name, description, unit, quantity, unitPrice, discountPercent, lineTotal]
+  properties:
+    id: {type: string, format: uuid}
+    productId: {type: string, format: uuid, nullable: true, description: "The product it was added from; null for a typed line."}
+    sku: {type: string, nullable: true}
+    name: {type: string, minLength: 1, maxLength: 200}
+    description: {type: string, nullable: true, maxLength: 2000}
+    unit: {type: string, nullable: true, maxLength: 20}
+    quantity: {type: string, pattern: "^(0|[1-9][0-9]{0,8})\\.[0-9]{3}$"}
+    unitPrice: {type: string, pattern: "^(0|[1-9][0-9]{0,12})\\.[0-9]{2}$"}
+    discountPercent: {type: string, pattern: "^(100|[1-9]?[0-9])\\.[0-9]{2}$"}
+    lineTotal: {type: string, pattern: "^(0|[1-9][0-9]{0,12})\\.[0-9]{2}$", description: "Quantity times price less the discount, rounded half up to 2 decimals."}
+QuoteVersion:
+  type: object
+  required: [id, version, status, sentAt]
+  properties:
+    id: {type: string, format: uuid}
+    version: {type: integer, minimum: 1}
+    status: {type: string, enum: [DRAFT, SENT, ACCEPTED, DECLINED, EXPIRED, SUPERSEDED]}
+    sentAt: {type: string, format: date-time, nullable: true}
+QuoteDeal:
+  type: object
+  required: [id, title, archived]
+  properties:
+    id: {type: string, format: uuid}
+    title: {type: string}
+    archived: {type: boolean}
+QuoteContact:
+  type: object
+  nullable: true
+  description: The contact it is made out to, or null.
+  required: [id, name, restricted]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, nullable: true, description: "null when restricted."}
+    restricted: {type: boolean, description: "The caller cannot see this contact."}
+QuotePerson:
+  type: object
+  required: [membershipId, name]
+  properties:
+    membershipId: {type: string, format: uuid}
+    name: {type: string, nullable: true}
+Quote:
+  type: object
+  description: One version of a quote (BR-SOP-003). Once sent, it never changes except for its status and answer.
+  required: [id, number, version, status, validUntil, subtotal, sentAt, createdAt, deal, contact, note, lines, decidedAt, decidedBy, decisionNote, versions, createdBy, updatedAt, rowVersion]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, minLength: 1, maxLength: 40, description: "Prefix, year and place in that year; the same for all versions."}
+    version: {type: integer, minimum: 1}
+    status: {type: string, enum: [DRAFT, SENT, ACCEPTED, DECLINED, EXPIRED, SUPERSEDED]}
+    validUntil: {type: string, format: date, description: "The last day the quote holds, in the workspace time zone."}
+    subtotal: {type: string, pattern: "^(0|[1-9][0-9]{0,12})\\.[0-9]{2}$", description: "Sum of the lines in the workspace currency, without tax."}
+    sentAt: {type: string, format: date-time, nullable: true}
+    createdAt: {type: string, format: date-time}
+    deal:
+      $ref: "./schemas.yaml#/QuoteDeal"
+    contact:
+      $ref: "./schemas.yaml#/QuoteContact"
+    note: {type: string, nullable: true, maxLength: 500, description: "Plain text for the customer; line breaks are kept."}
+    lines:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "./schemas.yaml#/QuoteLine"
+    decidedAt: {type: string, format: date-time, nullable: true, description: "When it was accepted, declined or marked as expired."}
+    decidedBy:
+      type: object
+      nullable: true
+      description: Who recorded the answer; null for an expired quote.
+      required: [membershipId, name]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string, nullable: true}
+    decisionNote: {type: string, nullable: true, maxLength: 500, description: "What the member noted with the answer."}
+    versions:
+      type: array
+      items:
+        $ref: "./schemas.yaml#/QuoteVersion"
+    createdBy:
+      $ref: "./schemas.yaml#/QuotePerson"
+    updatedAt: {type: string, format: date-time}
+    rowVersion: {type: integer, minimum: 1, description: "Send it back as expectedVersion."}
+QuoteResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/Quote"
+QuoteListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "./schemas.yaml#/QuoteSummary"
+    nextCursor:
+      type: string
+      nullable: true
+      description: Opaque; valid only for the same deal. null on the last page.
+QuoteLineInput:
+  type: object
+  additionalProperties: false
+  description: >-
+    With id, a line the quote has already: what is left out stays. With productId, a new line copied from the catalog:
+    needs a quantity, and what else is given replaces the copy. With neither, a typed line: needs a name, a quantity
+    and a price. id and productId together are refused.
+  properties:
+    id: {type: string, format: uuid}
+    productId: {type: string, format: uuid}
+    name: {type: string, minLength: 1, maxLength: 200}
+    description: {type: string, nullable: true, maxLength: 2000}
+    unit: {type: string, nullable: true, maxLength: 20}
+    quantity: {type: string, pattern: "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,3})?$", description: "Above 0."}
+    unitPrice: {type: string, pattern: "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"}
+    discountPercent: {type: string, pattern: "^(100(\\.0{1,2})?|[1-9]?[0-9](\\.[0-9]{1,2})?)$", description: "0 to 100; 0 when left out of a new line."}
+CreateQuoteInput:
+  type: object
+  additionalProperties: false
+  properties:
+    contactId: {type: string, format: uuid, nullable: true, description: "A contact of the deal."}
+    validUntil: {type: string, format: date}
+    note: {type: string, nullable: true, maxLength: 500, description: "Plain text for the customer."}
+    lines:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "./schemas.yaml#/QuoteLineInput"
+UpdateQuoteInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  description: expectedVersion (the rowVersion that was loaded) and at least one change.
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    contactId: {type: string, format: uuid, nullable: true, description: "A contact of the deal."}
+    validUntil: {type: string, format: date}
+    note: {type: string, nullable: true, maxLength: 500, description: "Plain text for the customer."}
+SetQuoteLinesInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, lines]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    lines:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "./schemas.yaml#/QuoteLineInput"
+QuoteVersionInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+AcceptQuoteInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    note: {type: string, nullable: true, maxLength: 500, description: "Kept with the answer."}
+    updateDealAmount: {type: boolean, description: "Set the deal's amount to the quote's total."}
+DeclineQuoteInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    note: {type: string, nullable: true, maxLength: 500, description: "Kept with the answer."}
+QuoteSettings:
+  type: object
+  required: [prefix, nextNumber]
+  properties:
+    prefix: {type: string, pattern: "^[A-Za-z0-9./_-]{1,10}$"}
+    nextNumber: {type: string, description: "The number the next quote would get today."}
+QuoteSettingsResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/QuoteSettings"
+UpdateQuoteSettingsInput:
+  type: object
+  additionalProperties: false
+  required: [prefix]
+  properties:
+    prefix: {type: string, pattern: "^[A-Za-z0-9./_-]{1,10}$"}

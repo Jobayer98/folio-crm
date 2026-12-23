@@ -1,3 +1,4 @@
+import { quoteStatuses, type QuoteStatus } from "@folio/contracts/sales-operations";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 // Swagger mirrors of docs/openapi/modules/sales-operations/schemas.yaml for the migration bridge (pnpm api:check).
@@ -51,4 +52,127 @@ export class UpdateProductInput {
 }
 export class RestoreProductInput {
   @ApiProperty(version) expectedVersion!: number;
+}
+
+const uuid = { type: String, format: "uuid" } as const;
+const day = { type: String, format: "date" } as const;
+const status = { type: String, enum: quoteStatuses } as const;
+const note = { type: String, nullable: true, maxLength: 500 } as const;
+const number = { type: String, minLength: 1, maxLength: 40 } as const;
+const prefix = { type: String, pattern: "^[A-Za-z0-9./_-]{1,10}$" } as const;
+const lineUnit = { type: String, nullable: true, maxLength: 20 } as const;
+
+export class QuoteSummary {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(number) number!: string;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty(status) status!: QuoteStatus;
+  @ApiProperty(day) validUntil!: string;
+  @ApiProperty(priceOut) subtotal!: string;
+  @ApiProperty({ ...instant, nullable: true }) sentAt!: string | null;
+  @ApiProperty(instant) createdAt!: string;
+}
+export class QuoteLine {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ ...uuid, nullable: true }) productId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) sku!: string | null;
+  @ApiProperty(name) name!: string;
+  @ApiProperty(description) description!: string | null;
+  @ApiProperty(lineUnit) unit!: string | null;
+  @ApiProperty({ type: String, pattern: String.raw`^(0|[1-9][0-9]{0,8})\.[0-9]{3}$` }) quantity!: string;
+  @ApiProperty(priceOut) unitPrice!: string;
+  @ApiProperty({ type: String, pattern: String.raw`^(100|[1-9]?[0-9])\.[0-9]{2}$` }) discountPercent!: string;
+  @ApiProperty(priceOut) lineTotal!: string;
+}
+export class QuoteVersion {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty(status) status!: QuoteStatus;
+  @ApiProperty({ ...instant, nullable: true }) sentAt!: string | null;
+}
+export class QuoteDeal {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String }) title!: string;
+  @ApiProperty({ type: Boolean }) archived!: boolean;
+}
+export interface QuoteContact {
+  id: string;
+  name: string | null;
+  restricted: boolean;
+}
+const nameOrNull = { type: "string", nullable: true } as const;
+const nullableObject = (required: string[], properties: Record<string, object>) => ({ type: "object", nullable: true, required, properties, selfRequired: true }) as const;
+const quoteContact = nullableObject(["id", "name", "restricted"], { id: { type: "string", format: "uuid" }, name: nameOrNull, restricted: { type: "boolean" } });
+const decider = nullableObject(["membershipId", "name"], { membershipId: { type: "string", format: "uuid" }, name: nameOrNull });
+export class QuotePerson {
+  @ApiProperty(uuid) membershipId!: string;
+  @ApiProperty({ type: String, nullable: true }) name!: string | null;
+}
+export class Quote extends QuoteSummary {
+  @ApiProperty({ type: QuoteDeal }) deal!: QuoteDeal;
+  @ApiProperty(quoteContact) contact!: QuoteContact | null;
+  @ApiProperty(note) note!: string | null;
+  @ApiProperty({ type: [QuoteLine], maxItems: 200 }) lines!: QuoteLine[];
+  @ApiProperty({ ...instant, nullable: true }) decidedAt!: string | null;
+  @ApiProperty(decider) decidedBy!: QuotePerson | null;
+  @ApiProperty(note) decisionNote!: string | null;
+  @ApiProperty({ type: [QuoteVersion] }) versions!: QuoteVersion[];
+  @ApiProperty({ type: QuotePerson }) createdBy!: QuotePerson;
+  @ApiProperty(instant) updatedAt!: string;
+  @ApiProperty({ type: "integer", minimum: 1 }) rowVersion!: number;
+}
+export class QuoteResponse {
+  @ApiProperty({ type: Quote }) data!: Quote;
+}
+export class QuoteListResponse {
+  @ApiProperty({ type: [QuoteSummary] }) data!: QuoteSummary[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+}
+export class QuoteLineInput {
+  @ApiPropertyOptional(uuid) id?: string;
+  @ApiPropertyOptional(uuid) productId?: string;
+  @ApiPropertyOptional(name) name?: string;
+  @ApiPropertyOptional(description) description?: string | null;
+  @ApiPropertyOptional(lineUnit) unit?: string | null;
+  @ApiPropertyOptional({ type: String, pattern: String.raw`^(0|[1-9][0-9]{0,8})(\.[0-9]{1,3})?$` }) quantity?: string;
+  @ApiPropertyOptional(priceIn) unitPrice?: string;
+  @ApiPropertyOptional({ type: String, pattern: String.raw`^(100(\.0{1,2})?|[1-9]?[0-9](\.[0-9]{1,2})?)$` }) discountPercent?: string;
+}
+export class CreateQuoteInput {
+  @ApiPropertyOptional({ ...uuid, nullable: true }) contactId?: string | null;
+  @ApiPropertyOptional(day) validUntil?: string;
+  @ApiPropertyOptional(note) note?: string | null;
+  @ApiPropertyOptional({ type: [QuoteLineInput], maxItems: 200 }) lines?: QuoteLineInput[];
+}
+export class UpdateQuoteInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiPropertyOptional({ ...uuid, nullable: true }) contactId?: string | null;
+  @ApiPropertyOptional(day) validUntil?: string;
+  @ApiPropertyOptional(note) note?: string | null;
+}
+export class SetQuoteLinesInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty({ type: [QuoteLineInput], maxItems: 200 }) lines!: QuoteLineInput[];
+}
+export class QuoteVersionInput {
+  @ApiProperty(version) expectedVersion!: number;
+}
+export class AcceptQuoteInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiPropertyOptional(note) note?: string | null;
+  @ApiPropertyOptional({ type: Boolean }) updateDealAmount?: boolean;
+}
+export class DeclineQuoteInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiPropertyOptional(note) note?: string | null;
+}
+export class QuoteSettings {
+  @ApiProperty(prefix) prefix!: string;
+  @ApiProperty({ type: String }) nextNumber!: string;
+}
+export class QuoteSettingsResponse {
+  @ApiProperty({ type: QuoteSettings }) data!: QuoteSettings;
+}
+export class UpdateQuoteSettingsInput {
+  @ApiProperty(prefix) prefix!: string;
 }

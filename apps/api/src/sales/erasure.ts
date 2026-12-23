@@ -14,7 +14,7 @@ export class SalesErasure implements OnModuleInit {
     const name = "sales.workspace";
     this.participants.register(ErasurePurgers, {
       name,
-      after: ["engagement.workspace", "leads.workspace"],
+      after: ["engagement.workspace", "leads.workspace", "sales-operations.workspace"],
       impl: { name, purge: (tx, workspaceId, limit) => deleteWorkspaceRows(tx, tables, workspaceId, limit) },
     });
   }

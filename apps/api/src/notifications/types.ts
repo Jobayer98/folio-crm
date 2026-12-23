@@ -6,7 +6,7 @@ const kinds = [...notificationKinds];
 const unread = { type: "integer", minimum: 0, maximum: 500 } as const;
 
 export class NotificationSubject {
-  @ApiProperty({ type: String, enum: ["lead", "deal", "task", "import", "export", "integration", "conversation", "automation-step", "automation-rule"] }) type!: string;
+  @ApiProperty({ type: String, enum: ["lead", "deal", "task", "import", "export", "integration", "conversation", "automation-step", "automation-rule", "quote"] }) type!: string;
   @ApiProperty(uuid) id!: string;
   @ApiProperty({ type: String, maxLength: 300 }) title!: string;
   @ApiProperty({ type: String, maxLength: 300 }) href!: string;
