@@ -271,7 +271,7 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 
 ## 3l. Threats to files, notifications and the signal stream
 
-**Proposed (written under D128; not accepted).** [Files](../modules/files/specification.md), [Notifications](../modules/notifications/specification.md) and [Platform §20](../modules/platform/specification.md#20-signal-stream-b9-req-plt-028-proposed-d132) (D132). New boundaries: files uploaded by members and downloaded by colleagues; a long-lived streaming connection per signed-in page.
+**Accepted (D150). TM-121 to TM-125 are built in M17-C02 (D199).** [Files](../modules/files/specification.md), [Notifications](../modules/notifications/specification.md) and [Platform §20](../modules/platform/specification.md#20-signal-stream-b9-req-plt-028-proposed-d132) (D132). New boundaries: files uploaded by members and downloaded by colleagues; a long-lived streaming connection per signed-in page.
 
 | ID | STRIDE | Threat | Mitigation | Verified by | Residual |
 |---|---|---|---|---|---|

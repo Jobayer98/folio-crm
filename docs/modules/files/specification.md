@@ -1,6 +1,6 @@
 # MOD-FIL Files: specification
 
-Status: Proposed 2026-12-21 (D132, session S6, written under D128). Accepted 2026-12-21 (D150).
+Status: Proposed 2026-12-21 (D132, session S6, written under D128). Accepted 2026-12-21 (D150). Built 2026-12-23: M17-C02 (D199).
 Purpose: keep files with the records they belong to (proposals, contracts, student documents, message attachments, generated quotes) without letting a file become a way to attack the people who open it or to read records one cannot see.
 Depends on: [post-MVP architecture §7.2](../../architecture/post-mvp-architecture.md#72-mod-fil-files-cap-035), [Platform §13, §14](../platform/specification.md#14-blob-store-b3-req-plt-022), [Customers](../customers/specification.md), [Leads](../leads/specification.md), [Sales](../sales/specification.md), decisions D109, D128.
 Authoritative for (once accepted): `REQ-FIL-*`, `BR-FIL-*`, the `files` table, the allowed types, the scan states. Not for: the bytes (Blob store, Platform §14), the parent record's visibility (its owner).
@@ -14,11 +14,11 @@ A member who can edit a lead, contact, company or deal attaches a file to it. Fo
 | | |
 |---|---|
 | Module | MOD-FIL, `apps/api/src/files/`, schema `packages/database/src/schema/files.ts` |
-| Layer | Above the record owners, below Conversations and Sales operations (architecture §5). Depends on CUS, LEA, SAL (their `assertVisible`), TEN, AUD, PLT |
+| Layer | Above the record owners, below Conversations and Sales operations (architecture §5). Depends on CUS, LEA, SAL (their access checks), TEN, AUD, PLT |
 | Release | Milestone M17 (W2) |
 | In scope | Upload with type detection, allowlist, per-file and per-workspace limits; malware scan states through a `MalwareScanner` port; authorized download; list, rename, delete; registration of system-generated files and of files arriving with messages; merge participant; erasure |
 | Out of scope | Previews and thumbnails; public or shareable links; versioning; folders; editing documents; files on activities or tasks |
-| Owned data | `files`; objects under the Blob store prefix `workspaces/<id>/files/` |
+| Owned data | `files`; objects in the Blob store of the kinds `attachment` and, for generated files, `document` |
 
 ## B. Requirements
 
@@ -43,14 +43,14 @@ A member who can edit a lead, contact, company or deal attaches a file to it. Fo
 
 | ID | Rule |
 |---|---|
-| BR-FIL-001 | **Parents.** `LEAD`, `CONTACT`, `COMPANY`, `DEAL` for member uploads; `MESSAGE` (COM, S7) and `QUOTE` (SOP, S10) for registered files. The parent's owner decides visibility through `assertVisible`; FIL never reads its tables |
-| BR-FIL-002 | **Types** (allowlist, detected from the content's signature, then checked against the extension): PDF, PNG, JPEG, GIF, WebP, plain text, CSV, DOCX, XLSX, PPTX (D132). Anything else, a mismatch between content and extension, or a container with macros (`docm`, `xlsm`, `pptm` content) is 400 `FILE_TYPE_NOT_ALLOWED`. SVG and HTML are never accepted |
-| BR-FIL-003 | **Limits.** Per-file size and per-workspace storage quota are `[OPEN]` (proposed 25 MiB and 5 GiB); the stream is cut at the per-file limit (413) and the quota is checked before the upload is accepted (409 `QUOTA_EXCEEDED`). File name 1–200 characters, control characters and path separators removed; at most 100 files per parent |
-| BR-FIL-004 | **Scan states** `PENDING → CLEAN`, `PENDING → INFECTED`, `PENDING → FAILED` (scanner error after 5 attempts; a member with edit rights may retry: `FAILED → PENDING`). Only `CLEAN` downloads. `INFECTED` deletes the bytes at once and keeps the row for 30 days so the member sees why. Scanning is mandatory: attachments are not offered without a scanner (D132, architecture §13 question 5); which scanner is chosen after spike S-E |
+| BR-FIL-001 | **Parents.** `LEAD`, `CONTACT`, `COMPANY`, `DEAL` for member uploads; `MESSAGE` (COM, S7) and `QUOTE` (SOP, S10) for registered files. The parent's owner says who sees and edits it (B2 kind `file-parent`); FIL never reads its tables |
+| BR-FIL-002 | **Types** (allowlist, detected from the content's signature, then checked against the extension): PDF, PNG, JPEG, GIF, WebP, plain text, CSV, DOCX, XLSX, PPTX (D132). Anything else, a mismatch between content and extension, or a container with macros (`docm`, `xlsm`, `pptm` content) is 400 `FILE_TYPE_NOT_ALLOWED`. SVG and HTML are never accepted, nor as text; text has no control bytes |
+| BR-FIL-003 | **Limits.** Per-file size and per-workspace storage quota are settings, `[OPEN]` (25 MiB and 5 GiB). A plan's `storage_bytes` replaces the workspace quota (402 `PLAN_LIMIT`). Infected files do not count. The stream is cut at the per-file limit (413) and the quota is checked before the upload is accepted (409 `QUOTA_EXCEEDED`). File name 1–200 characters, control characters and path separators removed; at most 100 files per parent, more only after a merge |
+| BR-FIL-004 | **Scan states** `PENDING → CLEAN`, `PENDING → INFECTED`, `PENDING → FAILED` (scanner error after 5 attempts; a member with edit rights may retry: `FAILED → PENDING`). Only `CLEAN` downloads. `INFECTED` deletes the bytes at once and keeps the row for 30 days so the member sees why. Scanning is mandatory: without a scanner or a file store files are not offered (503 `FILES_UNAVAILABLE`). The scanner is ClamAV on the same host (D199) |
 | BR-FIL-005 | **System-generated files** (quote PDFs rendered by Folio from its own templates) are registered with `origin = GENERATED` and start `CLEAN`. Files received from providers (`origin = RECEIVED`) and uploads (`UPLOADED`) are always scanned |
 | BR-FIL-006 | **Download** rechecks `assertVisible` on the parent and active membership, then streams with `Content-Disposition: attachment` (RFC 6266 file name), `Content-Type` from the detected type, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`. No public or bearer links |
-| BR-FIL-007 | **Delete** by the uploader or a member who can edit the parent (Owner and Admin always): the row and the bytes are removed in that order through a `PENDING_DELETE` state swept by a job, so a failed object delete is retried. A parent's archive hides its files with it; a parent's erasure or a workspace's erasure deletes them |
-| BR-FIL-008 | **Permissions** follow the parent: upload and rename need the parent's update permission, list and download its read permission. No new catalogue permission |
+| BR-FIL-007 | **Delete** by the uploader or a member who can edit the parent (Owner and Admin always): the row and the bytes are removed in that order through a `PENDING_DELETE` state swept by a job, so a failed object delete is retried. An archived parent's files can be read but not changed; Owners and Admins may delete them; a parent's erasure or a workspace's erasure deletes them |
+| BR-FIL-008 | **Permissions** follow the parent: upload and rename need edit rights on the parent, list and download sight of it. The uploader may also rename and delete, while they see the parent. A new name keeps an ending of the same type. No new catalogue permission |
 
 Audited actions: `file.uploaded` (parent, name, size, type), `file.renamed`, `file.deleted`, `file.scan-infected`. Downloads are not audited in W2 (recorded in access logs).
 
@@ -64,23 +64,23 @@ Audited actions: `file.uploaded` (parent, name, size, type), `file.renamed`, `fi
 | `parent_type` | text | no | BR-FIL-001 |
 | `parent_id` | uuid | no | No foreign key (polymorphic, owner-checked) |
 | `name` | text | no | BR-FIL-003 |
-| `detected_type` | text | no | MIME type from detection |
+| `detected_type` | text | yes | MIME type from detection; null while `UPLOADING` |
 | `byte_size` | bigint | no | |
-| `sha256` | text | no | For scan caching within the workspace only |
-| `blob_key` | text | no | Built by Platform (B3) |
+| `sha256` | text | yes | Null while `UPLOADING` |
+| `blob_key` | text | yes | Built by Platform (B3); null once an infected file's bytes are gone |
 | `origin` | text | no | `UPLOADED`, `RECEIVED`, `GENERATED` |
-| `scan_status` | text | no | BR-FIL-004 and `PENDING_DELETE` |
+| `scan_status` | text | no | BR-FIL-004, `PENDING_DELETE`, and `UPLOADING`: written before the bytes, so that a broken upload is found and removed after an hour |
 | `scan_attempts` | smallint | no | |
 | `uploaded_by_membership_id` | uuid | yes | Null for `RECEIVED` and `GENERATED` |
 | `created_at`, `updated_at`, `version` | | | |
 
 Index `(workspace_id, parent_type, parent_id)`. A workspace's used storage is `sum(byte_size)` of rows not `PENDING_DELETE`, read in the upload's unit of work under an advisory lock per workspace.
 
-Purger (B2 `purge`): `deletePrefix(workspaces/<id>/files/)` then rows. B2 `merge` participant: re-points `CONTACT` and `COMPANY` parents.
+Erasure deletes the rows here; Platform then removes every stored byte of the workspace. B2 `merge` participant: re-points `CONTACT` and `COMPANY` parents.
 
 ## G. API
 
-YAML in `docs/openapi/modules/files.yaml` at chore time.
+YAML in `docs/openapi/modules/files/`. A file's view carries what the caller `can` do; the list says whether files are `offered` and the caller is `allowed` to add one.
 
 | Operation ID | Method and path | Permission | Request | Success | Errors |
 |---|---|---|---|---|---|
@@ -96,14 +96,14 @@ YAML in `docs/openapi/modules/files.yaml` at chore time.
 
 | Offered (`public.ts`) | Used by | Purpose |
 |---|---|---|
-| `Files.register(uow, principal, parent, {name, blobKey, size, sha256, origin})` | COM (attachments), SOP (quote PDFs) | Same checks and scan as uploads; the caller has already put the bytes through B3 |
-| `Files.statusOf(uow, ids)` | COM, SOP | Show an attachment only when `CLEAN` |
-| `Files.list(uow, actor, parent)` | Record pages through the owner's UI composition | |
+| `FileIntake.store(file, body)`, then `register(uow, stored, actor)`, or `discard(stored)` | COM (attachments), SOP (quote PDFs) | Same checks and scan as uploads. `store` runs outside the unit of work, `register` inside |
+| `FileParents` (B2 kind `file-parent`) | COM, SOP | Who sees and edits a `MESSAGE` or `QUOTE` |
+| `statusOf(uow, workspaceId, ids)` | COM, SOP | Show an attachment only when `CLEAN` |
 
 | Used | Purpose |
 |---|---|
-| `assertVisible` and edit checks of CUS, LEA, SAL; COM and SOP register theirs for `MESSAGE` and `QUOTE` (B2 kind `file-parent`) | Parent authorization without FIL reading their tables |
-| PLT Blob store (B3), jobs, B2; `MalwareScanner` port (defined here) with a fake for tests and one adapter chosen after S-E | |
+| `contactAccess`, `companyAccess`, `leadAccess`, `dealAccess` of CUS, LEA, SAL; COM and SOP register theirs for `MESSAGE` and `QUOTE` (B2 kind `file-parent`) | Parent authorization without FIL reading their tables |
+| PLT Blob store (B3), jobs, B2; `MalwareScanner` port (defined here) with the adapter for ClamAV | |
 | AUD `append` | |
 
 Events: none emitted; the scan job is a background job, not a domain event.
@@ -126,7 +126,7 @@ Mockup: the **Files** panel on [deal-files.html](../../../design/mockups/deal-fi
 
 | View | Where | Content |
 |---|---|---|
-| Files | Panel on lead, contact, company and deal pages | Drop zone and "Attach file" (allowed types and size stated); list with name, size, who, when, status ("Checking…", "Ready", "Blocked: malware found", "Check failed, retry"); download only when ready; rename and delete in a row menu |
+| Files | Tab beside Activity and Emails on lead, contact, company and deal pages | Drop zone and "Attach file" (allowed types and size stated); list with name, size, who, when, status ("Checking…", "Ready", "Blocked: malware found", "Check failed, retry"); download only when ready; rename and delete in a row menu |
 | Storage | Settings → General, "Storage" line for Owners and Admins | Used of quota |
 
 States per ui-ux §10. An upload shows its progress; a blocked file explains in plain words and offers delete.
@@ -161,6 +161,6 @@ States per ui-ux §10. An upload shows its progress; a blocked file explains in 
 
 ## N. Readiness
 
-**Proposed.** Ready for M17-C02 once accepted, spike S-E has chosen the scanner, and the limits are set.
+**Built** (M17-C02, D199).
 
-`[OPEN]`: per-file size and workspace quota (proposed 25 MiB and 5 GiB). Blocks M17-C02.
+`[OPEN]`: per-file size and workspace quota (25 MiB and 5 GiB, both settings). Blocks nothing.

@@ -5413,3 +5413,40 @@ Security: rights are read again inside each change. A target out of sight answer
 Not verified: Swagger UI by hand; a screen reader; the full suite in one run; speed with many targets. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
 
 Manual test: run `pnpm db:migrate`, build and start. As an Owner open Targets, press Set target, choose a Rep, this quarter, won value and 1000. Win a deal of 600 owned by that Rep and open Targets again. Expected: 60%, 400.00 to go. Sign in as the Rep. Expected: only their own target, without Set target.
+
+### 2026-12-23 · M17-C02, files on records with ClamAV (D199)
+
+Baseline: 51720d0. Criteria: AC-FIL-001 to 010 (TC-FIL-001 to 004). Migration: 0078 adds `files` with row-level security. No table or column is dropped.
+
+What changed:
+- API: list, upload, download, rename, delete and check again; storage use; content check; limits; ClamAV adapter; scan job and sweep; audit entries; contact and company merge; workspace erasure.
+- Web: Files tab on leads, contacts, companies and deals; storage use in Settings → General; audit labels; files in the merge preview.
+- Infrastructure: ClamAV in the local (profile `files`) and release stacks. Nothing is deployed.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `files`, `files-detect`, `files-clamav` (new; the last with a real ClamAV) | 24/24 |
+| `files-browser` (new, Chromium) | 13/13, four times in a row |
+| In Chromium: `companies`, `contacts`, `leads`, `deals`, `quotes`, `timeline`, `communication-inbox`, `communication-composer`, `customers-merge`, `audit`, `tenancy`, `setup`, `data-transfer-import`, `erasure`, `shell`, `loading-states`, `motion`, `memory` | pass |
+| `customers-merge`, `audit`, `resilience` | 24/24 |
+| `erasure-runner`, `erasure`, `billing-lock`, `worker-handlers`, `blobs`, `tenancy-permissions`, `m04-permissions`, `observability` | pass |
+| Database tests, workspace tests | 6/6, 15/15 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check`, `audit --audit-level high`, web and API builds, release compose config | pass |
+| `pnpm api:diff 51720d0` | Exit 1 with 6 reports, all the new response value `FILES` in the merge counts. Folio's web app is the only client and is updated with it |
+
+Existing expectations changed, for the owner to check:
+- `tests/architecture.test.mjs` lists the files that may open a network connection. `apps/api/src/files/scanner.ts` was added: ClamAV does not speak HTTP, and only the operator sets its address.
+- `customers-merge` expects a count for files.
+
+Seen in Chromium: every status, uploading, empty, rename and storage at 1440 px; the deal at 390 px.
+
+Found and fixed: `files-browser` failed now and then because it pressed Enter before Playwright was listening for the file dialog. On a plain page without Folio that lost 11 of 150 presses, and none once it listened from the start. The test now does; no expectation changed.
+
+Tested edges: wrong and hidden types, macros, web pages, empty and damaged files; one byte past the limit; a full record and a full workspace; the last room wanted twice; one key twice; an upload cut off; a scanner that is away, slow or silent; archived records; two changes at once; a record out of sight, another workspace; keyboard use, drag and drop.
+
+Security: rights are read again inside each change, and a file of a record out of sight answers 404. Only the scanner's exact word for clean opens a download. Downloads are always attachments, with `nosniff` and `no-store`. File names are not written to logs.
+
+Not verified: Swagger UI by hand; a screen reader; the full suite in one run; the release stack on a real server; ClamAV's peak memory while it reloads signatures (about 955 MiB in normal use, limit 1.5 GiB); uploads over a slow line. A request may take 5 minutes, so 25 MiB needs about 0.7 Mbit/s. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
+
+Manual test: set `BLOB_DIR`, `CLAMAV_HOST` and `CLAMAV_PORT` in `.env` as in `.env.example`, start the services with `--profile files`, run `pnpm db:migrate`, build and start the API, web app and worker. Open a deal you may edit, choose Files and attach a PDF. Expected: "Checking…", then "Ready", and its name downloads it. Attach a ZIP. Expected: refused with a reason. Rename the PDF to end in `.txt`. Expected: refused.

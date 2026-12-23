@@ -19,7 +19,7 @@ list). This file adds the command and layout reference; where they differ, AGENT
 Node 22.15.0, pnpm 12.14.0, Docker (Linux containers). Run from the repo root. On Windows `pnpm.cmd` also works.
 
 - Install: `pnpm install --frozen-lockfile`
-- Local services: `docker compose --env-file .env --env-file .env.infra up -d --wait` (add `--profile mail` for Mailpit); stop with `... down` (keeps volumes)
+- Local services: `docker compose --env-file .env --env-file .env.infra up -d --wait` (add `--profile mail` for Mailpit, `--profile files` for the malware scanner); stop with `... down` (keeps volumes)
 - Run: `pnpm build`, then `pnpm --filter @folio/api start` (with `NODE_ENV=development`) and `pnpm --filter @folio/web start`; web dev server: `pnpm --filter @folio/web dev`; worker: `pnpm --filter @folio/worker start`
 - Test (all, needs Docker): `pnpm test` — single file: `node --test apps/api/tests/health.test.mjs`; browser tests need `pnpm --filter @folio/api exec playwright install chromium` once
 - Lint: `pnpm lint` (Biome, warnings are errors). Format: [TODO] no formatter configured

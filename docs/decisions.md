@@ -3345,3 +3345,26 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **Still open.** Nothing new.
 
 **Status.** Accepted.
+
+## D199 · Files on records as built, with ClamAV · 2026-12-23
+
+**Context.** M17-C02 builds [Files](modules/files/specification.md) (BR-FIL-001 to 008, D132). Spike S-E is measured in D172.
+
+**Choice of the owner, 2026-12-23.** The malware scanner is ClamAV in a container on the same host. This closes readiness item 24.
+
+**Choice** (agent, under D84).
+1. **Limits are settings, `[OPEN]`:** 25 MiB for one file, 5 GiB for one workspace. When a plan applies, its storage number replaces the 5 GiB.
+2. **Without a scanner or a file store files are not offered.** The page says so.
+3. **The row comes before the bytes** (`UPLOADING`). A sweep every minute removes broken uploads after an hour, retries scans and deletions, and drops infected entries after 30 days.
+4. **Who may change a file:** whoever may edit the record, and the uploader (REQ-FIL-004 over the narrower BR-FIL-008).
+5. **Archived records:** files can be read, not changed. Owners and Admins may delete them.
+6. **A new name keeps the type of its ending,** so a PDF cannot be renamed to `.txt`.
+7. **Text files** with control bytes or web page markup are refused.
+8. **`Files.register` became two steps:** `store` checks and keeps the bytes, `register` attaches them in the caller's transaction.
+9. **Files are a tab** beside Activity and Emails, as a list with a status, not the table of the mockup: the column is narrow.
+10. **Release stack:** ClamAV gets at most 1.5 GiB, so the server needs about 4 GiB. It starts as root and then runs as its own user. Nothing waits for it: when it is away, files stay "Checking…" or fail their check.
+11. **The network rule** (BR-PLT-009, a list in `tests/architecture.test.mjs`) names the scanner adapter as an exception: it is not HTTP and calls only the operator's address.
+
+**Still open.** The two limits. Staging has 1 GiB of memory, too little for ClamAV.
+
+**Status.** Accepted.

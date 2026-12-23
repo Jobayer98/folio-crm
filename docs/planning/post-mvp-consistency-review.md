@@ -81,7 +81,7 @@ The owner accepts or changes each one. A change goes back to the owning document
 | Merge undo window | 24 hours | M16-C02 |
 | Share semantics: read or edit, who may share, team grantees | read and edit; owner and Admins | M16 |
 | Custom roles per workspace | 20 | M16 |
-| File size and workspace quota | 25 MiB and 5 GiB | M17-C02 |
+| File size and workspace quota | 25 MiB and 5 GiB, built as settings (D199) | Nothing |
 | Notification retention | 90 days read, 180 unread | Retention job only |
 | Conversation body and initial history | 1 MiB and 30 days | M18 |
 | Gmail and Microsoft verification notes | to be written | M18-C04, M18-C05 |

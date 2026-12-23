@@ -80,6 +80,8 @@ All configuration comes from environment variables validated at start-up by `pac
 | `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUSH_SERVICE_ACCOUNT`, `GMAIL_PUSH_AUDIENCE` | API, worker | Optional (D177). Gmail push notices; without them mailboxes are polled |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | API, worker | Optional (D178). Microsoft 365 is offered only when both are set ([note](../integrations/providers/microsoft.md)) |
 | `MICROSOFT_PUSH_URL`, `MICROSOFT_PUSH_SECRET` | API, worker | Optional (D178). Microsoft push notices; the secret is at most 128 characters |
+| `CLAMAV_HOST`, `CLAMAV_PORT` | API, worker | Optional; port 3310 when not set. The malware scanner (D199). Same values in both. Without it, or without `BLOB_DIR`, files are not offered. The scanner needs up to 1.5 GiB of memory and outbound HTTPS for signatures |
+| `FILE_MAX_MIB`, `FILE_WORKSPACE_MIB` | API, worker | Optional. The largest file, 1–90 (25), and the files of one workspace without a plan (5,120), in MiB. `[OPEN]` until the owner confirms them (Files BR-FIL-003, D199) |
 | `BLOB_DIR` | API, worker | From M12-C06 (Platform §14): absolute path of the file store, outside the repository and web root |
 | Provider app credentials (from M13, D119) | API, worker | One set per provider, named in its descriptor's `appConfig` and its verification note. A provider without them is not offered |
 | Backup encryption public key; storage credentials | Backup job | Private key kept off the server |

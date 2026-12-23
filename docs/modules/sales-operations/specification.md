@@ -179,7 +179,7 @@ States per ui-ux §10. A sent quote says that it can't be changed and offers Rev
 
 ## N. Readiness
 
-**M21-C01, C02 and C04 are built** (D196, D197, D198). M21-C03 needs M17-C02 and spike S-B.
+**M21-C01, C02 and C04 are built** (D196, D197, D198). M21-C03 needs spike S-B.
 
 `[OPEN]`: tax and legal numbering (jurisdiction, W10); default validity (proposed 30 days) and link expiry margin (proposed 30 days) to confirm; whether a draft quote can be deleted (today it stays, D197).
 

@@ -53,6 +53,7 @@ pnpm --filter @folio/worker start      # Worker  sends email, runs background jo
 - **Health:** `/api/v1/health/live` and `/api/v1/health/ready`
 - **API docs (development only):** http://127.0.0.1:3001/api/docs
 - **Mailpit:** add `--profile mail` to the `docker compose` command to start the local mail catcher.
+- **Files on records:** add `--profile files` to start the malware scanner, and set `BLOB_DIR`, `CLAMAV_HOST` and `CLAMAV_PORT` in `.env` (see `.env.example`). Without them files are not offered.
 - **Stop:** `docker compose --env-file .env --env-file .env.infra down` stops the services and keeps the data.
 
 ## Commands
