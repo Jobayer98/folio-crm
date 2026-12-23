@@ -5107,3 +5107,33 @@ Security: the application reads marks only of its workspace, and the worker's ro
 Manual test (no screen yet): with the worker running, create and activate a rule with trigger `{"kind": "relative-date", "record": "DEAL", "field": "expectedCloseDate", "days": 3, "when": "BEFORE", "time": "<two minutes from now>"}`. Expected: each deal that closes in three days gets one run.
 
 Not verified: 100,000 records in one day; a clock change; Swagger UI by hand.
+
+### 2026-12-23 · M20-C03, rule builder, dry run and run history (D188)
+
+Baseline: e2ce61b. Criteria: AC-AUT-010, AC-AUT-016 (TC-AUT-003, TC-AUT-008). Migration 0068: run steps go with their run, an index for the purge, and a delete right limited to the purge and to runs that finished over 30 days ago.
+
+What changed:
+- API: `dryRunAutomationRule`; finished runs are purged after `AUTOMATION_RUN_DAYS`.
+- Web: Settings → Automation with the rules, their switches and the run history; the rule builder at `/settings/automation/{ruleId}` and `/new`.
+- The permission a step needs is defined once, in the shared contracts, for the API and the page.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `automation`, `automation-contract`, `tenancy-permissions` tests | 31/31 |
+| `automation-browser` test (new) | 19/19 |
+| `shell-browser`, `acquisition-forms-browser`, `customization-values-browser`, `api-keys-browser` | 43/43 |
+| `lead-scoring-browser` | pass |
+| `foundation.test.mjs` | 4/4 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check`, web build | pass |
+| `pnpm api:diff e2ce61b` | no breaking changes |
+
+Seen in Chromium: loading, empty, error, paused, refused, overtaken and success states; the rules, history and builder at 320, 390, 768, 1024 and 1440 px without a page wider than the screen; a rule made with the keyboard; a Manager reading only; a Rep without the page. Screenshots of the builder, list, history and run were reviewed.
+
+Security: a try is for Owners and Admins, only on records they can see (404 otherwise), and leaves no record, run, audit entry or event.
+
+Differences from the mockup: see D188 item 8; lead routing gets its tab with M20-C04.
+
+Manual test: as an Owner open Settings → Automation → New rule. Name it, choose "A lead is created", add "Create a task", choose a lead under "Try on a lead" and press Try it. Expected: the task it would create, and no task on the lead. Press Save and activate, then add a lead with the worker running. Expected: the task on the lead and a succeeded run under Run history.
+
+Not verified: runs in a deployed worker; Firefox and Safari; a screen reader; workspaces with more than 100 members, whose member choices show the first 100; Swagger UI by hand.

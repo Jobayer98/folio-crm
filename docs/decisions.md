@@ -3145,3 +3145,19 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 8. **While a workspace waits for its erasure** its schedules pass without runs.
 
 **Status.** Accepted. Item 2 changes how BR-AUT-008 counts and is for the owner to confirm.
+
+## D188 · Automation: trying a rule, run history and the screens · 2026-12-23
+
+**Context.** M20-C03 builds BR-AUT-010, BR-AUT-011 and section J.
+
+**Choice** (agent, under D84 and D151).
+1. **The try takes the rule's content**, not a stored version: `POST automation-rules/dry-run` with `recordId`. A new or changed rule can be tried before it is saved.
+2. **The steps are really done and then undone**, in one transaction that is always rolled back. The result shows what a run would meet, not a guess. Notices and events wait for a commit, so none leave.
+3. **The steps are tried also when the record does not meet the condition.** For a date trigger the day itself is not checked; the page says so.
+4. **At most 20 tries a minute** per member.
+5. **Runs are kept 90 days** after they finish (`AUTOMATION_RUN_DAYS`, at least 30), then the daily purge deletes them with their steps. `[OPEN]` for the owner.
+6. **The page suggests the permissions.** A new step brings the one it needs; one that no step needs goes. The author can untick any but reading, and is warned.
+7. **Disabled rules are listed apart** and can be copied. Disabling is final.
+8. **The run list shows the reason, not the steps.** Steps and "try again" are in the run's own dialog. The mockup had both in the row.
+
+**Status.** Accepted.
